@@ -211,6 +211,45 @@ assert.deepEqual(
   "Even SuperAdmin cannot configure an account module above the target role ceiling.",
 );
 
+// Account-level choices for Finance, Library, and CBT remain within the role
+// ceiling and are checked by the corresponding server endpoints.
+assert.equal(isRolePermissionAllowed("Admin", "finance.tab.bills", { "finance.tab.bills": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.issue-bill", { "finance.action.issue-bill": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "finance.action.issue-bill", { "finance.action.issue-bill": true }), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "finance.field.payment-proof", { "finance.field.payment-proof": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "library.tab.digital", { "library.tab.digital": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "library.action.manage-catalog", { "library.action.manage-catalog": false }), false);
+assert.equal(isRolePermissionAllowed("Santri", "library.action.manage-catalog", { "library.action.manage-catalog": true }), false);
+assert.equal(isRolePermissionAllowed("Admin", "cbt.field.answer-key", { "cbt.field.answer-key": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "cbt.field.question-explanation", { "cbt.field.question-explanation": false }), false);
+assert.equal(isRolePermissionAllowed("Santri", "cbt.action.start-exam", { "cbt.action.start-exam": false }), false);
+assert.equal(isValidRolePermissionOverrides({ "finance.tab.bills": false }, "Admin"), true);
+assert.equal(isValidRolePermissionOverrides({ "cbt.action.submit-exam": true }, "Santri"), true);
+
+const apiSource = readFileSync("server.ts", "utf8");
+const assertRoutePermissions = (routeDeclaration: string, permissions: string[]) => {
+  const start = apiSource.indexOf(routeDeclaration);
+  assert.ok(start >= 0, `Expected route ${routeDeclaration} to exist.`);
+  const nextRoute = apiSource.indexOf("\n  app.", start + routeDeclaration.length);
+  const block = apiSource.slice(start, nextRoute < 0 ? undefined : nextRoute);
+  for (const permission of permissions) {
+    assert.ok(block.includes(`"${permission}"`), `${routeDeclaration} must enforce ${permission}.`);
+  }
+};
+assertRoutePermissions('app.post("/api/finance/bills"', ["finance.tab.bills", "finance.field.student-billing", "finance.action.issue-bill"]);
+assertRoutePermissions('app.post("/api/finance/expenses"', ["finance.tab.expenses", "finance.action.submit-expense"]);
+assertRoutePermissions('app.post("/api/finance/expenses/review"', ["finance.tab.expenses", "finance.action.approve-expense"]);
+assertRoutePermissions('app.post("/api/finance/bills/review"', ["finance.tab.bills", "finance.field.student-billing", "finance.action.review-payment"]);
+assertRoutePermissions('app.post("/api/finance/payment-proofs"', ["finance.tab.bills", "finance.field.student-billing", "finance.field.payment-proof", "finance.action.submit-payment"]);
+assertRoutePermissions('app.get("/api/finance/payment-proofs/:billingId"', ["finance.tab.bills", "finance.field.student-billing", "finance.field.payment-proof"]);
+assertRoutePermissions('app.post("/api/library/books"', ["library.tab.catalog", "library.action.manage-catalog"]);
+assertRoutePermissions('app.post("/api/library/checkout"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
+assertRoutePermissions('app.post("/api/library/returns"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
+assertRoutePermissions('app.get("/api/cbt/admin/questions"', ["cbt.tab.questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
+assertRoutePermissions('app.post("/api/cbt/questions"', ["cbt.tab.questions", "cbt.action.manage-questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
+assertRoutePermissions('app.post("/api/cbt/exams"', ["cbt.tab.exams", "cbt.field.student-roster", "cbt.action.manage-exams", "cbt.action.manage-assignments"]);
+assertRoutePermissions('app.post("/api/cbt/exams/:examId/start"', ["cbt.tab.student-exam", "cbt.action.start-exam", "cbt.action.save-answer", "cbt.action.submit-exam"]);
+
 // Keep the SQL RLS role ceiling aligned with the application baseline. A drift
 // here can make direct database access disagree with the visible module map.
 const roleCeilingMigration = readFileSync("supabase/migrations/20270409000000_rbac_role_module_ceiling.sql", "utf8");

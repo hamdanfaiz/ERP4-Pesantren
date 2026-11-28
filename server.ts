@@ -519,6 +519,7 @@ async function loadFinanceProofActor(uid: string) {
     uid,
     role,
     tenantId,
+    modulePermissions: profile.modulePermissions,
   };
 }
 
@@ -927,6 +928,11 @@ async function startServer() {
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).cbt) throw new SupabaseCbtError(403, "Akses CBT tidak diberikan kepada akun ini.");
     if (!["Admin", "SuperAdmin"].includes(profile.role)) throw new SupabaseCbtError(403, "Pengelolaan CBT hanya tersedia untuk Admin tenant.");
     return { ...profile, uid, tenantId };
+  };
+  const requireCbtRolePermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: string) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseCbtError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan CBT tersebut.");
+    }
   };
   const loadCbtStudentActor = async (uid: string) => {
     const profile = await getUserProfile(uid);
@@ -1528,7 +1534,24 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
-      return res.json(await listSupabaseCbtAdminSnapshot(actor.tenantId));
+      const canRead = (permissionId: string) => isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions);
+      if (!["dashboard", "calendar", "packages", "questions", "exams", "monitor", "results", "settings"]
+        .some((tab) => canRead(`cbt.tab.${tab}`))) {
+        return res.status(403).json({ error: "Tidak ada bagian CBT yang diberikan kepada akun ini." });
+      }
+      const snapshot = await listSupabaseCbtAdminSnapshot(actor.tenantId);
+      const canReadQuestionReferences = canRead("cbt.tab.questions");
+      const canReadExamReferences = canRead("cbt.tab.exams") || canRead("cbt.tab.calendar");
+      return res.json({
+        ...snapshot,
+        packageSummaries: canRead("cbt.tab.packages") ? snapshot.packageSummaries : [],
+        settings: canRead("cbt.tab.settings") ? snapshot.settings : null,
+        references: {
+          subjects: canReadQuestionReferences || canReadExamReferences ? snapshot.references.subjects : [],
+          gradeLevels: canReadQuestionReferences || canReadExamReferences ? snapshot.references.gradeLevels : [],
+          templates: canReadQuestionReferences || canRead("cbt.tab.packages") ? snapshot.references.templates : [],
+        },
+      });
     } catch (error) { return cbtRouteError(res, error); }
   });
 
@@ -1539,7 +1562,12 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
-      return res.json(await getSupabaseCbtAdminDashboardSummary(actor.tenantId));
+      requireCbtRolePermission(actor, "cbt.tab.dashboard");
+      const summary = await getSupabaseCbtAdminDashboardSummary(actor.tenantId);
+      const mayReadResults = isRolePermissionAllowed(actor.role as UserRole, "cbt.tab.results", actor.modulePermissions)
+        && isRolePermissionAllowed(actor.role as UserRole, "cbt.field.participant-results", actor.modulePermissions)
+        && isRolePermissionAllowed(actor.role as UserRole, "cbt.field.student-roster", actor.modulePermissions);
+      return res.json(mayReadResults ? summary : { ...summary, latestResults: [] });
     } catch (error) { return cbtRouteError(res, error); }
   });
 
@@ -1550,7 +1578,18 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
-      return res.json(await listSupabaseCbtQuestionPage(actor.tenantId, req.query as Record<string, unknown>));
+      requireCbtRolePermission(actor, "cbt.tab.questions");
+      const page = await listSupabaseCbtQuestionPage(actor.tenantId, req.query as Record<string, unknown>);
+      const canReadAnswerKey = isRolePermissionAllowed(actor.role as UserRole, "cbt.field.answer-key", actor.modulePermissions);
+      const canReadExplanation = isRolePermissionAllowed(actor.role as UserRole, "cbt.field.question-explanation", actor.modulePermissions);
+      return res.json({
+        ...page,
+        items: page.items.map((item: any) => ({
+          ...item,
+          ...(canReadAnswerKey ? {} : { correctAnswer: null }),
+          ...(canReadExplanation ? {} : { explanation: "" }),
+        })),
+      });
     } catch (error) { return cbtRouteError(res, error); }
   });
 
@@ -1561,6 +1600,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
+      const hasCalendarRange = typeof req.query.startsAtFrom === "string" || typeof req.query.startsAtUntil === "string";
+      requireCbtRolePermission(actor, hasCalendarRange ? "cbt.tab.calendar" : "cbt.tab.exams");
       return res.json(await listSupabaseCbtAdminExamPage(actor.tenantId, req.query as Record<string, unknown>));
     } catch (error) { return cbtRouteError(res, error); }
   });
@@ -1572,6 +1613,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.exams");
       return res.json(await getSupabaseCbtAdminParticipantPreview(actor.tenantId, req.params.examId));
     } catch (error) { return cbtRouteError(res, error); }
   });
@@ -1583,6 +1625,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.exams");
+      requireCbtRolePermission(actor, "cbt.action.manage-assignments");
+      requireCbtRolePermission(actor, "cbt.field.student-roster");
       return res.json(await listSupabaseCbtAdminStudentPage(actor.tenantId, req.body || {}));
     } catch (error) { return cbtRouteError(res, error); }
   });
@@ -1594,6 +1639,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
+      const view = req.body?.view === "results" ? "results" : "monitor";
+      requireCbtRolePermission(actor, view === "results" ? "cbt.tab.results" : "cbt.tab.monitor");
+      requireCbtRolePermission(actor, "cbt.field.student-roster");
+      if (view === "results") requireCbtRolePermission(actor, "cbt.field.participant-results");
       return res.json(await listSupabaseCbtAdminAssignmentPage(actor.tenantId, req.body || {}));
     } catch (error) { return cbtRouteError(res, error); }
   });
@@ -1605,6 +1654,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.settings");
+      requireCbtRolePermission(actor, "cbt.action.manage-settings");
       return res.json(await saveSupabaseCbtTenantSettings(
         actor.tenantId, actor.uid, req.body?.expectedUpdatedAt, req.body?.settings,
       ));
@@ -1632,6 +1683,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.questions");
+      requireCbtRolePermission(actor, "cbt.action.manage-questions");
+      requireCbtRolePermission(actor, "cbt.field.answer-key");
+      requireCbtRolePermission(actor, "cbt.field.question-explanation");
       const result = await upsertSupabaseCbtQuestion(actor.tenantId, actor.uid, req.body?.questionId, req.body?.clientRequestId, req.body?.question);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return cbtRouteError(res, error); }
@@ -1644,6 +1699,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtAdminActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.exams");
+      requireCbtRolePermission(actor, "cbt.action.manage-exams");
+      requireCbtRolePermission(actor, "cbt.action.manage-assignments");
+      requireCbtRolePermission(actor, "cbt.field.student-roster");
       const result = await createSupabaseCbtExam(actor.tenantId, actor.uid, req.body?.exam);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return cbtRouteError(res, error); }
@@ -1656,6 +1715,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtStudentActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.student-exam");
       return res.json(await getSupabaseCbtStudentSnapshot(actor.tenantId, actor.linkedSantriId));
     } catch (error) { return cbtRouteError(res, error); }
   });
@@ -1667,6 +1727,12 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtStudentActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.student-exam");
+      requireCbtRolePermission(actor, "cbt.action.start-exam");
+      // Starting an attempt creates a timed workflow; require the full
+      // start-save-submit capability before issuing an attempt.
+      requireCbtRolePermission(actor, "cbt.action.save-answer");
+      requireCbtRolePermission(actor, "cbt.action.submit-exam");
       return res.json(await startSupabaseCbtAttempt(actor.tenantId, actor.uid, req.params.examId));
     } catch (error) { return cbtRouteError(res, error); }
   });
@@ -1678,6 +1744,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtStudentActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.student-exam");
+      requireCbtRolePermission(actor, "cbt.action.save-answer");
       return res.json(await saveSupabaseCbtAttemptAnswers(actor.tenantId, actor.uid, req.params.attemptId, req.body?.answers));
     } catch (error) { return cbtRouteError(res, error); }
   });
@@ -1689,6 +1757,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCbtStudentActor(uid);
+      requireCbtRolePermission(actor, "cbt.tab.student-exam");
+      requireCbtRolePermission(actor, "cbt.action.submit-exam");
       return res.json(await submitSupabaseCbtAttempt(actor.tenantId, actor.uid, req.params.attemptId));
     } catch (error) { return cbtRouteError(res, error); }
   });
@@ -2163,6 +2233,11 @@ async function startServer() {
     console.error("Supabase library endpoint failed:", error instanceof Error ? error.message : "unknown error");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
+  const requireLibraryRolePermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: string) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseLibraryError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan Perpustakaan tersebut.");
+    }
+  };
   const loadLaundryActor = async (uid: string) => {
     const profile = await getUserProfile(uid);
     const tenantId = String(profile?.tenantId || "").trim();
@@ -2248,6 +2323,11 @@ async function startServer() {
     }
     return { ...profile, uid, tenantId };
   };
+  const requireFinanceRolePermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: string) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseFinanceError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan Keuangan tersebut.");
+    }
+  };
   const loadFinanceBudgetActor = async (uid: string) => {
     const actor = await loadFinanceActor(uid);
     if (!["Admin", "SuperAdmin"].includes(actor.role)) {
@@ -2316,6 +2396,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLibraryActor(uid);
+      if (!["dashboard", "catalog", "circulation", "digital"].some((tab) => isRolePermissionAllowed(actor.role as UserRole, `library.tab.${tab}`, actor.modulePermissions))) {
+        return res.status(403).json({ error: "Tidak ada bagian Perpustakaan yang diberikan kepada akun ini." });
+      }
       return res.json(await listSupabaseLibrarySnapshot(actor.tenantId, actor));
     } catch (error) { return libraryRouteError(res, error); }
   });
@@ -2327,6 +2410,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.catalog");
+      requireLibraryRolePermission(actor, "library.action.manage-catalog");
       const result = await upsertSupabaseLibraryBook(actor.tenantId, actor.uid, actor.role, req.body?.book);
       return res.status(result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return libraryRouteError(res, error); }
@@ -2339,6 +2424,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.field.circulation-roster");
+      requireLibraryRolePermission(actor, "library.action.manage-circulation");
       const result = await checkoutSupabaseLibraryBook(actor.tenantId, actor.uid, actor.role, req.body?.checkout);
       return res.status(result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return libraryRouteError(res, error); }
@@ -2351,6 +2439,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.field.circulation-roster");
+      requireLibraryRolePermission(actor, "library.action.manage-circulation");
       const result = await returnSupabaseLibraryBook(actor.tenantId, actor.uid, actor.role, req.body?.return);
       return res.status(result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return libraryRouteError(res, error); }
@@ -2527,6 +2618,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.digital");
+      requireLibraryRolePermission(actor, "library.field.digital-assets");
       return res.json({ enabled: true, assets: await listSupabaseLibraryDigitalAssets(actor.tenantId) });
     } catch (error) { return libraryRouteError(res, error); }
   });
@@ -2538,6 +2631,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.digital");
+      requireLibraryRolePermission(actor, "library.action.manage-digital-assets");
       const result = await reserveSupabaseLibraryDigitalAssetUpload(actor.tenantId, actor.uid, actor.role, req.body?.asset || {});
       return res.status(result.alreadyCompleted ? 200 : 201).json({
         ...result,
@@ -2553,6 +2648,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.digital");
+      requireLibraryRolePermission(actor, "library.action.manage-digital-assets");
       const clientRequestId = String(req.body?.clientRequestId || "").trim();
       const result = await finalizeSupabaseLibraryDigitalAssetUpload(actor.tenantId, actor.uid, actor.role, clientRequestId);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
@@ -2566,6 +2663,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.digital");
+      requireLibraryRolePermission(actor, "library.field.digital-assets");
       return res.json(await createSupabaseLibraryDigitalAssetDownloadUrl(actor.tenantId, req.params.assetId));
     } catch (error) { return libraryRouteError(res, error); }
   });
@@ -2638,7 +2737,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadFinanceActor(uid);
-      return res.json(await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role));
+      return res.json(await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role, actor.modulePermissions));
     } catch (error) { return financeRouteError(res, error); }
   });
 
@@ -2757,6 +2856,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadFinanceActor(uid);
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      requireFinanceRolePermission(actor, "finance.action.issue-bill");
       const result = await createSupabaseFinanceBills(actor.tenantId, actor.uid, actor.role, req.body?.batch);
       return res.status(201).json(result);
     } catch (error) { return financeRouteError(res, error); }
@@ -2769,6 +2871,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadFinanceActor(uid);
+      requireFinanceRolePermission(actor, "finance.tab.expenses");
+      requireFinanceRolePermission(actor, "finance.action.submit-expense");
       const result = await createSupabaseFinanceExpense(actor.tenantId, actor.uid, actor.role, actor.name, actor.organizationUnitId, req.body?.expense);
       return res.status(201).json(result);
     } catch (error) { return financeRouteError(res, error); }
@@ -2781,7 +2885,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadFinanceActor(uid);
-      if (!["Admin", "SuperAdmin"].includes(actor.role)) return res.status(403).json({ error: "Persetujuan pengeluaran hanya untuk Admin tenant." });
+      requireFinanceRolePermission(actor, "finance.tab.expenses");
+      requireFinanceRolePermission(actor, "finance.action.approve-expense");
       const result = await reviewSupabaseFinanceExpense(actor.tenantId, actor.uid, actor.role, req.body?.review);
       return res.json(result);
     } catch (error) { return financeRouteError(res, error); }
@@ -2794,7 +2899,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadFinanceActor(uid);
-      if (!["Admin", "SuperAdmin"].includes(actor.role)) return res.status(403).json({ error: "Verifikasi tagihan hanya untuk Admin tenant." });
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      requireFinanceRolePermission(actor, "finance.action.review-payment");
       const review = req.body?.review || {};
       const priorBill = review.action === "reject" ? await getSupabaseFinanceBill(actor.tenantId, String(review.billId || "")) : null;
       const result = await reviewSupabaseFinanceBill(actor.tenantId, actor.uid, actor.role, review);
@@ -2812,7 +2919,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadFinanceActor(uid);
-      if (!["Admin", "SuperAdmin"].includes(actor.role)) return res.status(403).json({ error: "Penutupan buku hanya untuk Admin tenant." });
+      requireFinanceRolePermission(actor, "finance.action.manage-lock");
       const result = await setSupabaseFinanceLock(actor.tenantId, actor.uid, actor.role, req.body?.lock);
       return res.json(result);
     } catch (error) { return financeRouteError(res, error); }
@@ -3981,6 +4088,14 @@ async function startServer() {
     let uploadedPath = "";
     try {
         const actor = await loadFinanceProofActor(uid);
+        if (!isRolePermissionAllowed(actor.role as UserRole, "finance.tab.bills", actor.modulePermissions)
+          || !isRolePermissionAllowed(actor.role as UserRole, "finance.field.student-billing", actor.modulePermissions)
+          || !isRolePermissionAllowed(actor.role as UserRole, "finance.field.payment-proof", actor.modulePermissions)) {
+          return res.status(403).json({ error: "Akun ini tidak memiliki akses ke tagihan atau bukti pembayaran." });
+        }
+        if (!isRolePermissionAllowed(actor.role as UserRole, "finance.action.submit-payment", actor.modulePermissions)) {
+          return res.status(403).json({ error: "Akun ini tidak memiliki izin untuk mengunggah bukti pembayaran." });
+        }
         if (!(await consumeFinanceProofUploadRateLimit(actor.tenantId, actor.uid))) {
           res.setHeader("Retry-After", "900");
           return res.status(429).json({ error: "Batas unggahan bukti pembayaran sementara tercapai." });
@@ -4026,6 +4141,13 @@ async function startServer() {
         const uid = String((req as any).user?.uid || "");
         if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
         const actor = await loadFinanceProofActor(uid);
+        const proofPermission = actor.role === "Walisantri" ? "finance.action.submit-payment" : "finance.action.review-payment";
+        if (!isRolePermissionAllowed(actor.role as UserRole, "finance.tab.bills", actor.modulePermissions)
+          || !isRolePermissionAllowed(actor.role as UserRole, "finance.field.student-billing", actor.modulePermissions)
+          || !isRolePermissionAllowed(actor.role as UserRole, proofPermission, actor.modulePermissions)
+          || !isRolePermissionAllowed(actor.role as UserRole, "finance.field.payment-proof", actor.modulePermissions)) {
+          return res.status(403).json({ error: "Akun ini tidak memiliki izin untuk membuka bukti pembayaran." });
+        }
         const billingId = typeof req.params.billingId === "string" ? req.params.billingId.trim() : "";
         if (!billingId || billingId.length > 150) return res.status(400).json({ error: "ID tagihan tidak valid." });
         const billing = await getSupabaseFinanceBill(actor.tenantId, billingId);

@@ -32,7 +32,12 @@ RBAC tidak cukup membatasi modul. Menu/tab, tindakan, dan kolom/data yang ditamp
 - Pengubahan role yang membuka akses baru pada modul atau izin rinci di luar kewenangan Admin ditolak server. Hak rinci pada modul yang dinonaktifkan tetap tidak dapat digunakan meski ada pilihan akses yang tersimpan.
 - Endpoint Tahfidz kini memeriksa izin tab/tindakan yang sama dengan UI; roster pencarian, leaderboard, riwayat, sesi, target, halaqah, dan penilaian antar-santri menolak akses langsung bila izin terkait dicabut. Snapshot menyaring statistik dashboard, catatan, target, dan roster sesuai izin terdaftar.
 - Data field sensitif pada rekaman Tahfidz serta audit dan pelapor fasilitas Asrama kini juga mengikuti penolakan per akun saat server menyusun respons, bukan hanya disembunyikan oleh komponen.
-- Pilihan per akun yang didukung disimpan bersama JSON `module_permissions` yang sudah tersedia; tidak diperlukan migration schema baru. API merapikan pilihan saat role berubah agar hanya izin yang masih berlaku pada role baru yang dipertahankan. Hak akses per akun untuk tab/bidang Finance, Library, CBT, dan layar baca gabungan yang belum memiliki proyeksi server tetap tidak ditawarkan.
+- Pilihan per akun yang didukung disimpan bersama JSON `module_permissions` yang sudah tersedia; tidak diperlukan migration schema baru. API merapikan pilihan saat role berubah agar hanya izin yang masih berlaku pada role baru yang dipertahankan.
+- Finance kini mendukung pilihan per akun untuk tab Tagihan, Pengeluaran, dan Buku Besar, tindakan penerbitan/pengajuan/persetujuan, serta data tagihan, persetujuan pengeluaran, buku besar, ringkasan, dan bukti pembayaran. Endpoint snapshot dan bukti pembayaran memeriksa izin data terkait; perubahan finansial tetap melalui RPC tenant. Ringkasan dan tombol ekspor adalah kontrol tampilan atas data yang sudah boleh dibaca, bukan batas keamanan tersendiri.
+- Perpustakaan kini mendukung pilihan tab Katalog, Sirkulasi, dan Koleksi Digital, tindakan pengelolaan, serta data roster, sirkulasi santri terkait, dan koleksi digital. Endpoint mutasi dan tautan Storage memeriksa izin tab/tindakan server.
+- CBT kini mendukung pilihan tab admin dan peserta, pengelolaan soal/ujian/penugasan, serta roster, kunci jawaban, pembahasan, dan tindakan peserta. Jawaban kunci/pembahasan disaring pada API; mengubah soal mensyaratkan izin atas kedua bidang itu. Memulai ujian ditolak jika akun tidak dapat menyimpan dan mengumpulkan jawaban.
+- Hak akses per akun pada modul yang belum memiliki proyeksi/penjagaan API lengkap tetap tidak ditawarkan. Terutama HRIS, PPDB, UKS, Koperasi, Dokumen, Donasi, Alumni, dan Marketplace masih memerlukan inventaris serta penjagaan tab → tindakan → data sebelum dibuka untuk override.
+- Sistem saat ini belum memiliki role `Pegawai` terpisah. Kustomisasi antarpegawai hanya dapat membedakan akun melalui role yang tersedia saat ini; role baru harus ditambahkan serentak pada identitas, kebijakan aplikasi, dan batas role database.
 - Registry role/tab/aksi/data yang sudah ada tetap merupakan kebijakan baseline di source, bukan konfigurasi role global per tenant. Admin dapat menyesuaikan pilihan pengguna satu per satu pada izin yang sudah didukung; template role global tenant masih belum tersedia.
 
 ## Matriks role yang diperiksa
@@ -72,8 +77,8 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 
 ## Status verifikasi
 
-- CI run #2811 pada commit PR terbaru lulus. Rangkaian CI mencakup tes izin RBAC, build frontend dan pemeriksaan bundle Firebase, instalasi pelanggan, migrasi/pgTAP, serta API autentikasi dan isolasi tenant.
-- Pemeriksaan lokal `npm run lint`, `npm run build`, `npm run test:ui-copy`, dan `git diff --check` lulus. Vite masih menampilkan peringatan ukuran chunk PDF dan anotasi dependency; build berhasil.
+- CI run #2811 lulus pada commit PR sebelumnya. Run tersebut tidak mencakup perubahan lokal yang saat ini belum di-commit.
+- Pada branch kerja saat ini, `npm run lint`, `npm run build`, `npm run test:rbac-permissions`, `npm run test:api-route-auth-policy`, `npm run test:ui-copy`, `npm run test:cbt-question-pagination`, `npm run test:cbt-question-text`, dan `git diff --check` lulus. Vite masih menampilkan peringatan ukuran chunk PDF dan anotasi dependency; build berhasil.
 - Tes API lokal belum dijalankan karena Docker tidak tersedia pada workspace. Padanan API dan database dijalankan pada CI dengan Supabase lokal terisolasi.
 - Pemeriksaan role-helper VQE yang dilakukan sebelum perubahan branch ini pernah sesuai untuk Admin, Ustadz, dan Santri. Namun UAT visual lintas-role pada commit PR terbaru—termasuk override per akun, pembatasan field, akses langsung ke tab, dan penolakan API—belum selesai.
 - Migrasi `20270409000000_rbac_role_module_ceiling.sql` belum diterapkan ke VQE atau Production PTSAS. Production tidak diubah.

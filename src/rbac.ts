@@ -128,6 +128,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "finance.field.expense-approval": ["Admin", "SuperAdmin"],
   "finance.field.ledger": ["Admin", "SuperAdmin"],
   "finance.field.admin-summary": ["Admin", "SuperAdmin"],
+  "finance.field.payment-proof": ["Admin", "SuperAdmin", "Walisantri"],
 
   // Library users can read public catalog material; only linked Santri can
   // read their own circulation, while staff can see the tenant roster.
@@ -140,6 +141,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "library.action.manage-digital-assets": ["Admin", "SuperAdmin", "Ustadz"],
   "library.field.circulation-roster": ["Admin", "SuperAdmin", "Ustadz"],
   "library.field.student-circulation": ["Admin", "SuperAdmin", "Ustadz", "Santri"],
+  "library.field.digital-assets": ["Admin", "SuperAdmin", "Ustadz", "Santri"],
 
   // Communication screens and audience analytics have different audiences.
   "communication.tab.announcements": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
@@ -196,15 +198,26 @@ export const ROLE_PERMISSION_POLICIES = {
   "cbt.tab.settings": ["Admin", "SuperAdmin"],
   "cbt.tab.import": ["Admin", "SuperAdmin"],
   "cbt.field.participant-results": ["Admin", "SuperAdmin"],
+  "cbt.field.student-roster": ["Admin", "SuperAdmin"],
+  "cbt.field.answer-key": ["Admin", "SuperAdmin"],
+  "cbt.field.question-explanation": ["Admin", "SuperAdmin"],
+  "cbt.action.manage-questions": ["Admin", "SuperAdmin"],
+  "cbt.action.manage-exams": ["Admin", "SuperAdmin"],
+  "cbt.action.manage-assignments": ["Admin", "SuperAdmin"],
+  "cbt.action.manage-settings": ["Admin", "SuperAdmin"],
+  "cbt.action.start-exam": ["Santri"],
+  "cbt.action.save-answer": ["Santri"],
+  "cbt.action.submit-exam": ["Santri"],
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type RolePermissionId = keyof typeof ROLE_PERMISSION_POLICIES;
 
 /**
  * Permissions that can safely be selected for one account through User
- * Management. Keep this list limited to permissions enforced by matching
- * server routes or response projections. Account choices can enable or disable
- * a permission only when the role baseline includes it.
+ * Management. Data access and mutating permissions must be enforced by
+ * matching server routes or response projections. Display-only controls may
+ * hide actions over data the account can already read; they are not an
+ * independent data security boundary.
  */
 export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "tahfidz.tab.dashboard",
@@ -273,11 +286,56 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.action.resolve-facility-ticket",
   "boarding.field.facility-audits",
   "boarding.field.facility-reporter",
+  "finance.tab.bills",
+  "finance.tab.expenses",
+  "finance.tab.ledger",
+  "finance.action.issue-bill",
+  "finance.action.submit-payment",
+  "finance.action.submit-expense",
+  "finance.action.review-payment",
+  "finance.action.approve-expense",
+  "finance.action.manage-lock",
+  "finance.action.export-ledger",
+  "finance.field.student-billing",
+  "finance.field.expense-approval",
+  "finance.field.ledger",
+  "finance.field.admin-summary",
+  "finance.field.payment-proof",
+  "library.tab.dashboard",
+  "library.tab.catalog",
+  "library.tab.circulation",
+  "library.tab.digital",
+  "library.action.manage-catalog",
+  "library.action.manage-circulation",
+  "library.action.manage-digital-assets",
+  "library.field.circulation-roster",
+  "library.field.student-circulation",
+  "library.field.digital-assets",
+  "cbt.tab.student-exam",
+  "cbt.tab.dashboard",
+  "cbt.tab.calendar",
+  "cbt.tab.packages",
+  "cbt.tab.questions",
+  "cbt.tab.exams",
+  "cbt.tab.monitor",
+  "cbt.tab.results",
+  "cbt.tab.settings",
+  "cbt.field.participant-results",
+  "cbt.field.student-roster",
+  "cbt.field.answer-key",
+  "cbt.field.question-explanation",
+  "cbt.action.manage-questions",
+  "cbt.action.manage-exams",
+  "cbt.action.manage-assignments",
+  "cbt.action.manage-settings",
+  "cbt.action.start-exam",
+  "cbt.action.save-answer",
+  "cbt.action.submit-exam",
 ] as const satisfies readonly RolePermissionId[];
 
 const USER_OVERRIDABLE_ROLE_PERMISSION_SET = new Set<string>(USER_OVERRIDABLE_ROLE_PERMISSION_IDS);
 
-/** Return detailed permissions whose per-account choices are enforced server-side. */
+/** Return detailed permissions supported for per-account configuration. */
 export function getUserOverridableRolePermissionIds(role: UserRole): RolePermissionId[] {
   return USER_OVERRIDABLE_ROLE_PERMISSION_IDS.filter((permissionId) =>
     (ROLE_PERMISSION_POLICIES[permissionId] as readonly UserRole[]).includes(role)

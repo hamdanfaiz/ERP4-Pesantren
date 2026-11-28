@@ -3,7 +3,7 @@ import { tenantBusinessDate } from "../utils/businessDate";
 import { readPostgrestRowsInPages } from "./postgrestPagination";
 import { listSupabaseReferenceItems } from "./supabaseReferenceCatalog";
 import type { StoredUserProfile } from "./identityStore";
-import { libraryStudentScope } from "../rbac";
+import { isRolePermissionAllowed, libraryStudentScope, type UserRole } from "../rbac";
 
 type Row = Record<string, any>;
 
@@ -115,7 +115,10 @@ async function tenantRows(table: string, tenantId: string, select: string, order
   });
 }
 
-export async function listSupabaseLibrarySnapshot(tenantIdentifier: string, actor: Pick<StoredUserProfile, "role" | "linkedSantriId">) {
+export async function listSupabaseLibrarySnapshot(
+  tenantIdentifier: string,
+  actor: Pick<StoredUserProfile, "role" | "linkedSantriId" | "modulePermissions">,
+) {
   const tenant = await resolveTenant(tenantIdentifier);
   const tenantId = tenant.id;
   const scope = libraryStudentScope(actor.role, actor.linkedSantriId);
@@ -124,13 +127,28 @@ export async function listSupabaseLibrarySnapshot(tenantIdentifier: string, acto
   }
   const isSantri = scope.kind === "linked-student";
   const linkedStudentId = isSantri ? scope.studentId : "";
+  const canRead = (permissionId: string) => isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions);
+  const canReadCatalog = canRead("library.tab.catalog");
+  const canReadCirculation = canRead("library.tab.circulation") && canRead("library.field.student-circulation");
+  const canReadRoster = canRead("library.field.circulation-roster");
+  if (!canRead("library.tab.dashboard") && !canReadCatalog && !canReadCirculation && !canRead("library.tab.digital")) {
+    throw new SupabaseLibraryError(403, "Tidak ada bagian Perpustakaan yang diberikan kepada akun ini.");
+  }
   const businessDate = tenantBusinessDate(new Date(), tenant.timeZone);
   const [books, circulationCounts, circulations, students, bookCategories] = await Promise.all([
-    tenantRows("library_books", tenantId, "id,title,author,category,category_reference_id,isbn,total_copies,shelf,status", "title.asc,id.asc", { status: "eq.active" }),
-    tenantRows("library_circulations", tenantId, "book_id,status", "id.asc"),
-    tenantRows("library_circulations", tenantId, "id,book_id,student_id,borrowed_on,due_on,returned_on,status", "borrowed_on.desc,id.desc", isSantri ? { student_id: "eq." + linkedStudentId } : {}),
-    tenantRows("students", tenantId, "id,name,nis,status", "name.asc,id.asc", isSantri ? { id: "eq." + linkedStudentId, status: "neq.Archived" } : { status: "neq.Archived" }),
-    listSupabaseReferenceItems(tenantId, "library_book_category"),
+    canReadCatalog || canReadCirculation
+      ? tenantRows("library_books", tenantId, "id,title,author,category,category_reference_id,isbn,total_copies,shelf,status", "title.asc,id.asc", { status: "eq.active" })
+      : Promise.resolve([]),
+    canReadCatalog
+      ? tenantRows("library_circulations", tenantId, "book_id,status", "id.asc")
+      : Promise.resolve([]),
+    canReadCirculation
+      ? tenantRows("library_circulations", tenantId, "id,book_id,student_id,borrowed_on,due_on,returned_on,status", "borrowed_on.desc,id.desc", isSantri ? { student_id: "eq." + linkedStudentId } : {})
+      : Promise.resolve([]),
+    canReadCirculation && (canReadRoster || isSantri)
+      ? tenantRows("students", tenantId, canReadRoster ? "id,name,nis,status" : "id,name,status", "name.asc,id.asc", isSantri ? { id: "eq." + linkedStudentId, status: "neq.Archived" } : { status: "neq.Archived" })
+      : Promise.resolve([]),
+    canReadCatalog ? listSupabaseReferenceItems(tenantId, "library_book_category") : Promise.resolve([]),
   ]);
   const inactiveStatuses = new Set(["archived", "archive", "arsip", "alumni", "graduated", "lulus", "inactive", "nonaktif", "tidak aktif", "dikeluarkan"]);
   const activeStudents = students.filter((student) => !inactiveStatuses.has(String(student.status || "").trim().toLowerCase()));
@@ -142,25 +160,26 @@ export async function listSupabaseLibrarySnapshot(tenantIdentifier: string, acto
   }
   return {
     businessDate,
-    books: books.map((book) => ({
+    books: canReadCatalog ? books.map((book) => ({
       id: String(book.id), title: String(book.title), author: String(book.author), category: String(book.category),
       categoryReferenceId: String(book.category_reference_id || ""),
       isbn: String(book.isbn || ""), totalCopies: Number(book.total_copies), shelf: String(book.shelf || ""),
       availableCopies: Math.max(0, Number(book.total_copies) - (counts.get(String(book.id)) || 0)),
-    })),
-    bookCategories: bookCategories.filter((item) => item.status === "active").map(({ id, code, name, description }) => ({ id, code, name, description })),
-    circulations: circulations.map((item) => {
+    })) : [],
+    bookCategories: canReadCatalog ? bookCategories.filter((item) => item.status === "active").map(({ id, code, name, description }) => ({ id, code, name, description })) : [],
+    circulations: canReadCirculation ? circulations.map((item) => {
       const book = booksById.get(String(item.book_id));
       const student = studentsById.get(String(item.student_id));
       return {
         id: String(item.id), bookId: String(item.book_id), bookTitle: String(book?.title || "Buku tidak aktif"),
-        studentId: String(item.student_id), student: String(student?.name || "Santri tidak aktif"),
-        nis: String(student?.nis || ""), borrowDate: String(item.borrowed_on), dueDate: String(item.due_on),
+        studentId: canReadRoster || isSantri ? String(item.student_id) : "",
+        student: canReadRoster || isSantri ? String(student?.name || "Santri tidak aktif") : "Santri",
+        nis: canReadRoster ? String(student?.nis || "") : "", borrowDate: String(item.borrowed_on), dueDate: String(item.due_on),
         returnedDate: item.returned_on || null, status: item.status === "returned" ? "Returned" : "Active",
         fine: 0,
       };
-    }),
-    students: activeStudents.map((student) => ({ id: String(student.id), name: String(student.name || ""), nis: String(student.nis || "") })),
+    }) : [],
+    students: canReadRoster ? activeStudents.map((student) => ({ id: String(student.id), name: String(student.name || ""), nis: String(student.nis || "") })) : [],
   };
 }
 

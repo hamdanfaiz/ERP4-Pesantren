@@ -95,6 +95,8 @@ export function SupabaseLibraryManager() {
   const canManageCirculation = isRolePermissionAllowed(role, "library.action.manage-circulation", user?.modulePermissions);
   const canManageDigitalAssets = isRolePermissionAllowed(role, "library.action.manage-digital-assets", user?.modulePermissions);
   const canReadCirculationRoster = isRolePermissionAllowed(role, "library.field.circulation-roster", user?.modulePermissions);
+  const canReadDigitalAssets = isRolePermissionAllowed(role, "library.tab.digital", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "library.field.digital-assets", user?.modulePermissions);
   const canImportLegacy = legacyArchiveImportEnabled && ["Admin", "SuperAdmin"].includes(role) && user?.modulePermissions?.library !== false;
   const visibleLibraryTabs = ([
     { id: "dashboard", label: "Ringkasan" },
@@ -109,7 +111,7 @@ export function SupabaseLibraryManager() {
   const refresh = useCallback(async (): Promise<Snapshot> => {
     const [payload, assetPayload] = await Promise.all([
       requestLibrary("/api/library/snapshot"),
-      requestLibrary("/api/library/assets"),
+      canReadDigitalAssets ? requestLibrary("/api/library/assets") : Promise.resolve({ enabled: false, assets: [] }),
     ]);
     const businessDate = isCalendarDate(payload.businessDate) ? payload.businessDate : tenantBusinessDate();
     const nextSnapshot: Snapshot = {
@@ -121,10 +123,9 @@ export function SupabaseLibraryManager() {
       digitalAssets: Array.isArray(assetPayload.assets) ? assetPayload.assets : [],
     };
     setDigitalAssetsEnabled(assetPayload.enabled === true);
-    if (assetPayload.enabled !== true) setActiveTab("catalog");
     setSnapshot(nextSnapshot);
     return nextSnapshot;
-  }, []);
+  }, [canReadDigitalAssets]);
 
   useEffect(() => {
     if (visibleLibraryTabs.length === 0) {
@@ -136,19 +137,21 @@ export function SupabaseLibraryManager() {
     let active = true;
     setLoading(true); setError("");
     setDigitalAssetsEnabled(false);
-    Promise.all([requestLibrary("/api/library/snapshot"), requestLibrary("/api/library/assets")])
+    Promise.all([
+      requestLibrary("/api/library/snapshot"),
+      canReadDigitalAssets ? requestLibrary("/api/library/assets") : Promise.resolve({ enabled: false, assets: [] }),
+    ])
       .then(([payload, assetPayload]) => {
         if (active) {
           const businessDate = isCalendarDate(payload.businessDate) ? payload.businessDate : tenantBusinessDate();
           setDigitalAssetsEnabled(assetPayload.enabled === true);
-          if (assetPayload.enabled !== true) setActiveTab("catalog");
           setSnapshot({ businessDate, books: Array.isArray(payload.books) ? payload.books : [], bookCategories: Array.isArray(payload.bookCategories) ? payload.bookCategories : [], students: Array.isArray(payload.students) ? payload.students : [], circulations: markOverdue(Array.isArray(payload.circulations) ? payload.circulations : [], businessDate), digitalAssets: Array.isArray(assetPayload.assets) ? assetPayload.assets : [] });
         }
       })
       .catch((loadError: any) => { if (active) setError(toERPUserMessage(loadError, "Data perpustakaan belum dapat dimuat.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [visibleLibraryTabKey, role, user?.modulePermissions?.library, user?.tenantId, user?.uid]);
+  }, [visibleLibraryTabKey, role, user?.modulePermissions?.library, user?.modulePermissions, canReadDigitalAssets, user?.tenantId, user?.uid]);
 
   const filteredBooks = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase("id-ID");

@@ -14,7 +14,7 @@ import { DEFAULT_TENANT_TIME_ZONE, formatTenantDateTime, tenantDate, tenantLocal
 type Question = {
   id: string; subject: string; grade: string; template: string; subjectReferenceId: string;
   gradeLevelReferenceId: string; templateReferenceId: string; text: string; options: string[];
-  correctAnswer: number; explanation: string; difficulty: string; tags: string[]; status: string;
+  correctAnswer: number | null; explanation: string; difficulty: string; tags: string[]; status: string;
 };
 type Student = { id: string; name: string; grade: string; className: string };
 type Exam = {
@@ -131,6 +131,17 @@ function ImportPreviewDetails({ preview }: { preview: ImportPreview | null }) {
 
 export function SupabaseCBTManager() {
   const { role, user } = useAuth();
+  const canReadDashboard = isRolePermissionAllowed(role, "cbt.tab.dashboard", user?.modulePermissions);
+  const canManageQuestions = isRolePermissionAllowed(role, "cbt.action.manage-questions", user?.modulePermissions);
+  const canReadAnswerKey = isRolePermissionAllowed(role, "cbt.field.answer-key", user?.modulePermissions);
+  const canReadQuestionExplanation = isRolePermissionAllowed(role, "cbt.field.question-explanation", user?.modulePermissions);
+  const canEditQuestionFields = canManageQuestions && canReadAnswerKey && canReadQuestionExplanation;
+  const canManageExams = isRolePermissionAllowed(role, "cbt.action.manage-exams", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "cbt.action.manage-assignments", user?.modulePermissions);
+  const canManageSettings = isRolePermissionAllowed(role, "cbt.action.manage-settings", user?.modulePermissions);
+  const canReadStudentRoster = isRolePermissionAllowed(role, "cbt.field.student-roster", user?.modulePermissions);
+  const visibleTabs = [...CBT_REFERENCE_TABS, ...(legacyArchiveImportEnabled ? [{ id: "import" as const, label: "Impor Arsip", icon: <RefreshCw className="h-4 w-4" /> }] : [])]
+    .filter((item) => isRolePermissionAllowed(role, `cbt.tab.${item.id}`, user?.modulePermissions));
   const tenantTimeZone = user?.tenantTimeZone || DEFAULT_TENANT_TIME_ZONE;
   const todayInTenant = tenantDate(new Date(), tenantTimeZone);
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
@@ -221,6 +232,11 @@ export function SupabaseCBTManager() {
   }, [user?.tenantId, tenantTimeZone]);
 
   useEffect(() => {
+    if (!canReadDashboard) {
+      setServerDashboardSummary(null);
+      setSummaryError("");
+      return;
+    }
     const interval = window.setInterval(() => {
       void requestCbt("/api/cbt/admin/summary").then((result) => {
         const candidate = result?.summary ?? result;
@@ -230,7 +246,11 @@ export function SupabaseCBTManager() {
       }).catch(() => setSummaryError("Ringkasan CBT belum dapat dimuat. Silakan muat ulang."));
     }, 60_000);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [canReadDashboard, role, user?.modulePermissions]);
+
+  useEffect(() => {
+    if (visibleTabs.length > 0 && !visibleTabs.some((item) => item.id === tab)) setTab(visibleTabs[0].id);
+  }, [visibleTabs.map((item) => item.id).join("|"), tab]);
 
   const refresh = useCallback(async (): Promise<boolean> => {
     setLoading(true); setError("");
@@ -240,9 +260,12 @@ export function SupabaseCBTManager() {
     try {
       const [snapshotRequest, summaryRequest] = await Promise.allSettled([
         requestCbt("/api/cbt/admin"),
-        requestCbt("/api/cbt/admin/summary"),
+        canReadDashboard ? requestCbt("/api/cbt/admin/summary") : Promise.resolve(null),
       ]);
-      if (summaryRequest.status === "fulfilled") {
+      if (!canReadDashboard) {
+        setServerDashboardSummary(null);
+        setSummaryError("");
+      } else if (summaryRequest.status === "fulfilled") {
         const candidate = summaryRequest.value?.summary ?? summaryRequest.value;
         const validSummary = candidate && typeof candidate === "object";
         setServerDashboardSummary(validSummary ? candidate as DashboardSummary : null);
@@ -346,9 +369,12 @@ export function SupabaseCBTManager() {
       return true;
     } catch (cause: any) { setSnapshot(EMPTY); setSnapshotUpdatedAt(null); setError(toERPUserMessage(cause, "Data CBT belum dapat dimuat.")); return false; }
     finally { setLoading(false); }
-  }, [user?.tenantId, user?.uid]);
+  }, [canReadDashboard, user?.tenantId, user?.uid]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (visibleTabs.length > 0) void refresh();
+    else { setSnapshot(EMPTY); setLoading(false); }
+  }, [refresh, visibleTabs.map((item) => item.id).join("|")]);
 
   const loadQuestionPage = useCallback(async (cursor: string | null, append: boolean) => {
     const requestId = ++questionPageRequestId.current;
@@ -435,7 +461,7 @@ export function SupabaseCBTManager() {
   }, [studentSearch, user?.tenantId, user?.uid]);
 
   useEffect(() => {
-    if (tab !== "exams" || loading) return;
+    if (tab !== "exams" || loading || !canManageExams || !canReadStudentRoster) return;
     const normalizedSearch = studentSearch.trim();
     if (normalizedSearch && Array.from(normalizedSearch).length < 3) {
       studentPageRequestId.current += 1;
@@ -449,7 +475,7 @@ export function SupabaseCBTManager() {
       window.clearTimeout(timer);
       studentPageRequestId.current += 1;
     };
-  }, [tab, loading, studentSearch, user?.tenantId, user?.uid, loadStudentPage]);
+  }, [tab, loading, canManageExams, canReadStudentRoster, studentSearch, user?.tenantId, user?.uid, loadStudentPage]);
 
   const loadExamPage = useCallback(async (cursor: string | null, append: boolean) => {
     const requestId = ++examPageRequestId.current;
@@ -654,7 +680,7 @@ export function SupabaseCBTManager() {
   }, [exam.subjectReferenceId, exam.gradeLevelReferenceId, user?.tenantId, user?.uid]);
 
   useEffect(() => {
-    if (tab !== "exams") return;
+    if (tab !== "exams" || !canManageExams) return;
     if (!exam.subjectReferenceId || !exam.gradeLevelReferenceId) {
       builderQuestionPageRequestId.current += 1;
       builderQuestionPageFilter.current = "";
@@ -672,7 +698,7 @@ export function SupabaseCBTManager() {
       builderQuestionPageRequestId.current += 1;
       builderQuestionPageFilter.current = "";
     };
-  }, [tab, exam.subjectReferenceId, exam.gradeLevelReferenceId, builderQuestionFilterKey, loadBuilderQuestionPage]);
+  }, [tab, canManageExams, exam.subjectReferenceId, exam.gradeLevelReferenceId, builderQuestionFilterKey, loadBuilderQuestionPage]);
 
   const updateSettingsDraft = (patch: Partial<CbtSettings>) => {
     settingsDirtyRef.current = true;
@@ -782,6 +808,7 @@ export function SupabaseCBTManager() {
   const saveQuestion = async (event: React.FormEvent) => {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
     try {
+      if (!canEditQuestionFields) throw new Error("Pengelolaan soal, kunci jawaban, dan pembahasan tidak diizinkan untuk akun ini.");
       const lastOption = form.options.reduce((last, value, index) => value.trim() ? index : last, -1);
       const options = form.options.slice(0, lastOption + 1).map((value) => value.trim());
       if (options.length < 2 || options.some((value) => !value) || Number(form.correctAnswer) >= options.length) {
@@ -909,13 +936,13 @@ export function SupabaseCBTManager() {
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
     {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"><Check className="h-4 w-4" />{notice}</div>}
 
-    <div className="grid gap-3 sm:grid-cols-3">
+    {canReadDashboard && <div className="grid gap-3 sm:grid-cols-3">
       {[{ label: "Bank soal", value: serverDashboardSummary?.activeQuestions ?? "—", icon: BookOpen }, { label: "Ujian", value: serverDashboardSummary?.totalExams ?? snapshot.exams.length, icon: CalendarClock }, { label: "Peserta ditugaskan", value: serverDashboardSummary?.totalAssignments ?? "—", icon: Users }].map((stat) => <article key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900"><div className="flex items-center justify-between text-sm text-slate-500"><span>{stat.label}</span><stat.icon className="h-4 w-4 text-indigo-700" /></div><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{stat.value}</p></article>)}
-    </div>
-    {summaryError && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">{summaryError}</div>}
+    </div>}
+    {canReadDashboard && summaryError && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">{summaryError}</div>}
 
-    <ERPTabs tabs={[...CBT_REFERENCE_TABS, ...(legacyArchiveImportEnabled ? [{ id: "import" as const, label: "Impor Arsip", icon: <RefreshCw className="h-4 w-4" /> }] : [])].filter((item) => isRolePermissionAllowed(role, `cbt.tab.${item.id}`, user?.modulePermissions))} value={tab} onChange={(id) => { setTab(id as Tab); setError(""); setNotice(""); }} ariaLabel="Bagian Ujian Berbasis Komputer" />
-    <SupabaseModuleReferenceSettings domains={["cbt_question_template"]} />
+    {visibleTabs.length > 0 ? <ERPTabs tabs={visibleTabs} value={tab} onChange={(id) => { setTab(id as Tab); setError(""); setNotice(""); }} ariaLabel="Bagian Ujian Berbasis Komputer" /> : <div role="note" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">Bagian CBT belum diberikan untuk akun ini.</div>}
+    {canManageSettings && <SupabaseModuleReferenceSettings domains={["cbt_question_template"]} />}
 
     {tab === "dashboard" && <div className="space-y-5">
       {loading ? <div role="status" className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900"><Loader2 className="h-4 w-4 animate-spin" />Memuat ringkasan ujian…</div> : !dashboardSummary ? <div role="status" className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">Ringkasan ujian belum dapat ditampilkan. Silakan muat ulang untuk mencoba kembali.</div> : <>
@@ -948,7 +975,7 @@ export function SupabaseCBTManager() {
 
     {tab === "settings" && <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900">
       <header className="border-b border-slate-200 p-5 dark:border-white/10"><h2 className="font-semibold text-slate-900 dark:text-white">Pengaturan ujian</h2><p className="mt-1 text-sm text-slate-500">Nilai ini menjadi pengaturan awal saat membuat sesi baru. Sesi yang sudah dibuat tidak berubah.</p>{snapshot.settings.updatedAt && <p className="mt-1 text-xs text-slate-500">Terakhir disimpan {formatTenantDateTime(snapshot.settings.updatedAt, tenantTimeZone)}</p>}</header>
-      {loading ? <div role="status" className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat pengaturan…</div> : <form onSubmit={saveSettings} className="space-y-5 p-5">
+      {loading ? <div role="status" className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat pengaturan…</div> : !canManageSettings ? <p role="note" className="m-5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">Akses pengelolaan pengaturan ujian tidak diberikan kepada akun ini.</p> : <form onSubmit={saveSettings} className="space-y-5 p-5">
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10"><p className="font-medium text-slate-800 dark:text-slate-100">Penilaian otomatis</p><p className="mt-1 text-sm text-slate-500">Soal pilihan ganda dinilai otomatis setelah peserta mengumpulkan ujian.</p><label className="mt-3 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" checked={true} disabled aria-label="Penilaian otomatis aktif" />Aktif</label></div>
           <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-4 text-sm text-slate-700 dark:border-white/10 dark:text-slate-200"><input type="checkbox" className="mt-1" checked={settingsDraft.shuffleQuestions} onChange={(event) => updateSettingsDraft({ shuffleQuestions: event.target.checked })} /><span><span className="block font-medium">Acak urutan soal</span><span className="mt-1 block text-slate-500">Menjadi nilai awal untuk sesi ujian baru; dapat disesuaikan saat membuat sesi.</span></span></label>
@@ -1081,14 +1108,14 @@ export function SupabaseCBTManager() {
       </div>
     </section>}
 
-    {tab === "questions" && <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]">
+      {tab === "questions" && <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]">
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between"><h2 className="font-semibold text-slate-900 dark:text-white">Bank soal pesantren</h2><input aria-label="Cari soal" className={FIELD + " mt-0 sm:max-w-xs"} placeholder="Cari soal, subjek, atau tag" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
-        {loading || questionPageLoading ? <div role="status" className="flex justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat bank soal…</div> : questionPageError ? <div role="alert" className="flex flex-col items-center gap-3 p-10 text-center text-sm text-rose-700 dark:text-rose-200"><span>{questionPageError}</span><button type="button" onClick={() => void loadQuestionPage(null, false)} className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Coba lagi</button></div> : visibleQuestions.length ? <div className="divide-y divide-slate-100 dark:divide-white/5">{visibleQuestions.map((question) => <article key={question.id} className="p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap gap-2 text-xs text-slate-500"><span>{question.subject}</span><span>·</span><span>{question.grade}</span><span>·</span><span>{question.template}</span>{question.status !== "active" && <span className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-white/10">Arsip</span>}</div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-200">{displayCbtQuestionText(question.text)}</p><ol className="mt-2 grid gap-1 text-xs text-slate-500 sm:grid-cols-2">{question.options.map((option, index) => <li key={index} className={index === question.correctAnswer ? "font-semibold text-emerald-700 dark:text-emerald-300" : ""}>{String.fromCharCode(65 + index)}. {option}</li>)}</ol></div><button type="button" disabled={question.status !== "active"} onClick={() => editQuestion(question)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:text-slate-200">Ubah</button></div></article>)}</div> : questionListHasUnexpectedEmptyState ? <div role="status" className="flex flex-col items-center gap-3 p-10 text-center text-sm text-amber-800 dark:text-amber-100"><span>Ringkasan mencatat soal aktif, tetapi daftar belum menampilkan hasil. Muat ulang daftar soal.</span><button type="button" onClick={() => void loadQuestionPage(null, false)} className="rounded-lg border border-amber-300 px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-50 dark:border-amber-400/30 dark:text-amber-100 dark:hover:bg-amber-400/10">Muat ulang daftar soal</button></div> : <div className="p-10 text-center text-sm text-slate-500">Belum ada soal untuk ditampilkan.</div>}
+        {loading || questionPageLoading ? <div role="status" className="flex justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat bank soal…</div> : questionPageError ? <div role="alert" className="flex flex-col items-center gap-3 p-10 text-center text-sm text-rose-700 dark:text-rose-200"><span>{questionPageError}</span><button type="button" onClick={() => void loadQuestionPage(null, false)} className="rounded-lg border border-slate-300 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Coba lagi</button></div> : visibleQuestions.length ? <div className="divide-y divide-slate-100 dark:divide-white/5">{visibleQuestions.map((question) => <article key={question.id} className="p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap gap-2 text-xs text-slate-500"><span>{question.subject}</span><span>·</span><span>{question.grade}</span><span>·</span><span>{question.template}</span>{question.status !== "active" && <span className="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-white/10">Arsip</span>}</div><p className="mt-2 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-200">{displayCbtQuestionText(question.text)}</p><ol className="mt-2 grid gap-1 text-xs text-slate-500 sm:grid-cols-2">{question.options.map((option, index) => <li key={index} className={canReadAnswerKey && index === question.correctAnswer ? "font-semibold text-emerald-700 dark:text-emerald-300" : ""}>{String.fromCharCode(65 + index)}. {option}</li>)}</ol>{!canReadAnswerKey && <p className="mt-2 text-xs text-slate-500">Kunci jawaban tidak ditampilkan.</p>}</div>{canEditQuestionFields && <button type="button" disabled={question.status !== "active"} onClick={() => editQuestion(question)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:text-slate-200">Ubah</button>}</div></article>)}</div> : questionListHasUnexpectedEmptyState ? <div role="status" className="flex flex-col items-center gap-3 p-10 text-center text-sm text-amber-800 dark:text-amber-100"><span>Ringkasan mencatat soal aktif, tetapi daftar belum menampilkan hasil. Muat ulang daftar soal.</span><button type="button" onClick={() => void loadQuestionPage(null, false)} className="rounded-lg border border-amber-300 px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-50 dark:border-amber-400/30 dark:text-amber-100 dark:hover:bg-amber-400/10">Muat ulang daftar soal</button></div> : <div className="p-10 text-center text-sm text-slate-500">Belum ada soal untuk ditampilkan.</div>}
       </section>
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
         <div className="mb-4 flex items-center gap-2"><Plus className="h-4 w-4 text-indigo-700" /><h2 className="font-semibold text-slate-900 dark:text-white">{editingQuestionId ? "Ubah soal" : "Tambah soal"}</h2></div>
-        <form onSubmit={saveQuestion} className="space-y-3">
+        {canEditQuestionFields ? <form onSubmit={saveQuestion} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2"><label className={LABEL}>Mata pelajaran<select required className={FIELD} value={form.subjectReferenceId} onChange={(e) => setForm({ ...form, subjectReferenceId: e.target.value })}><option value="">Pilih mata pelajaran</option>{snapshot.references.subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className={LABEL}>Jenjang pendidikan<select required className={FIELD} value={form.gradeLevelReferenceId} onChange={(e) => setForm({ ...form, gradeLevelReferenceId: e.target.value })}><option value="">Pilih jenjang</option>{snapshot.references.gradeLevels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>
           <div className="grid gap-3 sm:grid-cols-2"><label className={LABEL}>Paket soal<select required className={FIELD} value={form.templateReferenceId} onChange={(e) => setForm({ ...form, templateReferenceId: e.target.value })}><option value="">Pilih paket soal</option>{snapshot.references.templates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className={LABEL}>Kesulitan<select className={FIELD} value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value })}><option value="Easy">Mudah</option><option value="Medium">Sedang</option><option value="Hard">Sulit</option></select></label></div>
           {(!snapshot.references.subjects.length || !snapshot.references.gradeLevels.length || !snapshot.references.templates.length) && <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Pilih mata pelajaran dan jenjang yang sudah dikelola di Akademik, serta paket soal dari Pengaturan kategori modul CBT.</p>}
@@ -1097,7 +1124,7 @@ export function SupabaseCBTManager() {
           <div className="grid gap-3 sm:grid-cols-2"><label className={LABEL}>Indeks jawaban benar<select className={FIELD} value={form.correctAnswer} onChange={(e) => setForm({ ...form, correctAnswer: e.target.value })}>{form.options.map((_, index) => <option key={index} value={index}>{String.fromCharCode(65 + index)}</option>)}</select></label><label className={LABEL}>Tag, pisahkan dengan koma<input className={FIELD} value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} /></label></div>
           <label className={LABEL}>Pembahasan<textarea rows={2} maxLength={4000} className={FIELD} value={form.explanation} onChange={(e) => setForm({ ...form, explanation: e.target.value })} /></label>
           <div className="flex gap-2">{editingQuestionId && <button type="button" onClick={resetQuestion} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-white/10 dark:text-slate-200">Batal</button>}<button type="submit" disabled={saving || !snapshot.references.subjects.length || !snapshot.references.gradeLevels.length || !snapshot.references.templates.length || !form.subjectReferenceId || !form.gradeLevelReferenceId || !form.templateReferenceId} className={BUTTON + " flex-1"}>{saving ? "Menyimpan…" : "Simpan"}</button></div>
-        </form>
+        </form> : <p role="note" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">Form soal memerlukan izin mengelola soal, melihat kunci jawaban, dan melihat pembahasan.</p>}
       </section>
     </div>}
 
@@ -1111,7 +1138,7 @@ export function SupabaseCBTManager() {
       </section>
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
         <h2 className="mb-4 font-semibold text-slate-900 dark:text-white">Buat jadwal ujian</h2>
-        {loading ? <p className="text-sm text-slate-500">Memuat daftar santri pesantren…</p> : <form onSubmit={submitExam} className="space-y-3">
+        {loading && canManageExams && canReadStudentRoster ? <p className="text-sm text-slate-500">Memuat daftar santri pesantren…</p> : canManageExams && canReadStudentRoster ? <form onSubmit={submitExam} className="space-y-3">
           <label className={LABEL}>Nama ujian<input required maxLength={180} className={FIELD} value={exam.title} onChange={(e) => setExam({ ...exam, title: e.target.value })} /></label>
           <div className="grid gap-3 sm:grid-cols-2"><label className={LABEL}>Mata pelajaran<select required className={FIELD} value={exam.subjectReferenceId} onChange={(e) => { setExam({ ...exam, subjectReferenceId: e.target.value, gradeLevelReferenceId: "" }); setSelectedQuestions([]); setBuilderQuestionPage(EMPTY_QUESTION_PAGE); builderQuestionPageFilter.current = ""; }}><option value="">Pilih mata pelajaran</option>{snapshot.references.subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className={LABEL}>Jenjang<select required className={FIELD} value={exam.gradeLevelReferenceId} onChange={(e) => { setExam({ ...exam, gradeLevelReferenceId: e.target.value }); setSelectedQuestions([]); setBuilderQuestionPage(EMPTY_QUESTION_PAGE); builderQuestionPageFilter.current = ""; }}><option value="">Pilih jenjang</option>{snapshot.references.gradeLevels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>
           <div className="grid gap-3 sm:grid-cols-2"><label className={LABEL}>Mulai<input type="datetime-local" required className={FIELD} value={exam.startsAt} onChange={(e) => setExam({ ...exam, startsAt: e.target.value })} /></label><label className={LABEL}>Akhir jendela<input type="datetime-local" required className={FIELD} value={exam.endsAt} onChange={(e) => setExam({ ...exam, endsAt: e.target.value })} /></label></div>
@@ -1141,7 +1168,7 @@ export function SupabaseCBTManager() {
             {studentPageError && <button type="button" onClick={() => void loadStudentPage(studentPage.items.length ? studentPage.nextCursor : null, studentPage.items.length > 0)} disabled={studentPageLoading} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50 dark:border-rose-400/20 dark:text-rose-300">Coba muat ulang santri</button>}
           </fieldset>
           <button type="submit" disabled={saving || !eligibleQuestions.length || !selectedQuestionCount || !selectedStudents.length || selectedStudents.length > 500} className={BUTTON + " w-full"}>{saving ? "Menyimpan…" : "Simpan sesi & tugaskan santri"}</button>
-        </form>}
+        </form> : <p role="note" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">Akses untuk membuat ujian dan mengelola peserta tidak diberikan kepada akun ini.</p>}
       </section>
     </div>}
 
