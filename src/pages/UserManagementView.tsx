@@ -85,10 +85,10 @@ function actorCanGrantModule(
 function getStoredRolePermissionOverrides(
   role: UserRole,
   permissions?: Record<string, boolean> | null,
-): Partial<Record<RolePermissionId, false>> {
+): Partial<Record<RolePermissionId, boolean>> {
   return Object.fromEntries(getUserOverridableRolePermissionIds(role)
-    .filter((permissionId) => permissions?.[permissionId] === false)
-    .map((permissionId) => [permissionId, false])) as Partial<Record<RolePermissionId, false>>;
+    .filter((permissionId) => typeof permissions?.[permissionId] === "boolean")
+    .map((permissionId) => [permissionId, permissions?.[permissionId]])) as Partial<Record<RolePermissionId, boolean>>;
 }
 
 export function UserManagementView() {
@@ -123,7 +123,7 @@ export function UserManagementView() {
   const [createTempPassword, setCreateTempPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [createPermissions, setCreatePermissions] = useState<Record<string, boolean>>({});
-  const [createRolePermissionOverrides, setCreateRolePermissionOverrides] = useState<Partial<Record<RolePermissionId, false>>>({});
+  const [createRolePermissionOverrides, setCreateRolePermissionOverrides] = useState<Partial<Record<RolePermissionId, boolean>>>({});
   const [createLinkedName, setCreateLinkedName] = useState('');
   const [createLinkedNis, setCreateLinkedNis] = useState('');
   const [guardianCandidates, setGuardianCandidates] = useState<Array<{ id: string; name: string; students: Array<{ id: string; nis: string; name: string; grade: string }> }>>([]);
@@ -139,7 +139,7 @@ export function UserManagementView() {
   const [editOrganizationUnitId, setEditOrganizationUnitId] = useState('');
   const [editStatus, setEditStatus] = useState<'active' | 'disabled'>('active');
   const [editPermissions, setEditPermissions] = useState<Record<string, boolean>>({});
-  const [editRolePermissionOverrides, setEditRolePermissionOverrides] = useState<Partial<Record<RolePermissionId, false>>>({});
+  const [editRolePermissionOverrides, setEditRolePermissionOverrides] = useState<Partial<Record<RolePermissionId, boolean>>>({});
   const [isUpdating, setIsUpdating] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 

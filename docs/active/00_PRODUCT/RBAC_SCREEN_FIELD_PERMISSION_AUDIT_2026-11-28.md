@@ -22,18 +22,18 @@ RBAC tidak cukup membatasi modul. Menu/tab, tindakan, dan kolom/data yang ditamp
 - Asrama membatasi identitas santri ke layar petugas, membatasi tiket fasilitas Santri/Wali ke tiket milik akunnya dan kamarnya, serta tidak mengirim nama pelapor kepada Santri/Wali. Penempatan kamar dan penugasan staf hanya untuk Admin/SuperAdmin; Ustadz hanya melihat data operasional di lokasi yang ditugaskan.
 - CBT mengikuti kemampuan API saat ini: Santri memakai halaman peserta khusus; tab pengelolaan hanya untuk Admin/SuperAdmin. Menu CBT Ustadz disembunyikan sampai endpoint guru yang dibatasi berdasarkan penugasan tersedia, agar menu tidak tampak aktif tetapi berakhir dengan penolakan API.
 - Helper RLS `private.has_module_access` diperbarui agar izin modul eksplisit tidak dapat menaikkan role. Kebijakan SuperAdmin tetap mengikuti katalog modul yang dikenal.
-- Matriks Pengaturan untuk modul tetap menjadi baseline role. Baseline tab/aksi/kolom di source tidak dapat dinaikkan melalui UI; form pengguna hanya dapat mencabut izin terdaftar per akun.
+- Matriks role di source tetap menjadi batas tertinggi. Form pengguna dapat memilih akses tab/tindakan/data per akun untuk izin yang didukung server; pilihan tersebut tidak dapat melampaui modul atau baseline role.
 
-## Pembaruan: pembatasan izin rinci per akun
+## Pembaruan: pilihan izin rinci per akun
 
-- Form tambah dan ubah pengguna sekarang memiliki bagian **Hak akses rinci: bagian, tindakan, dan data**. Role tetap menentukan batas maksimum. Pengaturan per akun hanya menampilkan izin yang saat ini sudah ditegakkan oleh route atau proyeksi respons server: sebagian Tahfidz, Akademik, LMS, Komunikasi, dan Asrama.
-- Pengaturan hanya menyimpan penolakan eksplisit untuk daftar izin yang telah diverifikasi penegakannya di server. Klien/API tidak dapat memberi izin di luar baseline role; izin rinci yang belum ditegakkan server, ID tak dikenal, dan nilai `true` pada override ditolak.
+- Form tambah dan ubah pengguna memiliki bagian **Hak akses rinci: tab, tindakan, dan data**. Setiap pilihan mengikuti akses role sebagai nilai awal; Admin dapat mengaktifkan atau membatasi izin per akun. Hanya izin yang sudah ditegakkan oleh route atau proyeksi respons server yang dapat diubah.
+- Pengaturan menyimpan pilihan eksplisit `true`/`false` per akun hanya untuk izin yang sudah ditegakkan oleh route atau proyeksi data server. `true` hanya dapat memilih izin yang termasuk baseline role; module ceiling, tenant scope, dan role tetap membatasi akses. ID tak dikenal dan izin di luar baseline ditolak.
 - Hak SuperAdmin tidak dapat dicabut melalui override rinci; seperti batas modulnya, role ini tetap mengikuti kebijakan fitur eksplisit di source.
-- Pengubahan role yang membuka akses baru pada modul di luar kewenangan Admin ditolak server. Hak rinci pada modul yang dinonaktifkan tetap tidak dapat digunakan meski ada override yang tersimpan.
+- Pengubahan role yang membuka akses baru pada modul atau izin rinci di luar kewenangan Admin ditolak server. Hak rinci pada modul yang dinonaktifkan tetap tidak dapat digunakan meski ada pilihan akses yang tersimpan.
 - Endpoint Tahfidz kini memeriksa izin tab/tindakan yang sama dengan UI; roster pencarian, leaderboard, riwayat, sesi, target, halaqah, dan penilaian antar-santri menolak akses langsung bila izin terkait dicabut. Snapshot menyaring statistik dashboard, catatan, target, dan roster sesuai izin terdaftar.
 - Data field sensitif pada rekaman Tahfidz serta audit dan pelapor fasilitas Asrama kini juga mengikuti penolakan per akun saat server menyusun respons, bukan hanya disembunyikan oleh komponen.
-- Data override yang didukung disimpan bersama JSON `module_permissions` yang sudah tersedia; tidak diperlukan migration schema baru. API merapikan override saat role berubah agar hanya pembatasan yang masih berlaku untuk role baru yang dipertahankan. Hak akses per akun untuk tab/bidang Finance, Library, CBT, dan layar baca gabungan yang belum memiliki proyeksi server tetap tidak ditawarkan.
-- Registry role/tab/aksi/data yang sudah ada tetap merupakan kebijakan baseline di source, bukan konfigurasi role global per tenant. Kemampuan UI ini mengatur pengecualian per akun secara deny-only.
+- Pilihan per akun yang didukung disimpan bersama JSON `module_permissions` yang sudah tersedia; tidak diperlukan migration schema baru. API merapikan pilihan saat role berubah agar hanya izin yang masih berlaku pada role baru yang dipertahankan. Hak akses per akun untuk tab/bidang Finance, Library, CBT, dan layar baca gabungan yang belum memiliki proyeksi server tetap tidak ditawarkan.
+- Registry role/tab/aksi/data yang sudah ada tetap merupakan kebijakan baseline di source, bukan konfigurasi role global per tenant. Admin dapat menyesuaikan pilihan pengguna satu per satu pada izin yang sudah didukung; template role global tenant masih belum tersedia.
 
 ## Matriks role yang diperiksa
 
@@ -72,11 +72,11 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 
 ## Status verifikasi
 
-- `npm run test:rbac-permissions` sebelumnya lulus, sebelum daftar override per akun dibatasi ke izin yang telah diverifikasi penegakannya di server; perlu dijalankan ulang setelah revisi ini.
-- `npm run lint` (`tsc --noEmit`) dan `npm run build` lulus setelah revisi ini. Vite tetap menampilkan peringatan ukuran chunk PDF dan anotasi dependency; build berhasil.
-- `git diff --check` lulus setelah revisi ini.
-- `npm run test:api:auth-tenant` belum dijalankan: Supabase CLI dan Docker tidak tersedia pada workspace ini. Pemeriksaan HTTP yang baru ditambahkan masih harus berjalan pada CI atau lingkungan lokal dengan Supabase.
-- VQE staging sebelumnya mengembalikan hasil role-helper yang sesuai untuk Admin, Ustadz, dan Santri setelah migrasi. UI override per akun dan pemeriksaan API baru pada branch ini masih perlu diuji pada preview lintas-role. Production PTSAS tidak diubah. UAT lintas-role belum selesai.
+- CI run #2811 pada commit PR terbaru lulus. Rangkaian CI mencakup tes izin RBAC, build frontend dan pemeriksaan bundle Firebase, instalasi pelanggan, migrasi/pgTAP, serta API autentikasi dan isolasi tenant.
+- Pemeriksaan lokal `npm run lint`, `npm run build`, `npm run test:ui-copy`, dan `git diff --check` lulus. Vite masih menampilkan peringatan ukuran chunk PDF dan anotasi dependency; build berhasil.
+- Tes API lokal belum dijalankan karena Docker tidak tersedia pada workspace. Padanan API dan database dijalankan pada CI dengan Supabase lokal terisolasi.
+- Pemeriksaan role-helper VQE yang dilakukan sebelum perubahan branch ini pernah sesuai untuk Admin, Ustadz, dan Santri. Namun UAT visual lintas-role pada commit PR terbaru—termasuk override per akun, pembatasan field, akses langsung ke tab, dan penolakan API—belum selesai.
+- Migrasi `20270409000000_rbac_role_module_ceiling.sql` belum diterapkan ke VQE atau Production PTSAS. Production tidak diubah.
 
 ## Verifikasi lanjutan
 

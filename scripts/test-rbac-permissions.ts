@@ -62,12 +62,42 @@ assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", 
 assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": false }, "Ustadz"), true);
 assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Ustadz"), false, "per-account tab overrides stay unavailable until the corresponding API projection enforces them");
 assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Santri"), false, "an override cannot be assigned to a role outside the baseline");
-assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": true }, "Ustadz"), false, "screen overrides are deny-only");
+assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": true }, "Ustadz"), true, "an account may select an action inside its role baseline");
+assert.equal(isValidRolePermissionOverrides({ "tahfidz.tab.records": true }, "Santri"), true, "an account may explicitly allow a supported learner tab");
+assert.equal(isValidRolePermissionOverrides({ "tahfidz.tab.parent": true }, "Santri"), false, "an account cannot gain a tab outside the role baseline");
 assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "SuperAdmin"), false, "SuperAdmin rights cannot be reduced");
 assert.equal(isRolePermissionAllowed("SuperAdmin", "academic.tab.journal", { "academic.tab.journal": false }), true, "stale detailed denials cannot reduce SuperAdmin access");
 assert.equal(isValidRolePermissionOverrides({ "academic.tab.unknown": false }, "Ustadz"), false, "unknown screen permissions are rejected");
-assert.equal(isValidModulePermissions({ tahfidz: true, "tahfidz.field.record-notes": false }), true, "stored profile permissions accept only known feature denials alongside module settings");
-assert.equal(isValidModulePermissions({ tahfidz: true, "tahfidz.field.record-notes": true }), false, "stored profile permissions cannot persist feature grants");
+assert.equal(isValidModulePermissions({ tahfidz: true, "tahfidz.field.record-notes": false }), true, "stored profile permissions accept known feature choices alongside module settings");
+assert.equal(isValidModulePermissions({ tahfidz: true, "tahfidz.field.record-notes": true }), true, "stored profile permissions can persist an in-role feature choice");
+assert.equal(isValidModulePermissions({ tahfidz: true, "tahfidz.tab.unknown": true }), false, "stored profile permissions reject unknown feature keys");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.record-setoran", { "tahfidz.action.record-setoran": true }), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.record-setoran", { "tahfidz.action.record-setoran": false }), false);
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.moderate-peer-review", { "tahfidz.action.moderate-peer-review": true }), false, "an explicit account selection cannot elevate above the role baseline");
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants("Admin", { tahfidz: false }, "Ustadz", { "tahfidz.action.record-setoran": true }),
+  ["tahfidz.action.record-setoran"],
+  "an administrator without module scope cannot grant a detailed permission",
+);
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants("Admin", { tahfidz: false }, "Ustadz", { tahfidz: false, "tahfidz.action.record-setoran": true }),
+  ["tahfidz.action.record-setoran"],
+  "a dormant granular grant still requires module scope before its parent module can be enabled later",
+);
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants("Admin", {}, "Ustadz", { "tahfidz.action.record-setoran": true }),
+  [],
+  "an administrator may assign any in-role permission within a module they administer",
+);
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants(
+    "Admin", { tahfidz: false }, "Ustadz",
+    { tahfidz: false, "tahfidz.action.record-setoran": true },
+    "Ustadz", { tahfidz: false },
+  ),
+  ["tahfidz.action.record-setoran"],
+  "an update cannot add a dormant granular grant without module scope",
+);
 assert.deepEqual(
   findUnauthorizedRolePermissionGrants(
     "Santri", {}, "Walisantri", {}, "Walisantri", { "communication.action.acknowledge-announcement": false },

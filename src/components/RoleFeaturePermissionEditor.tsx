@@ -11,9 +11,9 @@ import { ALL_MODULE_LIST } from "../services/systemSettingsService";
 import type { ModuleId } from "../types";
 
 const PERMISSION_KIND_LABEL: Record<string, string> = {
-  tab: "Bagian",
+  tab: "Tab",
   action: "Tindakan",
-  field: "Data sensitif",
+  field: "Data",
 };
 
 const PERMISSION_NAME_LABEL: Record<string, string> = {
@@ -163,11 +163,11 @@ export function RoleFeaturePermissionEditor({
 }: {
   role: UserRole;
   modulePermissions: Record<string, boolean>;
-  overrides: Partial<Record<RolePermissionId, false>>;
+  overrides: Partial<Record<RolePermissionId, boolean>>;
   actorRole: UserRole;
   actorPermissions?: Record<string, boolean> | null;
   disabled?: boolean;
-  onChange: (next: Partial<Record<RolePermissionId, false>>) => void;
+  onChange: (next: Partial<Record<RolePermissionId, boolean>>) => void;
 }) {
   const byModule = new Map<string, RolePermissionId[]>();
   for (const permissionId of getUserOverridableRolePermissionIds(role)) {
@@ -184,12 +184,18 @@ export function RoleFeaturePermissionEditor({
 
   return <details className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]">
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden dark:text-slate-100">
-      <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Hak akses rinci: bagian, tindakan, dan data</span>
+      <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Hak akses rinci: tab, tindakan, dan data</span>
       <span className="mt-1 block pl-6 text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
-        Peran menentukan batas akses. Centang izin untuk membatasi fitur yang dapat digunakan akun ini.
+        Pilihan awal mengikuti peran. Sesuaikan akses tiap akun; peran dan modul tetap menjadi batas tertinggi.
       </span>
     </summary>
     <div className="max-h-80 space-y-3 overflow-y-auto border-t border-slate-200 p-3 dark:border-white/10">
+      <div className="flex justify-end">
+        <button type="button" onClick={() => onChange({})} disabled={disabled}
+          className="rounded-md px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white">
+          Kembalikan ke bawaan peran
+        </button>
+      </div>
       {groups.map(([moduleId, permissionIds]) => {
         const moduleEnabled = isModuleAccessible(role, moduleId as ModuleId, modulePermissions);
         const actorCanManage = actorCanManageModule(actorRole, actorPermissions, moduleId);
@@ -199,20 +205,22 @@ export function RoleFeaturePermissionEditor({
           <div className="grid gap-1.5 sm:grid-cols-2">
             {permissionIds.map((permissionId) => {
               const [, kind, name] = permissionId.split(".");
-              const restricted = overrides[permissionId] === false;
+              const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
               const allowedByRole = isRolePermissionAllowed(role, permissionId);
+              const enabled = hasOverride ? overrides[permissionId] === true : allowedByRole;
               return <label key={permissionId}
-                className={`flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition-colors ${restricted ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100" : "border-slate-200 text-slate-600 hover:border-emerald-300 dark:border-white/10 dark:text-slate-300"} ${allowedByRole && moduleEnabled && actorCanManage ? "cursor-pointer" : "cursor-not-allowed"}`}>
-                <input type="checkbox" checked={restricted} disabled={!allowedByRole || !moduleEnabled || !actorCanManage || disabled}
+                className={`flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition-colors ${enabled ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100"} ${allowedByRole && moduleEnabled && actorCanManage ? "cursor-pointer" : "cursor-not-allowed"}`}>
+                <input type="checkbox" checked={enabled} disabled={!allowedByRole || !moduleEnabled || !actorCanManage || disabled}
                   onChange={(event) => {
                     const next = { ...overrides };
-                    if (event.target.checked) next[permissionId] = false;
-                    else delete next[permissionId];
+                    next[permissionId] = event.target.checked;
                     onChange(next);
                   }}
-                  aria-label={`Batasi akses ${PERMISSION_KIND_LABEL[kind] || kind}: ${humanizePermissionName(name)}`} />
+                  aria-label={`${enabled ? "Berikan akses" : "Batasi akses"} ${PERMISSION_KIND_LABEL[kind] || kind}: ${humanizePermissionName(name)}`} />
                 <span className="min-w-0 flex-1"><span className="font-semibold">{PERMISSION_KIND_LABEL[kind] || kind}</span> · {humanizePermissionName(name)}</span>
-                {restricted && <span className="shrink-0 text-[10px] font-semibold text-amber-800 dark:text-amber-200">Dibatasi</span>}
+                <span className={`shrink-0 text-[10px] font-semibold ${enabled ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200"}`}>
+                  {hasOverride ? (enabled ? "Khusus akun" : "Dibatasi") : "Bawaan peran"}
+                </span>
               </label>;
             })}
           </div>

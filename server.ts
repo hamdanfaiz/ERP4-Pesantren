@@ -354,14 +354,14 @@ function resolveUserModulePermissions(
   ALL_SYSTEM_MODULES.forEach((modId) => {
     result[modId] = isModuleAccessible(safeRole, modId, perms);
   });
-  // Keep only deny overrides that belong to the target role's current baseline.
-  // Sub-module grants are immutable source policy and are never stored here.
+  // Keep only explicit per-account choices for permissions that exist inside
+  // the target role's immutable baseline. The baseline remains the hard ceiling.
   const overrides = safeRole === "SuperAdmin" ? {} : rolePermissionOverrides ?? perms ?? {};
   Object.entries(overrides).forEach(([permissionId, allowed]) => {
-    if (allowed === false
-      && isValidRolePermissionOverrides({ [permissionId]: false }, safeRole)
+    if (typeof allowed === "boolean"
+      && isValidRolePermissionOverrides({ [permissionId]: allowed }, safeRole)
       && isRolePermissionAllowed(safeRole, permissionId)) {
-      result[permissionId] = false;
+      result[permissionId] = allowed;
     }
   });
   return result;
@@ -4217,7 +4217,7 @@ async function startServer() {
       return res.status(400).json({ code: "INVALID_MODULE_PERMISSIONS", error: "Format izin modul tidak valid." });
     }
     if (requestedRolePermissionOverrides != null && !isValidRolePermissionOverrides(requestedRolePermissionOverrides, "Walisantri")) {
-      return res.status(400).json({ code: "INVALID_ROLE_PERMISSION_OVERRIDES", error: "Pembatasan akses rinci tidak sesuai dengan role Wali Santri." });
+      return res.status(400).json({ code: "INVALID_ROLE_PERMISSION_OVERRIDES", error: "Pilihan akses rinci tidak sesuai dengan peran Wali Santri." });
     }
     const permissions = resolveUserModulePermissions(
       "Walisantri",
@@ -4231,10 +4231,18 @@ async function startServer() {
       "Walisantri",
       permissions,
     );
-    if (unauthorizedGrants.length) {
+    const unauthorizedRolePermissionGrants = findUnauthorizedRolePermissionGrants(
+      actor.role as UserRole,
+      actor.modulePermissions,
+      "Walisantri",
+      permissions,
+    );
+    if (unauthorizedGrants.length || unauthorizedRolePermissionGrants.length) {
       return res.status(403).json({
-        code: "FORBIDDEN_MODULE_PERMISSION",
-        error: "Izin modul yang diminta melampaui batas role atau kewenangan akun Anda.",
+        code: unauthorizedRolePermissionGrants.length ? "FORBIDDEN_ROLE_PERMISSION" : "FORBIDDEN_MODULE_PERMISSION",
+        error: unauthorizedRolePermissionGrants.length
+          ? "Izin bagian, tindakan, atau data yang diminta melampaui kewenangan akun Anda."
+          : "Izin modul yang diminta melampaui batas role atau kewenangan akun Anda.",
       });
     }
     try {
@@ -4436,7 +4444,7 @@ async function startServer() {
       return res.status(400).json({ code: "INVALID_MODULE_PERMISSIONS", error: "Format izin modul tidak valid." });
     }
     if (rolePermissionOverrides != null && !isValidRolePermissionOverrides(rolePermissionOverrides, role as UserRole)) {
-      return res.status(400).json({ code: "INVALID_ROLE_PERMISSION_OVERRIDES", error: "Pembatasan akses rinci tidak sesuai dengan role yang dipilih." });
+      return res.status(400).json({ code: "INVALID_ROLE_PERMISSION_OVERRIDES", error: "Pilihan akses rinci tidak sesuai dengan peran yang dipilih." });
     }
 
     if (actor.role === "Admin") {
@@ -4463,6 +4471,12 @@ async function startServer() {
       role as UserRole,
       finalPermissions,
     );
+    const unauthorizedRolePermissionGrants = findUnauthorizedRolePermissionGrants(
+      actor.role as UserRole,
+      actor.modulePermissions,
+      role as UserRole,
+      finalPermissions,
+    );
     // Check explicit requests before role defaults clamp them. Silently
     // dropping a requested grant can hide a misconfigured account form and
     // makes unauthorized attempts look like unrelated Auth failures.
@@ -4474,10 +4488,12 @@ async function startServer() {
         role as UserRole,
         modulePermissions,
       );
-    if (unauthorizedGrants.length || explicitlyUnauthorizedGrants.length) {
+    if (unauthorizedGrants.length || explicitlyUnauthorizedGrants.length || unauthorizedRolePermissionGrants.length) {
       return res.status(403).json({
-        code: "FORBIDDEN_MODULE_PERMISSION",
-        error: "Izin modul yang diminta melampaui batas role atau kewenangan akun Anda.",
+        code: unauthorizedRolePermissionGrants.length ? "FORBIDDEN_ROLE_PERMISSION" : "FORBIDDEN_MODULE_PERMISSION",
+        error: unauthorizedRolePermissionGrants.length
+          ? "Izin bagian, tindakan, atau data yang diminta melampaui kewenangan akun Anda."
+          : "Izin modul yang diminta melampaui batas role atau kewenangan akun Anda.",
       });
     }
 
@@ -4575,7 +4591,7 @@ async function startServer() {
         newRole = role;
       }
       if (hasRolePermissionOverrides && !isValidRolePermissionOverrides(rolePermissionOverrides, newRole as UserRole)) {
-        return res.status(400).json({ code: "INVALID_ROLE_PERMISSION_OVERRIDES", error: "Pembatasan akses rinci tidak sesuai dengan role yang dipilih." });
+        return res.status(400).json({ code: "INVALID_ROLE_PERMISSION_OVERRIDES", error: "Pilihan akses rinci tidak sesuai dengan peran yang dipilih." });
       }
 
       if (newRole === "Ustadz") {

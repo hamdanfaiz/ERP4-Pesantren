@@ -37,8 +37,8 @@ export const ROLE_MODULES: Record<UserRole, ModuleId[]> = {
 /**
  * Role-scoped permissions below module level. These policies are the source of
  * truth for screen visibility and sensitive actions/fields. A role cannot gain
- * a permission merely because another role has it, and an account-level module
- * grant cannot expand beyond its role's module ceiling.
+ * a permission merely because another role has it, and account-level choices
+ * cannot expand beyond the role's permission or module ceiling.
  *
  * Add a policy entry before exposing a new protected tab, action, or field.
  * Unknown permission IDs fail closed.
@@ -201,10 +201,10 @@ export const ROLE_PERMISSION_POLICIES = {
 export type RolePermissionId = keyof typeof ROLE_PERMISSION_POLICIES;
 
 /**
- * Permissions that can safely be reduced for one account through User Management.
- * Keep this list limited to permissions enforced by the matching server routes
- * or response projections. Other role policies remain source-controlled until
- * their API/data projection enforces per-account overrides as well.
+ * Permissions that can safely be selected for one account through User
+ * Management. Keep this list limited to permissions enforced by matching
+ * server routes or response projections. Account choices can enable or disable
+ * a permission only when the role baseline includes it.
  */
 export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "tahfidz.tab.dashboard",
@@ -215,6 +215,8 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "tahfidz.tab.peer-review",
   "tahfidz.tab.quran",
   "tahfidz.tab.badges",
+  "tahfidz.tab.halaqah",
+  "tahfidz.tab.parent",
   "tahfidz.action.manage-halaqah",
   "tahfidz.action.record-setoran",
   "tahfidz.action.manage-targets",
@@ -275,7 +277,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
 
 const USER_OVERRIDABLE_ROLE_PERMISSION_SET = new Set<string>(USER_OVERRIDABLE_ROLE_PERMISSION_IDS);
 
-/** Return detail permissions whose deny overrides are enforced server-side. */
+/** Return detailed permissions whose per-account choices are enforced server-side. */
 export function getUserOverridableRolePermissionIds(role: UserRole): RolePermissionId[] {
   return USER_OVERRIDABLE_ROLE_PERMISSION_IDS.filter((permissionId) =>
     (ROLE_PERMISSION_POLICIES[permissionId] as readonly UserRole[]).includes(role)
@@ -291,14 +293,14 @@ export function getRolePermissionIds(role: UserRole): RolePermissionId[] {
   );
 }
 
-/** Validate per-account permission reductions. A sub-module override may only deny a known permission. */
-export function isValidRolePermissionOverrides(value: unknown, role: UserRole): value is Partial<Record<RolePermissionId, false>> {
+/** Validate per-account tab/action/field choices within the immutable role baseline. */
+export function isValidRolePermissionOverrides(value: unknown, role: UserRole): value is Partial<Record<RolePermissionId, boolean>> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const entries = Object.entries(value);
   if (role === "SuperAdmin" && entries.length > 0) return false;
   if (entries.length > USER_OVERRIDABLE_ROLE_PERMISSION_IDS.length) return false;
   return entries.every(([permissionId, allowed]) =>
-    allowed === false
+    typeof allowed === "boolean"
       && USER_OVERRIDABLE_ROLE_PERMISSION_SET.has(permissionId)
       && (ROLE_PERMISSION_POLICIES as Record<string, readonly UserRole[]>)[permissionId]?.includes(role) === true
       && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId),
@@ -307,8 +309,11 @@ export function isValidRolePermissionOverrides(value: unknown, role: UserRole): 
 
 /**
  * Detect newly enabled sub-module access that an actor cannot administer.
- * Per-account overrides are deny-only; changing a role can still add defaults,
- * so a non-SuperAdmin needs module authority to grant those newly inherited rights.
+ * New granular grants must be within the actor's module-administration scope.
+ * Explicit `true` selections require scope even while the parent module is
+ * disabled, so a dormant choice cannot become active later without approval.
+ * Existing explicit grants are preserved when an account is edited without
+ * changing its role or that granular choice.
  */
 export function findUnauthorizedRolePermissionGrants(
   actorRole: UserRole,
@@ -323,10 +328,15 @@ export function findUnauthorizedRolePermissionGrants(
   return getRolePermissionIds(targetRole).filter((permissionId) => {
     const wasAllowed = previousTargetRole
       ? isRolePermissionAllowed(previousTargetRole, permissionId, previousTargetPermissions)
-      : true;
+      : false;
     const isAllowed = isRolePermissionAllowed(targetRole, permissionId, targetPermissions);
+    const unchangedExplicitGrant = previousTargetRole === targetRole
+      && previousTargetPermissions?.[permissionId] === true
+      && targetPermissions?.[permissionId] === true;
+    const isNewExplicitGrant = targetPermissions?.[permissionId] === true && !unchangedExplicitGrant;
+    const isNewRoleGrant = Boolean(previousTargetRole) && isAllowed && !wasAllowed;
     const moduleId = permissionId.split(".")[0] as ModuleId;
-    return isAllowed && !wasAllowed && !actorAllowedModules.has(moduleId);
+    return (isNewExplicitGrant || isNewRoleGrant) && !actorAllowedModules.has(moduleId);
   });
 }
 
@@ -361,8 +371,9 @@ export function isRolePermissionAllowed(
   if (!ALL_SYSTEM_MODULE_IDS.includes(moduleId) || !isModuleAccessible(role, moduleId, userPermissions)) return false;
   if (!allowedRoles.includes(role)) return false;
   if (role === "SuperAdmin") return true;
-  // Role policies are the maximum. A per-account explicit false may further
-  // restrict that access; a stale true never grants beyond the role baseline.
+  // Role policies are the maximum. An account may choose among supported
+  // permissions in that baseline, but a stored true cannot add a role the
+  // account does not have or bypass a disabled parent module.
   if (USER_OVERRIDABLE_ROLE_PERMISSION_SET.has(permissionId)
     && userPermissions && Object.prototype.hasOwnProperty.call(userPermissions, permissionId)) {
     return userPermissions[permissionId] === true;
@@ -379,9 +390,9 @@ export function isValidModulePermissions(value: unknown): value is Record<string
   if (entries.length > ALL_SYSTEM_MODULE_IDS.length + Object.keys(ROLE_PERMISSION_POLICIES).length) return false;
   return entries.every(([permissionId, enabled]) => {
     if (ALL_SYSTEM_MODULE_IDS.includes(permissionId as ModuleId)) return typeof enabled === "boolean";
-    // Profile storage keeps module and screen denials in one JSON object. A
-    // feature permission is deny-only; role grants live in the source policy.
-    return USER_OVERRIDABLE_ROLE_PERMISSION_SET.has(permissionId) && enabled === false;
+    // Profile storage keeps module and granular choices in one JSON object.
+    // The role policy remains the ceiling for both true and false selections.
+    return USER_OVERRIDABLE_ROLE_PERMISSION_SET.has(permissionId) && typeof enabled === "boolean";
   });
 }
 
