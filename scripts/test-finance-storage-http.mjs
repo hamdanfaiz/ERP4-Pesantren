@@ -187,8 +187,8 @@ async function main() {
 
     const financeAdmin = await createUser(admin, tenantId, 'admin', 'finance-admin');
     users.push(financeAdmin);
-    const rateLimitAdmin = await createUser(admin, tenantId, 'admin', 'finance-rate-limit');
-    users.push(rateLimitAdmin);
+    const rateLimitGuardian = await createUser(admin, tenantId, 'wali_santri', 'finance-rate-limit');
+    users.push(rateLimitGuardian);
     const foreignAdmin = await createUser(admin, foreignTenantId, 'admin', 'foreign-tenant-admin');
     users.push(foreignAdmin);
     const { data: gradeReference, error: gradeReferenceError } = await admin.from('tenant_reference_items').insert({
@@ -333,21 +333,25 @@ async function main() {
 
     const guardianRecordId = randomUUID();
     const otherGuardianRecordId = randomUUID();
+    const rateLimitGuardianRecordId = randomUUID();
     const { error: guardianRecordsError } = await admin.from('guardians').insert([
       { id: guardianRecordId, tenant_id: tenantId, source_candidate_id: candidateId, name: 'Wali Santri Uji', phone: '081234567801' },
       { id: otherGuardianRecordId, tenant_id: tenantId, source_candidate_id: otherCandidateId, name: 'Wali Santri Lain', phone: '081234567802' },
+      { id: rateLimitGuardianRecordId, tenant_id: tenantId, source_candidate_id: candidateId, name: 'Wali Uji Batas Unggah', phone: '081234567803' },
     ]);
     if (guardianRecordsError) throw new Error('Unable to create canonical guardian records.');
 
     const { error: guardianLinksError } = await admin.from('guardian_students').insert([
       { tenant_id: tenantId, guardian_id: guardianRecordId, student_id: studentId },
       { tenant_id: tenantId, guardian_id: otherGuardianRecordId, student_id: otherStudentId },
+      { tenant_id: tenantId, guardian_id: rateLimitGuardianRecordId, student_id: studentId },
     ]);
     if (guardianLinksError) throw new Error('Unable to create canonical guardian-to-student links.');
 
     const { error: guardianAccountsError } = await admin.from('guardian_user_accounts').insert([
       { tenant_id: tenantId, guardian_id: guardianRecordId, user_id: guardian.uid },
       { tenant_id: tenantId, guardian_id: otherGuardianRecordId, user_id: otherGuardian.uid },
+      { tenant_id: tenantId, guardian_id: rateLimitGuardianRecordId, user_id: rateLimitGuardian.uid },
     ]);
     if (guardianAccountsError) throw new Error('Unable to create canonical guardian account links.');
 
@@ -381,7 +385,7 @@ async function main() {
     const guardianToken = await signIn(anon, guardian);
     const otherGuardianToken = await signIn(anon, otherGuardian);
     const financeAdminToken = await signIn(anon, financeAdmin);
-    const rateLimitToken = await signIn(anon, rateLimitAdmin);
+    const rateLimitToken = await signIn(anon, rateLimitGuardian);
     const port = await availablePort();
     const apiBase = `http://127.0.0.1:${port}`;
     const tsxCliPath = process.env.ERP4_TSX_CLI_PATH || 'node_modules/tsx/dist/cli.mjs';
