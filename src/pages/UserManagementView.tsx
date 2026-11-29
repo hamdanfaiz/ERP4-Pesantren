@@ -1302,7 +1302,7 @@ export function UserManagementView() {
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                    <span>Hak Akses Modul Khusus Pengguna Ini</span>
+                    <span>Hak Akses Modul dan Fitur Khusus Pengguna Ini</span>
                   </label>
                   {createRole !== 'SuperAdmin' && (
                     <div className="flex items-center gap-2 text-[11px]">
@@ -1341,7 +1341,7 @@ export function UserManagementView() {
                 </div>
 
                 <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
-                  Atur akses modul, lalu sesuaikan tab, tindakan, atau data per pengguna pada rincian di bawah. Modul tanpa rincian khusus mengikuti bawaan peran.
+                  Pilih modul utama, lalu sesuaikan tab, tindakan, dan kelompok data untuk akun ini. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Modul tanpa kontrol rinci mengikuti bawaan peran.
                 </p>
 
                 {createRole === 'SuperAdmin' ? (
@@ -1557,7 +1557,7 @@ export function UserManagementView() {
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                    <span>Hak Akses Modul Khusus Pengguna Ini</span>
+                    <span>Hak Akses Modul dan Fitur Khusus Pengguna Ini</span>
                   </label>
                   {editRole !== 'SuperAdmin' && (
                     <div className="flex items-center gap-2 text-[11px]">
@@ -1596,7 +1596,7 @@ export function UserManagementView() {
                 </div>
 
                 <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
-                  Atur akses modul, lalu sesuaikan tab, tindakan, atau data per pengguna pada rincian di bawah. Modul tanpa rincian khusus mengikuti bawaan peran.
+                  Pilih modul utama, lalu sesuaikan tab, tindakan, dan kelompok data untuk akun ini. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Modul tanpa kontrol rinci mengikuti bawaan peran.
                 </p>
 
                 {editRole === 'SuperAdmin' ? (
@@ -1755,3 +1755,4 @@ export function UserManagementView() {
     </div>
   );
 }
+
