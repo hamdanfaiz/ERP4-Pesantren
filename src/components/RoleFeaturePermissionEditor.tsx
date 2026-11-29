@@ -193,7 +193,7 @@ export function RoleFeaturePermissionEditor({
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden dark:text-slate-100">
       <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Rincian hak akses: tab, tindakan, dan data</span>
       <span className="mt-1 block pl-6 text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
-        Sesuaikan izin per fitur untuk akun ini. Peran dan modul tetap menjadi batas tertinggi; fitur lain mengikuti hak akses peran.
+        Atur akses per fitur untuk akun ini. Modul yang tidak tercantum mengikuti bawaan peran; pilihan di sini tidak dapat melampaui peran atau akses modul.
       </span>
     </summary>
     <div className="max-h-80 space-y-3 overflow-y-auto border-t border-slate-200 p-3 dark:border-white/10">
