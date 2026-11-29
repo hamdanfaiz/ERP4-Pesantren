@@ -314,6 +314,17 @@ async function main() {
     });
     if (otherCandidateError) throw new Error('Unable to create the unrelated guardian candidate.');
 
+    const rateLimitCandidateRegistrationId = await allocateSeries(admin, tenantId, 'ppdb_registration');
+    const { error: rateLimitCandidateError } = await admin.from('candidates').insert({
+      id: rateLimitCandidateId,
+      tenant_id: tenantId,
+      registration_id: rateLimitCandidateRegistrationId,
+      name: 'Calon Santri Fixture Wali Batas Unggah',
+      grade: 'VII',
+      grade_level_reference_id: gradeReference.id,
+    });
+    if (rateLimitCandidateError) throw new Error('Unable to create the rate-limit guardian candidate.');
+
     const otherStudentNis = await allocateSeries(admin, tenantId, 'nis', { grade: '07' });
     const { error: otherStudentError } = await admin.from('students').insert({
       id: otherStudentId,
@@ -337,7 +348,7 @@ async function main() {
     const { error: guardianRecordsError } = await admin.from('guardians').insert([
       { id: guardianRecordId, tenant_id: tenantId, source_candidate_id: candidateId, name: 'Wali Santri Uji', phone: '081234567801' },
       { id: otherGuardianRecordId, tenant_id: tenantId, source_candidate_id: otherCandidateId, name: 'Wali Santri Lain', phone: '081234567802' },
-      { id: rateLimitGuardianRecordId, tenant_id: tenantId, source_candidate_id: candidateId, name: 'Wali Uji Batas Unggah', phone: '081234567803' },
+      { id: rateLimitGuardianRecordId, tenant_id: tenantId, source_candidate_id: rateLimitCandidateId, name: 'Wali Uji Batas Unggah', phone: '081234567803' },
     ]);
     if (guardianRecordsError) throw new Error('Unable to create canonical guardian records.');
 
