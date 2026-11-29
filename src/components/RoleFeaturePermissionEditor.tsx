@@ -2,6 +2,8 @@ import React from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 import {
   getRolePermissionParentTabs,
+  getRolePermissionRequiredChildren,
+  getRolePermissionRequiredParents,
   getUserOverridableRolePermissionIds,
   isModuleAccessible,
   isRolePermissionAllowed,
@@ -30,6 +32,16 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   bills: "Tagihan",
   calendar: "Kalender",
   catalog: "Katalog",
+  candidates: "Daftar calon santri",
+  "candidate-contact": "Nomor kontak calon santri",
+  "candidate-directory": "Identitas dan asal sekolah calon santri",
+  "selection-status": "Tahap dan jadwal seleksi",
+  "assessment-scores": "Nilai ujian dan wawancara",
+  "religious-assessment": "Penilaian Al-Qur’an dan Tahfidz",
+  "internal-notes": "Catatan internal panitia",
+  "document-status": "Status berkas pendaftar",
+  "billing-status": "Status tagihan pendaftar",
+  "onboarding-status": "Status pendaftaran menjadi santri",
   categories: "Kategori",
   circulation: "Peminjaman dan pengembalian",
   "circulation-roster": "Daftar sirkulasi",
@@ -38,6 +50,17 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "conflict-resolver": "Penyelesaian bentrok jadwal",
   courses: "Kursus",
   "create-facility-ticket": "Pelaporan fasilitas",
+  "create-candidate": "Tambah calon santri",
+  "import-candidates": "Impor pendaftar dari CSV",
+  "update-stage": "Perubahan tahap seleksi",
+  "issue-bills": "Penerbitan tagihan pendaftar",
+  "evaluate-entry-exam": "Penilaian ujian masuk",
+  "evaluate-interview": "Penilaian wawancara",
+  "evaluate-religious": "Penilaian Al-Qur’an dan Tahfidz",
+  "manage-notes": "Pengelolaan catatan internal",
+  "upload-documents": "Unggah berkas pendaftar",
+  "download-documents": "Unduh berkas pendaftar",
+  "onboard-student": "Pendaftaran calon menjadi santri",
   "create-ticket": "Tiket bantuan",
   curricula: "Kurikulum",
   dashboard: "Ringkasan",
@@ -234,11 +257,16 @@ export function RoleFeaturePermissionEditor({
     const parentTabs = getRolePermissionParentTabs(permissionId);
     const parentTabIsEnabled = parentTabs.length === 0 || parentTabs.some((parentTabId) =>
       isRolePermissionAllowed(role, parentTabId, permissionState));
-    const canEdit = allowedByRole && moduleEnabled && parentTabIsEnabled && actorCanManage && !disabled;
+    const requiredParents = getRolePermissionRequiredParents(permissionId);
+    const requiredParentsAreEnabled = requiredParents.every((parentId) =>
+      isRolePermissionAllowed(role, parentId, permissionState));
+    const canEdit = allowedByRole && moduleEnabled && parentTabIsEnabled && requiredParentsAreEnabled && actorCanManage && !disabled;
     const stateLabel = !moduleEnabled
       ? "Modul nonaktif"
       : !parentTabIsEnabled
         ? "Tab induk nonaktif"
+        : !requiredParentsAreEnabled
+          ? "Izin data terkait nonaktif"
         : hasOverride
           ? (enabled ? "Khusus akun" : "Dibatasi akun")
           : "Ikut bawaan peran";
@@ -249,6 +277,9 @@ export function RoleFeaturePermissionEditor({
         onChange={(event) => {
           const next = { ...overrides };
           next[permissionId] = event.target.checked;
+          if (!event.target.checked) {
+            for (const childId of getRolePermissionRequiredChildren(permissionId)) next[childId] = false;
+          }
           onChange(next);
         }}
         aria-label={`${enabled ? "Batasi" : "Izinkan"} ${kindLabel.toLocaleLowerCase("id-ID")}: ${humanizeModulePermissionName(moduleId, name)}`} />
@@ -326,6 +357,9 @@ export function RoleFeaturePermissionEditor({
                     onChange={(event) => {
                       const next = { ...overrides };
                       next[tabPermissionId] = event.target.checked;
+                      if (!event.target.checked) {
+                        for (const childId of getRolePermissionRequiredChildren(tabPermissionId)) next[childId] = false;
+                      }
                       onChange(next);
                     }}
                     aria-label={`${tabEnabled ? "Batasi" : "Izinkan"} tab ${humanizeModulePermissionName(moduleId, tabName)}`} />

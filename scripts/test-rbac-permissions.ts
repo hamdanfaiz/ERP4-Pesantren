@@ -7,6 +7,7 @@ import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcadem
 import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "../src/server/lmsPermissions";
 import { getHrisVisibleTabIds, projectHrisSnapshotForPermissions } from "../src/lib/hrisPermissions";
 import { canReadRoleField, hideBoardingStudentProfile, hideStudentNis } from "../src/server/roleFieldProjection";
+import { getPpdbCandidateReadAccess, projectPpdbCandidatePage } from "../src/server/ppdbPermissions";
 
 const retiredModule = "ecosystem" as ModuleId;
 
@@ -39,6 +40,32 @@ assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.tab.employ
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.field.employee-contact"), "employee contact visibility can be restricted per account");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.tab.records"), "Admin accounts can have UKS tabs customized individually");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.field.medical-records"), "medical record access can be restricted per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.evaluate-religious"), "PPDB candidate evaluators can be customized per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.onboard-student"), "PPDB onboarding can be limited per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.field.internal-notes"), "private PPDB notes can be hidden per account");
+assert.equal(isRolePermissionAllowed("Admin", "ppdb.action.evaluate-religious", { "ppdb.action.evaluate-religious": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "ppdb.action.evaluate-religious", { "ppdb.action.evaluate-religious": true }), false, "PPDB permissions cannot raise a Ustadz above the role and module ceiling");
+const ppdbProjection = projectPpdbCandidatePage({ candidates: [{
+  id: "candidate-1", phone: "0812345678", email: "calon@example.invalid", score: 90,
+  examScores: { math: 90 }, interviewScores: { personality: 5 }, religiousScores: { quranFluency: 88 },
+  notes: "Catatan internal", documents: { kk: true, downloadable: { kk: true } },
+  bills: { registration: { amount: 300000 } }, onboardingStatus: "Completed", nis: "2027110001",
+}] }, getPpdbCandidateReadAccess("Admin", {
+  "ppdb.field.candidate-contact": false,
+  "ppdb.field.assessment-scores": false,
+  "ppdb.field.religious-assessment": false,
+  "ppdb.field.internal-notes": false,
+  "ppdb.field.document-status": false,
+  "ppdb.field.billing-status": false,
+  "ppdb.field.onboarding-status": false,
+}));
+assert.equal(ppdbProjection.candidates[0].phone, "", "Denied PPDB contact fields are stripped before leaving the API");
+assert.deepEqual(ppdbProjection.candidates[0].examScores, {}, "Denied PPDB assessment data is stripped before leaving the API");
+assert.deepEqual(ppdbProjection.candidates[0].religiousScores, {}, "Denied religious assessment data is stripped before leaving the API");
+assert.equal(ppdbProjection.candidates[0].notes, "", "Denied internal notes are stripped before leaving the API");
+assert.equal(ppdbProjection.candidates[0].documents.kk, false, "Denied document status is stripped before leaving the API");
+assert.equal(ppdbProjection.candidates[0].bills.registration, null, "Denied billing status is stripped before leaving the API");
+assert.equal(ppdbProjection.candidates[0].nis, undefined, "Denied onboarding status does not reveal the assigned NIS");
 assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("tahfidz.action.export-report"), "Ustadz accounts can have Tahfidz report export customized individually");
 for (const permissionId of Object.keys(ROLE_PERMISSION_POLICIES)) {
   if (!permissionId.includes(".tab.")) {
@@ -440,6 +467,7 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions", "canReadAcademicStudentRoster",
       "hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions", "listSupabaseBoardingSnapshot",
       "getSupabaseBoardingAttendance", "listSupabaseBoardingDiscipline", "listSupabaseBoardingPermits",
+      "requirePpdbCandidatePatchPermissions", "projectPpdbCandidatePage",
     ].includes(permission)
       ? permission
       : `"${permission}"`;
@@ -496,6 +524,19 @@ assertRoutePermissions('app.post("/api/communication/messages/:messageId/status"
 assertRoutePermissions('app.post("/api/communication/templates"', ["communication.tab.templates", "communication.action.manage-templates"]);
 assertRoutePermissions('app.post("/api/cbt/exams"', ["cbt.tab.exams", "cbt.field.student-roster", "cbt.action.manage-exams", "cbt.action.manage-assignments"]);
 assertRoutePermissions('app.post("/api/cbt/exams/:examId/start"', ["cbt.tab.student-exam", "cbt.action.start-exam", "cbt.action.save-answer", "cbt.action.submit-exam"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/search"', ["ppdb.tab.candidates", "projectPpdbCandidatePage"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/preview"', ["ppdb.action.import-candidates"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates"', ["ppdb.action.create-candidate", "ppdb.action.import-candidates"]);
+assertRoutePermissions('app.patch("/api/ppdb/candidates/:candidateId"', ["requirePpdbCandidatePatchPermissions"]);
+assertRoutePermissions('app.get("/api/ppdb/candidates/:candidateId/documents/:documentKey"', ["ppdb.action.download-documents", "ppdb.field.document-status"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/:candidateId/documents/:documentKey"', ["ppdb.action.upload-documents", "ppdb.field.document-status"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/:candidateId/bills"', ["ppdb.action.issue-bills", "ppdb.field.billing-status"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/:candidateId/onboard"', ["ppdb.action.onboard-student", "ppdb.field.onboarding-status"]);
+for (const permissionId of [
+  "ppdb.action.update-stage", "ppdb.action.evaluate-entry-exam", "ppdb.action.evaluate-interview",
+  "ppdb.action.evaluate-religious", "ppdb.action.manage-notes", "ppdb.field.assessment-scores",
+  "ppdb.field.religious-assessment", "ppdb.field.internal-notes",
+]) assert.ok(apiSource.includes(`"${permissionId}"`), `PPDB update guard enforces ${permissionId}.`);
 
 // Keep the SQL RLS role ceiling aligned with the application baseline. A drift
 // here can make direct database access disagree with the visible module map.

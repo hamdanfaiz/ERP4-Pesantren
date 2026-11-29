@@ -8,6 +8,7 @@ import { listSupabaseMasterDataStructures, type SupabaseStructureRecord } from "
 import { parsePpdbCsv, type PpdbCsvCandidate } from "../utils/ppdbCsvImport";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { getEligibleSupabaseOnboardingRooms, isActiveOnboardingStructure } from "../utils/ppdbOnboardingRooms";
+import { isRolePermissionAllowed } from "../rbac";
 
 type Stage = "Registered" | "Document Review" | "Entry Exam" | "Interview" | "Accepted" | "Rejected";
 type CandidateBill = { id: string; feeType: string; period: string; amount: number; paidAmount: number; status: string };
@@ -131,8 +132,26 @@ async function fileAsBase64(file: File) {
 export function SupabasePpdbManager() {
   const { user, role } = useAuth();
   const isAdmin = ["Admin", "SuperAdmin"].includes(role);
-  const canManagePpdb = isAdmin && (role === "SuperAdmin" || user?.modulePermissions?.ppdb !== false);
-  const canManageCandidateBills = isAdmin && user?.modulePermissions?.finance !== false;
+  const can = (permissionId: string) => isRolePermissionAllowed(role, permissionId, user?.modulePermissions);
+  const canManagePpdb = isAdmin && (role === "SuperAdmin" || user?.modulePermissions?.ppdb !== false) && can("ppdb.tab.candidates");
+  const canReadCandidateDirectory = can("ppdb.field.candidate-directory");
+  const canCreateCandidate = can("ppdb.action.create-candidate") && canReadCandidateDirectory;
+  const canImportCandidates = can("ppdb.action.import-candidates") && canReadCandidateDirectory;
+  const canReadSelectionStatus = can("ppdb.field.selection-status");
+  const canUpdateStage = can("ppdb.action.update-stage") && canReadSelectionStatus && canReadCandidateDirectory;
+  const canEvaluateEntryExam = can("ppdb.action.evaluate-entry-exam") && can("ppdb.field.assessment-scores") && canReadCandidateDirectory;
+  const canEvaluateInterview = can("ppdb.action.evaluate-interview") && can("ppdb.field.assessment-scores") && canReadCandidateDirectory;
+  const canEvaluateReligious = can("ppdb.action.evaluate-religious") && can("ppdb.field.religious-assessment") && canReadCandidateDirectory;
+  const canManageNotes = can("ppdb.action.manage-notes") && can("ppdb.field.internal-notes") && canReadCandidateDirectory;
+  const canReadContact = can("ppdb.field.candidate-contact");
+  const canReadDocuments = can("ppdb.field.document-status");
+  const canReadBilling = can("ppdb.field.billing-status");
+  const canReadOnboarding = can("ppdb.field.onboarding-status");
+  const canUploadDocuments = can("ppdb.action.upload-documents") && canReadDocuments && canReadCandidateDirectory;
+  const canDownloadDocuments = can("ppdb.action.download-documents") && canReadDocuments && canReadCandidateDirectory;
+  const canManageCandidateBills = isAdmin && user?.modulePermissions?.finance !== false && can("ppdb.action.issue-bills") && canReadBilling && canReadCandidateDirectory;
+  const canOnboardCandidate = can("ppdb.action.onboard-student") && canReadOnboarding && canReadCandidateDirectory;
+  const canSaveCandidate = canUpdateStage || canEvaluateEntryExam || canEvaluateInterview || canEvaluateReligious || canManageNotes;
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [gradeLevels, setGradeLevels] = useState<Array<{ id: string; name: string }>>([]);
   const [drafts, setDrafts] = useState<Record<string, CandidateDraft>>({});
@@ -166,14 +185,14 @@ export function SupabasePpdbManager() {
   const [onboardingError, setOnboardingError] = useState("");
   const requestSequence = useRef(0);
   const searchTerm = search.trim();
-  const serverSearch = searchTerm.length >= 3 ? searchTerm : "";
+  const serverSearch = canReadCandidateDirectory && searchTerm.length >= 3 ? searchTerm : "";
   const queryKey = JSON.stringify([serverSearch, stageFilter === "All" ? null : stageFilter]);
   const onboardingClasses = onboardingStructures.filter((item) => item.category === "Kelas" && isActiveOnboardingStructure(item));
   const onboardingRooms = getEligibleSupabaseOnboardingRooms(onboardingStructures, onboardingCandidate?.gender);
 
   const refresh = useCallback(async () => {
     const requestId = ++requestSequence.current;
-    if (!isAdmin || !user?.tenantId) {
+    if (!isAdmin || !canManagePpdb || !user?.tenantId) {
       setCandidates([]); setGradeLevels([]); setHasMore(false); setNextCursor(null); setLoadedQueryKey(queryKey); setLoading(false); setLoadingMore(false);
       return;
     }
@@ -201,7 +220,7 @@ export function SupabasePpdbManager() {
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
     }
-  }, [isAdmin, user?.tenantId, user?.uid, serverSearch, stageFilter, queryKey]);
+  }, [isAdmin, canManagePpdb, user?.tenantId, user?.uid, serverSearch, stageFilter, queryKey]);
 
   const loadMore = async () => {
     if (!hasMore || nextCursor == null || loadingMore || loadedQueryKey !== queryKey) return;
@@ -250,7 +269,7 @@ export function SupabasePpdbManager() {
   const saveCandidate = async (candidate: Candidate) => {
     const draft = draftFor(candidate);
     const examScores: Record<string, number> = {};
-    for (const field of EXAM_FIELDS) {
+    for (const field of canEvaluateEntryExam ? EXAM_FIELDS : []) {
       const value = draft.examScores[field];
       if (value !== undefined && value !== "") {
         const score = Number(value);
@@ -259,7 +278,7 @@ export function SupabasePpdbManager() {
       }
     }
     const interviewScores: Record<string, number> = {};
-    for (const { key } of INTERVIEW_FIELDS) {
+    for (const { key } of canEvaluateInterview ? INTERVIEW_FIELDS : []) {
       const value = draft.interviewScores[key];
       if (value !== undefined && value !== "") {
         const score = Number(value);
@@ -267,7 +286,7 @@ export function SupabasePpdbManager() {
         interviewScores[key] = score;
       }
     }
-    const religiousScoresChanged = [
+    const religiousScoresChanged = canEvaluateReligious && [
       ...RELIGIOUS_FIELDS.map(({ key }) => key), "memorizedJuz", "notes",
     ].some((field) => (draft.religiousScores[field] || "") !== String(candidate.religiousScores?.[field as keyof Candidate["religiousScores"]] ?? ""));
     const religiousScores: Record<string, number | string> = {};
@@ -286,13 +305,24 @@ export function SupabasePpdbManager() {
       religiousScores.memorizedJuz = memorizedJuz;
       religiousScores.notes = religiousNotes;
     }
+    const core: Record<string, unknown> = {};
+    if (canUpdateStage) core.stage = draft.stage;
+    if (canManageNotes) core.notes = draft.notes;
+    const workflow: Record<string, unknown> = {};
+    if (canEvaluateEntryExam) workflow.examScores = examScores;
+    if (canEvaluateInterview) workflow.interviewScores = interviewScores;
+    if (religiousScoresChanged) workflow.religiousScores = religiousScores;
+    if (Object.keys(core).length === 0 && Object.keys(workflow).length === 0) {
+      setError("Tidak ada perubahan yang diizinkan untuk disimpan.");
+      return;
+    }
     setSavingId(candidate.id); setError(""); setNotice("");
     try {
       await requestPpdb(`/api/ppdb/candidates/${encodeURIComponent(candidate.id)}`, {
         method: "PATCH",
         body: JSON.stringify({
-          core: { stage: draft.stage, notes: draft.notes },
-          workflow: { examScores, interviewScores, ...(religiousScoresChanged ? { religiousScores } : {}) },
+          core,
+          workflow,
         }),
       });
       setNotice(`Perubahan ${candidate.registrationId} tersimpan.`);
@@ -368,7 +398,7 @@ export function SupabasePpdbManager() {
       lease = await pendingMutationIds.acquire(`ppdb-candidate-csv:${user.tenantId}:${user.uid}`, csvCandidates);
       const result = await requestPpdb("/api/ppdb/candidates", {
         method: "POST",
-        body: JSON.stringify({ clientRequestId: lease.requestId, candidates: csvCandidates }),
+        body: JSON.stringify({ operation: "import", clientRequestId: lease.requestId, candidates: csvCandidates }),
       });
       lease.clear();
       const count = Array.isArray(result.candidates) ? result.candidates.length : csvCandidates.length;
@@ -434,15 +464,15 @@ export function SupabasePpdbManager() {
     } finally { setOnboardingSaving(false); }
   };
 
-  if (!canManagePpdb) return <div className="mx-auto max-w-3xl p-6"><div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><ShieldAlert className="mb-2 h-5 w-5" />Akses PPDB hanya tersedia untuk Admin pesantren dengan izin modul PPDB.</div></div>;
+  if (!canManagePpdb) return <div className="mx-auto max-w-3xl p-6"><div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><ShieldAlert className="mb-2 h-5 w-5" />Akses ke daftar pendaftar PPDB tidak diberikan kepada akun ini.</div></div>;
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">Penerimaan Santri Baru</h1><p className="mt-1 text-sm text-slate-500">Data calon santri dimuat di sini. Perubahan status, nilai, dan catatan diperiksa sebelum disimpan.</p></div>
         <div className="flex flex-wrap gap-2">
-          {PPDB_RUNTIME_ENABLED && <button type="button" onClick={() => { setCsvImportOpen(true); setCsvError(""); }} className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-950/30"><FileSpreadsheet className="h-4 w-4" />Impor CSV</button>}
-          {PPDB_RUNTIME_ENABLED && <button type="button" onClick={() => { setError(""); setCreateError(""); setCreateOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><Plus className="h-4 w-4" />Tambah pendaftar</button>}
+          {PPDB_RUNTIME_ENABLED && canImportCandidates && <button type="button" onClick={() => { setCsvImportOpen(true); setCsvError(""); }} className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-950/30"><FileSpreadsheet className="h-4 w-4" />Impor CSV</button>}
+          {PPDB_RUNTIME_ENABLED && canCreateCandidate && <button type="button" onClick={() => { setError(""); setCreateError(""); setCreateOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><Plus className="h-4 w-4" />Tambah pendaftar</button>}
           <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button>
         </div>
       </header>
@@ -461,20 +491,20 @@ export function SupabasePpdbManager() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama, nomor pendaftaran, sekolah, telepon" className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>{searchTerm.length > 0 && searchTerm.length < 3 && <p role="note" className="mt-1 text-xs text-slate-500">Pencarian seluruh pesantren memerlukan minimal 3 karakter.</p>}</div>
-          <select aria-label="Filter tahap PPDB" value={stageFilter} onChange={(event) => setStageFilter(event.target.value as "All" | Stage)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 dark:border-white/10 dark:bg-slate-950 dark:text-white"><option value="All">Semua tahap</option>{STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>
+          <div className="relative flex-1"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={canReadCandidateDirectory ? "Cari nama, nomor pendaftaran, sekolah, telepon" : "Pencarian identitas tidak diizinkan"} disabled={!canReadCandidateDirectory} className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>{searchTerm.length > 0 && searchTerm.length < 3 && <p role="note" className="mt-1 text-xs text-slate-500">Pencarian seluruh pesantren memerlukan minimal 3 karakter.</p>}</div>
+          <select aria-label="Filter tahap PPDB" value={stageFilter} disabled={!canReadSelectionStatus} onChange={(event) => setStageFilter(event.target.value as "All" | Stage)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-950 dark:text-white"><option value="All">{canReadSelectionStatus ? "Semua tahap" : "Filter tahap tidak diizinkan"}</option>{canReadSelectionStatus && STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>
         </div>
         {queryLoading ? <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat daftar PPDB pesantren…</div>
           : candidates.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-white/10">{searchTerm.length > 0 && searchTerm.length < 3 ? "Masukkan minimal 3 karakter untuk mencari semua pendaftar pesantren." : serverSearch || stageFilter !== "All" ? "Tidak ada calon santri yang cocok dengan filter." : "Belum ada calon santri untuk pesantren ini."}</div>
           : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500 dark:border-white/10"><th className="px-3 py-3">Pendaftar</th><th className="px-3 py-3">Sekolah / jenjang</th><th className="px-3 py-3">Tanggal</th><th className="px-3 py-3">Tahap</th><th className="px-3 py-3"></th></tr></thead><tbody>{candidates.map((candidate) => {
             const draft = draftFor(candidate);
             const expanded = expandedId === candidate.id;
-            return <React.Fragment key={candidate.id}><tr className="border-b border-slate-100 dark:border-white/5"><td className="px-3 py-3"><div className="font-semibold text-slate-900 dark:text-white">{candidate.name}</div><div className="text-xs text-slate-500">{candidate.registrationId} · {candidate.phone || "Tanpa telepon"}</div></td><td className="px-3 py-3 text-slate-700 dark:text-slate-300">{candidate.previousSchool || "—"}<div className="text-xs text-slate-500">{candidate.grade || "—"}</div></td><td className="px-3 py-3 text-slate-600 dark:text-slate-400">{candidate.dateApplied || "—"}</td><td className="px-3 py-3"><select aria-label={`Tahap untuk ${candidate.name}`} value={draft.stage} onChange={(event) => updateDraft(candidate, { stage: event.target.value as Stage })} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-white/10 dark:bg-slate-950 dark:text-white">{STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>{candidate.onboardingStatus === "Completed" && <span className="mt-1 block text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Sudah menjadi santri · NIS {candidate.nis || "tersimpan"}</span>}</td><td className="px-3 py-3 text-right"><div className="flex flex-wrap justify-end gap-1"><button type="button" onClick={() => { setError(""); setExpandedId(expanded ? null : candidate.id); }} className="rounded-lg px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30">{expanded ? "Tutup" : "Detail & nilai"}</button>{PPDB_ONBOARDING_ENABLED && candidate.stage === "Accepted" && candidate.onboardingStatus !== "Completed" && <button type="button" onClick={() => void openOnboarding(candidate)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"><UserCheck className="h-3.5 w-3.5" />Daftarkan</button>}</div></td></tr>
-              {expanded && <tr className="border-b border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-slate-950/40"><td colSpan={5} className="p-4"><div className="grid gap-5 lg:grid-cols-2"><div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai ujian masuk (0–100)</div><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{EXAM_FIELDS.map((field) => <label key={field} className="text-xs capitalize text-slate-500">{field}<input type="number" min="0" max="100" value={draft.examScores[field] || ""} onChange={(event) => updateDraft(candidate, { examScores: { ...draft.examScores, [field]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Dokumen tercatat</div><div className="flex flex-wrap gap-2">{[["KK", candidate.documents.kk], ["Akta", candidate.documents.birthCertificate], ["Rapor", candidate.documents.reportCards], ["Ijazah", candidate.documents.ijazah], ["SKHUN", candidate.documents.skhun], ["Pas foto", candidate.documents.pasPhoto]].map(([label, complete]) => <span key={String(label)} className={`rounded-full px-2.5 py-1 text-xs ${complete ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-400"}`}>{String(label)} · {complete ? "lengkap" : "belum"}</span>)}</div><CandidateBilling candidate={candidate} enabled={PPDB_FINANCE_BILLS_ENABLED} canManage={canManageCandidateBills} onCreated={() => { void refresh(); }} /></div><div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penilaian Al-Qur’an & Tahfidz (0–100)</div><div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Rincian penilaian</div><div className="grid gap-3 sm:grid-cols-3">{RELIGIOUS_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-500">{label}<input type="number" min="0" max="100" step="1" value={draft.religiousScores[key] || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, [key]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div><label className="block text-xs text-slate-500">Hafalan yang sudah dikuasai<input maxLength={500} value={draft.religiousScores.memorizedJuz || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, memorizedJuz: event.target.value } })} placeholder="Contoh: Juz 30" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label><label className="block text-xs text-slate-500">Catatan penilaian<textarea rows={2} maxLength={4000} value={draft.religiousScores.notes || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, notes: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>{candidate.religiousScores?.totalScore != null && <div role="note" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">Rata-rata {candidate.religiousScores.totalScore}/100 · {candidate.religiousScores.evaluatedAt || "tanggal tidak tersedia"}{candidate.religiousScores.evaluator ? ` · Dinilai oleh ${candidate.religiousScores.evaluator}` : ""}</div>}</div><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penilaian wawancara (1–5)</div><div className="grid gap-3 sm:grid-cols-3">{INTERVIEW_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-500">{label}<select value={draft.interviewScores[key] || ""} onChange={(event) => updateDraft(candidate, { interviewScores: { ...draft.interviewScores, [key]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white"><option value="">Pilih nilai</option>{[1,2,3,4,5].map((score) => <option key={score} value={score}>{score}</option>)}</select></label>)}</div><label className="block text-xs text-slate-500">Catatan panitia<textarea rows={4} maxLength={4000} value={draft.notes} onChange={(event) => updateDraft(candidate, { notes: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label><button type="button" onClick={() => void saveCandidate(candidate)} disabled={savingId === candidate.id} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{savingId === candidate.id && <Loader2 className="h-4 w-4 animate-spin" />}Simpan perubahan</button></div></div></td></tr>}</React.Fragment>;
+            return <React.Fragment key={candidate.id}><tr className="border-b border-slate-100 dark:border-white/5"><td className="px-3 py-3"><div className="font-semibold text-slate-900 dark:text-white">{canReadCandidateDirectory ? (candidate.name || "Nama disembunyikan") : "Identitas disembunyikan"}</div><div className="text-xs text-slate-500">{canReadCandidateDirectory ? candidate.registrationId : "Identitas disembunyikan"} · {canReadContact ? (candidate.phone || "Tanpa telepon") : "Kontak disembunyikan"}</div></td><td className="px-3 py-3 text-slate-700 dark:text-slate-300">{canReadCandidateDirectory ? (candidate.previousSchool || "—") : "Data calon disembunyikan"}<div className="text-xs text-slate-500">{canReadCandidateDirectory ? (candidate.grade || "—") : "Jenjang disembunyikan"}</div></td><td className="px-3 py-3 text-slate-600 dark:text-slate-400">{canReadSelectionStatus ? (candidate.dateApplied || "—") : "Tanggal disembunyikan"}</td><td className="px-3 py-3">{canReadSelectionStatus ? <select aria-label={`Tahap untuk ${candidate.name || "calon santri"}`} disabled={!canUpdateStage} value={draft.stage} onChange={(event) => updateDraft(candidate, { stage: event.target.value as Stage })} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-slate-950 dark:text-white">{STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select> : <span className="text-xs text-slate-500">Tahap seleksi disembunyikan</span>}{canReadOnboarding && canReadSelectionStatus && candidate.onboardingStatus === "Completed" && <span className="mt-1 block text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Sudah menjadi santri · NIS {candidate.nis || "tersimpan"}</span>}</td><td className="px-3 py-3 text-right"><div className="flex flex-wrap justify-end gap-1"><button type="button" onClick={() => { setError(""); setExpandedId(expanded ? null : candidate.id); }} className="rounded-lg px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30">{expanded ? "Tutup" : "Detail & nilai"}</button>{PPDB_ONBOARDING_ENABLED && canOnboardCandidate && canReadOnboarding && candidate.stage === "Accepted" && candidate.onboardingStatus !== "Completed" && <button type="button" onClick={() => void openOnboarding(candidate)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"><UserCheck className="h-3.5 w-3.5" />Daftarkan</button>}</div></td></tr>
+              {expanded && <tr className="border-b border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-slate-950/40"><td colSpan={5} className="p-4"><div className="grid gap-5 lg:grid-cols-2"><div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai ujian masuk (0–100)</div><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{EXAM_FIELDS.map((field) => <label key={field} className="text-xs capitalize text-slate-500">{field}<input type="number" min="0" max="100" disabled={!canEvaluateEntryExam} value={draft.examScores[field] || ""} onChange={(event) => updateDraft(candidate, { examScores: { ...draft.examScores, [field]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div><div hidden={!canReadDocuments} className="text-xs font-semibold uppercase tracking-wide text-slate-500">Dokumen tercatat</div><div hidden={!canReadDocuments} className="flex flex-wrap gap-2">{[["KK", candidate.documents.kk], ["Akta", candidate.documents.birthCertificate], ["Rapor", candidate.documents.reportCards], ["Ijazah", candidate.documents.ijazah], ["SKHUN", candidate.documents.skhun], ["Pas foto", candidate.documents.pasPhoto]].map(([label, complete]) => <span key={String(label)} className={`rounded-full px-2.5 py-1 text-xs ${complete ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-400"}`}>{String(label)} · {complete ? "lengkap" : "belum"}</span>)}</div>{canReadBilling && <CandidateBilling candidate={candidate} enabled={PPDB_FINANCE_BILLS_ENABLED} canManage={canManageCandidateBills} onCreated={() => { void refresh(); }} />}</div><div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penilaian Al-Qur’an & Tahfidz (0–100)</div><div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Rincian penilaian</div><div className="grid gap-3 sm:grid-cols-3">{RELIGIOUS_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-500">{label}<input type="number" min="0" max="100" step="1" disabled={!canEvaluateReligious} value={draft.religiousScores[key] || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, [key]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div><label className="block text-xs text-slate-500">Hafalan yang sudah dikuasai<input maxLength={500} disabled={!canEvaluateReligious} value={draft.religiousScores.memorizedJuz || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, memorizedJuz: event.target.value } })} placeholder="Contoh: Juz 30" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label><label className="block text-xs text-slate-500">Catatan penilaian<textarea rows={2} maxLength={4000} disabled={!canEvaluateReligious} value={draft.religiousScores.notes || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, notes: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>{candidate.religiousScores?.totalScore != null && <div role="note" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">Rata-rata {candidate.religiousScores.totalScore}/100 · {candidate.religiousScores.evaluatedAt || "tanggal tidak tersedia"}{candidate.religiousScores.evaluator ? ` · Dinilai oleh ${candidate.religiousScores.evaluator}` : ""}</div>}</div><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penilaian wawancara (1–5)</div><div className="grid gap-3 sm:grid-cols-3">{INTERVIEW_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-500">{label}<select disabled={!canEvaluateInterview} value={draft.interviewScores[key] || ""} onChange={(event) => updateDraft(candidate, { interviewScores: { ...draft.interviewScores, [key]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white"><option value="">Pilih nilai</option>{[1,2,3,4,5].map((score) => <option key={score} value={score}>{score}</option>)}</select></label>)}</div><label className="block text-xs text-slate-500">Catatan panitia<textarea rows={4} maxLength={4000} disabled={!canManageNotes} value={draft.notes} onChange={(event) => updateDraft(candidate, { notes: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label><button type="button" onClick={() => void saveCandidate(candidate)} hidden={!canSaveCandidate} disabled={savingId === candidate.id} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{savingId === candidate.id && <Loader2 className="h-4 w-4 animate-spin" />}Simpan perubahan</button></div></div></td></tr>}</React.Fragment>;
           })}</tbody></table></div>}
         {hasMore && <div className="mt-4 flex justify-center border-t border-slate-100 pt-4 dark:border-white/5"><button type="button" onClick={() => void loadMore()} disabled={loadingMore || loading || loadedQueryKey !== queryKey} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}Muat 250 pendaftar berikutnya</button></div>}
       </section>
-      {expandedId && candidates.some((candidate) => candidate.id === expandedId) && <CandidateDocumentManager candidate={candidates.find((candidate) => candidate.id === expandedId)!} enabled={PPDB_DOCUMENTS_ENABLED} tenantId={user?.tenantId || ""} actorUserId={user?.uid || ""} onUpdated={() => { void refresh(); }} />}
+      {expandedId && candidates.some((candidate) => candidate.id === expandedId) && (canUploadDocuments || canDownloadDocuments) && <CandidateDocumentManager candidate={candidates.find((candidate) => candidate.id === expandedId)!} enabled={PPDB_DOCUMENTS_ENABLED} canUpload={canUploadDocuments} canDownload={canDownloadDocuments} tenantId={user?.tenantId || ""} actorUserId={user?.uid || ""} onUpdated={() => { void refresh(); }} />}
       {csvImportOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-5"><section role="dialog" aria-modal="true" aria-labelledby="ppdb-csv-title" className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><div><h2 id="ppdb-csv-title" className="text-lg font-bold text-slate-900 dark:text-white">Impor pendaftar dari CSV</h2><p className="mt-1 text-sm text-slate-500">Pratinjau memeriksa kelengkapan dan duplikasi pada pesantren ini. Tidak ada data yang disimpan sebelum Anda menekan “Impor pendaftar”.</p></div><button type="button" aria-label="Tutup impor CSV" onClick={closeCsvImport} disabled={csvSaving || csvLoading} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-white/5"><X className="h-5 w-5" /></button></header>
         <div className="space-y-4 p-5">
@@ -515,7 +545,7 @@ export function SupabasePpdbManager() {
           </div></section>
         </div><footer className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900"><button type="button" onClick={() => setCreateOpen(false)} disabled={createSaving} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Batal</button><button type="submit" disabled={createSaving || !gradeLevels.length || !newCandidate.grade} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{createSaving && <Loader2 className="h-4 w-4 animate-spin" />}{createSaving ? "Menyimpan…" : "Simpan pendaftar"}</button></footer>
       </form></div>}
-      {onboardingCandidate && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><form onSubmit={(event) => void submitOnboarding(event)} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900"><header className="flex items-start justify-between gap-4 border-b border-slate-200 p-5 dark:border-white/10"><div><h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white"><UserCheck className="h-5 w-5 text-emerald-600" />Pendaftaran santri diterima</h2><p className="mt-1 text-sm text-slate-500">{onboardingCandidate.name} · {onboardingCandidate.registrationId} · {onboardingCandidate.grade}</p></div><button type="button" aria-label="Tutup" onClick={() => setOnboardingCandidate(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"><X className="h-5 w-5" /></button></header>
+      {onboardingCandidate && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><form onSubmit={(event) => void submitOnboarding(event)} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900"><header className="flex items-start justify-between gap-4 border-b border-slate-200 p-5 dark:border-white/10"><div><h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white"><UserCheck className="h-5 w-5 text-emerald-600" />Pendaftaran santri diterima</h2><p className="mt-1 text-sm text-slate-500">{onboardingCandidate.name || "Calon santri"} · {onboardingCandidate.registrationId || "identitas terbatas"} · {onboardingCandidate.grade || "jenjang terbatas"}</p></div><button type="button" aria-label="Tutup" onClick={() => setOnboardingCandidate(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"><X className="h-5 w-5" /></button></header>
         <div className="space-y-4 p-5"><p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-500/20 dark:bg-sky-950/30 dark:text-sky-200">Sebelum menyimpan pendaftaran, sistem memeriksa identitas, ketersediaan NIS, relasi wali, dan kapasitas kamar. Pendaftaran tidak disimpan jika ditemukan data yang berbenturan.</p>
           {onboardingLoading && <div role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat struktur pesantren dan nomor NIS…</div>}
           {!onboardingLoading && !onboardingError && onboardingClasses.length === 0 && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">Belum ada kelas aktif di Master Data. Lengkapi data kelas sebelum mendaftarkan calon santri.</div>}
@@ -608,12 +638,16 @@ const PPDB_DOCUMENT_LABELS: Array<{ key: CandidateDocumentKey; label: string }> 
 function CandidateDocumentManager({
   candidate,
   enabled,
+  canUpload,
+  canDownload,
   tenantId,
   actorUserId,
   onUpdated,
 }: {
   candidate: Candidate;
   enabled: boolean;
+  canUpload: boolean;
+  canDownload: boolean;
   tenantId: string;
   actorUserId: string;
   onUpdated: () => void;
@@ -675,17 +709,17 @@ function CandidateDocumentManager({
   };
 
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
-    <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Lampiran PPDB · {candidate.name}</h3><p className="mt-1 text-xs text-slate-500">Berkas disimpan secara privat. Unggah dan akses hanya tersedia bagi Admin yang berwenang.</p></div>
+    <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Lampiran PPDB · {candidate.name || "calon santri"}</h3><p className="mt-1 text-xs text-slate-500">Berkas disimpan secara privat. Unggah dan akses hanya tersedia bagi Admin yang berwenang.</p></div>
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{PPDB_DOCUMENT_LABELS.map(({ key, label }) => {
       const hasFile = candidate.documents.downloadable[key];
       const isRecorded = candidate.documents[key];
       return <div key={key} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 p-2.5 dark:border-white/10">
         <div className="min-w-0"><div className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{label}</div><div className="text-[11px] text-slate-500">{hasFile ? "Berkas tersedia" : isRecorded ? "Tercatat tanpa berkas" : "Belum tersedia"}</div></div>
-        {hasFile ? <button type="button" onClick={() => void download(key, label)} disabled={!enabled || downloading !== "" || uploading !== ""} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{downloading === key ? "Mengunduh…" : "Unduh"}</button>
-          : <label className={`shrink-0 cursor-pointer rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-200 dark:hover:bg-emerald-950/30 ${!enabled || uploading !== "" ? "pointer-events-none opacity-50" : ""}`}>
+        {hasFile && canDownload ? <button type="button" onClick={() => void download(key, label)} disabled={!enabled || downloading !== "" || uploading !== ""} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{downloading === key ? "Mengunduh…" : "Unduh"}</button>
+          : !hasFile && canUpload ? <label className={`shrink-0 cursor-pointer rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-200 dark:hover:bg-emerald-950/30 ${!enabled || !canUpload || uploading !== "" ? "pointer-events-none opacity-50" : ""}`}>
             {uploading === key ? "Mengunggah…" : "Unggah"}
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" disabled={!enabled || uploading !== ""} onChange={(event) => void upload(key, label, event)} />
-          </label>}
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" disabled={!enabled || !canUpload || uploading !== ""} onChange={(event) => void upload(key, label, event)} />
+          </label> : null}
       </div>;
     })}</div>
     <p className="text-[11px] text-slate-500">Maksimal 1 MB per lampiran. Format PDF, JPG, dan PNG. Lampiran yang sudah ada tidak dapat ditimpa dari layar ini.</p>

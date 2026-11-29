@@ -128,3 +128,14 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 - Tidak ada perubahan skema database atau migrasi; pilihan tetap disimpan pada `profiles.module_permissions`. Tidak ada perubahan Production.
 - `npm run test:rbac-permissions`, `npm run lint`, `git diff --check`, dan `npm run build` lulus pada perubahan lokal ini. Pengujian API UKS baru ditambahkan ke suite integrasi, tetapi belum dijalankan lokal; validasi request API langsung dan UAT simpan–baca masih perlu CI/preview.
 - Ini belum menyelesaikan seluruh kebutuhan kustomisasi: dari 26 modul aplikasi, **10 modul** kini memiliki katalog izin per akun tingkat tab/tindakan/data. Modul lain masih mengikuti batas modul/role dan perlu inventaris serta penjagaan backend sebelum kontrol rinci ditawarkan.
+
+## Pembaruan 29 November 2026 — izin per akun PPDB
+
+- Menambahkan **21 pilihan izin PPDB**: satu tab, sebelas tindakan, dan sembilan kelompok data. Katalog kini menyediakan **200 pilihan pada 11 modul**.
+- PPDB tetap mengikuti batas Admin/SuperAdmin. Akun Admin dapat diberi akses berbeda untuk membuat/mengimpor pendaftar, mengubah tahap, menilai ujian/wawancara/Al-Qur’an, mengelola catatan, mengakses lampiran, menerbitkan tagihan, dan mendaftarkan calon menjadi santri.
+- Kelompok data dipisahkan untuk identitas/asal sekolah, kontak, tahap/jadwal seleksi, nilai, penilaian agama, catatan internal, status berkas, tagihan, dan status onboarding. API menyaring kelompok yang ditolak sebelum respons dikirim; pencarian identitas dinonaktifkan jika hak direktori dicabut.
+- Tindakan yang mengubah atau membuka data calon mensyaratkan hak direktori calon di samping izin tindakan/bidang terkait. Perubahan tahap memerlukan izin baca tahap seleksi. Pembatasan server berlaku untuk API langsung, tidak hanya tombol.
+- Saat hak direktori atau tahap tidak diberikan, pencarian identitas dan filter tahap ditolak pada API; identitas dan jenis kelamin disamarkan sebelum daftar dikirim ke browser. Impor satu baris tetap dibedakan dari penambahan manual melalui penanda operasi yang diperiksa server.
+- Registrasi PPDB publik tetap terpisah dari hak Admin dan tidak diubah oleh izin per akun. Tidak ada perubahan skema/migrasi dan tidak ada perubahan Production.
+- `npm run lint`, `npm run build`, dan `git diff --check` lulus pada source lokal ini. Build masih menampilkan peringatan ukuran chunk besar yang sudah ada.
+- Suite RBAC/API otomatis dan UAT Admin dengan beberapa kombinasi izin belum dijalankan. CI/preview perlu memastikan penolakan request langsung serta simpan–muat ulang pengaturan akun.

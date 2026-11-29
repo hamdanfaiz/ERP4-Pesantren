@@ -209,6 +209,30 @@ export const ROLE_PERMISSION_POLICIES = {
   "healthcare.field.medicine-inventory": ["Admin", "SuperAdmin"],
   "healthcare.field.stock-movements": ["Admin", "SuperAdmin"],
 
+  // PPDB exposes candidate records, evaluations, private attachments, billing,
+  // and onboarding. Account overrides stay within the Admin role ceiling.
+  "ppdb.tab.candidates": ["Admin", "SuperAdmin"],
+  "ppdb.action.create-candidate": ["Admin", "SuperAdmin"],
+  "ppdb.action.import-candidates": ["Admin", "SuperAdmin"],
+  "ppdb.action.update-stage": ["Admin", "SuperAdmin"],
+  "ppdb.action.evaluate-entry-exam": ["Admin", "SuperAdmin"],
+  "ppdb.action.evaluate-interview": ["Admin", "SuperAdmin"],
+  "ppdb.action.evaluate-religious": ["Admin", "SuperAdmin"],
+  "ppdb.action.manage-notes": ["Admin", "SuperAdmin"],
+  "ppdb.action.upload-documents": ["Admin", "SuperAdmin"],
+  "ppdb.action.download-documents": ["Admin", "SuperAdmin"],
+  "ppdb.action.issue-bills": ["Admin", "SuperAdmin"],
+  "ppdb.action.onboard-student": ["Admin", "SuperAdmin"],
+  "ppdb.field.candidate-contact": ["Admin", "SuperAdmin"],
+  "ppdb.field.candidate-directory": ["Admin", "SuperAdmin"],
+  "ppdb.field.selection-status": ["Admin", "SuperAdmin"],
+  "ppdb.field.assessment-scores": ["Admin", "SuperAdmin"],
+  "ppdb.field.religious-assessment": ["Admin", "SuperAdmin"],
+  "ppdb.field.internal-notes": ["Admin", "SuperAdmin"],
+  "ppdb.field.document-status": ["Admin", "SuperAdmin"],
+  "ppdb.field.billing-status": ["Admin", "SuperAdmin"],
+  "ppdb.field.onboarding-status": ["Admin", "SuperAdmin"],
+
   // HRIS exposes per-account controls only for the employee directory and workflows
   // that currently have tenant-scoped API enforcement. These rights do not add
   // HRIS to Ustadz or learner role ceilings.
@@ -371,6 +395,27 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "healthcare.field.medicine-inventory": ["healthcare.tab.medicines"],
   "healthcare.field.stock-movements": ["healthcare.tab.medicines"],
 
+  "ppdb.action.create-candidate": ["ppdb.tab.candidates"],
+  "ppdb.action.import-candidates": ["ppdb.tab.candidates"],
+  "ppdb.action.update-stage": ["ppdb.tab.candidates"],
+  "ppdb.action.evaluate-entry-exam": ["ppdb.tab.candidates"],
+  "ppdb.action.evaluate-interview": ["ppdb.tab.candidates"],
+  "ppdb.action.evaluate-religious": ["ppdb.tab.candidates"],
+  "ppdb.action.manage-notes": ["ppdb.tab.candidates"],
+  "ppdb.action.upload-documents": ["ppdb.tab.candidates"],
+  "ppdb.action.download-documents": ["ppdb.tab.candidates"],
+  "ppdb.action.issue-bills": ["ppdb.tab.candidates"],
+  "ppdb.action.onboard-student": ["ppdb.tab.candidates"],
+  "ppdb.field.candidate-contact": ["ppdb.tab.candidates"],
+  "ppdb.field.candidate-directory": ["ppdb.tab.candidates"],
+  "ppdb.field.selection-status": ["ppdb.tab.candidates"],
+  "ppdb.field.assessment-scores": ["ppdb.tab.candidates"],
+  "ppdb.field.religious-assessment": ["ppdb.tab.candidates"],
+  "ppdb.field.internal-notes": ["ppdb.tab.candidates"],
+  "ppdb.field.document-status": ["ppdb.tab.candidates"],
+  "ppdb.field.billing-status": ["ppdb.tab.candidates"],
+  "ppdb.field.onboarding-status": ["ppdb.tab.candidates"],
+
   "hris.action.manage-employees": ["hris.tab.employees"],
   "hris.action.record-attendance": ["hris.tab.attendance"],
   "hris.action.request-leave": ["hris.tab.leave"],
@@ -400,6 +445,30 @@ export const ROLE_PERMISSION_PARENT_TABS = {
 
 export function getRolePermissionParentTabs(permissionId: string): readonly RoleTabPermissionId[] {
   return ROLE_PERMISSION_PARENT_TABS[permissionId as RolePermissionId] || [];
+}
+
+/** Additional data permissions required before an action is usable. */
+export const ROLE_PERMISSION_REQUIRED_PARENTS = {
+  "ppdb.action.create-candidate": ["ppdb.field.candidate-directory"],
+  "ppdb.action.import-candidates": ["ppdb.field.candidate-directory"],
+  "ppdb.action.update-stage": ["ppdb.field.candidate-directory"],
+  "ppdb.action.evaluate-entry-exam": ["ppdb.field.candidate-directory"],
+  "ppdb.action.evaluate-interview": ["ppdb.field.candidate-directory"],
+  "ppdb.action.evaluate-religious": ["ppdb.field.candidate-directory"],
+  "ppdb.action.manage-notes": ["ppdb.field.candidate-directory"],
+  "ppdb.action.upload-documents": ["ppdb.field.candidate-directory"],
+  "ppdb.action.download-documents": ["ppdb.field.candidate-directory"],
+  "ppdb.action.issue-bills": ["ppdb.field.candidate-directory"],
+  "ppdb.action.onboard-student": ["ppdb.field.candidate-directory"],
+} as const satisfies Partial<Record<RolePermissionId, readonly RolePermissionId[]>>;
+
+export function getRolePermissionRequiredParents(permissionId: string): readonly RolePermissionId[] {
+  return ROLE_PERMISSION_REQUIRED_PARENTS[permissionId as RolePermissionId] || [];
+}
+
+export function getRolePermissionRequiredChildren(permissionId: string): RolePermissionId[] {
+  return (Object.keys(ROLE_PERMISSION_REQUIRED_PARENTS) as RolePermissionId[]).filter((childId) =>
+    ROLE_PERMISSION_REQUIRED_PARENTS[childId]?.includes(permissionId as RolePermissionId));
 }
 
 /**
@@ -526,6 +595,27 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "healthcare.field.visit-details",
   "healthcare.field.medicine-inventory",
   "healthcare.field.stock-movements",
+  "ppdb.tab.candidates",
+  "ppdb.action.create-candidate",
+  "ppdb.action.import-candidates",
+  "ppdb.action.update-stage",
+  "ppdb.action.evaluate-entry-exam",
+  "ppdb.action.evaluate-interview",
+  "ppdb.action.evaluate-religious",
+  "ppdb.action.manage-notes",
+  "ppdb.action.upload-documents",
+  "ppdb.action.download-documents",
+  "ppdb.action.issue-bills",
+  "ppdb.action.onboard-student",
+  "ppdb.field.candidate-contact",
+  "ppdb.field.candidate-directory",
+  "ppdb.field.selection-status",
+  "ppdb.field.assessment-scores",
+  "ppdb.field.religious-assessment",
+  "ppdb.field.internal-notes",
+  "ppdb.field.document-status",
+  "ppdb.field.billing-status",
+  "ppdb.field.onboarding-status",
   "hris.tab.employees",
   "hris.tab.attendance",
   "hris.tab.leave",
@@ -626,7 +716,9 @@ export function isValidRolePermissionOverrides(value: unknown, role: UserRole): 
       && USER_OVERRIDABLE_ROLE_PERMISSION_SET.has(permissionId)
       && (ROLE_PERMISSION_POLICIES as Record<string, readonly UserRole[]>)[permissionId]?.includes(role) === true
       && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId)
-      && isRolePermissionAllowed(role, permissionId),
+      && isRolePermissionAllowed(role, permissionId)
+      && (allowed !== true || getRolePermissionRequiredParents(permissionId).every((parentId) =>
+        isRolePermissionAllowed(role, parentId, value as Record<string, boolean>))),
   );
 }
 
@@ -696,6 +788,8 @@ export function isRolePermissionAllowed(
   const parentTabs = getRolePermissionParentTabs(permissionId);
   if (parentTabs.length > 0 && !parentTabs.some((parentTabId) =>
     isRolePermissionAllowed(role, parentTabId, userPermissions))) return false;
+  const requiredParents = getRolePermissionRequiredParents(permissionId);
+  if (requiredParents.some((parentId) => !isRolePermissionAllowed(role, parentId, userPermissions))) return false;
   if (role === "SuperAdmin") return true;
   // Role policies are the maximum. An account may choose among supported
   // permissions in that baseline, but a stored true cannot add a role the

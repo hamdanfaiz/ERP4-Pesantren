@@ -219,6 +219,14 @@ async function main() {
       'healthcare.field.medical-records': true,
     });
     users.push(healthcareRecordsRestrictedUser);
+    const ppdbActionsRestrictedUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-ppdb-actions-limited', {
+      ppdb: true,
+      finance: true,
+      'ppdb.action.create-candidate': false,
+      'ppdb.action.import-candidates': false,
+      'ppdb.action.update-stage': false,
+    });
+    users.push(ppdbActionsRestrictedUser);
     const { data: gradeReferenceRows, error: gradeReferenceError } = await admin.from('tenant_reference_items').insert({
       tenant_id: tenantIds[0],
       domain: 'academic_grade_level',
@@ -478,6 +486,7 @@ async function main() {
     const documentNoPermissionToken = await signIn(anon, users[15]);
     const healthcareNoPermissionToken = await signIn(anon, users[16]);
     const healthcareRecordsRestrictedToken = await signIn(anon, healthcareRecordsRestrictedUser);
+    const ppdbActionsRestrictedToken = await signIn(anon, ppdbActionsRestrictedUser);
     const facilityNoPermissionToken = await signIn(anon, users[17]);
     const libraryNoPermissionToken = await signIn(anon, users[18]);
     const waliToken = await signIn(anon, users[6]);
@@ -1549,6 +1558,27 @@ async function main() {
       body: JSON.stringify({ limit: 250, search: '', stage: null }),
     });
     assert.equal(waliPpdbCandidateSearch.status, 403, 'Wali accounts cannot search the Admin PPDB candidate directory.');
+
+    const restrictedPpdbCandidateCreate = await fetch(`${apiBase}/api/ppdb/candidates`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ppdbActionsRestrictedToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientRequestId: randomUUID(), candidates: [{}] }),
+    });
+    assert.equal(restrictedPpdbCandidateCreate.status, 403, 'An account-level PPDB create denial is enforced by the API.');
+
+    const restrictedPpdbImportPreview = await fetch(`${apiBase}/api/ppdb/candidates/preview`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ppdbActionsRestrictedToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ candidates: [{}] }),
+    });
+    assert.equal(restrictedPpdbImportPreview.status, 403, 'An account-level CSV import denial is enforced by the API.');
+
+    const restrictedPpdbStageUpdate = await fetch(`${apiBase}/api/ppdb/candidates/${randomUUID()}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${ppdbActionsRestrictedToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ core: { stage: 'Interview' } }),
+    });
+    assert.equal(restrictedPpdbStageUpdate.status, 403, 'An account-level selection-stage denial blocks direct candidate updates.');
 
     const shortPpdbCandidateSearch = await fetch(`${apiBase}/api/ppdb/candidates/search`, {
       method: 'POST',

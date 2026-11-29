@@ -271,6 +271,7 @@ import {
   updateSupabasePpdbCandidate,
   uploadSupabasePpdbCandidateDocument,
 } from "./src/server/supabasePpdb";
+import { getPpdbCandidateReadAccess, projectPpdbCandidatePage } from "./src/server/ppdbPermissions";
 import {
   addSupabaseLmsLearningRecord,
   getSupabaseLmsSnapshot,
@@ -895,6 +896,43 @@ async function startServer() {
     }
     return { ...profile, uid, tenantId };
   };
+  const requirePpdbPermission = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    permissionId: RolePermissionId,
+  ) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabasePpdbError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan PPDB tersebut.");
+    }
+  };
+  const requirePpdbCandidatePatchPermissions = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    value: unknown,
+  ) => {
+    const patch = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, any> : {};
+    const core = patch.core && typeof patch.core === "object" && !Array.isArray(patch.core) ? patch.core : {};
+    const workflow = patch.workflow && typeof patch.workflow === "object" && !Array.isArray(patch.workflow) ? patch.workflow : {};
+    if (Object.hasOwn(core, "stage")) requirePpdbPermission(actor, "ppdb.action.update-stage");
+    if (Object.hasOwn(core, "stage")) requirePpdbPermission(actor, "ppdb.field.selection-status");
+    if (Object.hasOwn(core, "notes")) {
+      requirePpdbPermission(actor, "ppdb.action.manage-notes");
+      requirePpdbPermission(actor, "ppdb.field.internal-notes");
+    }
+    if (workflow.examScores && typeof workflow.examScores === "object" && Object.keys(workflow.examScores).length > 0) {
+      requirePpdbPermission(actor, "ppdb.action.evaluate-entry-exam");
+      requirePpdbPermission(actor, "ppdb.field.assessment-scores");
+    }
+    if (workflow.interviewScores && typeof workflow.interviewScores === "object" && Object.keys(workflow.interviewScores).length > 0) {
+      requirePpdbPermission(actor, "ppdb.action.evaluate-interview");
+      requirePpdbPermission(actor, "ppdb.field.assessment-scores");
+    }
+    if (workflow.religiousScores && typeof workflow.religiousScores === "object" && Object.keys(workflow.religiousScores).length > 0) {
+      requirePpdbPermission(actor, "ppdb.action.evaluate-religious");
+      requirePpdbPermission(actor, "ppdb.field.religious-assessment");
+    }
+    if (patch.documents && typeof patch.documents === "object" && Object.keys(patch.documents).length > 0) {
+      requirePpdbPermission(actor, "ppdb.field.document-status");
+    }
+  };
   const loadAcademicActor = async (uid: string) => {
     const profile = await getUserProfile(uid);
     const tenantId = String(profile?.tenantId || "").trim();
@@ -1181,21 +1219,30 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.tab.candidates");
       const input = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
       const limit = input.limit === undefined ? 250 : Number(input.limit);
       const search = typeof input.search === "string" ? input.search.trim() : "";
       const stage = typeof input.stage === "string" && input.stage !== "All" ? input.stage.trim() : null;
+      const readAccess = getPpdbCandidateReadAccess(actor.role as UserRole, actor.modulePermissions);
+      if (search && !readAccess.candidateDirectory) {
+        requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      }
+      if (stage && !readAccess.selectionStatus) {
+        requirePpdbPermission(actor, "ppdb.field.selection-status");
+      }
       const rawCursor = input.cursor;
       if (rawCursor != null && (typeof rawCursor !== "object" || Array.isArray(rawCursor)
           || typeof rawCursor.createdAt !== "string" || typeof rawCursor.id !== "string")) {
         throw new SupabasePpdbError(400, "Kursor halaman PPDB tidak valid.");
       }
-      return res.json(await listSupabasePpdbCandidates(actor.tenantId, {
+      const result = await listSupabasePpdbCandidates(actor.tenantId, {
         limit,
         search,
         stage,
         cursor: rawCursor || null,
-      }));
+      }, readAccess);
+      return res.json(projectPpdbCandidatePage(result, readAccess));
     } catch (error) { return ppdbRouteError(res, error); }
   });
 
@@ -1206,6 +1253,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.action.import-candidates");
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
       return res.json(await previewSupabasePpdbCandidates(actor.tenantId, actor.uid, actor.role, req.body));
     } catch (error) { return ppdbRouteError(res, error); }
   });
@@ -1217,6 +1266,16 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.action.create-candidate");
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      const input = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+        ? req.body as Record<string, unknown>
+        : {};
+      if (input.operation === "import") requirePpdbPermission(actor, "ppdb.action.import-candidates");
+      const candidateRows = req.body && typeof req.body === "object" && Array.isArray((req.body as Record<string, unknown>).candidates)
+        ? (req.body as { candidates: unknown[] }).candidates
+        : [];
+      if (candidateRows.length > 1) requirePpdbPermission(actor, "ppdb.action.import-candidates");
       const result = await createSupabasePpdbCandidates(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return ppdbRouteError(res, error); }
@@ -1236,6 +1295,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      requirePpdbCandidatePatchPermissions(actor, req.body);
       return res.json(await updateSupabasePpdbCandidate(actor.tenantId, actor.uid, req.params.candidateId, req.body));
     } catch (error) { return ppdbRouteError(res, error); }
   });
@@ -1247,6 +1308,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      requirePpdbPermission(actor, "ppdb.action.download-documents");
+      requirePpdbPermission(actor, "ppdb.field.document-status");
       if (!ppdbRuntimeEnabled || !ppdbDocumentsRuntimeEnabled) {
         return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
       }
@@ -1270,6 +1334,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      requirePpdbPermission(actor, "ppdb.action.upload-documents");
+      requirePpdbPermission(actor, "ppdb.field.document-status");
       if (!ppdbRuntimeEnabled || !ppdbDocumentsRuntimeEnabled) {
         return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
       }
@@ -1291,6 +1358,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      requirePpdbPermission(actor, "ppdb.action.issue-bills");
+      requirePpdbPermission(actor, "ppdb.field.billing-status");
       const moduleAccess = resolveUserModulePermissions(actor.role, actor.modulePermissions);
       if (!moduleAccess.ppdb || !moduleAccess.finance) {
         throw new SupabasePpdbError(403, "Akses modul PPDB dan Keuangan diperlukan untuk menerbitkan tagihan.");
@@ -1318,6 +1388,9 @@ async function startServer() {
   };
   const loadPpdbOnboardingActor = async (uid: string) => {
     const actor = await loadPpdbActor(uid);
+    requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+    requirePpdbPermission(actor, "ppdb.action.onboard-student");
+    requirePpdbPermission(actor, "ppdb.field.onboarding-status");
     const permissions = resolveUserModulePermissions(actor.role, actor.modulePermissions);
     if (!permissions["master-data"] || !permissions.boarding) {
       throw new SupabasePpdbError(403, "Akses PPDB, Master Data, dan Asrama diperlukan untuk onboarding santri.");
