@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getUserOverridableRolePermissionIds, isModuleAccessible, isRolePermissionAllowed, isValidModulePermissions, isValidRolePermissionOverrides, libraryStudentScope, ROLE_MODULES } from "../src/rbac";
+import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getUserOverridableRolePermissionIds, isModuleAccessible, isRolePermissionAllowed, isValidModulePermissions, isValidRolePermissionOverrides, libraryStudentScope, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
 import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
@@ -37,6 +37,12 @@ assert.equal(isValidModulePermissions([]), false);
 
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.tab.employees"), "Admin accounts can have HRIS tabs customized individually");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.field.employee-contact"), "employee contact visibility can be restricted per account");
+assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("tahfidz.action.export-report"), "Ustadz accounts can have Tahfidz report export customized individually");
+for (const permissionId of Object.keys(ROLE_PERMISSION_POLICIES)) {
+  if (!permissionId.includes(".tab.")) {
+    assert.ok(getRolePermissionParentTabs(permissionId).length > 0, `${permissionId} is attached to a parent tab`);
+  }
+}
 assert.equal(isRolePermissionAllowed("Ustadz", "hris.tab.employees"), false, "HRIS employee administration is not added to the Ustadz role ceiling");
 assert.equal(isValidRolePermissionOverrides({ "hris.tab.employees": false }, "Admin"), true);
 assert.equal(isValidRolePermissionOverrides({ "hris.tab.employees": true }, "Ustadz"), false);
@@ -112,6 +118,10 @@ assert.equal(isRolePermissionAllowed("Santri", "tahfidz.field.follow-ups"), fals
 assert.equal(isRolePermissionAllowed("Santri", "tahfidz.tab.peer-review", { tahfidz: false }), false);
 assert.equal(isRolePermissionAllowed("Admin", "tahfidz.tab.not-registered"), false);
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.action.write-journal": false }), false, "a per-account action denial is enforced by the matching API");
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.tab.journal": false, "academic.action.write-journal": true }), false, "an enabled child action cannot bypass its disabled parent tab");
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.tab.journal": true, "academic.action.write-journal": false }), false, "a child action can be restricted while its parent tab remains available");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.manage-sessions", { "tahfidz.tab.talaqqi": false, "tahfidz.tab.exams": true }), true, "an action linked to two tabs remains usable while either parent tab is available");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.manage-sessions", { "tahfidz.tab.talaqqi": false, "tahfidz.tab.exams": false }), false, "an action linked to two tabs is denied when both parent tabs are unavailable");
 assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.field.record-notes", { "tahfidz.field.record-notes": false }), false, "a per-account field denial removes Tahfidz staff notes from API projections");
 assert.equal(isRolePermissionAllowed("Ustadz", "boarding.field.facility-reporter", { "boarding.field.facility-reporter": false }), false, "a per-account field denial removes facility reporter identity from API projections");
 assert.equal(isValidRolePermissionOverrides({ "academic.field.student-roster": false, "academic.field.student-identifiers": false }, "Ustadz"), true, "academic roster and identifiers may be restricted per account");
@@ -507,4 +517,5 @@ assert.deepEqual(
 );
 
 console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, dan katalog Indonesia lulus.");
+
 
