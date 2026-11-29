@@ -71,8 +71,9 @@ export const ROLE_PERMISSION_POLICIES = {
   "tahfidz.field.recorded-by": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.field.follow-ups": ["Admin", "SuperAdmin", "Ustadz"],
 
-  // LMS tabs are scoped to the same actors the snapshot/API supports. Learners
-  // never receive staff directories or catalog administration screens.
+  // LMS tabs are scoped to the same actors the snapshot/API supports. Teachers
+  // see rosters only for courses assigned to them; learners never receive staff
+  // directories or catalog administration screens.
   "lms.tab.dashboard": ["Admin", "SuperAdmin", "Ustadz", "Santri"],
   "lms.tab.courses": ["Admin", "SuperAdmin", "Ustadz", "Santri"],
   "lms.tab.categories": ["Admin", "SuperAdmin"],
@@ -92,7 +93,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "lms.action.comment-material": ["Santri"],
   "lms.action.grade-submission": ["Admin", "SuperAdmin", "Ustadz"],
   "lms.field.instructor-directory": ["Admin", "SuperAdmin"],
-  "lms.field.student-roster": ["Admin", "SuperAdmin"],
+  "lms.field.student-roster": ["Admin", "SuperAdmin", "Ustadz"],
   "lms.field.submission-roster": ["Admin", "SuperAdmin", "Ustadz"],
   "lms.field.material-comments": ["Santri"],
   "lms.field.private-learning-notes": ["Santri"],

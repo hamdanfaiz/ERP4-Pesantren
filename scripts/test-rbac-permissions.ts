@@ -170,6 +170,14 @@ const lmsSnapshot = {
   notes: [{ id: "note-1", materialId: "material-1", timestampSeconds: 10, note: "Catatan pribadi", createdAt: "2026-11-29" }],
   comments: [{ id: "comment-1", materialId: "material-1", studentName: "Santri Uji", timestampSeconds: 10, comment: "Komentar santri", createdAt: "2026-11-29" }],
 };
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.field.student-roster"), true, "Ustadz may read the roster scoped to courses assigned to them");
+assert.equal(isRolePermissionAllowed("Santri", "lms.field.student-roster"), false, "a Santri account cannot read another learner's roster");
+const teacherLmsRoster = projectLmsSnapshotForPermissions(lmsSnapshot, "Ustadz");
+assert.deepEqual(teacherLmsRoster.students, lmsSnapshot.students, "the teacher snapshot keeps enrolled learners for assigned-course workflows");
+assert.equal(teacherLmsRoster.enrollments[0].student_id, "student-1", "the teacher snapshot keeps enrolled student IDs for assigned-course workflows");
+const teacherLmsWithoutRoster = projectLmsSnapshotForPermissions(lmsSnapshot, "Ustadz", { "lms.field.student-roster": false });
+assert.deepEqual(teacherLmsWithoutRoster.students, [], "an account-level roster denial removes student identities from the teacher snapshot");
+assert.equal(teacherLmsWithoutRoster.enrollments[0].student_id, "", "an account-level roster denial removes enrollment student IDs");
 assert.equal(hasLmsWorkspaceAccess("Admin", { lms: true, ...Object.fromEntries(["dashboard", "courses", "categories", "video-library", "assessments", "submissions", "peer-review", "instructor"].map((tab) => [`lms.tab.${tab}`, false])) }), false);
 const dashboardOnlyPermissions = Object.fromEntries(["courses", "categories", "video-library", "assessments", "submissions", "peer-review", "instructor"].map((tab) => [`lms.tab.${tab}`, false]));
 const dashboardOnlyLms = projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", dashboardOnlyPermissions);
