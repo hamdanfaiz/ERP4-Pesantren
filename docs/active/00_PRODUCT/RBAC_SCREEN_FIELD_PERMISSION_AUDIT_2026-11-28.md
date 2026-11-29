@@ -89,3 +89,13 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 1. UAT dengan akun Admin, Ustadz, Santri, dan Wali: pastikan tab salah-role tidak muncul, URL/tab lama tidak membuka konten, dan API menolak request langsung.
 2. Tim backend merekonsiliasi urutan migrasi serta DDL PTSAS Production (100/171 versi) sebelum cutover; jangan menerapkan migrasi RBAC secara terisolasi.
 3. Lanjutkan audit terstruktur untuk modul yang belum tercakup sebelum menyatakan seluruh produk selesai.
+
+
+## Pembaruan 29 November 2026 — head `5e88661`
+
+- Form **Ubah Pengguna & Hak Akses Modul** menampilkan izin rinci per pengguna pada tingkat tab, tindakan, dan data. Pilihan diwariskan dari role, dapat dibatasi per akun untuk izin yang tersedia, dan tetap berada di bawah batas tertinggi role serta modul.
+- Preview PR #320 pada commit aplikasi `b0ae148` diperiksa secara visual melalui akun Admin UAT. Editor akun Ustadz menampilkan izin Tahfidz yang terpisah untuk tab (termasuk Ringkasan, Riwayat, Target, Talaqqi, Munaqasyah, Penilaian Antar-Santri, Al-Qur’an, Pencapaian, dan Halaqah), tindakan, serta data. Dialog ditutup tanpa menyimpan perubahan.
+- Registri saat ini menyediakan **141 izin rinci untuk 8 modul**: Tahfidz, LMS, Akademik, Komunikasi, Asrama, Keuangan, Perpustakaan, dan CBT. Modul lain masih hanya dapat diatur pada tingkat modul sampai setiap tab/tindakan/data mendapat pemeriksaan API yang setara. Jangan menambahkan pilihan UI yang belum ditegakkan pada server.
+- CI GitHub lulus seluruh **3 dari 3 job** pada head `5e88661a75a85978fd81d6502c3c54804d6d7179`: pemasangan NPM untuk lingkungan pelanggan; build frontend dan pemeriksaan Firebase runtime; serta replay migrasi, autentikasi API, isolasi tenant, pgTAP, Storage, dan backup/restore lokal terisolasi.
+- CI tersebut menggunakan Supabase lokal terisolasi. UAT visual login dan manipulasi izin langsung lintas-role (Admin, Ustadz, Santri, Wali) belum lengkap; pemeriksaan ini bukan bukti keamanan Production.
+- Ledger PTSAS Production tetap **100/171** versi source menurut rekonsiliasi baca-saja sebelumnya. Tidak ada migrasi Production atau perubahan akun/data yang dilakukan pada pembaruan ini. Rekonsiliasi DDL dan urutan Production tetap menjadi prasyarat terpisah sebelum migrasi Production.
