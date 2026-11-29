@@ -219,9 +219,9 @@ export function RoleFeaturePermissionEditor({
 
   return <details open className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]">
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden dark:text-slate-100">
-      <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Rincian hak akses: tab, tindakan, dan data</span>
+      <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Pengaturan per modul: tab, tindakan, dan data</span>
       <span className="mt-1 block pl-6 text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
-        Pengaturan ini melekat pada akun, sehingga akun dengan peran yang sama dapat memiliki akses berbeda. Atur tab, fungsi, dan kelompok data secara terpisah. Hak akses tetap dibatasi oleh peran dan modul utama; modul yang tidak tercantum mengikuti bawaan peran.
+        Buka setiap modul untuk mengatur akses akun ke tab, tindakan, dan kelompok data. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Hak akses tetap dibatasi oleh peran dan modul utama; modul yang tidak tercantum mengikuti bawaan peran.
       </span>
     </summary>
     <div className="max-h-80 space-y-3 overflow-y-auto border-t border-slate-200 p-3 dark:border-white/10">
@@ -245,6 +245,7 @@ export function RoleFeaturePermissionEditor({
             <span className="min-w-0 flex-1 font-semibold text-slate-800 dark:text-slate-100">{moduleNames.get(moduleId as ModuleId) || moduleId}</span>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">{enabledCount}/{permissionIds.length} izin aktif</span>
             {!moduleEnabled && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">Modul utama nonaktif</span>}
+            {moduleEnabled && <span className="text-[10px] text-slate-500 dark:text-slate-400">Buka untuk mengatur fitur</span>}
             <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
           </summary>
           <div className="space-y-3 border-t border-slate-200 p-3 dark:border-white/10">
@@ -292,4 +293,5 @@ export function RoleFeaturePermissionEditor({
     </div>
   </details>;
 }
+
 
