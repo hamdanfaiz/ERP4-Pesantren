@@ -37,9 +37,9 @@ export function getHrisVisibleTabIds(
 }
 
 type HrisSnapshot = {
-  employees: Array<{ email?: string | null; phone?: string | null }>;
+  employees: Array<{ [key: string]: unknown; email?: string | null; phone?: string | null }>;
   attendance: unknown[];
-  leaveRequests: Array<{ reason?: string | null; reviewNote?: string | null }>;
+  leaveRequests: Array<{ [key: string]: unknown; reason?: string | null; reviewNote?: string | null }>;
   organizationUnits: unknown[];
   jobTitleOptions: unknown[];
 };
