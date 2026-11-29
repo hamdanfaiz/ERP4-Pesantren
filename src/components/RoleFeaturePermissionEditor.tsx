@@ -189,11 +189,11 @@ export function RoleFeaturePermissionEditor({
 
   if (groups.length === 0) return null;
 
-  return <details className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]">
+  return <details open className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]">
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden dark:text-slate-100">
-      <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Hak akses rinci: tab, tindakan, dan data</span>
+      <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Rincian hak akses: tab, tindakan, dan data</span>
       <span className="mt-1 block pl-6 text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
-        Pilihan awal mengikuti peran. Sesuaikan akses tiap akun; peran dan modul tetap menjadi batas tertinggi.
+        Sesuaikan izin per fitur untuk akun ini. Peran dan modul tetap menjadi batas tertinggi; fitur lain mengikuti hak akses peran.
       </span>
     </summary>
     <div className="max-h-80 space-y-3 overflow-y-auto border-t border-slate-200 p-3 dark:border-white/10">
