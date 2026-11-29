@@ -148,6 +148,7 @@ async function main() {
   const candidateId = randomUUID();
   const foreignCandidateId = randomUUID();
   const otherCandidateId = randomUUID();
+  const rateLimitCandidateId = randomUUID();
   const otherStudentId = randomUUID();
   const billRequestId = randomUUID();
   const ppdbRegistrationBillRequestId = randomUUID();
