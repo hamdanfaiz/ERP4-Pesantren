@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 import {
+  getRolePermissionParentTabs,
   getUserOverridableRolePermissionIds,
   isModuleAccessible,
   isRolePermissionAllowed,
@@ -235,9 +236,9 @@ export function RoleFeaturePermissionEditor({
         const moduleEnabled = isModuleAccessible(role, moduleId as ModuleId, modulePermissions);
         const actorCanManage = actorCanManageModule(actorRole, actorPermissions, moduleId);
         const permissionIds = [...permissionsByKind.values()].flat();
+        const permissionState = { ...modulePermissions, ...overrides };
         const configuredEnabledCount = permissionIds.filter((permissionId) => {
-          const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
-          return hasOverride ? overrides[permissionId] === true : isRolePermissionAllowed(role, permissionId);
+          return isRolePermissionAllowed(role, permissionId, permissionState);
         }).length;
         const enabledCount = moduleEnabled ? configuredEnabledCount : 0;
         return <details key={moduleId} className="group rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950/60">
@@ -263,12 +264,21 @@ export function RoleFeaturePermissionEditor({
                     const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
                     const allowedByRole = isRolePermissionAllowed(role, permissionId);
                     const enabled = hasOverride ? overrides[permissionId] === true : allowedByRole;
-                    const canEdit = allowedByRole && moduleEnabled && actorCanManage && !disabled;
+                    const parentTabs = getRolePermissionParentTabs(permissionId);
+                    const parentTabIsEnabled = parentTabs.length === 0 || parentTabs.some((parentTabId) =>
+                      isRolePermissionAllowed(role, parentTabId, permissionState));
+                    const canEdit = allowedByRole && moduleEnabled && parentTabIsEnabled && actorCanManage && !disabled;
                     const stateLabel = !moduleEnabled
                       ? "Modul nonaktif"
+                      : !parentTabIsEnabled
+                        ? "Tab induk nonaktif"
                       : hasOverride
                         ? (enabled ? "Khusus akun" : "Dibatasi akun")
                         : "Ikut bawaan peran";
+                    const parentTabNames = parentTabs.map((parentTabId) => {
+                      const parentName = parentTabId.split(".")[2];
+                      return humanizePermissionName(parentName);
+                    });
                     return <label key={permissionId}
                       className={`flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition-colors ${enabled ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100"} ${canEdit ? "cursor-pointer" : "cursor-not-allowed"}`}>
                       <input type="checkbox" checked={enabled} disabled={!canEdit}
@@ -278,7 +288,10 @@ export function RoleFeaturePermissionEditor({
                           onChange(next);
                         }}
                         aria-label={`${enabled ? "Batasi" : "Izinkan"} ${PERMISSION_KIND_LABEL[kind]}: ${humanizePermissionName(name)}`} />
-                      <span className="min-w-0 flex-1">{humanizePermissionName(name)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block">{humanizePermissionName(name)}</span>
+                        {parentTabNames.length > 0 && <span className="block text-[10px] opacity-75">Tab: {parentTabNames.join(" atau ")}</span>}
+                      </span>
                       <span className={`shrink-0 text-[10px] font-semibold ${enabled ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200"}`}>
                         {stateLabel}
                       </span>
