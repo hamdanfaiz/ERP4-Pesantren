@@ -29,7 +29,21 @@ function can(role: string, permissions: Record<string, boolean> | null | undefin
 }
 
 export function hasAcademicWorkspaceAccess(role: string, permissions?: Record<string, boolean> | null): boolean {
-  return WORKSPACE_TABS.some((tab) => can(role, permissions, `academic.tab.${tab}`));
+  return WORKSPACE_TABS.some((tab) => can(role, permissions, `academic.tab.${tab}`)
+    && (!["assessment", "report-card"].includes(tab) || canReadAcademicStudentRoster(role, permissions)));
+}
+
+export function canReadAcademicStudentRoster(role: string, permissions?: Record<string, boolean> | null): boolean {
+  return can(role, permissions, "academic.field.student-roster");
+}
+
+export function projectAcademicStudentIdentifiers<T extends { nis?: string | null }>(
+  students: T[],
+  role: string,
+  permissions?: Record<string, boolean> | null,
+): T[] {
+  if (can(role, permissions, "academic.field.student-identifiers")) return students;
+  return students.map((student) => ({ ...student, nis: "" }));
 }
 
 /**
@@ -46,6 +60,8 @@ export function projectAcademicSnapshotForPermissions(
   const schedule = has("schedule");
   const journal = has("journal");
   const assessment = has("assessment");
+  const studentRoster = assessment && canReadAcademicStudentRoster(role, permissions);
+  const assessmentRecords = assessment && studentRoster;
   const teachers = has("teachers") || schedule || journal;
   const subjects = has("subjects") || schedule || journal || assessment;
   const curricula = has("curricula") || schedule;
@@ -55,18 +71,18 @@ export function projectAcademicSnapshotForPermissions(
   return {
     schedules: schedule ? snapshot.schedules : [],
     journals: journal ? snapshot.journals : [],
-    assessments: assessment ? snapshot.assessments : [],
+    assessments: assessmentRecords ? snapshot.assessments : [],
     recordPages: {
       schedule: schedule ? snapshot.recordPages.schedule : EMPTY_PAGE,
       journal: journal ? snapshot.recordPages.journal : EMPTY_PAGE,
-      assessment: assessment ? snapshot.recordPages.assessment : EMPTY_PAGE,
+      assessment: assessmentRecords ? snapshot.recordPages.assessment : EMPTY_PAGE,
     },
-    students: assessment ? snapshot.students : [],
-    studentPage: assessment ? snapshot.studentPage : EMPTY_PAGE,
+    students: studentRoster ? projectAcademicStudentIdentifiers(snapshot.students as Array<{ nis?: string | null }>, role, permissions) : [],
+    studentPage: studentRoster ? snapshot.studentPage : EMPTY_PAGE,
     teachers: teachers ? snapshot.teachers : [],
     subjects: subjects ? snapshot.subjects : [],
     curricula: curricula ? snapshot.curricula : [],
-    assessmentTypes: assessment ? snapshot.assessmentTypes : [],
+    assessmentTypes: assessmentRecords ? snapshot.assessmentTypes : [],
     facilities: schedule ? snapshot.facilities : [],
     units: unitAwareWorkspace ? snapshot.units : [],
     unitsEnabled: unitAwareWorkspace && snapshot.unitsEnabled === true,

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, isModuleAccessible, isRolePermissionAllowed, isValidModulePermissions, isValidRolePermissionOverrides, libraryStudentScope, ROLE_MODULES } from "../src/rbac";
+import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getUserOverridableRolePermissionIds, isModuleAccessible, isRolePermissionAllowed, isValidModulePermissions, isValidRolePermissionOverrides, libraryStudentScope, ROLE_MODULES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
-import { hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions } from "../src/server/academicPermissions";
+import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
 import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "../src/server/lmsPermissions";
+import { canReadRoleField, hideBoardingStudentProfile, hideStudentNis } from "../src/server/roleFieldProjection";
 
 const retiredModule = "ecosystem" as ModuleId;
 
@@ -59,6 +60,19 @@ assert.equal(isRolePermissionAllowed("Admin", "tahfidz.tab.not-registered"), fal
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.action.write-journal": false }), false, "a per-account action denial is enforced by the matching API");
 assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.field.record-notes", { "tahfidz.field.record-notes": false }), false, "a per-account field denial removes Tahfidz staff notes from API projections");
 assert.equal(isRolePermissionAllowed("Ustadz", "boarding.field.facility-reporter", { "boarding.field.facility-reporter": false }), false, "a per-account field denial removes facility reporter identity from API projections");
+assert.equal(isValidRolePermissionOverrides({ "academic.field.student-roster": false, "academic.field.student-identifiers": false }, "Ustadz"), true, "academic roster and identifiers may be restricted per account");
+assert.equal(isValidRolePermissionOverrides({ "boarding.field.student-identifiers": false }, "Ustadz"), true, "boarding student identifiers may be restricted per account");
+assert.equal(isValidRolePermissionOverrides({ "boarding.field.permit-identifiers": false }, "Walisantri"), true, "permit identifiers may be restricted per guardian account");
+assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("academic.field.student-roster"), "the user editor exposes roster scope for Ustadz accounts");
+assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("boarding.field.student-identifiers"), "the user editor exposes boarding identity scope for Ustadz accounts");
+assert.ok(getUserOverridableRolePermissionIds("Walisantri").includes("boarding.field.permit-identifiers"), "the user editor exposes permit identity scope for Wali accounts");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.field.student-identifiers", { "boarding.field.student-identifiers": false }), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.field.permit-identifiers", { "boarding.field.permit-identifiers": false }), false);
+assert.equal(canReadRoleField("Ustadz", "boarding.field.student-identifiers", { "boarding.field.student-identifiers": false }), false);
+assert.equal(hideStudentNis({ id: "s1", nis: "2026001" }, false).nis, "", "denied identifiers are stripped from API projection");
+assert.deepEqual(hideBoardingStudentProfile({ id: "s1", nis: "2026001", gender: "L", grade: "VII" }, false), {
+  id: "s1", nis: "", gender: null, grade: null,
+}, "boarding snapshot removes all fields controlled by the student-identity permission");
 assert.equal(isRolePermissionAllowed("Santri", "academic.tab.journal", { "academic.tab.journal": true }), false, "a stale screen permission cannot elevate Santri into a Ustadz screen");
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.action.write-journal": "false" as unknown as boolean }), false, "malformed sub-module permission fails closed");
 assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": false }, "Ustadz"), true);
@@ -156,6 +170,33 @@ assert.deepEqual(journalOnlyAcademic.assessments, [], "a hidden Academic assessm
 assert.deepEqual(journalOnlyAcademic.students, [], "a hidden Academic assessment tab removes its student roster");
 assert.deepEqual(journalOnlyAcademic.recordPages.assessment, { hasMore: false, nextCursor: null }, "a hidden Academic tab does not leak pagination state");
 assert.deepEqual(journalOnlyAcademic.facilities, [], "schedule-only reference data is not returned to a journal-only account");
+assert.equal(canReadAcademicStudentRoster("Ustadz", { "academic.field.student-roster": false }), false);
+assert.equal(hasAcademicWorkspaceAccess("Ustadz", {
+  "academic.tab.schedule": false, "academic.tab.journal": false, "academic.tab.assessment": true,
+  "academic.tab.report-card": false, "academic.tab.conflict-resolver": false, "academic.tab.teachers": false,
+  "academic.tab.subjects": false, "academic.tab.curricula": false, "academic.field.student-roster": false,
+}), false, "an assessment-only account needs roster permission to use the tab");
+assert.equal(hasAcademicWorkspaceAccess("Ustadz", {
+  "academic.tab.schedule": false, "academic.tab.journal": false, "academic.tab.assessment": false,
+  "academic.tab.report-card": true, "academic.tab.conflict-resolver": false, "academic.tab.teachers": false,
+  "academic.tab.subjects": false, "academic.tab.curricula": false, "academic.field.student-roster": false,
+}), false, "a report-card-only account needs roster permission to use the tab");
+const academicWithRoster = {
+  ...academicSnapshot,
+  students: [{ id: "student-1", nis: "2026001" }],
+};
+const academicWithoutIdentifiers = projectAcademicSnapshotForPermissions(academicWithRoster, "Ustadz", {
+  "academic.tab.assessment": true,
+  "academic.field.student-roster": true,
+  "academic.field.student-identifiers": false,
+});
+assert.equal(academicWithoutIdentifiers.students[0] && (academicWithoutIdentifiers.students[0] as { nis: string }).nis, "", "Academic roster omits NIS when identifiers are denied");
+const academicWithoutRoster = projectAcademicSnapshotForPermissions(academicWithRoster, "Ustadz", {
+  "academic.tab.assessment": true,
+  "academic.field.student-roster": false,
+});
+assert.deepEqual(academicWithoutRoster.students, []);
+assert.deepEqual(academicWithoutRoster.assessments, [], "assessment records that contain student identities are withheld with the roster permission");
 
 const lmsSnapshot = {
   courses: [{ id: "course-1", title: "Fiqih", description: "Deskripsi rahasia kursus", grade: "VII", gradeLevelReferenceId: "grade-1", categoryId: "category-1", category: "Fiqih", instructorUserId: "teacher-1", status: "published", color: "emerald", enrollmentCount: 1, modules: [{ id: "module-1", title: "Thaharah", description: "Modul", display_order: 0, materials: [{ id: "material-1", title: "Video", material_type: "video", resource_url: "https://example.invalid/private", body: "Isi lengkap", duration_seconds: 60, display_order: 0 }] }] }],
@@ -300,7 +341,11 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
   const nextRoute = apiSource.indexOf("\n  app.", start + routeDeclaration.length);
   const block = apiSource.slice(start, nextRoute < 0 ? undefined : nextRoute);
   for (const permission of permissions) {
-    const token = ["hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions", "hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions"].includes(permission)
+    const token = [
+      "hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions", "canReadAcademicStudentRoster",
+      "hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions", "listSupabaseBoardingSnapshot",
+      "getSupabaseBoardingAttendance", "listSupabaseBoardingDiscipline", "listSupabaseBoardingPermits",
+    ].includes(permission)
       ? permission
       : `"${permission}"`;
     assert.ok(block.includes(token), `${routeDeclaration} must enforce ${permission}.`);
@@ -318,14 +363,27 @@ assertRoutePermissions('app.post("/api/library/returns"', ["library.tab.circulat
 assertRoutePermissions('app.get("/api/cbt/admin/questions"', ["cbt.tab.questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
 assertRoutePermissions('app.post("/api/cbt/questions"', ["cbt.tab.questions", "cbt.action.manage-questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
 assertRoutePermissions('app.get("/api/academic/snapshot"', ["hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions"]);
-assertRoutePermissions('app.get("/api/academic/records"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment"]);
-assertRoutePermissions('app.get("/api/academic/students"', ["academic.tab.assessment"]);
+assertRoutePermissions('app.get("/api/academic/records"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment", "canReadAcademicStudentRoster"]);
+assertRoutePermissions('app.get("/api/academic/students"', ["academic.tab.assessment", "canReadAcademicStudentRoster"]);
 assertRoutePermissions('app.get("/api/academic/classes"', ["academic.tab.schedule", "academic.tab.journal"]);
 assertRoutePermissions('app.get("/api/academic/schedule-conflicts"', ["academic.tab.conflict-resolver", "academic.action.resolve-conflicts"]);
 assertRoutePermissions('app.get("/api/academic/report-cards"', ["academic.tab.report-card", "academic.field.student-roster"]);
 assertRoutePermissions('app.post("/api/academic/report-cards"', ["academic.tab.report-card", "academic.field.student-roster", "academic.action.manage-report-card"]);
 assertRoutePermissions('app.post("/api/academic/classes/unit-assignment"', ["academic.action.map-class-units"]);
-assertRoutePermissions('app.post("/api/academic/:kind"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment"]);
+assertRoutePermissions('app.post("/api/academic/:kind"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment", "canReadAcademicStudentRoster"]);
+assertRoutePermissions('app.get("/api/boarding/snapshot"', ["boarding.tab.rooms", "listSupabaseBoardingSnapshot"]);
+assertRoutePermissions('app.get("/api/boarding/attendance"', ["boarding.tab.attendance", "getSupabaseBoardingAttendance"]);
+assertRoutePermissions('app.get("/api/boarding/discipline"', ["boarding.tab.discipline", "listSupabaseBoardingDiscipline"]);
+assertRoutePermissions('app.get("/api/boarding/permits"', ["boarding.tab.permits", "listSupabaseBoardingPermits"]);
+const fieldProjectionSource = [
+  "src/server/supabaseOnboarding.ts",
+  "src/server/supabaseBoardingAttendance.ts",
+  "src/server/supabaseBoardingDiscipline.ts",
+  "src/server/supabaseBoardingPermits.ts",
+].map((path) => readFileSync(path, "utf8")).join("\n");
+for (const permission of ["boarding.field.student-identifiers", "boarding.field.permit-identifiers"]) {
+  assert.ok(fieldProjectionSource.includes(`"${permission}"`), `Boarding API projections must enforce ${permission}.`);
+}
 assertRoutePermissions('app.get("/api/lms/snapshot"', ["hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions"]);
 assertRoutePermissions('app.post("/api/lms/catalog/:action"', ["lms.tab.categories", "lms.tab.courses", "lms.tab.assessments", "lms.field.student-roster"]);
 assertRoutePermissions('app.post("/api/lms/progress"', ["lms.tab.courses", "lms.action.track-progress"]);
@@ -395,5 +453,4 @@ assert.deepEqual(
 );
 
 console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, dan katalog Indonesia lulus.");
-
 

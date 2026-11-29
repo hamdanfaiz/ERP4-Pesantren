@@ -179,7 +179,9 @@ export function SupabaseAcademicManager() {
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
   const [unitFilter, setUnitFilter] = useState("all");
   const [activeTab, setActiveTab] = useState<Tab>("schedule");
-  const visibleAcademicTabs = TABS.filter((tab) => isRolePermissionAllowed(role, `academic.tab.${tab.id}`, user?.modulePermissions));
+  const canReadStudentRoster = isRolePermissionAllowed(role, "academic.field.student-roster", user?.modulePermissions);
+  const visibleAcademicTabs = TABS.filter((tab) => isRolePermissionAllowed(role, `academic.tab.${tab.id}`, user?.modulePermissions)
+    && (!(["assessment", "report-card"] as string[]).includes(tab.id) || canReadStudentRoster));
   const effectiveActiveTab = visibleAcademicTabs.some((tab) => tab.id === activeTab) ? activeTab : (visibleAcademicTabs[0]?.id || "journal");
   const canWriteSchedule = isRolePermissionAllowed(role, "academic.action.write-schedule", user?.modulePermissions);
   const canWriteJournal = isRolePermissionAllowed(role, "academic.action.write-journal", user?.modulePermissions);

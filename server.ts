@@ -214,7 +214,7 @@ import {
   saveSupabaseAcademicRecord,
   SupabaseAcademicError,
 } from "./src/server/supabaseAcademic";
-import { hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions } from "./src/server/academicPermissions";
+import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "./src/server/academicPermissions";
 import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "./src/server/lmsPermissions";
 import { resolveAcademicPortalStudentId } from "./src/lib/academicPortalPagination";
 import {
@@ -1392,6 +1392,9 @@ async function startServer() {
       if (!isRolePermissionAllowed(actor.role as UserRole, tabPermission, actor.modulePermissions)) {
         return res.status(403).json({ error: "Akses ke bagian catatan Akademik ini tidak diberikan kepada akun Anda." });
       }
+      if (kind === "assessment" && !canReadAcademicStudentRoster(actor.role, actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akses daftar santri untuk catatan penilaian tidak diberikan kepada akun Anda." });
+      }
       return res.json(await getSupabaseAcademicRecordsPage(
         actor.tenantId, actor.uid, actor.role, enterpriseUnitsRuntimeEnabled,
         actor.organizationUnitId, req.query.unitId, kind, req.query.cursor,
@@ -1411,13 +1414,15 @@ async function startServer() {
         return res.status(400).json({ error: "Filter roster santri tidak valid." });
       }
       const actor = await loadAcademicActor(uid);
-      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.tab.assessment", actor.modulePermissions)) {
+      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.tab.assessment", actor.modulePermissions)
+        || !canReadAcademicStudentRoster(actor.role, actor.modulePermissions)) {
         return res.status(403).json({ error: "Akses daftar santri untuk penilaian tidak diberikan kepada akun Anda." });
       }
-      return res.json(await getSupabaseAcademicRosterPage(
+      const page = await getSupabaseAcademicRosterPage(
         actor.tenantId, actor.uid, actor.role, enterpriseUnitsRuntimeEnabled,
         actor.organizationUnitId, req.query.unitId, req.query.q, req.query.cursor,
-      ));
+      );
+      return res.json({ ...page, students: projectAcademicStudentIdentifiers(page.students, actor.role, actor.modulePermissions) });
     } catch (error) { return academicRouteError(res, error); }
   });
   app.get("/api/academic/classes", requireAuth, async (req, res) => {
@@ -1510,7 +1515,13 @@ async function startServer() {
         || !isRolePermissionAllowed(actor.role as UserRole, "academic.field.student-roster", actor.modulePermissions)) {
         return res.status(403).json({ error: "Akses ke ruang rapor tidak diberikan kepada akun ini." });
       }
-      return res.json(await getSupabaseAcademicReportWorkspace(actor.tenantId, actor.uid, actor.role));
+      const workspace = await getSupabaseAcademicReportWorkspace(actor.tenantId, actor.uid, actor.role);
+      return res.json({
+        ...workspace,
+        students: Array.isArray(workspace.students)
+          ? projectAcademicStudentIdentifiers(workspace.students, actor.role, actor.modulePermissions)
+          : [],
+      });
     } catch (error) { return academicRouteError(res, error); }
   });
 
@@ -1552,7 +1563,8 @@ async function startServer() {
       const tabPermission = tabByKind[req.params.kind];
       if (!permission || !tabPermission
         || !isRolePermissionAllowed(actor.role as UserRole, tabPermission, actor.modulePermissions)
-        || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)) {
+        || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)
+        || (req.params.kind === "assessment" && !canReadAcademicStudentRoster(actor.role, actor.modulePermissions))) {
         return res.status(403).json({ error: "Akun ini tidak memiliki izin mencatat jenis data Akademik tersebut." });
       }
       const result = await saveSupabaseAcademicRecord(

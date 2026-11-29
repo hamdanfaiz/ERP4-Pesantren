@@ -282,6 +282,8 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "academic.action.write-assessment",
   "academic.action.manage-report-card",
   "academic.action.resolve-conflicts",
+  "academic.field.student-roster",
+  "academic.field.student-identifiers",
   "communication.action.publish-announcement",
   "communication.action.manage-templates",
   "communication.action.acknowledge-announcement",
@@ -315,6 +317,8 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.action.record-audit",
   "boarding.action.create-facility-ticket",
   "boarding.action.resolve-facility-ticket",
+  "boarding.field.student-identifiers",
+  "boarding.field.permit-identifiers",
   "boarding.field.facility-audits",
   "boarding.field.facility-reporter",
   "finance.tab.bills",
@@ -578,4 +582,3 @@ export function findUnauthorizedModuleGrants(
     (moduleId) => !actorAllowed.has(moduleId) && !previousTargetAllowed.has(moduleId),
   )])];
 }
-
