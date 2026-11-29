@@ -753,8 +753,8 @@ async function startServer() {
       throw new SupabaseOnboardingError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan tersebut.");
     }
   };
-  const requireHrisPermission = (actor: { role: UserRole; modulePermissions?: Record<string, boolean> | null }, permissionId: RolePermissionId) => {
-    if (!isRolePermissionAllowed(actor.role, permissionId, actor.modulePermissions)) {
+  const requireHrisPermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: RolePermissionId) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
       throw new SupabaseHrisError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan HRIS tersebut.");
     }
   };
