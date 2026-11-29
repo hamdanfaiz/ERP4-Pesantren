@@ -263,7 +263,7 @@ export function RoleFeaturePermissionEditor({
                     const [, , name] = permissionId.split(".");
                     const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
                     const allowedByRole = isRolePermissionAllowed(role, permissionId);
-                    const enabled = hasOverride ? overrides[permissionId] === true : allowedByRole;
+                    const enabled = isRolePermissionAllowed(role, permissionId, permissionState);
                     const parentTabs = getRolePermissionParentTabs(permissionId);
                     const parentTabIsEnabled = parentTabs.length === 0 || parentTabs.some((parentTabId) =>
                       isRolePermissionAllowed(role, parentTabId, permissionState));
