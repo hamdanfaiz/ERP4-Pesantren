@@ -100,7 +100,8 @@ export const ROLE_PERMISSION_POLICIES = {
   "lms.field.student-submission-feedback": ["Admin", "SuperAdmin", "Ustadz", "Santri"],
 
   // Academic staff workspace; learner/guardian roles use their own portal.
-  "academic.tab.schedule": ["Admin", "SuperAdmin"],
+  // Ustadz can view only schedules assigned to their own account; schedule mutations stay Admin-only.
+  "academic.tab.schedule": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.tab.journal": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.tab.assessment": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.tab.report-card": ["Admin", "SuperAdmin", "Ustadz"],
@@ -577,3 +578,4 @@ export function findUnauthorizedModuleGrants(
     (moduleId) => !actorAllowed.has(moduleId) && !previousTargetAllowed.has(moduleId),
   )])];
 }
+
