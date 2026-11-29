@@ -136,7 +136,7 @@ Pemeriksaan ulang memakai konektor Supabase, hanya membaca metadata ledger:
 
 - Source branch `codex/rbac-screen-field-20261128`, commit `0656d796e493f3a347334a9a89cd4fc11bd5d67c`: 171 file migrasi.
 - VQE staging `vqemuyzveuirlkvdggjd`: 171 entri ledger; seluruh versi cocok dengan source, termasuk `20270409000000_rbac_role_module_ceiling`.
-- PTSAS Production `ptsasgdvgrbdtgyqieie`: 100 entri, tertinggi `20270316000000_communication_ops_runtime`; tidak mencatat 71 versi source yang belum diterapkan/ direkonsiliasi.
+- PTSAS Production `ptsasgdvgrbdtgyqieie`: 100 entri, tertinggi `20270316000000_communication_ops_runtime`; 71 versi source belum tercatat pada ledger Production.
 
 Satu tambahan sejak snapshot 28 November:
 
