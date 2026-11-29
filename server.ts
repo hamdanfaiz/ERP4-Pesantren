@@ -59,6 +59,7 @@ import {
   findUnauthorizedRolePermissionGrants,
   isValidModulePermissions,
   isValidRolePermissionOverrides,
+  type RolePermissionId,
   type UserRole,
 } from "./src/rbac";
 import {
@@ -240,6 +241,7 @@ import {
   SupabaseHrisError,
   upsertSupabaseHrisEmployee,
 } from "./src/server/supabaseHris";
+import { projectHrisSnapshotForPermissions } from "./src/lib/hrisPermissions";
 import {
   createSupabaseCbtExam,
   getSupabaseCbtAdminParticipantPreview,
@@ -749,6 +751,11 @@ async function startServer() {
   const requireActorRolePermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: string) => {
     if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
       throw new SupabaseOnboardingError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan tersebut.");
+    }
+  };
+  const requireHrisPermission = (actor: { role: UserRole; modulePermissions?: Record<string, boolean> | null }, permissionId: RolePermissionId) => {
+    if (!isRolePermissionAllowed(actor.role, permissionId, actor.modulePermissions)) {
+      throw new SupabaseHrisError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan HRIS tersebut.");
     }
   };
   const loadHrisActor = async (uid: string) => {
@@ -3053,6 +3060,12 @@ async function startServer() {
     if (!["Admin", "SuperAdmin"].includes(String(profile.role))) {
       throw new SupabaseReferenceCatalogError(403, "Perubahan referensi hanya tersedia untuk Admin tenant.");
     }
+    if (domain === "hris_job_title"
+      && (!isRolePermissionAllowed(profile.role as UserRole, "hris.action.manage-job-titles", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "hris.tab.employees", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "hris.field.job-title-catalog", profile.modulePermissions))) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan daftar jabatan tidak diberikan kepada akun ini.");
+    }
     return { ...profile, uid, tenantId };
   };
   app.get("/api/master-data/references", requireAuth, async (req, res) => {
@@ -3069,6 +3082,12 @@ async function startServer() {
       if (!profile || String(profile.status || "").toLowerCase() !== "active" || !tenantId
         || !resolveUserModulePermissions(profile.role, profile.modulePermissions)[moduleId]) {
         throw new SupabaseOnboardingError(403, "Akses referensi tenant tidak diberikan kepada akun ini.");
+      }
+      if (domain === "hris_job_title"
+        && ((!isRolePermissionAllowed(profile.role as UserRole, "hris.tab.employees", profile.modulePermissions)
+          && !isRolePermissionAllowed(profile.role as UserRole, "hris.tab.hiring", profile.modulePermissions))
+          || !isRolePermissionAllowed(profile.role as UserRole, "hris.field.job-title-catalog", profile.modulePermissions))) {
+        throw new SupabaseOnboardingError(403, "Daftar jabatan tidak diberikan kepada akun ini.");
       }
       const isAdmin = ["Admin", "SuperAdmin"].includes(String(profile.role));
       return res.json({ records: await listSupabaseReferenceItems(tenantId, domain, isAdmin && req.query.includeInactive === "true") });
@@ -4297,7 +4316,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
-      return res.json(await listSupabaseHrisSnapshot(actor.tenantId));
+      return res.json(projectHrisSnapshotForPermissions(await listSupabaseHrisSnapshot(actor.tenantId), actor.role as UserRole, actor.modulePermissions, hrisShiftSchedulingRuntimeEnabled));
     } catch (error) { return hrisRouteError(res, error); }
   });
 
@@ -4310,6 +4329,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.tab.shifts");
+      requireHrisPermission(actor, "hris.field.shift-schedule");
+      requireHrisPermission(actor, "hris.field.employee-directory");
       return res.json(await listSupabaseHrisShiftSnapshot(actor.tenantId, req.query.from, req.query.to));
     } catch (error) { return hrisRouteError(res, error); }
   });
@@ -4323,6 +4345,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.manage-shifts");
+      requireHrisPermission(actor, "hris.tab.shifts");
+      requireHrisPermission(actor, "hris.field.shift-schedule");
+      requireHrisPermission(actor, "hris.field.employee-directory");
       return res.status(201).json(await createSupabaseHrisShiftTemplate(actor.tenantId, actor.uid, req.body?.template));
     } catch (error) { return hrisRouteError(res, error); }
   });
@@ -4336,6 +4362,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.manage-shifts");
+      requireHrisPermission(actor, "hris.field.shift-schedule");
+      requireHrisPermission(actor, "hris.field.employee-directory");
       return res.json(await deactivateSupabaseHrisShiftTemplate(actor.tenantId, actor.uid, {
         ...(req.body || {}), shiftTemplateId: req.params.shiftTemplateId,
       }));
@@ -4351,6 +4380,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.manage-shifts");
+      requireHrisPermission(actor, "hris.field.shift-schedule");
+      requireHrisPermission(actor, "hris.field.employee-directory");
       return res.status(201).json(await assignSupabaseHrisShift(actor.tenantId, actor.uid, req.body?.assignment));
     } catch (error) { return hrisRouteError(res, error); }
   });
@@ -4364,6 +4396,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.manage-shifts");
+      requireHrisPermission(actor, "hris.field.shift-schedule");
+      requireHrisPermission(actor, "hris.field.employee-directory");
       return res.json(await cancelSupabaseHrisShiftAssignment(actor.tenantId, actor.uid, {
         ...(req.body || {}), shiftAssignmentId: req.params.shiftAssignmentId,
       }));
@@ -4377,6 +4412,11 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.manage-employees");
+      requireHrisPermission(actor, "hris.tab.employees");
+      requireHrisPermission(actor, "hris.field.employee-directory");
+      requireHrisPermission(actor, "hris.field.employee-contact");
+      requireHrisPermission(actor, "hris.field.job-title-catalog");
       return res.json(await upsertSupabaseHrisEmployee(actor.tenantId, actor.uid, req.body?.employee));
     } catch (error) { return hrisRouteError(res, error); }
   });
@@ -4395,6 +4435,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.record-attendance");
+      requireHrisPermission(actor, "hris.tab.attendance");
+      requireHrisPermission(actor, "hris.field.employee-directory");
+      requireHrisPermission(actor, "hris.field.attendance-records");
       return res.json(await recordSupabaseHrisAttendance(actor.tenantId, actor.uid, req.body));
     } catch (error) { return hrisRouteError(res, error); }
   });
@@ -4406,6 +4450,11 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.request-leave");
+      requireHrisPermission(actor, "hris.tab.leave");
+      requireHrisPermission(actor, "hris.field.employee-directory");
+      requireHrisPermission(actor, "hris.field.leave-records");
+      requireHrisPermission(actor, "hris.field.leave-reasons");
       return res.status(201).json(await requestSupabaseHrisLeave(actor.tenantId, actor.uid, req.body?.leaveRequest));
     } catch (error) { return hrisRouteError(res, error); }
   });
@@ -4417,6 +4466,11 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.review-leave");
+      requireHrisPermission(actor, "hris.tab.leave");
+      requireHrisPermission(actor, "hris.field.employee-directory");
+      requireHrisPermission(actor, "hris.field.leave-records");
+      requireHrisPermission(actor, "hris.field.leave-reasons");
       return res.json(await reviewSupabaseHrisLeave(actor.tenantId, actor.uid, {
         ...(req.body || {}), leaveRequestId: req.params.leaveRequestId,
       }));

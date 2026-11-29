@@ -36,7 +36,7 @@ RBAC tidak cukup membatasi modul. Menu/tab, tindakan, dan kolom/data yang ditamp
 - Finance kini mendukung pilihan per akun untuk tab Tagihan, Pengeluaran, dan Buku Besar, tindakan penerbitan/pengajuan/persetujuan, serta data tagihan, persetujuan pengeluaran, buku besar, ringkasan, dan bukti pembayaran. Endpoint snapshot dan bukti pembayaran memeriksa izin data terkait; perubahan finansial tetap melalui RPC tenant. Ringkasan dan tombol ekspor adalah kontrol tampilan atas data yang sudah boleh dibaca, bukan batas keamanan tersendiri.
 - Perpustakaan kini mendukung pilihan tab Katalog, Sirkulasi, dan Koleksi Digital, tindakan pengelolaan, serta data roster, sirkulasi santri terkait, dan koleksi digital. Endpoint mutasi dan tautan Storage memeriksa izin tab/tindakan server.
 - CBT kini mendukung pilihan tab admin dan peserta, pengelolaan soal/ujian/penugasan, serta roster, kunci jawaban, pembahasan, dan tindakan peserta. Jawaban kunci/pembahasan disaring pada API; mengubah soal mensyaratkan izin atas kedua bidang itu. Memulai ujian ditolak jika akun tidak dapat menyimpan dan mengumpulkan jawaban.
-- Hak akses per akun pada modul yang belum memiliki proyeksi/penjagaan API lengkap tetap tidak ditawarkan. Terutama HRIS, PPDB, UKS, Koperasi, Dokumen, Donasi, Alumni, dan Marketplace masih memerlukan inventaris serta penjagaan tab → tindakan → data sebelum dibuka untuk override.
+- Hak akses per akun pada modul yang belum memiliki proyeksi/penjagaan API lengkap tetap tidak ditawarkan. Terutama PPDB, UKS, Koperasi, Dokumen, Donasi, Alumni, dan Marketplace masih memerlukan inventaris serta penjagaan tab → tindakan → data sebelum dibuka untuk override.
 - Sistem saat ini belum memiliki role `Pegawai` terpisah. Kustomisasi antarpegawai hanya dapat membedakan akun melalui role yang tersedia saat ini; role baru harus ditambahkan serentak pada identitas, kebijakan aplikasi, dan batas role database.
 - Registry role/tab/aksi/data yang sudah ada tetap merupakan kebijakan baseline di source, bukan konfigurasi role global per tenant. Admin dapat menyesuaikan pilihan pengguna satu per satu pada izin yang sudah didukung; template role global tenant masih belum tersedia.
 
@@ -68,7 +68,7 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 
 ## Batas cakupan
 
-- Ini bukan audit lengkap semua modul. Asrama dan permukaan CBT yang disebut di atas sudah dicakup pada level source, tetapi belum UAT lintas-role. PPDB, HRIS, UKS, Koperasi, Dokumen, Donasi, Alumni, Marketplace, dan modul lainnya masih memerlukan inventaris tab → aksi → kolom → cakupan baris yang sama. Perpustakaan dan sebagian Komunikasi telah diperiksa pada area yang disebut di atas; modul lain di dalamnya belum dianggap lulus seluruhnya.
+- Ini bukan audit lengkap semua modul. Asrama, HRIS aktif, dan permukaan CBT yang disebut di atas sudah dicakup pada level source, tetapi belum UAT lintas-role. PPDB, UKS, Koperasi, Dokumen, Donasi, Alumni, Marketplace, dan modul lainnya masih memerlukan inventaris tab → aksi → kolom → cakupan baris yang sama. Perpustakaan dan sebagian Komunikasi telah diperiksa pada area yang disebut di atas; modul lain di dalamnya belum dianggap lulus seluruhnya.
 - Izin tab/kolom yang tercatat di registry belum berarti seluruh kolom seluruh modul sudah diberi izin satu per satu. Di sisi database, akses per baris tenant/relasi tetap perlu pemeriksaan terpisah.
 - UI menyembunyikan elemen yang tidak diizinkan, tetapi keamanan bergantung pada penolakan API/RPC dan RLS; pengujian jaringan terhadap semua endpoint belum selesai.
 - Pengaturan rinci masih hanya tersedia untuk izin yang tercantum di registry. Modul yang belum memiliki entri registry tetap membutuhkan inventaris tab → aksi → data → cakupan baris sebelum dinyatakan terlindungi.
@@ -99,3 +99,14 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 - CI GitHub lulus seluruh **3 dari 3 job** pada head `5e88661a75a85978fd81d6502c3c54804d6d7179`: pemasangan NPM untuk lingkungan pelanggan; build frontend dan pemeriksaan Firebase runtime; serta replay migrasi, autentikasi API, isolasi tenant, pgTAP, Storage, dan backup/restore lokal terisolasi.
 - CI tersebut menggunakan Supabase lokal terisolasi. UAT visual login dan manipulasi izin langsung lintas-role (Admin, Ustadz, Santri, Wali) belum lengkap; pemeriksaan ini bukan bukti keamanan Production.
 - Ledger PTSAS Production tetap **100/171** versi source menurut rekonsiliasi baca-saja sebelumnya. Tidak ada migrasi Production atau perubahan akun/data yang dilakukan pada pembaruan ini. Rekonsiliasi DDL dan urutan Production tetap menjadi prasyarat terpisah sebelum migrasi Production.
+
+
+## Pembaruan 29 November 2026 — izin per akun pada SDM
+
+- Menambahkan 22 pilihan izin tab, tindakan, dan data HRIS. Jumlah registri yang dapat diatur per akun menjadi **163 izin pada 9 modul**.
+- Tab SDM difilter berdasarkan izin akun dan ketersediaan penjadwalan shift. Direktori, kehadiran, cuti, jadwal, referensi jabatan, dan bidang kontak/catatan cuti memiliki batas yang terpisah. Label izin di editor ditampilkan dalam Bahasa Indonesia.
+- API SDM menerapkan pemeriksaan yang sama pada endpoint baca dan tulis; respons snapshot menyaring pegawai, kehadiran, cuti, kontak, referensi jabatan, dan catatan alasan sebelum dikirim ke browser. API katalog jabatan juga memeriksa izin rinci.
+- Opsi ini tetap tunduk pada batas role dan tenant. HRIS tetap hanya untuk Admin/SuperAdmin karena API saat ini mengelola direktori serta data pegawai tenant. Ustadz tidak otomatis mendapat akses HRIS. Alur mandiri Ustadz—misalnya melihat kehadiran atau mengajukan cuti milik sendiri—memerlukan endpoint dan aturan relasi yang berbeda sebelum dapat ditambahkan dengan aman.
+- Pilihan payroll/kinerja/rekrutmen mengatur tab turunan yang ada sekarang; pilihan tersebut tidak menambahkan proses penggajian, sasaran kerja, atau rekrutmen yang belum disediakan API.
+- Tidak diperlukan perubahan skema; pilihan disimpan pada JSON izin akun yang ada. Pemeriksaan lokal belum dijalankan pada head PR terbaru. Tunggu CI pada commit baru, lalu UAT override Admin dan percobaan request API langsung di VQE.
+- Production tidak diubah. Jangan menyalin perubahan ke Production sebelum DDL dan urutan migrasi Production direkonsiliasi.

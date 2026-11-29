@@ -5,6 +5,7 @@ import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
 import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
 import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "../src/server/lmsPermissions";
+import { getHrisVisibleTabIds, projectHrisSnapshotForPermissions } from "../src/lib/hrisPermissions";
 import { canReadRoleField, hideBoardingStudentProfile, hideStudentNis } from "../src/server/roleFieldProjection";
 
 const retiredModule = "ecosystem" as ModuleId;
@@ -32,6 +33,59 @@ assert.equal(isValidModulePermissions({ finance: "false" }), false);
 assert.equal(isValidModulePermissions({ notARealModule: true }), false);
 assert.equal(isValidModulePermissions({ ecosystem: true }), false);
 assert.equal(isValidModulePermissions([]), false);
+
+
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.tab.employees"), "Admin accounts can have HRIS tabs customized individually");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.field.employee-contact"), "employee contact visibility can be restricted per account");
+assert.equal(isRolePermissionAllowed("Ustadz", "hris.tab.employees"), false, "HRIS employee administration is not added to the Ustadz role ceiling");
+assert.equal(isValidRolePermissionOverrides({ "hris.tab.employees": false }, "Admin"), true);
+assert.equal(isValidRolePermissionOverrides({ "hris.tab.employees": true }, "Ustadz"), false);
+assert.equal(getHrisVisibleTabIds("Admin", { "hris.tab.attendance": false }).includes("attendance"), false, "an account-level tab denial removes the HRIS tab");
+assert.equal(getHrisVisibleTabIds("Admin", { "hris.field.attendance-records": false }).includes("tracking"), false, "a tab requiring denied data is hidden");
+assert.equal(getHrisVisibleTabIds("Admin", {}, false).includes("shifts"), false, "disabled shift scheduling does not expose its tab");
+const hrisProjection = projectHrisSnapshotForPermissions({
+  employees: [{ id: "e1", email: "pegawai@example.invalid", phone: "081234567890" }],
+  attendance: [{ id: "a1" }],
+  leaveRequests: [{ id: "l1", reason: "Alasan privat", reviewNote: "Catatan privat" }],
+  organizationUnits: [{ id: "u1" }],
+  jobTitleOptions: [{ id: "j1" }],
+}, "Admin", {
+  "hris.field.employee-contact": false,
+  "hris.field.attendance-records": false,
+  "hris.field.leave-reasons": false,
+});
+assert.deepEqual(hrisProjection.employees[0], { id: "e1", email: "", phone: "" }, "server projection strips contact values");
+assert.deepEqual(hrisProjection.attendance, [], "denied attendance data is removed before the response");
+assert.deepEqual(hrisProjection.leaveRequests[0], { id: "l1", reason: "", reviewNote: "" }, "leave reasons and review notes follow their own field permission");
+assert.equal(projectHrisSnapshotForPermissions({
+  employees: [{ id: "e1" }], attendance: [{ id: "a1" }], leaveRequests: [{ id: "l1" }],
+  organizationUnits: [], jobTitleOptions: [],
+}, "Admin", { "hris.field.employee-directory": false }).employees.length, 0, "denied employee directory is not returned by the API projection");
+
+
+const hrisServerSource = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
+const hrisRoutePermissionChecks: Array<[string, string, string[]]> = [
+  ["get", "/api/hris/snapshot", ["projectHrisSnapshotForPermissions"]],
+  ["get", "/api/master-data/references", ["hris.tab.employees", "hris.field.job-title-catalog"]],
+  ["get", "/api/hris/shifts/snapshot", ["hris.tab.shifts", "hris.field.shift-schedule"]],
+  ["post", "/api/hris/shifts/templates", ["hris.action.manage-shifts", "hris.tab.shifts"]],
+  ["post", "/api/hris/shifts/templates/:shiftTemplateId/deactivate", ["hris.action.manage-shifts", "hris.tab.shifts"]],
+  ["post", "/api/hris/shifts/assignments", ["hris.action.manage-shifts", "hris.tab.shifts"]],
+  ["post", "/api/hris/shifts/assignments/:shiftAssignmentId/cancel", ["hris.action.manage-shifts", "hris.tab.shifts"]],
+  ["post", "/api/hris/employees", ["hris.action.manage-employees", "hris.tab.employees"]],
+  ["post", "/api/hris/attendance", ["hris.action.record-attendance", "hris.tab.attendance"]],
+  ["post", "/api/hris/leave-requests", ["hris.action.request-leave", "hris.tab.leave"]],
+  ["post", "/api/hris/leave-requests/:leaveRequestId/review", ["hris.action.review-leave", "hris.tab.leave"]],
+];
+for (const [method, path, required] of hrisRoutePermissionChecks) {
+  const routeStart = hrisServerSource.indexOf(`app.${method}("${path}"`);
+  assert.notEqual(routeStart, -1, `HRIS route exists: ${method.toUpperCase()} ${path}`);
+  const nextRoute = hrisServerSource.indexOf("\n  app.", routeStart + 1);
+  const routeBody = hrisServerSource.slice(routeStart, nextRoute < 0 ? undefined : nextRoute);
+  for (const permissionId of required) {
+    assert.ok(routeBody.includes(permissionId), `${method.toUpperCase()} ${path} enforces ${permissionId}`);
+  }
+}
 
 assert.equal(isRolePermissionAllowed("Santri", "tahfidz.tab.peer-review"), true);
 assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.peer-review"), true);
