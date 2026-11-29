@@ -65,7 +65,7 @@ assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": f
 assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Ustadz"), true, "an Ustadz account may be restricted to its assigned Academic tabs");
 assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Santri"), false, "an override cannot be assigned to a role outside the baseline");
 assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": true }, "Ustadz"), true, "an account may select an action inside its role baseline");
-assert.equal(isValidRolePermissionOverrides({ "academic.tab.schedule": true }, "Ustadz"), false, "a per-account tab choice cannot elevate Ustadz above the role baseline");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.schedule": false }, "Ustadz"), true, "an Ustadz account may hide the assigned-schedule tab");
 assert.equal(isValidRolePermissionOverrides({ "academic.action.map-class-units": false }, "Admin"), true, "Admin may restrict class-unit mapping per account");
 assert.equal(isValidRolePermissionOverrides({ "academic.action.map-class-units": true }, "Ustadz"), false, "class-unit mapping remains Admin-only");
 assert.equal(isValidRolePermissionOverrides({ "tahfidz.tab.records": true }, "Santri"), true, "an account may explicitly allow a supported learner tab");
@@ -193,7 +193,7 @@ assert.deepEqual(projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", { "lms.t
 }, "denied LMS tabs return no module data");
 
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.journal"), true);
-assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.schedule"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.schedule"), true, "Ustadz can access the schedule tab while API results remain scoped to assigned schedules");
 for (const adminOnlyAcademicTab of ["conflict-resolver", "teachers", "subjects", "curricula"] as const) {
   assert.equal(isRolePermissionAllowed("Admin", `academic.tab.${adminOnlyAcademicTab}`), true);
   assert.equal(isRolePermissionAllowed("SuperAdmin", `academic.tab.${adminOnlyAcademicTab}`), true);
@@ -395,4 +395,5 @@ assert.deepEqual(
 );
 
 console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, dan katalog Indonesia lulus.");
+
 
