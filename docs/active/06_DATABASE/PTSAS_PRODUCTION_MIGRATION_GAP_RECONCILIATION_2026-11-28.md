@@ -128,3 +128,20 @@ Daftar ini diurutkan berdasarkan versi migrasi. Daftar menunjukkan selisih metad
 ## Batas pemeriksaan ini
 
 Pemeriksaan ini hanya membaca metadata `version, name` dari ledger Production dan nama file source. Tidak membaca baris aplikasi, tidak mengambil schema dump Production, tidak memverifikasi backup Production, dan tidak mengubah Production, VQE, environment hosting, atau data.
+
+
+## Addendum baca-saja — 29 November 2026
+
+Pemeriksaan ulang memakai konektor Supabase, hanya membaca metadata ledger:
+
+- Source branch `codex/rbac-screen-field-20261128`, commit `0656d796e493f3a347334a9a89cd4fc11bd5d67c`: 171 file migrasi.
+- VQE staging `vqemuyzveuirlkvdggjd`: 171 entri ledger; seluruh versi cocok dengan source, termasuk `20270409000000_rbac_role_module_ceiling`.
+- PTSAS Production `ptsasgdvgrbdtgyqieie`: 100 entri, tertinggi `20270316000000_communication_ops_runtime`; tidak mencatat 71 versi source yang belum diterapkan/ direkonsiliasi.
+
+Satu tambahan sejak snapshot 28 November:
+
+| Versi | Nama file migrasi |
+| --- | --- |
+| `20270409000000` | `rbac_role_module_ceiling` |
+
+Ledger PTSAS hanya membuktikan selisih metadata; ini tidak memastikan apakah efek DDL ada atau tidak pada database. **Jangan menerapkan migrasi RBAC secara terisolasi ke Production.** Tim backend perlu menyelesaikan rekonsiliasi DDL, urutan semua versi yang hilang, dan bukti backup/pemulihan sebelum cutover. Pemeriksaan ini tidak membaca baris aplikasi dan tidak mengubah Production maupun VQE.
