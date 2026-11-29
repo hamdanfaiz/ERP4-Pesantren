@@ -1340,7 +1340,7 @@ export function UserManagementView() {
                   )}
                 </div>
 
-                <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">\n                  Pilih modul, lalu sesuaikan tab, tindakan, dan data pengguna ini pada rincian di bawah. Akses tetap mengikuti batas peran.\n                </p>\n\n                {createRole === 'SuperAdmin' ? (
+                <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">\n                  Atur akses modul, lalu sesuaikan tab, tindakan, atau data per pengguna pada rincian di bawah. Modul tanpa rincian khusus mengikuti bawaan peran.\n                </p>\n\n                {createRole === 'SuperAdmin' ? (
                   <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-xs text-purple-600 dark:text-purple-300">
                     SuperAdmin otomatis memiliki akses penuh tanpa pembatasan ke seluruh modul sistem.
                   </div>
@@ -1591,7 +1591,7 @@ export function UserManagementView() {
                   )}
                 </div>
 
-                <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">\n                  Pilih modul, lalu sesuaikan tab, tindakan, dan data pengguna ini pada rincian di bawah. Akses tetap mengikuti batas peran.\n                </p>\n\n                {editRole === 'SuperAdmin' ? (
+                <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">\n                  Atur akses modul, lalu sesuaikan tab, tindakan, atau data per pengguna pada rincian di bawah. Modul tanpa rincian khusus mengikuti bawaan peran.\n                </p>\n\n                {editRole === 'SuperAdmin' ? (
                   <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-xs text-purple-600 dark:text-purple-300">
                     SuperAdmin memiliki hak akses penuh tanpa batasan. Hak akses modul SuperAdmin tidak dapat dikurangi.
                   </div>
