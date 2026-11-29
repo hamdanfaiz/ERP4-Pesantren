@@ -73,18 +73,19 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 - UI menyembunyikan elemen yang tidak diizinkan, tetapi keamanan bergantung pada penolakan API/RPC dan RLS; pengujian jaringan terhadap semua endpoint belum selesai.
 - Pengaturan rinci masih hanya tersedia untuk izin yang tercantum di registry. Modul yang belum memiliki entri registry tetap membutuhkan inventaris tab → aksi → data → cakupan baris sebelum dinyatakan terlindungi.
 - Default izin lintas role tetap ditinjau di registry source; UI ini memberi pembatasan per akun, bukan editor template default role tenant.
-- Migrasi `20270409000000_rbac_role_module_ceiling.sql` belum diterapkan ke VQE staging atau Production PTSAS.
+- VQE staging telah mencatat 171 versi migrasi yang sama dengan source branch ini, termasuk `20270409000000_rbac_role_module_ceiling`. Definisi `private.has_module_access(TEXT)` pada staging cocok dengan fungsi pada source. Ini memverifikasi migrasi/helper, bukan UAT aplikasi lintas-role.
+- Ledger metadata PTSAS Production memiliki 100 entri sampai `20270316000000_communication_ops_runtime`; source branch ini memiliki 171 migrasi dan Production belum memuat `20270409000000`. Jangan menerapkan migrasi RBAC secara terpisah sebelum urutan/DDL Production direkonsiliasi. Production tidak diubah.
 
 ## Status verifikasi
 
-- CI run #2811 lulus pada commit PR sebelumnya. Run tersebut tidak mencakup perubahan lokal yang saat ini belum di-commit.
-- Pada branch kerja saat ini, `npm run lint`, `npm run build`, `npm run test:rbac-permissions`, `npm run test:api-route-auth-policy`, `npm run test:ui-copy`, `npm run test:cbt-question-pagination`, `npm run test:cbt-question-text`, dan `git diff --check` lulus. Vite masih menampilkan peringatan ukuran chunk PDF dan anotasi dependency; build berhasil.
+- `npm run test:rbac-permissions` dan `npm run lint` lulus pada source lokal.
+- CI run #2821 lulus 3/3 job pada code head `8a02cff`: instalasi NPM, build frontend/Firebase bundle guard, serta migrasi, API auth/tenant, dan pgTAP. Run ini mencakup ulang suite API HTTP Storage setelah fixture rate-limit diperbaiki.
 - Tes API lokal belum dijalankan karena Docker tidak tersedia pada workspace. Padanan API dan database dijalankan pada CI dengan Supabase lokal terisolasi.
 - Pemeriksaan role-helper VQE yang dilakukan sebelum perubahan branch ini pernah sesuai untuk Admin, Ustadz, dan Santri. Namun UAT visual lintas-role pada commit PR terbaru—termasuk override per akun, pembatasan field, akses langsung ke tab, dan penolakan API—belum selesai.
-- Migrasi `20270409000000_rbac_role_module_ceiling.sql` belum diterapkan ke VQE atau Production PTSAS. Production tidak diubah.
+- Migrasi RBAC role ceiling telah tercatat pada VQE dan helper database staging cocok dengan source. Ledger Production PTSAS masih tertinggal 71 versi dibanding source branch ini; migrasi Production ditahan sampai tim menyelesaikan rekonsiliasi urutan dan DDL.
 
 ## Verifikasi lanjutan
 
-1. Jalankan `supabase test db` setelah migrasi diterapkan pada database uji lokal, termasuk tes tenant isolation dan role ceiling.
-2. UAT dengan akun Admin, Ustadz, Santri, dan Wali: pastikan tab salah-role tidak muncul, URL/tab lama tidak membuka konten, dan API menolak request langsung.
+1. UAT dengan akun Admin, Ustadz, Santri, dan Wali: pastikan tab salah-role tidak muncul, URL/tab lama tidak membuka konten, dan API menolak request langsung.
+2. Tim backend merekonsiliasi urutan migrasi serta DDL PTSAS Production (100/171 versi) sebelum cutover; jangan menerapkan migrasi RBAC secara terisolasi.
 3. Lanjutkan audit terstruktur untuk modul yang belum tercakup sebelum menyatakan seluruh produk selesai.
