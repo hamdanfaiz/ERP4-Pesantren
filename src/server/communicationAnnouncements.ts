@@ -124,6 +124,9 @@ function mapAnnouncement(row: AnnouncementRow, readCount: number, totalTarget: n
 }
 
 export async function listCommunicationAnnouncements(tenantId: string, actor: StoredUserProfile) {
+  if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)) {
+    throw new CommunicationStoreError(403, 'Akses ke bagian pengumuman tidak diberikan kepada akun Anda.');
+  }
   const client = getServiceClient();
   const tenantUuid = await resolveTenantUuid(tenantId);
   const canManageAnnouncements = isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions);
@@ -165,7 +168,8 @@ export async function createCommunicationAnnouncement(
   actor: StoredUserProfile,
   input: { title: unknown; content: unknown; target: unknown; isUrgent: unknown },
 ) {
-  if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)) {
+  if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
+    || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)) {
     throw new CommunicationStoreError(403, 'Hanya Admin tenant yang dapat menerbitkan pengumuman.');
   }
   const rawTitle = String(input.title || '').trim();
@@ -197,7 +201,8 @@ export async function createCommunicationAnnouncement(
 }
 
 export async function acknowledgeCommunicationAnnouncement(tenantId: string, actor: StoredUserProfile, announcementId: string) {
-  if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.action.acknowledge-announcement', actor.modulePermissions)) {
+  if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
+    || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.acknowledge-announcement', actor.modulePermissions)) {
     throw new CommunicationStoreError(403, 'Hanya akun Wali Santri yang dapat mengonfirmasi pengumuman.');
   }
   const client = getServiceClient();

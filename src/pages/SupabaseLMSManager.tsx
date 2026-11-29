@@ -83,7 +83,8 @@ export function SupabaseLMSManager() {
   const canManageCourses = isRolePermissionAllowed(role, "lms.action.manage-courses", user?.modulePermissions);
   const canManageContent = isRolePermissionAllowed(role, "lms.action.manage-content", user?.modulePermissions);
   const canManageAssignments = isRolePermissionAllowed(role, "lms.action.manage-assignments", user?.modulePermissions);
-  const canManageEnrollments = isRolePermissionAllowed(role, "lms.action.manage-enrollments", user?.modulePermissions);
+  const canReadStudentRoster = isRolePermissionAllowed(role, "lms.field.student-roster", user?.modulePermissions);
+  const canManageEnrollments = isRolePermissionAllowed(role, "lms.action.manage-enrollments", user?.modulePermissions) && canReadStudentRoster;
   const canSubmitAssignments = isRolePermissionAllowed(role, "lms.action.submit-assignment", user?.modulePermissions);
   const canTrackProgress = isRolePermissionAllowed(role, "lms.action.track-progress", user?.modulePermissions);
   const canCreateNotes = isRolePermissionAllowed(role, "lms.action.save-private-note", user?.modulePermissions);
@@ -363,7 +364,7 @@ export function SupabaseLMSManager() {
     return rows;
   }, [snapshot.courses]);
 
-  const instructorDirectory = useMemo(() => snapshot.instructors.map((instructor) => {
+  const instructorDirectory = useMemo(() => canReadInstructorDirectory ? snapshot.instructors.map((instructor) => {
     const courses = snapshot.courses.filter((courseItem) => courseItem.instructorUserId === instructor.id);
     return {
       id: instructor.id,
@@ -372,7 +373,7 @@ export function SupabaseLMSManager() {
       publishedCount: courses.filter((courseItem) => courseItem.status === "published").length,
       courses: courses.map((courseItem) => courseItem.title),
     };
-  }), [snapshot.courses, snapshot.instructors]);
+  }) : [], [canReadInstructorDirectory, snapshot.courses, snapshot.instructors]);
 
   const materialDiscussions = useMemo(() => {
     const materialMeta = new Map<string, { materialTitle: string; courseTitle: string }>();

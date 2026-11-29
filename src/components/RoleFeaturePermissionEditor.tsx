@@ -80,6 +80,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "manage-sessions": "Pengelolaan jadwal",
   "manage-targets": "Pengelolaan target",
   "manage-templates": "Pengelolaan templat",
+  "material-comments": "Komentar materi santri",
   "mark-attendance": "Pencatatan kehadiran",
   messages: "Pesan",
   "moderate-peer-review": "Moderasi penilaian antar-santri",

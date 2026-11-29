@@ -214,6 +214,8 @@ import {
   saveSupabaseAcademicRecord,
   SupabaseAcademicError,
 } from "./src/server/supabaseAcademic";
+import { hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions } from "./src/server/academicPermissions";
+import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "./src/server/lmsPermissions";
 import { resolveAcademicPortalStudentId } from "./src/lib/academicPortalPagination";
 import {
   adjustSupabaseCooperativeStock,
@@ -1356,10 +1358,14 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAcademicActor(uid);
-      return res.json(await getSupabaseAcademicSnapshot(
+      if (!hasAcademicWorkspaceAccess(actor.role, actor.modulePermissions)) {
+        return res.status(403).json({ error: "Tidak ada bagian Akademik yang diberikan kepada akun ini." });
+      }
+      const snapshot = await getSupabaseAcademicSnapshot(
         actor.tenantId, actor.uid, actor.role, enterpriseUnitsRuntimeEnabled,
         actor.organizationUnitId, req.query.unitId,
-      ));
+      );
+      return res.json(projectAcademicSnapshotForPermissions(snapshot, actor.role, actor.modulePermissions));
     } catch (error) { return academicRouteError(res, error); }
   });
 
@@ -1375,9 +1381,20 @@ async function startServer() {
         return res.status(400).json({ error: "Filter catatan akademik tidak valid." });
       }
       const actor = await loadAcademicActor(uid);
+      const academicTabByKind: Record<string, string> = {
+        schedule: "academic.tab.schedule",
+        journal: "academic.tab.journal",
+        assessment: "academic.tab.assessment",
+      };
+      const kind = String(req.query.kind || "");
+      const tabPermission = academicTabByKind[kind];
+      if (!tabPermission) return res.status(400).json({ error: "Jenis catatan Akademik tidak valid." });
+      if (!isRolePermissionAllowed(actor.role as UserRole, tabPermission, actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akses ke bagian catatan Akademik ini tidak diberikan kepada akun Anda." });
+      }
       return res.json(await getSupabaseAcademicRecordsPage(
         actor.tenantId, actor.uid, actor.role, enterpriseUnitsRuntimeEnabled,
-        actor.organizationUnitId, req.query.unitId, req.query.kind, req.query.cursor,
+        actor.organizationUnitId, req.query.unitId, kind, req.query.cursor,
       ));
     } catch (error) { return academicRouteError(res, error); }
   });
@@ -1394,6 +1411,9 @@ async function startServer() {
         return res.status(400).json({ error: "Filter roster santri tidak valid." });
       }
       const actor = await loadAcademicActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.tab.assessment", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akses daftar santri untuk penilaian tidak diberikan kepada akun Anda." });
+      }
       return res.json(await getSupabaseAcademicRosterPage(
         actor.tenantId, actor.uid, actor.role, enterpriseUnitsRuntimeEnabled,
         actor.organizationUnitId, req.query.unitId, req.query.q, req.query.cursor,
@@ -1412,6 +1432,11 @@ async function startServer() {
         return res.status(400).json({ error: "Filter daftar kelas Akademik tidak valid." });
       }
       const actor = await loadAcademicActor(uid);
+      const canSchedule = isRolePermissionAllowed(actor.role as UserRole, "academic.tab.schedule", actor.modulePermissions);
+      const canJournal = isRolePermissionAllowed(actor.role as UserRole, "academic.tab.journal", actor.modulePermissions);
+      if (!canSchedule && !canJournal) {
+        return res.status(403).json({ error: "Akses pilihan kelas untuk jadwal atau jurnal tidak diberikan kepada akun Anda." });
+      }
       return res.json(await getSupabaseAcademicClassPage(
         actor.tenantId, actor.uid, actor.role, enterpriseUnitsRuntimeEnabled,
         actor.organizationUnitId, req.query.unitId, req.query.q, req.query.cursor,
@@ -1428,7 +1453,8 @@ async function startServer() {
         return res.status(400).json({ error: "Filter unit konflik jadwal tidak valid." });
       }
       const actor = await loadAcademicActor(uid);
-      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.action.resolve-conflicts", actor.modulePermissions)) {
+      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.tab.conflict-resolver", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "academic.action.resolve-conflicts", actor.modulePermissions)) {
         return res.status(403).json({ error: "Pemeriksaan konflik jadwal hanya tersedia untuk Admin tenant." });
       }
       return res.json(await getSupabaseAcademicConflictSchedules(
@@ -1447,6 +1473,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAcademicActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.action.map-class-units", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki izin memetakan kelas ke unit." });
+      }
       if (!["Admin", "SuperAdmin"].includes(actor.role)) return res.status(403).json({ error: "Pemetaan kelas hanya tersedia untuk Admin tenant." });
       return res.json(await getSupabaseUnmappedAcademicClasses(actor.tenantId, actor.uid, actor.role, req.query.offset));
     } catch (error) { return academicRouteError(res, error); }
@@ -1461,6 +1490,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAcademicActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.action.map-class-units", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki izin memetakan kelas ke unit." });
+      }
       if (!["Admin", "SuperAdmin"].includes(actor.role)) return res.status(403).json({ error: "Pemetaan kelas hanya tersedia untuk Admin tenant." });
       const result = await assignSupabaseAcademicClassUnit(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
@@ -1474,7 +1506,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAcademicActor(uid);
-      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.tab.report-card", actor.modulePermissions)) {
+      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.tab.report-card", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "academic.field.student-roster", actor.modulePermissions)) {
         return res.status(403).json({ error: "Akses ke ruang rapor tidak diberikan kepada akun ini." });
       }
       return res.json(await getSupabaseAcademicReportWorkspace(actor.tenantId, actor.uid, actor.role));
@@ -1488,7 +1521,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAcademicActor(uid);
-      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.action.manage-report-card", actor.modulePermissions)) {
+      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.tab.report-card", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "academic.field.student-roster", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "academic.action.manage-report-card", actor.modulePermissions)) {
         return res.status(403).json({ error: "Akun ini tidak memiliki izin mengelola rapor." });
       }
       const result = await applySupabaseAcademicReportAction(actor.tenantId, actor.uid, actor.role, req.body);
@@ -1508,8 +1543,16 @@ async function startServer() {
         journal: "academic.action.write-journal",
         assessment: "academic.action.write-assessment",
       };
+      const tabByKind: Record<string, string> = {
+        schedule: "academic.tab.schedule",
+        journal: "academic.tab.journal",
+        assessment: "academic.tab.assessment",
+      };
       const permission = permissionByKind[req.params.kind];
-      if (!permission || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)) {
+      const tabPermission = tabByKind[req.params.kind];
+      if (!permission || !tabPermission
+        || !isRolePermissionAllowed(actor.role as UserRole, tabPermission, actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)) {
         return res.status(403).json({ error: "Akun ini tidak memiliki izin mencatat jenis data Akademik tersebut." });
       }
       const result = await saveSupabaseAcademicRecord(
@@ -2117,7 +2160,11 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLmsActor(uid);
-      return res.json(await getSupabaseLmsSnapshot(actor.tenantId, actor.uid, actor.role, actor.linkedSantriId));
+      if (!hasLmsWorkspaceAccess(actor.role, actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akses ke seluruh bagian LMS tidak diberikan kepada akun Anda." });
+      }
+      const snapshot = await getSupabaseLmsSnapshot(actor.tenantId, actor.uid, actor.role, actor.linkedSantriId);
+      return res.json(projectLmsSnapshotForPermissions(snapshot, actor.role, actor.modulePermissions));
     } catch (error) { return lmsRouteError(res, error); }
   });
 
@@ -2143,8 +2190,20 @@ async function startServer() {
         assignment: "lms.action.manage-assignments",
         enroll: "lms.action.manage-enrollments",
       };
+      const tabByAction: Record<string, string> = {
+        category: "lms.tab.categories",
+        course: "lms.tab.courses",
+        module: "lms.tab.courses",
+        material: "lms.tab.courses",
+        assignment: "lms.tab.assessments",
+        enroll: "lms.tab.courses",
+      };
       const permission = permissionByAction[req.params.action];
-      if (!permission || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)) {
+      const tabPermission = tabByAction[req.params.action];
+      if (!permission || !tabPermission
+        || !isRolePermissionAllowed(actor.role as UserRole, tabPermission, actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)
+        || (req.params.action === "enroll" && !isRolePermissionAllowed(actor.role as UserRole, "lms.field.student-roster", actor.modulePermissions))) {
         return res.status(403).json({ error: "Akun ini tidak memiliki izin untuk mengelola bagian LMS tersebut." });
       }
       const result = await manageSupabaseLmsCatalog(actor.tenantId, actor.uid, req.params.action, req.body?.item);
@@ -2159,7 +2218,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLmsActor(uid);
-      if (!isRolePermissionAllowed(actor.role as UserRole, "lms.action.track-progress", actor.modulePermissions)) {
+      if (!isRolePermissionAllowed(actor.role as UserRole, "lms.tab.courses", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "lms.action.track-progress", actor.modulePermissions)) {
         return res.status(403).json({ error: "Pencatatan progres materi hanya tersedia untuk akun Santri." });
       }
       return res.json(await saveSupabaseLmsProgress(actor.tenantId, actor.uid, req.body));
@@ -2176,7 +2236,9 @@ async function startServer() {
       const learningRecordPermission = req.body?.kind === "note"
         ? "lms.action.save-private-note"
         : req.body?.kind === "comment" ? "lms.action.comment-material" : "";
-      if (!learningRecordPermission || !isRolePermissionAllowed(actor.role as UserRole, learningRecordPermission, actor.modulePermissions)) {
+      if (!learningRecordPermission
+        || !isRolePermissionAllowed(actor.role as UserRole, "lms.tab.courses", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, learningRecordPermission, actor.modulePermissions)) {
         return res.status(403).json({ error: "Catatan dan komentar materi hanya tersedia untuk akun Santri." });
       }
       const result = await addSupabaseLmsLearningRecord(actor.tenantId, actor.uid, req.body);
@@ -2191,7 +2253,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLmsActor(uid);
-      if (!isRolePermissionAllowed(actor.role as UserRole, "lms.action.submit-assignment", actor.modulePermissions)) {
+      if (!isRolePermissionAllowed(actor.role as UserRole, "lms.tab.assessments", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "lms.action.submit-assignment", actor.modulePermissions)) {
         return res.status(403).json({ error: "Pengumpulan tugas hanya tersedia untuk akun Santri." });
       }
       return res.status(201).json(await submitSupabaseLmsAssignment(actor.tenantId, actor.uid, req.params.assignmentId, req.body));
@@ -2205,7 +2268,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLmsActor(uid);
-      if (!isRolePermissionAllowed(actor.role as UserRole, "lms.action.grade-submission", actor.modulePermissions)) {
+      if (!isRolePermissionAllowed(actor.role as UserRole, "lms.tab.submissions", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "lms.action.grade-submission", actor.modulePermissions)) {
         return res.status(403).json({ error: "Penilaian tugas hanya tersedia untuk pengajar dan Admin." });
       }
       return res.json(await gradeSupabaseLmsSubmission(actor.tenantId, actor.uid, req.params.submissionId, req.body));
@@ -3755,6 +3819,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.announcements", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akses ke bagian pengumuman tidak diberikan kepada akun Anda." });
+      }
       const announcements = await listCommunicationAnnouncements(actor.tenantId, actor);
       return res.json({ announcements });
     } catch (error) {
@@ -3769,6 +3836,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.announcements", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.publish-announcement", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk menerbitkan pengumuman." });
+      }
       const announcement = await createCommunicationAnnouncement(actor.tenantId, actor, req.body || {});
       return res.status(201).json({ announcement });
     } catch (error) {
@@ -3783,6 +3854,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.announcements", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.acknowledge-announcement", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk mengonfirmasi pengumuman." });
+      }
       const result = await acknowledgeCommunicationAnnouncement(actor.tenantId, actor, String(req.params.announcementId || ""));
       return res.json(result);
     } catch (error) {
@@ -3804,6 +3879,14 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      const workspacePermissions = [
+        "communication.tab.announcements", "communication.tab.helpdesk",
+        "communication.tab.messages", "communication.tab.templates",
+      ];
+      if (!workspacePermissions.some((permissionId) =>
+        isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions))) {
+        return res.status(403).json({ error: "Akses ke seluruh bagian Komunikasi tidak diberikan kepada akun Anda." });
+      }
       return res.json(await listCommunicationOps(actor.tenantId, actor));
     } catch (error) {
       return communicationRouteError(res, error);
@@ -3817,6 +3900,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.helpdesk", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.create-ticket", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk membuat tiket bantuan." });
+      }
       const result = await createCommunicationTicket(actor.tenantId, actor, req.body || {});
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) {
@@ -3831,6 +3918,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.helpdesk", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.transition-ticket", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk mengubah status tiket bantuan." });
+      }
       const result = await transitionCommunicationTicket(actor.tenantId, actor, String(req.params.ticketId || ""), req.body || {});
       return res.json(result);
     } catch (error) {
@@ -3845,6 +3936,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.messages", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.send-message", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk mengirim pesan." });
+      }
       const result = await createCommunicationDirectMessage(actor.tenantId, actor, req.body || {});
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) {
@@ -3859,6 +3954,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.messages", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.update-message-status", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk mengubah status pesan." });
+      }
       const result = await transitionCommunicationDirectMessage(actor.tenantId, actor, String(req.params.messageId || ""), req.body || {});
       return res.json(result);
     } catch (error) {
@@ -3873,6 +3972,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.templates", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.manage-templates", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk mengelola templat." });
+      }
       const result = await upsertCommunicationTemplate(actor.tenantId, actor, req.body || {});
       return res.status(201).json(result);
     } catch (error) {

@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, isModuleAccessible, isRolePermissionAllowed, isValidModulePermissions, isValidRolePermissionOverrides, libraryStudentScope, ROLE_MODULES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
+import { hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions } from "../src/server/academicPermissions";
+import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "../src/server/lmsPermissions";
 
 const retiredModule = "ecosystem" as ModuleId;
 
@@ -60,9 +62,12 @@ assert.equal(isRolePermissionAllowed("Ustadz", "boarding.field.facility-reporter
 assert.equal(isRolePermissionAllowed("Santri", "academic.tab.journal", { "academic.tab.journal": true }), false, "a stale screen permission cannot elevate Santri into a Ustadz screen");
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.action.write-journal": "false" as unknown as boolean }), false, "malformed sub-module permission fails closed");
 assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": false }, "Ustadz"), true);
-assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Ustadz"), false, "per-account tab overrides stay unavailable until the corresponding API projection enforces them");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Ustadz"), true, "an Ustadz account may be restricted to its assigned Academic tabs");
 assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Santri"), false, "an override cannot be assigned to a role outside the baseline");
 assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": true }, "Ustadz"), true, "an account may select an action inside its role baseline");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.schedule": true }, "Ustadz"), false, "a per-account tab choice cannot elevate Ustadz above the role baseline");
+assert.equal(isValidRolePermissionOverrides({ "academic.action.map-class-units": false }, "Admin"), true, "Admin may restrict class-unit mapping per account");
+assert.equal(isValidRolePermissionOverrides({ "academic.action.map-class-units": true }, "Ustadz"), false, "class-unit mapping remains Admin-only");
 assert.equal(isValidRolePermissionOverrides({ "tahfidz.tab.records": true }, "Santri"), true, "an account may explicitly allow a supported learner tab");
 assert.equal(isValidRolePermissionOverrides({ "tahfidz.tab.parent": true }, "Santri"), false, "an account cannot gain a tab outside the role baseline");
 assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "SuperAdmin"), false, "SuperAdmin rights cannot be reduced");
@@ -127,6 +132,57 @@ assert.equal(isRolePermissionAllowed("Ustadz", "lms.action.submit-assignment"), 
 assert.equal(isRolePermissionAllowed("Santri", "lms.field.submission-roster"), false);
 assert.equal(isRolePermissionAllowed("Ustadz", "lms.field.submission-roster"), true);
 assert.equal(isRolePermissionAllowed("Ustadz", "lms.tab.dashboard", { lms: false }), false);
+assert.equal(isValidRolePermissionOverrides({ "lms.tab.courses": false, "lms.action.manage-content": false }, "Ustadz"), true);
+assert.equal(isValidRolePermissionOverrides({ "lms.field.submission-roster": false }, "Santri"), false);
+assert.equal(isValidRolePermissionOverrides({ "lms.field.material-comments": false }, "Santri"), true);
+assert.equal(isValidRolePermissionOverrides({ "communication.tab.messages": false }, "Ustadz"), true);
+assert.equal(isRolePermissionAllowed("Admin", "communication.tab.messages", { "communication.tab.messages": false }), false);
+
+const academicSnapshot = {
+  schedules: [{ id: "schedule-1" }], journals: [{ id: "journal-1" }], assessments: [{ id: "assessment-1" }],
+  recordPages: { schedule: { hasMore: true, nextCursor: "s" }, journal: { hasMore: true, nextCursor: "j" }, assessment: { hasMore: true, nextCursor: "a" } },
+  students: [{ id: "student-1" }], studentPage: { hasMore: true, nextCursor: "student" },
+  teachers: [{ id: "teacher-1" }], subjects: [{ id: "subject-1" }], curricula: [{ id: "curriculum-1" }],
+  assessmentTypes: [{ id: "assessment-type-1" }], facilities: [{ id: "facility-1" }], units: [{ id: "unit-1" }],
+  unitsEnabled: true, unitFilter: "unit-1",
+};
+const journalOnlyAcademic = projectAcademicSnapshotForPermissions(academicSnapshot, "Ustadz", {
+  "academic.tab.schedule": false, "academic.tab.journal": true, "academic.tab.assessment": false,
+  "academic.tab.report-card": false, "academic.tab.conflict-resolver": false,
+});
+assert.deepEqual(journalOnlyAcademic.schedules, [], "a hidden Academic schedule tab removes its records from the API response");
+assert.deepEqual(journalOnlyAcademic.journals, [{ id: "journal-1" }], "a granted Academic journal tab retains its data");
+assert.deepEqual(journalOnlyAcademic.assessments, [], "a hidden Academic assessment tab removes assessment records");
+assert.deepEqual(journalOnlyAcademic.students, [], "a hidden Academic assessment tab removes its student roster");
+assert.deepEqual(journalOnlyAcademic.recordPages.assessment, { hasMore: false, nextCursor: null }, "a hidden Academic tab does not leak pagination state");
+assert.deepEqual(journalOnlyAcademic.facilities, [], "schedule-only reference data is not returned to a journal-only account");
+
+const lmsSnapshot = {
+  courses: [{ id: "course-1", title: "Fiqih", description: "Deskripsi rahasia kursus", grade: "VII", gradeLevelReferenceId: "grade-1", categoryId: "category-1", category: "Fiqih", instructorUserId: "teacher-1", status: "published", color: "emerald", enrollmentCount: 1, modules: [{ id: "module-1", title: "Thaharah", description: "Modul", display_order: 0, materials: [{ id: "material-1", title: "Video", material_type: "video", resource_url: "https://example.invalid/private", body: "Isi lengkap", duration_seconds: 60, display_order: 0 }] }] }],
+  categories: [{ id: "category-1", name: "Fiqih", description: "Deskripsi kategori" }],
+  gradeLevels: [{ id: "grade-1", name: "VII", description: "Jenjang" }],
+  instructors: [{ id: "teacher-1", name: "Ustadz Uji" }],
+  students: [{ id: "student-1", name: "Santri Uji", grade: "VII", className: "VII-A" }],
+  enrollments: [{ id: "enrollment-1", course_id: "course-1", student_id: "student-1", status: "active", enrolled_at: "2026-11-29" }],
+  assignments: [{ id: "assignment-1", courseId: "course-1", moduleId: "module-1", title: "Latihan", instructions: "Petunjuk privat", dueAt: "2026-11-30", allowLate: true, maxScore: 100, status: "published" }],
+  submissions: [{ id: "submission-1", assignmentId: "assignment-1", assignmentTitle: "Latihan", studentId: "student-1", studentName: "Santri Uji", responseText: "Jawaban santri", resourceUrl: "https://example.invalid/submission", submittedAt: "2026-11-29", score: null, feedback: "Feedback privat", gradedAt: null }],
+  progress: [{ materialId: "material-1", studentId: "student-1", positionSeconds: 30, completedAt: null }],
+  notes: [{ id: "note-1", materialId: "material-1", timestampSeconds: 10, note: "Catatan pribadi", createdAt: "2026-11-29" }],
+  comments: [{ id: "comment-1", materialId: "material-1", studentName: "Santri Uji", timestampSeconds: 10, comment: "Komentar santri", createdAt: "2026-11-29" }],
+};
+assert.equal(hasLmsWorkspaceAccess("Admin", { lms: true, ...Object.fromEntries(["dashboard", "courses", "categories", "video-library", "assessments", "submissions", "peer-review", "instructor"].map((tab) => [`lms.tab.${tab}`, false])) }), false);
+const dashboardOnlyPermissions = Object.fromEntries(["courses", "categories", "video-library", "assessments", "submissions", "peer-review", "instructor"].map((tab) => [`lms.tab.${tab}`, false]));
+const dashboardOnlyLms = projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", dashboardOnlyPermissions);
+assert.equal(dashboardOnlyLms.courses[0].modules[0].materials[0].body, "", "dashboard responses exclude course material bodies");
+assert.equal(dashboardOnlyLms.courses[0].modules[0].materials[0].resource_url, "", "dashboard responses exclude material links");
+assert.equal(dashboardOnlyLms.assignments[0].instructions, "", "dashboard responses exclude assessment instructions");
+assert.equal(dashboardOnlyLms.submissions[0].responseText, "", "dashboard responses exclude student answers");
+assert.equal(dashboardOnlyLms.submissions[0].studentId, "", "dashboard responses exclude roster identifiers");
+const privateDiscussionLms = projectLmsSnapshotForPermissions(lmsSnapshot, "Santri", { "lms.field.material-comments": false });
+assert.deepEqual(privateDiscussionLms.comments, [], "denying discussion data excludes comments from the service response");
+assert.deepEqual(projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", { "lms.tab.courses": false, "lms.tab.dashboard": false, "lms.tab.categories": false, "lms.tab.video-library": false, "lms.tab.assessments": false, "lms.tab.submissions": false, "lms.tab.peer-review": false, "lms.tab.instructor": false }), {
+  courses: [], categories: [], gradeLevels: [], instructors: [], students: [], enrollments: [], assignments: [], submissions: [], progress: [], notes: [], comments: [],
+}, "denied LMS tabs return no module data");
 
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.journal"), true);
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.schedule"), false);
@@ -140,6 +196,9 @@ for (const adminOnlyAcademicTab of ["conflict-resolver", "teachers", "subjects",
 assert.equal(isRolePermissionAllowed("Santri", "academic.tab.assessment"), false);
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-assessment"), true);
 assert.equal(isRolePermissionAllowed("Santri", "academic.field.student-identifiers"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.journal", { "academic.tab.journal": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.assessment", { "academic.tab.assessment": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "academic.tab.teachers", { "academic.tab.teachers": false }), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "finance.tab.bills"), true);
 assert.equal(isRolePermissionAllowed("Walisantri", "finance.tab.ledger"), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "finance.action.submit-payment"), true);
@@ -233,7 +292,10 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
   const nextRoute = apiSource.indexOf("\n  app.", start + routeDeclaration.length);
   const block = apiSource.slice(start, nextRoute < 0 ? undefined : nextRoute);
   for (const permission of permissions) {
-    assert.ok(block.includes(`"${permission}"`), `${routeDeclaration} must enforce ${permission}.`);
+    const token = ["hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions", "hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions"].includes(permission)
+      ? permission
+      : `"${permission}"`;
+    assert.ok(block.includes(token), `${routeDeclaration} must enforce ${permission}.`);
   }
 };
 assertRoutePermissions('app.post("/api/finance/bills"', ["finance.tab.bills", "finance.field.student-billing", "finance.action.issue-bill"]);
@@ -247,6 +309,30 @@ assertRoutePermissions('app.post("/api/library/checkout"', ["library.tab.circula
 assertRoutePermissions('app.post("/api/library/returns"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
 assertRoutePermissions('app.get("/api/cbt/admin/questions"', ["cbt.tab.questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
 assertRoutePermissions('app.post("/api/cbt/questions"', ["cbt.tab.questions", "cbt.action.manage-questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
+assertRoutePermissions('app.get("/api/academic/snapshot"', ["hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions"]);
+assertRoutePermissions('app.get("/api/academic/records"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment"]);
+assertRoutePermissions('app.get("/api/academic/students"', ["academic.tab.assessment"]);
+assertRoutePermissions('app.get("/api/academic/classes"', ["academic.tab.schedule", "academic.tab.journal"]);
+assertRoutePermissions('app.get("/api/academic/schedule-conflicts"', ["academic.tab.conflict-resolver", "academic.action.resolve-conflicts"]);
+assertRoutePermissions('app.get("/api/academic/report-cards"', ["academic.tab.report-card", "academic.field.student-roster"]);
+assertRoutePermissions('app.post("/api/academic/report-cards"', ["academic.tab.report-card", "academic.field.student-roster", "academic.action.manage-report-card"]);
+assertRoutePermissions('app.post("/api/academic/classes/unit-assignment"', ["academic.action.map-class-units"]);
+assertRoutePermissions('app.post("/api/academic/:kind"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment"]);
+assertRoutePermissions('app.get("/api/lms/snapshot"', ["hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions"]);
+assertRoutePermissions('app.post("/api/lms/catalog/:action"', ["lms.tab.categories", "lms.tab.courses", "lms.tab.assessments", "lms.field.student-roster"]);
+assertRoutePermissions('app.post("/api/lms/progress"', ["lms.tab.courses", "lms.action.track-progress"]);
+assertRoutePermissions('app.post("/api/lms/learning-records"', ["lms.tab.courses", "lms.action.save-private-note", "lms.action.comment-material"]);
+assertRoutePermissions('app.post("/api/lms/assignments/:assignmentId/submissions"', ["lms.tab.assessments", "lms.action.submit-assignment"]);
+assertRoutePermissions('app.patch("/api/lms/submissions/:submissionId/grade"', ["lms.tab.submissions", "lms.action.grade-submission"]);
+assertRoutePermissions('app.get("/api/communication/announcements"', ["communication.tab.announcements"]);
+assertRoutePermissions('app.post("/api/communication/announcements"', ["communication.tab.announcements", "communication.action.publish-announcement"]);
+assertRoutePermissions('app.post("/api/communication/announcements/:announcementId/acknowledge"', ["communication.tab.announcements", "communication.action.acknowledge-announcement"]);
+assertRoutePermissions('app.get("/api/communication/ops"', ["communication.tab.announcements", "communication.tab.helpdesk", "communication.tab.messages", "communication.tab.templates"]);
+assertRoutePermissions('app.post("/api/communication/tickets"', ["communication.tab.helpdesk", "communication.action.create-ticket"]);
+assertRoutePermissions('app.post("/api/communication/tickets/:ticketId/status"', ["communication.tab.helpdesk", "communication.action.transition-ticket"]);
+assertRoutePermissions('app.post("/api/communication/messages"', ["communication.tab.messages", "communication.action.send-message"]);
+assertRoutePermissions('app.post("/api/communication/messages/:messageId/status"', ["communication.tab.messages", "communication.action.update-message-status"]);
+assertRoutePermissions('app.post("/api/communication/templates"', ["communication.tab.templates", "communication.action.manage-templates"]);
 assertRoutePermissions('app.post("/api/cbt/exams"', ["cbt.tab.exams", "cbt.field.student-roster", "cbt.action.manage-exams", "cbt.action.manage-assignments"]);
 assertRoutePermissions('app.post("/api/cbt/exams/:examId/start"', ["cbt.tab.student-exam", "cbt.action.start-exam", "cbt.action.save-answer", "cbt.action.submit-exam"]);
 

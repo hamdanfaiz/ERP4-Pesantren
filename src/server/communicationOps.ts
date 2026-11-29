@@ -55,12 +55,14 @@ function mapRpcError(error: any): never {
 
 export async function listCommunicationOps(tenantId: string, actor: StoredUserProfile) {
   const tenantUuid = await resolveTenantUuid(tenantId);
-  const canManageTemplates = can(actor, "communication.action.manage-templates");
-  const canReadTicketRoster = can(actor, "communication.field.ticket-roster");
-  const canReadOwnTickets = can(actor, "communication.field.own-ticket");
-  const canReadMessages = can(actor, "communication.field.direct-messages");
-  const canReadTenantDirectory = can(actor, "communication.field.tenant-recipient-directory");
-  const canReadAdminDirectory = can(actor, "communication.field.admin-recipient-directory");
+  const canReadHelpdesk = can(actor, "communication.tab.helpdesk");
+  const canReadMessagesTab = can(actor, "communication.tab.messages");
+  const canReadTemplates = can(actor, "communication.tab.templates");
+  const canReadTicketRoster = canReadHelpdesk && can(actor, "communication.field.ticket-roster");
+  const canReadOwnTickets = canReadHelpdesk && can(actor, "communication.field.own-ticket");
+  const canReadMessages = canReadMessagesTab && can(actor, "communication.field.direct-messages");
+  const canReadTenantDirectory = canReadMessagesTab && can(actor, "communication.field.tenant-recipient-directory");
+  const canReadAdminDirectory = canReadMessagesTab && can(actor, "communication.field.admin-recipient-directory");
   let ticketsQuery: any = null;
   if (canReadTicketRoster || canReadOwnTickets) {
     ticketsQuery = client().from("communication_tickets")
@@ -81,7 +83,7 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
     if (!canReadTenantDirectory) profilesQuery = profilesQuery.in("role", ["Admin", "SuperAdmin", "super_admin"]);
   }
   const [templatesResult, ticketsResult, messagesResult, profilesResult] = await Promise.all([
-    canManageTemplates ? client().from("communication_templates")
+    canReadTemplates ? client().from("communication_templates")
       .select("id,name,content,status,created_at,updated_at")
       .eq("tenant_id", tenantUuid)
       .order("updated_at", { ascending: false })
@@ -98,7 +100,7 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
   if (templatesResult.error || ticketsResult.error || messagesResult.error || profilesResult.error) {
     throw new CommunicationStoreError(503, "Data operasional komunikasi belum dapat dimuat.");
   }
-  const templates = canManageTemplates ? ((templatesResult.data || []) as Row[])
+  const templates = canReadTemplates ? ((templatesResult.data || []) as Row[])
     .map((item) => ({
       id: String(item.id),
       name: String(item.name),
@@ -148,7 +150,7 @@ export async function createCommunicationTicket(
   actor: StoredUserProfile,
   input: { subject?: unknown; category?: unknown; description?: unknown; clientRequestId?: unknown },
 ) {
-  if (!can(actor, "communication.action.create-ticket")) throw new CommunicationStoreError(403, "Akun ini tidak dapat membuat tiket bantuan.");
+  if (!can(actor, "communication.tab.helpdesk") || !can(actor, "communication.action.create-ticket")) throw new CommunicationStoreError(403, "Akun ini tidak dapat membuat tiket bantuan.");
   const tenantUuid = await resolveTenantUuid(tenantId);
   const subject = String(input.subject || "").trim();
   const category = String(input.category || "").trim();
@@ -178,7 +180,7 @@ export async function transitionCommunicationTicket(
   ticketId: string,
   input: { status?: unknown; clientRequestId?: unknown },
 ) {
-  if (!can(actor, "communication.action.transition-ticket")) throw new CommunicationStoreError(403, "Hanya Admin yang dapat mengubah status tiket.");
+  if (!can(actor, "communication.tab.helpdesk") || !can(actor, "communication.action.transition-ticket")) throw new CommunicationStoreError(403, "Hanya Admin yang dapat mengubah status tiket.");
   const tenantUuid = await resolveTenantUuid(tenantId);
   const status = String(input.status || "").trim();
   const clientRequestId = String(input.clientRequestId || "").trim();
@@ -201,7 +203,7 @@ export async function createCommunicationDirectMessage(
   actor: StoredUserProfile,
   input: { toUserId?: unknown; body?: unknown; clientRequestId?: unknown },
 ) {
-  if (!can(actor, "communication.action.send-message")) throw new CommunicationStoreError(403, "Akun ini tidak dapat mengirim pesan.");
+  if (!can(actor, "communication.tab.messages") || !can(actor, "communication.action.send-message")) throw new CommunicationStoreError(403, "Akun ini tidak dapat mengirim pesan.");
   const tenantUuid = await resolveTenantUuid(tenantId);
   const toUserId = String(input.toUserId || "").trim();
   const body = String(input.body || "").trim();
@@ -237,7 +239,7 @@ export async function transitionCommunicationDirectMessage(
   messageId: string,
   input: { status?: unknown; clientRequestId?: unknown },
 ) {
-  if (!can(actor, "communication.action.update-message-status")) throw new CommunicationStoreError(403, "Akun ini tidak dapat mengubah status pesan.");
+  if (!can(actor, "communication.tab.messages") || !can(actor, "communication.action.update-message-status")) throw new CommunicationStoreError(403, "Akun ini tidak dapat mengubah status pesan.");
   const tenantUuid = await resolveTenantUuid(tenantId);
   const status = String(input.status || "").trim();
   const clientRequestId = String(input.clientRequestId || "").trim();
@@ -260,7 +262,7 @@ export async function upsertCommunicationTemplate(
   actor: StoredUserProfile,
   input: { id?: unknown; name?: unknown; content?: unknown; status?: unknown; clientRequestId?: unknown },
 ) {
-  if (!can(actor, "communication.action.manage-templates")) throw new CommunicationStoreError(403, "Hanya Admin yang dapat mengelola templat.");
+  if (!can(actor, "communication.tab.templates") || !can(actor, "communication.action.manage-templates")) throw new CommunicationStoreError(403, "Hanya Admin yang dapat mengelola templat.");
   const tenantUuid = await resolveTenantUuid(tenantId);
   const idRaw = String(input.id || "").trim();
   const name = String(input.name || "").trim();

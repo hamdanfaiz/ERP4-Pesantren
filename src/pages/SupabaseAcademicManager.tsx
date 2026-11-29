@@ -184,6 +184,7 @@ export function SupabaseAcademicManager() {
   const canWriteSchedule = isRolePermissionAllowed(role, "academic.action.write-schedule", user?.modulePermissions);
   const canWriteJournal = isRolePermissionAllowed(role, "academic.action.write-journal", user?.modulePermissions);
   const canWriteAssessment = isRolePermissionAllowed(role, "academic.action.write-assessment", user?.modulePermissions);
+  const canMapClassUnits = isRolePermissionAllowed(role, "academic.action.map-class-units", user?.modulePermissions);
   const canWriteActiveRecord = effectiveActiveTab === "schedule" ? canWriteSchedule : effectiveActiveTab === "journal" ? canWriteJournal : canWriteAssessment;
   const [conflictSchedules, setConflictSchedules] = useState<RecordRow[]>([]);
   const [conflictLoading, setConflictLoading] = useState(false);
@@ -323,12 +324,12 @@ export function SupabaseAcademicManager() {
       setStudentRosterPage({ hasMore: payload.studentPage?.hasMore === true, nextCursor: typeof payload.studentPage?.nextCursor === "string" ? payload.studentPage.nextCursor : null });
       setStudentSearch("");
       setStudentSearchInput("");
-      if (payload.unitsEnabled === true && isAdmin) await refreshUnmappedClasses();
+      if (payload.unitsEnabled === true && isAdmin && canMapClassUnits) await refreshUnmappedClasses();
       else setUnmappedClasses(EMPTY_UNMAPPED_CLASSES);
     } catch (loadError: any) {
       if (requestEpoch === academicRequestEpoch.current) { setSnapshot(EMPTY); setError(toERPUserMessage(loadError, "Data Akademik belum dapat dimuat.")); }
     } finally { if (requestEpoch === academicRequestEpoch.current) setLoading(false); }
-  }, [canManage, isAdmin, refreshUnmappedClasses, user?.tenantId, user?.uid, unitFilter]);
+  }, [canManage, canMapClassUnits, isAdmin, refreshUnmappedClasses, user?.tenantId, user?.uid, unitFilter]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -606,7 +607,7 @@ export function SupabaseAcademicManager() {
     {snapshot.unitsEnabled && role === "Ustadz" && <p className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-100">Cakupan data dibatasi ke unit {activeUnits[0]?.name || "akun Anda"}.</p>}
     {snapshot.unitsEnabled && unitFilter === "unassigned" && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Mode ini hanya untuk meninjau arsip yang belum dipetakan. Pencatatan baru dinonaktifkan sampai unit dipilih.</p>}
 
-    {snapshot.unitsEnabled && isAdmin && <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white dark:border-amber-400/20 dark:bg-slate-900">
+    {snapshot.unitsEnabled && isAdmin && canMapClassUnits && <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white dark:border-amber-400/20 dark:bg-slate-900">
       <div className="flex flex-col gap-3 border-b border-amber-100 p-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
         <div><h2 className="font-semibold text-slate-900 dark:text-white">Pemetaan kelas lama ke unit</h2><p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Pilih unit berdasarkan data pesantren. Setiap pemetaan dicatat dan tidak dapat dipindahkan lewat tindakan biasa.</p></div>
         <div className="flex items-center gap-2"><span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">{unmappedClasses.classCount} belum dipetakan</span><button type="button" onClick={() => void refreshUnmappedClasses(unmappedClasses.offset)} disabled={classMappingLoading || Boolean(classMappingRequest)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5" aria-label="Muat ulang kelas tanpa unit"><RefreshCw className={`h-4 w-4 ${classMappingLoading ? "animate-spin" : ""}`} /></button></div>
