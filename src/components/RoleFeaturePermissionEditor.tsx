@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown, ShieldCheck } from "lucide-react";
 import {
+  getRolePermissionParentTabs,
   getUserOverridableRolePermissionIds,
   isModuleAccessible,
   isRolePermissionAllowed,
@@ -9,14 +10,6 @@ import {
 } from "../rbac";
 import { ALL_MODULE_LIST } from "../services/systemSettingsService";
 import type { ModuleId } from "../types";
-
-const PERMISSION_KIND_LABEL: Record<string, string> = {
-  tab: "Tab / submodul",
-  action: "Fungsi dan tindakan",
-  field: "Kelompok data",
-};
-
-const PERMISSION_KIND_ORDER = ["tab", "action", "field"] as const;
 
 const PERMISSION_NAME_LABEL: Record<string, string> = {
   "acknowledge-announcement": "Konfirmasi pengumuman",
@@ -202,14 +195,12 @@ export function RoleFeaturePermissionEditor({
   disabled?: boolean;
   onChange: (next: Partial<Record<RolePermissionId, boolean>>) => void;
 }) {
-  const byModule = new Map<string, Map<string, RolePermissionId[]>>();
+  const byModule = new Map<string, RolePermissionId[]>();
   for (const permissionId of getUserOverridableRolePermissionIds(role)) {
-    const [moduleId, kind] = permissionId.split(".");
-    const moduleGroup = byModule.get(moduleId) || new Map<string, RolePermissionId[]>();
-    const group = moduleGroup.get(kind) || [];
+    const [moduleId] = permissionId.split(".");
+    const group = byModule.get(moduleId) || [];
     group.push(permissionId);
-    moduleGroup.set(kind, group);
-    byModule.set(moduleId, moduleGroup);
+    byModule.set(moduleId, group);
   }
 
   const moduleNames = new Map(ALL_MODULE_LIST.map((item) => [item.id, item.name]));
@@ -217,11 +208,48 @@ export function RoleFeaturePermissionEditor({
 
   if (groups.length === 0) return null;
 
+  const permissionState = { ...modulePermissions, ...overrides };
+  const renderChildPermission = (permissionId: RolePermissionId, moduleEnabled: boolean, actorCanManage: boolean) => {
+    const [, kind, name] = permissionId.split(".");
+    const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
+    const allowedByRole = isRolePermissionAllowed(role, permissionId);
+    const enabled = isRolePermissionAllowed(role, permissionId, permissionState);
+    const parentTabs = getRolePermissionParentTabs(permissionId);
+    const parentTabIsEnabled = parentTabs.length === 0 || parentTabs.some((parentTabId) =>
+      isRolePermissionAllowed(role, parentTabId, permissionState));
+    const canEdit = allowedByRole && moduleEnabled && parentTabIsEnabled && actorCanManage && !disabled;
+    const stateLabel = !moduleEnabled
+      ? "Modul nonaktif"
+      : !parentTabIsEnabled
+        ? "Tab induk nonaktif"
+        : hasOverride
+          ? (enabled ? "Khusus akun" : "Dibatasi akun")
+          : "Ikut bawaan peran";
+    const kindLabel = kind === "action" ? "Tindakan" : "Data";
+    return <label key={permissionId}
+      className={`flex min-h-10 items-center gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${enabled ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100"} ${canEdit ? "cursor-pointer" : "cursor-not-allowed"}`}>
+      <input type="checkbox" checked={enabled} disabled={!canEdit}
+        onChange={(event) => {
+          const next = { ...overrides };
+          next[permissionId] = event.target.checked;
+          onChange(next);
+        }}
+        aria-label={`${enabled ? "Batasi" : "Izinkan"} ${kindLabel.toLocaleLowerCase("id-ID")}: ${humanizePermissionName(name)}`} />
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{humanizePermissionName(name)}</span>
+        <span className="block text-[10px] opacity-75">{kindLabel}</span>
+      </span>
+      <span className={`shrink-0 text-[10px] font-semibold ${enabled ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200"}`}>
+        {stateLabel}
+      </span>
+    </label>;
+  };
+
   return <details open className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-white/[0.03]">
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden dark:text-slate-100">
       <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Pengaturan per modul: tab, tindakan, dan data</span>
       <span className="mt-1 block pl-6 text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
-        Buka setiap modul untuk mengatur akses akun ke tab, tindakan, dan kelompok data. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Hak akses tetap dibatasi oleh peran dan modul utama; modul yang tidak tercantum mengikuti bawaan peran.
+        Buka setiap modul untuk mengatur akses akun ke tab, tindakan, dan kelompok data. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Hak akses tetap dibatasi oleh peran dan modul utama; hanya fitur yang sudah didukung pemeriksaan server yang dapat diubah di sini.
       </span>
     </summary>
     <div className="max-h-80 space-y-3 overflow-y-auto border-t border-slate-200 p-3 dark:border-white/10">
@@ -231,19 +259,33 @@ export function RoleFeaturePermissionEditor({
           Kembalikan ke bawaan peran
         </button>
       </div>
-      {groups.map(([moduleId, permissionsByKind]) => {
+      {groups.map(([moduleId, permissions]) => {
         const moduleEnabled = isModuleAccessible(role, moduleId as ModuleId, modulePermissions);
         const actorCanManage = actorCanManageModule(actorRole, actorPermissions, moduleId);
-        const permissionIds = [...permissionsByKind.values()].flat();
-        const configuredEnabledCount = permissionIds.filter((permissionId) => {
-          const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
-          return hasOverride ? overrides[permissionId] === true : isRolePermissionAllowed(role, permissionId);
+        const configuredEnabledCount = permissions.filter((permissionId) => {
+          return isRolePermissionAllowed(role, permissionId, permissionState);
         }).length;
         const enabledCount = moduleEnabled ? configuredEnabledCount : 0;
+        const tabs = permissions.filter((permissionId) => permissionId.split(".")[1] === "tab");
+        const children = permissions.filter((permissionId) => permissionId.split(".")[1] !== "tab");
+        const childrenByTab = new Map<string, RolePermissionId[]>();
+        const unassignedChildren: RolePermissionId[] = [];
+        children.forEach((permissionId) => {
+          const parentTabs = getRolePermissionParentTabs(permissionId).filter((parentTabId) => tabs.includes(parentTabId));
+          if (parentTabs.length === 0) {
+            unassignedChildren.push(permissionId);
+            return;
+          }
+          parentTabs.forEach((parentTabId) => {
+            const group = childrenByTab.get(parentTabId) || [];
+            group.push(permissionId);
+            childrenByTab.set(parentTabId, group);
+          });
+        });
         return <details key={moduleId} className="group rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950/60">
           <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2.5 text-xs marker:hidden">
             <span className="min-w-0 flex-1 font-semibold text-slate-800 dark:text-slate-100">{moduleNames.get(moduleId as ModuleId) || moduleId}</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">{enabledCount}/{permissionIds.length} izin aktif</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">{enabledCount}/{permissions.length} izin aktif</span>
             {!moduleEnabled && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">Modul utama nonaktif</span>}
             {moduleEnabled && <span className="text-[10px] text-slate-500 dark:text-slate-400">Buka untuk mengatur fitur</span>}
             <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
@@ -252,41 +294,39 @@ export function RoleFeaturePermissionEditor({
             {!moduleEnabled && <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-5 text-amber-900 dark:bg-amber-400/10 dark:text-amber-100">
               Fitur di bawah ini tidak dapat digunakan selama modul utama dinonaktifkan. Setelan khusus akun tetap tersimpan.
             </p>}
-            {PERMISSION_KIND_ORDER.map((kind) => {
-              const permissionIdsForKind = permissionsByKind.get(kind) || [];
-              if (permissionIdsForKind.length === 0) return null;
-              return <section key={kind} aria-label={PERMISSION_KIND_LABEL[kind]} className="rounded-lg bg-slate-50 p-2.5 dark:bg-white/[0.03]">
-                <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">{PERMISSION_KIND_LABEL[kind]}</h4>
-                <div className="grid gap-1.5 sm:grid-cols-2">
-                  {permissionIdsForKind.map((permissionId) => {
-                    const [, , name] = permissionId.split(".");
-                    const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
-                    const allowedByRole = isRolePermissionAllowed(role, permissionId);
-                    const enabled = hasOverride ? overrides[permissionId] === true : allowedByRole;
-                    const canEdit = allowedByRole && moduleEnabled && actorCanManage && !disabled;
-                    const stateLabel = !moduleEnabled
-                      ? "Modul nonaktif"
-                      : hasOverride
-                        ? (enabled ? "Khusus akun" : "Dibatasi akun")
-                        : "Ikut bawaan peran";
-                    return <label key={permissionId}
-                      className={`flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition-colors ${enabled ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100"} ${canEdit ? "cursor-pointer" : "cursor-not-allowed"}`}>
-                      <input type="checkbox" checked={enabled} disabled={!canEdit}
-                        onChange={(event) => {
-                          const next = { ...overrides };
-                          next[permissionId] = event.target.checked;
-                          onChange(next);
-                        }}
-                        aria-label={`${enabled ? "Batasi" : "Izinkan"} ${PERMISSION_KIND_LABEL[kind]}: ${humanizePermissionName(name)}`} />
-                      <span className="min-w-0 flex-1">{humanizePermissionName(name)}</span>
-                      <span className={`shrink-0 text-[10px] font-semibold ${enabled ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200"}`}>
-                        {stateLabel}
-                      </span>
-                    </label>;
-                  })}
-                </div>
+            {tabs.map((tabPermissionId) => {
+              const [, , tabName] = tabPermissionId.split(".");
+              const tabEnabled = isRolePermissionAllowed(role, tabPermissionId, permissionState);
+              const hasOverride = Object.prototype.hasOwnProperty.call(overrides, tabPermissionId);
+              const childPermissions = childrenByTab.get(tabPermissionId) || [];
+              const activeChildCount = childPermissions.filter((permissionId) =>
+                isRolePermissionAllowed(role, permissionId, permissionState)).length;
+              const canEditTab = isRolePermissionAllowed(role, tabPermissionId)
+                && moduleEnabled && actorCanManage && !disabled;
+              return <section key={tabPermissionId} aria-label={`Tab ${humanizePermissionName(tabName)}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
+                <label className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${tabEnabled ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100"} ${canEditTab ? "cursor-pointer" : "cursor-not-allowed"}`}>
+                  <input type="checkbox" checked={tabEnabled} disabled={!canEditTab}
+                    onChange={(event) => {
+                      const next = { ...overrides };
+                      next[tabPermissionId] = event.target.checked;
+                      onChange(next);
+                    }}
+                    aria-label={`${tabEnabled ? "Batasi" : "Izinkan"} tab ${humanizePermissionName(tabName)}`} />
+                  <span className="min-w-0 flex-1 font-semibold">Tab: {humanizePermissionName(tabName)}</span>
+                  <span className="text-[10px] font-semibold">{hasOverride ? (tabEnabled ? "Khusus akun" : "Dibatasi akun") : "Ikut bawaan peran"}</span>
+                  {childPermissions.length > 0 && <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] dark:bg-black/20">{activeChildCount}/{childPermissions.length} turunan</span>}
+                </label>
+                {childPermissions.length > 0 && <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                  {childPermissions.map((permissionId) => renderChildPermission(permissionId, moduleEnabled, actorCanManage))}
+                </div>}
               </section>;
             })}
+            {unassignedChildren.length > 0 && <section aria-label="Tindakan dan data lain" className="rounded-lg bg-slate-50 p-2.5 dark:bg-white/[0.03]">
+              <h4 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">Tindakan dan data lain</h4>
+              <div className="grid gap-1.5 sm:grid-cols-2">
+                {unassignedChildren.map((permissionId) => renderChildPermission(permissionId, moduleEnabled, actorCanManage))}
+              </div>
+            </section>}
           </div>
         </details>;
       })}

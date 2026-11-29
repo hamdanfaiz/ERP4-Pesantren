@@ -241,6 +241,135 @@ export const ROLE_PERMISSION_POLICIES = {
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type RolePermissionId = keyof typeof ROLE_PERMISSION_POLICIES;
+export type RoleTabPermissionId = Extract<RolePermissionId, `${string}.tab.${string}`>;
+
+/**
+ * The tab(s) that contain a subordinate action or data field. When a
+ * permission is attached to more than one tab, at least one of those tabs
+ * must remain available for the account. This relationship is also enforced
+ * by `isRolePermissionAllowed`, so hiding a parent tab cannot be bypassed by
+ * calling a protected API directly.
+ */
+export const ROLE_PERMISSION_PARENT_TABS = {
+  "tahfidz.action.manage-halaqah": ["tahfidz.tab.halaqah"],
+  "tahfidz.action.record-setoran": ["tahfidz.tab.records"],
+  "tahfidz.action.manage-targets": ["tahfidz.tab.targets"],
+  "tahfidz.action.export-report": ["tahfidz.tab.records"],
+  "tahfidz.action.manage-sessions": ["tahfidz.tab.talaqqi", "tahfidz.tab.exams"],
+  "tahfidz.action.assess-audio": ["tahfidz.tab.records"],
+  "tahfidz.action.comment-student": ["tahfidz.tab.dashboard"],
+  "tahfidz.action.send-reminders": ["tahfidz.tab.dashboard"],
+  "tahfidz.action.submit-peer-review": ["tahfidz.tab.peer-review"],
+  "tahfidz.action.moderate-peer-review": ["tahfidz.tab.peer-review"],
+  "tahfidz.field.record-notes": ["tahfidz.tab.records"],
+  "tahfidz.field.recorded-by": ["tahfidz.tab.records"],
+  "tahfidz.field.follow-ups": ["tahfidz.tab.dashboard"],
+
+  "lms.action.manage-categories": ["lms.tab.categories"],
+  "lms.action.manage-courses": ["lms.tab.courses"],
+  "lms.action.manage-content": ["lms.tab.courses"],
+  "lms.action.manage-assignments": ["lms.tab.assessments"],
+  "lms.action.manage-enrollments": ["lms.tab.courses"],
+  "lms.action.submit-assignment": ["lms.tab.submissions"],
+  "lms.action.track-progress": ["lms.tab.dashboard"],
+  "lms.action.save-private-note": ["lms.tab.courses"],
+  "lms.action.comment-material": ["lms.tab.courses"],
+  "lms.action.grade-submission": ["lms.tab.submissions"],
+  "lms.field.instructor-directory": ["lms.tab.instructor"],
+  "lms.field.student-roster": ["lms.tab.courses"],
+  "lms.field.submission-roster": ["lms.tab.submissions"],
+  "lms.field.material-comments": ["lms.tab.courses"],
+  "lms.field.private-learning-notes": ["lms.tab.courses"],
+  "lms.field.student-submission-feedback": ["lms.tab.submissions"],
+
+  "academic.action.map-class-units": ["academic.tab.subjects"],
+  "academic.action.write-schedule": ["academic.tab.schedule"],
+  "academic.action.write-journal": ["academic.tab.journal"],
+  "academic.action.write-assessment": ["academic.tab.assessment"],
+  "academic.action.manage-report-card": ["academic.tab.report-card"],
+  "academic.action.resolve-conflicts": ["academic.tab.conflict-resolver"],
+  "academic.field.student-roster": ["academic.tab.assessment"],
+  "academic.field.student-identifiers": ["academic.tab.assessment"],
+
+  "finance.action.issue-bill": ["finance.tab.bills"],
+  "finance.action.submit-payment": ["finance.tab.bills"],
+  "finance.action.submit-expense": ["finance.tab.expenses"],
+  "finance.action.review-payment": ["finance.tab.bills"],
+  "finance.action.approve-expense": ["finance.tab.expenses"],
+  "finance.action.manage-lock": ["finance.tab.ledger"],
+  "finance.action.export-ledger": ["finance.tab.ledger"],
+  "finance.field.student-billing": ["finance.tab.bills"],
+  "finance.field.expense-approval": ["finance.tab.expenses"],
+  "finance.field.ledger": ["finance.tab.ledger"],
+  "finance.field.admin-summary": ["finance.tab.ledger"],
+  "finance.field.payment-proof": ["finance.tab.bills"],
+
+  "library.action.manage-catalog": ["library.tab.catalog"],
+  "library.action.manage-circulation": ["library.tab.circulation"],
+  "library.action.manage-digital-assets": ["library.tab.digital"],
+  "library.field.circulation-roster": ["library.tab.circulation"],
+  "library.field.student-circulation": ["library.tab.circulation"],
+  "library.field.digital-assets": ["library.tab.digital"],
+
+  "communication.action.publish-announcement": ["communication.tab.announcements"],
+  "communication.action.manage-templates": ["communication.tab.templates"],
+  "communication.action.acknowledge-announcement": ["communication.tab.announcements"],
+  "communication.action.create-ticket": ["communication.tab.helpdesk"],
+  "communication.action.transition-ticket": ["communication.tab.helpdesk"],
+  "communication.action.send-message": ["communication.tab.messages"],
+  "communication.action.update-message-status": ["communication.tab.messages"],
+  "communication.field.audience-metrics": ["communication.tab.announcements"],
+  "communication.field.ticket-roster": ["communication.tab.helpdesk"],
+  "communication.field.own-ticket": ["communication.tab.helpdesk"],
+  "communication.field.direct-messages": ["communication.tab.messages"],
+  "communication.field.tenant-recipient-directory": ["communication.tab.messages"],
+  "communication.field.admin-recipient-directory": ["communication.tab.messages", "communication.tab.helpdesk"],
+
+  "boarding.action.assign-room": ["boarding.tab.rooms"],
+  "boarding.action.request-permit": ["boarding.tab.permits"],
+  "boarding.action.process-permit": ["boarding.tab.permits"],
+  "boarding.action.record-discipline": ["boarding.tab.discipline"],
+  "boarding.action.resolve-discipline": ["boarding.tab.discipline"],
+  "boarding.action.mark-attendance": ["boarding.tab.attendance"],
+  "boarding.action.assign-staff": ["boarding.tab.assignments"],
+  "boarding.action.record-audit": ["boarding.tab.facility-ops"],
+  "boarding.action.create-facility-ticket": ["boarding.tab.facility-ops"],
+  "boarding.action.resolve-facility-ticket": ["boarding.tab.facility-ops"],
+  "boarding.field.student-identifiers": ["boarding.tab.rooms", "boarding.tab.discipline", "boarding.tab.attendance"],
+  "boarding.field.permit-identifiers": ["boarding.tab.permits"],
+  "boarding.field.facility-audits": ["boarding.tab.facility-ops"],
+  "boarding.field.facility-reporter": ["boarding.tab.facility-ops"],
+
+  "hris.action.manage-employees": ["hris.tab.employees"],
+  "hris.action.record-attendance": ["hris.tab.attendance"],
+  "hris.action.request-leave": ["hris.tab.leave"],
+  "hris.action.review-leave": ["hris.tab.leave"],
+  "hris.action.manage-shifts": ["hris.tab.shifts"],
+  "hris.action.manage-job-titles": ["hris.tab.hiring"],
+  "hris.field.employee-directory": ["hris.tab.employees"],
+  "hris.field.employee-contact": ["hris.tab.employees"],
+  "hris.field.attendance-records": ["hris.tab.attendance"],
+  "hris.field.leave-records": ["hris.tab.leave"],
+  "hris.field.leave-reasons": ["hris.tab.leave"],
+  "hris.field.shift-schedule": ["hris.tab.shifts"],
+  "hris.field.job-title-catalog": ["hris.tab.hiring"],
+
+  "cbt.action.manage-questions": ["cbt.tab.questions"],
+  "cbt.action.manage-exams": ["cbt.tab.exams"],
+  "cbt.action.manage-assignments": ["cbt.tab.exams"],
+  "cbt.action.manage-settings": ["cbt.tab.settings"],
+  "cbt.action.start-exam": ["cbt.tab.student-exam"],
+  "cbt.action.save-answer": ["cbt.tab.student-exam"],
+  "cbt.action.submit-exam": ["cbt.tab.student-exam"],
+  "cbt.field.participant-results": ["cbt.tab.results"],
+  "cbt.field.student-roster": ["cbt.tab.exams", "cbt.tab.monitor", "cbt.tab.results"],
+  "cbt.field.answer-key": ["cbt.tab.questions"],
+  "cbt.field.question-explanation": ["cbt.tab.questions"],
+} as const satisfies Partial<Record<RolePermissionId, readonly RoleTabPermissionId[]>>;
+
+export function getRolePermissionParentTabs(permissionId: string): readonly RoleTabPermissionId[] {
+  return ROLE_PERMISSION_PARENT_TABS[permissionId as RolePermissionId] || [];
+}
 
 /**
  * Permissions that can safely be selected for one account through User
@@ -264,6 +393,10 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "tahfidz.action.record-setoran",
   "tahfidz.action.manage-targets",
   "tahfidz.action.manage-sessions",
+  // Export is an account-level UI capability over records the actor can read.
+  // The records endpoint remains the data boundary; hiding export alone is not
+  // a substitute for the tenant- and role-scoped API checks.
+  "tahfidz.action.export-report",
   "tahfidz.action.submit-peer-review",
   "tahfidz.action.moderate-peer-review",
   "tahfidz.field.record-notes",
@@ -421,7 +554,8 @@ const USER_OVERRIDABLE_ROLE_PERMISSION_SET = new Set<string>(USER_OVERRIDABLE_RO
 export function getUserOverridableRolePermissionIds(role: UserRole): RolePermissionId[] {
   return USER_OVERRIDABLE_ROLE_PERMISSION_IDS.filter((permissionId) =>
     (ROLE_PERMISSION_POLICIES[permissionId] as readonly UserRole[]).includes(role)
-      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId),
+      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId)
+      && isRolePermissionAllowed(role, permissionId),
   );
 }
 
@@ -429,7 +563,8 @@ export function getUserOverridableRolePermissionIds(role: UserRole): RolePermiss
 export function getRolePermissionIds(role: UserRole): RolePermissionId[] {
   return (Object.keys(ROLE_PERMISSION_POLICIES) as RolePermissionId[]).filter((permissionId) =>
     (ROLE_PERMISSION_POLICIES[permissionId] as readonly UserRole[]).includes(role)
-      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId),
+      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId)
+      && isRolePermissionAllowed(role, permissionId),
   );
 }
 
@@ -443,7 +578,8 @@ export function isValidRolePermissionOverrides(value: unknown, role: UserRole): 
     typeof allowed === "boolean"
       && USER_OVERRIDABLE_ROLE_PERMISSION_SET.has(permissionId)
       && (ROLE_PERMISSION_POLICIES as Record<string, readonly UserRole[]>)[permissionId]?.includes(role) === true
-      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId),
+      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId)
+      && isRolePermissionAllowed(role, permissionId),
   );
 }
 
@@ -510,6 +646,9 @@ export function isRolePermissionAllowed(
   const moduleId = permissionId.split(".")[0] as ModuleId;
   if (!ALL_SYSTEM_MODULE_IDS.includes(moduleId) || !isModuleAccessible(role, moduleId, userPermissions)) return false;
   if (!allowedRoles.includes(role)) return false;
+  const parentTabs = getRolePermissionParentTabs(permissionId);
+  if (parentTabs.length > 0 && !parentTabs.some((parentTabId) =>
+    isRolePermissionAllowed(role, parentTabId, userPermissions))) return false;
   if (role === "SuperAdmin") return true;
   // Role policies are the maximum. An account may choose among supported
   // permissions in that baseline, but a stored true cannot add a role the

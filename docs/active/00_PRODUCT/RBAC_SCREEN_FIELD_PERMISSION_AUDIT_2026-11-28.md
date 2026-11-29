@@ -110,3 +110,12 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 - Pilihan payroll/kinerja/rekrutmen mengatur tab turunan yang ada sekarang; pilihan tersebut tidak menambahkan proses penggajian, sasaran kerja, atau rekrutmen yang belum disediakan API.
 - Tidak diperlukan perubahan skema; pilihan disimpan pada JSON izin akun yang ada. Pemeriksaan lokal belum dijalankan pada head PR terbaru. Tunggu CI pada commit baru, lalu UAT override Admin dan percobaan request API langsung di VQE.
 - Production tidak diubah. Jangan menyalin perubahan ke Production sebelum DDL dan urutan migrasi Production direkonsiliasi.
+
+## Pembaruan 29 November 2026 — editor izin mengikuti hierarki tab
+
+- Editor **Ubah Pengguna & Hak Akses Modul** kini menyusun opsi sebagai **modul → tab → tindakan/data**, agar Admin dapat membedakan kebutuhan akun pegawai atau Ustadz yang memiliki role sama.
+- Izin tindakan dan data ditampilkan di bawah tab induknya. Jika satu tindakan berlaku pada beberapa tab, kontrolnya muncul pada tiap tab terkait dan memakai pilihan akun yang sama.
+- Akses turunan dihitung efektif bersama izin tab dan modul. Menonaktifkan tab atau modul menutup seluruh tindakan/data turunannya pada UI dan pada helper izin yang dipakai route server; pilihan rinci yang tersimpan tidak dapat membuka kembali parent yang ditolak.
+- Daftar pilihan rinci hanya memuat izin dengan kebijakan role dan penjagaan/proyeksi backend yang sudah terdaftar. Cakupan saat ini **163 pilihan pada 9 modul**; 17 modul lainnya belum mendapat centang fitur per akun dan tetap mengikuti izin role/modul yang tersedia. Perluasannya harus diawali inventaris tab/tindakan/data dan pemeriksaan server untuk tiap area.
+- Penyimpanan tetap menggunakan `profiles.module_permissions`; perubahan ini tidak menambah skema atau migration database.
+- Pemeriksaan otomatis belum dijalankan pada perubahan lokal ini. CI PR dan UAT simpan–muat ulang serta penolakan API untuk override per akun masih harus diselesaikan sebelum perubahan dianggap terverifikasi.
