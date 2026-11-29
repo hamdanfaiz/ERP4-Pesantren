@@ -1302,7 +1302,7 @@ export function UserManagementView() {
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                    <span>Izin akses modul sistem khusus pengguna</span>
+                    <span>Hak Akses Modul Khusus Pengguna Ini</span>
                   </label>
                   {createRole !== 'SuperAdmin' && (
                     <div className="flex items-center gap-2 text-[11px]">
@@ -1340,7 +1340,7 @@ export function UserManagementView() {
                   )}
                 </div>
 
-                {createRole === 'SuperAdmin' ? (
+                <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">\n                  Pilih modul, lalu sesuaikan tab, tindakan, dan data pengguna ini pada rincian di bawah. Akses tetap mengikuti batas peran.\n                </p>\n\n                {createRole === 'SuperAdmin' ? (
                   <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-xs text-purple-600 dark:text-purple-300">
                     SuperAdmin otomatis memiliki akses penuh tanpa pembatasan ke seluruh modul sistem.
                   </div>
@@ -1591,7 +1591,7 @@ export function UserManagementView() {
                   )}
                 </div>
 
-                {editRole === 'SuperAdmin' ? (
+                <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">\n                  Pilih modul, lalu sesuaikan tab, tindakan, dan data pengguna ini pada rincian di bawah. Akses tetap mengikuti batas peran.\n                </p>\n\n                {editRole === 'SuperAdmin' ? (
                   <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-xs text-purple-600 dark:text-purple-300">
                     SuperAdmin memiliki hak akses penuh tanpa batasan. Hak akses modul SuperAdmin tidak dapat dikurangi.
                   </div>
