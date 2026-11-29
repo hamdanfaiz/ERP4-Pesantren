@@ -4382,6 +4382,7 @@ async function startServer() {
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
       requireHrisPermission(actor, "hris.action.manage-shifts");
+      requireHrisPermission(actor, "hris.tab.shifts");
       requireHrisPermission(actor, "hris.field.shift-schedule");
       requireHrisPermission(actor, "hris.field.employee-directory");
       return res.status(201).json(await assignSupabaseHrisShift(actor.tenantId, actor.uid, req.body?.assignment));
@@ -4398,6 +4399,7 @@ async function startServer() {
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
       requireHrisPermission(actor, "hris.action.manage-shifts");
+      requireHrisPermission(actor, "hris.tab.shifts");
       requireHrisPermission(actor, "hris.field.shift-schedule");
       requireHrisPermission(actor, "hris.field.employee-directory");
       return res.json(await cancelSupabaseHrisShiftAssignment(actor.tenantId, actor.uid, {
