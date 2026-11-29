@@ -37,6 +37,8 @@ assert.equal(isValidModulePermissions([]), false);
 
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.tab.employees"), "Admin accounts can have HRIS tabs customized individually");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.field.employee-contact"), "employee contact visibility can be restricted per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.tab.records"), "Admin accounts can have UKS tabs customized individually");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.field.medical-records"), "medical record access can be restricted per account");
 assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("tahfidz.action.export-report"), "Ustadz accounts can have Tahfidz report export customized individually");
 for (const permissionId of Object.keys(ROLE_PERMISSION_POLICIES)) {
   if (!permissionId.includes(".tab.")) {
@@ -92,6 +94,35 @@ for (const [method, path, required] of hrisRoutePermissionChecks) {
     assert.ok(routeBody.includes(permissionId), `${method.toUpperCase()} ${path} enforces ${permissionId}`);
   }
 }
+
+assert.equal(isRolePermissionAllowed("Admin", "healthcare.tab.records", { "healthcare.tab.records": false }), false, "a UKS tab denial overrides the Admin baseline");
+assert.equal(isRolePermissionAllowed("Admin", "healthcare.field.medical-records", { "healthcare.tab.records": false }), false, "medical data inherits its parent tab denial");
+assert.equal(isRolePermissionAllowed("Admin", "healthcare.action.manage-records", { "healthcare.tab.records": false }), false, "record mutations inherit their parent tab denial");
+assert.equal(isRolePermissionAllowed("Ustadz", "healthcare.tab.records"), false, "UKS remains outside the Ustadz role ceiling");
+const healthcareServerSource = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
+const healthcareRoutePermissionChecks: Array<[string, string, string[]]> = [
+  ["get", "/api/healthcare/snapshot", ["actor.healthcareAccess"]],
+  ["post", "/api/healthcare/records", ["healthcare.action.manage-records", "healthcare.field.medical-records", "healthcare.field.student-identifiers"]],
+  ["post", "/api/healthcare/visits", ["healthcare.action.create-visit", "healthcare.field.visit-details", "healthcare.field.student-identifiers"]],
+  ["post", "/api/healthcare/medicines", ["healthcare.action.manage-medicines", "healthcare.field.medicine-inventory"]],
+  ["post", "/api/healthcare/stock-adjustments", ["healthcare.action.adjust-stock", "healthcare.field.stock-movements"]],
+  ["get", "/api/master-data/references", ["healthcare.tab.medicines", "healthcare.field.medicine-inventory"]],
+  ["post", "/api/master-data/references/:domain", ["loadReferenceCatalogAdmin"]],
+];
+for (const [method, path, required] of healthcareRoutePermissionChecks) {
+  const routeStart = healthcareServerSource.indexOf(`app.${method}("${path}"`);
+  assert.notEqual(routeStart, -1, `Healthcare route exists: ${method.toUpperCase()} ${path}`);
+  const nextRoute = healthcareServerSource.indexOf("\n  app.", routeStart + 1);
+  const routeBody = healthcareServerSource.slice(routeStart, nextRoute < 0 ? undefined : nextRoute);
+  for (const permissionId of required) {
+    assert.ok(routeBody.includes(permissionId), `${method.toUpperCase()} ${path} enforces ${permissionId}`);
+  }
+}
+const healthcareReferenceGuardStart = healthcareServerSource.indexOf("const loadReferenceCatalogAdmin");
+const healthcareReferenceGuardEnd = healthcareServerSource.indexOf("app.get(\"/api/master-data/references\"", healthcareReferenceGuardStart);
+assert.notEqual(healthcareReferenceGuardStart, -1, "Tenant reference catalog write guard exists");
+assert.notEqual(healthcareReferenceGuardEnd, -1, "Tenant reference catalog routes follow their write guard");
+assert.ok(healthcareServerSource.slice(healthcareReferenceGuardStart, healthcareReferenceGuardEnd).includes("healthcare.action.manage-medicine-catalog"), "UKS medicine catalog writes enforce the account-level permission");
 
 assert.equal(isRolePermissionAllowed("Santri", "tahfidz.tab.peer-review"), true);
 assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.peer-review"), true);

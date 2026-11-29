@@ -53,23 +53,50 @@ async function boundedRows(path: string, limit: number, label: string) {
   });
 }
 
-export async function getSupabaseHealthcareSnapshot(tenantIdentifier: string) {
+export async function getSupabaseHealthcareSnapshot(
+  tenantIdentifier: string,
+  access: {
+    studentIdentifiers: boolean;
+    medicalRecords: boolean;
+    visitDetails: boolean;
+    medicineInventory: boolean;
+    stockMovements: boolean;
+  },
+) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
   const [students, records, visits, medicines, movements, medicineCategories, medicineUnits] = await Promise.all([
-    boundedRows("/rest/v1/students?" + new URLSearchParams({ select: "id,name,nis,grade,status", tenant_id: "eq." + tenantId, order: "name.asc,id.asc", limit: "5001" }).toString(), 5000, "roster UKS"),
-    boundedRows("/rest/v1/healthcare_records?" + new URLSearchParams({ select: "id,student_id,blood_type,height_cm,weight_kg,allergies,chronic_conditions,last_check,updated_at", tenant_id: "eq." + tenantId, order: "updated_at.desc", limit: "5001" }).toString(), 5000, "rekam medis"),
-    boundedRows("/rest/v1/healthcare_visits?" + new URLSearchParams({ select: "id,student_id,visit_date,visit_time,complaint,temperature_c,diagnosis,action_taken,status,created_at", tenant_id: "eq." + tenantId, order: "visit_date.desc,visit_time.desc", limit: "5001" }).toString(), 5000, "kunjungan UKS"),
-    boundedRows("/rest/v1/healthcare_medicines?" + new URLSearchParams({ select: "id,name,category,category_reference_id,stock_quantity,min_stock,unit,unit_reference_id,expires_on,updated_at", tenant_id: "eq." + tenantId, order: "name.asc", limit: "2001" }).toString(), 2000, "inventaris obat"),
-    boundedRows("/rest/v1/healthcare_stock_movements?" + new URLSearchParams({ select: "id,medicine_id,quantity_delta,reason,created_at", tenant_id: "eq." + tenantId, order: "created_at.desc", limit: "1001" }).toString(), 1000, "mutasi stok"),
-    listSupabaseReferenceItems(tenantId, "healthcare_medicine_category"),
-    listSupabaseReferenceItems(tenantId, "healthcare_medicine_unit"),
+    access.studentIdentifiers
+      ? boundedRows("/rest/v1/students?" + new URLSearchParams({ select: "id,name,nis,grade,status", tenant_id: "eq." + tenantId, order: "name.asc,id.asc", limit: "5001" }).toString(), 5000, "roster UKS")
+      : Promise.resolve([]),
+    access.medicalRecords
+      ? boundedRows("/rest/v1/healthcare_records?" + new URLSearchParams({ select: "id,student_id,blood_type,height_cm,weight_kg,allergies,chronic_conditions,last_check,updated_at", tenant_id: "eq." + tenantId, order: "updated_at.desc", limit: "5001" }).toString(), 5000, "rekam medis")
+      : Promise.resolve([]),
+    access.visitDetails
+      ? boundedRows("/rest/v1/healthcare_visits?" + new URLSearchParams({ select: "id,student_id,visit_date,visit_time,complaint,temperature_c,diagnosis,action_taken,status,created_at", tenant_id: "eq." + tenantId, order: "visit_date.desc,visit_time.desc", limit: "5001" }).toString(), 5000, "kunjungan UKS")
+      : Promise.resolve([]),
+    access.medicineInventory
+      ? boundedRows("/rest/v1/healthcare_medicines?" + new URLSearchParams({ select: "id,name,category,category_reference_id,stock_quantity,min_stock,unit,unit_reference_id,expires_on,updated_at", tenant_id: "eq." + tenantId, order: "name.asc", limit: "2001" }).toString(), 2000, "inventaris obat")
+      : Promise.resolve([]),
+    access.stockMovements
+      ? boundedRows("/rest/v1/healthcare_stock_movements?" + new URLSearchParams({ select: "id,medicine_id,quantity_delta,reason,created_at", tenant_id: "eq." + tenantId, order: "created_at.desc", limit: "1001" }).toString(), 1000, "mutasi stok")
+      : Promise.resolve([]),
+    access.medicineInventory ? listSupabaseReferenceItems(tenantId, "healthcare_medicine_category") : Promise.resolve([]),
+    access.medicineInventory ? listSupabaseReferenceItems(tenantId, "healthcare_medicine_unit") : Promise.resolve([]),
   ]);
   const studentsById = new Map<string, Row>(students.map((row): [string, Row] => [String(row.id), row]));
   const medicinesById = new Map<string, Row>(medicines.map((row): [string, Row] => [String(row.id), row]));
   return {
     students: students.filter((row) => !["archived", "alumni", "graduated", "inactive", "nonaktif", "dikeluarkan"].includes(String(row.status || "").toLowerCase())),
-    records: records.map((row) => ({ ...row, student: studentsById.get(String(row.student_id)) || null })),
-    visits: visits.map((row) => ({ ...row, student: studentsById.get(String(row.student_id)) || null })),
+    records: records.map((row) => ({
+      ...row,
+      student_id: access.studentIdentifiers ? row.student_id : null,
+      student: access.studentIdentifiers ? studentsById.get(String(row.student_id)) || null : null,
+    })),
+    visits: visits.map((row) => ({
+      ...row,
+      student_id: access.studentIdentifiers ? row.student_id : null,
+      student: access.studentIdentifiers ? studentsById.get(String(row.student_id)) || null : null,
+    })),
     medicines: medicines.map((row) => ({ ...row, stockStatus: Number(row.stock_quantity) <= 0 ? "Out of Stock" : Number(row.stock_quantity) <= Number(row.min_stock) ? "Low Stock" : "Sufficient" })),
     movements: movements.map((row) => ({ ...row, medicineName: medicinesById.get(String(row.medicine_id))?.name || "Obat diarsipkan" })),
     medicineCategories,

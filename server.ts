@@ -978,7 +978,27 @@ async function startServer() {
     if (!profile || String(profile.status || "").toLowerCase() !== "active" || !tenantId) throw new SupabaseHealthcareError(403, "Profil aktif dengan tenant valid diperlukan.");
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).healthcare) throw new SupabaseHealthcareError(403, "Akses modul kesehatan tidak diberikan kepada akun ini.");
     if (!["Admin", "SuperAdmin"].includes(profile.role)) throw new SupabaseHealthcareError(403, "Rekam medis dan operasi UKS hanya tersedia untuk Admin pesantren.");
-    return { ...profile, uid, tenantId };
+    const can = (permissionId: RolePermissionId) => isRolePermissionAllowed(profile.role as UserRole, permissionId, profile.modulePermissions);
+    return {
+      ...profile,
+      uid,
+      tenantId,
+      healthcareAccess: {
+        studentIdentifiers: can("healthcare.field.student-identifiers"),
+        medicalRecords: can("healthcare.field.medical-records"),
+        visitDetails: can("healthcare.field.visit-details"),
+        medicineInventory: can("healthcare.field.medicine-inventory"),
+        stockMovements: can("healthcare.field.stock-movements"),
+      },
+    };
+  };
+  const requireHealthcarePermission = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    permissionId: RolePermissionId,
+  ) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseHealthcareError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan UKS tersebut.");
+    }
   };
   const healthcareRouteError = (res: express.Response, error: unknown) => {
     if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -1832,7 +1852,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHealthcareActor(uid);
-      return res.json(await getSupabaseHealthcareSnapshot(actor.tenantId));
+      return res.json(await getSupabaseHealthcareSnapshot(actor.tenantId, actor.healthcareAccess));
     } catch (error) { return healthcareRouteError(res, error); }
   });
 
@@ -1843,6 +1863,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHealthcareActor(uid);
+      requireHealthcarePermission(actor, "healthcare.action.manage-records");
+      requireHealthcarePermission(actor, "healthcare.field.medical-records");
+      requireHealthcarePermission(actor, "healthcare.field.student-identifiers");
       return res.status(201).json(await saveSupabaseHealthcareRecord(actor.tenantId, actor.uid, req.body));
     } catch (error) { return healthcareRouteError(res, error); }
   });
@@ -1854,6 +1877,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHealthcareActor(uid);
+      requireHealthcarePermission(actor, "healthcare.action.create-visit");
+      requireHealthcarePermission(actor, "healthcare.field.visit-details");
+      requireHealthcarePermission(actor, "healthcare.field.student-identifiers");
       return res.status(201).json(await createSupabaseHealthcareVisit(actor.tenantId, actor.uid, req.body));
     } catch (error) { return healthcareRouteError(res, error); }
   });
@@ -1865,6 +1891,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHealthcareActor(uid);
+      requireHealthcarePermission(actor, "healthcare.action.manage-medicines");
+      requireHealthcarePermission(actor, "healthcare.field.medicine-inventory");
       return res.status(201).json(await createSupabaseHealthcareMedicine(actor.tenantId, actor.uid, req.body));
     } catch (error) { return healthcareRouteError(res, error); }
   });
@@ -1876,6 +1904,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHealthcareActor(uid);
+      requireHealthcarePermission(actor, "healthcare.action.adjust-stock");
+      requireHealthcarePermission(actor, "healthcare.field.medicine-inventory");
+      requireHealthcarePermission(actor, "healthcare.field.stock-movements");
       return res.status(201).json(await adjustSupabaseHealthcareStock(actor.tenantId, actor.uid, req.body));
     } catch (error) { return healthcareRouteError(res, error); }
   });
@@ -3066,6 +3097,10 @@ async function startServer() {
         || !isRolePermissionAllowed(profile.role as UserRole, "hris.field.job-title-catalog", profile.modulePermissions))) {
       throw new SupabaseReferenceCatalogError(403, "Pengelolaan daftar jabatan tidak diberikan kepada akun ini.");
     }
+    if (["healthcare_medicine_category", "healthcare_medicine_unit"].includes(domain)
+      && !isRolePermissionAllowed(profile.role as UserRole, "healthcare.action.manage-medicine-catalog", profile.modulePermissions)) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan kategori obat tidak diberikan kepada akun ini.");
+    }
     return { ...profile, uid, tenantId };
   };
   app.get("/api/master-data/references", requireAuth, async (req, res) => {
@@ -3082,6 +3117,11 @@ async function startServer() {
       if (!profile || String(profile.status || "").toLowerCase() !== "active" || !tenantId
         || !resolveUserModulePermissions(profile.role, profile.modulePermissions)[moduleId]) {
         throw new SupabaseOnboardingError(403, "Akses referensi tenant tidak diberikan kepada akun ini.");
+      }
+      if (["healthcare_medicine_category", "healthcare_medicine_unit"].includes(domain)
+        && (!isRolePermissionAllowed(profile.role as UserRole, "healthcare.tab.medicines", profile.modulePermissions)
+          || !isRolePermissionAllowed(profile.role as UserRole, "healthcare.field.medicine-inventory", profile.modulePermissions))) {
+        throw new SupabaseOnboardingError(403, "Referensi obat tidak diberikan kepada akun ini.");
       }
       if (domain === "hris_job_title"
         && ((!isRolePermissionAllowed(profile.role as UserRole, "hris.tab.employees", profile.modulePermissions)

@@ -142,6 +142,18 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "student-roster": "Daftar santri",
   "question-explanation": "Pembahasan soal",
   "student-submission-feedback": "Umpan balik tugas santri",
+  visits: "Kunjungan UKS",
+  medicines: "Inventaris obat",
+  "daily-stats": "Statistik harian UKS",
+  "create-visit": "Pencatatan kunjungan UKS",
+  "manage-records": "Pengelolaan profil medis",
+  "manage-medicines": "Pengelolaan inventaris obat",
+  "adjust-stock": "Pencatatan mutasi stok",
+  "manage-medicine-catalog": "Pengelolaan kategori dan satuan obat",
+  "medical-records": "Profil medis dan catatan sensitif",
+  "visit-details": "Rincian kunjungan UKS",
+  "medicine-inventory": "Inventaris dan saldo obat",
+  "stock-movements": "Riwayat mutasi stok",
   subjects: "Mata pelajaran",
   "submission-roster": "Daftar pengumpulan tugas",
   submissions: "Pengumpulan tugas",
@@ -171,6 +183,11 @@ function humanizePermissionName(value: string): string {
   return PERMISSION_NAME_LABEL[value] || value.split("-").map((part) =>
     part ? part[0].toLocaleUpperCase("id-ID") + part.slice(1) : part,
   ).join(" ");
+}
+
+function humanizeModulePermissionName(moduleId: string, value: string): string {
+  if (moduleId === "healthcare" && value === "records") return "Profil medis santri";
+  return humanizePermissionName(value);
 }
 
 function actorCanManageModule(actorRole: UserRole, actorPermissions: Record<string, boolean> | null | undefined, moduleId: string): boolean {
@@ -210,7 +227,7 @@ export function RoleFeaturePermissionEditor({
 
   const permissionState = { ...modulePermissions, ...overrides };
   const renderChildPermission = (permissionId: RolePermissionId, moduleEnabled: boolean, actorCanManage: boolean) => {
-    const [, kind, name] = permissionId.split(".");
+    const [moduleId, kind, name] = permissionId.split(".");
     const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
     const allowedByRole = isRolePermissionAllowed(role, permissionId);
     const enabled = isRolePermissionAllowed(role, permissionId, permissionState);
@@ -234,9 +251,9 @@ export function RoleFeaturePermissionEditor({
           next[permissionId] = event.target.checked;
           onChange(next);
         }}
-        aria-label={`${enabled ? "Batasi" : "Izinkan"} ${kindLabel.toLocaleLowerCase("id-ID")}: ${humanizePermissionName(name)}`} />
+        aria-label={`${enabled ? "Batasi" : "Izinkan"} ${kindLabel.toLocaleLowerCase("id-ID")}: ${humanizeModulePermissionName(moduleId, name)}`} />
       <span className="min-w-0 flex-1">
-        <span className="block font-medium">{humanizePermissionName(name)}</span>
+        <span className="block font-medium">{humanizeModulePermissionName(moduleId, name)}</span>
         <span className="block text-[10px] opacity-75">{kindLabel}</span>
       </span>
       <span className={`shrink-0 text-[10px] font-semibold ${enabled ? "text-emerald-800 dark:text-emerald-200" : "text-amber-800 dark:text-amber-200"}`}>
@@ -303,7 +320,7 @@ export function RoleFeaturePermissionEditor({
                 isRolePermissionAllowed(role, permissionId, permissionState)).length;
               const canEditTab = isRolePermissionAllowed(role, tabPermissionId)
                 && moduleEnabled && actorCanManage && !disabled;
-              return <section key={tabPermissionId} aria-label={`Tab ${humanizePermissionName(tabName)}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
+              return <section key={tabPermissionId} aria-label={`Tab ${humanizeModulePermissionName(moduleId, tabName)}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
                 <label className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${tabEnabled ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100"} ${canEditTab ? "cursor-pointer" : "cursor-not-allowed"}`}>
                   <input type="checkbox" checked={tabEnabled} disabled={!canEditTab}
                     onChange={(event) => {
@@ -311,8 +328,8 @@ export function RoleFeaturePermissionEditor({
                       next[tabPermissionId] = event.target.checked;
                       onChange(next);
                     }}
-                    aria-label={`${tabEnabled ? "Batasi" : "Izinkan"} tab ${humanizePermissionName(tabName)}`} />
-                  <span className="min-w-0 flex-1 font-semibold">Tab: {humanizePermissionName(tabName)}</span>
+                    aria-label={`${tabEnabled ? "Batasi" : "Izinkan"} tab ${humanizeModulePermissionName(moduleId, tabName)}`} />
+                  <span className="min-w-0 flex-1 font-semibold">Tab: {humanizeModulePermissionName(moduleId, tabName)}</span>
                   <span className="text-[10px] font-semibold">{hasOverride ? (tabEnabled ? "Khusus akun" : "Dibatasi akun") : "Ikut bawaan peran"}</span>
                   {childPermissions.length > 0 && <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] dark:bg-black/20">{activeChildCount}/{childPermissions.length} turunan</span>}
                 </label>

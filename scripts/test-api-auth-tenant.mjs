@@ -213,6 +213,12 @@ async function main() {
     users.push(hrisNoPermissionUser);
     const alumniNoPermissionUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-no-alumni', { users: true, alumni: false });
     users.push(alumniNoPermissionUser);
+    const healthcareRecordsRestrictedUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-healthcare-records-limited', {
+      healthcare: true,
+      'healthcare.tab.records': false,
+      'healthcare.field.medical-records': true,
+    });
+    users.push(healthcareRecordsRestrictedUser);
     const { data: gradeReferenceRows, error: gradeReferenceError } = await admin.from('tenant_reference_items').insert({
       tenant_id: tenantIds[0],
       domain: 'academic_grade_level',
@@ -471,6 +477,7 @@ async function main() {
     const donationNoPermissionToken = await signIn(anon, users[14]);
     const documentNoPermissionToken = await signIn(anon, users[15]);
     const healthcareNoPermissionToken = await signIn(anon, users[16]);
+    const healthcareRecordsRestrictedToken = await signIn(anon, healthcareRecordsRestrictedUser);
     const facilityNoPermissionToken = await signIn(anon, users[17]);
     const libraryNoPermissionToken = await signIn(anon, users[18]);
     const waliToken = await signIn(anon, users[6]);
@@ -4665,6 +4672,20 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(readbackMedicine?.stock_quantity, 18);
     assert.equal(readbackMedicine?.stockStatus, 'Sufficient');
     assert.equal(healthcareReadback.movements.find((item) => item.quantity_delta === -2)?.medicineName, healthcareMedicineInput.name);
+
+    const healthcareRestrictedSnapshotResponse = await fetch(healthcareSnapshotUrl, {
+      headers: { Authorization: 'Bearer ' + healthcareRecordsRestrictedToken },
+    });
+    assert.equal(healthcareRestrictedSnapshotResponse.status, 200);
+    const healthcareRestrictedSnapshot = await healthcareRestrictedSnapshotResponse.json();
+    assert.deepEqual(healthcareRestrictedSnapshot.records, [], 'A denied medical-record tab removes sensitive records from the API response.');
+    assert.ok(healthcareRestrictedSnapshot.visits.some((item) => item.id === healthcareVisit.id), 'Other permitted UKS tabs remain available to the same account.');
+    const restrictedHealthcareRecordMutation = await fetch(referenceApiBase + '/api/healthcare/records', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + healthcareRecordsRestrictedToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...healthcareRecordInput, studentId: tahfidzStudentId }),
+    });
+    assert.equal(restrictedHealthcareRecordMutation.status, 403, 'A denied medical-record tab also blocks direct record mutations.');
 
     const tenantBHealthcareResponse = await fetch(healthcareSnapshotUrl, { headers: { Authorization: 'Bearer ' + otherTenantMarketplaceAdminToken } });
     assert.equal(tenantBHealthcareResponse.status, 200);

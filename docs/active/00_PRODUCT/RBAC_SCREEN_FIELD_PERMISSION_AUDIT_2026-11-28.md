@@ -119,3 +119,12 @@ SuperAdmin tetap tunduk pada daftar izin fitur eksplisit untuk tab/aksi tertentu
 - Daftar pilihan rinci hanya memuat izin dengan kebijakan role dan penjagaan/proyeksi backend yang sudah terdaftar. Cakupan saat ini **163 pilihan pada 9 modul**; 17 modul lainnya belum mendapat centang fitur per akun dan tetap mengikuti izin role/modul yang tersedia. Perluasannya harus diawali inventaris tab/tindakan/data dan pemeriksaan server untuk tiap area.
 - Penyimpanan tetap menggunakan `profiles.module_permissions`; perubahan ini tidak menambah skema atau migration database.
 - Pemeriksaan otomatis belum dijalankan pada perubahan lokal ini. CI PR dan UAT simpan–muat ulang serta penolakan API untuk override per akun masih harus diselesaikan sebelum perubahan dianggap terverifikasi.
+
+## Pembaruan 29 November 2026 — izin per akun pada Kesehatan dan UKS
+
+- Menambahkan **16 pilihan izin rinci UKS**: lima tab, enam tindakan, dan lima kelompok data. Katalog kini menyediakan **179 pilihan pada 10 modul**.
+- Pilihan UKS tetap tunduk pada batas peran Admin/SuperAdmin karena API UKS saat ini hanya mengizinkan peran tersebut. Admin dapat membatasi tab, pengelolaan kunjungan/rekam medis/obat, ekspor, katalog obat, identitas santri, rincian kunjungan, data medis, inventaris, dan mutasi stok secara terpisah untuk tiap akun.
+- Endpoint UKS memeriksa izin tindakan/data sebelum menulis. Snapshot server hanya mengambil kelompok data yang diizinkan dan menghapus identitas santri dari respons bila izin identitas ditolak. Pilihan izin UKS tidak menambah akses ke modul atau peran lain.
+- Tidak ada perubahan skema database atau migrasi; pilihan tetap disimpan pada `profiles.module_permissions`. Tidak ada perubahan Production.
+- `npm run test:rbac-permissions`, `npm run lint`, `git diff --check`, dan `npm run build` lulus pada perubahan lokal ini. Pengujian API UKS baru ditambahkan ke suite integrasi, tetapi belum dijalankan lokal; validasi request API langsung dan UAT simpan–baca masih perlu CI/preview.
+- Ini belum menyelesaikan seluruh kebutuhan kustomisasi: dari 26 modul aplikasi, **10 modul** kini memiliki katalog izin per akun tingkat tab/tindakan/data. Modul lain masih mengikuti batas modul/role dan perlu inventaris serta penjagaan backend sebelum kontrol rinci ditawarkan.
