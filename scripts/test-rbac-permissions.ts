@@ -1097,4 +1097,3 @@ assert.deepEqual(
 );
 
 console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, dan katalog Indonesia lulus.");
-
