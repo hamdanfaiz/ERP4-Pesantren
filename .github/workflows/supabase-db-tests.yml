@@ -104,6 +104,12 @@ jobs:
       - name: Verify customer-facing error messages
         run: npm run test:user-messages
 
+      - name: Verify identity diagnostics omit sensitive details
+        run: npm run test:identity-diagnostics
+
+      - name: Verify runtime diagnostics omit request values
+        run: npm run test:runtime-diagnostics
+
       - name: Verify recovery links use the configured application URL
         run: npm run test:auth-recovery-redirect
 
@@ -175,6 +181,12 @@ jobs:
 
       - name: Verify secure read-only CBT participant preview
         run: npm run test:cbt-participant-preview
+
+      - name: Verify ordered CBT answer autosave and deadline submission
+        run: npm run test:cbt-answer-sync
+
+      - name: Verify bounded CBT API request timeouts
+        run: npm run test:cbt-request-timeout
 
       - name: Verify tenant CBT settings validation
         run: npm run test:cbt-settings-write
