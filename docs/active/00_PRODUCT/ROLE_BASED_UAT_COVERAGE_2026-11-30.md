@@ -6,10 +6,10 @@ Production: tidak dibuka dan tidak diubah
 
 ## Pemeriksaan lanjutan tab Pencapaian Tahfidz — 30 November 2026
 
-- Pemilik melaporkan tab **Pencapaian Tahfidz** tidak terlihat setelah masuk sebagai Ustadz sintetis `ustadz-uat-20261121@example.invalid` pada preview PR #320.
+- Pemilik awalnya melaporkan tab **Pencapaian Tahfidz** tidak terlihat setelah masuk sebagai Ustadz sintetis `ustadz-uat-20261121@example.invalid` pada preview PR #320, lalu mengonfirmasi tab muncul setelah bar digulir ke kanan.
 - Pembacaan terbatas pada profil sintetis VQE memastikan role `ustadz`, izin modul `tahfidz=true`, dan tidak adanya override `tahfidz.tab.badges`. Source PR memberi role Ustadz akses bawaan ke tab tersebut; override eksplisit `false` saja yang seharusnya menyembunyikannya.
-- Aset `TahfidzManager` yang disajikan preview memiliki SHA-256 sama dengan hasil build lokal dari commit PR saat ini. Ini mengurangi kemungkinan preview memakai bundle lama, tetapi belum membuktikan sesi browser memuat profil yang sama.
-- Komponen tab memakai pengguliran horizontal dan Pencapaian berada setelah tab Al-Qur’an. Karena pemeriksaan UI langsung berhenti sebelum keadaan halaman dapat diamati, laporan “tidak terlihat” belum dapat dibedakan antara tab tersembunyi oleh UI, tab di luar area yang terlihat, atau sesi/profil browser yang berbeda. **Gerbang UAT ini masih terbuka**; jangan menafsirkan laporan ini sebagai bukti deny override lulus.
+- Aset `TahfidzManager` yang disajikan preview memiliki SHA-256 sama dengan hasil build lokal saat pemeriksaan.
+- Komponen tab memakai pengguliran horizontal dan Pencapaian berada setelah tab Al-Qur’an. Konfirmasi pemilik bahwa tab tampil sesudah bar digulir membuktikan tab bawaan tersedia; tab hanya berada di luar viewport awal. **UAT visibilitas bawaan lulus.** Uji negatif bahwa override `false` menyembunyikan tab setelah Ustadz login ulang tetap belum dibuktikan pada UI.
 - Tidak ada izin atau data staging yang diubah. Production tidak dibaca atau diubah.
 
 ## Pembaruan UAT Santri — 30 November 2026
