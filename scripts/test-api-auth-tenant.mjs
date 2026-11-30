@@ -895,14 +895,24 @@ async function main() {
     assert.equal(marketplaceBatchError, null, 'A fresh tenant can inspect the optional Marketplace import ledger.');
     assert.equal(marketplaceBatches.length, 0, 'The Marketplace fixture starts without any imported Firestore snapshot.');
 
-    const emptyMarketplaceResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const emptyMarketplaceResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=storefront`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(emptyMarketplaceResponse.status, 200, 'Marketplace runtime must open for a tenant with no legacy import batch.');
     const emptyMarketplace = await emptyMarketplaceResponse.json();
     assert.deepEqual(emptyMarketplace.products, [], 'A new tenant starts with an empty product catalog.');
-    assert.deepEqual(emptyMarketplace.orders, [], 'A new tenant starts with no orders.');
-    assert.deepEqual(emptyMarketplace.movements, [], 'A new tenant starts with no stock movements.');
+    const emptyMarketplaceOrdersResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=orders`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(emptyMarketplaceOrdersResponse.status, 200);
+    assert.deepEqual((await emptyMarketplaceOrdersResponse.json()).orders, [], 'A new tenant starts with no orders.');
+    const emptyMarketplaceInventoryResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=inventory`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(emptyMarketplaceInventoryResponse.status, 200);
+    const emptyMarketplaceInventory = await emptyMarketplaceInventoryResponse.json();
+    assert.deepEqual(emptyMarketplaceInventory.products, [], 'A new tenant starts with no inventory products.');
+    assert.deepEqual(emptyMarketplaceInventory.movements, [], 'A new tenant starts with no stock movements.');
 
     const { data: marketplaceCategory, error: marketplaceCategoryError } = await admin.from('tenant_reference_items')
       .select('id,name')
@@ -933,7 +943,7 @@ async function main() {
     const createdProduct = await productResponse.json();
     assert.ok(createdProduct?.id, 'The first tenant product is persisted by the Supabase transaction.');
 
-    const marketplaceAfterCreateResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const marketplaceAfterCreateResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=storefront`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(marketplaceAfterCreateResponse.status, 200, 'Marketplace continues to read after the first product is created.');
@@ -953,15 +963,12 @@ async function main() {
     });
     assert.notEqual(crossTenantOrderResponse.status, 201, 'A tenant B Admin cannot create an order from a tenant A product.');
 
-    const otherTenantMarketplaceResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const otherTenantMarketplaceResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=storefront`, {
       headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
     });
     assert.equal(otherTenantMarketplaceResponse.status, 200, 'An authorized second-tenant Admin can read their own Marketplace snapshot.');
     const otherTenantMarketplace = await otherTenantMarketplaceResponse.json();
     assert.deepEqual(otherTenantMarketplace.products, [], 'Tenant B cannot see tenant A products.');
-    assert.deepEqual(otherTenantMarketplace.orders, [], 'Tenant B cannot see tenant A orders.');
-    assert.deepEqual(otherTenantMarketplace.movements, [], 'Tenant B cannot see tenant A stock movements.');
-
     const orderResponse = await fetch(`${apiBase}/api/marketplace/orders`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
@@ -976,7 +983,7 @@ async function main() {
     const createdOrder = await orderResponse.json();
     assert.ok(createdOrder?.id, 'The order is persisted through the transactional Supabase RPC.');
 
-    const marketplaceAfterOrderResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const marketplaceAfterOrderResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=orders`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(marketplaceAfterOrderResponse.status, 200);
@@ -984,11 +991,45 @@ async function main() {
     const linkedOrder = marketplaceAfterOrder.orders.find((order) => order.id === createdOrder.id);
     assert.ok(linkedOrder, 'The tenant snapshot returns the newly created order.');
     assert.equal(linkedOrder.lines.length, 1, 'The order snapshot includes its relational order item.');
-    assert.equal(linkedOrder.lines[0].product_id, createdProduct.id, 'The order item references its same-tenant product.');
     assert.equal(linkedOrder.lines[0].product_name_snapshot, 'Produk Uji Tanpa Impor');
     assert.equal(linkedOrder.lines[0].quantity, 2);
-    assert.equal(marketplaceAfterOrder.products[0].stock, 6, 'Transactional checkout reserves stock exactly once.');
-    assert.ok(marketplaceAfterOrder.movements.some((movement) => movement.order_id === createdOrder.id && movement.product_id === createdProduct.id && movement.quantity_delta === -2), 'The stock ledger links its reservation to the order and product.');
+
+    const otherTenantMarketplaceOrdersResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=orders`, {
+      headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
+    });
+    assert.equal(otherTenantMarketplaceOrdersResponse.status, 200);
+    assert.deepEqual((await otherTenantMarketplaceOrdersResponse.json()).orders, [], 'Tenant B cannot see tenant A orders.');
+    const otherTenantMarketplaceInventoryResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=inventory`, {
+      headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
+    });
+    assert.equal(otherTenantMarketplaceInventoryResponse.status, 200);
+    const otherTenantMarketplaceInventory = await otherTenantMarketplaceInventoryResponse.json();
+    assert.deepEqual(otherTenantMarketplaceInventory.products, [], 'Tenant B cannot see tenant A inventory products.');
+    assert.deepEqual(otherTenantMarketplaceInventory.movements, [], 'Tenant B cannot see tenant A stock movements.');
+
+    const { data: storedOrderItems, error: storedOrderItemsError } = await admin.from('marketplace_order_items')
+      .select('tenant_id,order_id,product_id,product_name_snapshot,quantity')
+      .eq('tenant_id', tenantIds[0])
+      .eq('order_id', createdOrder.id);
+    assert.equal(storedOrderItemsError, null, 'The privileged local fixture can verify persisted Marketplace order-item relationships.');
+    assert.equal(storedOrderItems.length, 1, 'The transactional checkout persists exactly one order item.');
+    assert.equal(storedOrderItems[0].product_id, createdProduct.id, 'The order item references its same-tenant product.');
+    assert.equal(storedOrderItems[0].product_name_snapshot, 'Produk Uji Tanpa Impor');
+    assert.equal(storedOrderItems[0].quantity, 2);
+
+    const marketplaceInventoryAfterOrderResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=inventory`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(marketplaceInventoryAfterOrderResponse.status, 200);
+    const marketplaceInventoryAfterOrder = await marketplaceInventoryAfterOrderResponse.json();
+    assert.equal(marketplaceInventoryAfterOrder.products[0].stock, 6, 'Transactional checkout reserves stock exactly once.');
+    assert.ok(marketplaceInventoryAfterOrder.movements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === -2), 'The inventory view records the stock reservation.');
+    const { data: reservedStockMovements, error: reservedStockMovementsError } = await admin.from('marketplace_stock_movements')
+      .select('tenant_id,order_id,product_id,quantity_delta')
+      .eq('tenant_id', tenantIds[0])
+      .eq('order_id', createdOrder.id);
+    assert.equal(reservedStockMovementsError, null, 'The privileged local fixture can verify persisted Marketplace stock-movement relationships.');
+    assert.ok(reservedStockMovements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === -2), 'The stock ledger links its reservation to the order and product.');
 
     const cancelResponse = await fetch(`${apiBase}/api/marketplace/orders/${encodeURIComponent(createdOrder.id)}/status`, {
       method: 'PATCH',
@@ -996,14 +1037,26 @@ async function main() {
       body: JSON.stringify({ status: 'cancelled', clientRequestId: randomUUID() }),
     });
     assert.equal(cancelResponse.status, 200, 'An authorized tenant Admin can cancel an order.');
-    const marketplaceAfterCancelResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const marketplaceAfterCancelResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=orders`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(marketplaceAfterCancelResponse.status, 200);
     const marketplaceAfterCancel = await marketplaceAfterCancelResponse.json();
     assert.equal(marketplaceAfterCancel.orders.find((order) => order.id === createdOrder.id)?.status, 'cancelled');
-    assert.equal(marketplaceAfterCancel.products[0].stock, 8, 'Cancelling an order restores the reserved stock exactly once.');
-    assert.ok(marketplaceAfterCancel.movements.some((movement) => movement.order_id === createdOrder.id && movement.product_id === createdProduct.id && movement.quantity_delta === 2), 'The stock ledger links the cancellation reversal to the order and product.');
+    const marketplaceInventoryAfterCancelResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=inventory`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(marketplaceInventoryAfterCancelResponse.status, 200);
+    const marketplaceInventoryAfterCancel = await marketplaceInventoryAfterCancelResponse.json();
+    assert.equal(marketplaceInventoryAfterCancel.products[0].stock, 8, 'Cancelling an order restores the reserved stock exactly once.');
+    assert.ok(marketplaceInventoryAfterCancel.movements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === 2), 'The inventory view records the cancellation reversal.');
+    const { data: reversedStockMovements, error: reversedStockMovementsError } = await admin.from('marketplace_stock_movements')
+      .select('tenant_id,order_id,product_id,quantity_delta')
+      .eq('tenant_id', tenantIds[0])
+      .eq('order_id', createdOrder.id);
+    assert.equal(reversedStockMovementsError, null);
+    assert.ok(reversedStockMovements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === -2), 'The original stock reservation remains linked to the order.');
+    assert.ok(reversedStockMovements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === 2), 'The stock ledger links the cancellation reversal to the order and product.');
 
     const cooperativeDeniedAdmin = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'cooperative-denied', { cooperative: false, finance: true });
     users.push(cooperativeDeniedAdmin);
