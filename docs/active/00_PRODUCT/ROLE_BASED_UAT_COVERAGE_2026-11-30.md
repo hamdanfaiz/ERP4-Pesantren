@@ -28,6 +28,13 @@ Pembaruan ini menggantikan status “sesi login Santri tidak tampak” di bawah.
 - Target & Rapor menampilkan target sintetis dalam cakupan akun. Dua sesi Talaqqi/Munaqasyah bertanggal lampau masih berstatus **Terjadwal**; source menetapkan perubahan status secara manual. Ini perlu keputusan perilaku produk, tetapi belum terbukti sebagai kegagalan fungsi. Salah satu jadwal juga menaut ke santri yang telah diarsipkan.
 - Tidak ada perubahan akun, permission, data, konfigurasi, migrasi, atau Production yang dibuat selama sesi Ustadz ini. Perubahan status ulasan sintetis yang tercatat pada bagian sebelumnya terjadi pada sesi UAT Admin terdahulu di VQE.
 
+### UAT simpan-baca override izin per akun — 30 November 2026
+
+- Admin membuka editor akun sintetis `UAT ERP4 2026-11-21 Ustadz Simulasi` pada preview PR #320 yang terhubung ke VQE staging.
+- Izin tab **Tahfidz → Pencapaian Tahfidz** dibatasi untuk akun tersebut, disimpan, lalu editor dibuka ulang. UI memuat kembali status **16/17 izin aktif** dan **Dibatasi akun**.
+- Izin dikembalikan melalui **Kembalikan ke bawaan peran**, disimpan, dan editor dibuka kembali. UI mengonfirmasi **17/17 izin aktif** dan **Ikut bawaan peran**. Tidak ada izin modul lain yang diubah.
+- Ini membuktikan alur simpan-baca satu override tab pada UI Admin dan pemulihannya. Sesi Ustadz tidak digunakan untuk membuktikan tab benar-benar tersembunyi setelah login ulang; penolakan request API langsung dengan override, pengujian lintas tenant/role, serta seluruh izin lainnya masih belum terverifikasi. VQE tetap menyimpan data UAT lain yang sudah dicatat; Production tidak disentuh.
+
 ### Perbedaan penting antara staging utama dan PR #320
 
 - Staging utama menampilkan tab administratif LMS **Kategori** dan **Pengajar**, serta tab Asrama **Penempatan kamar, Kedisiplinan, Kehadiran, dan Penugasan** kepada Santri. Beberapa tab kemudian menyatakan akses Admin saja. Di preview PR #320 tab yang terlihat sudah difilter: LMS tidak menampilkan Kategori/Pengajar; Asrama hanya menampilkan **Perizinan** dan **Fasilitas**.
@@ -68,7 +75,7 @@ Pemeriksaan awal bersifat baca-saja. Setelahnya UAT secara eksplisit membuat sat
 
 | Role / kelompok | Status fixture VQE | Yang sudah dibuktikan | Yang belum dibuktikan / batas |
 | --- | --- | --- | --- |
-| Admin tenant | Akun Admin UAT aktif | Login dan navigasi Admin pada preview; buka-tutup editor izin dan lihat daftar akun sintetis | Belum menjadi bukti akses API langsung, isolasi tenant, atau seluruh 430 izin. |
+| Admin tenant | Akun Admin UAT aktif | Login dan navigasi Admin pada preview; simpan-baca satu override tab Tahfidz (16/17), pulihkan ke bawaan peran, lalu verifikasi kembali (17/17) | Belum menjadi bukti akses API langsung, isolasi tenant, atau seluruh 430 izin. |
 | Santri | Akun Santri sintetis aktif dan tertaut ke Santri | UAT 30 November membuktikan login, cakupan data sendiri, CBT selesai sebelumnya, simpan-baca permohonan izin dan tiket fasilitas, serta pengiriman ulasan peer ke moderasi. Preview PR #320 menyaring tab LMS/Asrama sesuai role dan Perpustakaan termuat tanpa error. | Tampilan ulasan yang disetujui belum diperiksa dari sisi Santri; beberapa modul belum memiliki record/penugasan untuk skenario penuh; penolakan endpoint lintas tenant perlu tetap dibuktikan melalui suite lokal. Halaqah Saya memiliki perbaikan source lokal yang belum dipromosikan dan dites di preview. |
 | Ustadz/Staff | Satu akun sintetis aktif | Login dan ringkasan Tahfidz pada staging utama serta preview PR #320; 2 santri pada 1 Halaqah; leaderboard, roster, target, setoran, dan katalog surat/ayat dibatasi sesuai penugasan. Preview PR #320 tidak menampilkan Portal Wali dan memuat riwayat ulasan yang disetujui. | Penolakan endpoint langsung untuk ID di luar Halaqah/tenant belum diuji melalui sesi staging. Tampilan ulasan disetujui sebagai Santri belum diverifikasi pada build PR #320 terbaru. |
 | Wali Santri | Belum ada akun | Form undangan dan verifikasi relasi tersedia di source | Dropdown akun menampilkan “Tidak ada Wali aktif tanpa akun”. Belum ada fixture Wali kanonis aktif pada VQE. |
@@ -91,7 +98,7 @@ Pemeriksaan awal bersifat baca-saja. Setelahnya UAT secara eksplisit membuat sat
 2. **Ustadz/Staff yang sudah didukung:** moderasi ulasan sintetis pada staging utama sudah tersimpan dan terbaca kembali. Lanjutkan pada preview PR #320 dengan sesi Ustadz untuk memeriksa tab, cakupan Halaqah, status izin, dan tampilan ulasan dari sisi Santri. Siapkan penugasan unit/halaqah/kelas/asrama khusus VQE sebelum menguji scope. Jangan menguji Koperasi, Laundry, ZIZWAF, HRIS, atau UKS sebagai role ini.
 3. **Wali:** gunakan fixture PPDB sintetis terpisah untuk menghasilkan Santri + `guardians` + `guardian_students` melalui onboarding yang didukung; lalu terbitkan undangan Wali. Pemilik akun menetapkan sandi sendiri. Jangan mengubah kandidat yang ada atau memakai data orang nyata hanya untuk membuat relasi uji.
 4. **Pegawai per bagian:** sebelum membuat akun operasional, tentukan role `Pegawai` dan batas akses secara minimal per bagian. Pertahankan penugasan/relasi yang dibutuhkan, misalnya unit/kasir, pekerja/pesanan, pengelola kampanye/transaksi, dan pemilik data HR/medis. Implementasikan pengecekan yang sama pada UI, route, RPC/RLS, serta audit tenant; lalu buat akun sintetis VQE terpisah untuk setiap bagian.
-5. **Uji negatif:** setiap role mencoba tab dan endpoint lintas-modul, ID tenant lain, relasi santri lain, dan tindakan di luar cakupan. Hasil yang benar adalah penolakan tanpa kebocoran isi data. Uji perubahan konfigurasi, simpan, muat ulang, dan pemulihan hak akses.
+5. **Uji negatif:** setiap role mencoba tab dan endpoint lintas-modul, ID tenant lain, relasi santri lain, dan tindakan di luar cakupan. Hasil yang benar adalah penolakan tanpa kebocoran isi data. Simpan-baca dan pemulihan satu override tab Ustadz sudah lulus di UI Admin; akses tab dari sesi Ustadz dan penolakan API langsung tetap perlu dibuktikan.
 6. **Pembersihan:** catat ID setiap fixture sintetis dan bersihkan akun/record uji setelah bukti UAT disimpan. Jangan menyentuh Production.
 
 ## Gerbang sebelum membuat role baru
@@ -143,3 +150,4 @@ Pemeriksaan ini tidak menyimpan atau menghapus data, mengubah akun/izin, menguba
 - Setelah disimpan, setoran terbaca kembali di riwayat; ringkasan aktivitas diperbarui dan leaderboard menampilkan dua peserta dengan 25 ayat unik dibanding 5 ayat unik. Peringkat memakai ayat unik yang dihafal, bukan jumlah setoran.
 - Tidak ada error konsol yang teramati pada alur ini. Bukti ini mencakup satu skenario simpan-baca Ustadz dalam satu tenant staging; belum membuktikan penolakan request langsung lintas halaqah atau tenant.
 - Record sintetis sengaja dipertahankan di VQE untuk skenario UAT berikutnya; jangan salin ke Production. Tidak ada konfigurasi, izin, migrasi, atau data Production yang diubah.
+
