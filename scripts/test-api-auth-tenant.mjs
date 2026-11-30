@@ -4299,6 +4299,33 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       performedAt: new Date().toISOString(),
       clientRequestId: randomUUID(),
     };
+    const ustadzBasePermissions = {
+      communication: true, tahfidz: true, academic: true, cbt: true,
+      library: true, lms: true, boarding: true, alumni: true,
+    };
+    const { error: restrictUstadzSetoranError } = await admin.from('profiles')
+      .update({ module_permissions: { ...ustadzBasePermissions, 'tahfidz.action.record-setoran': false } })
+      .eq('tenant_id', tenantIds[0])
+      .eq('user_id', users[3].uid);
+    assert.equal(restrictUstadzSetoranError, null, 'The local Ustadz fixture can receive a temporary account-level action restriction.');
+    const deniedUstadzSetoran = await fetch(`${referenceApiBase}/api/tahfidz/records`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ustadzToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record: setoranPayload }),
+    });
+    assert.equal(deniedUstadzSetoran.status, 403, 'A Ustadz account-level action restriction must deny direct setoran API calls.');
+    const { data: deniedSetoranRows, error: deniedSetoranReadError } = await admin.from('tahfidz_records')
+      .select('id')
+      .eq('tenant_id', tenantIds[0])
+      .eq('client_request_id', setoranPayload.clientRequestId);
+    assert.equal(deniedSetoranReadError, null);
+    assert.deepEqual(deniedSetoranRows, [], 'A denied direct API call must not create a Tahfidz record.');
+    const { error: restoreUstadzSetoranError } = await admin.from('profiles')
+      .update({ module_permissions: ustadzBasePermissions })
+      .eq('tenant_id', tenantIds[0])
+      .eq('user_id', users[3].uid);
+    assert.equal(restoreUstadzSetoranError, null, 'The local Ustadz fixture permission is restored before the authorized write.');
+
     const setoranCreate = await fetch(`${referenceApiBase}/api/tahfidz/records`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ustadzToken}`, 'Content-Type': 'application/json' },
