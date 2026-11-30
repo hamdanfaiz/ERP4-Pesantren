@@ -596,8 +596,20 @@ assert.deepEqual(
 // ceiling and are checked by the corresponding server endpoints.
 assert.equal(isRolePermissionAllowed("Admin", "finance.tab.bills", { "finance.tab.bills": false }), false);
 assert.equal(isRolePermissionAllowed("Admin", "finance.action.issue-bill", { "finance.action.issue-bill": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.issue-bill", { "finance.field.student-billing": false }), false, "bill issuance is unavailable when student billing data is hidden");
+assert.equal(isRolePermissionAllowed("Walisantri", "finance.action.submit-payment", { "finance.field.payment-proof": false }), false, "proof upload is unavailable when proof metadata is hidden");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.review-payment", { "finance.field.payment-proof": false }), false, "payment review cannot be used when proof access is denied");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.review-payment", { "finance.field.student-billing": false }), false, "payment review cannot be used when billing data is denied");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.submit-expense", { "finance.field.expense-requests": false }), false, "expense submission is unavailable when expense data is hidden");
+assert.equal(isRolePermissionAllowed("Ustadz", "finance.action.submit-expense", { "finance.field.expense-requests": false }), false, "teacher expense submission is unavailable when own request data is hidden");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.approve-expense", { "finance.field.expense-requests": false }), false, "expense approval is unavailable when expense records are hidden");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.approve-expense", { "finance.field.expense-approval": false }), false, "expense approval is unavailable when approval details are hidden");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.manage-lock", { "finance.field.ledger": false }), false, "finance lock is unavailable when ledger access is denied");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.export-ledger", { "finance.field.ledger": false }), false, "ledger export is unavailable when ledger data is hidden");
 assert.equal(isRolePermissionAllowed("Ustadz", "finance.action.issue-bill", { "finance.action.issue-bill": true }), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "finance.field.payment-proof", { "finance.field.payment-proof": false }), false);
+assert.equal(isValidRolePermissionOverrides({ "finance.action.review-payment": true, "finance.field.payment-proof": false }, "Admin"), false, "an account cannot retain review-payment while denying proof access");
+assert.equal(isValidRolePermissionOverrides({ "finance.action.approve-expense": true, "finance.field.expense-requests": false }, "Admin"), false, "an account cannot approve expenses while denying expense records");
 assert.equal(isRolePermissionAllowed("Ustadz", "library.tab.digital", { "library.tab.digital": false }), false);
 assert.equal(isRolePermissionAllowed("Ustadz", "library.action.manage-catalog", { "library.action.manage-catalog": false }), false);
 assert.equal(isRolePermissionAllowed("Santri", "library.action.manage-catalog", { "library.action.manage-catalog": true }), false);
@@ -675,6 +687,11 @@ const fieldProjectionSource = [
 for (const permission of ["boarding.field.student-identifiers", "boarding.field.permit-identifiers"]) {
   assert.ok(fieldProjectionSource.includes(`"${permission}"`), `Boarding API projections must enforce ${permission}.`);
 }
+const financeSnapshotSource = readFileSync(new URL("../src/server/supabaseFinance.ts", import.meta.url), "utf8");
+assert.match(financeSnapshotSource, /const canReadExpenses = canRead\("finance\.tab\.expenses"\)\s*&&\s*canRead\("finance\.field\.expense-requests"\)/, "Finance snapshots must honor the expense data permission.");
+const financePageSource = readFileSync(new URL("../src/pages/SupabaseFinanceManager.tsx", import.meta.url), "utf8");
+assert.match(financePageSource, /canReadExpenseRequests\s*=\s*isRolePermissionAllowed\(role,\s*"finance\.field\.expense-requests"/, "Finance UI must use the expense data permission.");
+assert.match(financePageSource, /canReadExpenseRequests\s*\?\s*\[\{\s*id:\s*"expenses"/, "The expense tab must remain available to authorized reviewers even when submitting is denied.");
 assertRoutePermissions('app.get("/api/lms/snapshot"', ["hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions"]);
 assertRoutePermissions('app.post("/api/lms/catalog/:action"', ["lms.tab.categories", "lms.tab.courses", "lms.tab.assessments", "lms.field.student-roster"]);
 assertRoutePermissions('app.post("/api/lms/progress"', ["lms.tab.courses", "lms.action.track-progress"]);

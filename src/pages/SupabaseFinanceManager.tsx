@@ -68,6 +68,7 @@ export function SupabaseFinanceManager() {
   const canManageFinanceLock = isRolePermissionAllowed(role, "finance.action.manage-lock", user?.modulePermissions);
   const canExportFinanceLedger = isRolePermissionAllowed(role, "finance.action.export-ledger", user?.modulePermissions);
   const canReadAdminFinanceSummary = isRolePermissionAllowed(role, "finance.field.admin-summary", user?.modulePermissions);
+  const canReadExpenseRequests = isRolePermissionAllowed(role, "finance.field.expense-requests", user?.modulePermissions);
   const canReadExpenseApprovalFields = isRolePermissionAllowed(role, "finance.field.expense-approval", user?.modulePermissions);
   const canReadPaymentProof = isRolePermissionAllowed(role, "finance.tab.bills", user?.modulePermissions)
     && isRolePermissionAllowed(role, "finance.field.student-billing", user?.modulePermissions)
@@ -278,7 +279,7 @@ export function SupabaseFinanceManager() {
   const canSeeBills = isRolePermissionAllowed(role, "finance.field.student-billing", user?.modulePermissions);
   const financeTabs = [
     ...(canSeeBills ? [{ id: "bills" as const, label: "Tagihan" }] : []),
-    ...(canRequestExpense ? [{ id: "expenses" as const, label: "Pengeluaran" }] : []),
+    ...(canReadExpenseRequests ? [{ id: "expenses" as const, label: "Pengeluaran" }] : []),
     ...(isRolePermissionAllowed(role, "finance.tab.ledger", user?.modulePermissions) && isRolePermissionAllowed(role, "finance.field.ledger", user?.modulePermissions) ? [{ id: "ledger" as const, label: "Buku Besar" }] : []),
   ].filter((item) => isRolePermissionAllowed(role, `finance.tab.${item.id}`, user?.modulePermissions));
   const effectiveFinanceTab = financeTabs.some((item) => item.id === tab) ? tab : (financeTabs[0]?.id || "bills");

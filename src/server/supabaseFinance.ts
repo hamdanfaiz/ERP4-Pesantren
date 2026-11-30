@@ -113,7 +113,7 @@ export async function listSupabaseFinanceSnapshot(
   if (!["Admin", "SuperAdmin", "Ustadz", "Walisantri"].includes(role)) throw new SupabaseFinanceError(403, "Role ini belum memiliki akses Finance Supabase.");
   const canRead = (permissionId: string) => isRolePermissionAllowed(role as UserRole, permissionId, modulePermissions);
   const canReadBills = canRead("finance.tab.bills") && canRead("finance.field.student-billing");
-  const canReadExpenses = canRead("finance.tab.expenses");
+  const canReadExpenses = canRead("finance.tab.expenses") && canRead("finance.field.expense-requests");
   const canReadLedger = canRead("finance.tab.ledger") && canRead("finance.field.ledger");
   if (!canReadBills && !canReadExpenses && !canReadLedger) {
     throw new SupabaseFinanceError(403, "Tidak ada bagian keuangan yang diberikan kepada akun ini.");
