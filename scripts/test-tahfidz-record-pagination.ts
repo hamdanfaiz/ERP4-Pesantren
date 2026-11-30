@@ -231,6 +231,79 @@ async function testSnapshotUsesTenantScopedRosterRpc() {
   }
 }
 
+async function testLearnerHalaqahScopeDoesNotDependOnDashboardAggregates() {
+  const originalFetch = globalThis.fetch;
+  const originalUrl = process.env.SUPABASE_URL;
+  const originalSecret = process.env.SUPABASE_SECRET_KEY;
+  const tenant = "00000000-0000-4000-8000-000000000061";
+  const actor = "00000000-0000-4000-8000-000000000062";
+  const halaqah = "00000000-0000-4000-8000-000000000063";
+  const student = "00000000-0000-4000-8000-000000000064";
+  const requests: URL[] = [];
+  process.env.SUPABASE_URL = "https://supabase.test";
+  process.env.SUPABASE_SECRET_KEY = "sb_secret_test";
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input));
+    requests.push(url);
+    const table = url.pathname.split("/").pop();
+    if (table === "tenants" && url.searchParams.get("select") === "id,status") {
+      return new Response(JSON.stringify([{ id: tenant, status: "active" }]), { status: 200 });
+    }
+    if (table === "tenants") {
+      return new Response(JSON.stringify([{ time_zone: "Asia/Jakarta" }]), { status: 200 });
+    }
+    if (table === "profiles") {
+      return new Response(JSON.stringify([{ user_id: actor, role: "santri", status: "active" }]), { status: 200 });
+    }
+    if (url.pathname.endsWith("/rpc/list_tahfidz_roster_page")) {
+      assert.equal(init?.method, "POST");
+      const body = JSON.parse(String(init?.body || "{}"));
+      assert.equal(body.p_tenant_id, tenant);
+      assert.equal(body.p_actor_user_id, actor);
+      assert.equal(body.p_expected_role, "santri");
+      assert.equal(body.p_include_support, false, "akun tanpa izin Ringkasan tidak meminta agregat dashboard");
+      return new Response(JSON.stringify({
+        roster: [{
+          id: student, nis: "UAT-1", name: "Santri Uji", grade: "VII", halaqahId: halaqah,
+          halaqah: "Halaqah Uji", target: null,
+        }],
+        hasMore: false,
+        nextCursor: null,
+        stats: null,
+        halaqahCounts: {},
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (table === "tahfidz_halaqahs") {
+      return new Response(JSON.stringify([{
+        id: halaqah, name: "Halaqah Uji", status: "active", daily_target_pages: 1,
+      }]), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    throw new Error(`Unexpected request ${url.pathname}`);
+  }) as typeof fetch;
+
+  try {
+    const snapshot = await listSupabaseTahfidzSnapshot(tenant, actor, "Santri", false, {
+      "tahfidz.tab.dashboard": false,
+    });
+    assert.equal(snapshot.rosterStats, null, "data ringkasan tidak muncul ketika tab Ringkasan ditolak");
+    assert.deepEqual(snapshot.halaqahs.map((item: { id: string }) => item.id), [halaqah],
+      "Halaqah Saya tetap menampilkan halaqah dari roster tertaut tanpa bergantung pada hitungan dashboard");
+    const halaqahQuery = requests.find((url) => url.pathname.endsWith("/tahfidz_halaqahs"));
+    assert.ok(halaqahQuery, "data halaqah dimuat untuk tab yang diizinkan");
+    assert.equal(halaqahQuery?.searchParams.get("tenant_id"), `eq.${tenant}`);
+    assert.equal(halaqahQuery?.searchParams.get("status"), "eq.active");
+    assert.equal(halaqahQuery?.searchParams.get("id"), `in.(${halaqah})`,
+      "query halaqah tetap dibatasi oleh ID yang keluar dari roster milik akun Santri");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = originalUrl;
+    if (originalSecret === undefined) delete process.env.SUPABASE_SECRET_KEY;
+    else process.env.SUPABASE_SECRET_KEY = originalSecret;
+  }
+}
+
 async function testRosterPagePassesCursorAndSearchToRpc() {
   const originalFetch = globalThis.fetch;
   const originalUrl = process.env.SUPABASE_URL;
@@ -344,7 +417,9 @@ async function testReportExportLoadsCompletePagesOrFailsClosed() {
 await testReportExportLoadsCompletePagesOrFailsClosed();
 await testRecordPageDoesNotLoadFullSnapshot();
 await testSnapshotUsesTenantScopedRosterRpc();
+await testLearnerHalaqahScopeDoesNotDependOnDashboardAggregates();
 await testRosterPagePassesCursorAndSearchToRpc();
 await testUstadzWithoutHalaqahDoesNotReadTenantSessions();
 console.log("Tes pagination roster dan riwayat Tahfidz lulus.");
+
 
