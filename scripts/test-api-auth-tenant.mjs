@@ -1305,8 +1305,17 @@ async function main() {
     assert.ok(savedCooperativeSale, 'A persisted sale appears in the same tenant snapshot.');
     assert.equal(savedCooperativeSale.studentId, tahfidzStudentId, 'The sale retains its same-tenant student relationship.');
     assert.equal(savedCooperativeSale.items.length, 1, 'The snapshot includes the relational sale line.');
-    assert.equal(savedCooperativeSale.items[0].productId, createdCooperativeProduct.id);
+    assert.equal(savedCooperativeSale.items[0].name, 'Perlengkapan Uji Koperasi', 'The permitted sale-item projection includes its product name.');
     assert.equal(savedCooperativeSale.items[0].quantity, 2);
+    const savedCooperativeSaleItems = await admin.from('cooperative_sale_items')
+      .select('tenant_id,sale_id,product_id,name_snapshot,quantity')
+      .eq('tenant_id', tenantIds[0])
+      .eq('sale_id', createdCooperativeSale.id);
+    assert.equal(savedCooperativeSaleItems.error, null, 'The privileged local fixture can verify persisted Cooperative sale-item relationships.');
+    assert.equal(savedCooperativeSaleItems.data.length, 1, 'A completed sale persists exactly one sale item.');
+    assert.equal(savedCooperativeSaleItems.data[0].product_id, createdCooperativeProduct.id, 'The sale item references its same-tenant product.');
+    assert.equal(savedCooperativeSaleItems.data[0].name_snapshot, 'Perlengkapan Uji Koperasi');
+    assert.equal(savedCooperativeSaleItems.data[0].quantity, 2);
     assert.ok(cooperativeAfterSale.walletLedger.some((entry) => entry.type === 'top_up' && entry.amount === 10000));
     assert.ok(cooperativeAfterSale.walletLedger.some((entry) => entry.type === 'purchase' && entry.amount === -4000));
 
