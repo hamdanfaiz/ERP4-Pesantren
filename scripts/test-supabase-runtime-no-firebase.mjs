@@ -112,6 +112,14 @@ assert.equal(compilerOptions.paths?.['firebase/firestore'], undefined,
 const viteConfigText = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8');
 assert.doesNotMatch(viteConfigText, /['"]firebase\/firestore['"]\s*:/,
   'Vite must not redirect Firebase imports to a compatibility shim.');
+const retiredFirebaseProjectFiles = [
+  'firebase.json', 'firebase-applet-config.json', 'firebase-blueprint.json',
+  'firestore.indexes.json', 'firestore.rules', 'storage.rules',
+];
+const remainingFirebaseProjectFiles = retiredFirebaseProjectFiles.filter((file) => fs.existsSync(path.join(root, file)));
+assert.deepEqual(remainingFirebaseProjectFiles, [],
+  `Supabase-only deployments must not retain obsolete root Firebase project manifests or rules: ${remainingFirebaseProjectFiles.join(', ')}`);
+console.log('Retired Firebase project manifests and rules are absent from the repository root.');
 console.log(`Supabase-only runtime import graphs passed (${visited.size} active modules checked; all ${listSourceFiles(path.join(root, 'src')).length} source files are free of Firebase package imports and Firebase dependencies are absent).`);
 
 const appPath = path.join(root, 'src', 'App.tsx');
