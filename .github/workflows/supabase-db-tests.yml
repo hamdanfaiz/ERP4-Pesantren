@@ -465,6 +465,9 @@ jobs:
       - name: Verify HRIS shift API mapping and validation
         run: npm run test:hris-shift-scheduling
 
+      - name: Verify HRIS job title catalog handoff to employee form
+        run: npm run test:hris-job-title-catalog
+
       - name: Verify Alumni graduation workflow logic
         run: npm run test:alumni-workflow
 

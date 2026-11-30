@@ -2,7 +2,7 @@ import { ERPTabs } from "../components/ERPDesignSystem";
 import { tenantScopedQuery, tenantRecord } from '../firebaseUtils';
 import { useAuth } from '../contexts/AuthContext';
 import React, { useState, useEffect } from 'react';
-import { collection, onSnapshot, addDoc, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, deleteDoc, doc, updateDoc, serverTimestamp, query, orderBy } from '../firebaseFirestoreDisabled';
 import { db } from '../firebase';
 import {
   Box, Monitor, Armchair, Car, Wrench, QrCode,

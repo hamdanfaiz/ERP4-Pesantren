@@ -161,6 +161,17 @@ export function SupabaseHrisManager() {
     setEmployeeId((current) => current || result.employees?.find((item) => item.employmentStatus === "active")?.id || "");
   }, []);
 
+  const startNewEmployee = async () => {
+    setError(""); setNotice(""); setRefreshingSnapshot(true);
+    try {
+      // Load the tenant catalog at the point of use so a recently added job title is selectable.
+      await refresh();
+      setEmployeeDraft({ ...EMPTY_DRAFT });
+    } catch (loadError: any) {
+      setError(toERPUserMessage(loadError, "Pilihan jabatan terbaru belum dapat dimuat. Muat ulang modul SDM."));
+    } finally { setRefreshingSnapshot(false); }
+  };
+
   useEffect(() => {
     let mounted = true;
     setLoading(true); setError(""); setNotice("");
@@ -272,7 +283,7 @@ export function SupabaseHrisManager() {
         {tab === "employees" && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900 md:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full sm:max-w-md"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama, nomor, jabatan, atau unit" className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm dark:border-white/10 dark:bg-slate-950" /></div>
-            {canManageEmployees && <button type="button" onClick={() => { setError(""); setEmployeeDraft({ ...EMPTY_DRAFT }); }} disabled={refreshingSnapshot} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><Plus className="h-4 w-4" />{refreshingSnapshot ? "Memuat pilihan jabatan…" : "Tambah pegawai"}</button>}
+            {canManageEmployees && <button type="button" onClick={() => void startNewEmployee()} disabled={refreshingSnapshot || loading} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"><Plus className="h-4 w-4" />{refreshingSnapshot ? "Memuat pilihan jabatan…" : "Tambah pegawai"}</button>}
           </div>
           <div className="grid gap-3 sm:grid-cols-3"><Metric label="Jumlah pegawai" value={snapshot.employees.length} /><Metric label="Aktif" value={snapshot.employees.filter((item) => item.employmentStatus === "active").length} /><Metric label="Tidak aktif / cuti" value={snapshot.employees.filter((item) => item.employmentStatus !== "active").length} /></div>
           {filteredEmployees.length === 0 ? <EmptyState text={snapshot.employees.length ? "Tidak ada data yang cocok dengan pencarian." : "Belum ada pegawai pada pesantren ini. Tambahkan data pegawai untuk memulai."} /> : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Pegawai</th><th className="px-4 py-3">Nomor</th><th className="px-4 py-3">Jabatan / unit</th>{canReadEmployeeContacts && <th className="px-4 py-3">Kontak</th>}<th className="px-4 py-3">Status</th><th className="px-4 py-3"></th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{filteredEmployees.map((employee) => <tr key={employee.id}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{employee.fullName}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.employeeNumber}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.jobTitle}<div className="text-xs text-slate-400">{employee.department}</div></td>{canReadEmployeeContacts && <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.email || "—"}<div className="text-xs text-slate-400">{employee.phone || "—"}</div></td>}<td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${employee.employmentStatus === "active" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`}>{employmentText(employee.employmentStatus)}</span></td><td className="px-4 py-3 text-right">{canManageEmployees && <button type="button" onClick={() => { setError(""); setEmployeeDraft({ ...employee }); }} className="rounded-md px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30">Ubah</button>}</td></tr>)}</tbody></table></div>}

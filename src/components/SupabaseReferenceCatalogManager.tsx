@@ -38,9 +38,10 @@ function normalizedCode(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80);
 }
 
-export function SupabaseReferenceCatalogManager({ domains, onSaved }: { domains?: SupabaseReferenceDomain[]; onSaved?: () => void | Promise<void> }) {
+export function SupabaseReferenceCatalogManager({ domains, onSaved, editable = true }: { domains?: SupabaseReferenceDomain[]; onSaved?: () => void | Promise<void>; editable?: boolean }) {
   const { user } = useAuth();
   const isAdmin = ["Admin", "SuperAdmin"].includes(String(user?.role || ""));
+  const canManage = isAdmin && editable;
   const availableDomains = useMemo(
     () => domains ? DOMAINS.filter((item) => domains.includes(item.id)) : DOMAINS,
     [domains],
@@ -88,7 +89,7 @@ export function SupabaseReferenceCatalogManager({ domains, onSaved }: { domains?
   const closeForm = () => { setFormOpen(false); setEditing(null); setError(""); };
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!isAdmin) return;
+    if (!canManage) return;
     setSaving(true); setError(""); setNotice("");
     try {
       const saved = await saveSupabaseReferenceItem(domain, { ...form, code: normalizedCode(form.code || form.name), organizationUnitId: null, nisGradeCode: domain === "academic_grade_level" ? form.nisGradeCode || null : null }, editing?.id);
@@ -116,12 +117,12 @@ export function SupabaseReferenceCatalogManager({ domains, onSaved }: { domains?
     {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"><Check className="h-4 w-4" />{notice}</div>}
     <div className={formOpen ? "grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.75fr)]" : "grid grid-cols-1"}>
       <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
-        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-white/10"><h3 className="font-semibold text-slate-900 dark:text-white">Daftar {selectedDomain.label}</h3><button type="button" className={PRIMARY} onClick={startCreate} disabled={saving}><Plus className="h-4 w-4" />Tambah</button></div>
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-white/10"><h3 className="font-semibold text-slate-900 dark:text-white">Daftar {selectedDomain.label}</h3>{canManage && <button type="button" className={PRIMARY} onClick={startCreate} disabled={saving}><Plus className="h-4 w-4" />Tambah</button>}</div>
         {loading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat referensi pesantren…</div>
           : rows.length === 0 ? <div className="p-10 text-center text-sm text-slate-500">Belum ada {selectedDomain.label.toLocaleLowerCase("id-ID")} pada pesantren ini. Tambahkan pilihan agar modul terkait tidak memakai teks bebas.</div>
-            : <div className="divide-y divide-slate-100 dark:divide-white/5">{rows.map((row) => <article key={row.id} className="flex flex-wrap items-start justify-between gap-3 p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-medium text-slate-900 dark:text-white">{row.name}</h4><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${row.status === "active" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{row.status === "active" ? "Aktif" : "Nonaktif"}</span>{domain === "academic_grade_level" && <span className={`rounded-full px-2 py-0.5 font-mono text-xs font-semibold ${row.nisGradeCode ? "bg-sky-50 text-sky-700 dark:bg-sky-400/10 dark:text-sky-200" : "bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-100"}`}>Kode NIS: {row.nisGradeCode || "belum diatur"}</span>}</div><p className="mt-1 font-mono text-xs text-slate-500">{row.code}</p>{row.description && <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">{row.description}</p>}</div><button type="button" onClick={() => startEdit(row)} disabled={saving} className={SECONDARY}>Ubah</button></article>)}</div>}
+            : <div className="divide-y divide-slate-100 dark:divide-white/5">{rows.map((row) => <article key={row.id} className="flex flex-wrap items-start justify-between gap-3 p-4"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-medium text-slate-900 dark:text-white">{row.name}</h4><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${row.status === "active" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{row.status === "active" ? "Aktif" : "Nonaktif"}</span>{domain === "academic_grade_level" && <span className={`rounded-full px-2 py-0.5 font-mono text-xs font-semibold ${row.nisGradeCode ? "bg-sky-50 text-sky-700 dark:bg-sky-400/10 dark:text-sky-200" : "bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-100"}`}>Kode NIS: {row.nisGradeCode || "belum diatur"}</span>}</div><p className="mt-1 font-mono text-xs text-slate-500">{row.code}</p>{row.description && <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-300">{row.description}</p>}</div>{canManage && <button type="button" onClick={() => startEdit(row)} disabled={saving} className={SECONDARY}>Ubah</button>}</article>)}</div>}
       </div>
-      {formOpen && <form ref={formRef} onSubmit={save} aria-label={editing ? "Formulir ubah referensi" : `Formulir tambah ${selectedDomain.label.toLocaleLowerCase("id-ID")}`} className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-white/10">
+      {formOpen && canManage && <form ref={formRef} onSubmit={save} aria-label={editing ? "Formulir ubah referensi" : `Formulir tambah ${selectedDomain.label.toLocaleLowerCase("id-ID")}`} className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-white/10">
         <div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-slate-900 dark:text-white">{editing ? "Ubah referensi" : `Tambah ${selectedDomain.label}`}</h3><button type="button" onClick={closeForm} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5" aria-label="Tutup formulir"><X className="h-4 w-4" /></button></div>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Kode sistem (otomatis)<input required maxLength={80} pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,79}" readOnly disabled={saving} className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 opacity-75 dark:border-white/10 dark:bg-slate-950 dark:text-slate-100" placeholder="Terbentuk otomatis dari nama pilihan" value={form.code} /></label>
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Nama pilihan<input required maxLength={180} className={FIELD} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value, code: editing || current.code ? current.code : normalizedCode(event.target.value) }))} /></label>
@@ -135,7 +136,7 @@ export function SupabaseReferenceCatalogManager({ domains, onSaved }: { domains?
   </section>;
 }
 
-export function SupabaseModuleReferenceSettings({ domains, onSaved, label, defaultOpen = false }: { domains: SupabaseReferenceDomain[]; onSaved?: () => void; label?: string; defaultOpen?: boolean }) {
+export function SupabaseModuleReferenceSettings({ domains, onSaved, label, defaultOpen = false, editable = true }: { domains: SupabaseReferenceDomain[]; onSaved?: () => void; label?: string; defaultOpen?: boolean; editable?: boolean }) {
   const { user } = useAuth();
   if (!["Admin", "SuperAdmin"].includes(String(user?.role || ""))) return null;
 
@@ -146,7 +147,7 @@ export function SupabaseModuleReferenceSettings({ domains, onSaved, label, defau
       <span className="hidden text-xs font-medium text-slate-500 group-open:inline">Tutup</span>
     </summary>
     <div className="border-t border-slate-200 p-3 dark:border-white/10">
-      <SupabaseReferenceCatalogManager domains={domains} onSaved={onSaved} />
+      <SupabaseReferenceCatalogManager domains={domains} onSaved={onSaved} editable={editable} />
     </div>
   </details>;
 }

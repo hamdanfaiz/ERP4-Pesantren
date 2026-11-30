@@ -14,6 +14,46 @@ import { ALL_MODULE_LIST } from "../services/systemSettingsService";
 import type { ModuleId } from "../types";
 
 const PERMISSION_NAME_LABEL: Record<string, string> = {
+  overview: "Ringkasan utama",
+  executive: "Ringkasan eksekutif",
+  predictive: "Analisis tren operasional",
+  "tahfidz-ai": "Capaian Tahfidz",
+  warehouse: "Ringkasan data lintas modul",
+  knowledge: "Pencarian dokumen",
+  "admissions-summary": "Ringkasan penerimaan santri",
+  "student-summary": "Ringkasan jumlah santri",
+  "finance-summary": "Ringkasan tagihan dan arus kas",
+  "operational-signals": "Hal yang perlu ditindaklanjuti",
+  "operational-metrics": "Indikator operasional",
+  "tahfidz-leaderboard": "Peringkat capaian Tahfidz",
+  "document-search": "Pencarian dokumen pesantren",
+  "unit-summary": "Ringkasan jumlah unit dan audit",
+  "unit-directory": "Daftar dan identitas unit",
+  "unit-location": "Lokasi unit",
+  "audit-history": "Riwayat perubahan unit",
+  "master-data-records": "Identitas santri dan calon santri untuk pemetaan",
+  "finance-mapping-records": "Rincian pengeluaran yang perlu dipetakan",
+  "finance-bills": "Tagihan antar-unit",
+  "finance-expenses": "Pengeluaran antar-unit",
+  "finance-ledger": "Entri buku besar antar-unit",
+  "finance-amounts": "Nilai tagihan, pengeluaran, dan transaksi",
+  "budget-plans": "Daftar dan status rencana anggaran",
+  "budget-allocations": "Alokasi rencana anggaran",
+  "budget-actuals": "Realisasi dan sisa anggaran",
+  "finance-books": "Buku besar Keuangan",
+  "finance-statements": "Rincian penerimaan dan pengeluaran laporan",
+  "manage-units": "Menambah dan mengubah unit",
+  "map-master-data": "Memetakan calon santri dan santri ke unit",
+  "map-finance-records": "Memetakan pengeluaran lama ke unit",
+  "manage-plans": "Membuat dan mengubah rencana anggaran",
+  "approve-plans": "Menyetujui rencana anggaran",
+  "close-plans": "Menutup rencana anggaran",
+  "map-legacy-unit": "Memetakan rencana lama ke unit",
+  transfers: "Transfer dan pengeluaran antar-unit",
+  billing: "Tagihan antar-unit",
+  registry: "Registri unit",
+  statements: "Ringkasan laporan",
+  cashflow: "Sisa anggaran aktif",
   "acknowledge-announcement": "Konfirmasi pengumuman",
   "admin-recipient-directory": "Daftar penerima untuk petugas",
   "admin-summary": "Ringkasan administrasi",
@@ -34,7 +74,73 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   catalog: "Katalog",
   candidates: "Daftar calon santri",
   "candidate-contact": "Nomor kontak calon santri",
+  "asset-values": "Nilai dan tanggal perolehan aset",
+  "asset-custodian": "Nama penanggung jawab aset",
+  "inventory-costs": "Biaya perolehan inventaris",
+  "inventory-movements": "Riwayat mutasi stok",
+  "pos": "Kasir (POS)",
+  "suppliers": "Pemasok",
+  "parent-monitoring": "Pantauan wali santri",
+  "transactions": "Riwayat transaksi",
+  "process-sale": "Memproses penjualan",
+  "create-product": "Menambahkan produk",
+  "update-product": "Mengubah produk",
+  "archive-product": "Mengarsipkan produk",
+  "manage-product-categories": "Mengelola kategori produk",
+  "create-supplier": "Menambahkan pemasok",
+  "update-supplier": "Mengubah pemasok",
+  "deactivate-supplier": "Menonaktifkan pemasok",
+  "manage-supplier-categories": "Mengelola kategori pemasok",
+  "manage-wallet-policy": "Mengubah batas dan status dompet",
+  "top-up-wallet": "Mencatat pengisian saldo",
+  "product-costs": "Harga pokok produk",
+  "product-prices": "Harga jual produk",
+  "wallet-identifiers": "Identitas santri dan dompet",
+  "wallet-balances": "Saldo dan batas belanja dompet",
+  "supplier-contact": "Informasi kontak pemasok",
+  "supplier-pic": "Nama penanggung jawab pemasok",
+  "parent-identities": "Identitas wali dan relasi santri",
+  "parent-spending": "Ringkasan belanja santri",
+  "transaction-identities": "Identitas santri pada transaksi",
+  "transaction-items": "Rincian barang transaksi",
+  "transaction-costs": "Harga pokok pada transaksi",
+  "wallet-ledger": "Mutasi dan saldo akhir dompet",
+  "staff-directory": "Daftar petugas koperasi",
   "candidate-directory": "Identitas dan asal sekolah calon santri",
+  all: "Semua dokumen",
+  entities: "Data entitas santri",
+  students: "Daftar santri",
+  structure: "Struktur pesantren",
+  buildings: "Gedung",
+  classes: "Kelas dan jenjang",
+  "structure-map": "Peta struktur",
+  naming: "Aturan penomoran",
+  audit: "Jejak audit",
+  incoming: "Surat masuk",
+  outgoing: "Surat keluar",
+  approval: "Persetujuan elektronik",
+  archive: "Arsip digital",
+  ocr: "Pemindai dokumen",
+  create: "Mencatat dokumen",
+  "transition-status": "Mengubah status telaah",
+  "upload-attachment": "Mengunggah lampiran PDF",
+  "download-attachment": "Mengunduh lampiran PDF",
+  "manage-students": "Menambah dan mengubah data santri",
+  "import-students": "Mengimpor data santri",
+  "export-students": "Mengekspor data santri",
+  "manage-structures": "Mengelola gedung, kamar, dan kelas",
+  "import-structures": "Mengimpor struktur pesantren",
+  "export-structures": "Mengekspor struktur pesantren",
+  "manage-naming-series": "Mengubah aturan penomoran",
+  "manage-references": "Mengelola jenjang dan referensi santri",
+  "export-audit": "Mengekspor jejak audit",
+  "student-records": "Daftar dan profil santri",
+  "student-contact": "Kontak dan alamat santri serta wali",
+  "student-personal-details": "Rincian biodata pribadi santri",
+  "student-health": "Rincian kesehatan santri",
+  correspondents: "Nama pengirim dan penerima",
+  summary: "Ringkasan dokumen",
+  "attachment-metadata": "Daftar dan metadata lampiran",
   "selection-status": "Tahap dan jadwal seleksi",
   "assessment-scores": "Nilai ujian dan wawancara",
   "religious-assessment": "Penilaian Al-Qur’an dan Tahfidz",
@@ -71,6 +177,8 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   exams: "Munaqasyah dan ujian",
   "expense-approval": "Rincian persetujuan pengeluaran",
   expenses: "Pengeluaran",
+  facilities: "Daftar aset",
+  inventory: "Stok operasional",
   "export-ledger": "Ekspor buku besar",
   "export-report": "Ekspor laporan",
   "facility-audits": "Catatan audit fasilitas",
@@ -83,6 +191,18 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "instructor-directory": "Daftar pengajar",
   instructor: "Pengelolaan pengajar",
   "attendance-records": "Catatan kehadiran pegawai",
+  "scan": "Pindai label",
+  "orders": "Pesanan aktif",
+  "quotas": "Kuota santri",
+  "labels": "Label dan penandaan",
+  "history": "Riwayat pesanan",
+  "create-order": "Mencatat pesanan laundry",
+  "transition-order": "Memperbarui status pesanan",
+  "cancel-order": "Membatalkan pesanan",
+  "manage-settings": "Mengubah kuota dan tarif",
+  "student-directory": "Daftar santri laundry",
+  "order-details": "Berat, jumlah potong, dan waktu pesanan",
+  "quota-financials": "Kuota, pemakaian, dan estimasi biaya",
   "employee-contact": "Kontak pegawai",
   "employee-directory": "Direktori pegawai",
   "employees": "Direktori pegawai",
@@ -99,6 +219,12 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "shift-schedule": "Jadwal shift",
   "manage-employees": "Pengelolaan data pegawai",
   "manage-job-titles": "Pengelolaan daftar jabatan",
+  "manage-assets": "Tambah dan ubah aset",
+  "manage-inventory": "Tambah dan ubah inventaris",
+  "record-opname": "Pencatatan opname aset",
+  "dispose-assets": "Pelepasan aset",
+  "archive-inventory": "Pengarsipan inventaris",
+  "adjust-stock": "Pencatatan mutasi stok",
   "manage-shifts": "Pengelolaan jadwal shift",
   "record-attendance": "Pencatatan kehadiran",
   "request-leave": "Pencatatan pengajuan cuti",
@@ -161,7 +287,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "student-billing": "Tagihan santri terkait",
   "student-circulation": "Riwayat pinjam santri terkait",
   "student-exam": "Ujian santri",
-  "student-identifiers": "Identitas dan biodata santri",
+  "student-identifiers": "Identitas dan biodata santri (termasuk NIK/NISN)",
   "student-roster": "Daftar santri",
   "question-explanation": "Pembahasan soal",
   "student-submission-feedback": "Umpan balik tugas santri",
@@ -171,7 +297,6 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "create-visit": "Pencatatan kunjungan UKS",
   "manage-records": "Pengelolaan profil medis",
   "manage-medicines": "Pengelolaan inventaris obat",
-  "adjust-stock": "Pencatatan mutasi stok",
   "manage-medicine-catalog": "Pengelolaan kategori dan satuan obat",
   "medical-records": "Profil medis dan catatan sensitif",
   "visit-details": "Rincian kunjungan UKS",
@@ -209,7 +334,140 @@ function humanizePermissionName(value: string): string {
 }
 
 function humanizeModulePermissionName(moduleId: string, value: string): string {
+  if (moduleId === "users") {
+    const labels: Record<string, string> = {
+      directory: "Direktori akun pesantren",
+      "create-account": "Membuat akun pengguna",
+      "update-profile": "Mengubah profil pengguna",
+      "manage-access": "Mengelola role dan hak akses",
+      "change-status": "Mengaktifkan atau menonaktifkan akun",
+      "reset-password": "Menyiapkan tautan pemulihan kata sandi",
+      "invite-guardian": "Mengundang dan menautkan akun Wali",
+      "account-identity": "Nama dan identitas akun",
+      "account-email": "Alamat email akun",
+      "account-role": "Role pengguna",
+      "account-status": "Status akun",
+      "module-access": "Rincian akses modul, tab, tindakan, dan data",
+      "organization-unit": "Unit organisasi pengguna",
+      "linked-student-identity": "Nama santri yang ditautkan",
+      "linked-student-identifiers": "NIS santri yang ditautkan",
+      "guardian-links": "Daftar Wali dan relasi santri",
+      "security-status": "Status keamanan dan kata sandi awal",
+    };
+    if (labels[value]) return labels[value];
+  }
   if (moduleId === "healthcare" && value === "records") return "Profil medis santri";
+  if (moduleId === "crm") {
+    const labels: Record<string, string> = {
+      directory: "Direktori relasi",
+      pipeline: "Alur dan tahap prospek",
+      broadcast: "Siaran WhatsApp",
+      analytics: "Analitik relasi",
+      "manage-contacts": "Menambah dan mengubah kontak",
+      "record-interactions": "Mencatat interaksi",
+      "preview-audience": "Melihat pratinjau penerima siaran",
+      "send-broadcast": "Mengirim siaran WhatsApp",
+      "contact-identities": "Nama dan organisasi kontak",
+      "contact-channels": "Email dan nomor telepon kontak",
+      "lifecycle-stage": "Tahap hubungan dan prospek",
+      "marketing-consent": "Persetujuan dan sumber persetujuan komunikasi",
+      "interaction-history": "Riwayat dan catatan interaksi",
+      "analytics-metrics": "Statistik relasi pesantren",
+      "broadcast-audience": "Nama dan nomor penerima siaran",
+    };
+    if (labels[value]) return labels[value];
+  }
+  if (moduleId === "marketplace") {
+    const labels: Record<string, string> = {
+      storefront: "Etalase produk",
+      orders: "Daftar dan pemrosesan pesanan",
+      inventory: "Persediaan dan mutasi stok",
+      analytics: "Ringkasan transaksi",
+      "manage-products": "Menambah, mengubah, dan mengarsipkan produk",
+      "adjust-stock": "Mencatat mutasi persediaan",
+      "create-order": "Membuat pesanan dan reservasi stok",
+      "transition-order": "Mengubah tahap pesanan",
+      "product-catalog": "Nama, kode, dan kategori produk",
+      "product-prices": "Harga produk",
+      "stock-balances": "Saldo persediaan",
+      "order-identities": "Nama dan tipe pembeli",
+      "order-values": "Nilai pesanan dan transaksi",
+      "order-items": "Rincian barang per pesanan",
+      "order-status": "Status dan perubahan pesanan",
+      "inventory-movements": "Riwayat alasan dan mutasi stok",
+      "analytics-metrics": "Statistik transaksi dan nilai persediaan",
+    };
+    if (labels[value]) return labels[value];
+  }
+  if (moduleId === "donation") {
+    const labels: Record<string, string> = {
+      overview: "Ringkasan donasi dan wakaf",
+      campaigns: "Kampanye penggalangan dana",
+      donors: "Daftar donatur",
+      transactions: "Penerimaan dan pembatalan transaksi",
+      waqf: "Aset wakaf",
+      "manage-campaigns": "Mengelola kampanye",
+      "manage-donors": "Mengelola profil donatur",
+      "manage-waqf-assets": "Mengelola aset wakaf",
+      "record-transactions": "Mencatat penerimaan donasi",
+      "void-transactions": "Membatalkan transaksi dengan alasan",
+      "donor-identities": "Nama dan kategori donatur",
+      "donor-contact": "Kontak dan catatan donatur",
+      "donation-amounts": "Nilai penerimaan dan total kampanye",
+      "transaction-notes": "Referensi pembayaran dan alasan pembatalan",
+      "campaign-financials": "Target, realisasi, dan status kampanye",
+      "waqf-details": "Nilai, lokasi, wakif, dan kondisi aset",
+      "receipt-identifiers": "Nomor kwitansi",
+    };
+    if (labels[value]) return labels[value];
+  }
+  if (moduleId === "alumni") {
+    const labels: Record<string, string> = {
+      directory: "Direktori alumni",
+      tracer: "Tracer Study",
+      community: "Komunitas",
+      donations: "Donasi alumni",
+      "record-graduation": "Mencatat kelulusan santri",
+      "manage-tracer": "Mengelola jawaban Tracer Study",
+      "create-community-event": "Membuat kegiatan komunitas",
+      "transition-community-event": "Mengubah status kegiatan komunitas",
+      "eligible-students": "Daftar santri calon lulusan",
+      "student-identifiers": "NIS santri alumni",
+      "tracer-results": "Hasil pendidikan dan pekerjaan alumni",
+      "tracer-identities": "Identitas alumni pada Tracer Study",
+      "community-events": "Rincian kegiatan komunitas alumni",
+      "community-members": "Daftar anggota komunitas alumni",
+    };
+    if (labels[value]) return labels[value];
+  }
+  if (moduleId === "laundry") {
+    const labels: Record<string, string> = {
+      scan: "Pindai label",
+      orders: "Pesanan aktif",
+      quotas: "Kuota santri",
+      labels: "Label dan penandaan",
+      history: "Riwayat pesanan",
+      settings: "Penetapan tarif",
+      "create-order": "Mencatat pesanan laundry",
+      "transition-order": "Memperbarui status pesanan",
+      "cancel-order": "Membatalkan pesanan",
+      "manage-settings": "Mengubah kuota dan tarif",
+      "student-directory": "Daftar santri laundry",
+      "student-identifiers": "NIS dan kamar santri",
+      "order-details": "Berat, jumlah potong, dan waktu pesanan",
+      "quota-financials": "Kuota, pemakaian, dan estimasi biaya",
+    };
+    if (labels[value]) return labels[value];
+  }
+  if (moduleId === "cooperative") {
+    const labels: Record<string, string> = {
+      analytics: "Analitik",
+      inventory: "Inventaris produk",
+      staff: "Petugas koperasi",
+      wallets: "Dompet santri",
+    };
+    if (labels[value]) return labels[value];
+  }
   return humanizePermissionName(value);
 }
 
@@ -297,7 +555,7 @@ export function RoleFeaturePermissionEditor({
     <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden dark:text-slate-100">
       <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-emerald-600" />Pengaturan per modul: tab, tindakan, dan data</span>
       <span className="mt-1 block pl-6 text-xs font-normal leading-5 text-slate-500 dark:text-slate-400">
-        Buka setiap modul untuk mengatur akses akun ke tab, tindakan, dan kelompok data. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Hak akses tetap dibatasi oleh peran dan modul utama; hanya fitur yang sudah didukung pemeriksaan server yang dapat diubah di sini.
+        Buka setiap modul untuk mengatur akses akun ke tab, tindakan, dan kelompok data. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Hak akses tetap dibatasi oleh peran dan modul utama; hanya fitur yang sudah tersedia dan diizinkan yang dapat diubah di sini.
       </span>
     </summary>
     <div className="max-h-80 space-y-3 overflow-y-auto border-t border-slate-200 p-3 dark:border-white/10">
@@ -346,11 +604,14 @@ export function RoleFeaturePermissionEditor({
               const [, , tabName] = tabPermissionId.split(".");
               const tabEnabled = isRolePermissionAllowed(role, tabPermissionId, permissionState);
               const hasOverride = Object.prototype.hasOwnProperty.call(overrides, tabPermissionId);
+              const requiredParents = getRolePermissionRequiredParents(tabPermissionId);
+              const requiredParentsAreEnabled = requiredParents.every((parentId) =>
+                isRolePermissionAllowed(role, parentId, permissionState));
               const childPermissions = childrenByTab.get(tabPermissionId) || [];
               const activeChildCount = childPermissions.filter((permissionId) =>
                 isRolePermissionAllowed(role, permissionId, permissionState)).length;
               const canEditTab = isRolePermissionAllowed(role, tabPermissionId)
-                && moduleEnabled && actorCanManage && !disabled;
+                && moduleEnabled && requiredParentsAreEnabled && actorCanManage && !disabled;
               return <section key={tabPermissionId} aria-label={`Tab ${humanizeModulePermissionName(moduleId, tabName)}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
                 <label className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${tabEnabled ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100"} ${canEditTab ? "cursor-pointer" : "cursor-not-allowed"}`}>
                   <input type="checkbox" checked={tabEnabled} disabled={!canEditTab}
@@ -364,7 +625,7 @@ export function RoleFeaturePermissionEditor({
                     }}
                     aria-label={`${tabEnabled ? "Batasi" : "Izinkan"} tab ${humanizeModulePermissionName(moduleId, tabName)}`} />
                   <span className="min-w-0 flex-1 font-semibold">Tab: {humanizeModulePermissionName(moduleId, tabName)}</span>
-                  <span className="text-[10px] font-semibold">{hasOverride ? (tabEnabled ? "Khusus akun" : "Dibatasi akun") : "Ikut bawaan peran"}</span>
+                  <span className="text-[10px] font-semibold">{!requiredParentsAreEnabled ? "Izin data terkait nonaktif" : hasOverride ? (tabEnabled ? "Khusus akun" : "Dibatasi akun") : "Ikut bawaan peran"}</span>
                   {childPermissions.length > 0 && <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] dark:bg-black/20">{activeChildCount}/{childPermissions.length} turunan</span>}
                 </label>
                 {childPermissions.length > 0 && <div className="mt-2 grid gap-1.5 sm:grid-cols-2">

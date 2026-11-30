@@ -49,6 +49,7 @@ import { SupabaseMasterDataAuditPanel } from "../components/SupabaseMasterDataAu
 import { SupabaseNamingSeriesManager } from "../components/SupabaseNamingSeriesManager";
 import { downloadTransferCsv } from "../utils/dataTransferCsv";
 import { legacyArchiveImportEnabled, supabaseRuntimeEnabled } from "../runtimeBackend";
+import { isRolePermissionAllowed } from "../rbac";
 import {
   COUNTRIES,
   PROVINCES,
@@ -88,6 +89,15 @@ const SUB_TABS: Record<string, string[]> = {
   structure: ["Gedung", "Kamar", "Kelas", "Peta Struktur"],
   naming: ["Aturan Penomoran"],
   audit: ["Semua Aktivitas"],
+};
+const MASTER_DATA_SUBTAB_PERMISSIONS: Record<string, Record<string, string>> = {
+  entities: { Santri: "master-data.tab.students" },
+  structure: {
+    Gedung: "master-data.tab.buildings",
+    Kamar: "master-data.tab.rooms",
+    Kelas: "master-data.tab.classes",
+    "Peta Struktur": "master-data.tab.structure-map",
+  },
 };
 
 import { DEFAULT_STRUCTURE } from "../data/defaultStructure";
@@ -193,15 +203,39 @@ function masterAuditActionLabel(action: string) {
 
 export function MasterDataManager() {
   const { user } = useAuth();
+  const canPermission = (permissionId: string) => Boolean(user
+    && isRolePermissionAllowed(user.role, permissionId, user.modulePermissions));
   // Naming Series stays discoverable even when this pratinjau has no Supabase
   // runtime. Its configuration screen then shows a clear unavailable state;
   // it must never fall through to mock CRUD actions.
-  const visibleTabs = TABS;
+  const visibleTabs = SUPABASE_MASTER_DATA_RUNTIME
+    ? TABS.filter(({ id }) => canPermission(`master-data.tab.${id}`)
+      && (id !== "entities" || canPermission("master-data.tab.students"))
+      && (id !== "structure" || Object.values(MASTER_DATA_SUBTAB_PERMISSIONS.structure).some(canPermission)))
+    : TABS;
   // Keep legacy state variants typed for the retained non-Supabase branches;
   // only the three owner tabs below are exposed in the current navigation.
-  const [activeTab, setActiveTab] = useState<"entities" | "structure" | "naming" | "academic" | "booking" | "audit">("entities");
-  const [activeSubTab, setActiveSubTab] = useState("Santri");
-  const visibleSubTabs = SUB_TABS[activeTab] || [];
+  const [selectedTab, setSelectedTab] = useState<"entities" | "structure" | "naming" | "academic" | "booking" | "audit">("entities");
+  const activeTab = visibleTabs.some(({ id }) => id === selectedTab)
+    ? selectedTab
+    : (visibleTabs[0]?.id as typeof selectedTab | undefined) || "entities";
+  const [selectedSubTab, setSelectedSubTab] = useState("Santri");
+  const visibleSubTabs = (SUB_TABS[activeTab] || []).filter((subTab) => !SUPABASE_MASTER_DATA_RUNTIME
+    || canPermission(MASTER_DATA_SUBTAB_PERMISSIONS[activeTab]?.[subTab] || `master-data.tab.${activeTab}`));
+  const activeSubTab = visibleSubTabs.includes(selectedSubTab) ? selectedSubTab : (visibleSubTabs[0] || "");
+  const canManageStudents = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.manage-students");
+  const canImportStudents = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.import-students");
+  const canExportStudents = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.export-students");
+  const canManageStructures = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.manage-structures");
+  const canImportStructures = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.import-structures");
+  const canExportStructures = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.export-structures");
+  const canExportSensitive = canPermission("master-data.field.student-identifiers") && canPermission("master-data.field.student-contact");
+  const canManageCurrentRecords = !SUPABASE_MASTER_DATA_RUNTIME
+    || (activeTab === "entities" && activeSubTab === "Santri" && canManageStudents)
+    || (activeTab === "structure" && SUPABASE_MASTER_DATA_STRUCTURE_CATEGORIES.has(activeSubTab)
+      && canManageStructures && canPermission(MASTER_DATA_SUBTAB_PERMISSIONS.structure[activeSubTab]));
+  const canImportCurrentRecords = activeTab === "entities" ? canImportStudents : canImportStructures;
+  const canExportCurrentRecords = activeTab === "entities" ? canExportStudents : canExportStructures;
   const isSupabaseTransferView = SUPABASE_MASTER_DATA_RUNTIME
     && (activeTab === "entities" && activeSubTab === "Santri"
       || activeTab === "structure" && SUPABASE_MASTER_DATA_STRUCTURE_CATEGORIES.has(activeSubTab));
@@ -471,6 +505,12 @@ export function MasterDataManager() {
   useEffect(() => {
     let cancelled = false;
     const loadSupabase = async () => {
+      if (SUPABASE_MASTER_DATA_RUNTIME && (!visibleTabs.length || !visibleSubTabs.includes(activeSubTab))) {
+        setStructureLoadBusy(false);
+        setStructureLoadError("");
+        setServerStudentHasMore(false);
+        return;
+      }
       try {
         if (activeTab === "entities" && activeSubTab === "Santri") {
           if (studentSearchTooShort) {
@@ -536,12 +576,13 @@ export function MasterDataManager() {
 
     void loadSupabase();
     return () => { cancelled = true; };
-  }, [activeTab, activeSubTab, user?.tenantId, user?.uid, currentPage, searchQuery, statusFilter, genderFilter, gradeFilter, dormitoryFilter, completenessFilter, legacyMigrationRefreshKey, structureLoadRetryKey]);
+  }, [activeTab, activeSubTab, visibleTabs.length, visibleSubTabs, user?.tenantId, user?.uid, currentPage, searchQuery, statusFilter, genderFilter, gradeFilter, dormitoryFilter, completenessFilter, legacyMigrationRefreshKey, structureLoadRetryKey]);
 
   useEffect(() => {
     const shouldLoadStudentStructures = SUPABASE_MASTER_DATA_RUNTIME
       && activeTab === "entities"
       && activeSubTab === "Santri"
+      && canManageStudents
       && isModalOpen;
 
     if (!shouldLoadStudentStructures) {
@@ -576,14 +617,17 @@ export function MasterDataManager() {
 
     void loadStudentStructures();
     return () => { cancelled = true; };
-  }, [activeTab, activeSubTab, isModalOpen, user?.tenantId, user?.uid, legacyMigrationRefreshKey, studentStructureRetryKey]);
+  }, [activeTab, activeSubTab, isModalOpen, canManageStudents, user?.tenantId, user?.uid, legacyMigrationRefreshKey, studentStructureRetryKey]);
 
   const handleTabChange = (
     tabId: string,
   ) => {
-    setActiveTab(tabId as "entities" | "structure" | "naming" | "academic" | "booking" | "audit");
+    if (SUPABASE_MASTER_DATA_RUNTIME && !visibleTabs.some(({ id }) => id === tabId)) return;
+    setSelectedTab(tabId as "entities" | "structure" | "naming" | "academic" | "booking" | "audit");
     const nextSubTabs = SUB_TABS[tabId] || [];
-    setActiveSubTab(nextSubTabs[0] || "Santri");
+    const accessibleSubTabs = nextSubTabs.filter((subTab) => !SUPABASE_MASTER_DATA_RUNTIME
+      || canPermission(MASTER_DATA_SUBTAB_PERMISSIONS[tabId]?.[subTab] || `master-data.tab.${tabId}`));
+    setSelectedSubTab(accessibleSubTabs[0] || "");
     setSelectedRecord(null);
     setSearchQuery("");
     setSearchResults(null);
@@ -601,6 +645,10 @@ export function MasterDataManager() {
   };
 
   const handleAddClick = () => {
+    if (!canManageCurrentRecords) {
+      showToast("Akun ini hanya dapat melihat data atau tidak memiliki izin untuk menambahnya.", "error");
+      return;
+    }
     setFormErrors({});
     setTouchedFields({});
 
@@ -692,6 +740,10 @@ export function MasterDataManager() {
 
   const handleEditClick = async (record: any, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
+    if (!canManageCurrentRecords) {
+      showToast("Akun ini tidak memiliki izin untuk mengubah data tersebut.", "error");
+      return;
+    }
     setFormErrors({});
     setTouchedFields({});
 
@@ -712,11 +764,20 @@ export function MasterDataManager() {
 
   const handleDeleteClick = (record: any, e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!canManageCurrentRecords) {
+      showToast("Akun ini tidak memiliki izin untuk menghapus atau mengarsipkan data tersebut.", "error");
+      return;
+    }
     setRecordToDelete(record);
   };
 
   const confirmDelete = async () => {
     if (!recordToDelete) return;
+    if (!canManageCurrentRecords) {
+      setRecordToDelete(null);
+      showToast("Akun ini tidak memiliki izin untuk menghapus atau mengarsipkan data tersebut.", "error");
+      return;
+    }
     const record = recordToDelete;
     try {
       if (activeTab === "entities" && activeSubTab === "Santri") {
@@ -1261,7 +1322,7 @@ export function MasterDataManager() {
           </td>
           <td className="px-6 py-4 text-slate-500">{row.location || "-"}</td>
           <td className="px-6 py-4 text-right">
-            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className={cn("flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity", SUPABASE_MASTER_DATA_RUNTIME && !canManageCurrentRecords && "hidden")}>
               <button
                 className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-400 rounded bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:bg-white/10  transition-colors shadow-sm"
                 title="Ubah"
@@ -1348,7 +1409,7 @@ export function MasterDataManager() {
             {row.capacity || row.description || row.location || "-"}
           </td>
           <td className="px-6 py-4 text-right">
-            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className={cn("flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity", SUPABASE_MASTER_DATA_RUNTIME && !canManageCurrentRecords && "hidden")}>
               <button
                 className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-400 rounded bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:bg-white/10 transition-colors shadow-sm"
                 title="Ubah"
@@ -1416,7 +1477,7 @@ export function MasterDataManager() {
             {row.phone || "-"}
           </td>
           <td className="px-6 py-4 text-right">
-            <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className={cn("flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity", SUPABASE_MASTER_DATA_RUNTIME && !canManageCurrentRecords && "hidden")}>
               <button
                 className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-400 rounded bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:bg-white/10  transition-colors shadow-sm"
                 title="Ubah"
@@ -1500,7 +1561,7 @@ export function MasterDataManager() {
           {row.enrolled || "-"}
         </td>
         <td className="px-6 py-4 text-right">
-          <div className="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className={cn("flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity", SUPABASE_MASTER_DATA_RUNTIME && !canManageCurrentRecords && "hidden")}>
             <button
               className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-blue-400 rounded bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:bg-white/10  transition-colors shadow-sm"
               title="Ubah"
@@ -1535,6 +1596,12 @@ export function MasterDataManager() {
       </tr>
     );
   };
+
+  if (SUPABASE_MASTER_DATA_RUNTIME && visibleTabs.length === 0) {
+    return <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300" role="status">
+      Akun ini belum diberi akses ke bagian Data Induk. Minta Admin pesantren meninjau hak akses khusus akun.
+    </div>;
+  }
 
   return (
     <div className="space-y-6 max-w-7xl w-full mx-auto pb-12 relative">
@@ -1666,8 +1733,7 @@ export function MasterDataManager() {
             <FileText className="w-4 h-4 text-emerald-400" />
             Templat CSV
           </button>}
-          {isSupabaseTransferView && user && ["Admin", "SuperAdmin"].includes(user.role) ? (
-            <>
+          {isSupabaseTransferView && SUPABASE_MASTER_DATA_RUNTIME && canImportCurrentRecords && (
               <button type="button" onClick={() => setTransferModal({
                 mode: "import",
                 kind: activeTab === "entities" ? "students" : "structures",
@@ -1676,6 +1742,8 @@ export function MasterDataManager() {
                 <Upload className="h-4 w-4" />
                 <span>Impor CSV</span>
               </button>
+          )}
+          {isSupabaseTransferView && SUPABASE_MASTER_DATA_RUNTIME && canExportCurrentRecords && (
               <button type="button" onClick={() => setTransferModal({
                 mode: "export",
                 kind: activeTab === "entities" ? "students" : "structures",
@@ -1684,8 +1752,8 @@ export function MasterDataManager() {
                 <Download className="h-4 w-4" />
                 <span>Ekspor Data</span>
               </button>
-            </>
-          ) : !SUPABASE_MASTER_DATA_RUNTIME && !isTenantConfigurationTab ? (
+          )}
+          {!SUPABASE_MASTER_DATA_RUNTIME && !isTenantConfigurationTab ? (
             <button
               onClick={() => setIsExportModalOpen(true)}
               className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-200 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10"
@@ -1702,7 +1770,7 @@ export function MasterDataManager() {
             <QrCode className="w-4 h-4" />
             Scan QR
           </button>}
-          {!isTenantConfigurationTab && (!SUPABASE_MASTER_DATA_RUNTIME || isSupabaseTransferView) && activeTab !== 'audit' && activeTab !== 'booking' && activeSubTab !== "Peta Struktur" && (
+          {!isTenantConfigurationTab && (!SUPABASE_MASTER_DATA_RUNTIME || isSupabaseTransferView) && activeTab !== 'audit' && activeTab !== 'booking' && activeSubTab !== "Peta Struktur" && canManageCurrentRecords && (
             <button
               onClick={handleAddClick}
               className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg font-medium text-sm hover:bg-emerald-500 transition-colors"
@@ -1722,7 +1790,7 @@ export function MasterDataManager() {
         className="mb-6 print:hidden"
       />
 
-      {activeTab === "naming" ? (SUPABASE_MASTER_DATA_RUNTIME ? <SupabaseNamingSeriesManager /> : <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900 md:p-8">
+      {activeTab === "naming" ? (SUPABASE_MASTER_DATA_RUNTIME ? <SupabaseNamingSeriesManager canManage={canPermission("master-data.action.manage-naming-series")} /> : <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900 md:p-8">
         <header className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300"><Hash className="h-5 w-5" /></span>
           <div><h2 className="text-xl font-bold text-slate-900 dark:text-white">Aturan Penomoran</h2><p className="mt-1 max-w-3xl text-sm text-slate-500 dark:text-slate-400">NIS dan kode operasional dibuat otomatis mengikuti aturan penomoran pesantren.</p></div>
@@ -1746,7 +1814,7 @@ export function MasterDataManager() {
                 <button
                   key={sub}
                   onClick={() => {
-                    setActiveSubTab(sub);
+                                    setSelectedSubTab(sub);
                     setSelectedRecord(null);
                     setCurrentPage(1);
                     serverStudentCursorHistory.current = { 1: null };
@@ -1767,7 +1835,7 @@ export function MasterDataManager() {
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col relative overflow-hidden">
           {SUPABASE_MASTER_DATA_RUNTIME && activeTab === "audit" ? (
-            <SupabaseMasterDataAuditPanel />
+            <SupabaseMasterDataAuditPanel canExport={canPermission("master-data.action.export-audit")} />
           ) : activeTab === "audit" ? (
             <div className="flex-1 flex flex-col h-full bg-slate-50 dark:bg-[#0a0a0a]/50">
               <div className="p-4 border-b border-slate-200 dark:border-white/5 bg-black/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -2448,7 +2516,7 @@ export function MasterDataManager() {
                                 onClick={() => {
                                   handleTabChange("structure");
                                   if (selectedRecord.dormitoryId) {
-                                    setActiveSubTab("Gedung");
+                                    setSelectedSubTab("Gedung");
                                   }
                                 }}
                                 className="text-[10px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-medium transition-colors"
@@ -2898,7 +2966,7 @@ export function MasterDataManager() {
                                         <button
                                           type="button"
                                           onClick={() => {
-                                            setActiveSubTab("Santri");
+                                            setSelectedSubTab("Santri");
                                             setSelectedRecord(child);
                                           }}
                                           className="w-full mt-1 py-1 px-2.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 hover:text-white rounded-lg border border-emerald-500/30 text-xs font-medium transition-colors flex items-center justify-center gap-1"
@@ -3195,7 +3263,7 @@ export function MasterDataManager() {
                                           type="button"
                                           onClick={() => {
                                             handleTabChange("entities");
-                                            setActiveSubTab("Santri");
+                                            setSelectedSubTab("Santri");
                                             setSelectedRecord(occ);
                                           }}
                                           className="px-2 py-1 bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 rounded text-[11px] font-medium transition-colors flex items-center gap-1 shrink-0"
@@ -3219,12 +3287,14 @@ export function MasterDataManager() {
                     </div>
 
                     <div className="p-4 border-t border-slate-200 dark:border-white/5 bg-black/40 flex gap-2 print:hidden">
-                      <button
-                        onClick={() => handleEditClick(selectedRecord)}
-                        className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition-colors"
-                      >
-                        Ubah Profil
-                      </button>
+                      {(!SUPABASE_MASTER_DATA_RUNTIME || canManageCurrentRecords) && (
+                        <button
+                          onClick={() => handleEditClick(selectedRecord)}
+                          className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-sm font-medium transition-colors"
+                        >
+                          Ubah Profil
+                        </button>
+                      )}
                       <button
                         onClick={handlePrintClick}
                         className="px-4 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:bg-white/10 text-slate-700 dark:text-slate-300  rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium"
@@ -3653,6 +3723,7 @@ export function MasterDataManager() {
           mode={transferModal.mode}
           kind={transferModal.kind}
           structureCategory={transferModal.category}
+          canExportSensitive={canExportSensitive}
           onClose={() => setTransferModal(null)}
           onComplete={() => setLegacyMigrationRefreshKey((value) => value + 1)}
         />

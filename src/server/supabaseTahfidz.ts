@@ -493,7 +493,16 @@ export async function listSupabaseTahfidzSnapshot(
       canReadDashboard && isRolePermissionAllowed(roleForPolicy, "tahfidz.field.follow-ups", modulePermissions),
     )
     : { roster: [], hasMore: false, nextCursor: null, stats: null, halaqahCounts: {}, followUps: null };
-  const countIds = Object.keys(rosterPage.halaqahCounts).filter(isUuid);
+  const learnerHalaqahIds = ["Santri", "Walisantri"].includes(role)
+    ? rosterPage.roster.map((student: JsonObject) => String(student.halaqahId || ""))
+    : [];
+  // Learner roster rows are already scoped by the database RPC to the signed-in
+  // student's linked record (or the Wali's linked children). Keep their current
+  // Halaqah visible even when dashboard-only aggregate counts are not permitted.
+  const countIds = [...new Set([
+    ...Object.keys(rosterPage.halaqahCounts || {}),
+    ...learnerHalaqahIds,
+  ])].filter(isUuid);
   const halaqahFilters: Record<string, string> = { status: "eq.active" };
   if (role === "Ustadz") halaqahFilters.ustadz_user_id = "eq." + actorId;
   else if (role === "Santri" || role === "Walisantri") {
@@ -505,7 +514,7 @@ export async function listSupabaseTahfidzSnapshot(
     }
   }
   const [halaqahs, ustadzProfiles] = await Promise.all([
-    canReadRoster
+    canReadHalaqah
       ? listRows("tahfidz_halaqahs", tenantId, "id,name,ustadz_user_id,ustadz_name,schedule_text,room_text,daily_target_pages,status", "name.asc,id.asc", halaqahFilters)
       : Promise.resolve([]),
     ["Admin", "SuperAdmin"].includes(role)
@@ -515,7 +524,7 @@ export async function listSupabaseTahfidzSnapshot(
       : Promise.resolve([]),
   ]);
   const snapshot: any = {
-    halaqahs: canReadRoster ? halaqahs.map((halaqah) => ({
+    halaqahs: canReadHalaqah ? halaqahs.map((halaqah) => ({
       id: String(halaqah.id),
       name: String(halaqah.name),
       ustadzUserId: halaqah.ustadz_user_id || null,

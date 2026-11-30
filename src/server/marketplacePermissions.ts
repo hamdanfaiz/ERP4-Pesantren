@@ -1,0 +1,91 @@
+import { isRolePermissionAllowed, type UserRole } from "../rbac";
+
+export type MarketplaceReadAccess = {
+  storefront: boolean;
+  orders: boolean;
+  inventory: boolean;
+  analytics: boolean;
+  productCatalog: boolean;
+  productPrices: boolean;
+  stockBalances: boolean;
+  orderIdentities: boolean;
+  orderValues: boolean;
+  orderItems: boolean;
+  orderStatus: boolean;
+  inventoryMovements: boolean;
+  analyticsMetrics: boolean;
+};
+
+export function getMarketplaceReadAccess(role: UserRole, modulePermissions?: Record<string, boolean> | null): MarketplaceReadAccess {
+  const can = (id: string) => isRolePermissionAllowed(role, id, modulePermissions);
+  return {
+    storefront: can("marketplace.tab.storefront"),
+    orders: can("marketplace.tab.orders"),
+    inventory: can("marketplace.tab.inventory"),
+    analytics: can("marketplace.tab.analytics"),
+    productCatalog: can("marketplace.field.product-catalog"),
+    productPrices: can("marketplace.field.product-prices"),
+    stockBalances: can("marketplace.field.stock-balances"),
+    orderIdentities: can("marketplace.field.order-identities"),
+    orderValues: can("marketplace.field.order-values"),
+    orderItems: can("marketplace.field.order-items"),
+    orderStatus: can("marketplace.field.order-status"),
+    inventoryMovements: can("marketplace.field.inventory-movements"),
+    analyticsMetrics: can("marketplace.field.analytics-metrics"),
+  };
+}
+
+export function projectMarketplaceSnapshot(snapshot: Record<string, any>, access: MarketplaceReadAccess, view: string) {
+  const canReadProducts = (view === "storefront" && access.storefront) || (view === "inventory" && access.inventory);
+  const products = canReadProducts && access.productCatalog ? (snapshot.products || []).map((item: Record<string, any>) => ({
+    id: item.id,
+    sku: item.sku,
+    name: item.name,
+    category: item.category,
+    seller: item.seller,
+    image: item.image,
+    status: item.status,
+    price: access.productPrices ? item.price : null,
+    stock: access.stockBalances ? item.stock : null,
+  })) : [];
+  const orders = view === "orders" && access.orders ? (snapshot.orders || []).map((item: Record<string, any>) => ({
+    id: item.id,
+    customer: access.orderIdentities ? item.customer : "",
+    type: access.orderIdentities ? item.type : "",
+    status: access.orderStatus ? item.status : "",
+    total: access.orderValues ? item.total : null,
+    items: access.orderItems ? item.items : null,
+    date: item.date,
+    source_system: item.source_system,
+    legacy_date_known: item.legacy_date_known,
+    lines: access.orderItems ? (item.lines || []).map((line: Record<string, any>) => ({
+      id: line.id,
+      product_sku_snapshot: line.product_sku_snapshot,
+      product_name_snapshot: line.product_name_snapshot,
+      quantity: line.quantity,
+      unit_price: access.orderValues ? line.unit_price : null,
+      line_total: access.orderValues ? line.line_total : null,
+    })) : [],
+  })) : [];
+  const movements = view === "inventory" && access.inventory && access.inventoryMovements
+    ? (snapshot.movements || []).map((item: Record<string, any>) => ({
+      id: item.id,
+      product_id: item.product_id,
+      productName: item.productName,
+      quantity_delta: item.quantity_delta,
+      balance_after: access.stockBalances ? item.balance_after : null,
+      reason: item.reason,
+      created_at: item.created_at,
+    })) : [];
+  const categories = canReadProducts && access.productCatalog ? (snapshot.productCategories || []).map((item: Record<string, any>) => ({
+    id: item.id, code: item.code, name: item.name, description: item.description,
+  })) : [];
+  const canReadAnalytics = view === "analytics" && access.analytics && access.analyticsMetrics;
+  const analytics = canReadAnalytics ? {
+    completedOrders: access.orderStatus ? Number(snapshot.orders?.filter((item: Record<string, any>) => item.status === "delivered").length || 0) : null,
+    completedOrderValue: access.orderValues ? Number(snapshot.orders?.filter((item: Record<string, any>) => item.status === "delivered").reduce((sum: number, item: Record<string, any>) => sum + Number(item.total || 0), 0) || 0) : null,
+    pendingOrders: access.orderStatus ? Number(snapshot.orders?.filter((item: Record<string, any>) => ["pending", "processing", "ready_to_ship"].includes(item.status)).length || 0) : null,
+    activeStockValue: access.productPrices && access.stockBalances ? Number(snapshot.products?.reduce((sum: number, item: Record<string, any>) => sum + Number(item.stock || 0) * Number(item.price || 0), 0) || 0) : null,
+  } : null;
+  return { products, productCategories: categories, orders, movements, analytics };
+}

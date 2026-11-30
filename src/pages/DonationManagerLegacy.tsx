@@ -5,7 +5,7 @@ import {
   HeartHandshake, Target, Users, LayoutList, Search, Plus, TrendingUp, HandCoins, Activity,
   Landmark, MapPin, Building, Calendar, Wallet, FileText, ChevronRight, BarChart2, PieChart as PieChartIcon, X
 } from 'lucide-react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot } from '../firebaseFirestoreDisabled';
 import { db } from '../firebase';
 import { handleFirestoreError, OperationType } from '../firebaseUtils';
 import { Candidate } from '../types';

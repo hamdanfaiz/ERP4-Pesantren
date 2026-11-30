@@ -94,7 +94,7 @@ assert.match(referenceCatalogSource, /onSaved\?: \(\) => void \| Promise<void>/)
 assert.match(referenceCatalogSource, /try \{ await onSaved\?\.\(\); \}/);
 assert.match(hrisSource, /onSaved=\{async \(\) => \{/);
 assert.match(hrisSource, /setRefreshingSnapshot\(true\)[\s\S]*await refresh\(\)[\s\S]*finally \{\s*setRefreshingSnapshot\(false\);/);
-assert.match(hrisSource, /disabled=\{refreshingSnapshot\}[\s\S]*Tambah pegawai/);
+assert.match(hrisSource, /disabled=\{refreshingSnapshot(?:\s*\|\|\s*loading)?\}[\s\S]*Tambah pegawai/);
 assert.match(hrisSource, /Jabatan<select required disabled=\{refreshingSnapshot\}/);
 assert.match(hrisSource, /disabled=\{saving \|\| refreshingSnapshot \|\|/);
 console.log("HRIS job-title refresh check passed.");

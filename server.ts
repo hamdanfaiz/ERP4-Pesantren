@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS } from "./src/publicRuntimeConfigKeys";
 import { createHash, randomUUID } from "node:crypto";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
+import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
@@ -152,11 +153,16 @@ import {
   transitionSupabaseDocument,
 } from "./src/server/supabaseDocuments";
 import {
+  getDocumentReadAccess,
+  parseDocumentView,
+} from "./src/server/documentPermissions";
+import {
   listSupabaseCrmContactsPage,
   listSupabaseCrmInteractionsPage,
   recordSupabaseCrmInteraction,
   saveSupabaseCrmContact,
   sendSupabaseCrmOpenWaBroadcast,
+  type CrmContactDraft,
   SupabaseCrmError,
 } from "./src/server/supabaseCrm";
 import { getOpenWaStatus, OpenWaGatewayError } from "./src/server/openWaGateway";
@@ -296,6 +302,17 @@ import {
   manageSupabaseGeneralAffairsInventory,
   SupabaseGeneralAffairsError,
 } from "./src/server/supabaseGeneralAffairs";
+import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot } from "./src/server/generalAffairsPermissions";
+import { getCooperativeReadAccess, projectCooperativeSnapshot } from "./src/server/cooperativePermissions";
+import { getDonationReadAccess, projectDonationSnapshot } from "./src/server/donationPermissions";
+import { filterCrmContactsQuery, getCrmReadAccess, projectCrmContactsPage, projectCrmInteractionsPage } from "./src/server/crmPermissions";
+import { getMarketplaceReadAccess, projectMarketplaceSnapshot } from "./src/server/marketplacePermissions";
+import { getDashboardReadAccess, projectDashboardSnapshot, type IntelligenceView } from "./src/server/dashboardPermissions";
+import { ENTERPRISE_VIEWS, getEnterpriseReadAccess, projectEnterpriseFinanceSnapshot, projectEnterpriseUnmappedFinance, projectEnterpriseUnmappedMasterData, projectEnterpriseUnitsSnapshot, type EnterpriseView } from "./src/server/enterprisePermissions";
+import { ERP_BUDGET_VIEWS, getFinanceBudgetReadAccess, projectFinanceBudgetFinanceSnapshot, projectFinanceBudgetSnapshot, type ErpBudgetView } from "./src/server/financeBudgetPermissions";
+import { getLaundryVisibleTabIds, hasLaundryPermission, projectLaundrySnapshotForPermissions } from "./src/server/laundryPermissions";
+import { getAlumniVisibleTabIds, hasAlumniPermission, projectAlumniCommunityEventsForPermissions, projectAlumniSnapshotForPermissions, projectAlumniTracerSnapshotForPermissions } from "./src/server/alumniPermissions";
+import { hasUserManagementPermission, projectUserManagementProfile } from "./src/server/userManagementPermissions";
 import {
   adjustSupabaseMarketplaceStock,
   createSupabaseMarketplaceOrder,
@@ -468,6 +485,16 @@ async function requireTenantAdmin(req: express.Request, res: express.Response, n
       error: "Terjadi kesalahan internal saat memverifikasi status admin."
     });
   }
+}
+
+function requireUserManagementPermission(permissionId: RolePermissionId) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const actor = (req as any).actor;
+    if (!actor || !hasUserManagementPermission(actor, permissionId)) {
+      return res.status(403).json({ code: "USER_PERMISSION_DENIED", error: "Akses manajemen pengguna tidak diberikan kepada akun ini." });
+    }
+    return next();
+  };
 }
 
 const publicPpdbRateBuckets = new Map<string, { startedAt: number; count: number }>();
@@ -754,6 +781,22 @@ async function startServer() {
       throw new SupabaseOnboardingError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan tersebut.");
     }
   };
+  const requireAnyActorRolePermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionIds: string[]) => {
+    if (!permissionIds.some((permissionId) => isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions))) {
+      throw new SupabaseOnboardingError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan tersebut.");
+    }
+  };
+  const requireMasterDataStructurePermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, categoryValue: unknown, actionPermission: string) => {
+    requireMasterDataAdmin(actor);
+    const tabPermission = getMasterDataStructureTabPermission(categoryValue);
+    if (!tabPermission) throw new SupabaseOnboardingError(400, "Kategori struktur tidak dikenal.");
+    requireActorRolePermission(actor, tabPermission);
+    requireActorRolePermission(actor, actionPermission);
+  };
+  const requireMasterDataStudentTab = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }) => {
+    requireMasterDataAdmin(actor);
+    requireActorRolePermission(actor, "master-data.tab.students");
+  };
   const requireHrisPermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: RolePermissionId) => {
     if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
       throw new SupabaseHrisError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan HRIS tersebut.");
@@ -787,6 +830,28 @@ async function startServer() {
     }
     return { ...profile, uid, tenantId };
   };
+  const requireDocumentPermission = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    permissionId: string,
+  ) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseDocumentError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan Dokumen Digital tersebut.");
+    }
+  };
+  const requireDocumentCreateFieldAccess = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    input: Record<string, unknown>,
+  ) => {
+    const hasValue = (key: string) => typeof input[key] === "string" && String(input[key]).trim().length > 0;
+    if (!isRolePermissionAllowed(actor.role as UserRole, "document.field.correspondents", actor.modulePermissions)
+      && (hasValue("senderName") || hasValue("recipientName"))) {
+      throw new SupabaseDocumentError(403, "Akun ini tidak diizinkan mengisi nama pengirim atau penerima dokumen.");
+    }
+    if (!isRolePermissionAllowed(actor.role as UserRole, "document.field.summary", actor.modulePermissions)
+      && hasValue("summary")) {
+      throw new SupabaseDocumentError(403, "Akun ini tidak diizinkan mengisi ringkasan dokumen.");
+    }
+  };
   const loadCrmActor = async (uid: string) => {
     const profile = await getUserProfile(uid);
     const tenantId = String(profile?.tenantId || "").trim();
@@ -808,6 +873,32 @@ async function startServer() {
     if (error instanceof OpenWaGatewayError) return res.status(error.status).json({ error: error.message });
     console.error("Supabase CRM endpoint failed:", error instanceof Error ? error.message : "unknown error");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+  };
+  const requireCrmPermission = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    permissionId: RolePermissionId,
+  ) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseCrmError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan CRM tersebut.");
+    }
+  };
+  const prepareCrmContactMutation = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    raw: unknown,
+    isUpdate: boolean,
+  ): CrmContactDraft => {
+    const contact = raw && typeof raw === "object" ? { ...(raw as Record<string, unknown>) } : {};
+    requireCrmPermission(actor, "crm.action.manage-contacts");
+    const channelAllowed = isRolePermissionAllowed(actor.role as UserRole, "crm.field.contact-channels", actor.modulePermissions);
+    const stageAllowed = isRolePermissionAllowed(actor.role as UserRole, "crm.field.lifecycle-stage", actor.modulePermissions);
+    const consentAllowed = isRolePermissionAllowed(actor.role as UserRole, "crm.field.marketing-consent", actor.modulePermissions);
+    if (isUpdate && (!channelAllowed || !stageAllowed || !consentAllowed)) {
+      throw new SupabaseCrmError(403, "Perubahan kontak memerlukan akses ke seluruh bidang yang dapat berubah agar data tersembunyi tidak tertimpa.");
+    }
+    if (!channelAllowed) { delete contact.email; delete contact.phone; }
+    if (!stageAllowed) contact.lifecycleStage = "lead";
+    if (!consentAllowed) { contact.marketingConsent = "unknown"; delete contact.consentSource; }
+    return contact as unknown as CrmContactDraft;
   };
   const documentRuntimeEnabled = String(process.env.SUPABASE_DOCUMENT_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const documentRouteError = (res: express.Response, error: unknown) => {
@@ -832,6 +923,14 @@ async function startServer() {
       throw new SupabaseCooperativeError(403, "Pengelolaan Koperasi saat ini hanya tersedia untuk Admin tenant.");
     }
     return { ...profile, uid, tenantId };
+  };
+  const requireCooperativePermission = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    permissionId: RolePermissionId,
+  ) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseCooperativeError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan tersebut.");
+    }
   };
   const cooperativeRouteError = (res: express.Response, error: unknown) => {
     if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -1058,6 +1157,14 @@ async function startServer() {
     console.error("Supabase General Affairs endpoint failed:", error instanceof Error ? error.message : "unknown error");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
+  const requireGeneralAffairsPermission = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    permissionId: RolePermissionId,
+  ) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseGeneralAffairsError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan tersebut.");
+    }
+  };
   const loadMarketplaceActor = async (uid: string) => {
     const profile = await getUserProfile(uid);
     const tenantId = String(profile?.tenantId || "").trim();
@@ -1065,6 +1172,11 @@ async function startServer() {
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).marketplace) throw new SupabaseMarketplaceError(403, "Akses modul Marketplace tidak diberikan kepada akun ini.");
     if (!["Admin", "SuperAdmin"].includes(profile.role)) throw new SupabaseMarketplaceError(403, "Runtime Marketplace saat ini hanya tersedia untuk Admin tenant.");
     return { ...profile, uid, tenantId };
+  };
+  const requireMarketplacePermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: RolePermissionId) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseMarketplaceError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan Marketplace tersebut.");
+    }
   };
   const marketplaceRouteError = (res: express.Response, error: unknown) => {
     if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -1085,6 +1197,14 @@ async function startServer() {
     if (error instanceof SupabaseDonationError) return res.status(error.status).json({ error: error.message });
     console.error("Supabase Donation endpoint failed:", error instanceof Error ? error.message : "unknown error");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+  };
+  const requireDonationPermission = (
+    actor: { role: string; modulePermissions?: Record<string, boolean> | null },
+    permissionId: RolePermissionId,
+  ) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseDonationError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan Donasi & Wakaf tersebut.");
+    }
   };
   const loadFacilityBookingActor = async (uid: string) => {
     const profile = await getUserProfile(uid);
@@ -1130,6 +1250,11 @@ async function startServer() {
     console.error("Supabase Alumni endpoint failed:", error instanceof Error ? error.message : "unknown error");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
+  const requireAlumniPermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: string) => {
+    if (!hasAlumniPermission(actor, permissionId)) {
+      throw new SupabaseAlumniError(403, "Akun ini tidak memiliki izin untuk bagian, tindakan, atau data Alumni tersebut.");
+    }
+  };
 
   app.get("/api/alumni", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -1138,7 +1263,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAlumniActor(uid);
-      return res.json(await listSupabaseAlumniSnapshot(actor.tenantId));
+      if (!getAlumniVisibleTabIds(actor).some((tabId) => ["directory", "tracer", "community"].includes(tabId))) {
+        throw new SupabaseAlumniError(403, "Tidak ada bagian data Alumni yang diberikan kepada akun ini.");
+      }
+      return res.json(projectAlumniSnapshotForPermissions(await listSupabaseAlumniSnapshot(actor.tenantId), actor));
     } catch (error) { return alumniRouteError(res, error); }
   });
 
@@ -1149,6 +1277,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAlumniActor(uid);
+      requireAlumniPermission(actor, "alumni.action.record-graduation");
       const result = await graduateSupabaseStudent(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result.alreadyGraduated ? 200 : 201).json(result);
     } catch (error) { return alumniRouteError(res, error); }
@@ -1161,7 +1290,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAlumniActor(uid);
-      return res.json(await listSupabaseAlumniTracerSnapshot(actor.tenantId));
+      requireAlumniPermission(actor, "alumni.tab.tracer");
+      return res.json(projectAlumniTracerSnapshotForPermissions(await listSupabaseAlumniTracerSnapshot(actor.tenantId), actor));
     } catch (error) { return alumniRouteError(res, error); }
   });
 
@@ -1172,6 +1302,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAlumniActor(uid);
+      requireAlumniPermission(actor, "alumni.action.manage-tracer");
       const result = await upsertSupabaseAlumniTracerResponse(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return alumniRouteError(res, error); }
@@ -1184,7 +1315,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAlumniActor(uid);
-      return res.json({ events: await listSupabaseAlumniEvents(actor.tenantId) });
+      requireAlumniPermission(actor, "alumni.tab.community");
+      return res.json(projectAlumniCommunityEventsForPermissions({ events: await listSupabaseAlumniEvents(actor.tenantId) }, actor));
     } catch (error) { return alumniRouteError(res, error); }
   });
 
@@ -1195,6 +1327,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAlumniActor(uid);
+      requireAlumniPermission(actor, "alumni.action.create-community-event");
       const result = await createSupabaseAlumniEvent(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return alumniRouteError(res, error); }
@@ -1207,6 +1340,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadAlumniActor(uid);
+      requireAlumniPermission(actor, "alumni.action.transition-community-event");
       const result = await updateSupabaseAlumniEventStatus(actor.tenantId, actor.uid, actor.role, req.params.eventId, req.body?.status);
       return res.json(result);
     } catch (error) { return alumniRouteError(res, error); }
@@ -1998,7 +2132,14 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadGeneralAffairsActor(uid);
-      return res.json(await getSupabaseGeneralAffairsSnapshot(actor.tenantId));
+      const access = getGeneralAffairsReadAccess(actor.role as UserRole, actor.modulePermissions);
+      if (!access.facilities && !access.inventory) {
+        throw new SupabaseGeneralAffairsError(403, "Akses daftar aset dan stok tidak diberikan kepada akun ini.");
+      }
+      return res.json(projectGeneralAffairsSnapshot(
+        await getSupabaseGeneralAffairsSnapshot(actor.tenantId),
+        access,
+      ));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
 
@@ -2009,6 +2150,14 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadGeneralAffairsActor(uid);
+      const action = String(req.body?.action || "");
+      if (action === "opname") requireGeneralAffairsPermission(actor, "ga.action.record-opname");
+      else if (action === "dispose") requireGeneralAffairsPermission(actor, "ga.action.dispose-assets");
+      else requireGeneralAffairsPermission(actor, "ga.action.manage-assets");
+      if (Object.hasOwn(req.body || {}, "acquisitionValue") || Object.hasOwn(req.body || {}, "acquiredOn")) {
+        requireGeneralAffairsPermission(actor, "ga.field.asset-values");
+      }
+      if (Object.hasOwn(req.body || {}, "custodian")) requireGeneralAffairsPermission(actor, "ga.field.asset-custodian");
       return res.status(201).json(await manageSupabaseGeneralAffairsFacility(actor.tenantId, actor.uid, req.body));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
@@ -2020,6 +2169,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadGeneralAffairsActor(uid);
+      if (req.body?.action === "archive") requireGeneralAffairsPermission(actor, "ga.action.archive-inventory");
+      else requireGeneralAffairsPermission(actor, "ga.action.manage-inventory");
+      if (Object.hasOwn(req.body || {}, "unitCost")) requireGeneralAffairsPermission(actor, "ga.field.inventory-costs");
       return res.status(201).json(await manageSupabaseGeneralAffairsInventory(actor.tenantId, actor.uid, req.body));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
@@ -2031,6 +2183,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadGeneralAffairsActor(uid);
+      requireGeneralAffairsPermission(actor, "ga.action.adjust-stock");
       return res.status(201).json(await adjustSupabaseGeneralAffairsStock(actor.tenantId, actor.uid, req.body));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
@@ -2049,7 +2202,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCooperativeActor(uid);
-      return res.json(await getSupabaseCooperativeSnapshot(actor.tenantId));
+      const access = getCooperativeReadAccess(actor.role as UserRole, actor.modulePermissions);
+      const snapshot = await getSupabaseCooperativeSnapshot(actor.tenantId);
+      return res.json(projectCooperativeSnapshot(snapshot, access));
     } catch (error) { return cooperativeRouteError(res, error); }
   });
   app.post("/api/cooperative/legacy/catalog-import", requireAuth, (_req, res) => {
@@ -2077,7 +2232,14 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCooperativeActor(uid);
-      return res.status(201).json(await manageSupabaseCooperativeProduct(actor.tenantId, actor.uid, req.body || {}));
+      const item = req.body || {};
+      const action = String(item.action || "");
+      if (action === "create") requireCooperativePermission(actor, "cooperative.action.create-product");
+      else if (action === "archive") requireCooperativePermission(actor, "cooperative.action.archive-product");
+      else requireCooperativePermission(actor, "cooperative.action.update-product");
+      if (Object.hasOwn(item, "costPrice")) requireCooperativePermission(actor, "cooperative.field.product-costs");
+      if (Object.hasOwn(item, "unitPrice")) requireCooperativePermission(actor, "cooperative.field.product-prices");
+      return res.status(201).json(await manageSupabaseCooperativeProduct(actor.tenantId, actor.uid, item));
     } catch (error) { return cooperativeRouteError(res, error); }
   });
   app.post("/api/cooperative/stock-adjustments", requireAuth, async (req, res) => {
@@ -2087,6 +2249,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCooperativeActor(uid);
+      requireCooperativePermission(actor, "cooperative.action.adjust-stock");
       return res.status(201).json(await adjustSupabaseCooperativeStock(actor.tenantId, actor.uid, req.body || {}));
     } catch (error) { return cooperativeRouteError(res, error); }
   });
@@ -2097,7 +2260,14 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCooperativeActor(uid);
-      return res.status(201).json(await manageSupabaseCooperativeSupplier(actor.tenantId, actor.uid, req.body || {}));
+      const item = req.body || {};
+      const action = String(item.action || "");
+      if (action === "create") requireCooperativePermission(actor, "cooperative.action.create-supplier");
+      else if (action === "deactivate") requireCooperativePermission(actor, "cooperative.action.deactivate-supplier");
+      else requireCooperativePermission(actor, "cooperative.action.update-supplier");
+      if (Object.hasOwn(item, "contact")) requireCooperativePermission(actor, "cooperative.field.supplier-contact");
+      if (Object.hasOwn(item, "pic")) requireCooperativePermission(actor, "cooperative.field.supplier-pic");
+      return res.status(201).json(await manageSupabaseCooperativeSupplier(actor.tenantId, actor.uid, item));
     } catch (error) { return cooperativeRouteError(res, error); }
   });
   app.patch("/api/cooperative/wallets/:walletId/policy", requireAuth, async (req, res) => {
@@ -2107,6 +2277,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCooperativeActor(uid);
+      requireCooperativePermission(actor, "cooperative.action.manage-wallet-policy");
       return res.json(await setSupabaseCooperativeWalletPolicy(actor.tenantId, actor.uid, { ...(req.body || {}), walletId: req.params.walletId }));
     } catch (error) { return cooperativeRouteError(res, error); }
   });
@@ -2117,6 +2288,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCooperativeActor(uid);
+      requireCooperativePermission(actor, "cooperative.action.top-up-wallet");
+      if (!resolveUserModulePermissions(actor.role, actor.modulePermissions).finance) {
+        throw new SupabaseCooperativeError(403, "Akses modul Keuangan diperlukan untuk mencatat pengisian saldo.");
+      }
       return res.status(201).json(await topUpSupabaseCooperativeWallet(actor.tenantId, actor.uid, { ...(req.body || {}), walletId: req.params.walletId }));
     } catch (error) { return cooperativeRouteError(res, error); }
   });
@@ -2127,6 +2302,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCooperativeActor(uid);
+      requireCooperativePermission(actor, "cooperative.action.process-sale");
       return res.status(201).json(await checkoutSupabaseCooperativeSale(actor.tenantId, actor.uid, req.body || {}));
     } catch (error) { return cooperativeRouteError(res, error); }
   });
@@ -2138,7 +2314,11 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMarketplaceActor(uid);
-      return res.json(await getSupabaseMarketplaceSnapshot(actor.tenantId));
+      const view = String(req.query.view || "storefront");
+      if (!["storefront", "orders", "inventory", "analytics"].includes(view)) throw new SupabaseMarketplaceError(400, "Bagian Marketplace tidak valid.");
+      requireMarketplacePermission(actor, `marketplace.tab.${view}` as RolePermissionId);
+      const access = getMarketplaceReadAccess(actor.role as UserRole, actor.modulePermissions);
+      return res.json(projectMarketplaceSnapshot(await getSupabaseMarketplaceSnapshot(actor.tenantId), access, view));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
   app.post("/api/marketplace/products", requireAuth, async (req, res) => {
@@ -2148,6 +2328,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMarketplaceActor(uid);
+      requireMarketplacePermission(actor, "marketplace.action.manage-products");
       return res.status(201).json(await manageSupabaseMarketplaceProduct(actor.tenantId, actor.uid, req.body));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
@@ -2158,6 +2339,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMarketplaceActor(uid);
+      requireMarketplacePermission(actor, "marketplace.action.adjust-stock");
       return res.status(201).json(await adjustSupabaseMarketplaceStock(actor.tenantId, actor.uid, req.body));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
@@ -2168,6 +2350,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMarketplaceActor(uid);
+      requireMarketplacePermission(actor, "marketplace.action.create-order");
       return res.status(201).json(await createSupabaseMarketplaceOrder(actor.tenantId, actor.uid, req.body));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
@@ -2178,6 +2361,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMarketplaceActor(uid);
+      requireMarketplacePermission(actor, "marketplace.action.transition-order");
       return res.json(await transitionSupabaseMarketplaceOrder(actor.tenantId, actor.uid, req.params.orderId, String(req.body?.status || ""), String(req.body?.clientRequestId || "")));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
@@ -2222,7 +2406,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDonationActor(uid);
-      return res.json(await getSupabaseDonationSnapshot(actor.tenantId));
+      const access = getDonationReadAccess(actor.role as UserRole, actor.modulePermissions);
+      if (!Object.values(access).some(Boolean)) throw new SupabaseDonationError(403, "Akses ke bagian Donasi & Wakaf tidak diberikan kepada akun ini.");
+      return res.json(projectDonationSnapshot(await getSupabaseDonationSnapshot(actor.tenantId), access));
     } catch (error) { return donationRouteError(res, error); }
   });
   app.post("/api/donation/campaigns", requireAuth, async (req, res) => {
@@ -2232,6 +2418,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDonationActor(uid);
+      requireDonationPermission(actor, "donation.action.manage-campaigns");
       return res.status(201).json(await manageSupabaseDonationCampaign(actor.tenantId, actor.uid, req.body));
     } catch (error) { return donationRouteError(res, error); }
   });
@@ -2242,6 +2429,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDonationActor(uid);
+      requireDonationPermission(actor, "donation.action.manage-donors");
+      if (Object.hasOwn(req.body || {}, "email") || Object.hasOwn(req.body || {}, "phone") || Object.hasOwn(req.body || {}, "notes")) {
+        requireDonationPermission(actor, "donation.field.donor-contact");
+      }
       return res.status(201).json(await manageSupabaseDonationDonor(actor.tenantId, actor.uid, req.body));
     } catch (error) { return donationRouteError(res, error); }
   });
@@ -2252,6 +2443,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDonationActor(uid);
+      requireDonationPermission(actor, "donation.action.manage-waqf-assets");
       return res.status(201).json(await manageSupabaseWaqfAsset(actor.tenantId, actor.uid, req.body));
     } catch (error) { return donationRouteError(res, error); }
   });
@@ -2262,6 +2454,15 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDonationActor(uid);
+      requireDonationPermission(actor, "donation.action.record-transactions");
+      const donorIdProvided = Object.hasOwn(req.body || {}, "donorId") && Boolean(String(req.body?.donorId || "").trim());
+      const donorName = String(req.body?.donorName || "").trim();
+      if (donorIdProvided || (donorName && donorName !== "Donatur anonim")) {
+        requireDonationPermission(actor, "donation.field.donor-identities");
+      }
+      if (Object.hasOwn(req.body || {}, "referenceNote") && String(req.body?.referenceNote || "").trim()) {
+        requireDonationPermission(actor, "donation.field.transaction-notes");
+      }
       return res.status(201).json(await recordSupabaseDonation(actor.tenantId, actor.uid, req.body));
     } catch (error) { return donationRouteError(res, error); }
   });
@@ -2272,6 +2473,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDonationActor(uid);
+      requireDonationPermission(actor, "donation.action.void-transactions");
       return res.json(await voidSupabaseDonation(actor.tenantId, actor.uid, req.params.donationId, String(req.body?.reason || ""), String(req.body?.clientRequestId || "")));
     } catch (error) { return donationRouteError(res, error); }
   });
@@ -2446,6 +2648,11 @@ async function startServer() {
     console.error("Supabase laundry endpoint failed:", error instanceof Error ? error.message : "unknown error");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
+  const requireLaundryPermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: string) => {
+    if (!hasLaundryPermission(actor, permissionId)) {
+      throw new SupabaseLaundryError(403, "Akun ini tidak memiliki izin untuk bagian, tindakan, atau data Laundry tersebut.");
+    }
+  };
   const dashboardRuntimeEnabled = String(process.env.SUPABASE_DASHBOARD_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const dashboardRouteError = (res: express.Response, error: unknown) => {
     if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -2453,7 +2660,7 @@ async function startServer() {
     console.error("Supabase dashboard endpoint failed:", error instanceof Error ? error.message : "unknown error");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
-  const loadDashboardActor = async (uid: string, surface: "dashboard" | "intelligence") => {
+  const loadDashboardActor = async (uid: string, surface: "dashboard" | "intelligence", view: IntelligenceView = "executive") => {
     const profile = await getUserProfile(uid);
     const tenantId = String(profile?.tenantId || "").trim();
     if (!profile || String(profile.status || "").toLowerCase() !== "active" || !tenantId) {
@@ -2469,13 +2676,20 @@ async function startServer() {
         ? "Akses analitik tidak diberikan kepada akun ini."
         : "Akses dashboard tidak diberikan kepada akun ini.");
     }
+    const access = getDashboardReadAccess(profile.role as UserRole, profile.modulePermissions, surface, view);
+    if (!access.canView) {
+      throw new SupabaseDashboardError(403, surface === "intelligence"
+        ? "Bagian analitik ini tidak diberikan kepada akun Anda."
+        : "Ringkasan utama tidak diberikan kepada akun Anda.");
+    }
     return {
       uid,
       tenantId,
+      access,
       permissions: {
-        ppdb: modulePermissions.ppdb === true,
-        "master-data": modulePermissions["master-data"] === true,
-        finance: modulePermissions.finance === true,
+        ppdb: modulePermissions.ppdb === true && access.admissionsSummary,
+        "master-data": modulePermissions["master-data"] === true && access.studentSummary,
+        finance: modulePermissions.finance === true && access.financeSummary,
       },
     };
   };
@@ -2491,8 +2705,14 @@ async function startServer() {
         return res.status(400).json({ error: "Jenis ringkasan tidak valid." });
       }
       const surface = surfaceValue as "dashboard" | "intelligence";
-      const actor = await loadDashboardActor(uid, surface);
-      return res.json(await getSupabaseDashboardSnapshot(actor.tenantId, actor.uid, actor.permissions, req.query.period));
+      const viewValue = surface === "intelligence" ? String(req.query.view || "executive").trim() : "executive";
+      const intelligenceViews: readonly string[] = ["executive", "predictive", "tahfidz-ai", "warehouse", "knowledge"];
+      if (surface === "intelligence" && !intelligenceViews.includes(viewValue)) {
+        return res.status(400).json({ error: "Bagian analitik tidak valid." });
+      }
+      const actor = await loadDashboardActor(uid, surface, viewValue as IntelligenceView);
+      const snapshot = await getSupabaseDashboardSnapshot(actor.tenantId, actor.uid, actor.permissions, req.query.period);
+      return res.json(projectDashboardSnapshot(snapshot, actor.access));
     } catch (error) { return dashboardRouteError(res, error); }
   });
 
@@ -2515,7 +2735,7 @@ async function startServer() {
       throw new SupabaseFinanceError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan Keuangan tersebut.");
     }
   };
-  const loadFinanceBudgetActor = async (uid: string) => {
+  const loadFinanceBudgetActor = async (uid: string, view: ErpBudgetView = "budget") => {
     const actor = await loadFinanceActor(uid);
     if (!["Admin", "SuperAdmin"].includes(actor.role)) {
       throw new SupabaseFinanceBudgetError(403, "Anggaran hanya dapat dikelola Admin tenant.");
@@ -2524,7 +2744,14 @@ async function startServer() {
     if (!modulePermissions.erp || !modulePermissions.finance) {
       throw new SupabaseFinanceBudgetError(403, "Akses modul Keuangan dan Anggaran tidak diberikan kepada akun ini.");
     }
-    return actor;
+    const access = getFinanceBudgetReadAccess(actor.role as UserRole, actor.modulePermissions, view);
+    if (!access.canView) throw new SupabaseFinanceBudgetError(403, "Bagian Keuangan dan Anggaran ini tidak diberikan kepada akun Anda.");
+    return { ...actor, access };
+  };
+  const requireFinanceBudgetPermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: string) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseFinanceBudgetError(403, "Akun ini tidak memiliki izin untuk tindakan Keuangan dan Anggaran tersebut.");
+    }
   };
   const financeBudgetRouteError = (res: express.Response, error: unknown) => {
     if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -2532,7 +2759,7 @@ async function startServer() {
     console.error("Supabase Finance budget endpoint failed:", error instanceof Error ? error.message : "unknown error");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
-  const loadEnterpriseUnitsActor = async (uid: string) => {
+  const loadEnterpriseUnitsActor = async (uid: string, view: EnterpriseView = "registry") => {
     const profile = await getUserProfile(uid);
     const tenantId = String(profile?.tenantId || "").trim();
     if (!profile || String(profile.status || "").toLowerCase() !== "active" || !tenantId) {
@@ -2544,23 +2771,33 @@ async function startServer() {
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).enterprise) {
       throw new SupabaseEnterpriseUnitsError(403, "Akses modul Manajemen Multi-Unit tidak diberikan kepada akun ini.");
     }
-    return { ...profile, uid, tenantId };
+    const access = getEnterpriseReadAccess(profile.role as UserRole, profile.modulePermissions, view);
+    if (!access.canView) throw new SupabaseEnterpriseUnitsError(403, "Bagian Manajemen Multi-Unit ini tidak diberikan kepada akun Anda.");
+    return { ...profile, uid, tenantId, access };
   };
-  const loadEnterpriseUnitsMasterDataActor = async (uid: string) => {
-    const actor = await loadEnterpriseUnitsActor(uid);
+  const requireEnterprisePermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: string) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
+      throw new SupabaseEnterpriseUnitsError(403, "Akun ini tidak memiliki izin untuk data atau tindakan tersebut.");
+    }
+  };
+  const loadEnterpriseUnitsMasterDataActor = async (uid: string, write = false) => {
+    const actor = await loadEnterpriseUnitsActor(uid, "registry");
     if (!resolveUserModulePermissions(actor.role, actor.modulePermissions)["master-data"]) {
       throw new SupabaseEnterpriseUnitsError(403, "Akses modul Master Data tidak diberikan kepada akun ini.");
     }
     if (!("Admin" === actor.role || "SuperAdmin" === actor.role)) {
       throw new SupabaseEnterpriseUnitsError(403, "Pemetaan unit hanya tersedia untuk Admin pesantren.");
     }
+    requireEnterprisePermission(actor, write ? "enterprise.action.map-master-data" : "enterprise.field.master-data-records");
     return actor;
   };
-  const loadEnterpriseUnitsFinanceActor = async (uid: string) => {
-    const actor = await loadEnterpriseUnitsActor(uid);
+  const loadEnterpriseUnitsFinanceActor = async (uid: string, write = false, view: EnterpriseView = "registry") => {
+    const actor = await loadEnterpriseUnitsActor(uid, view);
     if (!resolveUserModulePermissions(actor.role, actor.modulePermissions).finance) {
       throw new SupabaseEnterpriseUnitsError(403, "Akses modul Keuangan tidak diberikan kepada akun ini.");
     }
+    if (write) requireEnterprisePermission(actor, "enterprise.action.map-finance-records");
+    else if (view === "registry") requireEnterprisePermission(actor, "enterprise.field.finance-mapping-records");
     return actor;
   };
   const enterpriseUnitsRouteError = (res: express.Response, error: unknown) => {
@@ -2640,8 +2877,18 @@ async function startServer() {
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      if (String(req.query.surface || "") === "intelligence") {
+        const intelligenceActor = await loadDashboardActor(uid, "intelligence", "knowledge");
+        if (!intelligenceActor.access.documentSearch) {
+          throw new SupabaseDocumentError(403, "Izin pencarian dokumen analitik tidak diberikan kepada akun ini.");
+        }
+      }
       const actor = await loadDocumentActor(uid);
-      return res.json(await listSupabaseDocumentRecords(actor.tenantId, req.query.cursor, req.query));
+      const requestedView = req.query.view === undefined ? "all" : parseDocumentView(req.query.view);
+      if (!requestedView) throw new SupabaseDocumentError(400, "Bagian Dokumen Digital tidak valid.");
+      requireDocumentPermission(actor, `document.tab.${requestedView}`);
+      const readAccess = getDocumentReadAccess(actor.role as UserRole, actor.modulePermissions);
+      return res.json(await listSupabaseDocumentRecords(actor.tenantId, req.query.cursor, { ...req.query, view: requestedView }, readAccess));
     } catch (error) { return documentRouteError(res, error); }
   });
 
@@ -2652,7 +2899,21 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCrmActor(uid);
-      return res.json(await listSupabaseCrmContactsPage(actor.tenantId, actor.uid, actor.role, req.query));
+      const view = String(req.query.view || "directory");
+      if (!["directory", "pipeline", "broadcast", "analytics"].includes(view)) throw new SupabaseCrmError(400, "Bagian CRM tidak valid.");
+      requireCrmPermission(actor, `crm.tab.${view}` as RolePermissionId);
+      const access = getCrmReadAccess(actor.role as UserRole, actor.modulePermissions);
+      if ((view === "directory" || view === "pipeline" || view === "broadcast") && !access.contactIdentities) {
+        throw new SupabaseCrmError(403, "Akses identitas kontak CRM tidak diberikan kepada akun ini.");
+      }
+      if (view === "pipeline") requireCrmPermission(actor, "crm.field.lifecycle-stage");
+      if (view === "broadcast") {
+        requireCrmPermission(actor, "crm.field.broadcast-audience");
+        requireCrmPermission(actor, "crm.field.marketing-consent");
+        requireCrmPermission(actor, "crm.field.contact-channels");
+      }
+      const page = await listSupabaseCrmContactsPage(actor.tenantId, actor.uid, actor.role, filterCrmContactsQuery(req.query, access));
+      return res.json(projectCrmContactsPage(page, access, view));
     } catch (error) { return crmRouteError(res, error); }
   });
 
@@ -2663,7 +2924,12 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCrmActor(uid);
-      return res.json(await listSupabaseCrmInteractionsPage(actor.tenantId, actor.uid, actor.role, req.params.contactId, req.query.cursor));
+      requireCrmPermission(actor, "crm.tab.directory");
+      requireCrmPermission(actor, "crm.field.interaction-history");
+      return res.json(projectCrmInteractionsPage(
+        await listSupabaseCrmInteractionsPage(actor.tenantId, actor.uid, actor.role, req.params.contactId, req.query.cursor),
+        getCrmReadAccess(actor.role as UserRole, actor.modulePermissions),
+      ));
     } catch (error) { return crmRouteError(res, error); }
   });
 
@@ -2674,7 +2940,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCrmActor(uid);
-      const result = await saveSupabaseCrmContact(actor.tenantId, actor.uid, actor.role, req.body?.contact || {});
+      requireCrmPermission(actor, "crm.action.manage-contacts");
+      const contact = prepareCrmContactMutation(actor, req.body?.contact, false);
+      const result = await saveSupabaseCrmContact(actor.tenantId, actor.uid, actor.role, contact);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return crmRouteError(res, error); }
   });
@@ -2686,8 +2954,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCrmActor(uid);
+      const contact = prepareCrmContactMutation(actor, req.body?.contact, true);
       const result = await saveSupabaseCrmContact(actor.tenantId, actor.uid, actor.role, {
-        ...(req.body?.contact || {}), contactId: req.params.contactId,
+        ...contact, contactId: req.params.contactId,
       });
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return crmRouteError(res, error); }
@@ -2700,6 +2969,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCrmActor(uid);
+      requireCrmPermission(actor, "crm.action.record-interactions");
       const result = await recordSupabaseCrmInteraction(actor.tenantId, actor.uid, actor.role, req.body?.interaction || {});
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return crmRouteError(res, error); }
@@ -2712,6 +2982,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCrmActor(uid);
+      requireCrmPermission(actor, "crm.tab.broadcast");
       const status = await getOpenWaStatus(actor.tenantId);
       return res.json({ configured: Boolean(status.configured) });
     } catch (error) { return crmRouteError(res, error); }
@@ -2727,7 +2998,9 @@ async function startServer() {
       if (actor.role !== "Admin" && actor.role !== "SuperAdmin") {
         return res.status(403).json({ error: "Siaran WhatsApp hanya untuk Admin tenant." });
       }
-      const result = await sendSupabaseCrmOpenWaBroadcast(actor.tenantId, actor.uid, actor.role, req.body?.broadcast || {});
+      const broadcast = req.body?.broadcast && typeof req.body.broadcast === "object" ? req.body.broadcast : {};
+      requireCrmPermission(actor, broadcast.dryRun === true ? "crm.action.preview-audience" : "crm.action.send-broadcast");
+      const result = await sendSupabaseCrmOpenWaBroadcast(actor.tenantId, actor.uid, actor.role, broadcast);
       return res.status(result.dryRun || ("alreadyApplied" in result && result.alreadyApplied) ? 200 : 201).json(result);
     } catch (error) { return crmRouteError(res, error); }
   });
@@ -2739,7 +3012,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDocumentActor(uid);
-      const result = await createSupabaseDocumentRecord(actor.tenantId, actor.uid, actor.role, req.body?.document || {});
+      requireDocumentPermission(actor, "document.action.create");
+      const input = req.body?.document && typeof req.body.document === "object" ? req.body.document : {};
+      requireDocumentCreateFieldAccess(actor, input);
+      const result = await createSupabaseDocumentRecord(actor.tenantId, actor.uid, actor.role, input);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return documentRouteError(res, error); }
   });
@@ -2751,6 +3027,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDocumentActor(uid);
+      requireDocumentPermission(actor, "document.action.transition-status");
       const result = await transitionSupabaseDocument(
         actor.tenantId, actor.uid, actor.role, req.params.documentId,
         String(req.body?.status || ""), req.body?.note,
@@ -2766,6 +3043,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDocumentActor(uid);
+      requireDocumentPermission(actor, "document.action.upload-attachment");
       const attachment = { ...(req.body?.attachment || {}), documentId: req.params.documentId };
       const result = await reserveSupabaseDocumentAttachmentUpload(actor.tenantId, actor.uid, actor.role, attachment);
       return res.status(result.alreadyCompleted ? 200 : 201).json(result);
@@ -2779,6 +3057,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDocumentActor(uid);
+      requireDocumentPermission(actor, "document.action.upload-attachment");
       const result = await finalizeSupabaseDocumentAttachmentUpload(
         actor.tenantId, actor.uid, actor.role, String(req.body?.clientRequestId || "").trim(),
       );
@@ -2793,6 +3072,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadDocumentActor(uid);
+      requireDocumentPermission(actor, "document.action.download-attachment");
+      requireDocumentPermission(actor, "document.field.attachment-metadata");
       return res.json(await createSupabaseDocumentAttachmentDownloadUrl(actor.tenantId, req.params.attachmentId));
     } catch (error) { return documentRouteError(res, error); }
   });
@@ -2877,7 +3158,11 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLaundryActor(uid);
-      return res.json(await getSupabaseLaundrySnapshot(actor.tenantId));
+      if (!getLaundryVisibleTabIds(actor).length) {
+        throw new SupabaseLaundryError(403, "Tidak ada bagian Laundry yang diberikan kepada akun ini.");
+      }
+      const snapshot = await getSupabaseLaundrySnapshot(actor.tenantId);
+      return res.json(projectLaundrySnapshotForPermissions(snapshot, actor));
     } catch (error) { return laundryRouteError(res, error); }
   });
 
@@ -2888,6 +3173,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLaundryActor(uid);
+      requireLaundryPermission(actor, "laundry.action.create-order");
       const result = await createSupabaseLaundryOrder(actor.tenantId, actor.uid, req.body || {});
       return res.status(result?.replayed ? 200 : 201).json(result);
     } catch (error) { return laundryRouteError(res, error); }
@@ -2900,6 +3186,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLaundryActor(uid);
+      requireLaundryPermission(actor, req.body?.status === "cancelled" ? "laundry.action.cancel-order" : "laundry.action.transition-order");
       const result = await transitionSupabaseLaundryOrder(actor.tenantId, actor.uid, req.params.orderId, req.body || {});
       return res.json(result);
     } catch (error) { return laundryRouteError(res, error); }
@@ -2912,6 +3199,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadLaundryActor(uid);
+      requireLaundryPermission(actor, "laundry.action.manage-settings");
       const result = await saveSupabaseLaundrySettings(actor.tenantId, actor.uid, req.body || {});
       return res.status(200).json(result);
     } catch (error) { return laundryRouteError(res, error); }
@@ -2923,6 +3211,15 @@ async function startServer() {
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      if (String(req.query.surface || "") === "erp-budget") {
+        if (!financeBudgetRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+        const viewValue = String(req.query.view || "").trim();
+        if (viewValue !== "books" && viewValue !== "statements") return res.status(400).json({ error: "Bagian laporan Keuangan dan Anggaran tidak valid." });
+        const view = viewValue as "books" | "statements";
+        const actor = await loadFinanceBudgetActor(uid, view);
+        const snapshot = await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role);
+        return res.json(projectFinanceBudgetFinanceSnapshot(snapshot, actor.access, view));
+      }
       const actor = await loadFinanceActor(uid);
       return res.json(await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role, actor.modulePermissions));
     } catch (error) { return financeRouteError(res, error); }
@@ -2936,8 +3233,11 @@ async function startServer() {
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
-      const actor = await loadFinanceBudgetActor(uid);
-      return res.json(await getSupabaseFinanceBudgetSnapshot(actor.tenantId, actor.uid, actor.role));
+      const viewValue = String(req.query.view || "budget").trim();
+      if (!(ERP_BUDGET_VIEWS as readonly string[]).includes(viewValue)) return res.status(400).json({ error: "Bagian Keuangan dan Anggaran tidak valid." });
+      const actor = await loadFinanceBudgetActor(uid, viewValue as ErpBudgetView);
+      const snapshot = await getSupabaseFinanceBudgetSnapshot(actor.tenantId, actor.uid, actor.role);
+      return res.json(projectFinanceBudgetSnapshot(snapshot, actor.access));
     } catch (error) { return financeBudgetRouteError(res, error); }
   });
 
@@ -2949,7 +3249,18 @@ async function startServer() {
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
-      const actor = await loadFinanceBudgetActor(uid);
+      const action = String(req.body?.action || "");
+      const view: ErpBudgetView = action === "approve" ? "approvals" : "budget";
+      const actor = await loadFinanceBudgetActor(uid, view);
+      const actionPermission: Record<string, string> = {
+        save_draft: "erp.action.manage-plans",
+        approve: "erp.action.approve-plans",
+        close: "erp.action.close-plans",
+        map_legacy_unit: "erp.action.map-legacy-unit",
+      };
+      const permissionId = actionPermission[action];
+      if (!permissionId) return res.status(400).json({ error: "Tindakan anggaran tidak valid." });
+      requireFinanceBudgetPermission(actor, permissionId);
       const result = await mutateSupabaseFinanceBudget(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result?.alreadyApplied ? 200 : result?.status === "draft" ? 201 : 200).json(result);
     } catch (error) { return financeBudgetRouteError(res, error); }
@@ -2963,8 +3274,11 @@ async function startServer() {
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
-      const actor = await loadEnterpriseUnitsActor(uid);
-      return res.json(await getSupabaseEnterpriseUnitsSnapshot(actor.tenantId, actor.uid, actor.role));
+      const viewValue = String(req.query.view || "dashboard").trim();
+      if (!(ENTERPRISE_VIEWS as readonly string[]).includes(viewValue)) return res.status(400).json({ error: "Bagian Manajemen Multi-Unit tidak valid." });
+      const actor = await loadEnterpriseUnitsActor(uid, viewValue as EnterpriseView);
+      const snapshot = await getSupabaseEnterpriseUnitsSnapshot(actor.tenantId, actor.uid, actor.role);
+      return res.json(projectEnterpriseUnitsSnapshot(snapshot, actor.access));
     } catch (error) { return enterpriseUnitsRouteError(res, error); }
   });
 
@@ -2976,7 +3290,8 @@ async function startServer() {
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
-      const actor = await loadEnterpriseUnitsActor(uid);
+      const actor = await loadEnterpriseUnitsActor(uid, "registry");
+      requireEnterprisePermission(actor, "enterprise.action.manage-units");
       const result = await mutateSupabaseEnterpriseUnit(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result?.alreadyApplied ? 200 : req.body?.action === "create" ? 201 : 200).json(result);
     } catch (error) { return enterpriseUnitsRouteError(res, error); }
@@ -2991,7 +3306,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadEnterpriseUnitsMasterDataActor(uid);
-      return res.json(await getSupabaseUnmappedMasterDataUnits(actor.tenantId, actor.uid, actor.role, req.query.offset));
+      const snapshot = await getSupabaseUnmappedMasterDataUnits(actor.tenantId, actor.uid, actor.role, req.query.offset);
+      return res.json(projectEnterpriseUnmappedMasterData(snapshot, actor.access));
     } catch (error) { return enterpriseUnitsRouteError(res, error); }
   });
 
@@ -3003,7 +3319,7 @@ async function startServer() {
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
-      const actor = await loadEnterpriseUnitsMasterDataActor(uid);
+      const actor = await loadEnterpriseUnitsMasterDataActor(uid, true);
       const result = await assignSupabaseMasterDataUnit(actor.tenantId, actor.uid, actor.role, req.body);
       return res.json(result);
     } catch (error) { return enterpriseUnitsRouteError(res, error); }
@@ -3018,7 +3334,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadEnterpriseUnitsFinanceActor(uid);
-      return res.json(await getSupabaseUnmappedFinanceExpenses(actor.tenantId, actor.uid, actor.role, req.query.offset));
+      const snapshot = await getSupabaseUnmappedFinanceExpenses(actor.tenantId, actor.uid, actor.role, req.query.offset);
+      return res.json(projectEnterpriseUnmappedFinance(snapshot, actor.access));
     } catch (error) { return enterpriseUnitsRouteError(res, error); }
   });
 
@@ -3030,9 +3347,26 @@ async function startServer() {
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
-      const actor = await loadEnterpriseUnitsFinanceActor(uid);
+      const actor = await loadEnterpriseUnitsFinanceActor(uid, true);
       const result = await assignSupabaseLegacyFinanceExpenseUnit(actor.tenantId, actor.uid, actor.role, req.body);
       return res.json(result);
+    } catch (error) { return enterpriseUnitsRouteError(res, error); }
+  });
+
+  app.get("/api/enterprise/finance/snapshot", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!enterpriseUnitsRuntimeEnabled || !financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const viewValue = String(req.query.view || "").trim();
+      if (!(viewValue === "transfers" || viewValue === "billing" || viewValue === "analytics")) {
+        return res.status(400).json({ error: "Bagian laporan antar-unit tidak valid." });
+      }
+      const view = viewValue as EnterpriseView;
+      const actor = await loadEnterpriseUnitsFinanceActor(uid, false, view);
+      const snapshot = await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role);
+      return res.json(projectEnterpriseFinanceSnapshot(snapshot, actor.access, view));
     } catch (error) { return enterpriseUnitsRouteError(res, error); }
   });
 
@@ -3120,6 +3454,7 @@ async function startServer() {
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
       requireMasterDataAdmin(actor);
+      requireActorRolePermission(actor, "master-data.tab.audit");
       return res.json(await listSupabaseMasterDataAuditPage(actor.tenantId, {
         cursor: req.query.cursor,
         pageSize: req.query.pageSize,
@@ -3136,7 +3471,13 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      return res.json({ records: await listSupabaseMasterDataStructures(actor.tenantId) });
+      requireMasterDataAdmin(actor);
+      requireAnyActorRolePermission(actor, [
+        "master-data.tab.students", "master-data.tab.buildings", "master-data.tab.rooms",
+        "master-data.tab.classes", "master-data.tab.structure-map",
+      ]);
+      const records = await listSupabaseMasterDataStructures(actor.tenantId);
+      return res.json({ records: projectMasterDataStructureRecords(actor, records) });
     } catch (error) { return masterDataRouteError(res, error); }
   });
 
@@ -3149,10 +3490,31 @@ async function startServer() {
     healthcare_medicine_category: "healthcare", healthcare_medicine_unit: "healthcare",
     ga_asset_category: "ga", ga_inventory_category: "ga", ga_inventory_unit: "ga",
   };
+  const referenceDomainRuntimeEnabled: Record<string, boolean> = {
+    academic_subject: academicRuntimeEnabled, academic_curriculum: academicRuntimeEnabled,
+    academic_assessment_type: academicRuntimeEnabled, academic_grade_level: masterDataRuntimeEnabled,
+    cbt_question_template: cbtRuntimeEnabled, hris_job_title: hrisRuntimeEnabled,
+    facility_resource: generalAffairsRuntimeEnabled, finance_fee_type: financeRuntimeEnabled,
+    finance_expense_category: financeRuntimeEnabled, marketplace_product_category: marketplaceRuntimeEnabled,
+    cooperative_product_category: cooperativeRuntimeEnabled, cooperative_supplier_category: cooperativeRuntimeEnabled,
+    library_book_category: libraryRuntimeEnabled, healthcare_medicine_category: healthcareRuntimeEnabled,
+    healthcare_medicine_unit: healthcareRuntimeEnabled, ga_asset_category: generalAffairsRuntimeEnabled,
+    ga_inventory_category: generalAffairsRuntimeEnabled, ga_inventory_unit: generalAffairsRuntimeEnabled,
+  };
+  const requireReferenceDomainRuntimeEnabled = (domainValue: unknown) => {
+    const domain = String(domainValue || "");
+    if (!Object.prototype.hasOwnProperty.call(referenceDomainRuntimeEnabled, domain)) {
+      throw new SupabaseReferenceCatalogError(400, "Jenis referensi tidak dikenal.");
+    }
+    if (!referenceDomainRuntimeEnabled[domain]) {
+      throw new SupabaseReferenceCatalogError(503, FEATURE_UNAVAILABLE_MESSAGE);
+    }
+  };
   const loadReferenceCatalogAdmin = async (uid: string, domainValue: unknown) => {
     const domain = String(domainValue || "");
     const moduleId = referenceDomainModule[domain];
     if (!moduleId) throw new SupabaseReferenceCatalogError(400, "Jenis referensi tidak dikenal.");
+    requireReferenceDomainRuntimeEnabled(domain);
     const profile = await getUserProfile(uid);
     const tenantId = String(profile?.tenantId || "").trim();
     if (!profile || String(profile.status || "").toLowerCase() !== "active" || !tenantId) {
@@ -3164,26 +3526,61 @@ async function startServer() {
     if (!["Admin", "SuperAdmin"].includes(String(profile.role))) {
       throw new SupabaseReferenceCatalogError(403, "Perubahan referensi hanya tersedia untuk Admin tenant.");
     }
+    if (moduleId === "master-data") {
+      if (!isRolePermissionAllowed(profile.role as UserRole, "master-data.tab.students", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "master-data.action.manage-references", profile.modulePermissions)) {
+        throw new SupabaseReferenceCatalogError(403, "Pengelolaan referensi Data Induk tidak diberikan kepada akun ini.");
+      }
+    }
     if (domain === "hris_job_title"
       && (!isRolePermissionAllowed(profile.role as UserRole, "hris.action.manage-job-titles", profile.modulePermissions)
         || !isRolePermissionAllowed(profile.role as UserRole, "hris.tab.employees", profile.modulePermissions)
         || !isRolePermissionAllowed(profile.role as UserRole, "hris.field.job-title-catalog", profile.modulePermissions))) {
       throw new SupabaseReferenceCatalogError(403, "Pengelolaan daftar jabatan tidak diberikan kepada akun ini.");
     }
+    if (domain === "facility_resource"
+      && (!isRolePermissionAllowed(profile.role as UserRole, "ga.tab.facilities", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "ga.action.manage-assets", profile.modulePermissions))) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan daftar fasilitas tidak diberikan kepada akun ini.");
+    }
+    if (domain === "marketplace_product_category"
+      && !isRolePermissionAllowed(profile.role as UserRole, "marketplace.action.manage-products", profile.modulePermissions)) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan kategori produk Marketplace tidak diberikan kepada akun ini.");
+    }
     if (["healthcare_medicine_category", "healthcare_medicine_unit"].includes(domain)
       && !isRolePermissionAllowed(profile.role as UserRole, "healthcare.action.manage-medicine-catalog", profile.modulePermissions)) {
       throw new SupabaseReferenceCatalogError(403, "Pengelolaan kategori obat tidak diberikan kepada akun ini.");
+    }
+    if (domain === "ga_asset_category"
+      && (!isRolePermissionAllowed(profile.role as UserRole, "ga.tab.facilities", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "ga.action.manage-assets", profile.modulePermissions))) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan kategori aset tidak diberikan kepada akun ini.");
+    }
+    if (["ga_inventory_category", "ga_inventory_unit"].includes(domain)
+      && (!isRolePermissionAllowed(profile.role as UserRole, "ga.tab.inventory", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "ga.action.manage-inventory", profile.modulePermissions))) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan referensi inventaris tidak diberikan kepada akun ini.");
+    }
+    if (domain === "cooperative_product_category"
+      && (!isRolePermissionAllowed(profile.role as UserRole, "cooperative.tab.inventory", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "cooperative.action.manage-product-categories", profile.modulePermissions))) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan kategori produk koperasi tidak diberikan kepada akun ini.");
+    }
+    if (domain === "cooperative_supplier_category"
+      && (!isRolePermissionAllowed(profile.role as UserRole, "cooperative.tab.suppliers", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "cooperative.action.manage-supplier-categories", profile.modulePermissions))) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan kategori pemasok koperasi tidak diberikan kepada akun ini.");
     }
     return { ...profile, uid, tenantId };
   };
   app.get("/api/master-data/references", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!masterDataRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const domain = String(req.query.domain || "");
       if (!(REFERENCE_DOMAINS as readonly string[]).includes(domain)) throw new SupabaseReferenceCatalogError(400, "Jenis referensi tidak dikenal.");
+      requireReferenceDomainRuntimeEnabled(domain);
       const moduleId = referenceDomainModule[domain];
       const profile = await getUserProfile(uid);
       const tenantId = String(profile?.tenantId || "").trim();
@@ -3195,6 +3592,31 @@ async function startServer() {
         && (!isRolePermissionAllowed(profile.role as UserRole, "healthcare.tab.medicines", profile.modulePermissions)
           || !isRolePermissionAllowed(profile.role as UserRole, "healthcare.field.medicine-inventory", profile.modulePermissions))) {
         throw new SupabaseOnboardingError(403, "Referensi obat tidak diberikan kepada akun ini.");
+      }
+      if (domain === "academic_grade_level"
+        && (!isRolePermissionAllowed(profile.role as UserRole, "master-data.tab.students", profile.modulePermissions)
+          || !isRolePermissionAllowed(profile.role as UserRole, "master-data.field.student-records", profile.modulePermissions))) {
+        throw new SupabaseOnboardingError(403, "Referensi jenjang tidak diberikan kepada akun ini.");
+      }
+      if (domain === "ga_asset_category" && !isRolePermissionAllowed(profile.role as UserRole, "ga.tab.facilities", profile.modulePermissions)) {
+        throw new SupabaseOnboardingError(403, "Kategori aset tidak diberikan kepada akun ini.");
+      }
+      if (domain === "facility_resource" && !isRolePermissionAllowed(profile.role as UserRole, "ga.tab.facilities", profile.modulePermissions)) {
+        throw new SupabaseOnboardingError(403, "Daftar fasilitas tidak diberikan kepada akun ini.");
+      }
+      if (["ga_inventory_category", "ga_inventory_unit"].includes(domain)
+        && !isRolePermissionAllowed(profile.role as UserRole, "ga.tab.inventory", profile.modulePermissions)) {
+        throw new SupabaseOnboardingError(403, "Referensi inventaris tidak diberikan kepada akun ini.");
+      }
+      if (domain === "cooperative_product_category" && !isRolePermissionAllowed(profile.role as UserRole, "cooperative.tab.inventory", profile.modulePermissions)) {
+        throw new SupabaseOnboardingError(403, "Kategori produk koperasi tidak diberikan kepada akun ini.");
+      }
+      if (domain === "cooperative_supplier_category" && !isRolePermissionAllowed(profile.role as UserRole, "cooperative.tab.suppliers", profile.modulePermissions)) {
+        throw new SupabaseOnboardingError(403, "Kategori pemasok koperasi tidak diberikan kepada akun ini.");
+      }
+      if (domain === "marketplace_product_category"
+        && !isRolePermissionAllowed(profile.role as UserRole, "marketplace.field.product-catalog", profile.modulePermissions)) {
+        throw new SupabaseOnboardingError(403, "Kategori produk Marketplace tidak diberikan kepada akun ini.");
       }
       if (domain === "hris_job_title"
         && ((!isRolePermissionAllowed(profile.role as UserRole, "hris.tab.employees", profile.modulePermissions)
@@ -3208,7 +3630,6 @@ async function startServer() {
   });
   app.put("/api/master-data/references/:domain/:referenceId", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!masterDataRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
@@ -3219,7 +3640,6 @@ async function startServer() {
   });
   app.post("/api/master-data/references/:domain", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!masterDataRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
@@ -3236,6 +3656,7 @@ async function startServer() {
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
       requireMasterDataAdmin(actor);
+      requireActorRolePermission(actor, "master-data.tab.naming");
       return res.json({ records: await listSupabaseTenantNamingSeries(actor.tenantId) });
     } catch (error) { return masterDataRouteError(res, error); }
   });
@@ -3247,6 +3668,7 @@ async function startServer() {
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
       requireMasterDataAdmin(actor);
+      requireActorRolePermission(actor, "master-data.action.manage-naming-series");
       const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
       if (String(body.seriesKey || "") !== String(req.params.seriesKey || "")) {
         throw new SupabaseNamingSeriesError(400, "Kunci seri penomoran pada alamat dan data tidak cocok.");
@@ -3263,7 +3685,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStructurePermission(actor, req.body?.category, "master-data.action.import-structures");
       return res.json(await previewSupabaseMasterDataStructureImport(actor.tenantId, req.body?.category, req.body?.rows));
     } catch (error) { return masterDataRouteError(res, error); }
   });
@@ -3275,7 +3697,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStructurePermission(actor, req.body?.category, "master-data.action.import-structures");
       return res.json(await applySupabaseMasterDataStructureImport(actor.tenantId, uid, req.body?.category, req.body?.rows));
     } catch (error) { return masterDataRouteError(res, error); }
   });
@@ -3293,7 +3715,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStructurePermission(actor, req.params.category, "master-data.action.manage-structures");
       const record = await upsertSupabaseMasterDataStructure(actor.tenantId, req.params.category, req.params.recordId, req.body?.record, uid);
       return res.json({ record });
     } catch (error) { return masterDataRouteError(res, error); }
@@ -3305,7 +3727,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStructurePermission(actor, req.params.category, "master-data.action.manage-structures");
       const record = await upsertSupabaseMasterDataStructure(actor.tenantId, req.params.category, "", req.body?.record, uid);
       return res.status(201).json({ record });
     } catch (error) { return masterDataRouteError(res, error); }
@@ -3318,7 +3740,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStructurePermission(actor, req.params.category, "master-data.action.manage-structures");
       return res.json(await deleteSupabaseMasterDataStructure(actor.tenantId, req.params.category, req.params.recordId, uid));
     } catch (error) { return masterDataRouteError(res, error); }
   });
@@ -3330,11 +3752,11 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStudentTab(actor);
       const rawStatuses = Array.isArray(req.query.status)
         ? req.query.status.map(String)
         : req.query.status == null ? [] : [String(req.query.status)];
-      return res.json(await listSupabaseMasterDataStudentsPage(actor.tenantId, {
+      const result = await listSupabaseMasterDataStudentsPage(actor.tenantId, {
         page: req.query.page == null ? 1 : Number(req.query.page),
         pageSize: req.query.pageSize == null ? 10 : Number(req.query.pageSize),
         cursor: req.query.cursor,
@@ -3344,7 +3766,8 @@ async function startServer() {
         grade: typeof req.query.grade === "string" ? req.query.grade : "",
         dormitory: typeof req.query.dormitory === "string" ? req.query.dormitory : "",
         completeness: typeof req.query.completeness === "string" ? req.query.completeness : "ALL",
-      }));
+      });
+      return res.json({ ...result, records: result.records.map((record) => projectMasterDataStudentFields(actor, record)) });
     } catch (error) { return masterDataRouteError(res, error); }
   });
 
@@ -3356,9 +3779,15 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStudentTab(actor);
+      requireActorRolePermission(actor, "master-data.action.export-students");
       const includeSensitive = req.query.includeSensitive === "true";
-      return res.json({ records: await exportSupabaseMasterDataStudents(actor.tenantId, includeSensitive) });
+      if (includeSensitive) {
+        requireActorRolePermission(actor, "master-data.field.student-identifiers");
+        requireActorRolePermission(actor, "master-data.field.student-contact");
+      }
+      const records = await exportSupabaseMasterDataStudents(actor.tenantId, includeSensitive);
+      return res.json({ records: records.map((record) => projectMasterDataStudentFields(actor, record)) });
     } catch (error) { return masterDataRouteError(res, error); }
   });
 
@@ -3369,7 +3798,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStudentTab(actor);
+      requireActorRolePermission(actor, "master-data.action.import-students");
       return res.json(await previewSupabaseMasterDataStudentImport(actor.tenantId, uid, req.body?.rows));
     } catch (error) { return masterDataRouteError(res, error); }
   });
@@ -3381,7 +3811,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStudentTab(actor);
+      requireActorRolePermission(actor, "master-data.action.import-students");
       return res.json(await applySupabaseMasterDataStudentImport(actor.tenantId, uid, req.body?.rows));
     } catch (error) { return masterDataRouteError(res, error); }
   });
@@ -3393,8 +3824,9 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
-      return res.json({ record: await getSupabaseMasterDataStudent(actor.tenantId, req.params.studentId) });
+      requireMasterDataStudentTab(actor);
+      const record = await getSupabaseMasterDataStudent(actor.tenantId, req.params.studentId);
+      return res.json({ record: projectMasterDataStudentFields(actor, record) });
     } catch (error) { return masterDataRouteError(res, error); }
   });
 
@@ -3405,7 +3837,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStudentTab(actor);
+      requireActorRolePermission(actor, "master-data.action.manage-students");
       const record = await upsertSupabaseMasterDataStudent(actor.tenantId, req.params.studentId, req.body?.record, uid);
       return res.json({ record });
     } catch (error) { return masterDataRouteError(res, error); }
@@ -3417,7 +3850,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStudentTab(actor);
+      requireActorRolePermission(actor, "master-data.action.manage-students");
       const record = await upsertSupabaseMasterDataStudent(actor.tenantId, "", req.body?.record, uid);
       return res.status(201).json({ record });
     } catch (error) { return masterDataRouteError(res, error); }
@@ -3430,7 +3864,8 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStudentTab(actor);
+      requireActorRolePermission(actor, "master-data.action.manage-students");
       return res.json(await archiveSupabaseMasterDataStudent(actor.tenantId, req.params.studentId, uid));
     } catch (error) { return masterDataRouteError(res, error); }
   });
@@ -3474,7 +3909,7 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "master-data");
-      requireMasterDataAdmin(actor);
+      requireMasterDataStudentTab(actor);
       const records = await listSupabaseStudentRoomAssignmentHistory(actor.tenantId, req.params.studentId);
       return res.json({ records });
     } catch (error) { return masterDataRouteError(res, error); }
@@ -4593,7 +5028,7 @@ async function startServer() {
     } catch (error) { return hrisRouteError(res, error); }
   });
 
-  app.get("/api/users/guardian-candidates", requireAuth, requireTenantAdmin, async (req, res) => {
+  app.get("/api/users/guardian-candidates", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.field.guardian-links"), async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {
       const actor = (req as any).actor;
@@ -4606,7 +5041,7 @@ async function startServer() {
     }
   });
 
-  app.post("/api/users/guardian-invitations", requireAuth, requireTenantAdmin, async (req, res) => {
+  app.post("/api/users/guardian-invitations", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.invite-guardian"), async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("Referrer-Policy", "no-referrer");
     const actor = (req as any).actor;
@@ -4622,6 +5057,10 @@ async function startServer() {
     }
     if (requestedPermissions != null && !isValidModulePermissions(requestedPermissions)) {
       return res.status(400).json({ code: "INVALID_MODULE_PERMISSIONS", error: "Format izin modul tidak valid." });
+    }
+    if ((requestedPermissions != null || requestedRolePermissionOverrides != null)
+      && !hasUserManagementPermission(actor, "users.action.manage-access")) {
+      return res.status(403).json({ code: "USER_ACCESS_ASSIGNMENT_DENIED", error: "Pengaturan akses Wali tidak diberikan kepada akun ini." });
     }
     if (requestedRolePermissionOverrides != null && !isValidRolePermissionOverrides(requestedRolePermissionOverrides, "Walisantri")) {
       return res.status(400).json({ code: "INVALID_ROLE_PERMISSION_OVERRIDES", error: "Pilihan akses rinci tidak sesuai dengan peran Wali Santri." });
@@ -4712,7 +5151,7 @@ async function startServer() {
     }
   });
   // 1. List / Search Users for acting admin's tenant
-  app.get("/api/users/organization-units", requireAuth, requireTenantAdmin, async (req, res) => {
+  app.get("/api/users/organization-units", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.field.organization-unit"), async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const actor = (req as any).actor;
     try {
@@ -4730,10 +5169,30 @@ async function startServer() {
     res.setHeader("Cache-Control", "no-store");
     const actor = (req as any).actor;
 
+    if (req.query.context === "cooperative"
+      && (!isRolePermissionAllowed(actor.role as UserRole, "cooperative.tab.staff", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "cooperative.field.staff-directory", actor.modulePermissions))) {
+      return res.status(403).json({ code: "COOPERATIVE_STAFF_ACCESS_DENIED", error: "Daftar petugas koperasi tidak diberikan kepada akun ini." });
+    }
+    if (req.query.context !== "cooperative" && !hasUserManagementPermission(actor, "users.tab.directory")) {
+      return res.status(403).json({ code: "USER_PERMISSION_DENIED", error: "Direktori akun tidak diberikan kepada akun ini." });
+    }
+
     try {
       const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
       const roleFilter = typeof req.query.role === "string" ? req.query.role.trim() : "";
       const statusFilter = typeof req.query.status === "string" ? req.query.status.trim().toLowerCase() : "";
+      if (req.query.context !== "cooperative" && q
+        && (!hasUserManagementPermission(actor, "users.field.account-identity")
+          || !hasUserManagementPermission(actor, "users.field.account-email"))) {
+        return res.status(403).json({ code: "USER_SEARCH_PERMISSION_DENIED", error: "Pencarian memerlukan izin nama dan email akun." });
+      }
+      if (req.query.context !== "cooperative" && roleFilter && !hasUserManagementPermission(actor, "users.field.account-role")) {
+        return res.status(403).json({ code: "USER_ROLE_FILTER_DENIED", error: "Filter role pengguna tidak diberikan kepada akun ini." });
+      }
+      if (req.query.context !== "cooperative" && statusFilter && !hasUserManagementPermission(actor, "users.field.account-status")) {
+        return res.status(403).json({ code: "USER_STATUS_FILTER_DENIED", error: "Filter status akun tidak diberikan kepada akun ini." });
+      }
       const parseInteger = (value: unknown, fallback: number) => {
         if (value === undefined) return fallback;
         if (typeof value !== "string" || !/^(0|[1-9]\d*)$/.test(value)) return null;
@@ -4765,7 +5224,22 @@ async function startServer() {
         limit,
         offset,
       });
-      const users = result.profiles.map((data) => ({
+      if (req.query.context === "cooperative") {
+        const cooperativeUsers = result.profiles
+          .filter((profile) => ["Admin", "SuperAdmin", "Ustadz"].includes(profile.role)
+            && resolveUserModulePermissions(profile.role, profile.modulePermissions).cooperative)
+          .map((profile) => ({
+            uid: profile.uid,
+            id: profile.uid,
+            name: profile.name || "",
+            email: profile.email || "",
+            role: profile.role || "Santri",
+            status: profile.status || "active",
+            hasCooperativeAccess: true,
+          }));
+        return res.json({ users: cooperativeUsers, total: cooperativeUsers.length, limit, offset });
+      }
+      const users = result.profiles.map((data) => projectUserManagementProfile({
         uid: data.uid,
         id: data.uid,
         name: data.name || "",
@@ -4783,7 +5257,7 @@ async function startServer() {
         linkedSantriId: data.linkedSantriId || null,
         linkedSantriName: data.linkedSantriName || null,
         linkedSantriNis: data.linkedSantriNis || null,
-      }));
+      }, actor));
       return res.json({ users, total: result.total, limit, offset });
     } catch (err: any) {
       const unavailable = identityFailure(res, err);
@@ -4793,7 +5267,7 @@ async function startServer() {
   });
 
   // 2. Create User (Staff / Student / Guardian)
-  app.post("/api/users", requireAuth, requireTenantAdmin, async (req, res) => {
+  app.post("/api/users", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.create-account"), async (req, res) => {
     const actor = (req as any).actor;
 
     const {
@@ -4823,8 +5297,22 @@ async function startServer() {
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({ code: "INVALID_ROLE", error: "Role yang dipilih tidak valid." });
     }
+    if (role !== "Ustadz" && !hasUserManagementPermission(actor, "users.action.manage-access")) {
+      return res.status(403).json({ code: "USER_ROLE_ASSIGNMENT_DENIED", error: "Penetapan role selain Ustadz memerlukan izin pengelolaan akses." });
+    }
+    if (role === "Santri" && (!hasUserManagementPermission(actor, "users.field.linked-student-identity")
+      || !hasUserManagementPermission(actor, "users.field.linked-student-identifiers"))) {
+      return res.status(403).json({ code: "USER_STUDENT_LINK_DENIED", error: "Penautan akun Santri memerlukan akses identitas santri." });
+    }
+    if ((modulePermissions != null || rolePermissionOverrides != null)
+      && !hasUserManagementPermission(actor, "users.action.manage-access")) {
+      return res.status(403).json({ code: "USER_ACCESS_ASSIGNMENT_DENIED", error: "Pengaturan akses modul dan fitur tidak diberikan kepada akun ini." });
+    }
     if (role === "Ustadz" && (typeof organizationUnitId !== "string" || !organizationUnitId.trim())) {
       return res.status(400).json({ code: "UNIT_REQUIRED", error: "Pilih unit organisasi aktif untuk akun Ustadz." });
+    }
+    if (role === "Ustadz" && !hasUserManagementPermission(actor, "users.field.organization-unit")) {
+      return res.status(403).json({ code: "USER_UNIT_ASSIGNMENT_DENIED", error: "Penugasan unit organisasi tidak diberikan kepada akun ini." });
     }
     if (role !== "Ustadz" && organizationUnitId != null) {
       return res.status(400).json({ code: "UNIT_ROLE_MISMATCH", error: "Penugasan unit organisasi hanya dapat diberikan kepada akun Ustadz." });
@@ -4952,7 +5440,27 @@ async function startServer() {
 
       const { name, role, status, modulePermissions, rolePermissionOverrides, organizationUnitId } = req.body || {};
       const hasOrganizationUnit = Object.prototype.hasOwnProperty.call(req.body || {}, "organizationUnitId");
+      const hasRole = Object.prototype.hasOwnProperty.call(req.body || {}, "role");
+      const hasStatus = Object.prototype.hasOwnProperty.call(req.body || {}, "status");
+      const hasModulePermissions = Object.prototype.hasOwnProperty.call(req.body || {}, "modulePermissions");
       const hasRolePermissionOverrides = Object.prototype.hasOwnProperty.call(req.body || {}, "rolePermissionOverrides");
+      if ((typeof name === "string" || hasOrganizationUnit)
+        && !hasUserManagementPermission(actor, "users.action.update-profile")) {
+        return res.status(403).json({ code: "USER_PROFILE_UPDATE_DENIED", error: "Perubahan profil pengguna tidak diberikan kepada akun ini." });
+      }
+      if (hasStatus && !hasUserManagementPermission(actor, "users.action.change-status")) {
+        return res.status(403).json({ code: "USER_STATUS_CHANGE_DENIED", error: "Perubahan status akun tidak diberikan kepada akun ini." });
+      }
+      if ((hasRole || hasModulePermissions || hasRolePermissionOverrides)
+        && !hasUserManagementPermission(actor, "users.action.manage-access")) {
+        return res.status(403).json({ code: "USER_ACCESS_CHANGE_DENIED", error: "Perubahan role dan hak akses tidak diberikan kepada akun ini." });
+      }
+      if (hasOrganizationUnit && !hasUserManagementPermission(actor, "users.field.organization-unit")) {
+        return res.status(403).json({ code: "USER_UNIT_ASSIGNMENT_DENIED", error: "Perubahan unit organisasi tidak diberikan kepada akun ini." });
+      }
+      if (!name && !hasOrganizationUnit && !hasStatus && !hasRole && !hasModulePermissions && !hasRolePermissionOverrides) {
+        return res.status(400).json({ code: "NO_USER_UPDATE", error: "Pilih perubahan profil, akses, status, atau unit." });
+      }
       if (modulePermissions != null && !isValidModulePermissions(modulePermissions)) {
         return res.status(400).json({ code: "INVALID_MODULE_PERMISSIONS", error: "Format izin modul tidak valid." });
       }
@@ -5107,7 +5615,7 @@ async function startServer() {
   });
 
   // 4. Prepare a password recovery link for an account in the acting tenant.
-  app.post("/api/users/:uid/reset-password", requireAuth, requireTenantAdmin, async (req, res) => {
+  app.post("/api/users/:uid/reset-password", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.reset-password"), async (req, res) => {
     const actor = (req as any).actor;
     const targetUid = req.params.uid;
 

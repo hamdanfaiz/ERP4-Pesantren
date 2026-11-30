@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Briefcase, GraduationCap, HeartHandshake, Search, Users, UserPlus, X, Loader2, AlertCircle, CalendarDays, MapPin, Plus, Ban, CheckCircle2, RefreshCw } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { getAccessToken } from "../authSession";
+import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../rbac";
 import { createAlumniClientRequestId, getStableAlumniRequestIdentity, submitAlumniGraduation, type AlumniRequestIdentity } from "../lib/alumniWorkflow";
 import { normalizeTenantTimeZone, tenantDate, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 import { ERPTabs } from "../components/ERPDesignSystem";
@@ -95,7 +96,19 @@ export function SupabaseAlumniManager() {
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<AlumniTab>("directory");
   const requestIdentity = useRef<AlumniRequestIdentity | null>(null);
-  const canManage = role === "Admin" || role === "SuperAdmin";
+  const can = useCallback((permissionId: string) => isRolePermissionAllowed(role as UserRole, permissionId, user?.modulePermissions), [role, user?.modulePermissions]);
+  const visibleTabs = useMemo(() => ALUMNI_TABS.filter(({ id }) => can(`alumni.tab.${id}`)
+    && (id !== "donations" || isModuleAccessible(role as UserRole, "donation", user?.modulePermissions))), [can, role, user?.modulePermissions]);
+  const canRecordGraduation = can("alumni.action.record-graduation");
+  const canManageTracer = can("alumni.action.manage-tracer");
+  const canCreateCommunityEvent = can("alumni.action.create-community-event");
+  const canTransitionCommunityEvent = can("alumni.action.transition-community-event");
+  const canReadStudentIdentifiers = can("alumni.field.student-identifiers");
+  const canReadCommunityMembers = can("alumni.field.community-members");
+
+  useEffect(() => {
+    if (visibleTabs.length > 0 && !visibleTabs.some((item) => item.id === tab)) setTab(visibleTabs[0].id);
+  }, [tab, visibleTabs]);
 
   const refresh = useCallback(async () => {
     const payload = await requestAlumni("/api/alumni");
@@ -105,6 +118,13 @@ export function SupabaseAlumniManager() {
 
   useEffect(() => {
     let active = true;
+    if (!visibleTabs.some(({ id }) => id !== "donations")) {
+      setAlumni([]);
+      setStudents([]);
+      setLoading(false);
+      setError("");
+      return () => { active = false; };
+    }
     setLoading(true);
     setError("");
     requestAlumni("/api/alumni")
@@ -116,7 +136,7 @@ export function SupabaseAlumniManager() {
       .catch((loadError: any) => { if (active) setError(toERPUserMessage(loadError, "Data Alumni belum dapat dimuat.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [user?.tenantId, user?.uid]);
+  }, [user?.tenantId, user?.uid, visibleTabs]);
 
   const filteredAlumni = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("id-ID");
@@ -127,7 +147,7 @@ export function SupabaseAlumniManager() {
 
   const handleGraduate = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!studentId || !canManage) return;
+    if (!studentId || !canRecordGraduation) return;
     const year = Number(graduatedAt.slice(0, 4));
     setSaving(true);
     setError("");
@@ -160,6 +180,8 @@ export function SupabaseAlumniManager() {
   const thisYear = Number(tenantDate(new Date(), timeZone).slice(0, 4));
   const thisYearGraduates = alumni.filter((item) => item.graduationYear === thisYear).length;
 
+  if (visibleTabs.length === 0) return <section className="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">Tidak ada bagian Alumni yang diberikan kepada akun ini.</section>;
+
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
@@ -168,43 +190,43 @@ export function SupabaseAlumniManager() {
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{ALUMNI_TABS.find((item) => item.id === tab)?.label || "Direktori"} Alumni</h1>
           <p className="mt-1 text-sm text-slate-500">{tab === "directory" ? "Catat kelulusan dan kelola informasi alumni setiap angkatan." : tab === "tracer" ? "Lihat ringkasan alumni berdasarkan tahun kelulusan." : tab === "community" ? "Bangun jejaring lulusan melalui kegiatan bersama." : "Dukung program pesantren melalui kontribusi alumni."}</p>
         </div>
-        {canManage && tab === "directory" && <button onClick={() => { setGraduatedAt(tenantDate(new Date(), timeZone)); setModalOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"><UserPlus className="h-4 w-4" /> Catat Kelulusan</button>}
+        {canRecordGraduation && tab === "directory" && <button onClick={() => { setGraduatedAt(tenantDate(new Date(), timeZone)); setModalOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"><UserPlus className="h-4 w-4" /> Catat Kelulusan</button>}
       </header>
 
       {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
       {notice && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">{notice}</div>}
 
-      <ERPTabs tabs={ALUMNI_TABS} value={tab} onChange={(id) => setTab(id as AlumniTab)} ariaLabel="Bagian Alumni" />
+      <ERPTabs tabs={visibleTabs} value={tab} onChange={(id) => setTab(id as AlumniTab)} ariaLabel="Bagian Alumni" />
 
       {tab === "directory" ? <>
       <section className="grid gap-4 sm:grid-cols-3">
         {[
           { label: "Total Alumni", value: alumni.length, icon: Users },
           { label: `Lulus tahun ${thisYear}`, value: thisYearGraduates, icon: GraduationCap },
-          { label: "Santri tanpa profil Alumni", value: students.length, icon: Briefcase },
+          ...(canRecordGraduation ? [{ label: "Santri tanpa profil Alumni", value: students.length, icon: Briefcase }] : []),
         ].map(({ label, value, icon: Icon }) => <div key={label} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><div className="flex items-center justify-between"><p className="text-sm font-medium text-slate-500">{label}</p><Icon className="h-4 w-4 text-slate-400" /></div><p className="mt-3 text-3xl font-semibold text-slate-900 dark:text-white">{loading ? "—" : value}</p></div>)}
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
-          <div><h2 className="font-semibold text-slate-900 dark:text-white">Alumni terdaftar</h2><p className="mt-1 text-xs text-slate-500">Temukan alumni berdasarkan nama, NIS, atau angkatan kelulusan.</p></div>
-          <label className="relative block w-full sm:max-w-xs"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama, NIS, angkatan…" className="w-full rounded-lg border border-slate-200 bg-transparent py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700" /></label>
+          <div><h2 className="font-semibold text-slate-900 dark:text-white">Alumni terdaftar</h2><p className="mt-1 text-xs text-slate-500">Temukan alumni berdasarkan nama{canReadStudentIdentifiers ? ", NIS," : ""} atau angkatan kelulusan.</p></div>
+          <label className="relative block w-full sm:max-w-xs"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Cari nama${canReadStudentIdentifiers ? ", NIS," : ""} atau angkatan…`} className="w-full rounded-lg border border-slate-200 bg-transparent py-2 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700" /></label>
         </div>
         {loading ? <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat data Alumni pesantren…</div>
-          : filteredAlumni.length ? <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">{filteredAlumni.map((item) => <article key={item.id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-800"><div className="flex items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{item.name.slice(0, 1).toUpperCase()}</div><div className="min-w-0"><h3 className="truncate font-medium text-slate-900 dark:text-white">{item.name}</h3><p className="mt-0.5 text-xs text-slate-500">{item.nis ? `NIS ${item.nis} · ` : ""}Angkatan {item.graduationYear}</p><p className="mt-1 text-xs text-slate-500">Lulus {new Date(item.graduatedAt + "T00:00:00").toLocaleDateString("id-ID")}</p></div></div></article>)}</div>
+          : filteredAlumni.length ? <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3">{filteredAlumni.map((item) => <article key={item.id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-800"><div className="flex items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{item.name.slice(0, 1).toUpperCase()}</div><div className="min-w-0"><h3 className="truncate font-medium text-slate-900 dark:text-white">{item.name}</h3><p className="mt-0.5 text-xs text-slate-500">{canReadStudentIdentifiers && item.nis ? `NIS ${item.nis} · ` : ""}Angkatan {item.graduationYear}</p><p className="mt-1 text-xs text-slate-500">Lulus {new Date(item.graduatedAt + "T00:00:00").toLocaleDateString("id-ID")}</p></div></div></article>)}</div>
           : <div className="p-12 text-center"><GraduationCap className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-medium text-slate-800 dark:text-slate-200">{query ? "Alumni tidak ditemukan" : "Belum ada data alumni"}</p><p className="mt-1 text-sm text-slate-500">{query ? "Ubah kata kunci pencarian." : "Pilih santri yang telah lulus untuk mencatat profil Alumni pertama."}</p></div>}
       </section>
 
-      {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation"><form onSubmit={handleGraduate} className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"><div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800"><div><h2 className="font-semibold text-slate-900 dark:text-white">Catat Kelulusan</h2><p className="mt-1 text-xs text-slate-500">Status santri dan data kelulusan akan tersimpan bersamaan.</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Tutup" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button></div><div className="space-y-4 p-5"><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Santri<select required value={studentId} onChange={(event) => setStudentId(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700"><option value="">Pilih santri tanpa profil Alumni</option>{students.map((student) => <option key={student.id} value={student.id}>{student.name}{student.nis ? ` · ${student.nis}` : ""} · {student.status}</option>)}</select><span className="mt-1.5 block text-xs font-normal text-slate-500">Status lama Alumni tetap dapat dipilih jika profil kelulusannya belum tercatat.</span></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Tanggal kelulusan<input type="date" required value={graduatedAt} onChange={(event) => setGraduatedAt(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label><p className="text-xs text-slate-500">Pilih tanggal berdasarkan dokumen kelulusan. Tahun angkatan diambil dari tanggal tersebut; data status lama tidak digunakan untuk menebak tanggal.</p></div><div className="flex justify-end gap-2 border-t border-slate-200 p-4 dark:border-slate-800"><button type="button" onClick={() => setModalOpen(false)} disabled={saving} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800">Batal</button><button type="submit" disabled={!studentId || saving} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan Kelulusan</button></div></form></div>}
+      {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation"><form onSubmit={handleGraduate} className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"><div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800"><div><h2 className="font-semibold text-slate-900 dark:text-white">Catat Kelulusan</h2><p className="mt-1 text-xs text-slate-500">Status santri dan data kelulusan akan tersimpan bersamaan.</p></div><button type="button" onClick={() => setModalOpen(false)} aria-label="Tutup" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button></div><div className="space-y-4 p-5"><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Santri<select required value={studentId} onChange={(event) => setStudentId(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700"><option value="">Pilih santri tanpa profil Alumni</option>{students.map((student) => <option key={student.id} value={student.id}>{student.name}{canReadStudentIdentifiers && student.nis ? ` · ${student.nis}` : ""} · {student.status}</option>)}</select><span className="mt-1.5 block text-xs font-normal text-slate-500">Status lama Alumni tetap dapat dipilih jika profil kelulusannya belum tercatat.</span></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Tanggal kelulusan<input type="date" required value={graduatedAt} onChange={(event) => setGraduatedAt(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label><p className="text-xs text-slate-500">Pilih tanggal berdasarkan dokumen kelulusan. Tahun angkatan diambil dari tanggal tersebut; data status lama tidak digunakan untuk menebak tanggal.</p></div><div className="flex justify-end gap-2 border-t border-slate-200 p-4 dark:border-slate-800"><button type="button" onClick={() => setModalOpen(false)} disabled={saving} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800">Batal</button><button type="submit" disabled={!studentId || saving || !canRecordGraduation} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan Kelulusan</button></div></form></div>}
       </> : tab === "tracer" ? ALUMNI_TRACER_RUNTIME_ENABLED
-        ? <AlumniTracerPanel canManage={canManage} alumni={alumni} timeZone={timeZone} />
+        ? <AlumniTracerPanel canManage={canManageTracer} alumni={alumni} timeZone={timeZone} />
         : <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <div><h2 className="font-semibold text-slate-900 dark:text-white">Ringkasan angkatan</h2><p className="mt-1 text-sm text-slate-500">Jumlah alumni dihitung berdasarkan tahun kelulusan yang tercatat.</p></div>
           {loading ? <div className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat…</div>
             : alumni.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada alumni untuk ditelusuri.</p>
             : <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800"><table className="w-full min-w-[480px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Angkatan</th><th className="px-4 py-3 text-right">Jumlah alumni</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{Object.entries(alumni.reduce<Record<string, number>>((acc, item) => { const key = String(item.graduationYear); acc[key] = (acc[key] || 0) + 1; return acc; }, {})).sort((a, b) => Number(b[0]) - Number(a[0])).map(([year, count]) => <tr key={year}><td className="px-4 py-3 font-medium">{year}</td><td className="px-4 py-3 text-right tabular-nums">{count}</td></tr>)}</tbody></table></div>}
         </section>
-        : tab === "community" && ALUMNI_EVENTS_RUNTIME_ENABLED ? <AlumniCommunityPanel canManage={canManage} timeZone={timeZone} members={filteredAlumni} /> : <AlumniDonationsPanel />}
+        : tab === "community" && ALUMNI_EVENTS_RUNTIME_ENABLED ? <AlumniCommunityPanel canCreate={canCreateCommunityEvent} canTransition={canTransitionCommunityEvent} canReadMembers={canReadCommunityMembers} canReadStudentIdentifiers={canReadStudentIdentifiers} timeZone={timeZone} members={filteredAlumni} /> : <AlumniDonationsPanel />}
     </div>
   );
 }
@@ -353,7 +375,7 @@ const COMMUNITY_EVENT_TYPES = [
   { value: "other", label: "Lainnya" },
 ];
 
-function AlumniCommunityPanel({ canManage, timeZone, members }: { canManage: boolean; timeZone: string; members: Alumni[] }) {
+function AlumniCommunityPanel({ canCreate, canTransition, canReadMembers, canReadStudentIdentifiers, timeZone, members }: { canCreate: boolean; canTransition: boolean; canReadMembers: boolean; canReadStudentIdentifiers: boolean; timeZone: string; members: Alumni[] }) {
   const [events, setEvents] = useState<AlumniCommunityEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -383,7 +405,7 @@ function AlumniCommunityPanel({ canManage, timeZone, members }: { canManage: boo
 
   const submitEvent = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canManage || saving) return;
+    if (!canCreate || saving) return;
     setError("");
     setNotice("");
     let startsAt: string;
@@ -422,7 +444,7 @@ function AlumniCommunityPanel({ canManage, timeZone, members }: { canManage: boo
   };
 
   const changeEventStatus = async (item: AlumniCommunityEvent, status: "cancelled" | "completed") => {
-    if (!canManage || busyEventId) return;
+    if (!canTransition || busyEventId) return;
     setBusyEventId(item.id);
     setError("");
     setNotice("");
@@ -447,7 +469,7 @@ function AlumniCommunityPanel({ canManage, timeZone, members }: { canManage: boo
       <div><h2 className="font-semibold text-slate-900 dark:text-white">Kegiatan komunitas alumni</h2><p className="mt-1 text-sm text-slate-500">Rencanakan reuni, pengajian, webinar, dan kegiatan alumni lainnya.</p></div>
       <div className="flex shrink-0 gap-2">
         <button type="button" onClick={() => setReloadKey((value) => value + 1)} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><RefreshCw className="h-4 w-4" /> Muat ulang</button>
-        {canManage && <button type="button" onClick={() => { setError(""); setModalOpen(true); }} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"><Plus className="h-4 w-4" /> Buat kegiatan</button>}
+        {canCreate && <button type="button" onClick={() => { setError(""); setModalOpen(true); }} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"><Plus className="h-4 w-4" /> Buat kegiatan</button>}
       </div>
     </div>
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
@@ -462,14 +484,14 @@ function AlumniCommunityPanel({ canManage, timeZone, members }: { canManage: boo
           <h3 className="mt-3 font-semibold text-slate-900 dark:text-white">{item.title}</h3>
           <div className="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-300"><p className="flex items-start gap-2"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />{Number.isFinite(startsAt.getTime()) ? dateFormatter.format(startsAt) : "Waktu belum tersedia"}</p><p className="flex items-start gap-2"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />{item.location}</p></div>
           {item.description && <p className="mt-3 whitespace-pre-wrap text-sm text-slate-500">{item.description}</p>}
-          {canManage && item.status === "scheduled" && <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"><button type="button" onClick={() => void changeEventStatus(item, canComplete ? "completed" : "cancelled")} disabled={busyEventId === item.id} className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{busyEventId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : canComplete ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}{canComplete ? "Tandai selesai" : "Batalkan kegiatan"}</button></div>}
+          {canTransition && item.status === "scheduled" && <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"><button type="button" onClick={() => void changeEventStatus(item, canComplete ? "completed" : "cancelled")} disabled={busyEventId === item.id} className="inline-flex items-center gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{busyEventId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : canComplete ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}{canComplete ? "Tandai selesai" : "Batalkan kegiatan"}</button></div>}
         </article>;
       })}</div>}
-    <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+    {canReadMembers && <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800">
       <div><h3 className="font-semibold text-slate-900 dark:text-white">Anggota komunitas alumni</h3><p className="mt-1 text-sm text-slate-500">Anggota mengikuti direktori kelulusan pesantren.</p></div>
       {members.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-white/15">Belum ada anggota komunitas alumni.</p>
-        : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{members.map((item) => <article key={item.id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-800"><h4 className="font-medium text-slate-900 dark:text-white">{item.name}</h4><p className="mt-1 text-xs text-slate-500">Angkatan {item.graduationYear}{item.nis ? ` · NIS ${item.nis}` : ""}</p></article>)}</div>}
-    </div>
+        : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{members.map((item) => <article key={item.id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-800"><h4 className="font-medium text-slate-900 dark:text-white">{item.name}</h4><p className="mt-1 text-xs text-slate-500">Angkatan {item.graduationYear}{canReadStudentIdentifiers && item.nis ? ` · NIS ${item.nis}` : ""}</p></article>)}</div>}
+    </div>}
     {modalOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation"><form onSubmit={submitEvent} className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"><div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800"><div><h3 className="font-semibold text-slate-900 dark:text-white">Buat kegiatan komunitas</h3><p className="mt-1 text-xs text-slate-500">Data kegiatan disimpan untuk pesantren aktif.</p></div><button type="button" onClick={() => setModalOpen(false)} disabled={saving} aria-label="Tutup" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button></div>
       <div className="space-y-4 p-5"><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Nama kegiatan<input autoFocus required maxLength={180} value={draft.title} onChange={(event) => setDraft((value) => ({ ...value, title: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label>
         <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Jenis kegiatan<select value={draft.eventType} onChange={(event) => setDraft((value) => ({ ...value, eventType: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700">{COMMUNITY_EVENT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Tanggal dan waktu<input type="datetime-local" required value={draft.startsAt} onChange={(event) => setDraft((value) => ({ ...value, startsAt: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label></div>

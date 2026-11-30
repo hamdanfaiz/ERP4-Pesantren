@@ -227,6 +227,31 @@ async function main() {
       'ppdb.action.update-stage': false,
     });
     users.push(ppdbActionsRestrictedUser);
+    const masterDataStructureLimitedUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-master-data-building-only', {
+      'master-data': true,
+      'master-data.tab.entities': false,
+      'master-data.tab.students': false,
+      'master-data.field.student-records': false,
+      'master-data.tab.structure': true,
+      'master-data.tab.buildings': true,
+      'master-data.tab.rooms': false,
+      'master-data.tab.classes': false,
+      'master-data.tab.structure-map': false,
+      'master-data.action.manage-structures': true,
+    });
+    users.push(masterDataStructureLimitedUser);
+    const masterDataStudentReadOnlyUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-master-data-minimal-student-fields', {
+      'master-data': true,
+      'master-data.tab.entities': true,
+      'master-data.tab.students': true,
+      'master-data.field.student-records': true,
+      'master-data.field.student-identifiers': false,
+      'master-data.field.student-contact': false,
+      'master-data.field.student-personal-details': false,
+      'master-data.field.student-health': false,
+      'master-data.action.export-students': true,
+    });
+    users.push(masterDataStudentReadOnlyUser);
     const { data: gradeReferenceRows, error: gradeReferenceError } = await admin.from('tenant_reference_items').insert({
       tenant_id: tenantIds[0],
       domain: 'academic_grade_level',
@@ -499,6 +524,8 @@ async function main() {
     const otherTenantMarketplaceAdminToken = await signIn(anon, users[11]);
     const hrisNoPermissionToken = await signIn(anon, hrisNoPermissionUser);
     const forcedPasswordToken = await signIn(anon, users[12]);
+    const masterDataStructureLimitedToken = await signIn(anon, masterDataStructureLimitedUser);
+    const masterDataStudentReadOnlyToken = await signIn(anon, masterDataStudentReadOnlyUser);
     const port = await availablePort();
     const apiBase = `http://127.0.0.1:${port}`;
 
@@ -2424,6 +2451,28 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.notEqual(foreignGuardianInvitation.status, 201, 'A tenant Admin cannot create an invitation for a Guardian owned by another tenant.');
 
     const masterDataAuthHeaders = { Authorization: `Bearer ${adminToken}` };
+    const masterDataStructureLimitedHeaders = { Authorization: `Bearer ${masterDataStructureLimitedToken}` };
+    const masterDataStructureLimitedResponse = await fetch(`${referenceApiBase}/api/master-data/structures`, {
+      headers: masterDataStructureLimitedHeaders,
+    });
+    assert.equal(masterDataStructureLimitedResponse.status, 200,
+      'An Admin with only the Gedung tab can load permitted structure references.');
+    const masterDataStructureLimited = await masterDataStructureLimitedResponse.json();
+    assert.deepEqual([...new Set(masterDataStructureLimited.records.map((record) => record.category))], ['Gedung'],
+      'The structures API filters Kamar and Kelas when only Gedung is permitted.');
+    const masterDataStudentTabDenied = await fetch(`${referenceApiBase}/api/master-data/students`, {
+      headers: masterDataStructureLimitedHeaders,
+    });
+    assert.equal(masterDataStudentTabDenied.status, 403,
+      'Direct student-list requests are denied when the account-level Santri tab is disabled.');
+    const masterDataRoomWriteDenied = await fetch(`${referenceApiBase}/api/master-data/structures/Kamar`, {
+      method: 'POST',
+      headers: { ...masterDataStructureLimitedHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record: { id: `DENIED-ROOM-${fixtureSuffix}`, name: `Kamar Ditolak ${fixtureSuffix}`, category: 'Kamar', status: 'Active' } }),
+    });
+    assert.equal(masterDataRoomWriteDenied.status, 403,
+      'Direct Kamar creation is denied even when the account can manage Gedung structures.');
+
     const namingSeriesResponse = await fetch(`${referenceApiBase}/api/master-data/naming-series`, {
       headers: masterDataAuthHeaders,
     });
@@ -2701,6 +2750,60 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       'Sensitive identity values are encrypted before database persistence.');
     assert.notEqual(masterDataImportedStudent.nik_ciphertext, masterDataImportNik);
     assert.notEqual(masterDataImportedStudent.nisn_ciphertext, masterDataImportNisn);
+
+    const masterDataStudentReadOnlyHeaders = { Authorization: `Bearer ${masterDataStudentReadOnlyToken}` };
+    const limitedStudentListResponse = await fetch(`${referenceApiBase}/api/master-data/students?search=${encodeURIComponent(masterDataImportSourceId)}`, {
+      headers: masterDataStudentReadOnlyHeaders,
+    });
+    assert.equal(limitedStudentListResponse.status, 200,
+      'An Admin with the student-records field can load the Santri directory.');
+    const limitedStudentList = await limitedStudentListResponse.json();
+    const limitedStudentFromList = limitedStudentList.records.find((record) => record.id === masterDataImportSourceId);
+    assert.ok(limitedStudentFromList, 'The limited account can see the permitted student row.');
+    const limitedStudentDetailResponse = await fetch(`${referenceApiBase}/api/master-data/students/${encodeURIComponent(masterDataImportedStudent.id)}`, {
+      headers: masterDataStudentReadOnlyHeaders,
+    });
+    assert.equal(limitedStudentDetailResponse.status, 200,
+      'An Admin with the Santri tab can open a profile while field groups are restricted.');
+    const limitedStudentDetail = (await limitedStudentDetailResponse.json()).record;
+    for (const record of [limitedStudentFromList, limitedStudentDetail]) {
+      for (const field of [
+        'nis', 'nik', 'nisn', 'hasNik', 'hasNis', 'hasNisn', 'phone', 'email', 'parentName', 'parentPhone',
+        'address', 'gender', 'dob', 'date_of_birth', 'religion', 'medical', 'bloodType',
+      ]) {
+        assert.equal(Object.hasOwn(record, field), false,
+          `The limited student response excludes denied identity/contact/personal/health field ${field}.`);
+      }
+    }
+    const limitedStudentUpdateResponse = await fetch(`${referenceApiBase}/api/master-data/students/${encodeURIComponent(masterDataImportedStudent.id)}`, {
+      method: 'PUT',
+      headers: { ...masterDataStudentReadOnlyHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record: { id: masterDataImportSourceId, name: `Tidak boleh diubah ${fixtureSuffix}` } }),
+    });
+    assert.equal(limitedStudentUpdateResponse.status, 403,
+      'Student updates are denied when required field groups are not readable by the account.');
+    const limitedStudentImportResponse = await fetch(`${referenceApiBase}/api/master-data/students/import/preview`, {
+      method: 'POST',
+      headers: { ...masterDataStudentReadOnlyHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rows: [masterDataImportRow] }),
+    });
+    assert.equal(limitedStudentImportResponse.status, 403,
+      'Student imports are denied when identity and contact fields are restricted.');
+    const limitedStudentExportResponse = await fetch(`${referenceApiBase}/api/master-data/students/export`, {
+      headers: masterDataStudentReadOnlyHeaders,
+    });
+    assert.equal(limitedStudentExportResponse.status, 200,
+      'The account can export the permitted basic student fields.');
+    const limitedStudentExport = await limitedStudentExportResponse.json();
+    const limitedExportedStudent = limitedStudentExport.records.find((record) => record.id === masterDataImportSourceId);
+    assert.ok(limitedExportedStudent, 'The limited export includes the permitted student row.');
+    assert.equal(Object.hasOwn(limitedExportedStudent, 'nis'), false,
+      'The limited export omits NIS when student-identifiers is denied.');
+    const deniedSensitiveStudentExportResponse = await fetch(`${referenceApiBase}/api/master-data/students/export?includeSensitive=true`, {
+      headers: masterDataStudentReadOnlyHeaders,
+    });
+    assert.equal(deniedSensitiveStudentExportResponse.status, 403,
+      'Sensitive export is denied when identifier and contact field permissions are disabled.');
 
     const masterDataImportAuditRows = await admin.from('master_data_audit_events')
       .select('tenant_id, actor_user_id, entity_type, entity_id, action, changed_fields, change_source')
@@ -4092,6 +4195,35 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(membershipRow?.student_id, tahfidzStudentId);
     assert.equal(membershipRow?.halaqah_id, halaqah.halaqahId);
     assert.equal(membershipRow?.status, 'active');
+
+    const santriTahfidzSnapshotResponse = await fetch(`${referenceApiBase}/api/tahfidz/snapshot`, {
+      headers: { Authorization: `Bearer ${santriToken}` },
+    });
+    assert.equal(santriTahfidzSnapshotResponse.status, 200, 'A linked Santri can read their Tahfidz snapshot.');
+    const santriTahfidzSnapshot = await santriTahfidzSnapshotResponse.json();
+    assert.ok(santriTahfidzSnapshot.halaqahs.some((item) => item.id === halaqah.halaqahId),
+      'The linked Santri can see their active Halaqah even when dashboard-only aggregate counts are unavailable.');
+
+    const { error: restrictSantriHalaqahTabError } = await admin.from('profiles')
+      .update({ module_permissions: {
+        tahfidz: true, academic: true, cbt: true, lms: true,
+        'tahfidz.tab.halaqah': false,
+      } })
+      .eq('tenant_id', tenantIds[0])
+      .eq('user_id', users[1].uid);
+    assert.equal(restrictSantriHalaqahTabError, null, 'The local Santri fixture can receive a temporary tab override.');
+    const restrictedSantriTahfidzSnapshotResponse = await fetch(`${referenceApiBase}/api/tahfidz/snapshot`, {
+      headers: { Authorization: `Bearer ${santriToken}` },
+    });
+    assert.equal(restrictedSantriTahfidzSnapshotResponse.status, 200, 'Other authorized Tahfidz tabs remain available after the Halaqah tab is restricted.');
+    const restrictedSantriTahfidzSnapshot = await restrictedSantriTahfidzSnapshotResponse.json();
+    assert.deepEqual(restrictedSantriTahfidzSnapshot.halaqahs, [],
+      'The snapshot must not disclose Halaqah data when the per-account Halaqah tab is denied.');
+    const { error: restoreSantriPermissionsError } = await admin.from('profiles')
+      .update({ module_permissions: { tahfidz: true, academic: true, cbt: true, lms: true } })
+      .eq('tenant_id', tenantIds[0])
+      .eq('user_id', users[1].uid);
+    assert.equal(restoreSantriPermissionsError, null, 'The temporary local Santri permission override is restored.');
 
     const setoranPayload = {
       studentId: tahfidzStudentId,

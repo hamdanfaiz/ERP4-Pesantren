@@ -4,6 +4,7 @@ import { Activity, AlertCircle, BookOpen, CheckCircle2, RefreshCw, TrendingUp, U
 import type { LucideIcon } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
+import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { calculateDashboardNetCashflow } from "../utils/dashboardCashflow";
 import { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity } from "../utils/dashboardFinanceTrend";
 import { ERPTabs } from "../components/ERPDesignSystem";
@@ -12,6 +13,13 @@ const SupabaseDashboardBarChart = React.lazy(() => import("../components/Supabas
 
 type DashboardPeriod = "today" | "week" | "month" | "year";
 type IntelligenceTab = "executive" | "predictive" | "tahfidz-ai" | "warehouse" | "knowledge";
+const INTELLIGENCE_TABS: Array<{ id: IntelligenceTab; label: string }> = [
+  { id: "executive", label: "Dasbor Eksekutif" },
+  { id: "predictive", label: "Tren Keuangan" },
+  { id: "tahfidz-ai", label: "Capaian Tahfidz" },
+  { id: "warehouse", label: "Ringkasan Data" },
+  { id: "knowledge", label: "Pencarian Dokumen" },
+];
 type DashboardSnapshot = {
   ppdb: { enabled: boolean; total?: number; accepted?: number; pending?: number; stages?: Array<{ stage: string; count: number }> };
   masterData: { enabled: boolean; activeStudents?: number; maleStudents?: number; femaleStudents?: number };
@@ -57,10 +65,11 @@ function monthChangeCaption(current: number, previous: number, previousMonth: st
   return `${movement} ${rupiah(Math.abs(difference))}${percentage} dibanding ${monthLabel(previousMonth)}.`;
 }
 
-async function loadDashboard(period: DashboardPeriod, surface: "dashboard" | "intelligence", signal?: AbortSignal) {
+async function loadDashboard(period: DashboardPeriod, surface: "dashboard" | "intelligence", signal?: AbortSignal, view?: IntelligenceTab) {
   const token = await getAccessToken();
   if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
   const query = new URLSearchParams({ period, surface });
+  if (surface === "intelligence" && view) query.set("view", view);
   const response = await fetch(`/api/dashboard/snapshot?${query.toString()}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     cache: "no-store",
@@ -106,12 +115,19 @@ function MetricCard({ title, value, caption, icon: Icon, accent = "emerald" }: {
 export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?: "dashboard" | "intelligence" }) {
   const { role, user } = useAuth();
   const isIntelligence = surface === "intelligence";
-  const canViewTahfidz = Boolean(user)
-    && ["Admin", "SuperAdmin"].includes(role || "")
+  const permission = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const canViewDashboard = permission("dashboard.tab.overview");
+  const intelligenceTabs = useMemo(() => INTELLIGENCE_TABS.filter((tab) => permission(`intelligence.tab.${tab.id}`)), [role, user?.modulePermissions]);
+  const canViewTahfidz = permission("intelligence.tab.tahfidz-ai")
+    && permission("intelligence.field.tahfidz-leaderboard")
     && user?.modulePermissions?.tahfidz !== false;
-  const canSearchDocuments = Boolean(user)
-    && ["Admin", "SuperAdmin"].includes(role || "")
+  const canSearchDocuments = permission("intelligence.tab.knowledge")
+    && permission("intelligence.field.document-search")
     && user?.modulePermissions?.document !== false;
+  const canReadAdmissions = isIntelligence ? permission("intelligence.field.operational-metrics") : permission("dashboard.field.admissions-summary");
+  const canReadStudents = isIntelligence ? permission("intelligence.field.operational-metrics") : permission("dashboard.field.student-summary");
+  const canReadFinance = isIntelligence ? permission("intelligence.field.operational-metrics") : permission("dashboard.field.finance-summary");
+  const canReadSignals = isIntelligence ? permission("intelligence.field.operational-metrics") : permission("dashboard.field.operational-signals");
   const [period, setPeriod] = useState<DashboardPeriod>("year");
   const [snapshot, setSnapshot] = useState<DashboardSnapshot>(emptySnapshot);
   const [loading, setLoading] = useState(true);
@@ -119,6 +135,9 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
   const [notice, setNotice] = useState("");
   const [reloadVersion, setReloadVersion] = useState(0);
   const [intelligenceTab, setIntelligenceTab] = useState<IntelligenceTab>("executive");
+  const effectiveIntelligenceTab = intelligenceTabs.some((tab) => tab.id === intelligenceTab)
+    ? intelligenceTab
+    : intelligenceTabs[0]?.id || "executive";
   const [tahfidzLeaderboard, setTahfidzLeaderboard] = useState<TahfidzLeaderboard | null>(null);
   const [tahfidzLeaderboardLoading, setTahfidzLeaderboardLoading] = useState(false);
   const [tahfidzLeaderboardError, setTahfidzLeaderboardError] = useState("");
@@ -134,12 +153,12 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     const controller = new AbortController();
     setSnapshot(emptySnapshot);
     setError("");
-    if (!["Admin", "SuperAdmin"].includes(role || "")) {
+    if (!(isIntelligence ? intelligenceTabs.length > 0 : canViewDashboard)) {
       setLoading(false);
       return () => controller.abort();
     }
     setLoading(true);
-    loadDashboard(period, surface, controller.signal)
+    loadDashboard(period, surface, controller.signal, isIntelligence ? effectiveIntelligenceTab : undefined)
       .then((result) => {
         if (controller.signal.aborted) return;
         setSnapshot(result);
@@ -156,10 +175,10 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [period, reloadVersion, role, surface, user?.tenantId, user?.uid]);
+  }, [canViewDashboard, effectiveIntelligenceTab, intelligenceTabs.length, isIntelligence, period, reloadVersion, role, surface, user?.tenantId, user?.uid]);
 
   useEffect(() => {
-    if (!isIntelligence || intelligenceTab !== "tahfidz-ai" || !canViewTahfidz) {
+    if (!isIntelligence || effectiveIntelligenceTab !== "tahfidz-ai" || !canViewTahfidz) {
       setTahfidzLeaderboard(null);
       setTahfidzLeaderboardError("");
       setTahfidzLeaderboardLoading(false);
@@ -176,11 +195,11 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       })
       .finally(() => { if (!controller.signal.aborted) setTahfidzLeaderboardLoading(false); });
     return () => controller.abort();
-  }, [canViewTahfidz, intelligenceTab, isIntelligence, tahfidzLeaderboardLimit, tahfidzReloadVersion, user?.tenantId, user?.uid]);
+  }, [canViewTahfidz, effectiveIntelligenceTab, isIntelligence, tahfidzLeaderboardLimit, tahfidzReloadVersion, user?.tenantId, user?.uid]);
 
   useEffect(() => {
     const query = documentSearchQuery.trim();
-    if (!isIntelligence || intelligenceTab !== "knowledge" || !canSearchDocuments || query.length < 2) {
+    if (!isIntelligence || effectiveIntelligenceTab !== "knowledge" || !canSearchDocuments || query.length < 2) {
       setDocumentSearchResults([]);
       setDocumentSearchError("");
       setDocumentSearchLoading(false);
@@ -193,7 +212,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       try {
         const token = await getAccessToken();
         if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
-        const params = new URLSearchParams({ search: query });
+        const params = new URLSearchParams({ search: query, surface: "intelligence" });
         const response = await fetch(`/api/documents?${params.toString()}`, {
           headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
           cache: "no-store",
@@ -213,7 +232,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       }
     }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [canSearchDocuments, documentSearchQuery, intelligenceTab, isIntelligence, user?.tenantId, user?.uid]);
+  }, [canSearchDocuments, documentSearchQuery, effectiveIntelligenceTab, isIntelligence, user?.tenantId, user?.uid]);
 
   const finance = snapshot.finance;
   const netCashflow = calculateDashboardNetCashflow(finance);
@@ -270,6 +289,12 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     </main>;
   }
 
+  if (isIntelligence ? intelligenceTabs.length === 0 : !canViewDashboard) {
+    return <main className="mx-auto max-w-4xl rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+      Akses ke ringkasan ini belum diberikan untuk akun Anda.
+    </main>;
+  }
+
   return <main className="mx-auto max-w-7xl space-y-6 pb-10">
     <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
       <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">{isIntelligence ? "Analitik operasional" : "Ringkasan pesantren"}</p><h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{isIntelligence ? "Analitik operasional pesantren" : "Ringkasan eksekutif pesantren"}</h1><p className="mt-1 text-sm text-slate-500">Indikator PPDB, santri aktif, tagihan, dan arus kas pesantren.</p></div>
@@ -286,59 +311,65 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
 
-    {isIntelligence && <ERPTabs tabs={[
-      { id: "executive", label: "Dasbor Eksekutif" },
-      { id: "predictive", label: "Tren Keuangan" },
-      { id: "tahfidz-ai", label: "Capaian Tahfidz" },
-      { id: "warehouse", label: "Ringkasan Data" },
-      { id: "knowledge", label: "Pencarian Dokumen" },
-    ]} value={intelligenceTab} onChange={(id) => setIntelligenceTab(id as IntelligenceTab)} ariaLabel="Bagian pusat data analitik" />}
+    {isIntelligence && <ERPTabs tabs={intelligenceTabs} value={effectiveIntelligenceTab} onChange={(id) => setIntelligenceTab(id as IntelligenceTab)} ariaLabel="Bagian pusat data analitik" />}
 
-    {isIntelligence && intelligenceTab !== "executive" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    {isIntelligence && effectiveIntelligenceTab !== "executive" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <div>
-        <h2 className="font-semibold text-slate-900 dark:text-white">{({ predictive: "Analitik Prediktif", "tahfidz-ai": "Mesin AI Tahfidz", warehouse: "Gudang Data", knowledge: "Pusat Pengetahuan" } as Record<Exclude<IntelligenceTab, "executive">, string>)[intelligenceTab]}</h2>
+        <h2 className="font-semibold text-slate-900 dark:text-white">{({ predictive: "Analitik Prediktif", "tahfidz-ai": "Mesin AI Tahfidz", warehouse: "Gudang Data", knowledge: "Pusat Pengetahuan" } as Record<Exclude<IntelligenceTab, "executive">, string>)[effectiveIntelligenceTab as Exclude<IntelligenceTab, "executive">]}</h2>
         <p className="mt-1 text-sm text-slate-500">{({
           predictive: "Tren operasional berdasarkan ringkasan data. Ini bukan prediksi AI.",
           "tahfidz-ai": "Ringkasan ini menggunakan aturan yang jelas dari data operasional.",
           warehouse: "Ringkasan dihitung dari data operasional yang tersedia.",
           knowledge: "Sinyal operasional yang tersedia dari modul berizin; indeks dokumen pengetahuan belum terpasang.",
-        } as Record<Exclude<IntelligenceTab, "executive">, string>)[intelligenceTab]}</p>
+        } as Record<Exclude<IntelligenceTab, "executive">, string>)[effectiveIntelligenceTab as Exclude<IntelligenceTab, "executive">]}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"} caption="Data Induk" icon={Users} />
-        <MetricCard title="Pendaftar proses" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.pending || 0) : "—"} caption="PPDB" icon={Activity} accent="blue" />
-        <MetricCard title="Tagihan terbuka" value={loading ? "—" : finance.enabled ? String(finance.openBillCount || 0) : "—"} caption={finance.enabled ? rupiah(finance.outstandingAmount || 0) : "—"} icon={Wallet} accent="amber" />
-        <MetricCard title={`Arus kas · ${periodLabel[period]}`} value={loading ? "—" : finance.enabled ? rupiah(netCashflow) : "—"} caption="Data operasional pesantren" icon={TrendingUp} accent={netCashflow < 0 ? "rose" : "emerald"} />
-      </div>
-      {loading ? <p className="text-sm text-slate-500">Memuat sinyal…</p> : operationalSignals.length ? <ul className="grid gap-3 md:grid-cols-2">{operationalSignals.map((signal) => <li key={signal.title} className={`rounded-lg border p-4 ${signal.tone === "rose" ? "border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/20" : signal.tone === "amber" ? "border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/20" : "border-blue-200 bg-blue-50 dark:border-blue-900/60 dark:bg-blue-950/20"}`}><p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{signal.title}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{signal.detail}</p></li>)}</ul> : <p className="text-sm text-slate-500">Belum ada sinyal operasional pada rentang dan izin modul saat ini.</p>}
+      {permission("intelligence.field.operational-metrics") && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {canReadStudents && <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"} caption="Data Induk" icon={Users} />}
+        {canReadAdmissions && <MetricCard title="Pendaftar proses" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.pending || 0) : "—"} caption="PPDB" icon={Activity} accent="blue" />}
+        {canReadFinance && <MetricCard title="Tagihan terbuka" value={loading ? "—" : finance.enabled ? String(finance.openBillCount || 0) : "—"} caption={finance.enabled ? rupiah(finance.outstandingAmount || 0) : "—"} icon={Wallet} accent="amber" />}
+        {canReadFinance && <MetricCard title={`Arus kas · ${periodLabel[period]}`} value={loading ? "—" : finance.enabled ? rupiah(netCashflow) : "—"} caption="Data operasional pesantren" icon={TrendingUp} accent={netCashflow < 0 ? "rose" : "emerald"} />}
+      </div>}
+      {canReadSignals && (loading ? <p className="text-sm text-slate-500">Memuat sinyal…</p> : operationalSignals.length ? <ul className="grid gap-3 md:grid-cols-2">{operationalSignals.map((signal) => <li key={signal.title} className={`rounded-lg border p-4 ${signal.tone === "rose" ? "border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/20" : signal.tone === "amber" ? "border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/20" : "border-blue-200 bg-blue-50 dark:border-blue-900/60 dark:bg-blue-950/20"}`}><p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{signal.title}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{signal.detail}</p></li>)}</ul> : <p className="text-sm text-slate-500">Belum ada sinyal operasional pada rentang dan izin modul saat ini.</p>)}
+      {effectiveIntelligenceTab === "knowledge" && canSearchDocuments && <section className="space-y-3">
+        <label className="block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="intelligence-document-search">Cari dokumen pesantren</label>
+        <input id="intelligence-document-search" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" value={documentSearchQuery} onChange={(event) => setDocumentSearchQuery(event.target.value)} placeholder="Masukkan nomor atau pokok surat…" />
+        {documentSearchError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{documentSearchError}</p>}
+        {documentSearchLoading && <p role="status" className="text-sm text-slate-500">Mencari dokumen…</p>}
+        {documentSearchResults.length > 0 && <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">{documentSearchResults.map((item) => <li key={item.id} className="p-3"><p className="font-medium text-slate-900 dark:text-white">{item.documentNumber} · {item.subject}</p><p className="mt-1 text-xs text-slate-500">{item.documentDate} · {item.direction === "incoming" ? "Surat masuk" : item.direction === "outgoing" ? "Surat keluar" : "Surat internal"} · {item.status}</p></li>)}</ul>}
+      </section>}
+      {effectiveIntelligenceTab === "tahfidz-ai" && canViewTahfidz && <section className="overflow-hidden rounded-xl border border-amber-200 dark:border-amber-900/50">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-950/20"><div><h3 className="font-semibold text-slate-900 dark:text-white">Peringkat capaian hafalan</h3><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Urutan santri berdasarkan jumlah ayat hafalan yang tercatat.</p></div><div className="flex gap-2"><select aria-label="Jumlah santri pada peringkat" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" value={tahfidzLeaderboardLimit} onChange={(event) => setTahfidzLeaderboardLimit(Number(event.target.value) as 5 | 20)}><option value={5}>5 santri</option><option value={20}>20 santri</option></select><button type="button" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700" onClick={() => setTahfidzReloadVersion((value) => value + 1)} disabled={tahfidzLeaderboardLoading}>Muat ulang</button></div></div>
+        {tahfidzLeaderboardError && <p role="alert" className="p-4 text-sm text-rose-700 dark:text-rose-300">{tahfidzLeaderboardError}</p>}
+        {tahfidzLeaderboardLoading ? <p role="status" className="p-6 text-center text-sm text-slate-500">Memuat peringkat…</p> : tahfidzLeaderboard?.students.length ? <div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950"><tr><th className="px-4 py-3">Peringkat</th><th className="px-4 py-3">Santri</th><th className="px-4 py-3">Kelas</th><th className="px-4 py-3">Halaqah</th><th className="px-4 py-3 text-right">Ayat hafalan</th></tr></thead><tbody className="divide-y divide-slate-200 dark:divide-slate-800">{tahfidzLeaderboard.students.map((student) => <tr key={student.id}><td className="px-4 py-3 font-semibold">#{student.rank}</td><td className="px-4 py-3">{student.name}</td><td className="px-4 py-3">{student.grade || "—"}</td><td className="px-4 py-3">{student.halaqah || "—"}</td><td className="px-4 py-3 text-right tabular-nums">{student.hafalanAyahs ?? student.ziyadahAyahs ?? 0}</td></tr>)}</tbody></table></div> : <p className="p-6 text-center text-sm text-slate-500">Belum ada setoran Tahfidz pada cakupan yang dapat dilihat.</p>}
+      </section>}
     </section> : <>
 
-    {isIntelligence && <section aria-labelledby="operational-signals-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    {isIntelligence && canReadSignals && <section aria-labelledby="operational-signals-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex items-start justify-between gap-3"><div><h2 id="operational-signals-heading" className="font-semibold text-slate-900 dark:text-white">Hal yang perlu diperhatikan</h2><p className="mt-1 text-xs text-slate-500">Antrian dan tagihan menunjukkan kondisi saat ini; arus kas mengikuti rentang yang dipilih.</p></div><Activity className="h-5 w-5 text-emerald-600 dark:text-emerald-300" /></div>
       {loading ? <p className="mt-5 text-sm text-slate-500">Menghitung indikator…</p> : operationalSignals.length > 0 ? <ul className="mt-4 grid gap-3 md:grid-cols-2">{operationalSignals.map((signal) => <li key={signal.title} className={`rounded-lg border p-4 ${signal.tone === "rose" ? "border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/20" : signal.tone === "amber" ? "border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/20" : "border-blue-200 bg-blue-50 dark:border-blue-900/60 dark:bg-blue-950/20"}`}><p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{signal.title}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{signal.detail}</p></li>)}</ul> : <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">Belum ada hal yang memerlukan tindak lanjut pada data dan modul yang dapat Anda lihat.</p>}
     </section>}
 
     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Indikator utama">
-      <MetricCard title="Total pendaftar PPDB" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.total || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : snapshot.ppdb.enabled ? `${snapshot.ppdb.accepted || 0} diterima · ${snapshot.ppdb.pending || 0} masih dalam proses` : error ? "Data PPDB belum dapat dimuat." : "Izin modul PPDB tidak diberikan"} icon={Users} accent="blue" />
-      <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : snapshot.masterData.enabled ? `${snapshot.masterData.maleStudents || 0} putra · ${snapshot.masterData.femaleStudents || 0} putri` : error ? "Data Induk belum dapat dimuat." : "Izin Data Induk tidak diberikan"} icon={BookOpen} />
-      <MetricCard title="Sisa tagihan" value={loading ? "—" : finance.enabled ? rupiah(finance.outstandingAmount || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? `${finance.openBillCount || 0} tagihan terbuka` : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={Wallet} accent="amber" />
-      <MetricCard title="Saldo titipan santri" value={loading ? "—" : finance.enabled ? rupiah(finance.walletLiability || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? "Kewajiban dompet santri yang masih tersisa" : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={Wallet} accent="blue" />
-      <MetricCard title={`Arus kas · ${periodLabel[period]}`} value={loading ? "—" : finance.enabled ? rupiah(netCashflow) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? `${rupiah(finance.periodIncome || 0)} pendapatan + ${rupiah(finance.periodWalletDeposits || 0)} titipan masuk − ${rupiah(finance.periodExpense || 0)} pengeluaran; belanja dari saldo titipan tidak dihitung lagi sebagai arus keluar kas. Bukan saldo bank.` : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={TrendingUp} accent={netCashflow < 0 ? "rose" : "emerald"} />
+      {canReadAdmissions && <MetricCard title="Total pendaftar PPDB" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.total || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : snapshot.ppdb.enabled ? `${snapshot.ppdb.accepted || 0} diterima · ${snapshot.ppdb.pending || 0} masih dalam proses` : error ? "Data PPDB belum dapat dimuat." : "Izin modul PPDB tidak diberikan"} icon={Users} accent="blue" />}
+      {canReadStudents && <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : snapshot.masterData.enabled ? `${snapshot.masterData.maleStudents || 0} putra · ${snapshot.masterData.femaleStudents || 0} putri` : error ? "Data Induk belum dapat dimuat." : "Izin Data Induk tidak diberikan"} icon={BookOpen} />}
+      {canReadFinance && <MetricCard title="Sisa tagihan" value={loading ? "—" : finance.enabled ? rupiah(finance.outstandingAmount || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? `${finance.openBillCount || 0} tagihan terbuka` : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={Wallet} accent="amber" />}
+      {canReadFinance && <MetricCard title="Saldo titipan santri" value={loading ? "—" : finance.enabled ? rupiah(finance.walletLiability || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? "Kewajiban dompet santri yang masih tersisa" : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={Wallet} accent="blue" />}
+      {canReadFinance && <MetricCard title={`Arus kas · ${periodLabel[period]}`} value={loading ? "—" : finance.enabled ? rupiah(netCashflow) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? `${rupiah(finance.periodIncome || 0)} pendapatan + ${rupiah(finance.periodWalletDeposits || 0)} titipan masuk − ${rupiah(finance.periodExpense || 0)} pengeluaran; belanja dari saldo titipan tidak dihitung lagi sebagai arus keluar kas. Bukan saldo bank.` : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={TrendingUp} accent={netCashflow < 0 ? "rose" : "emerald"} />}
     </section>
 
     <section className="grid gap-6 xl:grid-cols-2">
-      <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      {canReadAdmissions && <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Alur pendaftaran PPDB</h2><p className="mt-1 text-xs text-slate-500">Jumlah calon santri per tahap seleksi.</p></div><Activity className="h-5 w-5 text-blue-600 dark:text-blue-300" /></div>
         {loading ? <p className="mt-8 text-sm text-slate-500">Memuat data…</p> : !snapshot.ppdb.enabled ? <p className="mt-8 text-sm text-slate-500">{error ? "Ringkasan PPDB belum dapat dimuat." : "Data PPDB disembunyikan karena izin modul tidak tersedia."}</p> : stageRows.length ? <div className="mt-5 h-64"><React.Suspense fallback={<p className="pt-16 text-center text-sm text-slate-500">Memuat grafik…</p>}><SupabaseDashboardBarChart kind="ppdb-stages" data={stageRows} /></React.Suspense></div> : <p className="mt-8 text-sm text-slate-500">Belum ada calon santri.</p>}
-      </article>
+      </article>}
 
-      <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      {canReadFinance && <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Arus kas tercatat</h2><p className="mt-1 text-xs text-slate-500">Pendapatan, titipan masuk/pemakaian, dan pengeluaran per bulan.</p></div><TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-300" /></div>
         {loading ? <p className="mt-8 text-sm text-slate-500">Memuat data…</p> : !finance.enabled ? <p className="mt-8 text-sm text-slate-500">{error ? "Ringkasan keuangan belum dapat dimuat." : "Data keuangan disembunyikan karena izin modul tidak tersedia."}</p> : hasMonthlyFinanceActivity && finance.monthlyTrend?.length ? <div className="mt-5 h-64"><React.Suspense fallback={<p className="pt-16 text-center text-sm text-slate-500">Memuat grafik…</p>}><SupabaseDashboardBarChart kind="finance-monthly" data={finance.monthlyTrend} /></React.Suspense></div> : <p className="mt-8 text-sm text-slate-500">Belum ada transaksi keuangan pada buku besar.</p>}
-      </article>
+      </article>}
     </section>
 
-    {finance.enabled && <section aria-labelledby="completed-finance-trend-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    {canReadFinance && finance.enabled && <section aria-labelledby="completed-finance-trend-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h2 id="completed-finance-trend-heading" className="font-semibold text-slate-900 dark:text-white">Perbandingan arus kas bulanan</h2><p className="mt-1 text-xs text-slate-500">Grafik hanya membandingkan bulan yang sudah berakhir; bulan berjalan belum dihitung sebagai periode penuh.</p></div>
         {financeComparison && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:bg-white/5 dark:text-slate-200">
@@ -348,7 +379,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       {financeTrend.length ? <div className="mt-5 h-64"><React.Suspense fallback={<p className="pt-16 text-center text-sm text-slate-500">Memuat grafik…</p>}><SupabaseDashboardBarChart kind="finance-completed" data={financeTrend} /></React.Suspense></div> : <p className="mt-6 rounded-lg border border-dashed border-slate-300 p-5 text-sm text-slate-500 dark:border-slate-700">{hasMonthlyFinanceActivity ? "Belum ada bulan lengkap untuk dibandingkan." : "Belum ada transaksi keuangan pada periode sebelumnya."}</p>}
     </section>}
 
-    {finance.enabled && <section className="grid gap-4 sm:grid-cols-3">
+    {canReadFinance && finance.enabled && <section className="grid gap-4 sm:grid-cols-3">
       {[{ label: "Belum dibayar", value: finance.unpaidCount || 0 }, { label: "Pembayaran sebagian", value: finance.partialCount || 0 }, { label: "Menunggu verifikasi", value: finance.verificationCount || 0 }].map((item) => <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"><p className="text-xs font-medium text-slate-500">{item.label}</p><p className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">{loading ? "—" : item.value}</p></div>)}
     </section>}
     </>}
