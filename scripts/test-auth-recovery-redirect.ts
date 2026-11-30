@@ -22,6 +22,7 @@ const originalValues = {
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY,
   appUrl: process.env.APP_URL,
   publicAppUrl: process.env.PUBLIC_APP_URL,
+  nodeEnv: process.env.NODE_ENV,
 };
 
 process.env.SUPABASE_URL = "https://supabase.test";
@@ -52,6 +53,24 @@ try {
   assert.equal(capturedBody?.type, "recovery");
   assert.equal(capturedBody?.email, "admin@example.test");
 
+  process.env.NODE_ENV = "development";
+  process.env.PUBLIC_APP_URL = "http://localhost:3000";
+  await createRecoveryLink("admin@example.test");
+  assert.equal(new URL(capturedUrl).searchParams.get("redirect_to"), "http://localhost:3000/?passwordRecovery=1",
+    "localhost tetap dapat digunakan oleh lingkungan pengembangan");
+
+  const developmentRequestUrl = capturedUrl;
+  process.env.NODE_ENV = "production";
+  for (const localUrl of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"]) {
+    process.env.PUBLIC_APP_URL = localUrl;
+    await assert.rejects(
+      () => createRecoveryLink("admin@example.test"),
+      /tidak boleh mengarah ke localhost pada layanan production/,
+      `tautan pemulihan production harus gagal tertutup untuk ${localUrl}`,
+    );
+    assert.equal(capturedUrl, developmentRequestUrl, "konfigurasi loopback ditolak sebelum permintaan tautan dikirim");
+  }
+
   console.log("Auth recovery redirect passed: Admin recovery links route to the reset form and callback detection covers PKCE and implicit flows.");
 } finally {
   globalThis.fetch = originalFetch;
@@ -63,5 +82,7 @@ try {
   else process.env.APP_URL = originalValues.appUrl;
   if (originalValues.publicAppUrl === undefined) delete process.env.PUBLIC_APP_URL;
   else process.env.PUBLIC_APP_URL = originalValues.publicAppUrl;
+  if (originalValues.nodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = originalValues.nodeEnv;
 }
 

@@ -654,12 +654,16 @@ function configuredPublicAppUrl(): URL {
   const configured = String(process.env.PUBLIC_APP_URL || process.env.APP_URL || "").trim();
   let url: URL;
   try { url = new URL(configured); } catch {
-    throw new IdentityUnavailableError("PUBLIC_APP_URL belum dikonfigurasi untuk tautan undangan Wali.");
+    throw new IdentityUnavailableError("Alamat aplikasi publik belum dikonfigurasi untuk tautan akun.");
   }
+  const hostname = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const isLoopbackHost = ["localhost", "127.0.0.1", "::1"].includes(hostname);
+  const isProduction = String(process.env.NODE_ENV || "").trim().toLowerCase() === "production";
   if (!["https:", "http:"].includes(url.protocol)
-      || (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname))
+      || (url.protocol !== "https:" && !isLoopbackHost)
+      || (isProduction && isLoopbackHost)
       || url.username || url.password || url.search || url.hash) {
-    throw new IdentityUnavailableError("PUBLIC_APP_URL tidak memenuhi konfigurasi keamanan.");
+    throw new IdentityUnavailableError("Alamat aplikasi publik harus HTTPS dan tidak boleh mengarah ke localhost pada layanan production.");
   }
   return url;
 }
