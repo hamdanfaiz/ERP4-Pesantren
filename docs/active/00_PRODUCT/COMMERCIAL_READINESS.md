@@ -961,3 +961,10 @@ Temuan ini menahan klaim “sudah sepenuhnya pindah” dan deployment final. Per
 - Form target dibuka dan dibatalkan tanpa menyimpan. Jadwal Talaqqi 25 Nov untuk santri berstatus arsip dan jadwal Munaqasyah 24 Nov masih berstatus Terjadwal pada 30 Nov. Source memakai penutupan manual melalui Selesaikan/Batalkan; belum ada transisi otomatis saat waktunya lewat. Perlu keputusan UX tentang sesi lampau dan jadwal historis santri arsip, bukan dianggap bug terkonfirmasi. Tidak ada tindakan menyelesaikan/membatalkan jadwal.
 - Bukti dan sisa gerbang role tersimpan di [Matriks Cakupan UAT Role dan Akun](ROLE_BASED_UAT_COVERAGE_2026-11-30.md). UAT UI ini tidak membuktikan penolakan endpoint lintas halaqah, akses tenant lain, akun Wali, role pegawai khusus, semua modul, DDL Production, atau pemulihan backup Production.
 - Tidak ada perubahan database, Auth, fixture, izin, flags, Production, deployment, PR, commit, atau push pada pemeriksaan browser ini. Fixture setoran yang tampak dibuat pada langkah UAT staging sebelumnya. Estimasi tidak dinaikkan: kematangan source/fitur tetap sekitar **85%**, handoff kesiapan Go Live sekitar **60%**, karena cakupan UAT dan gerbang Production tetap terbuka.
+
+### UAT simpan-baca setoran dan leaderboard Tahfidz — 30 November 2026
+
+- Pada preview PR #320 (`fe7bd84`) sebagai Ustadz UAT, satu setoran sintetis berhasil disimpan dan muncul kembali di Riwayat Setoran. Ringkasan aktivitas diperbarui dan leaderboard memeringkat dua santri menurut ayat unik yang dihafal (25 berbanding 5), bukan banyaknya catatan.
+- Pemilih santri dibatasi ke halaqah yang ditugaskan; pemilih surah dan rentang ayat memakai katalog Al-Qur'an. Tidak ada error konsol yang teramati pada alur ini.
+- Data sintetis tetap berada di VQE untuk skenario UAT berikutnya. Production tidak disentuh. Bukti ini belum menggantikan pengujian endpoint negatif lintas halaqah/tenant maupun UAT semua role dan modul.
+- PR #320 tetap draft sampai uji simpan-baca hak akses granular oleh Admin dan uji penolakan di luar batas role/tenant selesai.

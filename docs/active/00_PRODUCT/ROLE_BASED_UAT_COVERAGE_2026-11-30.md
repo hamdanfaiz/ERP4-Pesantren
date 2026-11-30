@@ -135,3 +135,11 @@ Pemeriksaan ini tidak menyimpan atau menghapus data, mengubah akun/izin, menguba
 3. Wali: masih membutuhkan relasi wali–santri sintetis kanonis sebelum membuat akun UAT.
 4. Pegawai Koperasi/Kantin, Laundry, ZIZWAF, HRIS, dan UKS: role operasional terpisah belum didukung baseline saat ini; jangan menyamarkan akun sebagai Admin atau Ustadz untuk menandai UAT lulus.
 5. UAT seluruh modul, role, tenant, simpan-baca, dan seluruh jalur API masih belum tuntas. UAT ini tidak membuktikan Production, backup/restore Production, atau paritas seluruh submodul.
+
+### UAT simpan-baca setoran dan pembaruan leaderboard — preview PR #320 — 30 November 2026
+
+- Sesi Ustadz sintetis pada preview PR #320 digunakan untuk menguji satu setoran baru di VQE. Catatan diberi penanda `UAT sintetis PR #320 — validasi setoran dan katalog ayat.`; tidak ada data Production yang digunakan.
+- Form hanya menawarkan santri di halaqah yang ditugaskan. Surah dipilih dari katalog Al-Qur'an dan ayat akhir dibatasi menurut surah serta ayat awal.
+- Setelah disimpan, setoran terbaca kembali di riwayat; ringkasan aktivitas diperbarui dan leaderboard menampilkan dua peserta dengan 25 ayat unik dibanding 5 ayat unik. Peringkat memakai ayat unik yang dihafal, bukan jumlah setoran.
+- Tidak ada error konsol yang teramati pada alur ini. Bukti ini mencakup satu skenario simpan-baca Ustadz dalam satu tenant staging; belum membuktikan penolakan request langsung lintas halaqah atau tenant.
+- Record sintetis sengaja dipertahankan di VQE untuk skenario UAT berikutnya; jangan salin ke Production. Tidak ada konfigurasi, izin, migrasi, atau data Production yang diubah.
