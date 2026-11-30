@@ -224,11 +224,5 @@ export function projectMasterDataStudentFields(actor: MasterDataPermissionActor,
   ) as Record<MasterDataStudentFieldGroup, boolean>;
   const strictUnknownFields = Object.values(canReadGroup).some((canRead) => !canRead);
   const record = projectNestedStudentFields(value, canReadGroup, strictUnknownFields) as Record<string, unknown>;
-  const canReadIdentifiers = canReadGroup.identifiers;
-  if (!canReadIdentifiers) {
-    record.hasNik = false;
-    record.hasNis = false;
-    record.hasNisn = false;
-  }
   return record;
 }

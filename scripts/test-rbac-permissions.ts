@@ -127,8 +127,8 @@ const studentProjection = projectMasterDataStudentFields({ role: "Admin", module
   address: "Alamat Uji", province: "Jawa Barat", postalCode: "40111", gender: "L", dob: "2012-01-01", date_of_birth: "2012-01-01", religion: "Islam", fatherJob: "Petani", familyIncome: "Rahasia", medical: "Alergi", bloodType: "O", grade: "VII",
 });
 assert.deepEqual(studentProjection, {
-  id: "student-1", name: "Santri Uji", hasNik: false, hasNis: false, hasNisn: false, grade: "VII",
-}, "Master Data response projection removes denied identity, contact, personal detail, and health groups");
+  id: "student-1", name: "Santri Uji", grade: "VII",
+}, "Master Data response projection omits denied identity metadata, contact, personal detail, and health groups");
 const studentProjectionAllowed = projectMasterDataStudentFields({ role: "Admin" }, { nik: "1234", phone: "081234567890", medical: "Alergi" });
 assert.equal(studentProjectionAllowed.nik, "1234");
 assert.equal(studentProjectionAllowed.phone, "081234567890");
@@ -151,7 +151,7 @@ const nestedStudentProjection = projectMasterDataStudentFields({ role: "Admin", 
   className: "VII-A", halaqah: "Halaqah 1",
 });
 assert.deepEqual(nestedStudentProjection, {
-  id: "student-2", name: "Santri Bertingkat", grade: "VII", hasNik: false, hasNis: false, hasNisn: false,
+  id: "student-2", name: "Santri Bertingkat", grade: "VII",
   className: "VII-A", halaqah: "Halaqah 1",
 }, "restricted Master Data projections fail closed for unknown/free-text details while preserving known student fields");
 const partialNestedProjection = projectMasterDataStudentFields({ role: "Admin", modulePermissions: {
