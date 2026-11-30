@@ -4,6 +4,14 @@ Tanggal pemeriksaan: 30 November 2026
 Lingkungan: preview Hostinger PR #320 dan staging utama Hostinger, keduanya terhubung ke tenant VQE staging (hasil diberi label per lingkungan)
 Production: tidak dibuka dan tidak diubah
 
+## Pemeriksaan lanjutan tab Pencapaian Tahfidz — 30 November 2026
+
+- Pemilik melaporkan tab **Pencapaian Tahfidz** tidak terlihat setelah masuk sebagai Ustadz sintetis `ustadz-uat-20261121@example.invalid` pada preview PR #320.
+- Pembacaan terbatas pada profil sintetis VQE memastikan role `ustadz`, izin modul `tahfidz=true`, dan tidak adanya override `tahfidz.tab.badges`. Source PR memberi role Ustadz akses bawaan ke tab tersebut; override eksplisit `false` saja yang seharusnya menyembunyikannya.
+- Aset `TahfidzManager` yang disajikan preview memiliki SHA-256 sama dengan hasil build lokal dari commit PR saat ini. Ini mengurangi kemungkinan preview memakai bundle lama, tetapi belum membuktikan sesi browser memuat profil yang sama.
+- Komponen tab memakai pengguliran horizontal dan Pencapaian berada setelah tab Al-Qur’an. Karena pemeriksaan UI langsung berhenti sebelum keadaan halaman dapat diamati, laporan “tidak terlihat” belum dapat dibedakan antara tab tersembunyi oleh UI, tab di luar area yang terlihat, atau sesi/profil browser yang berbeda. **Gerbang UAT ini masih terbuka**; jangan menafsirkan laporan ini sebagai bukti deny override lulus.
+- Tidak ada izin atau data staging yang diubah. Production tidak dibaca atau diubah.
+
 ## Pembaruan UAT Santri — 30 November 2026
 
 Pembaruan ini menggantikan status “sesi login Santri tidak tampak” di bawah. Pemilik proyek masuk sebagai akun Santri sintetis `Santri UAT Akses 2026-11-28`; pemeriksaan dilakukan pada staging utama `lightgreen-jay-425688.hostingersite.com` dan preview PR #320 `modular-mistyrose-heron-40.hostingersite.com`, keduanya memakai VQE staging.

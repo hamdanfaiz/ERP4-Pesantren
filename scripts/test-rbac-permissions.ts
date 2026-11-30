@@ -300,6 +300,8 @@ assert.ok(healthcareServerSource.slice(healthcareReferenceGuardStart, healthcare
 
 assert.equal(isRolePermissionAllowed("Santri", "tahfidz.tab.peer-review"), true);
 assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.peer-review"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.badges", { tahfidz: true }), true, "Pencapaian Tahfidz stays visible to an Ustadz with the module enabled and no tab override");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.badges", { tahfidz: true, "tahfidz.tab.badges": false }), false, "an explicit per-account denial hides Pencapaian Tahfidz for the Ustadz account");
 assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.submit-peer-review"), true);
 assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.submit-peer-review"), false);
 assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.moderate-peer-review"), true);
