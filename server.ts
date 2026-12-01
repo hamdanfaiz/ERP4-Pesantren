@@ -4551,7 +4551,7 @@ async function startServer() {
         return res.status(400).json({ code: "NO_EMAIL", error: "Pengguna tidak memiliki alamat email terdaftar." });
       }
 
-      const link = await createRecoveryLink(targetData.email);
+      const link = await createRecoveryLink(targetData.email, req.get("origin"));
 
       return res.json({
         success: true,
@@ -4679,4 +4679,5 @@ async function startServer() {
 }
 
 startServer();
+
 
