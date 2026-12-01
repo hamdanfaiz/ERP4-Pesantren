@@ -22,6 +22,7 @@ const originalValues = {
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY,
   appUrl: process.env.APP_URL,
   publicAppUrl: process.env.PUBLIC_APP_URL,
+  authRedirectAllowedOrigins: process.env.AUTH_REDIRECT_ALLOWED_ORIGINS,
   nodeEnv: process.env.NODE_ENV,
 };
 
@@ -33,7 +34,9 @@ process.env.PUBLIC_APP_URL = "https://erp.example.test";
 const originalFetch = globalThis.fetch;
 let capturedUrl = "";
 let capturedBody: Record<string, unknown> | null = null;
+let fetchCallCount = 0;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  fetchCallCount += 1;
   capturedUrl = new URL(input instanceof Request ? input.url : String(input)).href;
   capturedBody = JSON.parse(String(init?.body || "{}")) as Record<string, unknown>;
   return new Response(JSON.stringify({
@@ -61,17 +64,49 @@ try {
 
   const developmentRequestUrl = capturedUrl;
   process.env.NODE_ENV = "production";
-  for (const localUrl of ["http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"]) {
+  for (const localUrl of [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://127.0.0.2:3000",
+    "https://127.1:3000",
+    "https://2130706433:3000",
+    "https://[::1]:3000",
+    "https://[::ffff:127.0.0.1]:3000",
+    "https://erp.localhost",
+    "https://localhost.",
+  ]) {
     process.env.PUBLIC_APP_URL = localUrl;
+    const callsBeforeInvalidRedirect = fetchCallCount;
     await assert.rejects(
       () => createRecoveryLink("admin@example.test"),
       /tidak boleh mengarah ke localhost pada layanan production/,
       `tautan pemulihan production harus gagal tertutup untuk ${localUrl}`,
     );
-    assert.equal(capturedUrl, developmentRequestUrl, "konfigurasi loopback ditolak sebelum permintaan tautan dikirim");
+    assert.equal(fetchCallCount, callsBeforeInvalidRedirect, "konfigurasi loopback ditolak sebelum permintaan tautan dikirim");
   }
 
-  console.log("Auth recovery redirect passed: Admin recovery links route to the reset form and callback detection covers PKCE and implicit flows.");
+  process.env.PUBLIC_APP_URL = "https://erp.example.test";
+  process.env.AUTH_REDIRECT_ALLOWED_ORIGINS = "https://preview.example.test, https://another-preview.example.test";
+  const previewLink = await createRecoveryLink("admin@example.test", "https://preview.example.test");
+  assert.equal(previewLink, "https://supabase.test/auth/v1/verify?token=test&type=recovery");
+  assert.equal(new URL(capturedUrl).searchParams.get("redirect_to"), "https://preview.example.test/?passwordRecovery=1");
+
+  const callsBeforeUntrustedOrigin = fetchCallCount;
+  await assert.rejects(
+    () => createRecoveryLink("admin@example.test", "https://attacker.example.test"),
+    /Asal aplikasi tidak ada dalam daftar redirect Auth yang diizinkan/,
+  );
+  assert.equal(fetchCallCount, callsBeforeUntrustedOrigin, "origin tak dikenal ditolak sebelum tautan dibuat");
+  await assert.rejects(
+    () => createRecoveryLink("admin@example.test", "https://preview.example.test.evil.invalid"),
+    /Asal aplikasi tidak ada dalam daftar redirect Auth yang diizinkan/,
+  );
+  await assert.rejects(
+    () => createRecoveryLink("admin@example.test", "https://preview.example.test/path"),
+    /Asal permintaan harus berupa origin HTTPS yang diizinkan/,
+  );
+
+  console.log("Auth recovery redirect passed: recovery links use only configured or exact allowlisted origins.");
 } finally {
   globalThis.fetch = originalFetch;
   if (originalValues.supabaseUrl === undefined) delete process.env.SUPABASE_URL;
@@ -82,7 +117,10 @@ try {
   else process.env.APP_URL = originalValues.appUrl;
   if (originalValues.publicAppUrl === undefined) delete process.env.PUBLIC_APP_URL;
   else process.env.PUBLIC_APP_URL = originalValues.publicAppUrl;
+  if (originalValues.authRedirectAllowedOrigins === undefined) delete process.env.AUTH_REDIRECT_ALLOWED_ORIGINS;
+  else process.env.AUTH_REDIRECT_ALLOWED_ORIGINS = originalValues.authRedirectAllowedOrigins;
   if (originalValues.nodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = originalValues.nodeEnv;
 }
+
 
