@@ -63,7 +63,6 @@ export default defineConfig(() => {
     },
     resolve: {
       alias: {
-        'firebase/firestore': path.resolve(__dirname, 'src/firebaseFirestoreDisabled.ts'),
         '@': path.resolve(__dirname, '.'),
       },
     },

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Building2, Check, CircleOff, Loader2, Pencil, Plus, RefreshCw, Search, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
+import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPFeatureStatus, ERPTabs } from "../components/ERPDesignSystem";
 
@@ -20,22 +21,19 @@ type Unit = {
 };
 type UnitEvent = {
   id: string;
-  unitId: string;
-  actorUserId: string;
   action: "create" | "update" | "set_status";
-  before: Record<string, unknown> | null;
   after: Record<string, unknown>;
   createdAt: string;
 };
-type Snapshot = { units: Unit[]; events: UnitEvent[] };
+type Snapshot = { units: Unit[]; events: UnitEvent[]; summary?: { totalUnits: number; activeUnits: number; auditEvents: number | null } | null };
 type UnmappedCandidate = { id: string; name: string; registrationId: string; stage: string | null; createdAt: string | null; hasLinkedStudent: boolean };
 type UnmappedStudent = { id: string; name: string; nis: string; grade: string | null };
 type UnmappedSnapshot = { candidates: UnmappedCandidate[]; candidateCount: number; students: UnmappedStudent[]; studentCount: number; limit: number; offset: number };
-type UnmappedExpense = { id: string; category: string; description: string; department: string; amount: number; date: string; status: string; requesterName: string; hasLedgerEntry: boolean };
+type UnmappedExpense = { id: string; category: string; description: string; department: string; amount: number | null; date: string; status: string; requesterName: string; hasLedgerEntry: boolean };
 type UnmappedFinanceSnapshot = { expenses: UnmappedExpense[]; expenseCount: number; limit: number; offset: number };
-type FinanceBill = { id: string; santriName: string; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; unitId?: string | null; unitName?: string };
-type FinanceExpense = { id: string; description: string; category: string; amount: number; date: string; status: string; unitId: string | null; unitName: string; department: string };
-type FinanceLedger = { id: string; type: string; description: string; amount: number; date: string; unitId?: string | null; unitName?: string | null };
+type FinanceBill = { id: string; santriName: string; type: string; period: string; amount: number | null; paidAmount: number | null; status: string; date: string; unitId?: string | null; unitName?: string };
+type FinanceExpense = { id: string; description: string; category: string; amount: number | null; date: string; status: string; unitId: string | null; unitName: string; department: string };
+type FinanceLedger = { id: string; type: string; description: string; amount: number | null; date: string; unitId?: string | null; unitName?: string | null };
 type FinanceLinkSnapshot = { bills: FinanceBill[]; expenses: FinanceExpense[]; ledger: FinanceLedger[] };
 type Draft = { code: string; name: string; unitType: UnitType; location: string };
 type PendingUnitAssignment =
@@ -52,7 +50,7 @@ const ENTERPRISE_TABS: Array<{ id: EnterpriseTab; label: string }> = [
   { id: "analytics", label: "Analitik Keuangan" },
 ];
 
-const EMPTY: Snapshot = { units: [], events: [] };
+const EMPTY: Snapshot = { units: [], events: [], summary: null };
 const EMPTY_UNMAPPED: UnmappedSnapshot = { candidates: [], candidateCount: 0, students: [], studentCount: 0, limit: 100, offset: 0 };
 const EMPTY_UNMAPPED_FINANCE: UnmappedFinanceSnapshot = { expenses: [], expenseCount: 0, limit: 100, offset: 0 };
 const EMPTY_DRAFT: Draft = { code: "", name: "", unitType: "pesantren", location: "" };
@@ -92,12 +90,15 @@ function actionLabel(value: UnitEvent["action"]) {
   return value === "create" ? "Unit dibuat" : value === "update" ? "Data unit diperbarui" : "Status unit diubah";
 }
 
-function currencyIdr(value: number) {
+function currencyIdr(value: number | null | undefined) {
+  if (value == null) return "Tidak ditampilkan";
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value || 0));
 }
 
 export function SupabaseEnterpriseUnitsManager() {
   const { user } = useAuth();
+  const can = (id: string) => Boolean(user?.role && isRolePermissionAllowed(user.role as UserRole, id, user.modulePermissions));
+  const visibleTabs = useMemo(() => ENTERPRISE_TABS.filter((tab) => can(`enterprise.tab.${tab.id}`)), [user?.role, user?.modulePermissions]);
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
   const [unmapped, setUnmapped] = useState<UnmappedSnapshot>(EMPTY_UNMAPPED);
   const [unmappedFinance, setUnmappedFinance] = useState<UnmappedFinanceSnapshot>(EMPTY_UNMAPPED_FINANCE);
@@ -120,22 +121,37 @@ export function SupabaseEnterpriseUnitsManager() {
   const [formOpen, setFormOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [activeTab, setActiveTab] = useState<EnterpriseTab>("dashboard");
+  const effectiveTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : visibleTabs[0]?.id || "dashboard";
   const [financeLink, setFinanceLink] = useState<FinanceLinkSnapshot>(EMPTY_FINANCE_LINK);
   const [financeLinkLoading, setFinanceLinkLoading] = useState(false);
   const [financeLinkError, setFinanceLinkError] = useState("");
-  const canMapFinanceRecords = user?.role === "SuperAdmin"
-    || (user?.role === "Admin" && user.modulePermissions?.finance !== false);
+  const canReadMasterDataRecords = Boolean(user?.role && isModuleAccessible(user.role as UserRole, "master-data", user.modulePermissions))
+    && can("enterprise.field.master-data-records");
+  const canMapMasterData = Boolean(user?.role && isModuleAccessible(user.role as UserRole, "master-data", user.modulePermissions))
+    && can("enterprise.action.map-master-data");
+  const canReadFinanceMappingRecords = Boolean(user?.role && isModuleAccessible(user.role as UserRole, "finance", user.modulePermissions))
+    && can("enterprise.field.finance-mapping-records");
+  const canMapFinanceRecords = Boolean(user?.role && isModuleAccessible(user.role as UserRole, "finance", user.modulePermissions))
+    && can("enterprise.action.map-finance-records");
+  const canReadFinanceForTab = effectiveTab === "transfers"
+    ? can("enterprise.field.finance-ledger") || can("enterprise.field.finance-expenses")
+    : effectiveTab === "billing"
+      ? can("enterprise.field.finance-bills")
+      : effectiveTab === "analytics"
+        ? can("enterprise.field.finance-bills") || can("enterprise.field.finance-expenses")
+        : false;
+  const canManageUnits = can("enterprise.action.manage-units");
 
   const refresh = useCallback(async () => {
     try {
-      const result = await requestUnits("/api/enterprise/units/snapshot");
-      setSnapshot({ units: Array.isArray(result.units) ? result.units : [], events: Array.isArray(result.events) ? result.events : [] });
+      const result = await requestUnits(`/api/enterprise/units/snapshot?view=${effectiveTab}`);
+      setSnapshot({ units: Array.isArray(result.units) ? result.units : [], events: Array.isArray(result.events) ? result.events : [], summary: result.summary || null });
       setBackendReady(true);
     } catch (error) {
       setBackendReady(false);
       throw error;
     }
-  }, []);
+  }, [effectiveTab]);
 
   const refreshUnmapped = useCallback(async (offset = 0) => {
     setMappingLoading(true);
@@ -180,33 +196,34 @@ export function SupabaseEnterpriseUnitsManager() {
     setLoading(true);
     setBackendReady(false);
     setError("");
-    requestUnits("/api/enterprise/units/snapshot")
+    requestUnits(`/api/enterprise/units/snapshot?view=${effectiveTab}`)
       .then((result) => {
         if (current) {
-          setSnapshot({ units: Array.isArray(result.units) ? result.units : [], events: Array.isArray(result.events) ? result.events : [] });
+          setSnapshot({ units: Array.isArray(result.units) ? result.units : [], events: Array.isArray(result.events) ? result.events : [], summary: result.summary || null });
           setBackendReady(true);
         }
       })
       .catch((loadError: unknown) => { if (current) { setBackendReady(false); setError(toERPUserMessage(loadError, "Data unit belum dapat dimuat.")); } })
       .finally(() => { if (current) setLoading(false); });
-    void refreshUnmapped();
-    if (canMapFinanceRecords) void refreshUnmappedFinance();
+    if (canReadMasterDataRecords) void refreshUnmapped();
+    else { setMappingReady(false); setMappingLoading(false); }
+    if (canReadFinanceMappingRecords) void refreshUnmappedFinance();
     else { setFinanceMappingReady(false); setFinanceMappingLoading(false); }
     return () => { current = false; };
-  }, [refresh, refreshUnmapped, refreshUnmappedFinance, canMapFinanceRecords, user?.tenantId, user?.uid]);
+  }, [refresh, refreshUnmapped, refreshUnmappedFinance, canReadMasterDataRecords, canReadFinanceMappingRecords, effectiveTab, user?.tenantId, user?.uid]);
 
   useEffect(() => {
-    if (activeTab !== "transfers" && activeTab !== "billing" && activeTab !== "analytics") return;
-    if (!canMapFinanceRecords) {
+    if (effectiveTab !== "transfers" && effectiveTab !== "billing" && effectiveTab !== "analytics") return;
+    if (!canReadFinanceForTab || !user?.role || !isModuleAccessible(user.role as UserRole, "finance", user.modulePermissions)) {
       setFinanceLink(EMPTY_FINANCE_LINK);
-      setFinanceLinkError("Ringkasan keuangan per unit memerlukan akses modul Keuangan.");
+      setFinanceLinkError("Akses data Keuangan pada bagian ini belum diberikan kepada akun ini.");
       setFinanceLinkLoading(false);
       return;
     }
     let active = true;
     setFinanceLinkLoading(true);
     setFinanceLinkError("");
-    requestUnits("/api/finance/snapshot")
+    requestUnits(`/api/enterprise/finance/snapshot?view=${effectiveTab}`)
       .then((result) => {
         if (!active) return;
         setFinanceLink({
@@ -222,7 +239,7 @@ export function SupabaseEnterpriseUnitsManager() {
       })
       .finally(() => { if (active) setFinanceLinkLoading(false); });
     return () => { active = false; };
-  }, [activeTab, canMapFinanceRecords, user?.tenantId, user?.uid]);
+  }, [effectiveTab, canReadFinanceForTab, user?.role, user?.modulePermissions, user?.tenantId, user?.uid]);
 
   const filteredUnits = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("id-ID");
@@ -397,10 +414,19 @@ export function SupabaseEnterpriseUnitsManager() {
     setError(""); setNotice("");
   };
 
-  const activeCount = snapshot.units.filter((unit) => unit.status === "active").length;
-  const canMapMasterData = user?.role === "SuperAdmin"
-    || (user?.role === "Admin" && user.modulePermissions?.["master-data"] !== false);
-
+  const unitDirectoryAllowed = can("enterprise.field.unit-directory");
+  const unitSummaryAllowed = can("enterprise.field.unit-summary");
+  const financeAmountsAllowed = can("enterprise.field.finance-amounts");
+  const financeBillsAllowed = can("enterprise.field.finance-bills");
+  const financeExpensesAllowed = can("enterprise.field.finance-expenses");
+  const financeLedgerAllowed = can("enterprise.field.finance-ledger");
+  const canReadUnmappedFinanceCount = canReadFinanceMappingRecords;
+  const canShowPaidAmounts = financeBillsAllowed && financeAmountsAllowed;
+  const canShowExpenseAmounts = financeExpensesAllowed && financeAmountsAllowed;
+  const canShowFinanceDifference = canShowPaidAmounts && canShowExpenseAmounts;
+  const unitCount = unitSummaryAllowed ? snapshot.summary?.totalUnits ?? null : unitDirectoryAllowed ? snapshot.units.length : null;
+  const activeUnitCount = unitSummaryAllowed ? snapshot.summary?.activeUnits ?? null : unitDirectoryAllowed ? snapshot.units.filter((unit) => unit.status === "active").length : null;
+  const unitTypeCount = unitDirectoryAllowed ? new Set(snapshot.units.map((unit) => unit.unitType)).size : null;
   return (
     <section className="mx-auto max-w-7xl space-y-6" aria-labelledby="enterprise-units-title">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -409,7 +435,7 @@ export function SupabaseEnterpriseUnitsManager() {
           <h1 id="enterprise-units-title" className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Manajemen Multi-Unit</h1>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400">Kelola daftar unit di dalam pesantren. Perubahan dicatat pada riwayat audit dan aman untuk dicoba ulang saat koneksi terputus.</p>
         </div>
-        {activeTab === "registry" && <button type="button" className={PRIMARY} disabled={loading || saving || !backendReady} onClick={() => { setEditingId(null); setDraft(EMPTY_DRAFT); setFormOpen(true); setError(""); setNotice(""); }}>
+        {effectiveTab === "registry" && canManageUnits && <button type="button" className={PRIMARY} disabled={loading || saving || !backendReady} onClick={() => { setEditingId(null); setDraft(EMPTY_DRAFT); setFormOpen(true); setError(""); setNotice(""); }}>
           <Plus className="h-4 w-4" /> Tambah unit
         </button>}
       </header>
@@ -417,33 +443,34 @@ export function SupabaseEnterpriseUnitsManager() {
       {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
       {notice && <div role="status" className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200"><Check className="mt-0.5 h-4 w-4 shrink-0" /><span>{notice}</span></div>}
 
-      <ERPTabs tabs={ENTERPRISE_TABS} value={activeTab} onChange={(id) => { setPendingUnitAssignment(null); setActiveTab(id as EnterpriseTab); }} ariaLabel="Bagian Manajemen Multi-Unit" />
+      {visibleTabs.length === 0 ? <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">Akses ke bagian Manajemen Multi-Unit belum diberikan.</p> : <ERPTabs tabs={visibleTabs} value={effectiveTab} onChange={(id) => { setPendingUnitAssignment(null); setActiveTab(id as EnterpriseTab); }} ariaLabel="Bagian Manajemen Multi-Unit" />}
 
-      {activeTab === "dashboard" ? <div className="space-y-4">
+      {effectiveTab === "dashboard" ? <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Total unit terdaftar</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.units.length}</p></div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Unit aktif</p><p className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">{loading ? "—" : activeCount}</p></div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Peristiwa audit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.events.length}</p></div>
+          {can("enterprise.field.unit-summary") && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Total unit terdaftar</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.summary?.totalUnits ?? 0}</p></div>}
+          {can("enterprise.field.unit-summary") && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Unit aktif</p><p className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">{loading ? "—" : snapshot.summary?.activeUnits ?? 0}</p></div>}
+          {can("enterprise.field.audit-history") && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Peristiwa audit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.summary?.auditEvents ?? 0}</p></div>}
         </div>
         <ERPFeatureStatus title="Ringkasan lintas unit" status="Terhubung ke registri & Keuangan" tone="available" description="Jumlah unit dan audit berasal dari registri pesantren. Mutasi, tagihan, dan ringkasan keuangan per unit ada di tab Transfer, Tagihan, dan Analitik." />
-      </div> : activeTab === "registry" ? <>
+      </div> : effectiveTab === "registry" ? <>
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Total unit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.units.length}</p></div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Unit aktif</p><p className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">{loading ? "—" : activeCount}</p></div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Peristiwa audit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.events.length}</p></div>
+        {can("enterprise.field.unit-summary") && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Total unit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.summary?.totalUnits ?? 0}</p></div>}
+        {can("enterprise.field.unit-summary") && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Unit aktif</p><p className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">{loading ? "—" : snapshot.summary?.activeUnits ?? 0}</p></div>}
+        {can("enterprise.field.audit-history") && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Peristiwa audit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.summary?.auditEvents ?? 0}</p></div>}
       </div>
 
       <aside className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">
         Tagihan dan pengeluaran harus dikaitkan dengan unit yang benar. Periksa unit pada setiap transaksi sebelum menyimpan.
       </aside>
 
-      {canMapMasterData && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-labelledby="unit-assignment-title">
+      {canReadMasterDataRecords && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-labelledby="unit-assignment-title">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
           <div><h2 id="unit-assignment-title" className="font-semibold text-slate-900 dark:text-white">Pemetaan calon santri dan santri</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Pemetaan tersimpan sekali. Jika calon santri sudah menjadi santri, keduanya dipetakan dalam satu transaksi.</p></div>
           <div className="flex items-center gap-2"><span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">{unmapped.candidateCount + unmapped.studentCount} belum dipetakan</span><button type="button" className={OUTLINE} onClick={() => changeMappingPage(unmapped.offset)} disabled={mappingLoading || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} aria-label="Muat ulang data yang belum memiliki unit"><RefreshCw className={`h-4 w-4 ${mappingLoading ? "animate-spin" : ""}`} /></button></div>
         </div>
+        {!canMapMasterData && <p className="mx-4 mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">Daftar ini hanya dapat dilihat. Izin untuk menyimpan pemetaan belum diberikan.</p>}
         {mappingError && <div role="alert" className="m-4 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{mappingError}</span></div>}
-        {pendingUnitAssignment?.kind === "master-data" && (
+        {canMapMasterData && pendingUnitAssignment?.kind === "master-data" && (
           <div role="group" aria-labelledby="master-unit-assignment-confirm-title" className="m-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100">
             <h3 id="master-unit-assignment-confirm-title" className="font-semibold">Konfirmasi pemetaan data</h3>
             <p className="mt-2">Anda akan memetakan {pendingUnitAssignment.entityType === "candidate" ? "calon santri" : "santri"} <strong>{pendingUnitAssignment.recordName}</strong> ke unit <strong>{pendingUnitAssignment.unitName}</strong>.</p>
@@ -459,19 +486,20 @@ export function SupabaseEnterpriseUnitsManager() {
           : !mappingReady ? <div className="p-8 text-center text-sm text-slate-500">Pemetaan belum tersedia saat ini.</div>
           : unmapped.candidateCount + unmapped.studentCount === 0 ? <div className="p-8 text-center text-sm text-slate-500">Semua calon santri dan santri telah memiliki unit.</div>
           : <>
-            {unmapped.candidates.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><caption className="px-4 pb-2 pt-4 text-left font-semibold text-slate-800 dark:text-slate-200">Calon santri tanpa unit ({unmapped.candidateCount})</caption><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Calon santri</th><th className="px-4 py-3">Pendaftaran</th><th className="px-4 py-3">Tahap</th><th className="px-4 py-3">Unit yang benar</th><th className="px-4 py-3 text-right">Tindakan</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{unmapped.candidates.map((candidate) => { const selectionKey = `candidate:${candidate.id}`; const selected = mappingRequest === selectionKey; const chosenUnitId = mappingSelections[selectionKey] || ""; return <tr key={selectionKey}><td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-white">{candidate.name}</p>{candidate.hasLinkedStudent && <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">Sudah menjadi santri; unit akan tersinkron</p>}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{candidate.registrationId}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{candidate.stage || "—"}</td><td className="px-4 py-3"><select aria-label={`Unit untuk calon santri ${candidate.name}`} className={FIELD} disabled={Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} value={chosenUnitId} onChange={(event) => setMappingSelections((current) => ({ ...current, [selectionKey]: event.target.value }))}><option value="">Pilih unit</option>{snapshot.units.filter((unit) => unit.status === "active").map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}</select></td><td className="px-4 py-3 text-right"><button type="button" className={PRIMARY} disabled={!chosenUnitId || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} onClick={() => requestUnitAssignment("candidate", candidate.id, chosenUnitId)}>{selected ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Tetapkan</button></td></tr>; })}</tbody></table></div>}
-            {unmapped.students.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><caption className="px-4 pb-2 pt-5 text-left font-semibold text-slate-800 dark:text-slate-200">Santri tanpa calon pendaftaran tertaut ({unmapped.studentCount})</caption><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Santri</th><th className="px-4 py-3">NIS</th><th className="px-4 py-3">Kelas</th><th className="px-4 py-3">Unit yang benar</th><th className="px-4 py-3 text-right">Tindakan</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{unmapped.students.map((student) => { const selectionKey = `student:${student.id}`; const selected = mappingRequest === selectionKey; const chosenUnitId = mappingSelections[selectionKey] || ""; return <tr key={selectionKey}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{student.name}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{student.nis}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{student.grade || "—"}</td><td className="px-4 py-3"><select aria-label={`Unit untuk santri ${student.name}`} className={FIELD} disabled={Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} value={chosenUnitId} onChange={(event) => setMappingSelections((current) => ({ ...current, [selectionKey]: event.target.value }))}><option value="">Pilih unit</option>{snapshot.units.filter((unit) => unit.status === "active").map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}</select></td><td className="px-4 py-3 text-right"><button type="button" className={PRIMARY} disabled={!chosenUnitId || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} onClick={() => requestUnitAssignment("student", student.id, chosenUnitId)}>{selected ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Tetapkan</button></td></tr>; })}</tbody></table></div>}
+            {unmapped.candidates.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><caption className="px-4 pb-2 pt-4 text-left font-semibold text-slate-800 dark:text-slate-200">Calon santri tanpa unit ({unmapped.candidateCount})</caption><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Calon santri</th><th className="px-4 py-3">Pendaftaran</th><th className="px-4 py-3">Tahap</th>{canMapMasterData && <><th className="px-4 py-3">Unit yang benar</th><th className="px-4 py-3 text-right">Tindakan</th></>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{unmapped.candidates.map((candidate) => { const selectionKey = `candidate:${candidate.id}`; const selected = mappingRequest === selectionKey; const chosenUnitId = mappingSelections[selectionKey] || ""; return <tr key={selectionKey}><td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-white">{candidate.name}</p>{candidate.hasLinkedStudent && <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">Sudah menjadi santri; unit akan tersinkron</p>}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{candidate.registrationId}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{candidate.stage || "—"}</td>{canMapMasterData && <><td className="px-4 py-3"><select aria-label={`Unit untuk calon santri ${candidate.name}`} className={FIELD} disabled={Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} value={chosenUnitId} onChange={(event) => setMappingSelections((current) => ({ ...current, [selectionKey]: event.target.value }))}><option value="">Pilih unit</option>{snapshot.units.filter((unit) => unit.status === "active").map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}</select></td><td className="px-4 py-3 text-right"><button type="button" className={PRIMARY} disabled={!chosenUnitId || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} onClick={() => requestUnitAssignment("candidate", candidate.id, chosenUnitId)}>{selected ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Tetapkan</button></td></>}</tr>; })}</tbody></table></div>}
+            {unmapped.students.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><caption className="px-4 pb-2 pt-5 text-left font-semibold text-slate-800 dark:text-slate-200">Santri tanpa calon pendaftaran tertaut ({unmapped.studentCount})</caption><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Santri</th><th className="px-4 py-3">NIS</th><th className="px-4 py-3">Kelas</th>{canMapMasterData && <><th className="px-4 py-3">Unit yang benar</th><th className="px-4 py-3 text-right">Tindakan</th></>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{unmapped.students.map((student) => { const selectionKey = `student:${student.id}`; const selected = mappingRequest === selectionKey; const chosenUnitId = mappingSelections[selectionKey] || ""; return <tr key={selectionKey}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{student.name}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{student.nis}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{student.grade || "—"}</td>{canMapMasterData && <><td className="px-4 py-3"><select aria-label={`Unit untuk santri ${student.name}`} className={FIELD} disabled={Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} value={chosenUnitId} onChange={(event) => setMappingSelections((current) => ({ ...current, [selectionKey]: event.target.value }))}><option value="">Pilih unit</option>{snapshot.units.filter((unit) => unit.status === "active").map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}</select></td><td className="px-4 py-3 text-right"><button type="button" className={PRIMARY} disabled={!chosenUnitId || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} onClick={() => requestUnitAssignment("student", student.id, chosenUnitId)}>{selected ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Tetapkan</button></td></>}</tr>; })}</tbody></table></div>}
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-4 text-xs text-slate-500 dark:border-slate-800"><span>Menampilkan baris {unmapped.offset + 1}–{Math.min(unmapped.offset + unmapped.limit, Math.max(unmapped.candidateCount, unmapped.studentCount))} dari {Math.max(unmapped.candidateCount, unmapped.studentCount)} per jenis data.</span><div className="flex gap-2"><button type="button" className={OUTLINE} disabled={unmapped.offset === 0 || mappingLoading || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} onClick={() => changeMappingPage(Math.max(0, unmapped.offset - unmapped.limit))}>Sebelumnya</button><button type="button" className={OUTLINE} disabled={unmapped.offset + unmapped.limit >= Math.max(unmapped.candidateCount, unmapped.studentCount) || mappingLoading || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} onClick={() => changeMappingPage(unmapped.offset + unmapped.limit)}>Berikutnya</button></div></div>
           </>}
       </section>}
 
-      {canMapFinanceRecords && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-labelledby="finance-unit-assignment-title">
+      {canReadFinanceMappingRecords && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-labelledby="finance-unit-assignment-title">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
           <div><h2 id="finance-unit-assignment-title" className="font-semibold text-slate-900 dark:text-white">Pemetaan pengeluaran lama</h2><p className="mt-1 max-w-3xl text-xs leading-5 text-slate-500 dark:text-slate-400">Pengeluaran tanpa unit tidak masuk ringkasan per unit. Pengeluaran yang disetujui dan catatan buku besarnya dipetakan bersama dalam satu transaksi.</p></div>
           <div className="flex items-center gap-2"><span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">{unmappedFinance.expenseCount} belum dipetakan</span><button type="button" className={OUTLINE} onClick={() => changeFinanceMappingPage(unmappedFinance.offset)} disabled={financeMappingLoading || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} aria-label="Muat ulang pengeluaran yang belum memiliki unit"><RefreshCw className={`h-4 w-4 ${financeMappingLoading ? "animate-spin" : ""}`} /></button></div>
         </div>
+        {!canMapFinanceRecords && <p className="mx-4 mt-4 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">Daftar ini hanya dapat dilihat. Izin untuk menyimpan pemetaan belum diberikan.</p>}
         {financeMappingError && <div role="alert" className="m-4 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{financeMappingError}</span></div>}
-        {pendingUnitAssignment?.kind === "finance-expense" && (
+        {canMapFinanceRecords && pendingUnitAssignment?.kind === "finance-expense" && (
           <div role="group" aria-labelledby="finance-unit-assignment-confirm-title" className="m-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100">
             <h3 id="finance-unit-assignment-confirm-title" className="font-semibold">Konfirmasi pemetaan pengeluaran</h3>
             <p className="mt-2">Pengeluaran <strong>“{pendingUnitAssignment.description}”</strong> senilai <strong>{currencyIdr(pendingUnitAssignment.amount)}</strong> akan dipetakan ke unit <strong>{pendingUnitAssignment.unitName}</strong>.</p>
@@ -486,7 +514,7 @@ export function SupabaseEnterpriseUnitsManager() {
           : !financeMappingReady ? <div className="p-8 text-center text-sm text-slate-500">Pemetaan Keuangan belum tersedia saat ini.</div>
           : unmappedFinance.expenseCount === 0 ? <div className="p-8 text-center text-sm text-slate-500">Semua pengeluaran lama sudah memiliki unit.</div>
           : <>
-            <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><caption className="sr-only">Pengeluaran lama yang belum dipetakan ke unit</caption><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Pengeluaran</th><th className="px-4 py-3">Tanggal / status</th><th className="px-4 py-3">Buku besar</th><th className="px-4 py-3">Unit yang benar</th><th className="px-4 py-3 text-right">Tindakan</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{unmappedFinance.expenses.map((expense) => { const selectionKey = `finance-expense:${expense.id}`; const selected = mappingRequest === selectionKey; const chosenUnitId = mappingSelections[selectionKey] || ""; const status = expense.status === "approved" ? "Disetujui" : expense.status === "rejected" ? "Ditolak" : "Menunggu persetujuan"; return <tr key={selectionKey}><td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-white">{expense.description}</p><p className="mt-1 text-xs text-slate-500">{expense.category} · {expense.department} · {expense.requesterName}</p></td><td className="px-4 py-3 text-slate-600 dark:text-slate-300"><p>{expense.date}</p><p className="mt-1 text-xs">{status}</p></td><td className="px-4 py-3">{expense.hasLedgerEntry ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Tercatat</span> : <span className="text-xs text-slate-500">Belum ada</span>}<p className="mt-1 font-semibold text-slate-800 dark:text-slate-200">{new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(expense.amount)}</p></td><td className="px-4 py-3"><select aria-label={`Unit untuk pengeluaran ${expense.description}`} className={FIELD} disabled={Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} value={chosenUnitId} onChange={(event) => setMappingSelections((current) => ({ ...current, [selectionKey]: event.target.value }))}><option value="">Pilih unit</option>{snapshot.units.filter((unit) => unit.status === "active").map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}</select></td><td className="px-4 py-3 text-right"><button type="button" className={PRIMARY} disabled={!chosenUnitId || Boolean(mappingRequest) || Boolean(pendingUnitAssignment) || !backendReady} onClick={() => requestFinanceExpenseAssignment(expense.id, chosenUnitId)}>{selected ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Tetapkan</button></td></tr>; })}</tbody></table></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><caption className="sr-only">Pengeluaran lama yang belum dipetakan ke unit</caption><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Pengeluaran</th><th className="px-4 py-3">Tanggal / status</th><th className="px-4 py-3">Buku besar</th>{canMapFinanceRecords && <><th className="px-4 py-3">Unit yang benar</th><th className="px-4 py-3 text-right">Tindakan</th></>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{unmappedFinance.expenses.map((expense) => { const selectionKey = `finance-expense:${expense.id}`; const selected = mappingRequest === selectionKey; const chosenUnitId = mappingSelections[selectionKey] || ""; const status = expense.status === "approved" ? "Disetujui" : expense.status === "rejected" ? "Ditolak" : "Menunggu persetujuan"; return <tr key={selectionKey}><td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-white">{expense.description}</p><p className="mt-1 text-xs text-slate-500">{expense.category} · {expense.department}</p></td><td className="px-4 py-3 text-slate-600 dark:text-slate-300"><p>{expense.date}</p><p className="mt-1 text-xs">{status}</p></td><td className="px-4 py-3">{expense.hasLedgerEntry ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">Tercatat</span> : <span className="text-xs text-slate-500">Belum ada</span>}<p className="mt-1 font-semibold text-slate-800 dark:text-slate-200">{currencyIdr(expense.amount)}</p></td>{canMapFinanceRecords && <><td className="px-4 py-3"><select aria-label={`Unit untuk pengeluaran ${expense.description}`} className={FIELD} disabled={Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} value={chosenUnitId} onChange={(event) => setMappingSelections((current) => ({ ...current, [selectionKey]: event.target.value }))}><option value="">Pilih unit</option>{snapshot.units.filter((unit) => unit.status === "active").map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}</option>)}</select></td><td className="px-4 py-3 text-right"><button type="button" className={PRIMARY} disabled={!chosenUnitId || Boolean(mappingRequest) || Boolean(pendingUnitAssignment) || !backendReady} onClick={() => requestFinanceExpenseAssignment(expense.id, chosenUnitId)}>{selected ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}Tetapkan</button></td></>}</tr>; })}</tbody></table></div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-4 text-xs text-slate-500 dark:border-slate-800"><span>Menampilkan baris {unmappedFinance.offset + 1}–{Math.min(unmappedFinance.offset + unmappedFinance.limit, unmappedFinance.expenseCount)} dari {unmappedFinance.expenseCount} pengeluaran.</span><div className="flex gap-2"><button type="button" className={OUTLINE} disabled={unmappedFinance.offset === 0 || financeMappingLoading || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} onClick={() => changeFinanceMappingPage(Math.max(0, unmappedFinance.offset - unmappedFinance.limit))}>Sebelumnya</button><button type="button" className={OUTLINE} disabled={unmappedFinance.offset + unmappedFinance.limit >= unmappedFinance.expenseCount || financeMappingLoading || Boolean(mappingRequest) || Boolean(pendingUnitAssignment)} onClick={() => changeFinanceMappingPage(unmappedFinance.offset + unmappedFinance.limit)}>Berikutnya</button></div></div>
           </>}
       </section>}
@@ -507,64 +535,67 @@ export function SupabaseEnterpriseUnitsManager() {
           <div><h2 className="font-semibold text-slate-900 dark:text-white">Daftar unit</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Kode unit unik untuk setiap pesantren.</p></div>
           <div className="flex gap-2"><label className="relative block"><span className="sr-only">Cari unit</span><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={`${FIELD} pl-9 sm:w-64`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari unit…" /></label><button type="button" className={OUTLINE} onClick={() => { setLoading(true); setError(""); refresh().catch((refreshError: unknown) => setError(toERPUserMessage(refreshError, "Data unit belum dapat dimuat."))).finally(() => setLoading(false)); }} disabled={loading || saving} aria-label="Muat ulang daftar"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button></div>
         </div>
-        {loading ? <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500" role="status"><Loader2 className="h-4 w-4 animate-spin" /> Memuat data unit…</div>
-          : filteredUnits.length === 0 ? <div className="p-12 text-center"><Building2 className="mx-auto h-9 w-9 text-slate-400" /><h3 className="mt-3 font-semibold text-slate-800 dark:text-slate-200">{snapshot.units.length ? "Unit tidak ditemukan" : "Belum ada unit"}</h3><p className="mt-1 text-sm text-slate-500">{snapshot.units.length ? "Ubah kata pencarian atau bersihkan pencarian." : "Tambahkan unit organisasi pertama untuk pesantren ini."}</p></div>
-          : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Jenis</th><th className="px-4 py-3">Lokasi</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Tindakan</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{filteredUnits.map((unit) => <tr key={unit.id}><td className="px-4 py-4"><p className="font-semibold text-slate-900 dark:text-white">{unit.name}</p><p className="mt-1 font-mono text-xs text-slate-500">{unit.code}</p></td><td className="px-4 py-4 text-slate-600 dark:text-slate-300">{typeLabel(unit.unitType)}</td><td className="px-4 py-4 text-slate-600 dark:text-slate-300">{unit.location || "—"}</td><td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${unit.status === "active" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{unit.status === "active" ? "Aktif" : "Nonaktif"}</span></td><td className="px-4 py-4"><div className="flex justify-end gap-2"><button className={OUTLINE} type="button" onClick={() => startEdit(unit)} disabled={saving || !backendReady} aria-label={`Ubah ${unit.name}`}><Pencil className="h-4 w-4" /><span className="sr-only">Ubah</span></button><button className={OUTLINE} type="button" onClick={() => toggleStatus(unit)} disabled={saving || !backendReady} aria-label={unit.status === "active" ? `Nonaktifkan ${unit.name}` : `Aktifkan ${unit.name}`}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : unit.status === "active" ? <CircleOff className="h-4 w-4" /> : <Check className="h-4 w-4" />}<span className="sr-only">{unit.status === "active" ? "Nonaktifkan" : "Aktifkan"}</span></button></div></td></tr>)}</tbody></table></div>}
+        {!can("enterprise.field.unit-directory") ? <p className="p-10 text-center text-sm text-slate-500">Akses daftar unit belum diberikan kepada akun ini.</p> : loading ? <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500" role="status"><Loader2 className="h-4 w-4 animate-spin" /> Memuat data unit…</div>
+          : filteredUnits.length === 0 ? <div className="p-12 text-center"><Building2 className="mx-auto h-9 w-9 text-slate-400" /><h3 className="mt-3 font-semibold text-slate-800 dark:text-slate-200">{snapshot.units.length ? "Unit tidak ditemukan" : "Belum ada unit"}</h3><p className="mt-1 text-sm text-slate-500">{snapshot.units.length ? "Ubah kata pencarian atau bersihkan pencarian." : canManageUnits ? "Tambahkan unit organisasi pertama untuk pesantren ini." : "Belum ada unit yang ditampilkan."}</p></div>
+          : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Jenis</th>{can("enterprise.field.unit-location") && <th className="px-4 py-3">Lokasi</th>}<th className="px-4 py-3">Status</th>{canManageUnits && <th className="px-4 py-3 text-right">Tindakan</th>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{filteredUnits.map((unit) => <tr key={unit.id}><td className="px-4 py-4"><p className="font-semibold text-slate-900 dark:text-white">{unit.name}</p><p className="mt-1 font-mono text-xs text-slate-500">{unit.code}</p></td><td className="px-4 py-4 text-slate-600 dark:text-slate-300">{typeLabel(unit.unitType)}</td>{can("enterprise.field.unit-location") && <td className="px-4 py-4 text-slate-600 dark:text-slate-300">{unit.location || "—"}</td>}<td className="px-4 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${unit.status === "active" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{unit.status === "active" ? "Aktif" : "Nonaktif"}</span></td>{canManageUnits && <td className="px-4 py-4"><div className="flex justify-end gap-2"><button className={OUTLINE} type="button" onClick={() => startEdit(unit)} disabled={saving || !backendReady} aria-label={`Ubah ${unit.name}`}><Pencil className="h-4 w-4" /><span className="sr-only">Ubah</span></button><button className={OUTLINE} type="button" onClick={() => toggleStatus(unit)} disabled={saving || !backendReady} aria-label={unit.status === "active" ? `Nonaktifkan ${unit.name}` : `Aktifkan ${unit.name}`}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : unit.status === "active" ? <CircleOff className="h-4 w-4" /> : <Check className="h-4 w-4" />}<span className="sr-only">{unit.status === "active" ? "Nonaktifkan" : "Aktifkan"}</span></button></div></td>}</tr>)}</tbody></table></div>}
       </div>
 
-      <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-labelledby="enterprise-units-audit-title">
+      {can("enterprise.field.audit-history") && <section className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-labelledby="enterprise-units-audit-title">
         <div className="border-b border-slate-200 p-4 dark:border-slate-800"><h2 id="enterprise-units-audit-title" className="font-semibold text-slate-900 dark:text-white">Riwayat perubahan</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Menampilkan hingga 100 perubahan unit terbaru.</p></div>
-        {loading ? <div className="p-6 text-sm text-slate-500">Memuat riwayat…</div> : snapshot.events.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">Belum ada perubahan yang tercatat.</div> : <ol className="divide-y divide-slate-100 dark:divide-slate-800">{snapshot.events.map((item) => <li key={item.id} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-medium text-slate-800 dark:text-slate-200">{actionLabel(item.action)} <span className="font-semibold">{String(item.after.name || item.after.code || "unit")}</span></p><p className="mt-1 text-xs text-slate-500">ID aktor: {item.actorUserId.slice(0, 8)}…</p></div><time className="text-xs text-slate-500" dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></li>)}</ol>}
-      </section>
-      </> : activeTab === "transfers" ? <div className="space-y-4">
+        {loading ? <div className="p-6 text-sm text-slate-500">Memuat riwayat…</div> : snapshot.events.length === 0 ? <div className="p-8 text-center text-sm text-slate-500">Belum ada perubahan yang tercatat.</div> : <ol className="divide-y divide-slate-100 dark:divide-slate-800">{snapshot.events.map((item) => <li key={item.id} className="flex flex-col gap-1 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-medium text-slate-800 dark:text-slate-200">{actionLabel(item.action)} <span className="font-semibold">{String(item.after.name || item.after.code || "unit")}</span></p></div><time className="text-xs text-slate-500" dateTime={item.createdAt}>{formatDate(item.createdAt)}</time></li>)}</ol>}
+      </section>}
+      </> : effectiveTab === "transfers" ? <div className="space-y-4">
         <aside className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/20 dark:text-sky-200">Mutasi di bawah diambil dari buku besar dan pengeluaran modul Keuangan yang sudah punya unit. Pengajuan baru tetap dibuat di Keuangan; pemetaan pengeluaran lama ada di Registri Unit.</aside>
         {financeLinkError && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{financeLinkError}</span></div>}
         {financeLinkLoading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat mutasi keuangan…</div>
           : <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500">Entri buku besar</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{financeLink.ledger.length}</p></div>
-              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500">Pengeluaran bertunit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{financeLink.expenses.filter((item) => item.unitId).length}</p></div>
-              <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500">Belum dipetakan</p><p className="mt-2 text-2xl font-bold text-amber-700 dark:text-amber-300">{unmappedFinance.expenseCount}</p></div>
-            </div>
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            {(financeLedgerAllowed || financeExpensesAllowed || canReadUnmappedFinanceCount) && <div className="grid gap-4 sm:grid-cols-3">
+              {financeLedgerAllowed && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500">Entri buku besar</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{financeLink.ledger.length}</p></div>}
+              {financeExpensesAllowed && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500">Pengeluaran bertunit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{financeLink.expenses.filter((item) => item.unitId).length}</p></div>}
+              {canReadUnmappedFinanceCount && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500">Belum dipetakan</p><p className="mt-2 text-2xl font-bold text-amber-700 dark:text-amber-300">{unmappedFinance.expenseCount}</p></div>}
+            </div>}
+            {financeLedgerAllowed && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <div className="border-b border-slate-200 p-4 dark:border-slate-800"><h2 className="font-semibold text-slate-900 dark:text-white">Buku besar per unit</h2></div>
               {financeLink.ledger.length === 0 ? <p className="p-8 text-center text-sm text-slate-500">Belum ada posting buku besar bertunit.</p>
-                : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Tanggal</th><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Jenis</th><th className="px-4 py-3">Uraian</th><th className="px-4 py-3 text-right">Nominal</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{financeLink.ledger.slice(0, 50).map((row) => <tr key={row.id}><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{formatDate(row.date)}</td><td className="px-4 py-3">{row.unitName || "Belum dipetakan"}</td><td className="px-4 py-3">{row.type === "income" ? "Penerimaan" : row.type === "expense" ? "Pengeluaran" : row.type}</td><td className="px-4 py-3">{row.description}</td><td className="px-4 py-3 text-right tabular-nums">{currencyIdr(row.amount)}</td></tr>)}</tbody></table></div>}
-            </section>
-            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                : <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Tanggal</th><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Jenis</th><th className="px-4 py-3">Uraian</th>{financeAmountsAllowed && <th className="px-4 py-3 text-right">Nominal</th>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{financeLink.ledger.slice(0, 50).map((row) => <tr key={row.id}><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{formatDate(row.date)}</td><td className="px-4 py-3">{row.unitName || "Belum dipetakan"}</td><td className="px-4 py-3">{row.type === "income" ? "Penerimaan" : row.type === "expense" ? "Pengeluaran" : row.type}</td><td className="px-4 py-3">{row.description}</td>{financeAmountsAllowed && <td className="px-4 py-3 text-right tabular-nums">{currencyIdr(row.amount)}</td>}</tr>)}</tbody></table></div>}
+            </section>}
+            {financeExpensesAllowed && <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
               <div className="border-b border-slate-200 p-4 dark:border-slate-800"><h2 className="font-semibold text-slate-900 dark:text-white">Pengeluaran per unit</h2></div>
               {financeLink.expenses.length === 0 ? <p className="p-8 text-center text-sm text-slate-500">Belum ada pengeluaran pesantren.</p>
-                : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Tanggal</th><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Uraian</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Nominal</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{financeLink.expenses.slice(0, 50).map((row) => <tr key={row.id}><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{row.date}</td><td className="px-4 py-3">{row.unitName || "Belum dipetakan"}</td><td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-white">{row.description}</p><p className="text-xs text-slate-500">{row.category} · {row.department}</p></td><td className="px-4 py-3">{row.status === "approved" ? "Disetujui" : row.status === "rejected" ? "Ditolak" : "Menunggu"}</td><td className="px-4 py-3 text-right tabular-nums">{currencyIdr(row.amount)}</td></tr>)}</tbody></table></div>}
-            </section>
+                : <div className="overflow-x-auto"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Tanggal</th><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Uraian</th><th className="px-4 py-3">Status</th>{financeAmountsAllowed && <th className="px-4 py-3 text-right">Nominal</th>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{financeLink.expenses.slice(0, 50).map((row) => <tr key={row.id}><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{row.date}</td><td className="px-4 py-3">{row.unitName || "Belum dipetakan"}</td><td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-white">{row.description}</p><p className="text-xs text-slate-500">{row.category} · {row.department}</p></td><td className="px-4 py-3">{row.status === "approved" ? "Disetujui" : row.status === "rejected" ? "Ditolak" : "Menunggu"}</td>{financeAmountsAllowed && <td className="px-4 py-3 text-right tabular-nums">{currencyIdr(row.amount)}</td>}</tr>)}</tbody></table></div>}
+            </section>}
           </>}
-      </div> : activeTab === "billing" ? <div className="space-y-4">
+      </div> : effectiveTab === "billing" ? <div className="space-y-4">
         <aside className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/20 dark:text-sky-200">Tagihan di bawah adalah tagihan santri/calon dari modul Keuangan yang sudah tertaut unit. Penerbitan tagihan baru tetap di menu Keuangan.</aside>
         {financeLinkError && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{financeLinkError}</span></div>}
         {financeLinkLoading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat tagihan…</div>
           : financeLink.bills.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-white/15">Belum ada tagihan pada pesantren ini.</p>
           : <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
             <div className="border-b border-slate-200 p-4 dark:border-slate-800"><h2 className="font-semibold text-slate-900 dark:text-white">Tagihan per unit</h2><p className="mt-1 text-xs text-slate-500">{financeLink.bills.length} tagihan dari Keuangan</p></div>
-            <div className="overflow-x-auto"><table className="w-full min-w-[800px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Santri / perihal</th><th className="px-4 py-3">Periode</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Tagihan</th><th className="px-4 py-3 text-right">Terbayar</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{financeLink.bills.slice(0, 80).map((bill) => <tr key={bill.id}><td className="px-4 py-3">{bill.unitName || "Belum dipetakan"}</td><td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-white">{bill.santriName}</p><p className="text-xs text-slate-500">{bill.type}</p></td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{bill.period}</td><td className="px-4 py-3">{bill.status}</td><td className="px-4 py-3 text-right tabular-nums">{currencyIdr(bill.amount)}</td><td className="px-4 py-3 text-right tabular-nums">{currencyIdr(bill.paidAmount)}</td></tr>)}</tbody></table></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3">Santri / perihal</th><th className="px-4 py-3">Periode</th><th className="px-4 py-3">Status</th>{financeAmountsAllowed && <><th className="px-4 py-3 text-right">Tagihan</th><th className="px-4 py-3 text-right">Terbayar</th></>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{financeLink.bills.slice(0, 80).map((bill) => <tr key={bill.id}><td className="px-4 py-3">{bill.unitName || "Belum dipetakan"}</td><td className="px-4 py-3"><p className="font-medium text-slate-900 dark:text-white">{bill.santriName}</p><p className="text-xs text-slate-500">{bill.type}</p></td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{bill.period}</td><td className="px-4 py-3">{bill.status}</td>{financeAmountsAllowed && <><td className="px-4 py-3 text-right tabular-nums">{currencyIdr(bill.amount)}</td><td className="px-4 py-3 text-right tabular-nums">{currencyIdr(bill.paidAmount)}</td></>}</tr>)}</tbody></table></div>
           </section>}
-      </div> : activeTab === "analytics" ? <div className="space-y-4">
+      </div> : effectiveTab === "analytics" ? <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Total unit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : snapshot.units.length}</p></div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Unit aktif</p><p className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">{loading ? "—" : activeCount}</p></div>
-          <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Jenis unit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : new Set(snapshot.units.map((unit) => unit.unitType)).size}</p></div>
+          {(unitSummaryAllowed || unitDirectoryAllowed) && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Total unit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : unitCount ?? "—"}</p></div>}
+          {(unitSummaryAllowed || unitDirectoryAllowed) && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Unit aktif</p><p className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">{loading ? "—" : activeUnitCount ?? "—"}</p></div>}
+          {unitDirectoryAllowed && <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="text-sm text-slate-500 dark:text-slate-400">Jenis unit</p><p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "—" : unitTypeCount ?? "—"}</p></div>}
         </div>
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="border-b border-slate-200 p-4 dark:border-slate-800"><h2 className="font-semibold text-slate-900 dark:text-white">Sebaran jenis unit</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Dihitung dari registri unit pesantren.</p></div>
           {loading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat…</div>
-            : <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Jenis</th><th className="px-4 py-3 text-right">Jumlah</th><th className="px-4 py-3 text-right">Aktif</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{UNIT_TYPES.map((type) => { const rows = snapshot.units.filter((unit) => unit.unitType === type.value); if (!rows.length) return null; return <tr key={type.value}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{type.label}</td><td className="px-4 py-3 text-right tabular-nums">{rows.length}</td><td className="px-4 py-3 text-right tabular-nums">{rows.filter((unit) => unit.status === "active").length}</td></tr>; })}</tbody></table></div>}
+            : unitDirectoryAllowed ? <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50 dark:text-slate-400"><tr><th className="px-4 py-3">Jenis</th><th className="px-4 py-3 text-right">Jumlah</th><th className="px-4 py-3 text-right">Aktif</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{UNIT_TYPES.map((type) => { const rows = snapshot.units.filter((unit) => unit.unitType === type.value); if (!rows.length) return null; return <tr key={type.value}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{type.label}</td><td className="px-4 py-3 text-right tabular-nums">{rows.length}</td><td className="px-4 py-3 text-right tabular-nums">{rows.filter((unit) => unit.status === "active").length}</td></tr>; })}</tbody></table></div> : <p className="p-8 text-center text-sm text-slate-500">Akses ke rincian registri unit belum diberikan.</p>}
         </section>
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="border-b border-slate-200 p-4 dark:border-slate-800"><h2 className="font-semibold text-slate-900 dark:text-white">Ringkasan keuangan per unit</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Penerimaan dari tagihan terbayar dan pengeluaran disetujui pada modul Keuangan.</p></div>
           {financeLinkError && <div role="alert" className="m-4 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{financeLinkError}</span></div>}
           {financeLinkLoading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat…</div>
-            : <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Unit</th><th className="px-4 py-3 text-right">Tagihan terbayar</th><th className="px-4 py-3 text-right">Pengeluaran disetujui</th><th className="px-4 py-3 text-right">Selisih</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{snapshot.units.map((unit) => {
-              const paid = financeLink.bills.filter((bill) => bill.unitId === unit.id).reduce((sum, bill) => sum + Number(bill.paidAmount || 0), 0);
-              const spent = financeLink.expenses.filter((expense) => expense.unitId === unit.id && expense.status === "approved").reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
-              return <tr key={unit.id}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{unit.name}<div className="text-xs text-slate-400">{unit.code}</div></td><td className="px-4 py-3 text-right tabular-nums">{currencyIdr(paid)}</td><td className="px-4 py-3 text-right tabular-nums">{currencyIdr(spent)}</td><td className={`px-4 py-3 text-right tabular-nums ${paid - spent < 0 ? "text-rose-700" : "text-emerald-700"}`}>{currencyIdr(paid - spent)}</td></tr>;
+            : !unitDirectoryAllowed ? <p className="p-8 text-center text-sm text-slate-500">Akses daftar unit belum diberikan kepada akun ini.</p>
+              : !canShowPaidAmounts && !canShowExpenseAmounts ? <p className="p-8 text-center text-sm text-slate-500">Akses nominal keuangan untuk ringkasan ini belum diberikan.</p>
+                : <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Unit</th>{canShowPaidAmounts && <th className="px-4 py-3 text-right">Tagihan terbayar</th>}{canShowExpenseAmounts && <th className="px-4 py-3 text-right">Pengeluaran disetujui</th>}{canShowFinanceDifference && <th className="px-4 py-3 text-right">Selisih</th>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{snapshot.units.map((unit) => {
+              const paid = canShowPaidAmounts ? financeLink.bills.filter((bill) => bill.unitId === unit.id).reduce((sum, bill) => sum + Number(bill.paidAmount || 0), 0) : null;
+              const spent = canShowExpenseAmounts ? financeLink.expenses.filter((expense) => expense.unitId === unit.id && expense.status === "approved").reduce((sum, expense) => sum + Number(expense.amount || 0), 0) : null;
+              const difference = canShowFinanceDifference && paid != null && spent != null ? paid - spent : null;
+              return <tr key={unit.id}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{unit.name}<div className="text-xs text-slate-400">{unit.code}</div></td>{canShowPaidAmounts && <td className="px-4 py-3 text-right tabular-nums">{currencyIdr(paid)}</td>}{canShowExpenseAmounts && <td className="px-4 py-3 text-right tabular-nums">{currencyIdr(spent)}</td>}{canShowFinanceDifference && <td className={`px-4 py-3 text-right tabular-nums ${difference != null && difference < 0 ? "text-rose-700" : "text-emerald-700"}`}>{currencyIdr(difference)}</td>}</tr>;
             })}</tbody></table></div>}
         </section>
       </div> : null}

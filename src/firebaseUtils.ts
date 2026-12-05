@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getAuthSession, useAuthSessionUid } from './authSession';
 import { db } from './firebase';
-import { collection, doc, onSnapshot, query, setDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, setDoc, where, writeBatch } from './firebaseFirestoreDisabled';
 
 export enum OperationType {
   CREATE = 'create',

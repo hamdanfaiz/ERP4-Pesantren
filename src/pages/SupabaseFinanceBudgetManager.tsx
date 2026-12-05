@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, AlertCircle, Check, ClipboardList, Loader2, Plus, RefreshCw, Save, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
+import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPTabs } from "../components/ERPDesignSystem";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
@@ -11,7 +12,7 @@ type BudgetLine = {
   id: string;
   department: string;
   category: string;
-  allocatedAmount: number;
+  allocatedAmount: number | null;
   actualAmount: number | null;
 };
 
@@ -40,10 +41,10 @@ type BudgetPlan = {
 
 type OrganizationUnit = { id: string; code: string; name: string; status: "active" | "inactive" };
 type BudgetCategory = { id: string; code: string; name: string; description: string };
-type Snapshot = { plans: BudgetPlan[]; units: OrganizationUnit[]; budgetCategories: BudgetCategory[]; financeLocked: boolean };
-type FinanceBookRow = { id: string; type: string; description: string; amount: number; date: string; unitId?: string | null; unitName?: string | null };
-type FinanceBillRow = { id: string; santriName: string; type: string; period: string; amount: number; paidAmount: number; status: string; unitId?: string | null; unitName?: string };
-type FinanceExpenseRow = { id: string; description: string; amount: number; status: string; unitId: string | null; unitName: string };
+type Snapshot = { plans: BudgetPlan[]; units: OrganizationUnit[]; budgetCategories: BudgetCategory[]; financeLocked: boolean | null };
+type FinanceBookRow = { id: string; type: string; description: string; amount: number | null; date: string; unitId?: string | null; unitName?: string | null };
+type FinanceBillRow = { paidAmount: number | null; unitId?: string | null };
+type FinanceExpenseRow = { amount: number | null; status: string; unitId?: string | null };
 type DraftLine = { categoryReferenceId: string; allocatedAmount: string };
 type Draft = { unitId: string; periodLabel: string; periodStart: string; periodEnd: string; notes: string; lines: DraftLine[] };
 type BudgetTab = "budget" | "forecast" | "expenses" | "approvals" | "books" | "statements" | "cashflow";
@@ -63,8 +64,18 @@ const FIELD = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text
 const PRIMARY = "inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50";
 const OUTLINE = "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-white/5";
 
-function currency(value: number) {
+function currency(value: number | null | undefined) {
+  if (value == null) return "Tidak ditampilkan";
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(Number(value || 0));
+}
+
+function sumAmounts<T>(rows: T[], selectAmount: (row: T) => number | null | undefined, allowed: boolean): number | null {
+  if (!allowed) return null;
+  return rows.reduce((sum, row) => sum + Number(selectAmount(row) || 0), 0);
+}
+
+function subtractAmounts(left: number | null, right: number | null): number | null {
+  return left == null || right == null ? null : left - right;
 }
 
 function dateLabel(value: string) {
@@ -107,7 +118,18 @@ async function runIdempotentBudgetMutation<T>(
 
 export function SupabaseFinanceBudgetManager() {
   const { role, user } = useAuth();
+  const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const visibleTabs = useMemo(() => BUDGET_TABS.filter((tab) => can(`erp.tab.${tab.id}`)), [role, user?.modulePermissions]);
   const [view, setView] = useState<BudgetTab>("budget");
+  const effectiveView = visibleTabs.some((tab) => tab.id === view) ? view : visibleTabs[0]?.id || "budget";
+  const canReadPlans = can("erp.field.budget-plans");
+  const canReadAllocations = can("erp.field.budget-allocations");
+  const canReadActuals = can("erp.field.budget-actuals");
+  const canReadFinanceAmounts = can("erp.field.finance-amounts");
+  const canManagePlans = can("erp.action.manage-plans");
+  const canApprovePlans = can("erp.action.approve-plans");
+  const canClosePlans = can("erp.action.close-plans");
+  const canMapLegacyUnit = can("erp.action.map-legacy-unit");
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -122,35 +144,35 @@ export function SupabaseFinanceBudgetManager() {
   const [financeBooksError, setFinanceBooksError] = useState("");
 
   const refresh = useCallback(async () => {
-    const result = await requestBudget("/api/erp/budget/snapshot");
+    const result = await requestBudget(`/api/erp/budget/snapshot?view=${effectiveView}`);
     const units = Array.isArray(result.units) ? result.units : [];
-    setSnapshot({ plans: Array.isArray(result.plans) ? result.plans : [], units, budgetCategories: Array.isArray(result.budgetCategories) ? result.budgetCategories : [], financeLocked: result.financeLocked === true });
+    setSnapshot({ plans: Array.isArray(result.plans) ? result.plans : [], units, budgetCategories: Array.isArray(result.budgetCategories) ? result.budgetCategories : [], financeLocked: result.financeLocked === null ? null : result.financeLocked === true });
     setSelectedUnitId((current) => current || units.find((unit: OrganizationUnit) => unit.status === "active")?.id || "");
-  }, []);
+  }, [effectiveView]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
-    requestBudget("/api/erp/budget/snapshot")
+    requestBudget(`/api/erp/budget/snapshot?view=${effectiveView}`)
       .then((result) => {
         if (active) {
           const units = Array.isArray(result.units) ? result.units : [];
-          setSnapshot({ plans: Array.isArray(result.plans) ? result.plans : [], units, budgetCategories: Array.isArray(result.budgetCategories) ? result.budgetCategories : [], financeLocked: result.financeLocked === true });
+          setSnapshot({ plans: Array.isArray(result.plans) ? result.plans : [], units, budgetCategories: Array.isArray(result.budgetCategories) ? result.budgetCategories : [], financeLocked: result.financeLocked === null ? null : result.financeLocked === true });
           setSelectedUnitId((current) => current || units.find((unit: OrganizationUnit) => unit.status === "active")?.id || "");
         }
       })
       .catch((loadError: any) => { if (active) setError(toERPUserMessage(loadError, "Data anggaran belum dapat dimuat.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [refresh, user?.tenantId, user?.uid]);
+  }, [refresh, effectiveView, user?.tenantId, user?.uid]);
 
   useEffect(() => {
-    if (view !== "books" && view !== "statements" && view !== "forecast") return;
+    if (effectiveView !== "books" && effectiveView !== "statements") return;
     let active = true;
     setFinanceBooksLoading(true);
     setFinanceBooksError("");
-    requestBudget("/api/finance/snapshot")
+    requestBudget(`/api/finance/snapshot?surface=erp-budget&view=${effectiveView}`)
       .then((result) => {
         if (!active) return;
         setFinanceBooks({
@@ -166,7 +188,7 @@ export function SupabaseFinanceBudgetManager() {
       })
       .finally(() => { if (active) setFinanceBooksLoading(false); });
     return () => { active = false; };
-  }, [view, user?.tenantId, user?.uid]);
+  }, [effectiveView, user?.tenantId, user?.uid]);
 
   const activeUnits = useMemo(() => snapshot.units.filter((unit) => unit.status === "active"), [snapshot.units]);
   const selectedUnit = snapshot.units.find((unit) => unit.id === selectedUnitId) || null;
@@ -175,10 +197,10 @@ export function SupabaseFinanceBudgetManager() {
   const activePlan = useMemo(() => unitPlans.find((plan) => plan.status !== "closed") || null, [unitPlans]);
   const totals = useMemo(() => {
     const lines = activePlan?.lines || [];
-    const allocated = lines.reduce((sum, line) => sum + Number(line.allocatedAmount || 0), 0);
-    const actual = lines.reduce((sum, line) => sum + Number(line.actualAmount ?? 0), 0);
-    return { allocated, actual, remaining: allocated - actual };
-  }, [activePlan]);
+    const allocated = canReadAllocations ? lines.reduce((sum, line) => sum + Number(line.allocatedAmount || 0), 0) : null;
+    const actual = canReadActuals ? lines.reduce((sum, line) => sum + Number(line.actualAmount ?? 0), 0) : null;
+    return { allocated, actual, remaining: allocated == null || actual == null ? null : allocated - actual };
+  }, [activePlan, canReadAllocations, canReadActuals]);
 
   const clearForm = () => { setEditingId(null); setDraft({ ...EMPTY_DRAFT, unitId: selectedUnitId }); };
 
@@ -236,6 +258,7 @@ export function SupabaseFinanceBudgetManager() {
   if (role !== "Admin" && role !== "SuperAdmin") {
     return <main className="mx-auto max-w-5xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-100">Anggaran hanya dapat dikelola Admin pesantren.</main>;
   }
+  if (visibleTabs.length === 0) return <main className="mx-auto max-w-5xl rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">Akses ke Keuangan &amp; Anggaran belum diberikan kepada akun ini.</main>;
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6 pb-12">
@@ -250,24 +273,24 @@ export function SupabaseFinanceBudgetManager() {
         </button>
       </header>
 
-      <ERPTabs tabs={BUDGET_TABS} value={view} onChange={(id) => { setView(id as BudgetTab); setError(""); setNotice(""); }} ariaLabel="Bagian Keuangan dan Anggaran" />
-      <SupabaseModuleReferenceSettings domains={["finance_expense_category"]} />
+      <ERPTabs tabs={visibleTabs} value={effectiveView} onChange={(id) => { setView(id as BudgetTab); setError(""); setNotice(""); }} ariaLabel="Bagian Keuangan dan Anggaran" />
+      {canManagePlans && <SupabaseModuleReferenceSettings domains={["finance_expense_category"]} />}
 
       {error && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {notice && <div role="status" className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"><Check className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
 
-      {view === "budget" ? <>
-      {snapshot.financeLocked && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">Buku Keuangan sedang ditutup. Pengelolaan RKAT tidak memposting transaksi; pengeluaran tetap mengikuti kontrol buku Keuangan.</div>}
+      {effectiveView === "budget" ? <>
+      {snapshot.financeLocked === true && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">Buku Keuangan sedang ditutup. Pengelolaan RKAT tidak memposting transaksi; pengeluaran tetap mengikuti kontrol buku Keuangan.</div>}
 
       <section aria-label="Ringkasan anggaran aktif" className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: "Alokasi rencana aktif", value: currency(totals.allocated), tone: "text-slate-900 dark:text-white" },
-          { label: "Realisasi tercatat", value: currency(totals.actual), tone: "text-blue-700 dark:text-blue-300" },
-          { label: "Sisa alokasi", value: currency(totals.remaining), tone: totals.remaining < 0 ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300" },
+          ...(canReadAllocations ? [{ label: "Alokasi rencana aktif", value: currency(totals.allocated), tone: "text-slate-900 dark:text-white" }] : []),
+          ...(canReadActuals ? [{ label: "Realisasi tercatat", value: currency(totals.actual), tone: "text-blue-700 dark:text-blue-300" }] : []),
+          ...(canReadAllocations && canReadActuals ? [{ label: "Sisa alokasi", value: currency(totals.remaining), tone: (totals.remaining ?? 0) < 0 ? "text-rose-700 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300" }] : []),
         ].map((item) => <article key={item.label} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900"><p className="text-xs font-medium text-slate-500">{item.label}</p><p className={`mt-2 text-xl font-semibold tabular-nums ${item.tone}`}>{item.value}</p>{!activePlan && <p className="mt-1 text-xs text-slate-500">Buat rancangan periode untuk melihat ringkasan.</p>}</article>)}
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+      {canManagePlans && <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div><h2 className="font-semibold text-slate-900 dark:text-white">{editingId ? "Ubah rancangan" : "Buat rancangan RKAT"}</h2><p className="mt-1 text-xs text-slate-500">Setiap bagian dan kategori hanya dapat dicatat satu kali dalam satu rencana.</p></div>
           {editingId && <button type="button" className={OUTLINE} onClick={clearForm}><X className="h-4 w-4" />Batal ubah</button>}
@@ -291,67 +314,72 @@ export function SupabaseFinanceBudgetManager() {
           </div>
           <div className="flex justify-end"><button type="submit" className={PRIMARY} disabled={saving || !formValid}><Save className="h-4 w-4" />{saving ? "Menyimpan…" : "Simpan rancangan"}</button></div>
         </form>
-      </section>
+      </section>}
 
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900">
         <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-end sm:justify-between dark:border-white/10"><div><h2 className="font-semibold text-slate-900 dark:text-white">Rencana anggaran per unit</h2><p className="mt-1 text-xs text-slate-500">Realisasi hanya menghitung pengeluaran dan posting buku Keuangan dari unit serta periode yang sama.</p></div><label className="text-sm font-medium text-slate-700 dark:text-slate-200">Tampilkan unit<select className={`${FIELD} mt-1 min-w-64`} value={selectedUnitId} onChange={(event) => { setSelectedUnitId(event.target.value); if (!editingId) setDraft((current) => ({ ...current, unitId: event.target.value })); }}>{snapshot.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}{unit.status === "inactive" ? " (nonaktif)" : ""}</option>)}</select></label><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 dark:bg-white/5 dark:text-slate-300">{unitPlans.length} rencana</span></div>
-        {unmappedPlans.length > 0 && <div className="border-b border-amber-200 bg-amber-50 p-5 dark:border-amber-900 dark:bg-amber-950/20"><h3 className="font-semibold text-amber-950 dark:text-amber-100">Rencana lama perlu dipetakan ke unit</h3><p className="mt-1 text-sm text-amber-900 dark:text-amber-200">Rencana ini tidak dihitung pada ringkasan unit sampai Admin memilih unit yang benar. Pemetaan dicatat dan tidak dilakukan otomatis.</p><ul className="mt-3 space-y-2">{unmappedPlans.map((plan) => <li key={plan.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-white/70 px-3 py-2 dark:border-amber-900 dark:bg-black/10"><span className="min-w-56 flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">{plan.periodLabel} · {dateLabel(plan.periodStart)} – {dateLabel(plan.periodEnd)} · {statusLabel(plan.status)}</span><label className="text-xs font-medium text-slate-600 dark:text-slate-300">Unit yang benar<select className={`${FIELD} mt-1 min-w-64`} value={mappingUnitSelections[plan.id] || ""} onChange={(event) => setMappingUnitSelections((current) => ({ ...current, [plan.id]: event.target.value }))}><option value="">Pilih unit</option>{snapshot.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}{unit.status === "inactive" ? " (nonaktif)" : ""}</option>)}</select></label><button type="button" className={OUTLINE} disabled={saving || !mappingUnitSelections[plan.id]} onClick={() => { const unitId = mappingUnitSelections[plan.id]; if (!unitId || !window.confirm(`Petakan rencana ${plan.periodLabel} ke unit yang dipilih? Perubahan ini akan dicatat sebagai tindakan Admin.`)) return; setSelectedUnitId(unitId); void mutation("map_legacy_unit", { unitId }, plan.id); }}>Terapkan pemetaan</button></li>)}</ul></div>}
+        {canMapLegacyUnit && unmappedPlans.length > 0 && <div className="border-b border-amber-200 bg-amber-50 p-5 dark:border-amber-900 dark:bg-amber-950/20"><h3 className="font-semibold text-amber-950 dark:text-amber-100">Rencana lama perlu dipetakan ke unit</h3><p className="mt-1 text-sm text-amber-900 dark:text-amber-200">Rencana ini tidak dihitung pada ringkasan unit sampai Admin memilih unit yang benar. Pemetaan dicatat dan tidak dilakukan otomatis.</p><ul className="mt-3 space-y-2">{unmappedPlans.map((plan) => <li key={plan.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-white/70 px-3 py-2 dark:border-amber-900 dark:bg-black/10"><span className="min-w-56 flex-1 text-sm font-medium text-slate-800 dark:text-slate-100">{plan.periodLabel} · {dateLabel(plan.periodStart)} – {dateLabel(plan.periodEnd)} · {statusLabel(plan.status)}</span><label className="text-xs font-medium text-slate-600 dark:text-slate-300">Unit yang benar<select className={`${FIELD} mt-1 min-w-64`} value={mappingUnitSelections[plan.id] || ""} onChange={(event) => setMappingUnitSelections((current) => ({ ...current, [plan.id]: event.target.value }))}><option value="">Pilih unit</option>{snapshot.units.map((unit) => <option key={unit.id} value={unit.id}>{unit.code} · {unit.name}{unit.status === "inactive" ? " (nonaktif)" : ""}</option>)}</select></label><button type="button" className={OUTLINE} disabled={saving || !mappingUnitSelections[plan.id]} onClick={() => { const unitId = mappingUnitSelections[plan.id]; if (!unitId || !window.confirm(`Petakan rencana ${plan.periodLabel} ke unit yang dipilih? Perubahan ini akan dicatat sebagai tindakan Admin.`)) return; setSelectedUnitId(unitId); void mutation("map_legacy_unit", { unitId }, plan.id); }}>Terapkan pemetaan</button></li>)}</ul></div>}
         {loading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat rencana anggaran…</div> : unitPlans.length === 0 ? <div className="p-10 text-center"><ClipboardList className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" /><p className="mt-3 font-medium text-slate-700 dark:text-slate-200">Belum ada rencana anggaran untuk unit ini</p><p className="mt-1 text-sm text-slate-500">{selectedUnit ? `${selectedUnit.name} dapat mulai dengan membuat rencana sendiri.` : "Pilih atau buat unit aktif sebelum menambahkan RKAT."}</p></div> : <div className="divide-y divide-slate-100 dark:divide-white/5">{unitPlans.map((plan) => {
           const allocated = plan.lines.reduce((sum, line) => sum + Number(line.allocatedAmount || 0), 0);
           const actual = plan.lines.reduce((sum, line) => sum + Number(line.actualAmount ?? 0), 0);
           const statusColor = plan.status === "approved" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200" : plan.status === "closed" ? "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300" : "bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200";
           return <article key={plan.id} className="space-y-4 p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{plan.periodLabel}</h3><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${statusColor}`}>{statusLabel(plan.status)}</span>{plan.unitCode && <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800 dark:bg-blue-400/10 dark:text-blue-200">{plan.unitCode} · {plan.unitName}</span>}</div><p className="mt-1 text-xs text-slate-500">{dateLabel(plan.periodStart)} – {dateLabel(plan.periodEnd)} · {plan.lines.length} alokasi</p>{plan.notes && <p className="mt-2 max-w-3xl whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{plan.notes}</p>}</div>
-              <div className="flex flex-wrap gap-2">{plan.status === "draft" && <><button type="button" className={OUTLINE} disabled={saving} onClick={() => startEditing(plan)}>Ubah</button><button type="button" className={PRIMARY} disabled={saving || plan.lines.length === 0} onClick={() => void mutation("approve", null, plan.id)}><Check className="h-4 w-4" />Setujui</button></>}{plan.status === "approved" && <button type="button" className={OUTLINE} disabled={saving} onClick={() => { if (window.confirm(`Tutup rencana ${plan.periodLabel}? Rencana tertutup tidak dapat diubah.`)) void mutation("close", null, plan.id); }}><Archive className="h-4 w-4" />Tutup rencana</button>}</div>
+              <div className="flex flex-wrap gap-2">{plan.status === "draft" && <>{canManagePlans && <button type="button" className={OUTLINE} disabled={saving} onClick={() => startEditing(plan)}>Ubah</button>}{canApprovePlans && <button type="button" className={PRIMARY} disabled={saving || plan.lines.length === 0} onClick={() => void mutation("approve", null, plan.id)}><Check className="h-4 w-4" />Setujui</button>}</>}{plan.status === "approved" && canClosePlans && <button type="button" className={OUTLINE} disabled={saving} onClick={() => { if (window.confirm(`Tutup rencana ${plan.periodLabel}? Rencana tertutup tidak dapat diubah.`)) void mutation("close", null, plan.id); }}><Archive className="h-4 w-4" />Tutup rencana</button>}</div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3"><Metric label="Total alokasi" value={currency(allocated)} /><Metric label="Realisasi" value={currency(actual)} /><Metric label="Sisa" value={currency(allocated - actual)} /></div>
-            {plan.lines.length > 0 && <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5 font-semibold">Bagian</th><th className="px-3 py-2.5 font-semibold">Kategori</th><th className="px-3 py-2.5 text-right font-semibold">Alokasi</th><th className="px-3 py-2.5 text-right font-semibold">Realisasi</th><th className="px-3 py-2.5 text-right font-semibold">Sisa</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{plan.lines.map((line) => <tr key={line.id}><td className="px-3 py-2.5 text-slate-700 dark:text-slate-200">{line.department}</td><td className="px-3 py-2.5 text-slate-700 dark:text-slate-200">{line.category}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(line.allocatedAmount)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(line.actualAmount)}</td><td className={`px-3 py-2.5 text-right tabular-nums ${line.allocatedAmount - line.actualAmount < 0 ? "font-semibold text-rose-700 dark:text-rose-300" : "text-slate-700 dark:text-slate-200"}`}>{currency(line.allocatedAmount - line.actualAmount)}</td></tr>)}</tbody></table></div>}
+            <div className="grid gap-3 sm:grid-cols-3">{canReadAllocations && <Metric label="Total alokasi" value={currency(allocated)} />}{canReadActuals && <Metric label="Realisasi" value={currency(actual)} />}{canReadAllocations && canReadActuals && <Metric label="Sisa" value={currency(subtractAmounts(allocated, actual))} />}</div>
+            {plan.lines.length > 0 && (canReadAllocations || canReadActuals) && <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5 font-semibold">Bagian</th><th className="px-3 py-2.5 font-semibold">Kategori</th>{canReadAllocations && <th className="px-3 py-2.5 text-right font-semibold">Alokasi</th>}{canReadActuals && <th className="px-3 py-2.5 text-right font-semibold">Realisasi</th>}{canReadAllocations && canReadActuals && <th className="px-3 py-2.5 text-right font-semibold">Sisa</th>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{plan.lines.map((line) => { const remaining = subtractAmounts(line.allocatedAmount, line.actualAmount); return <tr key={line.id}><td className="px-3 py-2.5 text-slate-700 dark:text-slate-200">{line.department}</td><td className="px-3 py-2.5 text-slate-700 dark:text-slate-200">{line.category}</td>{canReadAllocations && <td className="px-3 py-2.5 text-right tabular-nums">{currency(line.allocatedAmount)}</td>}{canReadActuals && <td className="px-3 py-2.5 text-right tabular-nums">{currency(line.actualAmount)}</td>}{canReadAllocations && canReadActuals && <td className={`px-3 py-2.5 text-right tabular-nums ${remaining != null && remaining < 0 ? "font-semibold text-rose-700 dark:text-rose-300" : "text-slate-700 dark:text-slate-200"}`}>{currency(remaining)}</td>}</tr>; })}</tbody></table></div>}
             {plan.status !== "draft" && <p className="text-xs text-slate-500">{plan.approvedAt ? `Disetujui ${dateLabel(plan.approvedAt)}.` : ""}{plan.closedAt ? ` Ditutup ${dateLabel(plan.closedAt)}.` : ""} Rencana yang disetujui tidak dapat diubah.</p>}
           </article>;
         })}</div>}
       </section>
-      </> : view === "approvals" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+      </> : effectiveView === "approvals" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
         <div><h2 className="font-semibold text-slate-900 dark:text-white">Antrian persetujuan RKAT</h2><p className="mt-1 text-sm text-slate-500">Rancangan yang masih berstatus draf dapat disetujui di sini. Alur multi-tahap terpisah belum tersedia.</p></div>
         {loading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat antrian…</div>
           : snapshot.plans.filter((plan) => plan.status === "draft").length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Tidak ada rancangan yang menunggu persetujuan.</p>
           : <ul className="divide-y divide-slate-100 dark:divide-white/5">{snapshot.plans.filter((plan) => plan.status === "draft").map((plan) => {
             const allocated = plan.lines.reduce((sum, line) => sum + Number(line.allocatedAmount || 0), 0);
-            return <li key={plan.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium text-slate-900 dark:text-white">{plan.periodLabel}</p><p className="mt-1 text-xs text-slate-500">{plan.unitCode ? `${plan.unitCode} · ${plan.unitName}` : "Unit belum dipetakan"} · {dateLabel(plan.periodStart)} – {dateLabel(plan.periodEnd)} · {currency(allocated)}</p></div><button type="button" className={PRIMARY} disabled={saving || plan.lines.length === 0 || plan.needsUnitMapping} onClick={() => void mutation("approve", null, plan.id)}><Check className="h-4 w-4" />Setujui</button></li>;
+            return <li key={plan.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium text-slate-900 dark:text-white">{plan.periodLabel}</p><p className="mt-1 text-xs text-slate-500">{plan.unitCode ? `${plan.unitCode} · ${plan.unitName}` : "Unit belum dipetakan"} · {dateLabel(plan.periodStart)} – {dateLabel(plan.periodEnd)}{canReadAllocations ? ` · ${currency(allocated)}` : ""}</p></div>{canApprovePlans && <button type="button" className={PRIMARY} disabled={saving || plan.lines.length === 0 || plan.needsUnitMapping} onClick={() => void mutation("approve", null, plan.id)}><Check className="h-4 w-4" />Setujui</button>}</li>;
           })}</ul>}
-      </section> : view === "expenses" || view === "cashflow" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-        <div><h2 className="font-semibold text-slate-900 dark:text-white">{view === "expenses" ? "Realisasi terhadap anggaran" : "Sisa alokasi aktif"}</h2><p className="mt-1 text-sm text-slate-500">{view === "expenses" ? "Realisasi diambil dari pengeluaran yang sudah disetujui dan tercatat pada buku Keuangan untuk unit serta periode yang sama. Catat pengeluaran baru di modul Keuangan." : "Sisa dihitung dari alokasi rencana aktif dikurangi realisasi tercatat. Analisis arus kas multi-periode belum tersedia."}</p></div>
-        <div className="grid gap-3 sm:grid-cols-3"><Metric label="Alokasi aktif" value={currency(totals.allocated)} /><Metric label="Realisasi" value={currency(totals.actual)} /><Metric label="Sisa" value={currency(totals.remaining)} /></div>
+      </section> : effectiveView === "expenses" || effectiveView === "cashflow" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+        <div><h2 className="font-semibold text-slate-900 dark:text-white">{effectiveView === "expenses" ? "Realisasi terhadap anggaran" : "Sisa alokasi aktif"}</h2><p className="mt-1 text-sm text-slate-500">{effectiveView === "expenses" ? "Realisasi diambil dari pengeluaran yang sudah disetujui dan tercatat pada buku Keuangan untuk unit serta periode yang sama. Catat pengeluaran baru di modul Keuangan." : "Sisa dihitung dari alokasi rencana aktif dikurangi realisasi tercatat. Analisis arus kas multi-periode belum tersedia."}</p></div>
+        <div className="grid gap-3 sm:grid-cols-3">{canReadAllocations && <Metric label="Alokasi aktif" value={currency(totals.allocated)} />}{canReadActuals && <Metric label="Realisasi" value={currency(totals.actual)} />}{canReadAllocations && canReadActuals && <Metric label="Sisa" value={currency(totals.remaining)} />}</div>
         {!activePlan ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada rencana aktif untuk unit terpilih.</p>
           : activePlan.lines.length === 0 ? <p className="text-sm text-slate-500">Rencana aktif belum memiliki baris alokasi.</p>
-          : <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Bagian</th><th className="px-3 py-2.5">Kategori</th><th className="px-3 py-2.5 text-right">Alokasi</th><th className="px-3 py-2.5 text-right">Realisasi</th><th className="px-3 py-2.5 text-right">Sisa</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{activePlan.lines.map((line) => <tr key={line.id}><td className="px-3 py-2.5">{line.department}</td><td className="px-3 py-2.5">{line.category}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(line.allocatedAmount)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(line.actualAmount)}</td><td className={`px-3 py-2.5 text-right tabular-nums ${line.allocatedAmount - line.actualAmount < 0 ? "font-semibold text-rose-700" : ""}`}>{currency(line.allocatedAmount - line.actualAmount)}</td></tr>)}</tbody></table></div>}
-      </section> : view === "forecast" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+          : (canReadAllocations || canReadActuals) && <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Bagian</th><th className="px-3 py-2.5">Kategori</th>{canReadAllocations && <th className="px-3 py-2.5 text-right">Alokasi</th>}{canReadActuals && <th className="px-3 py-2.5 text-right">Realisasi</th>}{canReadAllocations && canReadActuals && <th className="px-3 py-2.5 text-right">Sisa</th>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{activePlan.lines.map((line) => { const remaining = subtractAmounts(line.allocatedAmount, line.actualAmount); return <tr key={line.id}><td className="px-3 py-2.5">{line.department}</td><td className="px-3 py-2.5">{line.category}</td>{canReadAllocations && <td className="px-3 py-2.5 text-right tabular-nums">{currency(line.allocatedAmount)}</td>}{canReadActuals && <td className="px-3 py-2.5 text-right tabular-nums">{currency(line.actualAmount)}</td>}{canReadAllocations && canReadActuals && <td className={`px-3 py-2.5 text-right tabular-nums ${remaining != null && remaining < 0 ? "font-semibold text-rose-700" : ""}`}>{currency(remaining)}</td>}</tr>; })}</tbody></table></div>}
+      </section> : effectiveView === "forecast" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
         <div><h2 className="font-semibold text-slate-900 dark:text-white">Proyeksi sisa alokasi</h2><p className="mt-1 text-sm text-slate-500">Dihitung dari rencana aktif dan realisasi tercatat. Model tren multi-tahun belum tersedia.</p></div>
-        <div className="grid gap-3 sm:grid-cols-3"><Metric label="Alokasi aktif" value={currency(totals.allocated)} /><Metric label="Realisasi" value={currency(totals.actual)} /><Metric label="Proyeksi sisa" value={currency(totals.remaining)} /></div>
+        <div className="grid gap-3 sm:grid-cols-3">{canReadAllocations && <Metric label="Alokasi aktif" value={currency(totals.allocated)} />}{canReadActuals && <Metric label="Realisasi" value={currency(totals.actual)} />}{canReadAllocations && canReadActuals && <Metric label="Proyeksi sisa" value={currency(totals.remaining)} />}</div>
         {snapshot.plans.filter((plan) => plan.status !== "closed").length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada rencana aktif untuk diproyeksikan.</p>
-          : <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Periode</th><th className="px-3 py-2.5">Unit</th><th className="px-3 py-2.5">Status</th><th className="px-3 py-2.5 text-right">Alokasi</th><th className="px-3 py-2.5 text-right">Realisasi</th><th className="px-3 py-2.5 text-right">Sisa</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{snapshot.plans.filter((plan) => plan.status !== "closed").map((plan) => {
-            const allocated = plan.lines.reduce((sum, line) => sum + Number(line.allocatedAmount || 0), 0);
-            const actual = plan.lines.reduce((sum, line) => sum + Number(line.actualAmount ?? 0), 0);
-            return <tr key={plan.id}><td className="px-3 py-2.5 font-medium">{plan.periodLabel}</td><td className="px-3 py-2.5">{plan.unitCode ? `${plan.unitCode} · ${plan.unitName}` : "Belum dipetakan"}</td><td className="px-3 py-2.5">{statusLabel(plan.status)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(allocated)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(actual)}</td><td className={`px-3 py-2.5 text-right tabular-nums ${allocated - actual < 0 ? "text-rose-700" : ""}`}>{currency(allocated - actual)}</td></tr>;
+          : <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Periode</th><th className="px-3 py-2.5">Unit</th><th className="px-3 py-2.5">Status</th>{canReadAllocations && <th className="px-3 py-2.5 text-right">Alokasi</th>}{canReadActuals && <th className="px-3 py-2.5 text-right">Realisasi</th>}{canReadAllocations && canReadActuals && <th className="px-3 py-2.5 text-right">Sisa</th>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{snapshot.plans.filter((plan) => plan.status !== "closed").map((plan) => {
+            const allocated = sumAmounts(plan.lines, (line) => line.allocatedAmount, canReadAllocations);
+            const actual = sumAmounts(plan.lines, (line) => line.actualAmount, canReadActuals);
+            const remaining = subtractAmounts(allocated, actual);
+            return <tr key={plan.id}><td className="px-3 py-2.5 font-medium">{plan.periodLabel}</td><td className="px-3 py-2.5">{plan.unitCode ? `${plan.unitCode} · ${plan.unitName}` : "Belum dipetakan"}</td><td className="px-3 py-2.5">{statusLabel(plan.status)}</td>{canReadAllocations && <td className="px-3 py-2.5 text-right tabular-nums">{currency(allocated)}</td>}{canReadActuals && <td className="px-3 py-2.5 text-right tabular-nums">{currency(actual)}</td>}{canReadAllocations && canReadActuals && <td className={`px-3 py-2.5 text-right tabular-nums ${remaining != null && remaining < 0 ? "text-rose-700" : ""}`}>{currency(remaining)}</td>}</tr>;
           })}</tbody></table></div>}
-      </section> : view === "books" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+      </section> : effectiveView === "books" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
         <div><h2 className="font-semibold text-slate-900 dark:text-white">Buku besar pesantren</h2><p className="mt-1 text-sm text-slate-500">Entri berasal dari modul Keuangan. Pembukuan berpasangan multi-entitas terpisah belum tersedia.</p></div>
         {financeBooksError && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{financeBooksError}</div>}
         {financeBooksLoading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat buku besar…</div>
           : financeBooks.ledger.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada posting buku besar.</p>
-          : <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Tanggal</th><th className="px-3 py-2.5">Unit</th><th className="px-3 py-2.5">Jenis</th><th className="px-3 py-2.5">Uraian</th><th className="px-3 py-2.5 text-right">Nominal</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{financeBooks.ledger.slice(0, 80).map((row) => <tr key={row.id}><td className="px-3 py-2.5">{dateLabel(String(row.date).slice(0, 10))}</td><td className="px-3 py-2.5">{row.unitName || "Belum dipetakan"}</td><td className="px-3 py-2.5">{row.type === "income" ? "Penerimaan" : row.type === "expense" ? "Pengeluaran" : row.type}</td><td className="px-3 py-2.5">{row.description}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(row.amount)}</td></tr>)}</tbody></table></div>}
-      </section> : view === "statements" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+          : <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Tanggal</th><th className="px-3 py-2.5">Unit</th><th className="px-3 py-2.5">Jenis</th><th className="px-3 py-2.5">Uraian</th>{canReadFinanceAmounts && <th className="px-3 py-2.5 text-right">Nominal</th>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{financeBooks.ledger.slice(0, 80).map((row) => <tr key={row.id}><td className="px-3 py-2.5">{dateLabel(String(row.date).slice(0, 10))}</td><td className="px-3 py-2.5">{row.unitName || "Belum dipetakan"}</td><td className="px-3 py-2.5">{row.type === "income" ? "Penerimaan" : row.type === "expense" ? "Pengeluaran" : row.type}</td><td className="px-3 py-2.5">{row.description}</td>{canReadFinanceAmounts && <td className="px-3 py-2.5 text-right tabular-nums">{currency(row.amount)}</td>}</tr>)}</tbody></table></div>}
+      </section> : effectiveView === "statements" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
         <div><h2 className="font-semibold text-slate-900 dark:text-white">Ringkasan laporan operasional</h2><p className="mt-1 text-sm text-slate-500">Bukan laporan akuntansi formal. Angka diambil dari tagihan terbayar dan pengeluaran disetujui pada Keuangan.</p></div>
         {financeBooksError && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{financeBooksError}</div>}
         {financeBooksLoading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat ringkasan…</div>
           : (() => {
-            const income = financeBooks.bills.reduce((sum, bill) => sum + Number(bill.paidAmount || 0), 0);
-            const expense = financeBooks.expenses.filter((item) => item.status === "approved").reduce((sum, item) => sum + Number(item.amount || 0), 0);
+            const income = sumAmounts(financeBooks.bills, (bill) => bill.paidAmount, canReadFinanceAmounts);
+            const expense = sumAmounts(financeBooks.expenses.filter((item) => item.status === "approved"), (item) => item.amount, canReadFinanceAmounts);
+            const difference = subtractAmounts(income, expense);
             return <>
-              <div className="grid gap-3 sm:grid-cols-3"><Metric label="Penerimaan terbayar" value={currency(income)} /><Metric label="Pengeluaran disetujui" value={currency(expense)} /><Metric label="Selisih operasional" value={currency(income - expense)} /></div>
-              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Unit</th><th className="px-3 py-2.5 text-right">Penerimaan</th><th className="px-3 py-2.5 text-right">Pengeluaran</th><th className="px-3 py-2.5 text-right">Selisih</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{snapshot.units.map((unit) => {
-                const unitIncome = financeBooks.bills.filter((bill) => bill.unitId === unit.id).reduce((sum, bill) => sum + Number(bill.paidAmount || 0), 0);
-                const unitExpense = financeBooks.expenses.filter((item) => item.unitId === unit.id && item.status === "approved").reduce((sum, item) => sum + Number(item.amount || 0), 0);
-                return <tr key={unit.id}><td className="px-3 py-2.5 font-medium">{unit.code} · {unit.name}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitIncome)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitExpense)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitIncome - unitExpense)}</td></tr>;
+              <div className="grid gap-3 sm:grid-cols-3">{canReadFinanceAmounts && <><Metric label="Penerimaan terbayar" value={currency(income)} /><Metric label="Pengeluaran disetujui" value={currency(expense)} /><Metric label="Selisih operasional" value={currency(difference)} /></>}</div>
+              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Unit</th>{canReadFinanceAmounts && <><th className="px-3 py-2.5 text-right">Penerimaan</th><th className="px-3 py-2.5 text-right">Pengeluaran</th><th className="px-3 py-2.5 text-right">Selisih</th></>}</tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{snapshot.units.map((unit) => {
+                const unitBills = financeBooks.bills.filter((bill) => bill.unitId === unit.id);
+                const unitExpenses = financeBooks.expenses.filter((item) => item.unitId === unit.id && item.status === "approved");
+                const unitIncome = sumAmounts(unitBills, (bill) => bill.paidAmount, canReadFinanceAmounts);
+                const unitExpense = sumAmounts(unitExpenses, (item) => item.amount, canReadFinanceAmounts);
+                const unitDifference = subtractAmounts(unitIncome, unitExpense);
+                return <tr key={unit.id}><td className="px-3 py-2.5 font-medium">{unit.code} · {unit.name}</td>{canReadFinanceAmounts && <><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitIncome)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitExpense)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitDifference)}</td></>}</tr>;
               })}</tbody></table></div>
             </>;
           })()}

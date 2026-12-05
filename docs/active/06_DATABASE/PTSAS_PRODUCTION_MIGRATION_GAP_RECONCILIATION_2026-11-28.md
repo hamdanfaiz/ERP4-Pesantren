@@ -117,9 +117,9 @@ Daftar ini diurutkan berdasarkan versi migrasi. Daftar menunjukkan selisih metad
 
 ## Urutan tindakan untuk tim backend/database
 
-1. Bekukan source target: mulai dari `main` `45d9c0d670de0715e57154b043465e2a970c796e`; tinjau ulang daftar ini bila `main` atau ledger Production berubah.
-2. Ambil inventaris/schema dump Production baca-saja lalu bandingkan struktur aktual dengan source hasil replay seluruh 170 file migrasi. Catat perbedaan per tabel, kolom, constraint, index, trigger, function, policy, privilege, dan Storage policy.
-3. Untuk masing-masing 70 versi di atas, klasifikasikan apakah DDL/data effect sudah ada, belum ada, berubah, atau hanya ledger yang berbeda. Tinjau khusus migrasi import/backfill, pengamanan privilege/RLS, foreign key, idempotency, dan index sebelum memilih urutan eksekusi.
+1. Bekukan source yang benar-benar akan dipromosikan. Snapshot historis di atas menggunakan `main` `45d9c0d670de0715e57154b043465e2a970c796e` (170 file migrasi). Kandidat PR #320 memakai branch `codex/rbac-screen-field-20261128` pada head audit `4ad80a8e6663738d1346af39e792674e65cd24bf` (171 file; commit kode `5e88661a75a85978fd81d6502c3c54804d6d7179`). Ulangi perbandingan jika head source atau ledger Production berubah.
+2. Ambil inventaris/schema dump Production baca-saja lalu bandingkan struktur aktual dengan source kandidat yang dibekukan (171 file migrasi pada head PR #320 di atas). Catat perbedaan per tabel, kolom, constraint, index, trigger, function, policy, privilege, dan Storage policy.
+3. Snapshot historis 28 November mencatat 70 versi belum ada; pada kandidat PR #320, daftar baca-saja terbaru mencatat 71 versi source belum ada di ledger Production. Untuk masing-masing 71 versi kandidat, klasifikasikan apakah efek DDL/data sudah ada, belum ada, berubah, atau hanya ledger yang berbeda. Tinjau khusus import/backfill, privilege/RLS, foreign key, idempotency, dan index sebelum memilih urutan eksekusi.
 4. Selesaikan rekonsiliasi 3 nama `NULL` secara terpisah. Jangan mengubah ledger sebelum tim memastikan nama sumber dan metode repair yang digunakan; jangan menjalankan ulang DDL hanya untuk mengisi nama.
 5. Buktikan backup Production dapat direstore ke lingkungan terisolasi dan aplikasi dapat membaca hasil restore. Catat titik pemulihan, waktu, versi source, serta pemeriksaan konsistensi.
 6. Setelah perbedaan DDL, dampak data, backup/restore, dan urutan promosi disetujui tim, susun batch migrasi yang dapat diaudit. Jalankan dry-run pada lingkungan target terlebih dahulu, lalu verifikasi ledger dan health check setelah setiap batch.
@@ -128,3 +128,20 @@ Daftar ini diurutkan berdasarkan versi migrasi. Daftar menunjukkan selisih metad
 ## Batas pemeriksaan ini
 
 Pemeriksaan ini hanya membaca metadata `version, name` dari ledger Production dan nama file source. Tidak membaca baris aplikasi, tidak mengambil schema dump Production, tidak memverifikasi backup Production, dan tidak mengubah Production, VQE, environment hosting, atau data.
+
+
+## Addendum baca-saja — 29 November 2026
+
+Pemeriksaan ulang memakai konektor Supabase, hanya membaca metadata ledger:
+
+- Source branch `codex/rbac-screen-field-20261128`, head audit `4ad80a8e6663738d1346af39e792674e65cd24bf` (delta dokumentasi saja dari commit kode `5e88661a75a85978fd81d6502c3c54804d6d7179`): 171 file migrasi.
+- VQE staging `vqemuyzveuirlkvdggjd`: 171 entri ledger; seluruh versi cocok dengan source, termasuk `20270409000000_rbac_role_module_ceiling`.
+- PTSAS Production `ptsasgdvgrbdtgyqieie`: 100 entri, tertinggi `20270316000000_communication_ops_runtime`; 71 versi source belum tercatat pada ledger Production.
+
+Satu tambahan sejak snapshot 28 November:
+
+| Versi | Nama file migrasi |
+| --- | --- |
+| `20270409000000` | `rbac_role_module_ceiling` |
+
+Ledger PTSAS hanya membuktikan selisih metadata; ini tidak memastikan apakah efek DDL ada atau tidak pada database. **Jangan menerapkan migrasi RBAC secara terisolasi ke Production.** Tim backend perlu menyelesaikan rekonsiliasi DDL, urutan semua versi yang hilang, dan bukti backup/pemulihan sebelum cutover. Pemeriksaan ini tidak membaca baris aplikasi dan tidak mengubah Production maupun VQE.

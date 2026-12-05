@@ -1,0 +1,63 @@
+# Audit Paritas Fitur PPDB Supabase
+
+**Status:** audit source baca-saja; rekomendasi belum diterapkan
+**Tanggal:** 30 November 2026
+**Baseline:** branch `codex/rbac-user-feature-hierarchy-20261129`, HEAD `fd949888cbb98f93c6faea1cb01f875bc9f172b0`, dengan perubahan lokal yang belum di-commit.
+**Batas audit:** source, migration, dan tes lokal. Tidak ada baris Production/VQE, feature flag, Auth, Storage, hosting, PR, atau deployment yang diubah.
+
+## Ringkasan
+
+Runtime PPDB aktif pada source memakai Supabase dan memiliki alur utama: pendaftaran dan impor, daftar tenant, penilaian, dokumen privat, tagihan yang terhubung ke Finance, serta onboarding santri. Namun, layar PPDB Supabase belum memuat beberapa bagian dari layar lama: papan jadwal wawancara, penugasan pewawancara, dan pengelolaan undangan WhatsApp. Ini bukan sekadar masalah tampilan: model lama menyimpan slot dan pewawancara sebagai teks, sementara tombol WhatsApp lama menandai undangan terkirim saat tautan `wa.me` dibuka. Perilaku itu tidak boleh dipindahkan apa adanya.
+
+Penilaian ini berlaku untuk source lokal. Kesetaraan build yang berjalan di VQE/PTSAS dan UAT baca-simpan-baca belum dibuktikan dalam sesi ini. Tidak ada perubahan implementasi PPDB yang dibuat.
+
+## Capability mapping
+
+| Kapabilitas | Klasifikasi | Bukti dan catatan |
+|---|---|---|
+| Daftar pendaftar per tenant, pencarian, filter tahap, paginasi | **Already Implemented** | `src/pages/SupabasePpdbManager.tsx`; `listSupabasePpdbCandidates` di `src/server/supabasePpdb.ts`; RPC `list_admin_ppdb_candidates_page` pada `supabase/migrations/20270115000000_ppdb_admin_search_keyset.sql`. Halaman memakai kursor stabil dan pencarian dengan batas panjang/minimum. |
+| Pendaftaran Admin dan impor CSV | **Already Implemented** | Form dan pratinjau di `SupabasePpdbManager.tsx`; `createSupabasePpdbCandidates` dan `previewSupabasePpdbCandidates` di `supabasePpdb.ts`; validasi aplikasi pada `scripts/test-ppdb-csv-import.ts`. Nomor registrasi dibuat di backend; NIK/NISN ditangani melalui jalur terenkripsi/fingerprint. |
+| Tahap seleksi dan prasyarat nilai/dokumen | **Already Implemented** | Endpoint `PATCH /api/ppdb/candidates/:candidateId` di `server.ts`; RPC `update_ppdb_candidate_guarded` pada `20261119000000_ppdb_guarded_admin_workflows.sql` menegakkan urutan seleksi dan mencatat metadata perubahan tanpa PII/nilai. |
+| Nilai ujian, wawancara, dan asesmen Al-Qur’an/Tahfidz | **Already Implemented** | UI detail di `SupabasePpdbManager.tsx`; validasi workflow di `supabasePpdb.ts`; asesmen religi ditambahkan melalui `20261130000000_ppdb_religious_assessment.sql`. |
+| Dokumen kandidat privat | **Already Implemented** | `CandidateDocumentManager` di `SupabasePpdbManager.tsx`; upload/download backend di `supabasePpdb.ts` dan route `server.ts`; storage privat dan kontrol per tenant. Flag dokumen tetap menentukan ketersediaan runtime. |
+| Tagihan kandidat dan status | **Already Implemented / Needs Integration** | `CandidateBilling` hanya menerbitkan tagihan dan menampilkan jumlah/status; `create_tenant_ppdb_candidate_bill` di `20270110000000_ppdb_candidate_finance_bills.sql` menautkan kandidat ke `finance_bills`. Pembayaran, bukti, dan verifikasi harus tetap dilakukan melalui Finance (`SupabaseFinanceManager.tsx`, `supabaseFinance.ts`), bukan transaksi duplikat di PPDB. |
+| Cetak kuitansi kandidat | **Unknown / Requires Verification** | Nomor kuitansi ada pada alur Finance dan ditampilkan di buku transaksi (`src/pages/SupabaseFinanceManager.tsx`), tetapi UI aktif PPDB tidak memiliki pratinjau/cetak kuitansi seperti komponen lama `src/components/PPDBReceiptModal.tsx`. Perlu diputuskan apakah kuitansi dicetak dari Finance saja atau tersedia sebagai tampilan baca-saja pada PPDB. Jangan membuat transaksi atau nomor kuitansi kedua. |
+| Onboarding kandidat diterima menjadi santri, kelas/kamar, wali | **Already Implemented** | Dialog onboarding di `SupabasePpdbManager.tsx`; route onboarding PPDB pada `server.ts`; validasi pilihan kamar pada `src/utils/ppdbOnboardingRooms.ts`; tes `scripts/test-ppdb-onboarding-rooms.ts`. Proses bergantung pada Master Data dan Asrama aktif serta relasi tenant yang benar. |
+| Papan jadwal wawancara dan penugasan pewawancara | **Needs Integration / Needs Extension** | Source DB memiliki kolom `interviewer`, `interview_slot`, `interview_notified` (`20260603000000_initial_schema.sql`). RPC lama `update_ppdb_candidate` masih menerima `interviewer`, `interviewSlot`, dan `interviewNotified` (`20261029000000_ppdb_admin_workflows.sql`), tetapi adapter aktif membatasi `CORE_FIELDS` ke `stage` dan `notes` (`src/server/supabasePpdb.ts`), tipe kandidat layar aktif tidak memuat jadwal, dan layar `SupabasePpdbManager.tsx` tidak menyediakan papan jadwal. Saat ini belum ada relasi ke akun/staf atau katalog slot terstruktur yang terbukti. |
+| Undangan wawancara WhatsApp dan status terkirim | **Needs Integration / Not Applicable as currently implemented** | Legacy `PPDBManagerLegacy.tsx` membuat link `wa.me` memakai nama pewawancara/slot hard-coded dan mengubah `interviewNotified=true` ketika tautan dibuka, bukan ketika pesan terkirim. Active candidate mapping juga tidak membawa nomor WhatsApp ke UI admin. Jangan port status terkirim palsu; gateway/email/outbox dan bukti delivery perlu ditetapkan dahulu. |
+| Sinkronisasi skor CBT otomatis ke PPDB | **Not Applicable as active capability** | `src/services/ppdbIntegrationService.ts` secara eksplisit menonaktifkan sinkronisasi dan simulasi CBT karena belum ada hasil resmi tersimpan yang dapat dipetakan. Jangan membawa simulasi skor lama ke runtime Supabase. Integrasi dapat dipertimbangkan lagi setelah kontrak hasil CBT resmi stabil. |
+| Pendaftaran publik dan unggah lampiran | **Already Implemented in source / Unknown at runtime** | Route publik PPDB dan konfigurasi tenant berada di `server.ts`; `src/server/supabasePublicPpdb.ts` memvalidasi pendaftaran serta berkas; migrasi `20261028000000_public_ppdb_runtime.sql` dan `20270123000000_public_ppdb_idempotency.sql`. Runtime memerlukan flag server dan tenant publik yang benar; belum diverifikasi di environment aktif pada audit ini. |
+
+## Izin rinci dan batas tenant
+
+- `loadPpdbActor` pada `server.ts` memerlukan profil aktif dengan tenant valid, akses modul PPDB, serta role Admin/SuperAdmin. Route lalu memeriksa izin tindakan/bidang melalui `requirePpdbPermission`.
+- `src/rbac.ts` mendefinisikan izin tab, tindakan, dan kelompok data PPDB (`ppdb.tab.candidates`, tindakan buat/impor/perubahan tahap/penilaian/dokumen/tagihan/onboarding, serta bidang kontak, status, nilai, berkas, tagihan, dan onboarding).
+- `src/server/ppdbPermissions.ts` memproyeksikan keluar bidang yang tidak boleh dibaca sebelum respons dikirim ke browser. Izin `selection-status` juga mengendalikan tahap dan metadata wawancara yang diproyeksikan.
+- Fungsi database guarded hanya dapat dipanggil oleh `service_role` dan tetap memvalidasi tenant, profil Admin aktif, serta izin modul PPDB. Karena database belum mengimplementasikan izin layar/bidang per akun, route server harus tetap menjadi batas tepercaya bagi izin rinci; jangan memberi grant RPC langsung ke browser.
+- Tes lokal `scripts/test-api-auth-tenant.mjs` sudah memiliki cakupan penolakan akses role/modul, pembuatan, impor, tahap, tagihan, dan dokumen. Hasil tersebut bukan pengganti UAT simpan-baca-baca per permission pada build staging yang sama.
+
+## Risiko dan rekomendasi minimal
+
+1. **Jangan mengaktifkan layar lama atau menyalin write Firestore.** Gunakan API Supabase tenant yang sudah ada.
+2. **Jadwal wawancara perlu kontrak data yang nyata.** Pilihan aman adalah memakai referensi jadwal dan pewawancara yang terikat tenant/staf, memvalidasi benturan/ketersediaan, serta mempertahankan perubahan melalui endpoint server. Kolom teks lama belum cukup untuk membuktikan relasi atau kapasitas jadwal.
+3. **Tambah izin tindakan khusus sebelum membuka penjadwalan.** Gunakan action RBAC terpisah untuk mengatur jadwal dan izin field untuk membaca jadwal; API harus menolak patch yang tidak diizinkan. SQL tetap dibatasi service role.
+4. **Gunakan status notifikasi yang jujur.** Bedakan draf/link dibuka, permintaan dikirim, diterima gateway, dan gagal. Status “terkirim” tidak boleh disimpan hanya karena browser membuka `wa.me`.
+5. **Pertahankan Finance sebagai sumber pembayaran.** Jika perlu kuitansi dari PPDB, tautkan/baca record Finance yang sama dan gunakan nomor kuitansi yang sama.
+6. **UAT staging setelah pemilik kembali aktif:** uji Admin/role khusus, tenant lain, daftar dan pencarian, CSV, asesmen, dokumen privat, tagihan lalu verifikasi Finance, onboarding santri, serta penolakan izin setelah dicabut. Tidak ada fixture yang dibuat dalam audit ini.
+
+## Bukti lokal
+
+Tes berikut berjalan lokal dan lulus pada worktree ini:
+
+- `npm run test:ppdb-csv-import`
+- `npm run test:ppdb-onboarding-rooms`
+- `npm run test:rbac-permissions`
+
+Build/CI atau UAT pada hash yang sama di staging belum dibuktikan. Tidak ada perubahan database, flag, hosting, Production, commit, push, merge, atau deployment dalam audit ini.
+
+## Langkah berikut
+
+- Catat keputusan produk untuk jadwal wawancara dan kuitansi pada PPDB.
+- Setelah kontrak jadwal disepakati, buat perubahan paling kecil yang memakai sumber identitas staf/jadwal kanonis dan RBAC per tindakan.
+- Uji lokal, CI pada source yang sama, lalu VQE staging dengan fixture sintetis; jangan promosikan migrasi ke PTSAS hanya berdasarkan tes lokal.
+- Pertahankan audit akuntansi terpisah sebagai bahan tinjauan pengguna; dokumen ini tidak mengimplementasikan atau mengubah desain Finance & Accounting.

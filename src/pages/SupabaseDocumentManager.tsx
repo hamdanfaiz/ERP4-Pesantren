@@ -7,6 +7,7 @@ import { supabase } from "../utils/supabase";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { tenantBusinessDate } from "../utils/businessDate";
 import { ERPTabs } from "../components/ERPDesignSystem";
+import { isRolePermissionAllowed } from "../rbac";
 
 type Direction = "incoming" | "outgoing" | "internal";
 type Status = "registered" | "in_review" | "approved" | "rejected" | "archived";
@@ -20,7 +21,6 @@ type Draft = { direction: Direction; subject: string; senderName: string; recipi
 type PageResult = { documents: DocumentRecord[]; nextCursor: string | null };
 type ViewTab = "all" | "incoming" | "outgoing" | "approval" | "archive" | "ocr";
 type DirectionFilter = "all" | Direction;
-type StatusGroup = "all" | "approval" | "archive";
 
 const INITIAL_DRAFT: Draft = { direction: "incoming", subject: "", senderName: "", recipientName: "", documentDate: tenantBusinessDate(), summary: "" };
 const TAB_LABEL: Record<ViewTab, string> = { all: "Semua dokumen", incoming: "Surat Masuk", outgoing: "Surat Keluar", approval: "Persetujuan elektronik", archive: "Arsip Digital", ocr: "Pemindai OCR" };
@@ -74,17 +74,40 @@ export function SupabaseDocumentManager() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploadTarget, setUploadTarget] = useState("");
   const listRequestSequence = useRef(0);
-  const canManage = (role === "Admin" || role === "SuperAdmin") && user?.modulePermissions?.document !== false;
+  const canPermission = useCallback((permissionId: string) =>
+    isRolePermissionAllowed(role, permissionId, user?.modulePermissions),
+  [role, user?.modulePermissions]);
+  const tabs: { id: ViewTab; label: string; icon: React.ReactNode }[] = [
+    { id: "all", label: TAB_LABEL.all, icon: <FileText className="h-4 w-4" /> },
+    { id: "incoming", label: TAB_LABEL.incoming, icon: <Inbox className="h-4 w-4" /> },
+    { id: "outgoing", label: TAB_LABEL.outgoing, icon: <Send className="h-4 w-4" /> },
+    { id: "approval", label: TAB_LABEL.approval, icon: <ShieldCheck className="h-4 w-4" /> },
+    { id: "archive", label: TAB_LABEL.archive, icon: <Archive className="h-4 w-4" /> },
+    { id: "ocr", label: TAB_LABEL.ocr, icon: <Search className="h-4 w-4" /> },
+  ];
+  const availableTabs = tabs.filter((item) => canPermission(`document.tab.${item.id}`));
+  const activeTab = availableTabs.some((item) => item.id === tab) ? tab : availableTabs[0]?.id || null;
+  const canReadCorrespondents = canPermission("document.field.correspondents");
+  const canReadSummary = canPermission("document.field.summary");
+  const canReadAttachmentMetadata = canPermission("document.field.attachment-metadata");
+  const canCreate = canPermission("document.action.create");
+  const canTransition = canPermission("document.action.transition-status");
+  const canUploadAttachment = canPermission("document.action.upload-attachment");
+  const canDownloadAttachment = canPermission("document.action.download-attachment");
 
   const fetchPage = useCallback(async (cursor?: string | null, append = false) => {
     const sequence = ++listRequestSequence.current;
+    if (!activeTab) {
+      setDocuments([]);
+      setNextCursor(null);
+      return;
+    }
     const params = new URLSearchParams();
-    const effectiveDirection = tab === "incoming" || tab === "outgoing" ? tab : directionFilter;
-    const statusGroup: StatusGroup = tab === "approval" || tab === "archive" ? tab : "all";
+    params.set("view", activeTab);
+    const effectiveDirection = activeTab === "all" ? directionFilter : "all";
     if (cursor) params.set("cursor", cursor);
     if (query.trim()) params.set("search", query.trim());
     if (effectiveDirection !== "all") params.set("direction", effectiveDirection);
-    if (statusGroup !== "all") params.set("statusGroup", statusGroup);
     const suffix = params.size ? `?${params.toString()}` : "";
     let result: PageResult;
     try { result = await documentRequest<PageResult>(`/api/documents${suffix}`); }
@@ -95,7 +118,7 @@ export function SupabaseDocumentManager() {
     if (sequence !== listRequestSequence.current) return;
     setDocuments((current) => append ? [...current, ...(Array.isArray(result.documents) ? result.documents : [])] : (Array.isArray(result.documents) ? result.documents : []));
     setNextCursor(typeof result.nextCursor === "string" ? result.nextCursor : null);
-  }, [directionFilter, query, tab]);
+  }, [activeTab, directionFilter, query]);
 
   const refresh = useCallback(async () => {
     setError("");
@@ -105,6 +128,13 @@ export function SupabaseDocumentManager() {
 
   useEffect(() => {
     let mounted = true;
+    if (!activeTab) {
+      setDocuments([]);
+      setNextCursor(null);
+      setLoading(false);
+      setError("");
+      return () => { mounted = false; listRequestSequence.current += 1; };
+    }
     const timer = window.setTimeout(() => {
       setLoading(true); setError("");
       void fetchPage(null, false)
@@ -112,25 +142,33 @@ export function SupabaseDocumentManager() {
         .finally(() => { if (mounted) setLoading(false); });
     }, query.trim() ? 250 : 0);
     return () => { mounted = false; window.clearTimeout(timer); listRequestSequence.current += 1; };
-  }, [fetchPage, user?.tenantId, user?.uid]);
+  }, [activeTab, fetchPage, user?.tenantId, user?.uid]);
 
   const filtered = useMemo(() => {
+    const currentTab = activeTab || "all";
     return documents.filter((item) => {
-      const matchesTab = tab === "all"
-        || tab === "approval" && ["registered", "in_review", "approved", "rejected"].includes(item.status)
-        || tab === "archive" && item.status === "archived"
-        || (tab === "incoming" || tab === "outgoing") && item.direction === tab;
-      const matchesDirection = tab !== "all" || directionFilter === "all" || item.direction === directionFilter;
+      const matchesTab = currentTab === "all"
+        || currentTab === "ocr" && item.attachments.length > 0
+        || currentTab === "approval" && ["registered", "in_review", "approved", "rejected"].includes(item.status)
+        || currentTab === "archive" && item.status === "archived"
+        || (currentTab === "incoming" || currentTab === "outgoing") && item.direction === currentTab;
+      const matchesDirection = currentTab !== "all" || directionFilter === "all" || item.direction === directionFilter;
       return matchesTab && matchesDirection;
     });
-  }, [documents, directionFilter, tab]);
+  }, [activeTab, documents, directionFilter]);
 
   const createDocument = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canManage) { setError("Akses pengelolaan Dokumen Digital hanya tersedia untuk Admin pesantren."); return; }
+    if (!canCreate) { setError("Akun ini tidak memiliki izin mencatat dokumen."); return; }
     setSaving(true); setError(""); setNotice("");
     try {
-      const payload = { ...draft, subject: draft.subject.trim(), senderName: draft.senderName.trim(), recipientName: draft.recipientName.trim(), summary: draft.summary.trim() };
+      const payload = {
+        direction: draft.direction,
+        subject: draft.subject.trim(),
+        documentDate: draft.documentDate,
+        ...(canReadCorrespondents ? { senderName: draft.senderName.trim(), recipientName: draft.recipientName.trim() } : {}),
+        ...(canReadSummary ? { summary: draft.summary.trim() } : {}),
+      };
       const lease = await pendingMutationIds.acquire("document:register", { tenantId: user?.tenantId || "", actorId: user?.uid || "", payload });
       await documentRequest("/api/documents", { method: "POST", body: JSON.stringify({ document: { ...payload, clientRequestId: lease.requestId } }) });
       lease.clear();
@@ -142,6 +180,7 @@ export function SupabaseDocumentManager() {
   };
 
   const changeStatus = async (document: DocumentRecord, status: Status) => {
+    if (!canTransition) { setError("Akun ini tidak memiliki izin mengubah status dokumen."); return; }
     setBusyDocumentId(document.id); setError(""); setNotice("");
     try {
       await documentRequest(`/api/documents/${encodeURIComponent(document.id)}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
@@ -152,11 +191,13 @@ export function SupabaseDocumentManager() {
   };
 
   const chooseAttachment = (documentId: string) => {
+    if (!canUploadAttachment) { setError("Akun ini tidak memiliki izin mengunggah lampiran."); return; }
     setUploadTarget(documentId);
     if (fileInput.current) { fileInput.current.value = ""; fileInput.current.click(); }
   };
 
   const uploadAttachment = async (file: File) => {
+    if (!canUploadAttachment) { setError("Akun ini tidak memiliki izin mengunggah lampiran."); return; }
     const document = documents.find((item) => item.id === uploadTarget);
     if (!document) return;
     setBusyDocumentId(document.id); setError(""); setNotice("");
@@ -186,6 +227,7 @@ export function SupabaseDocumentManager() {
   };
 
   const downloadAttachment = async (attachment: Attachment) => {
+    if (!canDownloadAttachment || !canReadAttachmentMetadata) { setError("Akun ini tidak memiliki izin mengunduh lampiran."); return; }
     setError(""); setNotice("");
     try {
       const result = await documentRequest<{ signedUrl: string }>(`/api/documents/attachments/${encodeURIComponent(attachment.id)}/download-url`);
@@ -201,14 +243,6 @@ export function SupabaseDocumentManager() {
     finally { setLoadingMore(false); }
   };
 
-  const tabs: { id: ViewTab; label: string; icon: React.ReactNode }[] = [
-    { id: "all", label: TAB_LABEL.all, icon: <FileText className="h-4 w-4" /> },
-    { id: "incoming", label: TAB_LABEL.incoming, icon: <Inbox className="h-4 w-4" /> },
-    { id: "outgoing", label: TAB_LABEL.outgoing, icon: <Send className="h-4 w-4" /> },
-    { id: "approval", label: TAB_LABEL.approval, icon: <ShieldCheck className="h-4 w-4" /> },
-    { id: "archive", label: TAB_LABEL.archive, icon: <Archive className="h-4 w-4" /> },
-    { id: "ocr", label: TAB_LABEL.ocr, icon: <Search className="h-4 w-4" /> },
-  ];
   const statusActions = (document: DocumentRecord): Array<{ label: string; status: Status; icon: React.ReactNode }> => {
     if (document.status === "registered") return [
       { label: "Mulai telaah", status: "in_review", icon: <ShieldCheck className="h-4 w-4" /> },
@@ -225,6 +259,12 @@ export function SupabaseDocumentManager() {
     if (document.status === "approved") return [{ label: "Arsipkan", status: "archived", icon: <Archive className="h-4 w-4" /> }];
     return [];
   };
+  const renderAttachment = (attachment: Attachment) => {
+    const content = <><ArrowDownToLine className="h-3.5 w-3.5 shrink-0" /><span className="max-w-56 truncate">{attachment.fileName}</span><span className="text-slate-400">{formatFileSize(attachment.fileSize)}</span></>;
+    return canDownloadAttachment
+      ? <button key={attachment.id} type="button" onClick={() => void downloadAttachment(attachment)} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700 dark:border-white/10 dark:text-slate-300 dark:hover:text-emerald-300">{content}</button>
+      : <span key={attachment.id} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 dark:border-white/10 dark:text-slate-300">{content}</span>;
+  };
 
   return (
     <section className="space-y-6">
@@ -238,7 +278,7 @@ export function SupabaseDocumentManager() {
           <button type="button" onClick={() => void refresh()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10" aria-label="Muat ulang dokumen">
             <RefreshCw className="h-4 w-4" /> Muat ulang
           </button>
-          {canManage && <button type="button" onClick={() => { setDraft(INITIAL_DRAFT); setFormOpen(true); setError(""); }} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950"><Plus className="h-4 w-4" /> Catat dokumen</button>}
+          {canCreate && <button type="button" onClick={() => { setDraft(INITIAL_DRAFT); setFormOpen(true); setError(""); }} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950"><Plus className="h-4 w-4" /> Catat dokumen</button>}
         </div>
       </header>
 
@@ -251,46 +291,47 @@ export function SupabaseDocumentManager() {
         })}
       </div>
 
-      <ERPTabs
-        tabs={tabs}
-        value={tab}
+      {availableTabs.length > 0 ? <ERPTabs
+        tabs={availableTabs}
+        value={activeTab || availableTabs[0].id}
         onChange={(value) => { setTab(value as ViewTab); setDirectionFilter("all"); }}
         ariaLabel="Bagian Dokumen Digital"
-      />
+      /> : <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Akses tab Dokumen Digital belum diberikan kepada akun ini.</div>}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900/60">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-white/10 xl:flex-row xl:items-center xl:justify-between xl:px-5">
           <div className="flex w-full min-w-0 flex-col gap-2 sm:max-w-xl sm:flex-row">
-            <div className="relative w-full min-w-0 sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} maxLength={120} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nomor, perihal, nama, atau ringkasan..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-white/10 dark:bg-slate-950/40 dark:text-white" /></div>
+            <div className="relative w-full min-w-0 sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={query} maxLength={120} onChange={(event) => setQuery(event.target.value)} placeholder={canReadCorrespondents || canReadSummary ? "Cari nomor, perihal, atau isi dokumen..." : "Cari nomor atau perihal..."} className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-white/10 dark:bg-slate-950/40 dark:text-white" /></div>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-            {tab === "all" && <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><span>Jenis dokumen</span><select value={directionFilter} onChange={(event) => setDirectionFilter(event.target.value as DirectionFilter)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-200"><option value="all">Semua jenis</option><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option><option value="internal">Dokumen internal</option></select></label>}
+            {activeTab === "all" && <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300"><span>Jenis dokumen</span><select value={directionFilter} onChange={(event) => setDirectionFilter(event.target.value as DirectionFilter)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-200"><option value="all">Semua jenis</option><option value="incoming">Surat masuk</option><option value="outgoing">Surat keluar</option><option value="internal">Dokumen internal</option></select></label>}
             <span className="text-xs text-slate-500 dark:text-slate-400">Data dibatasi pada pesantren aktif</span>
           </div>
         </div>
 
-        {tab === "ocr" ? (loading ? <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /> Memuat berkas…</div>
+        {!activeTab ? <div role="status" className="flex min-h-56 items-center justify-center px-5 text-center text-sm text-slate-500">Tidak ada tab yang dapat diakses oleh akun ini.</div>
+          : activeTab === "ocr" ? (loading ? <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /> Memuat berkas…</div>
           : <div className="space-y-4 p-4 sm:p-5">
             <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-200">OCR otomatis belum punya layanan ekstraksi teks. Tab ini menampilkan berkas PDF yang sudah diunggah agar dapat ditelaah dan diunduh secara manual.</div>
-            {documents.filter((item) => item.attachments.length > 0).length === 0 ? <div className="flex min-h-40 flex-col items-center justify-center text-center"><UploadCloud className="h-8 w-8 text-slate-300" /><p className="mt-3 text-sm text-slate-500">Belum ada lampiran PDF. Unggah dari tab dokumen, lalu kembali ke sini untuk menelaah berkas.</p>{canManage && <button type="button" onClick={() => setFormOpen(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800"><Plus className="h-4 w-4" /> Catat dokumen</button>}</div>
-              : <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/5 dark:border-white/10">{documents.filter((item) => item.attachments.length > 0).map((document) => <article key={document.id} className="p-4"><div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs dark:bg-white/5">{document.documentNumber}</span><span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${STATUS_STYLE[document.status]}`}>{STATUS_LABEL[document.status]}</span></div><h3 className="mt-2 font-semibold text-slate-900 dark:text-white">{document.subject}</h3><div className="mt-3 flex flex-wrap gap-2">{document.attachments.map((attachment) => <button key={attachment.id} type="button" onClick={() => void downloadAttachment(attachment)} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-white/10 dark:text-slate-300"><ArrowDownToLine className="h-3.5 w-3.5" /><span className="max-w-56 truncate">{attachment.fileName}</span><span className="text-slate-400">{formatFileSize(attachment.fileSize)}</span></button>)}{canManage && document.status !== "archived" && <button type="button" disabled={busyDocumentId === document.id} onClick={() => chooseAttachment(document.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium dark:border-white/10"><UploadCloud className="h-3.5 w-3.5" /> Tambah PDF</button>}</div></article>)}</div>}
+            {documents.filter((item) => item.attachments.length > 0).length === 0 ? <div className="flex min-h-40 flex-col items-center justify-center text-center"><UploadCloud className="h-8 w-8 text-slate-300" /><p className="mt-3 text-sm text-slate-500">Belum ada lampiran PDF. Unggah dari tab dokumen, lalu kembali ke sini untuk menelaah berkas.</p>{canCreate && <button type="button" onClick={() => setFormOpen(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800"><Plus className="h-4 w-4" /> Catat dokumen</button>}</div>
+              : <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-white/5 dark:border-white/10">{documents.filter((item) => item.attachments.length > 0).map((document) => <article key={document.id} className="p-4"><div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs dark:bg-white/5">{document.documentNumber}</span><span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${STATUS_STYLE[document.status]}`}>{STATUS_LABEL[document.status]}</span></div><h3 className="mt-2 font-semibold text-slate-900 dark:text-white">{document.subject}</h3><div className="mt-3 flex flex-wrap gap-2">{document.attachments.map(renderAttachment)}{canUploadAttachment && document.status !== "archived" && <button type="button" disabled={busyDocumentId === document.id} onClick={() => chooseAttachment(document.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium dark:border-white/10"><UploadCloud className="h-3.5 w-3.5" /> Tambah PDF</button>}</div></article>)}</div>}
           </div>)
           : loading ? <div className="flex min-h-56 items-center justify-center gap-2 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /> Memuat daftar dokumen...</div>
           : error && documents.length === 0 ? <div className="flex min-h-56 flex-col items-center justify-center px-5 text-center"><FileText className="h-9 w-9 text-slate-300 dark:text-slate-600" /><h2 className="mt-3 font-medium text-slate-800 dark:text-slate-200">Dokumen belum dapat dimuat</h2><p className="mt-1 max-w-lg text-sm text-slate-500">Koneksi bermasalah. Silakan muat ulang halaman.</p><button type="button" onClick={() => void refresh()} className="mt-4 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Coba lagi</button></div>
-          : filtered.length === 0 ? <div className="flex min-h-56 flex-col items-center justify-center px-5 text-center"><FileText className="h-9 w-9 text-slate-300 dark:text-slate-600" /><h2 className="mt-3 font-medium text-slate-800 dark:text-slate-200">{query.trim() || directionFilter !== "all" || tab !== "all" ? "Dokumen tidak ditemukan" : "Belum ada dokumen"}</h2><p className="mt-1 max-w-lg text-sm text-slate-500">{query.trim() || directionFilter !== "all" || tab !== "all" ? "Ubah kata pencarian atau filter untuk melihat hasil lain." : "Catat surat atau dokumen pertama untuk mulai mengisi daftar."}</p>{canManage && !query.trim() && directionFilter === "all" && tab === "all" && <button type="button" onClick={() => setFormOpen(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800"><Plus className="h-4 w-4" /> Catat dokumen</button>}</div>
+          : filtered.length === 0 ? <div className="flex min-h-56 flex-col items-center justify-center px-5 text-center"><FileText className="h-9 w-9 text-slate-300 dark:text-slate-600" /><h2 className="mt-3 font-medium text-slate-800 dark:text-slate-200">{query.trim() || directionFilter !== "all" || activeTab !== "all" ? "Dokumen tidak ditemukan" : "Belum ada dokumen"}</h2><p className="mt-1 max-w-lg text-sm text-slate-500">{query.trim() || directionFilter !== "all" || activeTab !== "all" ? "Ubah kata pencarian atau filter untuk melihat hasil lain." : "Catat surat atau dokumen pertama untuk mulai mengisi daftar."}</p>{canCreate && !query.trim() && directionFilter === "all" && activeTab === "all" && <button type="button" onClick={() => setFormOpen(true)} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800"><Plus className="h-4 w-4" /> Catat dokumen</button>}</div>
           : <div className="divide-y divide-slate-100 dark:divide-white/5">
             {filtered.map((document) => <article key={document.id} className="p-4 sm:px-5">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">{document.documentNumber}</span><span className="text-xs font-medium text-slate-500">{DIRECTION_LABEL[document.direction]}</span><span className={`rounded-full border px-2.5 py-1 text-xs font-medium ${STATUS_STYLE[document.status]}`}>{STATUS_LABEL[document.status]}</span></div>
                   <h3 className="mt-2 text-base font-semibold text-slate-900 dark:text-white">{document.subject}</h3>
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{document.direction === "incoming" ? `Dari ${document.senderName || "—"}` : document.direction === "outgoing" ? `Kepada ${document.recipientName || "—"}` : `Pengirim ${document.senderName || "—"} · Penerima ${document.recipientName || "—"}`} <span className="mx-1">·</span> {formatDate(document.documentDate)}</p>
-                  {document.summary && <p className="mt-2 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">{document.summary}</p>}
-                  {document.attachments.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{document.attachments.map((attachment) => <button key={attachment.id} type="button" onClick={() => void downloadAttachment(attachment)} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 transition hover:border-emerald-300 hover:text-emerald-700 dark:border-white/10 dark:text-slate-300 dark:hover:text-emerald-300"><ArrowDownToLine className="h-3.5 w-3.5 shrink-0" /><span className="max-w-56 truncate">{attachment.fileName}</span><span className="text-slate-400">{formatFileSize(attachment.fileSize)}</span></button>)}</div>}
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{canReadCorrespondents && (document.direction === "incoming" ? `Dari ${document.senderName || "—"}` : document.direction === "outgoing" ? `Kepada ${document.recipientName || "—"}` : `Pengirim ${document.senderName || "—"} · Penerima ${document.recipientName || "—"}`)}{canReadCorrespondents && <span className="mx-1">·</span>}{formatDate(document.documentDate)}</p>
+                  {canReadSummary && document.summary && <p className="mt-2 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">{document.summary}</p>}
+                  {document.attachments.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{document.attachments.map(renderAttachment)}</div>}
                 </div>
-                {canManage && <div className="flex shrink-0 flex-wrap gap-2 lg:max-w-xs lg:justify-end">
-                  {document.status !== "archived" && <button type="button" disabled={busyDocumentId === document.id} onClick={() => chooseAttachment(document.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"><UploadCloud className="h-3.5 w-3.5" /> Tambah PDF</button>}
-                  {statusActions(document).map((action) => <button key={action.status} type="button" disabled={busyDocumentId === document.id} onClick={() => void changeStatus(document, action.status)} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-200 disabled:opacity-50 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10">{busyDocumentId === document.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : action.icon}{action.label}</button>)}
+                {(canUploadAttachment || canTransition) && <div className="flex shrink-0 flex-wrap gap-2 lg:max-w-xs lg:justify-end">
+                  {canUploadAttachment && document.status !== "archived" && <button type="button" disabled={busyDocumentId === document.id} onClick={() => chooseAttachment(document.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"><UploadCloud className="h-3.5 w-3.5" /> Tambah PDF</button>}
+                  {canTransition && statusActions(document).map((action) => <button key={action.status} type="button" disabled={busyDocumentId === document.id} onClick={() => void changeStatus(document, action.status)} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-200 disabled:opacity-50 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10">{busyDocumentId === document.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : action.icon}{action.label}</button>)}
                 </div>}
               </div>
             </article>)}
@@ -309,12 +350,12 @@ export function SupabaseDocumentManager() {
             <label className="space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">Tanggal dokumen<input required type="date" value={draft.documentDate} onChange={(event) => setDraft((item) => ({ ...item, documentDate: event.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>
             <div role="note" className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs text-sky-800 dark:border-sky-400/20 dark:bg-sky-400/5 dark:text-sky-200 sm:col-span-2">Nomor dokumen mengikuti aturan Naming Series pesantren dan tidak perlu diketik.</div>
             <label className="space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 sm:col-span-2">Perihal<input required maxLength={240} value={draft.subject} onChange={(event) => setDraft((item) => ({ ...item, subject: event.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">Pengirim<input maxLength={200} value={draft.senderName} onChange={(event) => setDraft((item) => ({ ...item, senderName: event.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">Penerima<input maxLength={200} value={draft.recipientName} onChange={(event) => setDraft((item) => ({ ...item, recipientName: event.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 sm:col-span-2">Ringkasan<textarea maxLength={2000} rows={3} value={draft.summary} onChange={(event) => setDraft((item) => ({ ...item, summary: event.target.value }))} className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>
+            {canReadCorrespondents && <><label className="space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">Pengirim<input maxLength={200} value={draft.senderName} onChange={(event) => setDraft((item) => ({ ...item, senderName: event.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>
+            <label className="space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">Penerima<input maxLength={200} value={draft.recipientName} onChange={(event) => setDraft((item) => ({ ...item, recipientName: event.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label></>}
+            {canReadSummary && <label className="space-y-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 sm:col-span-2">Ringkasan<textarea maxLength={2000} rows={3} value={draft.summary} onChange={(event) => setDraft((item) => ({ ...item, summary: event.target.value }))} className="w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>}
           </div>
           <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs leading-5 text-sky-800 dark:border-sky-400/20 dark:bg-sky-400/5 dark:text-sky-200">Setelah dicatat, lampiran PDF dapat ditambahkan melalui tombol “Tambah PDF”. Berkas disimpan privat dan hanya dibuka melalui tautan sementara.</div>
-          <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving} onClick={() => setFormOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Batal</button><button type="submit" disabled={saving || !canManage} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan dokumen</button></div>
+          <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving} onClick={() => setFormOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Batal</button><button type="submit" disabled={saving || !canCreate} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan dokumen</button></div>
         </form>
       </div>}
     </section>

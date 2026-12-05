@@ -3,6 +3,8 @@ import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { ERPTabs } from "../components/ERPDesignSystem";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { getAccessToken } from "../authSession";
+import { useAuth } from "../contexts/AuthContext";
+import { isRolePermissionAllowed } from "../rbac";
 import { AlertCircle, Box, CalendarDays, Car, ClipboardList, Coffee, Database, Loader2, ShoppingCart } from "lucide-react";
 
 const AssetsInventory = lazy(() => import("./SupabaseGeneralAffairsAssets").then((module) => ({ default: module.SupabaseGeneralAffairsAssets })));
@@ -39,7 +41,7 @@ async function requestGa(path: string, init: RequestInit = {}) {
   return body;
 }
 
-function GaLinkedPanel({ mode }: { mode: "procurement" | "fleet" | "kitchen" }) {
+function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet" | "kitchen"; canAdjustStock: boolean }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -97,7 +99,7 @@ function GaLinkedPanel({ mode }: { mode: "procurement" | "fleet" | "kitchen" }) 
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</div>}
       <div className="grid gap-3 sm:grid-cols-3"><Metric label="SKU inventaris" value={snapshot.inventory.length} /><Metric label="Perlu restock" value={reorder.length} /><Metric label="Mutasi tercatat" value={snapshot.movements.length} /></div>
       {reorder.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Tidak ada item di bawah stok minimum.</p>
-        : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Item</th><th className="px-4 py-3">Lokasi</th><th className="px-4 py-3 text-right">Stok</th><th className="px-4 py-3 text-right">Minimum</th><th className="px-4 py-3">Restock</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{reorder.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.item_code} · {item.category}</div></td><td className="px-4 py-3">{item.location}</td><td className="px-4 py-3 text-right tabular-nums">{item.quantity} {item.unit}</td><td className="px-4 py-3 text-right tabular-nums">{item.minimum_quantity}</td><td className="px-4 py-3"><div className="flex flex-wrap items-center gap-2"><input type="number" min={1} className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-sm dark:border-white/10 dark:bg-slate-950" value={restockQty[item.id] || ""} onChange={(event) => setRestockQty((current) => ({ ...current, [item.id]: event.target.value }))} aria-label={`Jumlah restock ${item.name}`} /><button type="button" disabled={busy} onClick={() => void restock(item)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Catat masuk</button></div></td></tr>)}</tbody></table></div>}
+        : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Item</th><th className="px-4 py-3">Lokasi</th><th className="px-4 py-3 text-right">Stok</th><th className="px-4 py-3 text-right">Minimum</th><th className="px-4 py-3">Restock</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{reorder.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.item_code} · {item.category}</div></td><td className="px-4 py-3">{item.location}</td><td className="px-4 py-3 text-right tabular-nums">{item.quantity} {item.unit}</td><td className="px-4 py-3 text-right tabular-nums">{item.minimum_quantity}</td><td className="px-4 py-3">{canAdjustStock ? <div className="flex flex-wrap items-center gap-2"><input type="number" min={1} className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-sm dark:border-white/10 dark:bg-slate-950" value={restockQty[item.id] || ""} onChange={(event) => setRestockQty((current) => ({ ...current, [item.id]: event.target.value }))} aria-label={`Jumlah restock ${item.name}`} /><button type="button" disabled={busy} onClick={() => void restock(item)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Catat masuk</button></div> : <span className="text-xs text-slate-500">Akses pencatatan dibatasi</span>}</td></tr>)}</tbody></table></div>}
     </section>;
   }
 
@@ -120,7 +122,7 @@ function GaLinkedPanel({ mode }: { mode: "procurement" | "fleet" | "kitchen" }) 
     {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</div>}
     <div className="grid gap-3 sm:grid-cols-3"><Metric label="Item ditampilkan" value={rows.length} /><Metric label="Stok rendah" value={rows.filter((item) => Number(item.quantity) <= Number(item.minimum_quantity)).length} /><Metric label="SKU total" value={snapshot.inventory.length} /></div>
     {rows.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada inventaris. Tambahkan di Aset & Inventaris.</p>
-      : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Item</th><th className="px-4 py-3">Lokasi</th><th className="px-4 py-3 text-right">Stok</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Restock</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{rows.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.category}</div></td><td className="px-4 py-3">{item.location}</td><td className="px-4 py-3 text-right tabular-nums">{item.quantity} {item.unit}</td><td className="px-4 py-3">{item.stockStatus}</td><td className="px-4 py-3"><div className="flex flex-wrap items-center gap-2"><input type="number" min={1} className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-sm dark:border-white/10 dark:bg-slate-950" value={restockQty[item.id] || ""} onChange={(event) => setRestockQty((current) => ({ ...current, [item.id]: event.target.value }))} aria-label={`Jumlah restock ${item.name}`} /><button type="button" disabled={busy} onClick={() => void restock(item)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Catat masuk</button></div></td></tr>)}</tbody></table></div>}
+      : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Item</th><th className="px-4 py-3">Lokasi</th><th className="px-4 py-3 text-right">Stok</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Restock</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{rows.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.category}</div></td><td className="px-4 py-3">{item.location}</td><td className="px-4 py-3 text-right tabular-nums">{item.quantity} {item.unit}</td><td className="px-4 py-3">{item.stockStatus}</td><td className="px-4 py-3">{canAdjustStock ? <div className="flex flex-wrap items-center gap-2"><input type="number" min={1} className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-sm dark:border-white/10 dark:bg-slate-950" value={restockQty[item.id] || ""} onChange={(event) => setRestockQty((current) => ({ ...current, [item.id]: event.target.value }))} aria-label={`Jumlah restock ${item.name}`} /><button type="button" disabled={busy} onClick={() => void restock(item)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Catat masuk</button></div> : <span className="text-xs text-slate-500">Akses pencatatan dibatasi</span>}</td></tr>)}</tbody></table></div>}
   </section>;
 }
 
@@ -130,17 +132,34 @@ function Metric({ label, value }: { label: string; value: number }) {
 
 export function SupabaseGeneralAffairManager() {
   const [activeTab, setActiveTab] = useState<Tab>("assets");
-  const activeLabel = TABS.find((tab) => tab.id === activeTab)?.label || "Sarana & Prasarana";
+  const { role, user } = useAuth();
+  const can = (permissionId: string) => isRolePermissionAllowed(role, permissionId, user?.modulePermissions);
+  const canReadFacilities = ["Admin", "SuperAdmin"].includes(role) && can("ga.tab.facilities");
+  const canReadInventory = ["Admin", "SuperAdmin"].includes(role) && can("ga.tab.inventory");
+  const canAdjustStock = can("ga.action.adjust-stock");
+  const canUseFacilityOps = can("boarding.tab.facility-ops");
+  const canReadFacilityAudits = can("boarding.field.facility-audits");
+  const visibleTabs = TABS.filter((tab) => {
+    if (tab.id === "master" || tab.id === "assets") return canReadFacilities || canReadInventory;
+    if (tab.id === "maintenance") return canUseFacilityOps;
+    if (tab.id === "housekeeping") return canUseFacilityOps && canReadFacilityAudits;
+    if (tab.id === "booking" || tab.id === "fleet") return canReadFacilities;
+    if (tab.id === "procurement" || tab.id === "kitchen") return canReadInventory;
+    return false;
+  });
+  const selectedTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : visibleTabs[0]?.id;
+  const activeLabel = visibleTabs.find((tab) => tab.id === selectedTab)?.label || "Sarana & Prasarana";
+  if (!selectedTab) return <main className="mx-auto max-w-4xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Akses tab sarana, fasilitas, dan inventaris belum diberikan kepada akun ini.</main>;
   return <div className="mx-auto max-w-7xl space-y-6">
     <header className="border-b border-slate-200 pb-5 dark:border-slate-800"><div className="mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 dark:bg-indigo-400/10 dark:text-indigo-200">Sarana dan Prasarana Pesantren</div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Sarana & Prasarana</h1><p className="mt-1 text-sm text-slate-500">{activeLabel} · operasi pesantren.</p></header>
     <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-100">Semua tab memakai data pesantren yang sudah ada: katalog, tiket asrama, aset/inventaris, pemesanan, kebutuhan restock, aset operasional, audit kebersihan, dan persediaan.</div>
-    <ERPTabs tabs={TABS} value={activeTab} onChange={(id) => setActiveTab(id as Tab)} ariaLabel="Navigasi modul Sarana & Prasarana" />
-    {activeTab === "master" ? <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Katalog referensi sarana</h2><p className="text-sm text-slate-500">Kategori dan fasilitas di bawah dipakai register aset, inventaris, dan pemesanan.</p><SupabaseModuleReferenceSettings domains={["facility_resource", "ga_asset_category", "ga_inventory_category", "ga_inventory_unit"]} /></section>
-      : activeTab === "maintenance" || activeTab === "housekeeping" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat tiket & audit fasilitas…</div>}><FacilityOps /></Suspense>
-      : activeTab === "assets" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat register aset pesantren…</div>}><AssetsInventory /></Suspense>
-      : activeTab === "booking" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat pemesanan fasilitas pesantren…</div>}><FacilityBooking /></Suspense>
-      : activeTab === "procurement" ? <GaLinkedPanel mode="procurement" />
-      : activeTab === "fleet" ? <GaLinkedPanel mode="fleet" />
-      : <GaLinkedPanel mode="kitchen" />}
+    <ERPTabs tabs={visibleTabs} value={selectedTab} onChange={(id) => setActiveTab(id as Tab)} ariaLabel="Navigasi modul Sarana & Prasarana" />
+    {selectedTab === "master" ? <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Katalog referensi sarana</h2><p className="text-sm text-slate-500">Kategori dan fasilitas di bawah dipakai register aset, inventaris, dan pemesanan.</p>{canReadFacilities && <SupabaseModuleReferenceSettings domains={["facility_resource", "ga_asset_category"]} editable={can("ga.action.manage-assets")} />}{canReadInventory && <SupabaseModuleReferenceSettings domains={["ga_inventory_category", "ga_inventory_unit"]} editable={can("ga.action.manage-inventory")} />}</section>
+      : selectedTab === "maintenance" || selectedTab === "housekeeping" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat tiket & audit fasilitas…</div>}><FacilityOps /></Suspense>
+      : selectedTab === "assets" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat register aset pesantren…</div>}><AssetsInventory /></Suspense>
+      : selectedTab === "booking" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat pemesanan fasilitas pesantren…</div>}><FacilityBooking /></Suspense>
+      : selectedTab === "procurement" ? <GaLinkedPanel mode="procurement" canAdjustStock={canAdjustStock} />
+      : selectedTab === "fleet" ? <GaLinkedPanel mode="fleet" canAdjustStock={canAdjustStock} />
+      : <GaLinkedPanel mode="kitchen" canAdjustStock={canAdjustStock} />}
   </div>;
 }

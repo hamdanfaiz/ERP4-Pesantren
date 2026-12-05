@@ -73,4 +73,3 @@ Daftar ujian peserta kini memformat waktu mulai dan batas sesi menurut zona wakt
 - Pemeriksaan source global lulus: Supabase-only runtime (172 modul, 26 route Supabase, tanpa paket Firebase dalam graph runtime), kebijakan persistensi browser, pesan error pengguna (16 assertion + 14 skenario keamanan), UI copy, dan contoh environment Compose (73 variabel).
 - Hostinger mengonfirmasi preview PR #316 `humane-royalblue-salmon-45.hostingersite.com` menyajikan commit `63c6897`. Pemeriksaan aset baca-saja sebelumnya menemukan 105 aset JavaScript pada preview PR, 105 pada staging utama, dan 107 pada `erp4-pesantren.tlusur.com`; pemeriksaan aset tidak membuktikan interaksi semua modul.
 - Tidak ada permintaan/penulisan database, perubahan setting hosting, atau deployment Production pada pemeriksaan ini. UAT siswa aktif masih memerlukan akun Santri dan penugasan ujian VQE.
-

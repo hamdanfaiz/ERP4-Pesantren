@@ -28,13 +28,14 @@ type Props = {
   structureCategory?: SupabaseStructureCategory;
   onClose: () => void;
   onComplete?: () => void;
+  canExportSensitive?: boolean;
 };
 
 function safeFilePart(value: string) {
   return value.toLocaleLowerCase("id-ID").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "data";
 }
 
-export function MasterDataTransferModal({ isOpen, mode, kind, structureCategory, onClose, onComplete }: Props) {
+export function MasterDataTransferModal({ isOpen, mode, kind, structureCategory, onClose, onComplete, canExportSensitive = false }: Props) {
   const [includeSensitive, setIncludeSensitive] = useState(false);
   const [rows, setRows] = useState<Array<Record<string, string>>>([]);
   const [preview, setPreview] = useState<MasterDataTransferPreview | null>(null);
@@ -49,6 +50,10 @@ export function MasterDataTransferModal({ isOpen, mode, kind, structureCategory,
   const label = kind === "students" ? "Santri" : String(structureCategory || "Struktur");
 
   const handleExport = async () => {
+    if (includeSensitive && !canExportSensitive) {
+      setError("Akun ini tidak memiliki izin untuk mengekspor identitas dan kontak santri.");
+      return;
+    }
     if (includeSensitive && !window.confirm("Ekspor ini memuat NIK/NISN dan data kontak. Simpan berkas dengan aman dan batasi aksesnya. Lanjutkan?")) return;
     setBusy("export");
     setError("");
@@ -125,7 +130,7 @@ export function MasterDataTransferModal({ isOpen, mode, kind, structureCategory,
         <div className="overflow-y-auto p-5">
           {mode === "export" ? (
             <div className="space-y-4">
-              {kind === "students" && (
+              {kind === "students" && canExportSensitive && (
                 <label className="flex cursor-pointer gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-500/20 dark:bg-amber-500/5">
                   <input type="checkbox" checked={includeSensitive} onChange={(event) => setIncludeSensitive(event.target.checked)} className="mt-1 accent-emerald-600" />
                   <span>

@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { SupabaseOnboardingError } from "./supabaseOnboarding";
 import { filterBoardingStructuresByUnit, isBoardingStudentInUnit, requireBoardingUnitId } from "./boardingUnitScope";
 import { isOperationalBoardingStudent } from "./boardingStatus";
+import { canReadRoleField, hideStudentNis } from "./roleFieldProjection";
 
 type JsonObject = Record<string, any>;
 type BoardingActor = {
@@ -12,6 +13,7 @@ type BoardingActor = {
   role: string;
   linkedSantriId?: string | null;
   organizationUnitId?: string | null;
+  modulePermissions?: Record<string, boolean> | null;
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -198,6 +200,7 @@ function mapPermit(row: JsonObject, studentById: Map<string, JsonObject>, roomBy
 export async function listSupabaseBoardingPermits(actor: BoardingActor) {
   const tenantId = requiredUuid(actor.tenantId, "Tenant");
   const role = databaseRole(actor.role);
+  const canReadPermitIdentifiers = canReadRoleField(actor.role, "boarding.field.permit-identifiers", actor.modulePermissions);
   if (!["admin", "super_admin", "ustadz", "santri", "wali_santri"].includes(role)) {
     throw new SupabaseOnboardingError(403, "Role ini tidak dapat membaca izin asrama.");
   }
@@ -236,11 +239,11 @@ export async function listSupabaseBoardingPermits(actor: BoardingActor) {
     }
   }
   return {
-    permits: visiblePermits.map((row) => mapPermit(row, allStudentsById, roomById)),
-    students: students.map((student) => ({
+    permits: visiblePermits.map((row) => hideStudentNis(mapPermit(row, allStudentsById, roomById), canReadPermitIdentifiers)),
+    students: students.map((student) => hideStudentNis({
       id: String(student.id), name: String(student.name || ""), nis: String(student.nis || ""),
       roomId: student.room_id ? String(student.room_id) : null,
-    })),
+    }, canReadPermitIdentifiers)),
     canManage: ["admin", "super_admin", "ustadz"].includes(role),
     canRequest: ["admin", "super_admin", "ustadz", "santri", "wali_santri"].includes(role),
     canFinalize: ["admin", "super_admin"].includes(role),

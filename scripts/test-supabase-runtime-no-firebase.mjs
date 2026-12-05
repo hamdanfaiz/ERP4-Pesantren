@@ -27,6 +27,35 @@ function isFirebasePackage(specifier) {
   return /^(?:firebase|firebase-admin|@firebase)(?:\/|$)/.test(specifier);
 }
 
+function listSourceFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const absolutePath = path.join(directory, entry.name);
+    if (entry.isDirectory()) return listSourceFiles(absolutePath);
+    return /\.(?:[cm]?[jt]sx?|mts|cts)$/.test(entry.name) ? [absolutePath] : [];
+  });
+}
+
+const sourcePackageViolations = [];
+for (const sourcePath of listSourceFiles(path.join(root, 'src'))) {
+  const source = ts.sys.readFile(sourcePath);
+  if (source === undefined) continue;
+  const sourceFile = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true);
+  function inspectSpecifier(node) {
+    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && isFirebasePackage(node.text)) {
+      const { line, character } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+      sourcePackageViolations.push(`${path.relative(root, sourcePath)}:${line + 1}:${character + 1} imports ${node.text}`);
+    }
+  }
+  function inspectImports(node) {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) inspectSpecifier(node.moduleSpecifier);
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) inspectSpecifier(node.arguments[0]);
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'require') inspectSpecifier(node.arguments[0]);
+    ts.forEachChild(node, inspectImports);
+  }
+  inspectImports(sourceFile);
+}
+assert.deepEqual(sourcePackageViolations, [], `Firebase packages must not be imported anywhere under src/ (including retired screens):\n${sourcePackageViolations.join('\n')}`);
+
 function visit(fileName) {
   const normalizedFile = path.resolve(fileName);
   if (visited.has(normalizedFile)) return;
@@ -80,7 +109,18 @@ const firebaseDependencies = [...Object.keys(packageManifest.dependencies || {})
 assert.deepEqual(firebaseDependencies, [], 'Firebase packages must not be installed in this application.');
 assert.equal(compilerOptions.paths?.['firebase/firestore'], undefined,
   'TypeScript must not mask Firebase imports; retired screens stay outside active compile roots.');
-console.log(`Supabase-only runtime import graphs passed (${visited.size} modules checked from src/main.tsx and server.ts; Firebase packages absent).`);
+const viteConfigText = fs.readFileSync(path.join(root, 'vite.config.ts'), 'utf8');
+assert.doesNotMatch(viteConfigText, /['"]firebase\/firestore['"]\s*:/,
+  'Vite must not redirect Firebase imports to a compatibility shim.');
+const retiredFirebaseProjectFiles = [
+  'firebase.json', 'firebase-applet-config.json', 'firebase-blueprint.json',
+  'firestore.indexes.json', 'firestore.rules', 'storage.rules',
+];
+const remainingFirebaseProjectFiles = retiredFirebaseProjectFiles.filter((file) => fs.existsSync(path.join(root, file)));
+assert.deepEqual(remainingFirebaseProjectFiles, [],
+  `Supabase-only deployments must not retain obsolete root Firebase project manifests or rules: ${remainingFirebaseProjectFiles.join(', ')}`);
+console.log('Retired Firebase project manifests and rules are absent from the repository root.');
+console.log(`Supabase-only runtime import graphs passed (${visited.size} active modules checked; all ${listSourceFiles(path.join(root, 'src')).length} source files are free of Firebase package imports and Firebase dependencies are absent).`);
 
 const appPath = path.join(root, 'src', 'App.tsx');
 const appText = fs.readFileSync(appPath, 'utf8');
@@ -159,14 +199,18 @@ assert.ok(!fs.existsSync(path.join(root, 'src', 'pages', 'EcosystemManager.tsx')
 assert.ok(!fs.readFileSync(path.join(root, '.env.example'), 'utf8').includes('PAYMENT_GATEWAY_SECRET_KEY'),
   'The initial release must not expose a payment gateway configuration placeholder.');
 const tahfidzSource = fs.readFileSync(path.join(root, 'src', 'pages', 'TahfidzManager.tsx'), 'utf8');
-assert.match(tahfidzSource, /\{!SUPABASE_TAHFIDZ_RUNTIME && <button[\s\S]*?title="Penilaian audio otomatis"/,
-  'Demo-only audio assessment actions must remain hidden in the Supabase Tahfidz runtime and use Indonesian copy.');
-assert.match(tahfidzSource, /\{!SUPABASE_TAHFIDZ_RUNTIME && isAssessmentOpen && selectedSantri && \(/,
-  'The mock AI assessment modal must not render in the Supabase Tahfidz runtime.');
+assert.match(tahfidzSource, /\{!SUPABASE_TAHFIDZ_RUNTIME && canAssessAudio && <button[\s\S]*?title="Penilaian audio otomatis"/,
+  'Demo-only audio assessment actions must be permission-scoped and remain hidden in the Supabase Tahfidz runtime.');
+assert.match(tahfidzSource, /\{!SUPABASE_TAHFIDZ_RUNTIME && canAssessAudio && isAssessmentOpen && selectedSantri && \(/,
+  'The mock AI assessment modal must be permission-scoped and must not render in the Supabase Tahfidz runtime.');
 
 const masterDataSource = fs.readFileSync(path.join(root, 'src', 'pages', 'MasterDataManager.tsx'), 'utf8');
-assert.match(masterDataSource, /const visibleTabs = TABS;/,
-  'Master Data must keep its owner-focused navigation, including Naming Series, visible in every runtime.');
+assert.match(masterDataSource, /const visibleTabs = SUPABASE_MASTER_DATA_RUNTIME\s*\?\s*TABS\.filter\(\(\{ id \}\) => canPermission\(`master-data\.tab\.\$\{id\}`\)[\s\S]*?: TABS;/,
+  'Master Data must preserve its tab catalog while filtering Supabase tabs by the user’s granular RBAC permissions.');
+assert.match(masterDataSource, /id !== "entities" \|\| canPermission\("master-data\.tab\.students"\)/,
+  'The student entity tab must require student-record permission in addition to its parent tab permission.');
+assert.match(masterDataSource, /id !== "structure" \|\| Object\.values\(MASTER_DATA_SUBTAB_PERMISSIONS\.structure\)\.some\(canPermission\)/,
+  'The structure tab must appear only when the user has access to at least one owned structure category.');
 const masterDataTabs = masterDataSource.match(/const TABS = \[([\s\S]*?)\n\];/);
 assert.ok(masterDataTabs, 'Could not find the Master Data tab catalog.');
 for (const tabId of ['entities', 'structure', 'naming', 'audit']) {
@@ -175,12 +219,14 @@ for (const tabId of ['entities', 'structure', 'naming', 'audit']) {
 }
 assert.doesNotMatch(masterDataTabs[1], /id:\s*["']references["']/,
   'Reference catalogs must live with their owning modules instead of a generic Master Data tab.');
-assert.match(masterDataSource, /activeTab === ["']naming["'] \? \(SUPABASE_MASTER_DATA_RUNTIME \? <SupabaseNamingSeriesManager \/> : <section[\s\S]*?Pengaturan nomor belum dapat dimuat[\s\S]*?<\/section>\)/,
-  'Naming Series must show a clear unavailable state rather than disappear or fall through to mock CRUD when runtime is disabled.');
+assert.match(masterDataSource, /activeTab === ["']naming["'] \? \(SUPABASE_MASTER_DATA_RUNTIME \? <SupabaseNamingSeriesManager/,
+  'Naming Series must render its Supabase-backed manager when the Supabase runtime is enabled.');
+assert.match(masterDataSource, /Pengaturan nomor belum dapat dimuat/,
+  'Naming Series must show a clear unavailable state rather than fall through to mock CRUD when runtime is disabled.');
 assert.match(masterDataSource, /const isTenantConfigurationTab = activeTab === ["']naming["'];/,
   'Naming Series configuration must not expose mock record actions when runtime is disabled.');
-assert.match(masterDataSource, /const visibleSubTabs = SUB_TABS\[activeTab\] \|\| \[\]/,
-  'Master Data must render only categories owned by the selected tab.');
+assert.match(masterDataSource, /const visibleSubTabs = \(SUB_TABS\[activeTab\] \|\| \[\]\)\.filter\(\(subTab\) => !SUPABASE_MASTER_DATA_RUNTIME\s*\|\|\s*canPermission\(MASTER_DATA_SUBTAB_PERMISSIONS\[activeTab\]\?\.\[subTab\]/,
+  'Master Data must render only categories owned by the selected tab and allowed by granular RBAC.');
 const masterDataCategories = masterDataSource.match(/const SUB_TABS: Record<string, string\[]> = \{([\s\S]*?)\n\};/);
 assert.ok(masterDataCategories, 'Could not find the Master Data category map.');
 assert.match(masterDataCategories[1], /entities:\s*\["Santri"\]/,
@@ -290,11 +336,15 @@ for (const feature of ['report-card', 'conflict-resolver']) {
 for (const feature of ['teachers', 'subjects', 'curricula']) {
   assert.ok(academicSource.includes(`id: "${feature}"`), `Academic must own the ${feature} reference submenu moved from Master Data.`);
 }
-assert.match(academicSource, /!\[\"schedule\",\s*\"conflict-resolver\",\s*\"teachers\",\s*\"subjects\",\s*\"curricula\"\]\.includes\(tab\.id\)\s*\|\|\s*isAdmin/,
-  'Academic owner reference tabs must be limited to Admin roles.');
-assert.match(academicSource, /activeTab === "teachers"\s*\?\s*<TeacherDirectory[\s\S]*?activeTab === "subjects"\s*\?\s*<SubjectReferenceList[\s\S]*?activeTab === "curricula"\s*\?\s*<CurriculumReferenceList/,
+assert.match(academicSource, /const visibleAcademicTabs = TABS\.filter\(\(tab\)\s*=>\s*isRolePermissionAllowed\(role, `academic\.tab\.\$\{tab\.id\}`, user\?\.modulePermissions\)/,
+  'Academic tabs must be filtered by the shared role, tab, and module-permission policy.');
+assert.match(academicSource, /const canReadStudentRoster = isRolePermissionAllowed\(role, "academic\.field\.student-roster", user\?\.modulePermissions\)/,
+  'Academic assessment and report tabs must also respect per-user roster access.');
+assert.match(academicSource, /!\(\["assessment", "report-card"\]\s+as string\[\]\)\.includes\(tab\.id\)\s*\|\|\s*canReadStudentRoster/,
+  'Academic tabs that expose students must remain hidden when roster access is denied.');
+assert.match(academicSource, /effectiveActiveTab === "teachers"\s*\?\s*<TeacherDirectory[\s\S]*?effectiveActiveTab === "subjects"\s*\?\s*<SubjectReferenceList[\s\S]*?effectiveActiveTab === "curricula"\s*\?\s*<CurriculumReferenceList/,
   'Moved academic reference tabs must render their tenant-backed views in the Academic module.');
-assert.match(academicSource, /activeTab === "report-card"\s*\?\s*<SupabaseAcademicReportPanel\s+isAdmin=\{isAdmin\}\s*\/>/,
+assert.match(academicSource, /effectiveActiveTab === "report-card"\s*\?\s*<SupabaseAcademicReportPanel\s+isAdmin=\{isAdmin\}\s*\/>/,
   'E-Rapor must render its tenant-backed report workspace.');
 const academicReportSource = fs.readFileSync(path.join(root, 'src', 'pages', 'SupabaseAcademicReportPanel.tsx'), 'utf8');
 assert.match(academicReportSource, /reportRequest\("\/api\/academic\/report-cards"/,
@@ -304,7 +354,7 @@ assert.match(academicReportSource, /error && <div role="alert"/,
 const generalAffairSource = fs.readFileSync(path.join(root, 'src', 'pages', 'SupabaseGeneralAffairManager.tsx'), 'utf8');
 assert.match(generalAffairSource, /id:\s*"booking",\s*label:\s*"Pemesanan Fasilitas"/,
   'Facility booking must be owned by Sarana & Prasarana.');
-assert.match(generalAffairSource, /activeTab === "booking"\s*\?\s*<Suspense[\s\S]*?<FacilityBooking\s*\/>/,
+assert.match(generalAffairSource, /selectedTab === "booking"\s*\?\s*<Suspense[\s\S]*?<FacilityBooking\s*\/>/,
   'Facility booking must render in its owner module without redirecting from Master Data.');
 for (const [file, label, description] of [
   ['SupabaseCrmManager.tsx', 'Wali santri', 'Wali records must be managed in CRM.'],
@@ -331,7 +381,7 @@ for (const feature of ['dashboard', 'categories', 'video-library', 'assessments'
   assert.ok(lmsSource.includes(`id: "${feature}"`), `LMS reference submenu ${feature} must remain visible.`);
 }
 for (const feature of ['dashboard', 'categories', 'video-library', 'assessments', 'peer-review', 'instructor']) {
-  assert.ok(lmsSource.includes(`tab === "${feature}" &&`), `LMS ${feature} tab must render its module screen.`);
+  assert.ok(lmsSource.includes(`visibleTab === "${feature}" &&`) || lmsSource.includes(`tab === "${feature}" &&`), `LMS ${feature} tab must render its module screen.`);
 }
 const hrisSource = fs.readFileSync(path.join(root, 'src', 'pages', 'SupabaseHrisManager.tsx'), 'utf8');
 for (const feature of ['tracking', 'shifts', 'payroll', 'performance', 'hiring', 'analytics']) {
@@ -361,7 +411,7 @@ assert.match(alumniSource, /requestAlumni\("\/api\/donation\/snapshot"\)/,
 const librarySource = fs.readFileSync(path.join(root, 'src', 'pages', 'SupabaseLibraryManager.tsx'), 'utf8');
 assert.match(librarySource, /id:\s*["']digital["']\s*,\s*label:\s*["']Perpustakaan Digital["']/,
   'The digital library submenu must remain visible when the Storage feature flag is closed.');
-assert.match(librarySource, /activeTab === "digital" && !digitalAssetsEnabled && <ERPFeatureStatus/,
+assert.match(librarySource, /effectiveActiveTab === "digital" && !digitalAssetsEnabled && <ERPFeatureStatus/,
   'The digital library must explain its closed Storage gate instead of appearing to disappear.');
 const archiveImportPolicy = fs.readFileSync(path.join(root, 'src', 'runtimeBackend.ts'), 'utf8');
 assert.match(archiveImportPolicy, /export const legacyArchiveImportEnabled = false/,
@@ -469,7 +519,7 @@ const archiveImportScreens = [
   'src/pages/SupabaseBoardingFacilityOpsManager.tsx', 'src/pages/SupabaseBoardingPermitsManager.tsx',
   'src/pages/SupabaseCommunicationHub.tsx', 'src/pages/SupabaseHealthcareManager.tsx',
   'src/pages/SupabaseLMSManager.tsx', 'src/pages/SupabaseGeneralAffairsAssets.tsx',
-  'src/pages/SupabaseMarketplaceManager.tsx', 'src/pages/SupabaseCBTManager.tsx',
+  'src/pages/SupabaseCBTManager.tsx',
   'src/pages/SupabaseCooperativeManager.tsx', 'src/pages/SupabaseLibraryManager.tsx',
 ];
 for (const relativePath of archiveImportScreens) {
@@ -581,6 +631,7 @@ for (const { path: relativePath, pattern } of customerCopyGuards) {
 }
 console.log(`Supabase-only module routing passed (${expectedRoutes.size} Supabase routes; PPOB/ecosystem excluded; ${retiredRouteHandlers.size} retired migration routes closed).`);
 console.log('Browser persistence policy passed (no active localStorage writes; sessionStorage limited to Supabase Auth and temporary idempotency keys).');
+
 
 
 

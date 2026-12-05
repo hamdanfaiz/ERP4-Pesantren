@@ -87,9 +87,9 @@ function validTemplate(series: TenantNamingSeries) {
     && new RegExp(`^[A-Za-z0-9][A-Za-z0-9./_-]{0,${maxLength - 1}}$`).test(preview(series));
 }
 
-export function SupabaseNamingSeriesManager() {
+export function SupabaseNamingSeriesManager({ canManage }: { canManage: boolean }) {
   const { user } = useAuth();
-  const isAdmin = ["Admin", "SuperAdmin"].includes(String(user?.role || ""));
+  const isAdmin = ["Admin", "SuperAdmin"].includes(String(user?.role || "")) && canManage;
   const [series, setSeries] = useState<TenantNamingSeries[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState<TenantNamingSeriesKey | null>(null);
@@ -168,7 +168,7 @@ export function SupabaseNamingSeriesManager() {
     <div role="note" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 dark:border-white/10 dark:bg-slate-950/50 dark:text-slate-300">
       NIS mempertahankan format 10 digit. Nomor dokumen, kuitansi, kode aset, pesanan, dan produk dibuat otomatis; seri yang sudah terbit tidak digunakan ulang.
     </div>
-    {!isAdmin && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Aturan penomoran hanya dapat diubah oleh Admin pesantren.</div>}
+    {!isAdmin && <div role="note" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 dark:border-white/10 dark:bg-slate-950/50 dark:text-slate-300">Akun ini dapat melihat aturan penomoran, tetapi tidak memiliki izin untuk mengubahnya.</div>}
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
     {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"><Check className="h-4 w-4" />{notice}</div>}
     {loading ? <div role="status" className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 p-12 text-sm text-slate-500 dark:border-white/10"><Loader2 className="h-4 w-4 animate-spin" />Memuat aturan pesantren…</div>
