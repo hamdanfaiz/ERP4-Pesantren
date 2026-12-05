@@ -1,0 +1,33 @@
+# Snapshot Ledger Migrasi Production — 6 Desember 2026
+
+## Tujuan dan batas pemeriksaan
+
+Snapshot ini memperbarui **metadata versi dan nama migrasi** untuk membantu handoff kepada tim backend. Pemeriksaan hanya memakai daftar migrasi source dan operasi Supabase baca-saja; tidak membaca DDL atau baris data aplikasi, tidak menjalankan SQL, dan tidak mengubah migrasi, database, feature flag, Auth, Storage, atau deployment.
+
+## Hasil perbandingan
+
+Source adalah 171 file `supabase/migrations/*.sql` pada head PR #320 `b0479dfdd8913569866f8916c487ad3114f92572`.
+
+| Lingkungan | Project ref | Status proyek | Entri ledger | Pasangan versi/nama cocok source | Source belum tercatat | Nama ledger kosong |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| VQE staging | `vqemuyzveuirlkvdggjd` | `ACTIVE_HEALTHY` | 171 | 171/171 | 0 | 0 |
+| PTSAS Production | `ptsasgdvgrbdtgyqieie` | `ACTIVE_HEALTHY` | 100 | 97/100 | 71 | 3 |
+
+Tiga versi PTSAS yang tidak memiliki nama adalah `20261205000000`, `20261206000000`, dan `20270118000000`. Ketiganya memiliki file source dengan nama; keberadaan versi saja tidak membuktikan SQL pada file terkait sudah diterapkan.
+
+Tidak ditemukan versi Production di luar 171 versi source. Rincian 71 versi yang tidak tercatat serta penanda triase SQL-nya ada pada [inventaris triase statis 30 November](PTSAS_PRODUCTION_PENDING_MIGRATION_STATIC_TRIAGE_2026-11-30.md). Inventaris itu berisi daftar untuk investigasi, **bukan** daftar perintah migrasi.
+
+## Arti hasil dan tindak lanjut
+
+- VQE cocok dengan source pada metadata ledger saat diperiksa. Ini tidak membuktikan checksum, kesetaraan DDL, seluruh alur API, atau UAT setiap modul.
+- PTSAS belum cocok dengan metadata source. Tiga nama kosong dan 71 versi source yang belum tercatat perlu ditinjau oleh pemilik database.
+- Ledger tidak membuktikan apakah efek migrasi yang tidak tercatat sudah diterapkan manual. Sebelum menetapkan urutan promosi, tim backend perlu membandingkan DDL aktual dengan source, memetakan dependensi dan efek tiap migrasi, serta menunjukkan bukti backup dan restore yang berhasil.
+- CI PR #320 menjalankan rehearsal pada database Supabase lokal terisolasi; hasil itu bukan backup/restore Production dan bukan izin untuk menerapkan migrasi ke PTSAS.
+- Jangan menjalankan `db push`, memperbaiki ledger, atau menerapkan migrasi Production berdasarkan snapshot ini saja.
+
+## Bukti source
+
+- Head PR #320: [`b0479df`](https://github.com/hamdanfaiz/ERP4-Pesantren/commit/b0479dfdd8913569866f8916c487ad3114f92572).
+- Daftar versi/nama pada VQE dan PTSAS dibaca melalui konektor Supabase dengan operasi `list_migrations` pada 6 Desember 2026.
+- Katalog database, DDL, dan record aplikasi tidak dibaca.
+
