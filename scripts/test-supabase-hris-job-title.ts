@@ -120,14 +120,37 @@ try {
 
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const ui = fs.readFileSync(path.join(root, "src", "pages", "SupabaseHrisManager.tsx"), "utf8");
+  const referenceUi = fs.readFileSync(path.join(root, "src", "components", "SupabaseReferenceCatalogManager.tsx"), "utf8");
   assert.match(ui, /const startNewEmployee = async \(\) => \{[\s\S]*?await refresh\(\);[\s\S]*?setEmployeeDraft\(\{ \.\.\.EMPTY_DRAFT \}\);/,
     "opening the employee form must refresh the job-title catalog first");
   assert.match(ui, /onClick=\{\(\) => void startNewEmployee\(\)\}/,
     "the add-employee control must use the fresh-snapshot handler");
+  assert.match(referenceUi, /onClick=\{startCreate\}[\s\S]*?>Tambah<\/button>/,
+    "the job-title Add control must be wired to the create-form handler");
+  assert.match(referenceUi, /const startCreate = \(\) => \{[\s\S]*?setFormOpen\(true\);[\s\S]*?scrollIntoView/,
+    "the Add handler must open and bring the reference form into view");
+  assert.match(referenceUi, /\{formOpen && canManage && <form ref=\{formRef\} onSubmit=\{save\}/,
+    "the opened reference form must submit through the save handler");
   assert.match(ui, /onSaved=\{async \(\) => \{[\s\S]*?await refresh\(\);/,
     "saving a job-title reference must refresh the HRIS snapshot immediately");
+  assert.match(ui, /const snapshotRequestId = useRef\(0\)/,
+    "HRIS snapshot requests must have a generation guard");
+  assert.match(ui, /if \(requestId !== snapshotRequestId\.current\) return false;/,
+    "a stale HRIS snapshot must not replace a newer tenant snapshot");
+  assert.match(ui, /if \(!mounted \|\| requestId !== snapshotRequestId\.current\) return;/,
+    "an initial HRIS request must be ignored after account changes or unmount");
+  assert.match(ui, /if \(!refreshed\) return;/,
+    "the employee form must stay closed when its snapshot request was superseded");
+  assert.match(referenceUi, /const rowsRequestId = useRef\(0\)/,
+    "reference catalog requests must have a generation guard");
+  assert.match(referenceUi, /if \(requestId !== rowsRequestId\.current\) return;/,
+    "a stale reference catalog request must not replace a newer tenant catalog");
+  assert.match(referenceUi, /return \(\) => \{ rowsRequestId\.current \+= 1; \};/,
+    "reference catalog requests must be invalidated when account or domain changes");
+  assert.match(referenceUi, /setEditing\(null\);[\s\S]*?setFormOpen\(false\);[\s\S]*?setForm\(\{ code: "", name: "", description: "", status: "active", nisGradeCode: "" \}\);[\s\S]*?void refresh\(\);/,
+    "the previous account's open reference form must be cleared when its tenant or identity changes");
 
-  console.log("HRIS job-title flow passed: catalog save, tenant-scoped snapshot, fresh employee form, linked employee write, and cross-tenant rejection.");
+  console.log("HRIS job-title flow passed: tenant-scoped catalog/snapshot, stale-request guards, fresh employee form, linked employee write, and cross-tenant rejection.");
 } finally {
   globalThis.fetch = originalFetch;
   if (originalEnvironment.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = originalEnvironment.url;

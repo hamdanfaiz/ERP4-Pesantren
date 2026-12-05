@@ -1,5 +1,5 @@
 import { toERPUserMessage } from "../utils/userMessages";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertCircle, Award, CalendarClock, CalendarDays, CheckCircle2, ClipboardCheck, Loader2, MapPin, Plus, RefreshCw, Search, UserPlus, Users, Wallet, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
@@ -137,6 +137,7 @@ export function SupabaseHrisManager() {
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [employeeDraft, setEmployeeDraft] = useState<EmployeeDraft | null>(null);
+  const snapshotRequestId = useRef(0);
   const [workDate, setWorkDate] = useState(today());
   const [employeeId, setEmployeeId] = useState("");
   const [status, setStatus] = useState<Attendance["status"]>("present");
@@ -155,17 +156,29 @@ export function SupabaseHrisManager() {
     if (visibleHrisTabs.length === 0) setEmployeeDraft(null);
   }, [tab, visibleHrisTabs, visibleTabIds, canManageEmployees, canRequestLeave, canReviewLeave]);
 
-  const refresh = useCallback(async () => {
-    const result = await hrisRequest<Snapshot>("/api/hris/snapshot");
+  const applySnapshot = useCallback((result: Snapshot) => {
     setSnapshot({ employees: Array.isArray(result.employees) ? result.employees : [], attendance: Array.isArray(result.attendance) ? result.attendance : [], leaveRequests: Array.isArray(result.leaveRequests) ? result.leaveRequests : [], organizationUnits: Array.isArray(result.organizationUnits) ? result.organizationUnits : [], jobTitleOptions: Array.isArray(result.jobTitleOptions) ? result.jobTitleOptions : [] });
     setEmployeeId((current) => current || result.employees?.find((item) => item.employmentStatus === "active")?.id || "");
   }, []);
+  const loadSnapshot = useCallback(() => hrisRequest<Snapshot>("/api/hris/snapshot"), []);
+  const refresh = useCallback(async () => {
+    const requestId = ++snapshotRequestId.current;
+    try {
+      const result = await loadSnapshot();
+      if (requestId !== snapshotRequestId.current) return false;
+      applySnapshot(result);
+      return true;
+    } finally {
+      if (requestId === snapshotRequestId.current) setLoading(false);
+    }
+  }, [applySnapshot, loadSnapshot]);
 
   const startNewEmployee = async () => {
     setError(""); setNotice(""); setRefreshingSnapshot(true);
     try {
       // Load the tenant catalog at the point of use so a recently added job title is selectable.
-      await refresh();
+      const refreshed = await refresh();
+      if (!refreshed) return;
       setEmployeeDraft({ ...EMPTY_DRAFT });
     } catch (loadError: any) {
       setError(toERPUserMessage(loadError, "Pilihan jabatan terbaru belum dapat dimuat. Muat ulang modul SDM."));
@@ -174,19 +187,22 @@ export function SupabaseHrisManager() {
 
   useEffect(() => {
     let mounted = true;
+    const requestId = ++snapshotRequestId.current;
     setLoading(true); setError(""); setNotice("");
     setSnapshot({ employees: [], attendance: [], leaveRequests: [], organizationUnits: [], jobTitleOptions: [] });
     setEmployeeId(""); setEmployeeDraft(null); setLeaveDraft(null); setReviewingLeave(null);
-    void hrisRequest<Snapshot>("/api/hris/snapshot")
+    void loadSnapshot()
       .then((result) => {
-        if (!mounted) return;
-        setSnapshot({ employees: Array.isArray(result.employees) ? result.employees : [], attendance: Array.isArray(result.attendance) ? result.attendance : [], leaveRequests: Array.isArray(result.leaveRequests) ? result.leaveRequests : [], organizationUnits: Array.isArray(result.organizationUnits) ? result.organizationUnits : [], jobTitleOptions: Array.isArray(result.jobTitleOptions) ? result.jobTitleOptions : [] });
-        setEmployeeId(result.employees?.find((item) => item.employmentStatus === "active")?.id || "");
+        if (!mounted || requestId !== snapshotRequestId.current) return;
+        applySnapshot(result);
       })
-      .catch((loadError: any) => { if (mounted) setError(toERPUserMessage(loadError, "Data HRIS belum dapat dimuat.")); })
-      .finally(() => { if (mounted) setLoading(false); });
-    return () => { mounted = false; };
-  }, [user?.uid, user?.role, hrisPermissions, refresh]);
+      .catch((loadError: any) => { if (mounted && requestId === snapshotRequestId.current) setError(toERPUserMessage(loadError, "Data HRIS belum dapat dimuat.")); })
+      .finally(() => { if (mounted && requestId === snapshotRequestId.current) setLoading(false); });
+    return () => {
+      mounted = false;
+      if (requestId === snapshotRequestId.current) snapshotRequestId.current += 1;
+    };
+  }, [user?.uid, user?.role, hrisPermissions, applySnapshot, loadSnapshot]);
 
   const filteredEmployees = useMemo(() => {
     const text = query.trim().toLocaleLowerCase("id-ID");
@@ -259,7 +275,7 @@ export function SupabaseHrisManager() {
     <main className="mx-auto w-full max-w-7xl space-y-5 p-4 md:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">SDM Pesantren</h1></div>
-        <button type="button" onClick={() => { setLoading(true); void refresh().catch((e: any) => setError(toERPUserMessage(e, "Gagal memuat ulang."))).finally(() => setLoading(false)); }} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button>
+        <button type="button" onClick={() => { setLoading(true); void refresh().catch((e: any) => setError(toERPUserMessage(e, "Gagal memuat ulang."))); }} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button>
       </header>
 
       <div role="status" className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">Kelola data pegawai, kehadiran, dan cuti di sini. Saldo cuti dan jadwal kehadiran belum diperbarui otomatis. Untuk menjaga privasi, gunakan alasan cuti umum dan hindari mencantumkan rincian diagnosis kesehatan.</div>
@@ -270,8 +286,8 @@ export function SupabaseHrisManager() {
       {canManageJobTitles && <SupabaseModuleReferenceSettings domains={["hris_job_title"]} label="Pengaturan jabatan pegawai" defaultOpen onSaved={async () => {
         setError(""); setNotice(""); setRefreshingSnapshot(true);
         try {
-          await refresh();
-          setNotice("Pilihan jabatan terbaru sudah tersedia pada formulir pegawai.");
+          const refreshed = await refresh();
+          if (refreshed) setNotice("Pilihan jabatan terbaru sudah tersedia pada formulir pegawai.");
         } catch (refreshError: any) {
           setError(toERPUserMessage(refreshError, "Jabatan tersimpan, tetapi pilihan terbaru belum dapat dimuat. Muat ulang modul SDM."));
         } finally {

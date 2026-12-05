@@ -55,6 +55,7 @@ export function SupabaseReferenceCatalogManager({ domains, onSaved, editable = t
   const [editing, setEditing] = useState<SupabaseReferenceItem | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const rowsRequestId = useRef(0);
   const [form, setForm] = useState({ code: "", name: "", description: "", status: "active" as "active" | "inactive", nisGradeCode: "" });
   const selectedDomain = useMemo(() => availableDomains.find((item) => item.id === domain) || availableDomains[0] || DOMAINS[0], [availableDomains, domain]);
 
@@ -63,12 +64,29 @@ export function SupabaseReferenceCatalogManager({ domains, onSaved, editable = t
   }, [availableDomains, domain]);
 
   const refresh = useCallback(async () => {
+    const requestId = ++rowsRequestId.current;
     setLoading(true); setError("");
-    try { setRows(await listSupabaseReferenceItems(domain, true)); }
-    catch (cause: any) { setRows([]); setError(toERPUserMessage(cause, "Katalog referensi belum dapat dimuat.")); }
-    finally { setLoading(false); }
+    setRows([]);
+    try {
+      const result = await listSupabaseReferenceItems(domain, true);
+      if (requestId !== rowsRequestId.current) return;
+      setRows(result);
+    } catch (cause: any) {
+      if (requestId !== rowsRequestId.current) return;
+      setRows([]); setError(toERPUserMessage(cause, "Katalog referensi belum dapat dimuat."));
+    } finally {
+      if (requestId === rowsRequestId.current) setLoading(false);
+    }
   }, [domain]);
-  useEffect(() => { void refresh(); }, [refresh, user?.tenantId, user?.uid]);
+  useEffect(() => {
+    setEditing(null);
+    setFormOpen(false);
+    setForm({ code: "", name: "", description: "", status: "active", nisGradeCode: "" });
+    setError("");
+    setNotice("");
+    void refresh();
+    return () => { rowsRequestId.current += 1; };
+  }, [refresh, user?.tenantId, user?.uid, user?.role]);
 
   const startCreate = () => {
     setEditing(null);
