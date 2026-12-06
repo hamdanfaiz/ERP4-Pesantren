@@ -4326,6 +4326,37 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       .eq('user_id', users[3].uid);
     assert.equal(restoreUstadzSetoranError, null, 'The local Ustadz fixture permission is restored before the authorized write.');
 
+    let deniedUstadzAchievementsStatus = null;
+    try {
+      const { error: restrictUstadzAchievementTabError } = await admin.from('profiles')
+        .update({ module_permissions: { ...ustadzBasePermissions, 'tahfidz.tab.badges': false } })
+        .eq('tenant_id', tenantIds[0])
+        .eq('user_id', users[3].uid);
+      assert.equal(restrictUstadzAchievementTabError, null, 'The local Ustadz fixture can receive a temporary achievement-tab denial.');
+
+      const { data: restrictedUstadzProfile, error: restrictedUstadzProfileError } = await admin.from('profiles')
+        .select('module_permissions')
+        .eq('tenant_id', tenantIds[0])
+        .eq('user_id', users[3].uid)
+        .maybeSingle();
+      assert.equal(restrictedUstadzProfileError, null);
+      assert.equal(restrictedUstadzProfile?.module_permissions?.['tahfidz.tab.badges'], false,
+        'The per-account achievement-tab denial must persist before the request is evaluated.');
+
+      const deniedUstadzAchievements = await fetch(`${referenceApiBase}/api/tahfidz/achievements`, {
+        headers: { Authorization: `Bearer ${ustadzToken}` },
+      });
+      deniedUstadzAchievementsStatus = deniedUstadzAchievements.status;
+    } finally {
+      const { error: restoreUstadzAchievementTabError } = await admin.from('profiles')
+        .update({ module_permissions: ustadzBasePermissions })
+        .eq('tenant_id', tenantIds[0])
+        .eq('user_id', users[3].uid);
+      assert.equal(restoreUstadzAchievementTabError, null, 'The temporary Ustadz achievement-tab override is restored.');
+    }
+    assert.equal(deniedUstadzAchievementsStatus, 403,
+      'A Ustadz with the achievement tab denied cannot read the Tahfidz achievements API.');
+
     const setoranCreate = await fetch(`${referenceApiBase}/api/tahfidz/records`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ustadzToken}`, 'Content-Type': 'application/json' },
