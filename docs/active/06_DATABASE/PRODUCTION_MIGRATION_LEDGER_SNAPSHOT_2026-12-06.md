@@ -19,6 +19,19 @@ Tidak ditemukan versi Production di luar 171 versi source. Rincian 71 versi yang
 
 Revalidasi baca-saja pada 6 Desember 2026 membandingkan seluruh versi/nama dari ledger PTSAS dengan 171 nama file migrasi pada source PR #320. Hasilnya tetap sama: 97 pasangan cocok, tiga baris pada versi yang sama tidak memiliki nama di ledger, 71 versi source belum tercatat, dan tidak ada versi ledger di luar source.
 
+## Inventaris RLS dan grant tabel
+
+Katalog PostgreSQL dibaca pada 6 Desember 2026. Semua relasi tabel publik yang dihitung mengaktifkan RLS dan FORCE RLS. Pemeriksaan grant langsung menemukan lima grant SELECT untuk authenticated di masing-masing proyek dan tidak menemukan grant tabel kepada PUBLIC atau anon.
+
+| Lingkungan | Tabel/partisi publik | RLS nonaktif | FORCE RLS nonaktif | Policy | Grant langsung authenticated | Grant anon/PUBLIC |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| VQE staging | 188 | 0 | 0 | 6 (5 authenticated, 1 postgres internal) | 5 SELECT | 0 |
+| PTSAS Production | 162 | 0 | 0 | 5 (authenticated SELECT) | 5 SELECT | 0 |
+
+Terdapat 26 lebih sedikit tabel/partisi publik di PTSAS daripada VQE. Perbedaan ini menguatkan kebutuhan rekonsiliasi DDL sebelum promosi; jumlah tabel saja tidak menunjukkan migrasi mana yang menyebabkan selisih. Sebanyak 157 relasi PTSAS dan 182 relasi VQE tidak memiliki policy. Karena tidak ada grant langsung browser role pada relasi tersebut, akses tabel langsung oleh anon/authenticated tertutup; layanan server istimewa tetap harus ditinjau per route dan fungsi.
+
+Inventaris katalog ini bukan audit lengkap terhadap definisi view, hak EXECUTE fungsi, jalur server istimewa, atau Storage. RLS aktif sendiri tidak membuktikan setiap alur aplikasi tenant-safe.
+
 ## Arti hasil dan tindak lanjut
 
 - VQE cocok dengan source pada metadata ledger saat diperiksa. Ini tidak membuktikan checksum, kesetaraan DDL, seluruh alur API, atau UAT setiap modul.
