@@ -30,4 +30,3 @@ Tidak ditemukan versi Production di luar 171 versi source. Rincian 71 versi yang
 - Head PR #320: [`b0479df`](https://github.com/hamdanfaiz/ERP4-Pesantren/commit/b0479dfdd8913569866f8916c487ad3114f92572).
 - Daftar versi/nama pada VQE dan PTSAS dibaca melalui konektor Supabase dengan operasi `list_migrations` pada 6 Desember 2026.
 - Katalog database, DDL, dan record aplikasi tidak dibaca.
-
