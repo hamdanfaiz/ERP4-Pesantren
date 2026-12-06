@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, Clock3, Loader2, Plus, RefreshCw, Shirt, Settings2, WashingMachine } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
-import { isRolePermissionAllowed, type UserRole } from "../rbac";
+import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
 
@@ -174,7 +174,7 @@ export function SupabaseLaundryManager() {
     }, "Pengaturan kuota laundry disimpan.");
   };
 
-  if (role !== "Admin" && role !== "SuperAdmin") return <div className="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Modul Laundry tersedia bagi Admin pesantren yang memiliki izin Laundry.</div>;
+  if (!isModuleAccessible(role as UserRole, "laundry", user?.modulePermissions)) return <div className="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">Modul Laundry belum diberikan kepada akun ini.</div>;
   if (tabs.length === 0) return <div className="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Tidak ada bagian Laundry yang diberikan kepada akun ini.</div>;
 
   return <main className="mx-auto max-w-7xl space-y-6 pb-10">

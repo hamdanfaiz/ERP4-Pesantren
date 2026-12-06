@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isRolePermissionAllowed, isValidModulePermissions, isValidRolePermissionOverrides, libraryStudentScope, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
+import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, libraryStudentScope, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
 import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
@@ -37,6 +37,45 @@ assert.equal(isModuleAccessible("Santri", "healthcare", { healthcare: true }), f
 assert.equal(isModuleAccessible("Ustadz", "tahfidz", { tahfidz: true }), true);
 assert.equal(isModuleAccessible("Ustadz", "tahfidz", { tahfidz: false }), false);
 assert.equal(isModuleAccessible("Admin", "finance", { finance: "false" } as unknown as Record<string, boolean>), false);
+assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai receives no module access by default");
+for (const moduleId of ["hris", "cooperative", "laundry", "donation"] as const) {
+  assert.equal(isModuleAssignableToRole("Pegawai", moduleId), true, `${moduleId} is in the operational staff ceiling`);
+  assert.equal(isModuleAccessible("Pegawai", moduleId), false, `${moduleId} stays off until explicitly assigned`);
+  assert.equal(isModuleAccessible("Pegawai", moduleId, { [moduleId]: true }), true, `${moduleId} can be granted per account`);
+}
+for (const moduleId of ["settings", "users", "finance", "master-data", "tahfidz"] as const) {
+  assert.equal(isModuleAssignableToRole("Pegawai", moduleId), false, `${moduleId} is outside the operational staff ceiling`);
+  assert.equal(isModuleAccessible("Pegawai", moduleId, { [moduleId]: true }), false, `${moduleId} cannot be elevated with a stale or crafted grant`);
+}
+assert.equal(isRolePermissionAssignable("Pegawai", "hris.tab.attendance"), true);
+assert.equal(isRolePermissionAssignable("Pegawai", "hris.tab.employees"), true, "the read-only employee roster is an explicit dependency for attendance entry");
+assert.equal(isRolePermissionAssignable("Pegawai", "hris.field.employee-contact"), false, "employee personal contacts remain outside the staff role ceiling");
+assert.equal(isRolePermissionAssignable("Pegawai", "hris.action.manage-employees"), false, "employee administration remains Admin-only");
+assert.equal(isRolePermissionAssignable("Pegawai", "cooperative.action.top-up-wallet"), false, "wallet top-up remains outside the cashier role ceiling");
+assert.equal(isRolePermissionAssignable("Pegawai", "donation.action.void-transactions"), false, "voiding donations remains outside the cashier role ceiling");
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.tab.attendance", { hris: true }), false, "module assignment alone does not enable any tab");
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance", {
+  hris: true,
+  "hris.action.record-attendance": true,
+  "hris.field.employee-directory": true,
+  "hris.field.attendance-records": true,
+}), false, "an action cannot bypass its denied parent tab");
+const pegawaiAttendancePermissions = {
+  hris: true,
+  "hris.tab.employees": true,
+  "hris.tab.attendance": true,
+  "hris.action.record-attendance": true,
+  "hris.field.employee-directory": true,
+  "hris.field.attendance-records": true,
+};
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance", pegawaiAttendancePermissions), true);
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance", {
+  ...pegawaiAttendancePermissions,
+  "hris.field.attendance-records": false,
+}), false, "attendance writes require the attendance record field permission");
+assert.equal(isValidRolePermissionOverrides({ "hris.tab.attendance": true, "hris.action.record-attendance": true }, "Pegawai"), true);
+assert.equal(isValidRolePermissionOverrides({ "finance.tab.bills": true }, "Pegawai"), false, "a staff account cannot store overrides outside its role ceiling");
+assert.equal(isValidModulePermissions({ hris: true, "hris.tab.attendance": true }), true);
 assert.equal(isModuleAccessible("SuperAdmin", retiredModule), false);
 assert.equal(isModuleAccessible("Admin", retiredModule, { ecosystem: true }), false);
 assert.equal(isValidModulePermissions({ finance: true, library: false }), true);

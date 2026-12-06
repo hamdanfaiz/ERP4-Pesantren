@@ -6,6 +6,7 @@ import {
   getRolePermissionRequiredParents,
   getUserOverridableRolePermissionIds,
   isModuleAccessible,
+  isRolePermissionAssignable,
   isRolePermissionAllowed,
   type RolePermissionId,
   type UserRole,
@@ -510,7 +511,7 @@ export function RoleFeaturePermissionEditor({
   const renderChildPermission = (permissionId: RolePermissionId, moduleEnabled: boolean, actorCanManage: boolean) => {
     const [moduleId, kind, name] = permissionId.split(".");
     const hasOverride = Object.prototype.hasOwnProperty.call(overrides, permissionId);
-    const allowedByRole = isRolePermissionAllowed(role, permissionId);
+    const allowedByRole = isRolePermissionAssignable(role, permissionId);
     const enabled = isRolePermissionAllowed(role, permissionId, permissionState);
     const parentTabs = getRolePermissionParentTabs(permissionId);
     const parentTabIsEnabled = parentTabs.length === 0 || parentTabs.some((parentTabId) =>
@@ -610,7 +611,7 @@ export function RoleFeaturePermissionEditor({
               const childPermissions = childrenByTab.get(tabPermissionId) || [];
               const activeChildCount = childPermissions.filter((permissionId) =>
                 isRolePermissionAllowed(role, permissionId, permissionState)).length;
-              const canEditTab = isRolePermissionAllowed(role, tabPermissionId)
+              const canEditTab = isRolePermissionAssignable(role, tabPermissionId)
                 && moduleEnabled && requiredParentsAreEnabled && actorCanManage && !disabled;
               return <section key={tabPermissionId} aria-label={`Tab ${humanizeModulePermissionName(moduleId, tabName)}`} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 dark:border-white/10 dark:bg-white/[0.03]">
                 <label className={`flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${tabEnabled ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-100" : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100"} ${canEditTab ? "cursor-pointer" : "cursor-not-allowed"}`}>

@@ -57,7 +57,7 @@ const AuthContext = createContext<AuthContextType>({
   completePasswordRecovery: () => {},
 });
 
-const ALLOWED_ROLES: UserRole[] = ['SuperAdmin', 'Admin', 'Ustadz', 'Santri', 'Walisantri'];
+const ALLOWED_ROLES: UserRole[] = ['SuperAdmin', 'Admin', 'Ustadz', 'Pegawai', 'Santri', 'Walisantri'];
 
 function profileToAuthUser(uid: string, email: string | null, profile: Record<string, any>): AuthUser {
   const role = profile.role as UserRole;

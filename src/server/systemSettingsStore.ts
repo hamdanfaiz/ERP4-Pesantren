@@ -92,7 +92,7 @@ export function sanitizeTenantSettings(value: unknown): SettingsObject {
     if (!plainObject(value.permissions) || JSON.stringify(value.permissions).length > 64000) {
       throw new SystemSettingsStoreError(400, 'Matriks izin modul tidak valid.');
     }
-    const allowedRoles = new Set(['SuperAdmin', 'Admin', 'Ustadz', 'Santri', 'Walisantri']);
+    const allowedRoles = new Set(['SuperAdmin', 'Admin', 'Ustadz', 'Pegawai', 'Santri', 'Walisantri']);
     const allowedModules = new Set([
       'dashboard', 'master-data', 'users', 'settings', 'ppdb', 'cbt', 'tahfidz', 'boarding',
       'academic', 'lms', 'library', 'finance', 'communication', 'healthcare', 'cooperative',

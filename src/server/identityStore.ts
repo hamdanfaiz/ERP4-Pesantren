@@ -88,6 +88,7 @@ function mapCanonicalProfile(row: CanonicalProfileRow): StoredUserProfile {
     super_admin: "SuperAdmin",
     admin: "Admin",
     ustadz: "Ustadz",
+    pegawai: "Pegawai",
     santri: "Santri",
     wali_santri: "Walisantri",
   };
@@ -209,6 +210,7 @@ export async function listTenantProfilesPage(
     SuperAdmin: "super_admin",
     Admin: "admin",
     Ustadz: "ustadz",
+    Pegawai: "pegawai",
     Santri: "santri",
     Walisantri: "wali_santri",
   };
@@ -375,7 +377,7 @@ export async function createAuthUserWithProfile(input: {
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
   const roleByUiValue: Record<string, string> = {
-    SuperAdmin: "super_admin", Admin: "admin", Ustadz: "ustadz", Santri: "santri", Walisantri: "wali_santri",
+    SuperAdmin: "super_admin", Admin: "admin", Ustadz: "ustadz", Pegawai: "pegawai", Santri: "santri", Walisantri: "wali_santri",
   };
   const databaseRole = roleByUiValue[input.role];
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -512,7 +514,7 @@ export async function updateUserProfile(uid: string, patch: {
   if (patch.name) row.display_name = patch.name;
   if (patch.role) {
     const roleByUiValue: Record<string, string> = {
-      SuperAdmin: "super_admin", Admin: "admin", Ustadz: "ustadz", Santri: "santri", Walisantri: "wali_santri",
+      SuperAdmin: "super_admin", Admin: "admin", Ustadz: "ustadz", Pegawai: "pegawai", Santri: "santri", Walisantri: "wali_santri",
     };
     row.role = roleByUiValue[patch.role];
   }

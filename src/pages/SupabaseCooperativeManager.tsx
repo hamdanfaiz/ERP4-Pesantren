@@ -398,7 +398,7 @@ export function SupabaseCooperativeManager() {
     await runMutation(`/api/cooperative/wallets/${encodeURIComponent(wallet.id)}/policy`, "PATCH", { dailyLimit, status }, "Kebijakan dompet diperbarui.");
   };
 
-  if (role !== "Admin" && role !== "SuperAdmin") return <div className="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Modul Koperasi tersedia bagi Admin pesantren yang memiliki izin Koperasi.</div>;
+  if (!isModuleAccessible(role as UserRole, "cooperative", user?.modulePermissions)) return <div className="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Modul Koperasi belum diberikan kepada akun ini.</div>;
 
   return <main className="mx-auto max-w-7xl space-y-6 pb-10">
     <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">

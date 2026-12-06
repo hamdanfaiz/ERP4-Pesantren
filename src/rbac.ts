@@ -2,7 +2,7 @@ import { ModuleId } from './types';
 
 export type ModuleGroup = 'Dashboard' | 'Academics' | 'Finance' | 'Operations' | 'People' | 'System';
 
-export type UserRole = "SuperAdmin" | "Admin" | "Ustadz" | "Santri" | "Walisantri" | "Public";
+export type UserRole = "SuperAdmin" | "Admin" | "Ustadz" | "Pegawai" | "Santri" | "Walisantri" | "Public";
 
 // Explicitly platform-wide and cross-tenant authority modules (SuperAdmin only)
 export const PLATFORM_ONLY_MODULES: readonly ModuleId[] = ['settings'] as const;
@@ -25,6 +25,9 @@ export const ROLE_MODULES: Record<UserRole, ModuleId[]> = {
   Ustadz: [
     'dashboard', 'academic', 'tahfidz', 'boarding', 'finance', 'lms', 'communication', 'library'
   ],
+  // Pegawai starts with no access. Admin must explicitly grant an eligible
+  // module and each permitted tab/action/field for the individual account.
+  Pegawai: [],
   Santri: [
     'dashboard', 'academic', 'tahfidz', 'boarding', 'lms', 'cbt', 'library'
   ],
@@ -33,6 +36,20 @@ export const ROLE_MODULES: Record<UserRole, ModuleId[]> = {
   ],
   Public: []
 };
+
+/** Modules that can be explicitly assigned to Pegawai accounts. This is a
+ * ceiling only; it does not grant default access. */
+export const ROLE_MODULE_ASSIGNMENT_CEILINGS: Partial<Record<UserRole, readonly ModuleId[]>> = {
+  Pegawai: ['hris', 'cooperative', 'laundry', 'donation'],
+};
+
+export function isModuleAssignableToRole(role: UserRole, moduleId: ModuleId): boolean {
+  if (!ALL_SYSTEM_MODULE_IDS.includes(moduleId)
+    || role === 'Public'
+    || (PLATFORM_ONLY_MODULES.includes(moduleId) && role !== 'SuperAdmin')) return false;
+  return (ROLE_MODULES[role] || []).includes(moduleId)
+    || (ROLE_MODULE_ASSIGNMENT_CEILINGS[role] || []).includes(moduleId);
+}
 
 /**
  * Role-scoped permissions below module level. These policies are the source of
@@ -331,8 +348,8 @@ export const ROLE_PERMISSION_POLICIES = {
   // HRIS exposes per-account controls only for the employee directory and workflows
   // that currently have tenant-scoped API enforcement. These rights do not add
   // HRIS to Ustadz or learner role ceilings.
-  "hris.tab.employees": ["Admin", "SuperAdmin"],
-  "hris.tab.attendance": ["Admin", "SuperAdmin"],
+  "hris.tab.employees": ["Admin", "SuperAdmin", "Pegawai"],
+  "hris.tab.attendance": ["Admin", "SuperAdmin", "Pegawai"],
   "hris.tab.leave": ["Admin", "SuperAdmin"],
   "hris.tab.tracking": ["Admin", "SuperAdmin"],
   "hris.tab.shifts": ["Admin", "SuperAdmin"],
@@ -341,14 +358,14 @@ export const ROLE_PERMISSION_POLICIES = {
   "hris.tab.hiring": ["Admin", "SuperAdmin"],
   "hris.tab.analytics": ["Admin", "SuperAdmin"],
   "hris.action.manage-employees": ["Admin", "SuperAdmin"],
-  "hris.action.record-attendance": ["Admin", "SuperAdmin"],
+  "hris.action.record-attendance": ["Admin", "SuperAdmin", "Pegawai"],
   "hris.action.request-leave": ["Admin", "SuperAdmin"],
   "hris.action.review-leave": ["Admin", "SuperAdmin"],
   "hris.action.manage-shifts": ["Admin", "SuperAdmin"],
   "hris.action.manage-job-titles": ["Admin", "SuperAdmin"],
-  "hris.field.employee-directory": ["Admin", "SuperAdmin"],
+  "hris.field.employee-directory": ["Admin", "SuperAdmin", "Pegawai"],
   "hris.field.employee-contact": ["Admin", "SuperAdmin"],
-  "hris.field.attendance-records": ["Admin", "SuperAdmin"],
+  "hris.field.attendance-records": ["Admin", "SuperAdmin", "Pegawai"],
   "hris.field.leave-records": ["Admin", "SuperAdmin"],
   "hris.field.leave-reasons": ["Admin", "SuperAdmin"],
   "hris.field.shift-schedule": ["Admin", "SuperAdmin"],
@@ -393,7 +410,7 @@ export const ROLE_PERMISSION_POLICIES = {
 
   // Cooperative access is configurable down to individual operational views,
   // actions, and sensitive financial/identity fields for each Admin account.
-  "cooperative.tab.pos": ["Admin", "SuperAdmin"],
+  "cooperative.tab.pos": ["Admin", "SuperAdmin", "Pegawai"],
   "cooperative.tab.inventory": ["Admin", "SuperAdmin"],
   "cooperative.tab.suppliers": ["Admin", "SuperAdmin"],
   "cooperative.tab.analytics": ["Admin", "SuperAdmin"],
@@ -401,7 +418,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "cooperative.tab.parent-monitoring": ["Admin", "SuperAdmin"],
   "cooperative.tab.staff": ["Admin", "SuperAdmin"],
   "cooperative.tab.transactions": ["Admin", "SuperAdmin"],
-  "cooperative.action.process-sale": ["Admin", "SuperAdmin"],
+  "cooperative.action.process-sale": ["Admin", "SuperAdmin", "Pegawai"],
   "cooperative.action.create-product": ["Admin", "SuperAdmin"],
   "cooperative.action.update-product": ["Admin", "SuperAdmin"],
   "cooperative.action.archive-product": ["Admin", "SuperAdmin"],
@@ -414,9 +431,9 @@ export const ROLE_PERMISSION_POLICIES = {
   "cooperative.action.manage-wallet-policy": ["Admin", "SuperAdmin"],
   "cooperative.action.top-up-wallet": ["Admin", "SuperAdmin"],
   "cooperative.field.product-costs": ["Admin", "SuperAdmin"],
-  "cooperative.field.product-prices": ["Admin", "SuperAdmin"],
-  "cooperative.field.wallet-identifiers": ["Admin", "SuperAdmin"],
-  "cooperative.field.wallet-balances": ["Admin", "SuperAdmin"],
+  "cooperative.field.product-prices": ["Admin", "SuperAdmin", "Pegawai"],
+  "cooperative.field.wallet-identifiers": ["Admin", "SuperAdmin", "Pegawai"],
+  "cooperative.field.wallet-balances": ["Admin", "SuperAdmin", "Pegawai"],
   "cooperative.field.supplier-contact": ["Admin", "SuperAdmin"],
   "cooperative.field.supplier-pic": ["Admin", "SuperAdmin"],
   "cooperative.field.parent-identities": ["Admin", "SuperAdmin"],
@@ -429,19 +446,19 @@ export const ROLE_PERMISSION_POLICIES = {
 
   // Laundry contains student identifiers and operational cost estimates.
   // Keep its account-level controls within the existing Admin role ceiling.
-  "laundry.tab.scan": ["Admin", "SuperAdmin"],
-  "laundry.tab.orders": ["Admin", "SuperAdmin"],
+  "laundry.tab.scan": ["Admin", "SuperAdmin", "Pegawai"],
+  "laundry.tab.orders": ["Admin", "SuperAdmin", "Pegawai"],
   "laundry.tab.quotas": ["Admin", "SuperAdmin"],
   "laundry.tab.labels": ["Admin", "SuperAdmin"],
   "laundry.tab.history": ["Admin", "SuperAdmin"],
   "laundry.tab.settings": ["Admin", "SuperAdmin"],
-  "laundry.action.create-order": ["Admin", "SuperAdmin"],
-  "laundry.action.transition-order": ["Admin", "SuperAdmin"],
+  "laundry.action.create-order": ["Admin", "SuperAdmin", "Pegawai"],
+  "laundry.action.transition-order": ["Admin", "SuperAdmin", "Pegawai"],
   "laundry.action.cancel-order": ["Admin", "SuperAdmin"],
   "laundry.action.manage-settings": ["Admin", "SuperAdmin"],
-  "laundry.field.student-directory": ["Admin", "SuperAdmin"],
-  "laundry.field.student-identifiers": ["Admin", "SuperAdmin"],
-  "laundry.field.order-details": ["Admin", "SuperAdmin"],
+  "laundry.field.student-directory": ["Admin", "SuperAdmin", "Pegawai"],
+  "laundry.field.student-identifiers": ["Admin", "SuperAdmin", "Pegawai"],
+  "laundry.field.order-details": ["Admin", "SuperAdmin", "Pegawai"],
   "laundry.field.quota-financials": ["Admin", "SuperAdmin"],
 
   // Alumni data includes graduate identities, tracer outcomes, and community
@@ -488,20 +505,20 @@ export const ROLE_PERMISSION_POLICIES = {
   "donation.tab.overview": ["Admin", "SuperAdmin"],
   "donation.tab.campaigns": ["Admin", "SuperAdmin"],
   "donation.tab.donors": ["Admin", "SuperAdmin"],
-  "donation.tab.transactions": ["Admin", "SuperAdmin"],
+  "donation.tab.transactions": ["Admin", "SuperAdmin", "Pegawai"],
   "donation.tab.waqf": ["Admin", "SuperAdmin"],
   "donation.action.manage-campaigns": ["Admin", "SuperAdmin"],
   "donation.action.manage-donors": ["Admin", "SuperAdmin"],
   "donation.action.manage-waqf-assets": ["Admin", "SuperAdmin"],
-  "donation.action.record-transactions": ["Admin", "SuperAdmin"],
+  "donation.action.record-transactions": ["Admin", "SuperAdmin", "Pegawai"],
   "donation.action.void-transactions": ["Admin", "SuperAdmin"],
-  "donation.field.donor-identities": ["Admin", "SuperAdmin"],
+  "donation.field.donor-identities": ["Admin", "SuperAdmin", "Pegawai"],
   "donation.field.donor-contact": ["Admin", "SuperAdmin"],
-  "donation.field.donation-amounts": ["Admin", "SuperAdmin"],
-  "donation.field.transaction-notes": ["Admin", "SuperAdmin"],
+  "donation.field.donation-amounts": ["Admin", "SuperAdmin", "Pegawai"],
+  "donation.field.transaction-notes": ["Admin", "SuperAdmin", "Pegawai"],
   "donation.field.campaign-financials": ["Admin", "SuperAdmin"],
   "donation.field.waqf-details": ["Admin", "SuperAdmin"],
-  "donation.field.receipt-identifiers": ["Admin", "SuperAdmin"],
+  "donation.field.receipt-identifiers": ["Admin", "SuperAdmin", "Pegawai"],
 
   // CRM stores contact identifiers, consent history, and communication logs.
   "crm.tab.directory": ["Admin", "SuperAdmin"],
@@ -910,6 +927,7 @@ export const ROLE_PERMISSION_REQUIRED_PARENTS = {
   "ppdb.action.download-documents": ["ppdb.field.candidate-directory"],
   "ppdb.action.issue-bills": ["ppdb.field.candidate-directory"],
   "ppdb.action.onboard-student": ["ppdb.field.candidate-directory"],
+  "hris.action.record-attendance": ["hris.field.employee-directory", "hris.field.attendance-records"],
   "cooperative.action.process-sale": ["cooperative.field.wallet-identifiers", "cooperative.field.wallet-balances", "cooperative.field.product-prices"],
   "cooperative.action.create-product": ["cooperative.field.product-costs", "cooperative.field.product-prices"],
   "cooperative.action.manage-wallet-policy": ["cooperative.field.wallet-identifiers", "cooperative.field.wallet-balances"],
@@ -1407,21 +1425,37 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
 
 const USER_OVERRIDABLE_ROLE_PERMISSION_SET = new Set<string>(USER_OVERRIDABLE_ROLE_PERMISSION_IDS);
 
+/** Static role ceiling for a tab/action/field. Unlike runtime access, this
+ * reports whether an Admin may assign the permission to an account. */
+export function isRolePermissionAssignable(role: UserRole, permissionId: string): permissionId is RolePermissionId {
+  const allowedRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[permissionId as RolePermissionId];
+  if (!allowedRoles?.includes(role)) return false;
+  const moduleId = permissionId.split(".")[0] as ModuleId;
+  if (!isModuleAssignableToRole(role, moduleId)) return false;
+  const parentTabs = getRolePermissionParentTabs(permissionId);
+  if (parentTabs.length > 0 && !parentTabs.some((parentTabId) => {
+    const parentRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[parentTabId];
+    return parentRoles?.includes(role) === true
+      && isModuleAssignableToRole(role, parentTabId.split(".")[0] as ModuleId);
+  })) return false;
+  return getRolePermissionRequiredParents(permissionId).every((parentId) => {
+    const parentRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[parentId];
+    return parentRoles?.includes(role) === true
+      && isModuleAssignableToRole(role, parentId.split(".")[0] as ModuleId);
+  });
+}
+
 /** Return detailed permissions supported for per-account configuration. */
 export function getUserOverridableRolePermissionIds(role: UserRole): RolePermissionId[] {
   return USER_OVERRIDABLE_ROLE_PERMISSION_IDS.filter((permissionId) =>
-    (ROLE_PERMISSION_POLICIES[permissionId] as readonly UserRole[]).includes(role)
-      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId)
-      && isRolePermissionAllowed(role, permissionId),
+    isRolePermissionAssignable(role, permissionId),
   );
 }
 
 /** Return only the tab/action/field permissions granted by the immutable role baseline. */
 export function getRolePermissionIds(role: UserRole): RolePermissionId[] {
   return (Object.keys(ROLE_PERMISSION_POLICIES) as RolePermissionId[]).filter((permissionId) =>
-    (ROLE_PERMISSION_POLICIES[permissionId] as readonly UserRole[]).includes(role)
-      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId)
-      && isRolePermissionAllowed(role, permissionId),
+    isRolePermissionAssignable(role, permissionId),
   );
 }
 
@@ -1434,14 +1468,14 @@ export function isValidRolePermissionOverrides(value: unknown, role: UserRole): 
   return entries.every(([permissionId, allowed]) =>
     typeof allowed === "boolean"
       && USER_OVERRIDABLE_ROLE_PERMISSION_SET.has(permissionId)
-      && (ROLE_PERMISSION_POLICIES as Record<string, readonly UserRole[]>)[permissionId]?.includes(role) === true
-      && isModuleAccessible(role, permissionId.split(".")[0] as ModuleId)
-      && isRolePermissionAllowed(role, permissionId)
+      && isRolePermissionAssignable(role, permissionId)
       && (allowed !== true || getRolePermissionParentTabs(permissionId).length === 0
         || getRolePermissionParentTabs(permissionId).some((parentTabId) =>
-          isRolePermissionAllowed(role, parentTabId, value as Record<string, boolean>)))
+          isRolePermissionAssignable(role, parentTabId)
+            && (value as Record<string, boolean>)[parentTabId] !== false))
       && (allowed !== true || getRolePermissionRequiredParents(permissionId).every((parentId) =>
-        isRolePermissionAllowed(role, parentId, value as Record<string, boolean>))),
+        isRolePermissionAssignable(role, parentId)
+          && (value as Record<string, boolean>)[parentId] !== false)),
   );
 }
 
@@ -1521,6 +1555,8 @@ export function isRolePermissionAllowed(
     && userPermissions && Object.prototype.hasOwnProperty.call(userPermissions, permissionId)) {
     return userPermissions[permissionId] === true;
   }
+  // Pegawai access is opt-in at both module and feature level.
+  if (role === "Pegawai") return false;
   return true;
 }
 
@@ -1565,10 +1601,15 @@ export function isModuleAccessible(
     return false;
   }
 
-  // Role baseline is the maximum authority, even when a stale per-user record
-  // explicitly says true. This prevents cross-role privilege leakage.
+  // The role's default modules are inherited; assignment ceilings are not.
   const roleBaseline = ROLE_MODULES[role] || [];
-  if (!roleBaseline.includes(moduleId)) return false;
+  if (!isModuleAssignableToRole(role, moduleId)) return false;
+
+  if (!roleBaseline.includes(moduleId)) {
+    return Boolean(userPermissions && typeof userPermissions === 'object'
+      && Object.prototype.hasOwnProperty.call(userPermissions, moduleId)
+      && userPermissions[moduleId] === true);
+  }
 
   // A per-user override may only remove an allowed baseline module.
   if (userPermissions && typeof userPermissions === 'object' && moduleId in userPermissions) {
@@ -1608,7 +1649,6 @@ export function findUnauthorizedModuleGrants(
   previousTargetRole?: UserRole | null,
   previousTargetPermissions?: Record<string, boolean> | null,
 ): ModuleId[] {
-  const targetRoleBaseline = new Set(ROLE_MODULES[targetRole] || []);
   const previousTargetExplicitGrants = new Set(
     Object.entries(previousTargetPermissions || {})
       .filter(([, allowed]) => allowed === true)
@@ -1617,7 +1657,7 @@ export function findUnauthorizedModuleGrants(
   const outOfRoleGrants = Object.entries(targetPermissions || {})
     .filter(([moduleId, allowed]) => allowed === true
       && ALL_SYSTEM_MODULE_IDS.includes(moduleId as ModuleId)
-      && !targetRoleBaseline.has(moduleId as ModuleId)
+      && !isModuleAssignableToRole(targetRole, moduleId as ModuleId)
       && !previousTargetExplicitGrants.has(moduleId as ModuleId))
     .map(([moduleId]) => moduleId as ModuleId);
 

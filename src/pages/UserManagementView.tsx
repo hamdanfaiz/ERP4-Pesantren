@@ -8,6 +8,7 @@ import {
   PLATFORM_ONLY_MODULES, 
   TENANT_SCOPED_MODULES, 
   isModuleAccessible, 
+  isModuleAssignableToRole,
   getAllowedModulesForUser,
   getUserOverridableRolePermissionIds,
   isRolePermissionAllowed,
@@ -1128,6 +1129,7 @@ export function UserManagementView() {
                     className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="Ustadz">Ustadz / Tenaga Pengajar</option>
+                    <option value="Pegawai">Pegawai / Staf Operasional</option>
                     <option value="Santri">Santri (Siswa)</option>
                     <option value="Walisantri">Wali Santri (Orang Tua)</option>
                     
@@ -1357,7 +1359,7 @@ export function UserManagementView() {
                         onClick={() => {
                           const all: Record<string, boolean> = {};
                           ALL_MODULE_LIST.forEach((m) => {
-                            all[m.id] = isModuleAccessible(createRole, m.id, null)
+                            all[m.id] = isModuleAssignableToRole(createRole, m.id)
                               && !PLATFORM_ONLY_MODULES.includes(m.id)
                               && actorCanGrantModule(currentRole, currentActor?.modulePermissions, m.id);
                           });
@@ -1398,7 +1400,7 @@ export function UserManagementView() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 max-h-52 overflow-y-auto">
                     {ALL_MODULE_LIST.map((mod) => {
                       const isPlatformOnly = PLATFORM_ONLY_MODULES.includes(mod.id);
-                      const targetRoleCanAccess = isModuleAccessible(createRole, mod.id, null);
+                      const targetRoleCanAccess = isModuleAssignableToRole(createRole, mod.id);
                       const isChecked = isPlatformOnly || !targetRoleCanAccess ? false : !!createPermissions[mod.id];
                       const isLockedForActor = isPlatformOnly
                         || !targetRoleCanAccess
@@ -1530,6 +1532,7 @@ export function UserManagementView() {
                     className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
                   >
                     <option value="Ustadz">Ustadz / Tenaga Pengajar</option>
+                    <option value="Pegawai">Pegawai / Staf Operasional</option>
                     <option value="Santri">Santri (Siswa)</option>
                     <option value="Walisantri">Wali Santri (Orang Tua)</option>
                     {currentRole === 'SuperAdmin' ? (
@@ -1612,7 +1615,7 @@ export function UserManagementView() {
                         onClick={() => {
                           const all: Record<string, boolean> = {};
                           ALL_MODULE_LIST.forEach((m) => {
-                            all[m.id] = isModuleAccessible(editRole, m.id, null)
+                            all[m.id] = isModuleAssignableToRole(editRole, m.id)
                               && !PLATFORM_ONLY_MODULES.includes(m.id)
                               && actorCanGrantModule(currentRole, currentActor?.modulePermissions, m.id);
                           });
@@ -1653,7 +1656,7 @@ export function UserManagementView() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 max-h-56 overflow-y-auto">
                     {ALL_MODULE_LIST.map((mod) => {
                       const isPlatformOnly = PLATFORM_ONLY_MODULES.includes(mod.id);
-                      const targetRoleCanAccess = isModuleAccessible(editRole, mod.id, null);
+                      const targetRoleCanAccess = isModuleAssignableToRole(editRole, mod.id);
                       const isChecked = isPlatformOnly || !targetRoleCanAccess ? false : !!editPermissions[mod.id];
                       const isLockedForActor = isPlatformOnly
                         || !targetRoleCanAccess

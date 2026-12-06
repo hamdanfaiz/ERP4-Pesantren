@@ -371,7 +371,7 @@ function resolveUserModulePermissions(
   rolePermissionOverrides?: Record<string, boolean> | null,
 ): Record<string, boolean> {
   const result: Record<string, boolean> = {};
-  const supportedRoles = ["SuperAdmin", "Admin", "Ustadz", "Santri", "Walisantri", "Public"] as const;
+  const supportedRoles = ["SuperAdmin", "Admin", "Ustadz", "Pegawai", "Santri", "Walisantri", "Public"] as const;
   const safeRole: UserRole = supportedRoles.includes(role as UserRole) ? role as UserRole : "Public";
   ALL_SYSTEM_MODULES.forEach((modId) => {
     result[modId] = isModuleAccessible(safeRole, modId, perms);
@@ -811,8 +811,8 @@ async function startServer() {
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).hris) {
       throw new SupabaseHrisError(403, "Akses modul HRIS tidak diberikan kepada akun ini.");
     }
-    if (profile.role !== "Admin" && profile.role !== "SuperAdmin") {
-      throw new SupabaseHrisError(403, "Pengelolaan HRIS saat ini hanya tersedia untuk Admin tenant.");
+    if (!["Admin", "SuperAdmin", "Pegawai"].includes(profile.role)) {
+      throw new SupabaseHrisError(403, "Akun ini tidak memiliki akses ke layanan SDM.");
     }
     return { ...profile, uid, tenantId };
   };
@@ -919,8 +919,8 @@ async function startServer() {
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).cooperative) {
       throw new SupabaseCooperativeError(403, "Akses modul Koperasi tidak diberikan kepada akun ini.");
     }
-    if (profile.role !== "Admin" && profile.role !== "SuperAdmin") {
-      throw new SupabaseCooperativeError(403, "Pengelolaan Koperasi saat ini hanya tersedia untuk Admin tenant.");
+    if (!["Admin", "SuperAdmin", "Pegawai"].includes(profile.role)) {
+      throw new SupabaseCooperativeError(403, "Akun ini tidak memiliki akses ke layanan Koperasi.");
     }
     return { ...profile, uid, tenantId };
   };
@@ -1189,7 +1189,7 @@ async function startServer() {
     const tenantId = String(profile?.tenantId || "").trim();
     if (!profile || String(profile.status || "").toLowerCase() !== "active" || !tenantId) throw new SupabaseDonationError(403, "Profil aktif dengan tenant valid diperlukan.");
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).donation) throw new SupabaseDonationError(403, "Akses Donasi & Wakaf tidak diberikan kepada akun ini.");
-    if (!["Admin", "SuperAdmin"].includes(profile.role)) throw new SupabaseDonationError(403, "Pengelolaan Donasi & Wakaf hanya tersedia untuk Admin tenant.");
+    if (!["Admin", "SuperAdmin", "Pegawai"].includes(profile.role)) throw new SupabaseDonationError(403, "Akun ini tidak memiliki akses Donasi & Wakaf.");
     return { ...profile, uid, tenantId };
   };
   const donationRouteError = (res: express.Response, error: unknown) => {
@@ -2636,8 +2636,8 @@ async function startServer() {
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).laundry) {
       throw new SupabaseLaundryError(403, "Akses modul Laundry tidak diberikan kepada akun ini.");
     }
-    if (profile.role !== "Admin" && profile.role !== "SuperAdmin") {
-      throw new SupabaseLaundryError(403, "Pengelolaan Laundry saat ini hanya tersedia untuk Admin tenant.");
+    if (!["Admin", "SuperAdmin", "Pegawai"].includes(profile.role)) {
+      throw new SupabaseLaundryError(403, "Akun ini tidak memiliki akses ke layanan Laundry.");
     }
     return { ...profile, uid, tenantId };
   };
@@ -5210,7 +5210,7 @@ async function startServer() {
       if (limit === null || limit < 1 || limit > 100 || offset === null || offset > 100000) {
         return res.status(400).json({ code: "INVALID_PAGINATION", error: "Ukuran atau posisi halaman pengguna tidak valid." });
       }
-      if (roleFilter && !["SuperAdmin", "Admin", "Ustadz", "Santri", "Walisantri"].includes(roleFilter)) {
+       if (roleFilter && !["SuperAdmin", "Admin", "Ustadz", "Pegawai", "Santri", "Walisantri"].includes(roleFilter)) {
         return res.status(400).json({ code: "INVALID_ROLE_FILTER", error: "Filter peran pengguna tidak valid." });
       }
       if (statusFilter && !["active", "disabled", "inactive"].includes(statusFilter)) {
@@ -5293,7 +5293,7 @@ async function startServer() {
     }
 
     // Validate role early so Wali accounts cannot enter the legacy password path.
-    const allowedRoles = ["SuperAdmin", "Admin", "Ustadz", "Santri", "Walisantri"];
+    const allowedRoles = ["SuperAdmin", "Admin", "Ustadz", "Pegawai", "Santri", "Walisantri"];
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({ code: "INVALID_ROLE", error: "Role yang dipilih tidak valid." });
     }
@@ -5501,7 +5501,7 @@ async function startServer() {
       }
 
       let newRole = targetData.role;
-      if (role && ["SuperAdmin", "Admin", "Ustadz", "Santri", "Walisantri"].includes(role)) {
+      if (role && ["SuperAdmin", "Admin", "Ustadz", "Pegawai", "Santri", "Walisantri"].includes(role)) {
         updates.role = role;
         newRole = role;
       }

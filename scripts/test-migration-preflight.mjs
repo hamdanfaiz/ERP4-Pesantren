@@ -111,7 +111,7 @@ const sourceMigrationsWithSql = listLocalMigrations(
   readdirSync(sourceMigrationsUrl),
   (fileName) => readFileSync(new URL(fileName, sourceMigrationsUrl), 'utf8')
 );
-assert.equal(sourceMigrationsWithSql.length, 171);
+assert.equal(sourceMigrationsWithSql.length, 172);
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270404010000_crm_broadcast_idempotency.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270308000000_academic_class_unit_admin_role_baseline.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270403000000_tahfidz_unique_memorization_leaderboard.sql'));
@@ -121,6 +121,17 @@ const roleCeilingMigration = sourceMigrationsWithSql.find(({ fileName }) => file
 assert(roleCeilingMigration, 'Database module access must enforce the same role ceiling as the application.');
 assert.match(roleCeilingMigration.statements.join('\n'), /CREATE OR REPLACE FUNCTION private\.has_module_access\(p_module TEXT\)/i);
 assert.match(roleCeilingMigration.statements.join('\n'), /IF NOT \(p_module\s*=\s*ANY\(v_role_modules\)\) THEN/);
+const pegawaiRoleMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270410000000_pegawai_operational_rbac.sql');
+assert(pegawaiRoleMigration, 'Operational staff role requires a dedicated, versioned database migration.');
+assert.match(pegawaiRoleMigration.statements.join('\n'), /CHECK \(role IN \([^)]*'Pegawai'[^)]*\)\)/i);
+assert.match(pegawaiRoleMigration.statements.join('\n'), /WHEN 'Pegawai' THEN 'pegawai'/i);
+assert.match(pegawaiRoleMigration.statements.join('\n'), /CREATE OR REPLACE FUNCTION private\.has_module_access\(p_module TEXT\)/i);
+const pegawaiRoleSql = pegawaiRoleMigration.statements.join('\n');
+assert.match(pegawaiRoleSql, /WHEN 'pegawai' THEN\s+v_role_modules := ARRAY\[[^\]]*'hris'[^\]]*'cooperative'[^\]]*'laundry'[^\]]*'donation'[^\]]*\]/i);
+assert.match(pegawaiRoleSql, /IF v_role = 'pegawai' THEN\s+RETURN v_permissions \? p_module\s+AND jsonb_typeof\(v_permissions -> p_module\) = 'boolean'\s+AND \(v_permissions ->> p_module\) = 'true'/i);
+const pegawaiRolePgtap = readFileSync(new URL('../supabase/tests/pegawai_operational_rbac.test.sql', import.meta.url), 'utf8');
+assert.match(pegawaiRolePgtap, /SELECT plan\(20\)/);
+assert.match(pegawaiRolePgtap, /has_function_privilege\('authenticated', 'private\.has_module_access\(text\)', 'EXECUTE'\)/i);
 const rolePermissionFallbackMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270405000000_role_permission_fallback.sql');
 assert(rolePermissionFallbackMigration, 'SQL module gates must preserve role-baseline access when no per-module override is configured.');
 assert.match(rolePermissionFallbackMigration.statements.join('\n'), /v_permissions \? 'boarding'[\s\S]*IS DISTINCT FROM 'true'::jsonb/);
@@ -627,7 +638,7 @@ assert.equal(observedProductionMigrations.length, 47);
 const productionBaseline = compareMigrationVersions(sourceMigrationsWithSql, observedProductionMigrations);
 assert.equal(productionBaseline.appliedCount, 47);
 assert.equal(productionBaseline.latestAppliedVersion, '20261206000000');
-assert.equal(productionBaseline.pending.length, 124);
+assert.equal(productionBaseline.pending.length, 125);
 assert.deepEqual(
   productionBaseline.outOfOrderPending.map(({ version }) => version),
   [...productionMissingMigrationVersions],

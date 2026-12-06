@@ -9,8 +9,9 @@
 ### Bukti source, CI, dan preview
 
 - PR #319 head `4899d028`: tiga job CI wajib lulus. Pemilik memeriksa hPanel dan mengonfirmasi tidak ada deployment PR #319. Preview tidak dapat dipakai; alur pemulihan sandi belum lulus UAT.
-- PR #320 head `2ad45a89`: tiga job CI wajib lulus. Pemeriksaan Supabase Preview dilewati karena branch tidak terhubung ke Supabase Branch; replay migrasi dan pengujian database berjalan pada Supabase lokal terisolasi. PR masih draft.
+- PR #320 head GitHub `312f3a6`: tiga job CI wajib lulus dan preview Hostinger menyajikan hash tersebut; PR masih open/draft. Patch RBAC Pegawai tambahan pada checkout lokal belum di-commit, belum tercakup CI, dan belum ada di preview.
 - Guard aktif memverifikasi runtime Supabase-only: 193 modul aktif, 275 file source tanpa impor Firebase, 26 route Supabase, dan tanpa dependency Firebase runtime. Ini tidak berarti seluruh string/helper arsip lama sudah dihapus dari repository; kode historis/kompatibilitas yang tidak aktif masih tersimpan.
+- Pada iterasi lokal 6 Desember, 76/76 tes unit/lokal lulus; empat tes API ber-fixture sintetis juga lulus pada VQE. Tes API auth-tenant dan tes DB lokal tidak berjalan karena mengharuskan Supabase CLI/Docker lokal. Migrasi RBAC Pegawai memiliki 20 assertion pgTAP yang belum dieksekusi; lihat [checkpoint terbaru](CHECKPOINT_2026-12-06_EMPLOYEE_RBAC.md).
 - UAT lintas role belum lengkap: pembatasan izin spesifik setelah login ulang dan penolakan endpoint untuk semua role, serta akun Wali dan petugas per unit, belum tervalidasi menyeluruh. Riwayat UAT sebelumnya tetap dicatat pada bagian di bawah.
 
 ### Status database dan batas cutover
