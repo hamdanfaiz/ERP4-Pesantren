@@ -2,9 +2,9 @@
 
 ## Posisi saat ini
 
-- Repo resmi: `hamdanfaiz/ERP4-Pesantren`. PR #320 masih **open/draft** pada branch `codex/rbac-screen-field-20261128`, kode aplikasi terakhir `8cdc8e364e25bf81d199840ade85be6b39d5472b`; head dokumentasi yang diuji `518911f767339102b34c0f930b492ff95f8491b9` (pembaruan berikutnya hanya merekonsiliasi catatan ledger).
-- CI PR #320 run `47608862830` dan run dokumentasi `47610529636` **lulus 3/3 job** sebelum koreksi ledger ini: replay migrasi pada Supabase lokal terisolasi dan pgTAP/API tests, build serta Firebase guard, dan instalasi NPM.
-- PR #319 masih open pada commit `4899d028cbe634b9ef0bbe85d056671082a05939`. Halaman commit yang dibuka tidak meminta tindakan; Anda tidak perlu menyetujui atau menjalankan apa pun di sana.
+- Repo resmi: `hamdanfaiz/ERP4-Pesantren`. PR #320 masih **open/draft** pada branch `codex/rbac-screen-field-20261128`. Kode PR tersinkron pada `9252443a6ede3c4b7f9f95d5035701a58039c2d5`; head dokumentasi terbaru `a2f3960b598fcc642f68da4894a2f3a43060fee1`.
+- CI PR #320 run `47628539660` pada head terbaru **lulus 3/3 job**: replay migrasi/API auth/pgTAP, build dan Firebase guard, serta instalasi NPM.
+- PR #319 sudah digabung pada commit `f07d362e7989b3278661c4094688fe62b6458200`; pemilik menyatakan berhasil mengganti sandi dan masuk kembali.
 - Checkout kerja lokal: `erp4-employee-role-20261206`, commit lokal `db01edf`. Jangan masukkan `.supabase-cli-home/` atau file `.env` ke Git.
 - UAT UI Pegawai pada preview yang menyajikan head terbaru belum terverifikasi. Belum ada akun atau fixture Pegawai baru yang dibuat dalam checkpoint ini.
 
@@ -32,14 +32,14 @@
 ## Production dan kesiapan
 
 - PTSAS Production **tidak disentuh**. Snapshot baca-saja terakhir menunjukkan ledger 100 entri, 97 pasangan cocok, 72 versi source yang belum tercatat, dan 3 versi tanpa nama; kesetaraan DDL penuh dan bukti backup/restore belum tersedia.
-- PR #319 belum memiliki deployment PR di hPanel dan UAT pemulihan sandi belum lulus. Alat browser pada sesi ini belum dapat membuka preview publik; runtime CUA gagal diinisialisasi.
-- Progress estimasi berbobot: **source/runtime sekitar 86%**; **UAT, handoff, dan kesiapan cutover sekitar 58%**. Ini bukan persentase jumlah fitur dan bukan klaim siap go-live.
+- Pemilik memeriksa hPanel dan mengonfirmasi staging utama berada di `main`, commit `f07d362`; ini tidak memuat perubahan PR #320. Preview PR dikelola di dashboard website Node.js yang sama → **Deployments → Open pull requests**, bukan sebagai website terpisah. Hostinger bot masih menunjukkan preview commit `0618053`, sementara PR head `a2f3960`; domain preview terakhir gagal dengan `ERR_HTTP2_PROTOCOL_ERROR`. UAT UI Pegawai belum terverifikasi. Computer-use runtime gagal diinisialisasi (`failed to write kernel assets: The system cannot find the path specified. (os error 3)`), jadi belum ada pengaturan hosting yang diubah.
+- Progress estimasi berbobot: **source/runtime sekitar 85%**; **UAT, handoff, dan kesiapan cutover sekitar 60%**. Ini bukan persentase jumlah fitur dan bukan klaim siap go-live.
 - Produk belum dinyatakan siap Go Live.
 
 ## Langkah berikutnya
 
-1. Verifikasi preview PR #320 menyajikan head terbaru setelah pembaruan dokumentasi, lalu UAT sebagai Pegawai untuk akses kosong, grant HRIS/operasional, penolakan Finance/Settings, dan batas API.
-2. Selesaikan UAT reset sandi PR #319 pada deployment preview yang benar.
+1. Pada dashboard Node.js staging, buka **Deployments → Open pull requests** dan periksa build/log/link preview PR #320; perbaiki preview yang belum menyajikan head terbaru, tanpa mengganti branch staging `main`.
+2. Setelah preview pulih, UAT sebagai Pegawai untuk akses kosong, grant HRIS/operasional, penolakan Finance/Settings, dan batas API.
 3. Lanjutkan audit interaksi role/tenant dan simpan-baca seluruh modul.
 4. Rekonsiliasi DDL dan ledger PTSAS, urutan migrasi, serta bukti backup/restore sebelum perubahan Production. Jangan memakai `db push` terhadap Production sampai semua prasyarat itu terbukti.
 5. Tinjau perubahan lokal yang belum di-commit pada worktree RBAC (`scripts/test-api-auth-tenant.mjs`) dan snapshot ledger sebelum membersihkan atau mendorongnya.
