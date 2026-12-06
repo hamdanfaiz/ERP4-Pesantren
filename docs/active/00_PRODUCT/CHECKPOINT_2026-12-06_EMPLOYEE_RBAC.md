@@ -2,8 +2,8 @@
 
 ## Posisi saat ini
 
-- Repo resmi: `hamdanfaiz/ERP4-Pesantren`. PR #320 masih **open/draft** pada branch `codex/rbac-screen-field-20261128`. Kode PR tersinkron pada `9252443a6ede3c4b7f9f95d5035701a58039c2d5`; pembaruan setelah sinkronisasi itu hanya mengubah dokumentasi status.
-- CI PR #320 run `47629770286` pada head terbaru **lulus 3/3 job**: replay migrasi/API auth/pgTAP pada Supabase lokal terisolasi, build dan Firebase guard, serta instalasi NPM. Tes API lintas modul, Storage, dan backup/restore lokal juga lulus; database staging dan Production tidak diubah.
+- Repo resmi: `hamdanfaiz/ERP4-Pesantren`. PR #320 masih **open/draft** pada branch `codex/rbac-screen-field-20261128`; head saat checkpoint ini `337a89ca44f92b75f8f341fe96920c27af7f58ba`, dengan perubahan kode aplikasi tetap pada rangkaian PR dan commit terbaru memperbarui dokumentasi.
+- CI terbaru PR #320, run `47630586053` pada head `337a89c`, **lulus 3/3 job**: replay migrasi/API auth/pgTAP pada Supabase lokal terisolasi, build frontend/Firebase bundle guard, dan instalasi NPM. Pemeriksaan Supabase Preview berstatus **skipped** karena branch PR tidak terhubung ke Supabase Branch. Hasil CI bukan UAT antarmuka Hostinger.
 - PR #319 sudah digabung pada commit `f07d362e7989b3278661c4094688fe62b6458200`; pemilik menyatakan berhasil mengganti sandi dan masuk kembali.
 - Checkout kerja lokal: `erp4-employee-role-20261206`, commit lokal `db01edf`. Jangan masukkan `.supabase-cli-home/` atau file `.env` ke Git.
 - UAT UI Pegawai pada preview yang menyajikan head terbaru belum terverifikasi. Belum ada akun atau fixture Pegawai baru yang dibuat dalam checkpoint ini.
@@ -32,15 +32,16 @@
 ## Production dan kesiapan
 
 - PTSAS Production **tidak disentuh**. Snapshot baca-saja terakhir menunjukkan ledger 100 entri, 97 pasangan cocok, 72 versi source yang belum tercatat, dan 3 versi tanpa nama; kesetaraan DDL penuh dan bukti backup/restore belum tersedia.
-- Pemilik memeriksa hPanel dan mengonfirmasi staging utama berada di `main`, commit `f07d362`; ini tidak memuat perubahan PR #320. Preview PR dikelola di dashboard website Node.js yang sama → **Deployments → Open pull requests**, bukan sebagai website terpisah. Hostinger bot masih menunjukkan preview commit `0618053`, sementara PR head `a2f3960`; domain preview terakhir gagal dengan `ERR_HTTP2_PROTOCOL_ERROR`. UAT UI Pegawai belum terverifikasi. Computer-use runtime gagal diinisialisasi (`failed to write kernel assets: The system cannot find the path specified. (os error 3)`), jadi belum ada pengaturan hosting yang diubah.
+- Pemilik memeriksa hPanel dan mengonfirmasi staging utama berada di `main`, commit `f07d362`, yang juga merupakan base PR #320. Preview PR terpisah; dokumentasi Hostinger menempatkannya di **Deployments → Open pull requests** pada website Node.js yang sama. Komentar Hostinger di PR masih menunjuk preview commit `0618053`, tertinggal dari head PR `337a89c`; pemilik melaporkan baris preview tidak ditemukan di hPanel dan domain gagal dengan `ERR_HTTP2_PROTOCOL_ERROR`. UAT UI Pegawai belum terverifikasi. Pemeriksaan hPanel melalui computer-use gagal dimulai (`failed to write kernel assets: The system cannot find the path specified. (os error 3)`); tidak ada pengaturan hosting yang diubah.
 - Progress estimasi berbobot: **source/runtime sekitar 85%**; **UAT, handoff, dan kesiapan cutover sekitar 60%**. Ini bukan persentase jumlah fitur dan bukan klaim siap go-live.
 - Produk belum dinyatakan siap Go Live.
 
 ## Langkah berikutnya
 
-1. Pada dashboard Node.js staging, buka **Deployments → Open pull requests** dan periksa build/log/link preview PR #320; perbaiki preview yang belum menyajikan head terbaru, tanpa mengganti branch staging `main`.
+1. Pulihkan atau selidiki deployment preview PR #320 melalui log preview/integrasi GitHub Hostinger. Pertahankan branch staging `main` dan jangan arahkan domain staging ke branch PR.
 2. Setelah preview pulih, UAT sebagai Pegawai untuk akses kosong, grant HRIS/operasional, penolakan Finance/Settings, dan batas API.
 3. Lanjutkan audit interaksi role/tenant dan simpan-baca seluruh modul.
 4. Rekonsiliasi DDL dan ledger PTSAS, urutan migrasi, serta bukti backup/restore sebelum perubahan Production. Jangan memakai `db push` terhadap Production sampai semua prasyarat itu terbukti.
 5. Tinjau perubahan lokal yang belum di-commit pada worktree RBAC (`scripts/test-api-auth-tenant.mjs`) dan snapshot ledger sebelum membersihkan atau mendorongnya.
+
 
