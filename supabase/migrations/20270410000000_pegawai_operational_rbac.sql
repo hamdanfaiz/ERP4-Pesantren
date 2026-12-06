@@ -194,15 +194,24 @@ BEGIN
   FROM public.profiles
   WHERE tenant_id = p_tenant_id AND user_id = p_actor_user_id AND status = 'active'
   FOR SHARE;
-  IF NOT FOUND OR v_role NOT IN ('admin', 'super_admin', 'pegawai') OR (
-    v_role <> 'super_admin' AND CASE
-      WHEN v_permissions ? 'hris' THEN
-        CASE WHEN jsonb_typeof(v_permissions -> 'hris') = 'boolean'
-          THEN (v_permissions ->> 'hris')::BOOLEAN ELSE false END
-      ELSE v_role = 'admin'
-    END IS NOT TRUE
-  ) THEN
+  IF NOT FOUND OR v_role NOT IN ('admin', 'super_admin', 'pegawai') THEN
+    RAISE EXCEPTION 'Admin tenant dengan izin HRIS diperlukan' USING ERRCODE = '42501';
+  END IF;
+  IF v_role = 'pegawai' AND CASE
+    WHEN v_permissions ? 'hris' THEN
+      CASE WHEN jsonb_typeof(v_permissions -> 'hris') = 'boolean'
+        THEN (v_permissions ->> 'hris')::BOOLEAN ELSE false END
+    ELSE false
+  END IS NOT TRUE THEN
     RAISE EXCEPTION 'Izin SDM tenant diperlukan' USING ERRCODE = '42501';
+  END IF;
+  IF v_role = 'admin' AND CASE
+    WHEN v_permissions ? 'hris' THEN
+      CASE WHEN jsonb_typeof(v_permissions -> 'hris') = 'boolean'
+        THEN (v_permissions ->> 'hris')::BOOLEAN ELSE false END
+    ELSE true
+  END IS NOT TRUE THEN
+    RAISE EXCEPTION 'Admin tenant dengan izin HRIS diperlukan' USING ERRCODE = '42501';
   END IF;
 END;
 $$;

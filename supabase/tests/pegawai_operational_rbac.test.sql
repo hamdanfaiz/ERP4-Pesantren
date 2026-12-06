@@ -6,7 +6,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(22);
+SELECT plan(24);
 
 INSERT INTO public.tenants (id, slug, legacy_tenant_key, name, status)
 VALUES (
@@ -61,6 +61,12 @@ SELECT ok(NOT private.has_module_access('cooperative'), 'Pegawai has no Cooperat
 SELECT ok(NOT private.has_module_access('laundry'), 'Pegawai has no Laundry access by default');
 SELECT ok(NOT private.has_module_access('donation'), 'Pegawai has no Donation access by default');
 SELECT throws_ok(
+  $$SELECT public.hris_assert_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501',
+  'Izin SDM tenant diperlukan',
+  'HRIS guard denies Pegawai until an explicit HRIS grant exists'
+);
+SELECT throws_ok(
   $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
   '42501',
   'Laundry module access required',
@@ -75,6 +81,10 @@ SELECT ok(private.has_module_access('hris'), 'explicit HRIS grant enables only t
 SELECT ok(private.has_module_access('cooperative'), 'explicit Cooperative grant is accepted');
 SELECT ok(private.has_module_access('laundry'), 'explicit Laundry grant is accepted');
 SELECT ok(private.has_module_access('donation'), 'explicit Donation grant is accepted');
+SELECT lives_ok(
+  $$SELECT public.hris_assert_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'HRIS guard accepts an explicitly assigned Pegawai'
+);
 SELECT lives_ok(
   $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
   'Laundry mutation guard accepts an explicitly assigned Pegawai'

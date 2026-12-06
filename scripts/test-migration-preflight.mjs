@@ -1,726 +1,161 @@
-import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import {
-  compareMigrationVersions,
-  canonicalizeMigrationStatements,
-  canonicalizeSqlStatement,
-  databaseUrlFromSupabaseStatus,
-  databaseUrlFromEnvironment,
-  assertDatabaseTargetMatchesEnvironment,
-  formatReport,
-  listLocalMigrations,
-  parseAppliedMigrationsOutput,
-  psqlEnvironmentFromDatabaseUrl,
-  READ_ONLY_LEDGER_QUERY,
-  splitSqlStatements,
-} from './preflight-supabase-migrations.mjs';
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éí×võ:-jZ.¶›­–)Ş³V–×÷'B76W'Bg&öÒvæöFS¦76W'B÷7G&–7Bs°Ğ¦–×÷'B²&VDf–ÆU7–æ2Â&VFF—%7–æ2Òg&öÒvæöFS¦g2s°Ğ¦–×÷'B°Ğ¢6ö×&TÖ–w&F–öåfW'6–öç2ÀĞ¢6æöæ–6Æ—¦TÖ–w&F–öå7FFVÖVçG2ÀĞ¢6æöæ–6Æ—¦U7Å7FFVÖVçBÀĞ¢FF&6UW&Äg&öÕ7W&6U7FGW2ÀĞ¢FF&6UW&Äg&öÔVçf—&öæÖVçBÀĞ¢76W'DFF&6UF&vWDÖF6†W4Vçf—&öæÖVçBÀĞ¢f÷&ÖE&W÷'BÀĞ¢Æ—7DÆö6ÄÖ–w&F–öç2ÀĞ¢'6TÆ–VDÖ–w&F–öç4÷WGWBÀĞ¢7ÄVçf—&öæÖVçDg&öÔFF&6UW&ÂÀĞ¢$TEôôäÅ•ôÄTDtU%õTU%’ÀĞ¢7Æ—E7Å7FFVÖVçG2ÀĞ§Òg&öÒrâ÷&VfÆ–v‡B×7W&6RÖÖ–w&F–öç2æÖ§2s°Ğ Ğ¦76W'BæWVÂ†FF&6UW&Äg&öÔVçf—&öæÖVçB‡°Ğ¢5U$4UôD%õU$Ã¢w÷7Fw&W7Ã¢òöF—&V7BæW†×ÆRæ–çfÆ–B÷÷7Fw&W2rÀĞ¢5U$4UôD%õôôÄU%õU$Ã¢w÷7Fw&W7Ã¢ò÷ööÆW"æW†×ÆRæ–çfÆ–B÷÷7Fw&W2rÀĞ§Ò’Âw÷7Fw&W7Ã¢ò÷ööÆW"æW†×ÆRæ–çfÆ–B÷÷7Fw&W2r“°Ğ¦76W'BæWVÂ€Ğ¢FF&6UW&Äg&öÔVçf—&öæÖVçB‡²5U$4UôD%õU$Ã¢w÷7Fw&W7Ã¢òöF—&V7BæW†×ÆRæ–çfÆ–B÷÷7Fw&W2rÒ’ÀĞ¢w÷7Fw&W7Ã¢òöF—&V7BæW†×ÆRæ–çfÆ–B÷÷7Fw&W2pĞ¢“°Ğ¦76W'BæWVÂ†FF&6UW&Äg&öÔVçf—&öæÖVçB‡·Ò’Ârr“°Ğ Ğ¦6öç7B7Fv–æu&VbÒwgV×W—§fWV—&Æ·fFvv¦Bs°Ğ¦6öç7B7Fv–ætVçf—&öæÖVçBÒ°Ğ¢5U$4Uõ$ô¤T5Eõ$Tc¢7Fv–æu&VbÀĞ¢5U$4UõU$Ã¢‡GG3¢òòG·7Fv–æu&VgÒç7W&6Ræ6öÀĞ§Ó°Ğ¦76W'BæWVÂ†76W'DFF&6UF&vWDÖF6†W4Vçf—&öæÖVçB€Ğ¢÷7Fw&W7Ã¢ò÷÷7Fw&W2âG·7Fv–æu&VgÓ§Æ6V†öÆFW$w2ÓÖ×6÷WF†V7BÓ"çööÆW"ç7W&6Ræ6öÓ£SC3"÷÷7Fw&W6ÀĞ¢7Fv–ætVçf—&öæÖVçBÀĞ¢’Â7Fv–æu&Vb“°Ğ¦76W'BçF‡&÷w2€Ğ¢‚’Óâ76W'DFF&6UF&vWDÖF6†W4Vçf—&öæÖVçB€Ğ¢‡GG3¢ò÷÷7Fw&W2âG·7Fv–æu&VgÓ§Æ6V†öÆFW$F"âG·7Fv–æu&VgÒç7W&6Ræ6ò÷÷7Fw&W6ÀĞ¢7Fv–ætVçf—&öæÖVçBÀĞ¢’ÀĞ¢ö'V¶â¶öæV·6’÷7Fw&U5ÂòÀĞ¢“°Ğ¦76W'BæWVÂ†76W'DFF&6UF&vWDÖF6†W4Vçf—&öæÖVçB€Ğ¢÷7Fw&W7Ã¢ò÷÷7Fw&W3§Æ6V†öÆFW$F"âG·7Fv–æu&VgÒç7W&6Ræ6ó£SC3"÷÷7Fw&W6ÀĞ¢7Fv–ætVçf—&öæÖVçBÀĞ¢’Â7Fv–æu&Vb“°Ğ¦76W'BçF‡&÷w2€Ğ¢‚’Óâ76W'DFF&6UF&vWDÖF6†W4Vçf—&öæÖVçB€Ğ¢w÷7Fw&W7Ã¢ò÷÷7Fw&W2çG66vGfw&&GFw—–V–S§Æ6V†öÆFW$w2ÓÖ×6÷WF†V7BÓ"çööÆW"ç7W&6Ræ6öÓ£SC3"÷÷7Fw&W2rÀĞ¢7Fv–ætVçf—&öæÖVçBÀĞ¢’ÀĞ¢÷F–F²6ö6ö²òÀĞ¢“°Ğ¦76W'BçF‡&÷w2€Ğ¢‚’Óâ76W'DFF&6UF&vWDÖF6†W4Vçf—&öæÖVçB€Ğ¢w÷7Fw&W7Ã¢ò÷÷7Fw&W3§Æ6V†öÆFW$F"çG66vGfw&&GFw—–V–Rç7W&6Ræ6ó£SC3"÷÷7Fw&W2rÀĞ¢7Fv–ætVçf—&öæÖVçBÀĞ¢’ÀĞ¢÷F–F²6ö6ö²òÀĞ¢“°Ğ¦76W'BçF‡&÷w2€Ğ¢‚’Óâ76W'DFF&6UF&vWDÖF6†W4Vçf—&öæÖVçB€Ğ¢÷7Fw&W7Ã¢ò÷÷7Fw&W2âG·7Fv–æu&VgÓ§Æ6V†öÆFW$w2ÓÖ×6÷WF†V7BÓ"çööÆW"ç7W&6Ræ6öÓ£SC3"÷÷7Fw&W6ÀĞ¢²5U$4UõU$Ã¢‡GG3¢òòG·7Fv–æu&VgÒç7W&6Ræ6öÒÀĞ¢’ÀĞ¢÷F–F²FBF—fW&–f–¶6’òÀĞ¢“°Ğ Ğ¦6öç7BÆö6ÂÒÆ—7DÆö6ÄÖ–w&F–öç2…°Ğ¢s##s#öwV&F–ç2ç7ÂrÀĞ¢s##s÷&öf–ÆW2ç7ÂrÀĞ¢u$TDÔRæÖBrÀĞ¥Ò“°Ğ¦76W'BæFVWWVÂ†Æö6ÂæÖ‚‡²fW'6–öâÒ’ÓâfW'6–öâ’Â²s##srÂs##s#uÒ“°Ğ Ğ¦76W'BçF‡&÷w2€Ğ¢‚’ÓâÆ—7DÆö6ÄÖ–w&F–öç2…²s##söf—'7Bç7ÂrÂs##s÷6V6öæBç7ÂuÒ’ÀĞ¢öGWÆ–¶BğĞ¢“°Ğ¦76W'BçF‡&÷w2‚‚’ÓâÆ—7DÆö6ÄÖ–w&F–öç2…²v&BÖæÖRç7ÂuÒ’Âöf÷&ÖB7W&6Rò“°Ğ Ğ¦6öç7B7Åv—F…V÷FVE6VÖ–6öÆöç2Ò°Ğ¢rÒÒÖ–w&F–öâ6öÖÖVçBrÀĞ¢t5$TDReTä5D”ôâW†×ÆR‚’$UEU$å2FW‡B2F&öG’BrÀĞ¢$$Tt”â$UEU$âw6VÖ–6öÆöã²æB76W2s²TäC²"ÀĞ¢rF&öG’BÄäuTtRÇw7Ã²rÀĞ¢$”å4U%B”åDòW†×ÆU÷F&ÆR‡fÇVR’dÅTU2‚v–ç6–FS²Æ—FW&Âr“²"ÀĞ¥Òæ¦ö–â‚uÆâr“°Ğ¦76W'BæWVÂ‡7Æ—E7Å7FFVÖVçG2‡7Åv—F…V÷FVE6VÖ–6öÆöç2’æÆVæwF‚Â"“°Ğ¦76W'BæWVÂ†6æöæ–6Æ—¦TÖ–w&F–öå7FFVÖVçG2‡7Åv—F…V÷FVE6VÖ–6öÆöç2’æÆVæwF‚Â"“°Ğ¦76W'BæWVÂ€Ğ¢6æöæ–6Æ—¦U7Å7FFVÖVçB‚u4TÄT5BfÇVRò¢öÆB6öÖÖVçB¢òe$ôÒ&V6÷&G2r’ÀĞ¢6æöæ–6Æ—¦U7Å7FFVÖVçB‚u4TÄT5BfÇVRò¢6†ævVB6öÖÖVçB¢òe$ôÒ&V6÷&G2rĞ¢“°Ğ¦76W'Bææ÷DWVÂ€Ğ¢6æöæ–6Æ—¦U7Å7FFVÖVçB‚%4TÄT5BwGvò76W2r"’ÀĞ¢6æöæ–6Æ—¦U7Å7FFVÖVçB‚%4TÄT5BwGvò76W2r"Ğ¢“°Ğ¦76W'BæWVÂ€Ğ¢6æöæ–6Æ—¦U7Å7FFVÖVçB‚u4TÄT5Bò¢öÆB¢õÆâfÇVRe$ôÒ&V6÷&G2r’ÀĞ¢6æöæ–6Æ—¦U7Å7FFVÖVçB‚u4TÄT5BfÇVRe$ôÒ&V6÷&G2rĞ¢“°Ğ¦76W'BæWVÂ€Ğ¢6æöæ–6Æ—¦U7Å7FFVÖVçB‚u4TÄT5BF&öG’BÒÒ7F–ÆÂFW‡CµÆâF&öG’Br’ÀĞ¢u4TÄT5BF&öG’BÒÒ7F–ÆÂFW‡CµÆâF&öG’BpĞ¢“°Ğ Ğ¦6öç7B6÷W&6TÖ–w&F–öç5W&ÂÒæWrU$Â‚rââ÷7W&6RöÖ–w&F–öç2òrÂ–×÷'BæÖWFçW&Â“°Ğ¦6öç7B6÷W&6TÖ–w&F–öç5v—F…7ÂÒÆ—7DÆö6ÄÖ–w&F–öç2€Ğ¢&VFF—%7–æ2‡6÷W&6TÖ–w&F–öç5W&Â’ÀĞ¢†f–ÆTæÖR’Óâ&VDf–ÆU7–æ2†æWrU$Â†f–ÆTæÖRÂ6÷W&6TÖ–w&F–öç5W&Â’ÂwWFc‚rĞ¢“°Ğ¦76W'BæWVÂ‡6÷W&6TÖ–w&F–öç5v—F…7ÂæÆVæwF‚Âs"“°Ğ¦76W'B‡6÷W&6TÖ–w&F–öç5v—F…7Âç6öÖR‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sCCö7&Õö'&öF67Eö–FV×÷FVæ7’ç7Âr’“°Ğ¦76W'B‡6÷W&6TÖ–w&F–öç5v—F…7Âç6öÖR‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##s3ƒö6FVÖ–5ö6Æ75÷Væ—EöFÖ–å÷&öÆUö&6VÆ–æRç7Âr’“°Ğ¦76W'B‡6÷W&6TÖ–w&F–öç5v—F…7Âç6öÖR‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sC3÷F†f–G¥÷Væ—VUöÖVÖ÷&—¦F–öåöÆVFW&&ö&Bç7Âr’“°Ğ¦76W'B‡6÷W&6TÖ–w&F–öç5v—F…7Âç6öÖR‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sCC÷F†f–G¥÷Væ—VUö–…÷&ö¦V7F–öåö–æFW†W2ç7Âr’“°Ğ¦76W'B‡6÷W&6TÖ–w&F–öç5v—F…7Âç6öÖR‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sCsö‡&—5÷6†–gE÷66†VGVÆ–ærç7Âr’“°Ğ¦6öç7B&öÆT6V–Æ–ætÖ–w&F–öâÒ6÷W&6TÖ–w&F–öç5v—F…7Âæf–æB‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sC“÷&&5÷&öÆUöÖöGVÆUö6V–Æ–ærç7Âr“°Ğ¦76W'B‡&öÆT6V–Æ–ætÖ–w&F–öâÂtFF&6RÖöGVÆR66W72×W7BVæf÷&6RF†R6ÖR&öÆR6V–Æ–ær2F†RÆ–6F–öââr“°Ğ¦76W'BæÖF6‚‡&öÆT6V–Æ–ætÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âô5$TDRõ"$UÄ4ReTä5D”ôâ&—fFUÂæ†5öÖöGVÆUö66W75Â‡öÖöGVÆRDU…EÂ’ö’“°Ğ¦76W'BæÖF6‚‡&öÆT6V–Æ–ætÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âô”bäõBÂ‡öÖöGVÆUÇ2£ÕÇ2¤å•Â‡e÷&öÆUöÖöGVÆW5Â•Â’D„Tâò“°Ğ¦6öç7BVvv•&öÆTÖ–w&F–öâÒ6÷W&6TÖ–w&F–öç5v—F…7Âæf–æB‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sC÷Vvv•ö÷W&F–öæÅ÷&&2ç7Âr“°Ğ¦76W'B‡Vvv•&öÆTÖ–w&F–öâÂt÷W&F–öæÂ7Ffb&öÆR&WV—&W2FVF–6FVBÂfW'6–öæVBFF&6RÖ–w&F–öââr“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆTÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âô4„T4²Â‡&öÆR”âÂ…µâ•Ò¢uVvv’uµâ•Ò¥Â•Â’ö’“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆTÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âõt„TâuVvv’rD„TâwVvv’rö’“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆTÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âô5$TDRõ"$UÄ4ReTä5D”ôâ&—fFUÂæ†5öÖöGVÆUö66W75Â‡öÖöGVÆRDU…EÂ’ö’“°Ğ¦6öç7BVvv•&öÆU7ÂÒVvv•&öÆTÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆU7ÂÂõt„TâwVvv’rD„TåÇ2·e÷&öÆUöÖöGVÆW2£Ò%$•ÅµµåÅÕÒ¢v‡&—2uµåÅÕÒ¢v6ö÷W&F—fRuµåÅÕÒ¢vÆVæG'’uµåÅÕÒ¢vFöæF–öâuµåÅÕÒ¥ÅÒö’“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆU7ÂÂô”be÷&öÆRÒwVvv’rD„TåÇ2µ$UEU$âe÷W&Ö—76–öç2ÃòöÖöGVÆUÇ2´äB§6öæ%÷G—VöeÂ‡e÷W&Ö—76–öç2ÓâöÖöGVÆUÂ’Òv&ööÆVâuÇ2´äBÂ‡e÷W&Ö—76–öç2ÓãâöÖöGVÆUÂ’ÒwG'VRrö’“°Ğ¦6öç7BVvv•&öÆUwFÒ&VDf–ÆU7–æ2†æWrU$Â‚rââ÷7W&6R÷FW7G2÷Vvv•ö÷W&F–öæÅ÷&&2çFW7Bç7ÂrÂ–×÷'BæÖWFçW&Â’ÂwWFc‚r“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆUwFÂõ4TÄT5BÆåÂƒ#EÂ’ò“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆUwFÂö76W'E÷FVæçEöÆVæG'•öFÖ–åµÇ5Å5Ò¤ÆVæG'’×WFF–öâwV&BFVæ–W2Vvv’ò“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆUwFÂö‡&—5ö76W'EöFÖ–åµÇ5Å5Ò¤…$•2wV&BFVæ–W2Vvv•µÇ5Å5Ò¦‡&—5ö76W'EöFÖ–åµÇ5Å5Ò¤…$•2wV&B66WG2âW‡Æ–6—FÇ’76–væVBVvv’ò“°Ğ¦76W'BæÖF6‚‡Vvv•&öÆUwFÂö†5ögVæ7F–öå÷&—f–ÆVvUÂ‚vWF†VçF–6FVBrÂw&—fFUÂæ†5öÖöGVÆUö66W75Â‡FW‡EÂ’rÂtU„T5UDRuÂ’ö’“°Ğ¦6öç7B&öÆUW&Ö—76–öäfÆÆ&6´Ö–w&F–öâÒ6÷W&6TÖ–w&F–öç5v—F…7Âæf–æB‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sCS÷&öÆU÷W&Ö—76–öåöfÆÆ&6²ç7Âr“°Ğ¦76W'B‡&öÆUW&Ö—76–öäfÆÆ&6´Ö–w&F–öâÂu5ÂÖöGVÆRvFW2×W7B&W6W'fR&öÆRÖ&6VÆ–æR66W72v†VâæòW"ÖÖöGVÆR÷fW'&–FR—26öæf–wW&VBâr“°Ğ¦76W'BæÖF6‚‡&öÆUW&Ö—76–öäfÆÆ&6´Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷e÷W&Ö—76–öç2Ãòv&ö&F–æruµÇ5Å5Ò¤•2D•5D”ä5Be$ôÒwG'VRs£¦§6öæ"ò“°Ğ¦76W'BæÖF6‚‡&öÆUW&Ö—76–öäfÆÆ&6´Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âö7F÷%Âç&öÆRÒw7WW%öFÖ–âuµÇ5Å5Ò¦7F÷%ÂæÖöGVÆU÷W&Ö—76–öç2ÃòwW6W'2uµÇ5Å5Ò¤TÅ4R7F÷%Âç&öÆRÒvFÖ–ârò“°Ğ¦76W'BæÖF6‚‡&öÆUW&Ö—76–öäfÆÆ&6´Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âõ$Udô´RÄÂôâeTä5D”ôâV&Æ–5ÂæÆ–æµöW†—7F–æuöwV&F–åö66÷VçEµÇ5Å5Ò¤e$ôÒT$Ä”2ÂæöâÂWF†VçF–6FVBö’“°Ğ¦76W'BæÖF6‚‡&öÆUW&Ö—76–öäfÆÆ&6´Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âôu$åBU„T5UDRôâeTä5D”ôâV&Æ–5ÂæÆ–æµöW†—7F–æuöwV&F–åö66÷VçEµÇ5Å5Ò¥Dò6W'f–6U÷&öÆRö’“°Ğ¦6öç7BÇVÖæ”WfVçG4Ö–w&F–öâÒ6÷W&6TÖ–w&F–öç5v—F…7Âæf–æB‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sCcöÇVÖæ•ö6öÖ×Væ—G•öWfVçG2ç7Âr“°Ğ¦76W'B†ÇVÖæ”WfVçG4Ö–w&F–öâÂtÇVÖæ’6öÖ×Væ—G’WfVçG2æVVBf÷'v&BÖöæÇ’FVæçB×66÷VBÖ–w&F–öââr“°Ğ¦76W'BæÖF6‚†ÇVÖæ”WfVçG4Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âô5$TDRD$ÄRV&Æ–5ÂæÇVÖæ•ö6öÖ×Væ—G•öWfVçG5µÇ5Å5Ò§FVæçEö–BUT”BäõBåTÄÅµÇ5Å5Ò¦6Æ–VçE÷&WVW7Eö–BUT”BäõBåTÄÂö’“°Ğ¦76W'BæÖF6‚†ÇVÖæ”WfVçG4Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âôdõ$4R$õrÄUdTÂ4T5U$•E•µÇ5Å5Ò¥$Udô´RÄÂôâD$ÄRV&Æ–5ÂæÇVÖæ•ö6öÖ×Væ—G•öWfVçG2e$ôÒT$Ä”2ÂæöâÂWF†VçF–6FVBö’“°Ğ¦76W'BæÖF6‚†ÇVÖæ”WfVçG4Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âôu$åBU„T5UDRôâeTä5D”ôâV&Æ–5Âæ7&VFUöÇVÖæ•ö6öÖ×Væ—G•öWfVçEµÇ5Å5Ò¥Dò6W'f–6U÷&öÆRö’“°Ğ¦76W'BæÖF6‚†ÇVÖæ”WfVçG4Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷ö7F÷%÷W6W%ö–EµÇ5Å5Ò§öW‡V7FVE÷&öÆUµÇ5Å5Ò§÷FVæçEö–Bò“°Ğ¦76W'BæÖF6‚†ÇVÖæ”WfVçG4Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷uöGf—6÷'•÷†7EöÆö6µµÇ5Å5Ò¦ÇVÖæ’ÖWfVçC¢ò“°Ğ¦6öç7BÇVÖæ•G&6W$Ö–w&F–öâÒ6÷W&6TÖ–w&F–öç5v—F…7Âæf–æB‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##sCƒöÇVÖæ•÷G&6W%÷7GVG’ç7Âr“°Ğ¦76W'B†ÇVÖæ•G&6W$Ö–w&F–öâÂtÇVÖæ’G&6W"7GVG’&WV—&W2f÷'v&BÖöæÇ’FVæçB×66÷VBÖ–w&F–öââr“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âô5$TDRD$ÄRV&Æ–5ÂæÇVÖæ•÷G&6W%÷&W7öç6W5µÇ5Å5Ò§FVæçEö–BUT”BäõBåTÄÅµÇ5Å5Ò¦6öç6VçEö6öæf—&ÖVEöBD”ÔU5DÕE¢äõBåTÄÂö’“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’ÂõTä•TRÂ‡FVæçEö–BÂÇVÖæ•÷&öf–ÆUö–BÂ7W'fW•÷–V%Â’ö’“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âôdõ$4R$õrÄUdTÂ4T5U$•E•µÇ5Å5Ò¥$Udô´RÄÂôâD$ÄRV&Æ–5ÂæÇVÖæ•÷G&6W%÷&W7öç6W2ÂV&Æ–5ÂæÇVÖæ•÷G&6W%ö×WFF–öå÷&WVW7G2e$ôÒT$Ä”2ÂæöâÂWF†VçF–6FVBÂ6W'f–6U÷&öÆRö’“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷ö6öç6VçEö6öæf—&ÖVB•2D•5D”ä5Be$ôÒE%TUµÇ5Å5Ò§ö7F—f—G•÷7FGW2äõB”âö’“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷e÷W&Ö—76–öç2âuÇ²&ÇVÖæ’#¢fÇ6UÇÒs£¦§6öæ"ò“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷–ÆöEöf–ævW'&–çBDU…BäõBåTÄÂ4„T4²ò“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷e÷–ÆöEöf–ævW'&–çB£ÒVæ6öFUÂ†W‡FVç6–öç5ÂæF–vW7Bò“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷uöGf—6÷'•÷†7EöÆö6µµÇ5Å5Ò¦ÇVÖæ’×G&6W"×&WVW7C¥µÇ5Å5Ò¦ÇVÖæ’×G&6W"×&W7öç6S¢ò“°Ğ¦76W'BæÖF6‚†ÇVÖæ•G&6W$Ö–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âôu$åBU„T5UDRôâeTä5D”ôâV&Æ–5ÂçW6W'EöÇVÖæ•÷G&6W%÷&W7öç6UµÇ5Å5Ò¥Dò6W'f–6U÷&öÆRö’“°Ğ¦6öç7BW&ä6FÆötÖ–w&F–öâÒ6÷W&6TÖ–w&F–öç5v—F…7Âæf–æB‚‡²f–ÆTæÖRÒ’Óâf–ÆTæÖRÓÓÒs##s3#÷F†f–G¥÷W&å÷7W&…ö6FÆörç7Âr“°Ğ¦76W'B‡W&ä6FÆötÖ–w&F–öâÂt6æöæ–6ÂW&â&VfW&Væ6RFFæBF†f–G¢fÆ–FF–öâæVVBf÷'v&BÖöæÇ’Ö–w&F–öââr“°Ğ¦76W'BæÖF6‚‡W&ä6FÆötÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âô5$TDRD$ÄR”bäõBU„•5E2V&Æ–5ÂçW&å÷7W&‡2ö’“°Ğ¦76W'BæÖF6‚‡W&ä6FÆötÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Â÷7W&…öçVÖ&W"4ÔÄÄ”åBò“°Ğ¦76W'BæÖF6‚‡W&ä6FÆötÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âõ$Udô´RÄÂôâD$ÄRV&Æ–5ÂçW&å÷7W&‡2e$ôÒT$Ä”2ÂæöâÂWF†VçF–6FVBö’“°Ğ¦76W'BæÖF6‚‡W&ä6FÆötÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’Âôu$åB4TÄT5BôâD$ÄRV&Æ–5ÂçW&å÷7W&‡2Dò6W'f–6U÷&öÆRö’“°Ğ¦76W'BæÖF6‚‡W&ä6FÆötÖ–w&F–öâç7FFVÖVçG2æ¦ö–â‚uÆâr’ÂôE$õE$”ttU"”bU„•5E2F†f–G¥÷&V6÷&G5÷fÆ–FFU÷W&å÷&VfW&Væ6Uö–ç6W'Bö’“°Ğ¦6öç7BW&äÆVv7•7ÂÒ&VDf–ÆU7–æ2†æWrU$Â‚rââ÷7W&6Röf—‡GW&W2öÆ–VBÖÖ–w&F–öç2ó##c“CSSu÷F†f–G¥÷W&å÷7W&…ö6FÆörç7ÂrÂ–×÷'BæÖWFçW&Â’ÂwWFc‚r“°Ğ¦6öç7BW&äÆVv7”Æ–2Ò6ö×&TÖ–w&F–öåfW'6–öç2…·W&ä6FÆötÖ–w&F–öåÒÂ·°Ğ¢fW'6–öã¢s##c“CSSrrÀĞ¢æÖS¢wF†f–G¥÷W&å÷7W&…ö6FÆörrÀĞ¢7FFVÖVçG3¢6æöæ–6Æ—¦TÖ–w&F–öå7FFVÖVçG2‡W&äÆVv7•7Â’ÀĞ§ÕÒ“°Ğ¦76W'BæFVWWVÂ‡W&äÆVv7”Æ–2çVæ¶æ÷väÆ–VBÂµÒ“°Ğ¦76W'BæWVÂ‡W&äÆVv7”Æ–2ç7FFVÖVçDÖ—6ÖF6†W2æÆVæwF‚ÂÂueRW&âÆ–2×W7BÖF6‚F†R–ææVB†—7F÷&–6Â5Âf–ævW'&–çBâr“°Ğ¦76W'BæFVWWVÂ‡W&äÆVv7”Æ–2æÖ–w&F–öäÆ–6W5VæF–æu&W—"Â·°Ğ¢g&öÓ¢s##c“CSSrrÂFó¢s##s3#rÂæÖS¢wF†f–G¥÷W&å÷7W&…ö6FÆörrÀĞ§ÕÒ“°Ğ¦76W'BæWVÂ‡W&äÆVv7”Æ–2æ6ä6ş¹ÛÛh‘éì¶»§q«^tÚYÛ›Y[™Y™\™[˜ÙP[X\Ë˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+Û›ÛÛP\ÜÚYÛ›Y[™Y™\™[˜ÙP[X\ÊKÔÔSÛØÛÚÈ\œÚ\ËÊNÃBƒB˜ÛÛœİÚ[™ÙYXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙP[X\ÈHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊØXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙSZYÜ˜][Û—KŞÃBˆ™\œÚ[Ûˆ	ÌŒŒLLLÌŒÌIËBˆ˜[YNˆ	ØXØY[ZX×ØÛ\Ü×Ü™Y™\™[˜ÙWÜYÚ[˜][Û‰ËBˆİ][Y[ÎˆÉĞÔ‘PUHP“HX›XË˜XØY[ZX×ØÛ\Ü×Ø[X\×ÛZ\ÛX]Ú
+YURQ’SPT–HÑVJI×KBŸWJNÃB˜\ÜÙ\™\]X[
+Ú[™ÙYXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙP[X\Ëœİ][Y[Z\ÛX]Ú\Ë›[™İJNÃB˜\ÜÙ\™\]X[
+Ú[™ÙYXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙP[X\Ë˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃBƒB˜ÛÛœİ™\Z\™YXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙP[X\ÈHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊØXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙSZYÜ˜][Û—KŞÃBˆ™\œÚ[Ûˆ	ÌŒÌÌŒ	ËBˆ˜[YNˆ[Bˆİ][Y[Îˆ[BŸWJNÃB˜\ÜÙ\™\]X[
+™\Z\™YXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙP[X\Ëœİ][Y[Z\ÛX]Ú\Ë›[™İ
+NÃB˜\ÜÙ\™Y\\]X[
+™\Z\™YXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙP[X\Ëœ™\Z\™YZYÜ˜][Û[X\Ù\ËŞÃBˆ™\œÚ[Ûˆ	ÌŒÌÌŒ	Ë˜[YNˆ	ØXØY[ZX×ØÛ\Ü×Ü™Y™\™[˜ÙWÜYÚ[˜][Û‰ËBŸWJNÃB˜\ÜÙ\™\]X[
+™\Z\™YXØY[ZXĞÛ\ÜÔ™Y™\™[˜ÙP[X\Ë˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]ËYJNÃBƒB˜ÛÛœİÚ[™ÙY[˜[™Y™\™[˜ÙP[X\ÈHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊİ[˜[™Y™\™[˜ÙSZYÜ˜][Û—KŞÃBˆ™\œÚ[Ûˆ	ÌŒŒLLLMNÌ‰ËBˆ˜[YNˆ	İ[˜[Ü™Y™\™[˜ÙWÜ™[][ÛœÚ\ÉËBˆİ][Y[ÎˆÉĞÔ‘PUHP“HX›XË[˜[Ü™Y™\™[˜ÙWÚ][\È
+Y^’SPT–HÑVJI×KBŸWJNÃB˜\ÜÙ\™\]X[
+Ú[™ÙY[˜[™Y™\™[˜ÙP[X\Ëœİ][Y[Z\ÛX]Ú\Ë›[™İJNÃB˜\ÜÙ\™\]X[
+Ú[™ÙY[˜[™Y™\™[˜ÙP[X\Ë˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃBƒB˜ÛÛœİ™\Z\™Y[˜[™Y™\™[˜ÙP[X\ÈHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊİ[˜[™Y™\™[˜ÙSZYÜ˜][Û—KŞÃBˆ™\œÚ[Ûˆ	ÌŒÌŒMLŒ	ËBˆ˜[YNˆ[Bˆİ][Y[Îˆ[BŸWJNÃB˜\ÜÙ\™\]X[
+™\Z\™Y[˜[™Y™\™[˜ÙP[X\Ë[šÛ›İÛ\YY›[™İ
+NÃB˜\ÜÙ\™\]X[
+™\Z\™Y[˜[™Y™\™[˜ÙP[X\Ë›˜[YSZ\ÛX]Ú\Ë›[™İ
+NÃB˜\ÜÙ\™\]X[
+™\Z\™Y[˜[™Y™\™[˜ÙP[X\Ëœİ][Y[Z\ÛX]Ú\Ë›[™İ
+NÃB˜\ÜÙ\™Y\\]X[
+™\Z\™Y[˜[™Y™\™[˜ÙP[X\Ëœ™\Z\™YZYÜ˜][Û[X\Ù\ËŞÃBˆ™\œÚ[Ûˆ	ÌŒÌŒMLŒ	Ë˜[YNˆ	İ[˜[Ü™Y™\™[˜ÙWÜ™[][ÛœÚ\ÉËBŸWJNÃB˜\ÜÙ\™\]X[
+™\Z\™Y[˜[™Y™\™[˜ÙP[X\Ë˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]ËYJNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+™\Z\™Y[˜[™Y™\™[˜ÙP[X\ÊKİ[Z\™ZÛÛœÚ[X\ÚH[™Ø[ˆZYÜ˜][Ûˆ™\Z\‹ÊNÃBƒB˜ÛÛœİÚ[™ÙY™\Z\™Y[˜[™Y™\™[˜ÙP[X\ÈHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊİ[˜[™Y™\™[˜ÙSZYÜ˜][Û—KŞÃBˆ™\œÚ[Ûˆ	ÌŒÌŒMLŒ	ËBˆ˜[YNˆ	İ[˜[Ü™Y™\™[˜ÙWÜ™[][ÛœÚ\ÉËBˆİ][Y[ÎˆÉĞÔ‘PUHP“HX›XË[˜[Ü™Y™\™[˜ÙWÚ][\È
+Y^’SPT–HÑVJI×KBŸWJNÃB˜\ÜÙ\™\]X[
+Ú[™ÙY™\Z\™Y[˜[™Y™\™[˜ÙP[X\Ëœİ][Y[Z\ÛX]Ú\Ë›[™İJNÃB˜\ÜÙ\™\]X[
+Ú[™ÙY™\Z\™Y[˜[™Y™\™[˜ÙP[X\Ë˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃB˜\ÜÙ\›İÜÊ
 
-assert.equal(databaseUrlFromEnvironment({
-  SUPABASE_DB_URL: 'postgresql://direct.example.invalid/postgres',
-  SUPABASE_DB_POOLER_URL: 'postgresql://pooler.example.invalid/postgres',
-}), 'postgresql://pooler.example.invalid/postgres');
-assert.equal(
-  databaseUrlFromEnvironment({ SUPABASE_DB_URL: 'postgresql://direct.example.invalid/postgres' }),
-  'postgresql://direct.example.invalid/postgres'
-);
-assert.equal(databaseUrlFromEnvironment({}), '');
+HOˆÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊİ[˜[™Y™\™[˜ÙSZYÜ˜][Û—KÃBˆÈ™\œÚ[Ûˆ	ÌŒŒLLLMNÌ‰Ë˜[YNˆ	İ[˜[Ü™Y™\™[˜ÙWÜ™[][ÛœÚ\ÉËİ][Y[Îˆ[˜[™Y™\™[˜ÙSZYÜ˜][Û‹œİ][Y[ÈKBˆÈ™\œÚ[Ûˆ	ÌŒÌŒMLŒ	Ë˜[YNˆ	İ[˜[Ü™Y™\™[˜ÙWÜ™[][ÛœÚ\ÉËİ][Y[Îˆ[˜[™Y™\™[˜ÙSZYÜ˜][Û‹œİ][Y[ÈKB—JKÙ\ZØ]ÊNÃBƒB˜ÛÛœİ›Ü›X[HÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊØØ[ŞÈ™\œÚ[Ûˆ	ÌŒÌLL	Ë˜[YNˆ	Ü›Ùš[\ÉÈWJNÃB˜\ÜÙ\™\]X[
+›Ü›X[˜\YYÛİ[JNÃB˜\ÜÙ\™\]X[
+›Ü›X[œ[™[™Ë›[™İJNÃB˜\ÜÙ\™\]X[
+›Ü›X[œ[™[™ÖÌK™\œÚ[Û‹	ÌŒÌLŒ	ÊNÃB˜\ÜÙ\™\]X[
+›Ü›X[˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]ËYJNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+›Ü›X[
+KÓZYÜ˜][ÛˆX[™È™[[H\˜Ø]]
+W
+KÊNÃBƒB˜ÛÛœİ[šÛ›İÛ”™[[İHHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊØØ[ŞÈ™\œÚ[Ûˆ	ÌŒŒLŒÌL	Ë˜[YNˆ	Û›İÚ[—Ü™\ÜÚ]ÜIÈWJNÃB˜\ÜÙ\™Y\\]X[
+[šÛ›İÛ”™[[İK[šÛ›İÛ\YYÉÌŒŒLŒÌL	×JNÃB˜\ÜÙ\™\]X[
+[šÛ›İÛ”™[[İK˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+[šÛ›İÛ”™[[İJKÒS•RĞS‹ÊNÃB˜\ÜÙ\™Ù\Ó›İX]Ú
+›Ü›X]™\Ü
+[šÛ›İÛ”™[[İJKÜÙ[\˜\ËÊNÃBƒB˜ÛÛœİİ]Ù“Ü™\ˆHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊØØ[ŞÈ™\œÚ[Ûˆ	ÌŒÌLŒ	Ë˜[YNˆ	ÙİX\™X[œÉÈWJNÃB˜\ÜÙ\™Y\\]X[
+İ]Ù“Ü™\‹›İ]Ù“Ü™\”[™[™Ë›X\
 
-const stagingRef = 'vqemuyzveuirlkvdggjd';
-const stagingEnvironment = {
-  SUPABASE_PROJECT_REF: stagingRef,
-  SUPABASE_URL: `https://${stagingRef}.supabase.co`,
-};
-assert.equal(assertDatabaseTargetMatchesEnvironment(
-  `postgresql://postgres.${stagingRef}:placeholder@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres`,
-  stagingEnvironment,
-), stagingRef);
-assert.throws(
-  () => assertDatabaseTargetMatchesEnvironment(
-    `https://postgres.${stagingRef}:placeholder@db.${stagingRef}.supabase.co/postgres`,
-    stagingEnvironment,
-  ),
-  /bukan koneksi PostgreSQL/,
-);
-assert.equal(assertDatabaseTargetMatchesEnvironment(
-  `postgresql://postgres:placeholder@db.${stagingRef}.supabase.co:5432/postgres`,
-  stagingEnvironment,
-), stagingRef);
-assert.throws(
-  () => assertDatabaseTargetMatchesEnvironment(
-    'postgresql://postgres.ptsasgdvgrbdtgyqieie:placeholder@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres',
-    stagingEnvironment,
-  ),
-  /tidak cocok/,
-);
-assert.throws(
-  () => assertDatabaseTargetMatchesEnvironment(
-    'postgresql://postgres:placeholder@db.ptsasgdvgrbdtgyqieie.supabase.co:5432/postgres',
-    stagingEnvironment,
-  ),
-  /tidak cocok/,
-);
-assert.throws(
-  () => assertDatabaseTargetMatchesEnvironment(
-    `postgresql://postgres.${stagingRef}:placeholder@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres`,
-    { SUPABASE_URL: `https://${stagingRef}.supabase.co` },
-  ),
-  /tidak dapat diverifikasi/,
-);
+È™\œÚ[ÛˆJHOˆ™\œÚ[ÛŠKÉÌŒÌLL	×JNÃB˜\ÜÙ\™\]X[
+İ]Ù“Ü™\‹˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃBƒB‹ËÈ™YÜ™\ÜÚ[Ûˆš^\™H›ÜˆHØØ[\Ü˜YK\™ZX\œØ[›İ[™\H›İYÚB‹ËÈŒŒLŒŒ[˜ÛY[™ÈHZYÜ˜][Ûˆİ\X˜\ÙH™XÛÜ™Y\ÈŒŒLÌLLŒLËƒB‹ËÈH[™XYKX\YYİYÚ[™È[X\È\ÈÛİ™\™YÙ\\˜][H™[İËƒB˜ÛÛœİZ\ÜÚ[™ÔİYÚ[™ÓY]Y]U™\œÚ[ÛœÈH™]ÈÙ]
+ÉÌŒŒLŒL	Ë	ÌŒŒLŒŒ	×JNÃB˜ÛÛœİØœÙ\™YİYÚ[™ÓZYÜ˜][ÛœÈHÛİ\˜ÙSZYÜ˜][ÛœÕÚ]Ü[Bˆ™š[\Š
+È™\œÚ[ÛˆJHOˆ™\œÚ[ÛˆH	ÌŒŒLŒŒ	ÊCBˆ›X\
 
-const local = listLocalMigrations([
-  '20270102000000_guardians.sql',
-  '20270101000000_profiles.sql',
-  'README.md',
-]);
-assert.deepEqual(local.map(({ version }) => version), ['20270101000000', '20270102000000']);
+È™\œÚ[Û‹š[S˜[YKİ][Y[ÈJHOˆ
+ÃBˆ™\œÚ[Û‹Bˆ˜[YNˆZ\ÜÚ[™ÔİYÚ[™ÓY]Y]U™\œÚ[ÛœËš\Ê™\œÚ[ÛŠCBˆÈ[Bˆˆš[S˜[YKœ™\XÙJ×—ÌMWËË	ÉÊKœ™\XÙJ×œÜ[	ÚK	ÉÊKBˆËÈZ\œ›ÜˆHØœÙ\™YØ\Ú]İ][X™Y[™ÈİYÚ[™ÈÔS[ˆ\Èš^\™KƒBˆİ][Y[ÎˆZ\ÜÚ[™ÔİYÚ[™ÓY]Y]U™\œÚ[ÛœËš\Ê™\œÚ[ÛŠHÈ[ˆİ][Y[ËBˆJJNÃB˜\ÜÙ\™\]X[
+ØœÙ\™YİYÚ[™ÓZYÜ˜][ÛœË›[™İJNÃB˜ÛÛœİİYÚ[™Ğ˜\Ù[[™TÛİ\˜ÙHHÛİ\˜ÙSZYÜ˜][ÛœÕÚ]Ü[™š[\Š
+È™\œÚ[ÛˆJHOˆ™\œÚ[ÛˆH	ÌŒÌÌŒ	ÊNÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™TÛİ\˜ÙK›[™İLÍJNÃB˜ÛÛœİİYÚ[™Ğ˜\Ù[[™HHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊİYÚ[™Ğ˜\Ù[[™TÛİ\˜ÙKØœÙ\™YİYÚ[™ÓZYÜ˜][ÛœÊNÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™K˜\YYÛİ[JNÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™K›]\İ\YY™\œÚ[Û‹	ÌŒŒLŒŒ	ÊNÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™Kœ[™[™Ë›[™İŠNÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™Kœ[™[™ÖÌK™\œÚ[Û‹	ÌŒŒLŒÌ	ÊNÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™Kœ[™[™Ë˜]
+LJK™\œÚ[Û‹	ÌŒÌÌŒ	ÊNÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™K›İ]Ù“Ü™\”[™[™Ë›[™İ
+NÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™K[šÛ›İÛ\YY›[™İ
+NÃB˜\ÜÙ\™Y\\]X[
+İYÚ[™Ğ˜\Ù[[™K›˜[YSZ\ÛX]Ú\Ë›X\
 
-assert.throws(
-  () => listLocalMigrations(['20270101000000_first.sql', '20270101000000_second.sql']),
-  /duplikat/
-);
-assert.throws(() => listLocalMigrations(['bad-name.sql']), /format Supabase/);
+È™\œÚ[ÛˆJHOˆ™\œÚ[ÛŠKË‹‹›Z\ÜÚ[™ÔİYÚ[™ÓY]Y]U™\œÚ[Ûœ×JNÃB˜\ÜÙ\™Y\\]X[
+İYÚ[™Ğ˜\Ù[[™Kœİ][Y[Z\ÛX]Ú\Ë›X\
 
-const sqlWithQuotedSemicolons = [
-  '-- migration comment',
-  'CREATE FUNCTION example() RETURNS text AS $body$',
-  "BEGIN RETURN 'semicolon; and  spaces'; END;",
-  '$body$ LANGUAGE plpgsql;',
-  "INSERT INTO example_table(value) VALUES ('inside; a literal');",
-].join('\n');
-assert.equal(splitSqlStatements(sqlWithQuotedSemicolons).length, 2);
-assert.equal(canonicalizeMigrationStatements(sqlWithQuotedSemicolons).length, 2);
-assert.equal(
-  canonicalizeSqlStatement('SELECT value /* old comment */ FROM records'),
-  canonicalizeSqlStatement('SELECT value /* changed comment */ FROM records')
-);
-assert.notEqual(
-  canonicalizeSqlStatement("SELECT 'two  spaces'"),
-  canonicalizeSqlStatement("SELECT 'two spaces'")
-);
-assert.equal(
-  canonicalizeSqlStatement('SELECT /* old */\n value FROM records'),
-  canonicalizeSqlStatement('SELECT value FROM records')
-);
-assert.equal(
-  canonicalizeSqlStatement('SELECT $body$-- still text;\n$body$'),
-  'SELECT $body$-- still text;\n$body$'
-);
+È™\œÚ[Û‹™X\ÛÛˆJHOˆ
+È™\œÚ[Û‹™X\ÛÛˆJJKÃBˆÈ™\œÚ[Ûˆ	ÌŒŒLŒL	Ë™X\ÛÛˆ	ÛZ\ÜÚ[™ÉÈKBˆÈ™\œÚ[Ûˆ	ÌŒŒLŒŒ	Ë™X\ÛÛˆ	ÛZ\ÜÚ[™ÉÈKB—JNÃB˜\ÜÙ\™\]X[
+İYÚ[™Ğ˜\Ù[[™K˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+İYÚ[™Ğ˜\Ù[[™JKÒS•RĞS‹ÊNÃBƒB‹ËÈ™YÜ™\ÜÚ[Ûˆš^\™H›ÜˆH™XY[Û›HĞTÈ›ÙXİ[Ûˆ[™[ÜHØ\\™YÛƒB‹ËÈŒ‹LLKLˆÈ\YY™\œÚ[ÛœÈ›İYÚŒŒLŒŒÛÈZ\ÜÚ[™ÈÛ\ƒB‹ËÈZYÜ˜][ÛœË[™ÛÈ^\İ[™È›İÜÈÚ]Z\ÜÚ[™È˜[YKÜİ][Y[Y]Y]KƒB˜ÛÛœİ›ÙXİ[Û“Z\ÜÚ[™ÓZYÜ˜][Û•™\œÚ[ÛœÈH™]ÈÙ]
+ÃBˆ	ÌŒŒLÌLLŒLÉËBˆ	ÌŒŒLÌLŒMÎ	ËB—JNÃB˜ÛÛœİ›ÙXİ[Û“Z\ÜÚ[™ÓY]Y]U™\œÚ[ÛœÈH™]ÈÙ]
+ÃBˆ	ÌŒŒLŒL	ËBˆ	ÌŒŒLŒŒ	ËB—JNÃB˜ÛÛœİ›ÙXİ[Û”Ûİ\˜ÙP]›İ[™\HHÛİ\˜ÙSZYÜ˜][ÛœÕÚ]Ü[Bˆ™š[\Š
+È™\œÚ[ÛˆJHOˆ™\œÚ[ÛˆH	ÌŒŒLŒŒ	ÊNÃB˜\ÜÙ\™\]X[
+›ÙXİ[Û”Ûİ\˜ÙP]›İ[™\K›[™İJNÃB˜ÛÛœİØœÙ\™Y›ÙXİ[Û“ZYÜ˜][ÛœÈH›ÙXİ[Û”Ûİ\˜ÙP]›İ[™\CBˆ™š[\Š
+È™\œÚ[ÛˆJHOˆ\›ÙXİ[Û“Z\ÜÚ[™ÓZYÜ˜][Û•™\œÚ[ÛœËš\Ê™\œÚ[ÛŠJCBˆ›X\
 
-const sourceMigrationsUrl = new URL('../supabase/migrations/', import.meta.url);
-const sourceMigrationsWithSql = listLocalMigrations(
-  readdirSync(sourceMigrationsUrl),
-  (fileName) => readFileSync(new URL(fileName, sourceMigrationsUrl), 'utf8')
-);
-assert.equal(sourceMigrationsWithSql.length, 172);
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270404010000_crm_broadcast_idempotency.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270308000000_academic_class_unit_admin_role_baseline.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270403000000_tahfidz_unique_memorization_leaderboard.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270404000000_tahfidz_unique_ayah_projection_indexes.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270407000000_hris_shift_scheduling.sql'));
-const roleCeilingMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270409000000_rbac_role_module_ceiling.sql');
-assert(roleCeilingMigration, 'Database module access must enforce the same role ceiling as the application.');
-assert.match(roleCeilingMigration.statements.join('\n'), /CREATE OR REPLACE FUNCTION private\.has_module_access\(p_module TEXT\)/i);
-assert.match(roleCeilingMigration.statements.join('\n'), /IF NOT \(p_module\s*=\s*ANY\(v_role_modules\)\) THEN/);
-const pegawaiRoleMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270410000000_pegawai_operational_rbac.sql');
-assert(pegawaiRoleMigration, 'Operational staff role requires a dedicated, versioned database migration.');
-assert.match(pegawaiRoleMigration.statements.join('\n'), /CHECK \(role IN \([^)]*'Pegawai'[^)]*\)\)/i);
-assert.match(pegawaiRoleMigration.statements.join('\n'), /WHEN 'Pegawai' THEN 'pegawai'/i);
-assert.match(pegawaiRoleMigration.statements.join('\n'), /CREATE OR REPLACE FUNCTION private\.has_module_access\(p_module TEXT\)/i);
-const pegawaiRoleSql = pegawaiRoleMigration.statements.join('\n');
-assert.match(pegawaiRoleSql, /WHEN 'pegawai' THEN\s+v_role_modules := ARRAY\[[^\]]*'hris'[^\]]*'cooperative'[^\]]*'laundry'[^\]]*'donation'[^\]]*\]/i);
-assert.match(pegawaiRoleSql, /IF v_role = 'pegawai' THEN\s+RETURN v_permissions \? p_module\s+AND jsonb_typeof\(v_permissions -> p_module\) = 'boolean'\s+AND \(v_permissions ->> p_module\) = 'true'/i);
-const pegawaiRolePgtap = readFileSync(new URL('../supabase/tests/pegawai_operational_rbac.test.sql', import.meta.url), 'utf8');
-assert.match(pegawaiRolePgtap, /SELECT plan\(22\)/);
-assert.match(pegawaiRolePgtap, /assert_tenant_laundry_admin[\s\S]*Laundry mutation guard denies Pegawai/);
-assert.match(pegawaiRolePgtap, /has_function_privilege\('authenticated', 'private\.has_module_access\(text\)', 'EXECUTE'\)/i);
-const rolePermissionFallbackMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270405000000_role_permission_fallback.sql');
-assert(rolePermissionFallbackMigration, 'SQL module gates must preserve role-baseline access when no per-module override is configured.');
-assert.match(rolePermissionFallbackMigration.statements.join('\n'), /v_permissions \? 'boarding'[\s\S]*IS DISTINCT FROM 'true'::jsonb/);
-assert.match(rolePermissionFallbackMigration.statements.join('\n'), /actor\.role = 'super_admin'[\s\S]*actor\.module_permissions \? 'users'[\s\S]*ELSE actor\.role = 'admin'/);
-assert.match(rolePermissionFallbackMigration.statements.join('\n'), /REVOKE ALL ON FUNCTION public\.link_existing_guardian_account[\s\S]*FROM PUBLIC, anon, authenticated/i);
-assert.match(rolePermissionFallbackMigration.statements.join('\n'), /GRANT EXECUTE ON FUNCTION public\.link_existing_guardian_account[\s\S]*TO service_role/i);
-const alumniEventsMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270406000000_alumni_community_events.sql');
-assert(alumniEventsMigration, 'Alumni community events need a forward-only tenant-scoped migration.');
-assert.match(alumniEventsMigration.statements.join('\n'), /CREATE TABLE public\.alumni_community_events[\s\S]*tenant_id UUID NOT NULL[\s\S]*client_request_id UUID NOT NULL/i);
-assert.match(alumniEventsMigration.statements.join('\n'), /FORCE ROW LEVEL SECURITY[\s\S]*REVOKE ALL ON TABLE public\.alumni_community_events FROM PUBLIC, anon, authenticated/i);
-assert.match(alumniEventsMigration.statements.join('\n'), /GRANT EXECUTE ON FUNCTION public\.create_alumni_community_event[\s\S]*TO service_role/i);
-assert.match(alumniEventsMigration.statements.join('\n'), /p_actor_user_id[\s\S]*p_expected_role[\s\S]*p_tenant_id/);
-assert.match(alumniEventsMigration.statements.join('\n'), /pg_advisory_xact_lock[\s\S]*alumni-event:/);
-const alumniTracerMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270408000000_alumni_tracer_study.sql');
-assert(alumniTracerMigration, 'Alumni Tracer Study requires a forward-only tenant-scoped migration.');
-assert.match(alumniTracerMigration.statements.join('\n'), /CREATE TABLE public\.alumni_tracer_responses[\s\S]*tenant_id UUID NOT NULL[\s\S]*consent_confirmed_at TIMESTAMPTZ NOT NULL/i);
-assert.match(alumniTracerMigration.statements.join('\n'), /UNIQUE \(tenant_id, alumni_profile_id, survey_year\)/i);
-assert.match(alumniTracerMigration.statements.join('\n'), /FORCE ROW LEVEL SECURITY[\s\S]*REVOKE ALL ON TABLE public\.alumni_tracer_responses, public\.alumni_tracer_mutation_requests FROM PUBLIC, anon, authenticated, service_role/i);
-assert.match(alumniTracerMigration.statements.join('\n'), /p_consent_confirmed IS DISTINCT FROM TRUE[\s\S]*p_activity_status NOT IN/i);
-assert.match(alumniTracerMigration.statements.join('\n'), /v_permissions @> '\{"alumni": false\}'::jsonb/);
-assert.match(alumniTracerMigration.statements.join('\n'), /payload_fingerprint TEXT NOT NULL CHECK/);
-assert.match(alumniTracerMigration.statements.join('\n'), /v_payload_fingerprint := encode\(extensions\.digest/);
-assert.match(alumniTracerMigration.statements.join('\n'), /pg_advisory_xact_lock[\s\S]*alumni-tracer-request:[\s\S]*alumni-tracer-response:/);
-assert.match(alumniTracerMigration.statements.join('\n'), /GRANT EXECUTE ON FUNCTION public\.upsert_alumni_tracer_response[\s\S]*TO service_role/i);
-const quranCatalogMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270320000000_tahfidz_quran_surah_catalog.sql');
-assert(quranCatalogMigration, 'Canonical Quran reference data and Tahfidz validation need a forward-only migration.');
-assert.match(quranCatalogMigration.statements.join('\n'), /CREATE TABLE IF NOT EXISTS public\.quran_surahs/i);
-assert.match(quranCatalogMigration.statements.join('\n'), /surah_number SMALLINT/);
-assert.match(quranCatalogMigration.statements.join('\n'), /REVOKE ALL ON TABLE public\.quran_surahs FROM PUBLIC, anon, authenticated/i);
-assert.match(quranCatalogMigration.statements.join('\n'), /GRANT SELECT ON TABLE public\.quran_surahs TO service_role/i);
-assert.match(quranCatalogMigration.statements.join('\n'), /DROP TRIGGER IF EXISTS tahfidz_records_validate_quran_reference_insert/i);
-const quranLegacySql = readFileSync(new URL('../supabase/fixtures/applied-migrations/20261109145507_tahfidz_quran_surah_catalog.sql', import.meta.url), 'utf8');
-const quranLegacyAlias = compareMigrationVersions([quranCatalogMigration], [{
-  version: '20261109145507',
-  name: 'tahfidz_quran_surah_catalog',
-  statements: canonicalizeMigrationStatements(quranLegacySql),
-}]);
-assert.deepEqual(quranLegacyAlias.unknownApplied, []);
-assert.equal(quranLegacyAlias.statementMismatches.length, 0, 'VQE Quran alias must match the pinned historical SQL fingerprint.');
-assert.deepEqual(quranLegacyAlias.migrationAliasesPendingRepair, [{
-  from: '20261109145507', to: '20270320000000', name: 'tahfidz_quran_surah_catalog',
-}]);
-assert.equal(quranLegacyAlias.canContinueToStagingReview, false, 'The alias remains blocked until ledger repair is explicitly reviewed.');
-const alteredQuranAlias = compareMigrationVersions([quranCatalogMigration], [{
-  version: '20261109145507',
-  name: 'tahfidz_quran_surah_catalog',
-  statements: ['CREATE TABLE public.quran_surahs (surah_number text)'],
-}]);
-assert.equal(alteredQuranAlias.statementMismatches.length, 1, 'Unrecognized SQL must not pass as a verified Quran alias.');
-for (const aliasCase of [
-  {
-    from: '20261109145522',
-    to: '20270327000000',
-    name: 'tahfidz_persisted_leaderboard',
-    fileName: '20270327000000_tahfidz_persisted_leaderboard.sql',
-  },
-  {
-    from: '20261109145534',
-    to: '20270328000000',
-    name: 'tahfidz_bulk_daily_target_write_api',
-    fileName: '20270328000000_tahfidz_bulk_daily_target_write_api.sql',
-    appliedSqlFixture: '../supabase/fixtures/applied-migrations/20261109145534_tahfidz_bulk_daily_target_write_api.sql',
-  },
-  {
-    from: '20270312000000',
-    to: '20270329000000',
-    name: 'tahfidz_target_decimal_precision',
-    fileName: '20270329000000_tahfidz_target_decimal_precision.sql',
-    collidingSourceVersion: true,
-  },
-  {
-    from: '20270314000000',
-    to: '20270321000000',
-    name: 'cbt_tenant_settings_write_api',
-    fileName: '20270321000000_cbt_tenant_settings_write_api.sql',
-    collidingSourceVersion: true,
-  },
-  {
-    from: '20270315000000',
-    to: '20270322000000',
-    name: 'cbt_admin_dashboard_summary',
-    fileName: '20270322000000_cbt_admin_dashboard_summary.sql',
-    collidingSourceVersion: true,
-  },
-  {
-    from: '20270316000000',
-    to: '20270323000000',
-    name: 'cbt_admin_question_keyset_pages',
-    fileName: '20270323000000_cbt_admin_question_keyset_pages.sql',
-    collidingSourceVersion: true,
-  },
-  {
-    from: '20270317000000',
-    to: '20270324000000',
-    name: 'cbt_admin_student_roster_pages',
-    fileName: '20270324000000_cbt_admin_student_roster_pages.sql',
-  },
-  {
-    from: '20270318000000',
-    to: '20270325000000',
-    name: 'cbt_admin_assignment_pages',
-    fileName: '20270325000000_cbt_admin_assignment_pages.sql',
-  },
-  {
-    from: '20270319000000',
-    to: '20270326000000',
-    name: 'cbt_admin_exam_pages',
-    fileName: '20270326000000_cbt_admin_exam_pages.sql',
-  },
-]) {
-  const canonical = sourceMigrationsWithSql.find(({ fileName }) => fileName === aliasCase.fileName);
-  assert(canonical, `Canonical migration is missing: ${aliasCase.fileName}`);
-  const appliedSql = aliasCase.appliedSqlFixture
-    ? readFileSync(new URL(aliasCase.appliedSqlFixture, import.meta.url), 'utf8')
-    : canonical.statements.join(';\n');
-  const aliasReport = compareMigrationVersions(sourceMigrationsWithSql, [{
-    version: aliasCase.from,
-    name: aliasCase.name,
-    statements: canonicalizeMigrationStatements(appliedSql),
-  }]);
-  assert.deepEqual(aliasReport.unknownApplied, []);
-  assert.deepEqual(aliasReport.nameMismatches, [], `${aliasCase.name} alias name must match the source target.`);
-  assert.deepEqual(aliasReport.statementMismatches, [], `${aliasCase.name} VQE SQL must match the pinned source or legacy fingerprint.`);
-  assert.deepEqual(aliasReport.migrationAliasesPendingRepair, [{
-    from: aliasCase.from, to: aliasCase.to, name: aliasCase.name,
-  }]);
-  assert.deepEqual(aliasReport.validatedMigrationAliases, [{
-    from: aliasCase.from, to: aliasCase.to, name: aliasCase.name,
-  }]);
-  assert.equal(aliasReport.pending.some(({ version }) => version === aliasCase.to), false,
-    `${aliasCase.name} target must be recognized as already applied under its verified alias.`);
-  if (aliasCase.collidingSourceVersion) {
-    assert.equal(aliasReport.pending.some(({ version }) => version === aliasCase.from), true,
-      `${aliasCase.name} must leave the different source migration at the colliding version pending.`);
-    assert.equal(aliasReport.outOfOrderPending.some(({ version }) => version === aliasCase.from), true,
-      `${aliasCase.name} colliding source migration must remain an out-of-order gate.`);
-  }
-  assert.equal(aliasReport.canContinueToStagingReview, false,
-    `${aliasCase.name} remains blocked pending ledger reconciliation and ordered migration review.`);
-}
-const canonicalProductionCollisionVersions = [
-  '20270312000000',
-  '20270314000000',
-  '20270315000000',
-  '20270316000000',
-  '20270321000000',
-  '20270322000000',
-  '20270323000000',
-  '20270324000000',
-  '20270325000000',
-  '20270326000000',
-  '20270328000000',
-  '20270329000000',
-];
-const canonicalProductionCollisionLedger = canonicalProductionCollisionVersions.map((version) => {
-  const migration = sourceMigrationsWithSql.find((candidate) => candidate.version === version);
-  assert(migration, `Canonical production migration is missing: ${version}`);
-  return {
-    version,
-    name: migration.fileName.replace(/^\d{14}_/, '').replace(/\.sql$/i, ''),
-    statements: migration.statements,
-  };
-});
-const canonicalProductionCollisionReport = compareMigrationVersions(
-  sourceMigrationsWithSql,
-  canonicalProductionCollisionLedger,
-);
-assert.deepEqual(canonicalProductionCollisionReport.migrationAliasesPendingRepair, [],
-  'Canonical production migrations at source and colliding timestamps must not be treated as VQE aliases.');
-assert.deepEqual(canonicalProductionCollisionReport.validatedMigrationAliases, [],
-  'Canonical production migrations must not be reported as validated VQE aliases.');
-assert.deepEqual(canonicalProductionCollisionReport.repairedMigrationAliases, [],
-  'Canonical production migrations must not be reported as repaired VQE aliases.');
-assert.deepEqual(canonicalProductionCollisionReport.nameMismatches, []);
-assert.deepEqual(canonicalProductionCollisionReport.statementMismatches, []);
-assert(canonicalProductionCollisionVersions.every((version) =>
-  !canonicalProductionCollisionReport.pending.some((migration) => migration.version === version)),
-'Canonical production migrations must remain recognized as applied at their original versions.');
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270306000000_library_book_category_reference_writes.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270401000000_tahfidz_monthly_leaderboard.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270328000000_tahfidz_bulk_daily_target_write_api.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270329000000_tahfidz_target_decimal_precision.sql'));
-const bulkPrecisionGuardMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270402000000_tahfidz_bulk_target_precision_guard.sql');
-assert(bulkPrecisionGuardMigration, 'VQE batch RPC precision drift needs a forward-only correction.');
-assert.match(bulkPrecisionGuardMigration.statements.join('\n'), /p_ziyadah_pages_per_day <> trunc\(p_ziyadah_pages_per_day, 2\)/);
-assert.match(bulkPrecisionGuardMigration.statements.join('\n'), /p_murojaah_pages_per_day <> trunc\(p_murojaah_pages_per_day, 2\)/);
-assert.match(bulkPrecisionGuardMigration.statements.join('\n'), /REVOKE ALL ON FUNCTION public\.record_tahfidz_daily_targets_bulk[\s\S]*?FROM PUBLIC, anon, authenticated/i);
-assert.match(bulkPrecisionGuardMigration.statements.join('\n'), /GRANT EXECUTE ON FUNCTION public\.record_tahfidz_daily_targets_bulk[\s\S]*?TO service_role/i);
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270203000000_boarding_unit_scope.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270204000000_tahfidz_achievement_summary.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270205000000_guardian_self_registration.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270207000000_public_schema_migration_ownership.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270209000000_harden_ppdb_trigger_search_path.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270210000000_internalize_tenant_rls_helpers.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270211000000_optimize_profile_rls_initplans.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270212000000_optimize_core_tenant_query_indexes.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20261031225438_master_data_audit_feed.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270214120000_tenant_reference_relationships.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270215000000_harden_reference_relationship_contract.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270216000000_tenant_operational_choice_relationships.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270217000000_index_tenant_choice_foreign_keys.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270218000000_operational_relationships_and_naming_series.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270225000000_restore_idempotency_for_generated_identifiers.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270219000000_naming_series_master_data_ids.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270220000000_student_nis_source_idempotency.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270221000000_enforce_auto_business_identifiers.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270222000000_extend_naming_series_business_identifiers.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270223000000_additional_operational_naming_series.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270224000000_ga_business_identifier_update_guard.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270228000000_academic_record_cursor_indexes.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270301000000_academic_student_roster_pagination.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270302000000_academic_class_reference_pagination.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270303000000_master_data_student_import_relationships.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270304000000_student_room_assignment_reference_locks.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270305000000_academic_schedule_idempotency_retry.sql'));
-assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270306000000_library_book_category_reference_writes.sql'));
-const tenantSettingsConflictMigration = sourceMigrationsWithSql.find(
-  ({ fileName }) => fileName === '20270307000000_tenant_settings_conflict_http_409.sql'
-);
-assert(tenantSettingsConflictMigration, 'Tenant settings conflicts need a forward-only HTTP 409 migration.');
-assert.match(tenantSettingsConflictMigration.statements.join('\n'), /RAISE SQLSTATE 'PT409'/i);
-assert.doesNotMatch(tenantSettingsConflictMigration.statements.join('\n'), /ERRCODE\s*=\s*'40001'/i);
-const roomAssignmentLockMigration = sourceMigrationsWithSql.find(
-  ({ fileName }) => fileName === '20270304000000_student_room_assignment_reference_locks.sql'
-);
-assert.match(roomAssignmentLockMigration.statements.join('\n'), /WHERE id = p_tenant_id AND status = 'active'\s+FOR SHARE/i);
-assert.match(roomAssignmentLockMigration.statements.join('\n'), /SELECT \* INTO v_building[\s\S]*?WHERE tenant_id = p_tenant_id AND category = 'Gedung' AND id = v_building_id[\s\S]*?FOR SHARE/i);
-assert.doesNotMatch(roomAssignmentLockMigration.statements.join('\n'), /FOR KEY SHARE/i);
-const ppdbRoomLockFunction = roomAssignmentLockMigration.statements
-  .filter((statement) => statement.includes('CREATE OR REPLACE FUNCTION public.onboard_accepted_ppdb_candidate('))
-  .join('\n');
-assert.match(ppdbRoomLockFunction, /WHERE id = p_tenant_id AND status = 'active'[\s\S]*?FOR SHARE/i);
-assert.equal([...ppdbRoomLockFunction.matchAll(/\bFOR SHARE\b/gi)].length, 4);
-assert.match(
-  sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270302000000_academic_class_reference_pagination.sql').statements.join('\n'),
-  /lower\(name\) text_pattern_ops/i
-);
-assert(sourceMigrationsWithSql.every(({ statements }) => Array.isArray(statements) && statements.length > 0));
+È™\œÚ[Û‹š[S˜[YKİ][Y[ÈJHOˆ
+ÃBˆ™\œÚ[Û‹Bˆ˜[YNˆ›ÙXİ[Û“Z\ÜÚ[™ÓY]Y]U™\œÚ[ÛœËš\Ê™\œÚ[ÛŠCBˆÈ[Bˆˆš[S˜[YKœ™\XÙJ×—ÌMWËË	ÉÊKœ™\XÙJ×œÜ[	ÚK	ÉÊKBˆİ][Y[Îˆ›ÙXİ[Û“Z\ÜÚ[™ÓY]Y]U™\œÚ[ÛœËš\Ê™\œÚ[ÛŠHÈ[ˆİ][Y[ËBˆJJNÃB˜\ÜÙ\™\]X[
+ØœÙ\™Y›ÙXİ[Û“ZYÜ˜][ÛœË›[™İÊNÃB˜ÛÛœİ›ÙXİ[Û˜\Ù[[™HHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊÛİ\˜ÙSZYÜ˜][ÛœÕÚ]Ü[ØœÙ\™Y›ÙXİ[Û“ZYÜ˜][ÛœÊNÃB˜\ÜÙ\™\]X[
+›ÙXİ[Û˜\Ù[[™K˜\YYÛİ[ÊNÃB˜\ÜÙ\™\]X[
+›ÙXİ[Û˜\Ù[[™K›]\İ\YY™\œÚ[Û‹	ÌŒŒLŒŒ	ÊNÃB˜\ÜÙ\™\]X[
+›ÙXİ[Û˜\Ù[[™Kœ[™[™Ë›[™İLJNÃB˜\ÜÙ\™Y\\]X[
+Bˆ›ÙXİ[Û˜\Ù[[™K›İ]Ù“Ü™\”[™[™Ë›X\
 
-const migrationIndex = (fileName) => sourceMigrationsWithSql.findIndex((migration) => migration.fileName === fileName);
-const tenantReferencesIndex = migrationIndex('20270214120000_tenant_reference_relationships.sql');
-const requiredPredecessors = [
-  '20270126000000_tenant_enterprise_units.sql',
-  '20270128000000_finance_expense_unit_scope.sql',
-  '20270129000000_finance_budget_unit_scope.sql',
-  '20270130000000_master_data_unit_assignment.sql',
-  '20270201000000_academic_unit_scope.sql',
-];
-for (const fileName of requiredPredecessors) {
-  const index = migrationIndex(fileName);
-  assert(index >= 0, `Migration prasyarat tidak ditemukan: ${fileName}`);
-  assert(tenantReferencesIndex > index, `${fileName} harus dijalankan sebelum migrasi katalog tenant`);
-}
-const referenceContractIndex = migrationIndex('20270215000000_harden_reference_relationship_contract.sql');
-assert(referenceContractIndex >= 0);
-assert(tenantReferencesIndex < referenceContractIndex);
+È™\œÚ[ÛˆJHOˆ™\œÚ[ÛŠKBˆË‹‹œ›ÙXİ[Û“Z\ÜÚ[™ÓZYÜ˜][Û•™\œÚ[Ûœ×KBŠNÃB˜\ÜÙ\™\]X[
+›ÙXİ[Û˜\Ù[[™K[šÛ›İÛ\YY›[™İ
+NÃB˜\ÜÙ\™Y\\]X[
+Bˆ›ÙXİ[Û˜\Ù[[™K›˜[YSZ\ÛX]Ú\Ë›X\
 
-const sqlLocal = listLocalMigrations(
-  ['20270101000000_profiles.sql'],
-  () => '-- local comment\nCREATE TABLE profiles (id uuid PRIMARY KEY);'
-);
-const sqlApplied = parseAppliedMigrationsOutput(JSON.stringify([{
-  version: '20270101000000',
-  name: 'profiles',
-  statements: ['-- comment from the database\nCREATE TABLE profiles (id uuid PRIMARY KEY)'],
-}]));
-const matchingSql = compareMigrationVersions(sqlLocal, sqlApplied);
-assert.equal(matchingSql.statementMismatches.length, 0);
-assert.equal(matchingSql.canContinueToStagingReview, true);
+È™\œÚ[ÛˆJHOˆ™\œÚ[ÛŠKBˆË‹‹œ›ÙXİ[Û“Z\ÜÚ[™ÓY]Y]U™\œÚ[Ûœ×KBŠNÃB˜\ÜÙ\™Y\\]X[
+Bˆ›ÙXİ[Û˜\Ù[[™Kœİ][Y[Z\ÛX]Ú\Ë›X\
 
-// Supabase can store a migration file as one ledger element; split it safely
-// before comparing it with the local statement list, including dollar-quoted bodies.
-const bundledSql = [
-  '-- a complete migration may arrive as one stored string',
-  'CREATE TABLE profiles (id uuid PRIMARY KEY);',
-  'CREATE FUNCTION profile_probe() RETURNS void LANGUAGE plpgsql AS $body$',
-  'BEGIN PERFORM 1; RETURN; END;',
-  '$body$;',
-  'GRANT SELECT ON profiles TO authenticated;',
-].join('\n');
-const bundledLocal = listLocalMigrations(
-  ['20270103000000_bundled.sql'],
-  () => bundledSql
-);
-const bundledApplied = parseAppliedMigrationsOutput(JSON.stringify([{
-  version: '20270103000000',
-  name: 'bundled',
-  statements: [bundledSql],
-}]));
-const bundledReport = compareMigrationVersions(bundledLocal, bundledApplied);
-assert.equal(bundledLocal[0].statements.length, 3);
-assert.equal(bundledApplied[0].statements.length, 3);
-assert.equal(bundledReport.statementMismatches.length, 0);
-assert.equal(bundledReport.canContinueToStagingReview, true);
+È™\œÚ[Û‹™X\ÛÛˆJHOˆ
+È™\œÚ[Û‹™X\ÛÛˆJJKBˆË‹‹œ›ÙXİ[Û“Z\ÜÚ[™ÓY]Y]U™\œÚ[Ûœ×K›X\
 
-const emptyAppliedStatement = compareMigrationVersions(sqlLocal, [{
-  version: '20270101000000',
-  name: 'profiles',
-  statements: [';'],
-}]);
-assert.equal(emptyAppliedStatement.statementMismatches[0].reason, 'missing');
+™\œÚ[ÛŠHOˆ
+È™\œÚ[Û‹™X\ÛÛˆ	ÛZ\ÜÚ[™ÉÈJJKBŠNÃB˜\ÜÙ\™\]X[
+›ÙXİ[Û˜\Ù[[™K˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+›ÙXİ[Û˜\Ù[[™JKÛXšZ[XH\šH™\œÚH\˜ZÚ\ˆ]X˜\ÙKÊNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+›ÙXİ[Û˜\Ù[[™JKÌŒŒLÌLLŒLËŠ›X\İ\—Ù]WÚ[\ÜØÜ™X]WÛÛ›KÊNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+›ÙXİ[Û˜\Ù[[™JKÌŒŒLÌLŒMÎŠ›X\İ\—Ù]WØ]Y]Ù™YYÊNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+›ÙXİ[Û˜\Ù[[™JKÜİ][Y[ÔSYHYÙ\ˆÛÜÛÛ™ËÊNÃBƒB˜ÛÛœİÛÓY]Y]SZ\ÜÚ[™ÓZYÜ˜][ÛœÈHÛİ\˜ÙSZYÜ˜][ÛœÕÚ]Ü[™š[\Š
+È™\œÚ[ÛˆJHOƒBˆÉÌŒŒLŒL	Ë	ÌŒŒLŒŒ	×Kš[˜ÛY\Ê™\œÚ[ÛŠCBŠNÃB˜ÛÛœİZ\ÜÚ[™ÓYÙ\“˜[Y\ÈHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊÛÓY]Y]SZ\ÜÚ[™ÓZYÜ˜][ÛœËÃBˆÈ™\œÚ[Ûˆ	ÌŒŒLŒL	Ë˜[YNˆ[KBˆÈ™\œÚ[Ûˆ	ÌŒŒLŒŒ	Ë˜[YNˆ[KB—JNÃB˜\ÜÙ\™Y\\]X[
+Z\ÜÚ[™ÓYÙ\“˜[Y\Ë›˜[YSZ\ÛX]Ú\Ë›X\
 
-const changedSql = compareMigrationVersions(sqlLocal, [{
-  version: '20270101000000',
-  name: 'profiles',
-  statements: ['CREATE TABLE profiles (id text PRIMARY KEY)'],
-}]);
-assert.equal(changedSql.statementMismatches.length, 1);
-assert.equal(changedSql.canContinueToStagingReview, false);
-assert.match(formatReport(changedSql), /statement SQL pada ledger/);
+È™\œÚ[ÛˆJHOˆ™\œÚ[ÛŠKÉÌŒŒLŒL	Ë	ÌŒŒLŒŒ	×JNÃB˜\ÜÙ\™Y\\]X[
+Z\ÜÚ[™ÓYÙ\“˜[Y\Ëœİ][Y[Z\ÛX]Ú\Ë›X\
 
-const absentSql = compareMigrationVersions(sqlLocal, [{ version: '20270101000000', name: 'profiles', statements: null }]);
-assert.equal(absentSql.statementMismatches[0].reason, 'missing');
-assert.equal(absentSql.canContinueToStagingReview, false);
+È™\œÚ[Û‹™X\ÛÛˆJHOˆ
+È™\œÚ[Û‹™X\ÛÛˆJJKÃBˆÈ™\œÚ[Ûˆ	ÌŒŒLŒL	Ë™X\ÛÛˆ	ÛZ\ÜÚ[™ÉÈKBˆÈ™\œÚ[Ûˆ	ÌŒŒLŒŒ	Ë™X\ÛÛˆ	ÛZ\ÜÚ[™ÉÈKB—JNÃB˜\ÜÙ\™\]X[
+Z\ÜÚ[™ÓYÙ\“˜[Y\Ë˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+Z\ÜÚ[™ÓYÙ\“˜[Y\ÊKÛ˜[XHZYÜ˜][ÛˆYHYÙ\ˆÛÜÛÛ™ËÊNÃB˜\ÜÙ\›X]Ú
+›Ü›X]™\Ü
+Z\ÜÚ[™ÓYÙ\“˜[Y\ÊKÜİ][Y[ÔSYHYÙ\ˆÛÜÛÛ™ËÊNÃBƒB˜ÛÛœİÜ›Û™ÓYÙ\“˜[YHHÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊØØ[ŞÈ™\œÚ[Ûˆ	ÌŒÌLL	Ë˜[YNˆ	ÙY™™\™[Û˜[YIÈWJNÃB˜\ÜÙ\™\]X[
+Ü›Û™ÓYÙ\“˜[YK›˜[YSZ\ÛX]Ú\Ë›[™İJNÃB˜\ÜÙ\™\]X[
+Ü›Û™ÓYÙ\“˜[YK˜Ø[ÛÛ[YUÔİYÚ[™Ô™]šY]Ë˜[ÙJNÃBƒB˜\ÜÙ\›İÜÊ
 
-const tenantReferenceMigration = sourceMigrationsWithSql.find(({ fileName }) =>
-  fileName === '20270214120000_tenant_reference_relationships.sql'
-);
-const oldTenantReferenceAlias = compareMigrationVersions([tenantReferenceMigration], [{
-  version: '20261101015832',
-  name: 'tenant_reference_relationships',
-  statements: tenantReferenceMigration.statements,
-}]);
-assert.deepEqual(oldTenantReferenceAlias.unknownApplied, []);
-assert.equal(oldTenantReferenceAlias.pending.length, 0);
-assert.equal(oldTenantReferenceAlias.statementMismatches.length, 0);
-assert.deepEqual(oldTenantReferenceAlias.migrationAliasesPendingRepair, [{
-  from: '20261101015832', to: '20270214120000', name: 'tenant_reference_relationships',
-}]);
-assert.deepEqual(oldTenantReferenceAlias.validatedMigrationAliases, [{
-  from: '20261101015832', to: '20270214120000', name: 'tenant_reference_relationships',
-}]);
-assert.equal(oldTenantReferenceAlias.canContinueToStagingReview, false);
-assert.match(formatReport(oldTenantReferenceAlias), /riwayat migrasi staging masih memakai versi lama/);
-assert.match(formatReport(oldTenantReferenceAlias), /SQL cocok persis/);
+HOˆÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊØØ[ÉÚ[˜[Y]™\œÚ[Û‰×JKİYZÈ˜[YÊNÃB˜\ÜÙ\›İÜÊ
 
-const academicClassReferenceMigration = sourceMigrationsWithSql.find(({ fileName }) =>
-  fileName === '20270302000000_academic_class_reference_pagination.sql'
-);
-const oldAcademicClassReferenceAlias = compareMigrationVersions([academicClassReferenceMigration], [{
-  version: '20261105070231',
-  name: 'academic_class_reference_pagination',
-  statements: academicClassReferenceMigration.statements,
-}]);
-assert.deepEqual(oldAcademicClassReferenceAlias.unknownApplied, []);
-assert.equal(oldAcademicClassReferenceAlias.pending.length, 0);
-assert.equal(oldAcademicClassReferenceAlias.statementMismatches.length, 0);
-assert.deepEqual(oldAcademicClassReferenceAlias.migrationAliasesPendingRepair, [{
-  from: '20261105070231', to: '20270302000000', name: 'academic_class_reference_pagination',
-}]);
-assert.deepEqual(oldAcademicClassReferenceAlias.validatedMigrationAliases, [{
-  from: '20261105070231', to: '20270302000000', name: 'academic_class_reference_pagination',
-}]);
-assert.equal(oldAcademicClassReferenceAlias.canContinueToStagingReview, false);
-assert.match(formatReport(oldAcademicClassReferenceAlias), /SQL cocok persis/);
+HOˆÛÛ\\™SZYÜ˜][Û•™\œÚ[ÛœÊØØ[ÉÌŒÌLL	Ë	ÌŒÌLL	×JKÙ\ZØ]ÊNÃB˜\ÜÙ\™Y\\]X[
+\œÙP\YYZYÜ˜][ÛœÓİ]]
+	ÖŞÈ™\œÚ[ÛˆˆŒŒÌLL‹›˜[YH›[WIÊKÃBˆÈ™\œÚ[Ûˆ	ÌŒÌLL	Ë˜[YNˆ[İ][Y[Îˆ[KB—JNÃB˜\ÜÙ\›İÜÊ
 
-const roomAssignmentReferenceMigration = sourceMigrationsWithSql.find(({ fileName }) =>
-  fileName === '20270304000000_student_room_assignment_reference_locks.sql'
-);
-const oldRoomAssignmentReferenceAlias = compareMigrationVersions([roomAssignmentReferenceMigration], [{
-  version: '20261106151606',
-  name: 'student_room_assignment_reference_locks',
-  statements: roomAssignmentReferenceMigration.statements,
-}]);
-assert.deepEqual(oldRoomAssignmentReferenceAlias.unknownApplied, []);
-assert.equal(oldRoomAssignmentReferenceAlias.pending.length, 0);
-assert.equal(oldRoomAssignmentReferenceAlias.statementMismatches.length, 0);
-assert.deepEqual(oldRoomAssignmentReferenceAlias.migrationAliasesPendingRepair, [{
-  from: '20261106151606', to: '20270304000000', name: 'student_room_assignment_reference_locks',
-}]);
-assert.deepEqual(oldRoomAssignmentReferenceAlias.validatedMigrationAliases, [{
-  from: '20261106151606', to: '20270304000000', name: 'student_room_assignment_reference_locks',
-}]);
-assert.equal(oldRoomAssignmentReferenceAlias.canContinueToStagingReview, false);
-assert.match(formatReport(oldRoomAssignmentReferenceAlias), /SQL cocok persis/);
+HOˆ\œÙP\YYZYÜ˜][ÛœÓİ]]
+	Û›İZœÛÛ‰ÊKØZØ[ˆ”ÓÓ‹ÊNÃBƒB˜ÛÛœİØØ[Ü[[ˆHÜ[[š\›Û›Y[œ›ÛQ]X˜\ÙU\›
+	ÜÜİÜ™\Ü[‹ËÜÜİÜ™\Îœ	MÜĞØØ[ÜİMÌŒ‹ÜÜİÜ™\ÉÊNÃB˜\ÜÙ\™\]X[
+ØØ[Ü[[‹”ÔTÔÕÓÔ‘	ÜÜÉÊNÃB˜\ÜÙ\™\]X[
+ØØ[Ü[[‹”ÔÔÓSÑK	Ù\ØX›IÊNÃB˜\ÜÙ\™\]X[
+ØØ[Ü[[‹”ÔÔ•	ÍMÌŒ‰ÊNÃB˜\ÜÙ\™\]X[
+ØØ[Ü[[‹”ÓÔSÓ”Ë	ËXÈY˜][İ˜[œØXİ[Û—Ü™XYÛÛ›O[Û‰ÊNÃBƒB˜ÛÛœİ™[[İTÜ[[ˆHÜ[[š\›Û›Y[œ›ÛQ]X˜\ÙU\›
+	ÜÜİÜ™\Ü[‹ËÜÜİÜ™\Îœ	MÜĞ‹™^[\Kš[˜[YMÌ‹ÜÜİÜ™\ÉÊNÃB˜\ÜÙ\™\]X[
+™[[İTÜ[[‹”ÔÔÓSÑK	Ü™\]Z\™IÊNÃB˜\ÜÙ\›İÜÊBˆ
 
-const changedAcademicClassReferenceAlias = compareMigrationVersions([academicClassReferenceMigration], [{
-  version: '20261105070231',
-  name: 'academic_class_reference_pagination',
-  statements: ['CREATE TABLE public.academic_class_alias_mismatch (id UUID PRIMARY KEY)'],
-}]);
-assert.equal(changedAcademicClassReferenceAlias.statementMismatches.length, 1);
-assert.equal(changedAcademicClassReferenceAlias.canContinueToStagingReview, false);
+HOˆÜ[[š\›Û›Y[œ›ÛQ]X˜\ÙU\›
+	ÜÜİÜ™\Ü[‹ËÜÜİÜ™\Îœ	MÜĞ‹™^[\Kš[˜[YÜÜİÜ™\ÏÜÜÛ[ÙOY\ØX›IÊKBˆÔÔÓ[ÙKÃBŠNÃB˜\ÜÙ\›İÜÊ
 
-const repairedAcademicClassReferenceAlias = compareMigrationVersions([academicClassReferenceMigration], [{
-  version: '20270302000000',
-  name: null,
-  statements: null,
-}]);
-assert.equal(repairedAcademicClassReferenceAlias.statementMismatches.length, 0);
-assert.deepEqual(repairedAcademicClassReferenceAlias.repairedMigrationAliases, [{
-  version: '20270302000000', name: 'academic_class_reference_pagination',
-}]);
-assert.equal(repairedAcademicClassReferenceAlias.canContinueToStagingReview, true);
+HOˆÜ[[š\›Û›Y[œ›ÛQ]X˜\ÙU\›
+	ÚÎ‹ËÙ‹™^[\Kš[˜[Y	ÊKÜ›İÚÛÛÊNÃB˜\ÜÙ\™\]X[
+BˆÜ[[š\›Û›Y[œ›ÛQ]X˜\ÙU\›
+	ÜÜİÜ™\Ü[‹ËÜÜİÜ™\ÎœĞÎŒWNMÌ‹ÜÜİÜ™\ÉÊK”ÒÔÕBˆ	ÎŒIÃBŠNÃB˜\ÜÙ\™\]X[
+Bˆ]X˜\ÙU\›œ›ÛTİ\X˜\ÙTİ]\Ê	ĞTWÕT“Z‹ËÌLËŒŒŒNMÌŒW‘—ÕT“HœÜİÜ™\Ü[‹ËÜÜİÜ™\ÎœÜİÜ™\ĞLËŒŒŒNMÌŒ‹ÜÜİÜ™\È‰ÊKBˆ	ÜÜİÜ™\Ü[‹ËÜÜİÜ™\ÎœÜİÜ™\ĞLËŒŒŒNMÌŒ‹ÜÜİÜ™\ÉÃBŠNÃB˜\ÜÙ\™\]X[
+Bˆ]X˜\ÙU\›œ›ÛTİ\X˜\ÙTİ]\Ê	Ù^Ü—ÕT“\ÜİÜ™\Ü[‹ËÜÜİÜ™\ÎœÜİÜ™\ĞLËŒŒŒNMÌŒ‹ÜÜİÜ™\ÉÊKBˆ	ÜÜİÜ™\Ü[‹ËÜÜİÜ™\ÎœÜİÜ™\ĞLËŒŒŒNMÌŒ‹ÜÜİÜ™\ÉÃBŠNÃB˜\ÜÙ\›İÜÊ
 
-const changedTenantReferenceAlias = compareMigrationVersions([tenantReferenceMigration], [{
-  version: '20261101015832',
-  name: 'tenant_reference_relationships',
-  statements: ['CREATE TABLE public.tenant_reference_items (id text PRIMARY KEY)'],
-}]);
-assert.equal(changedTenantReferenceAlias.statementMismatches.length, 1);
-assert.equal(changedTenantReferenceAlias.canContinueToStagingReview, false);
-
-const repairedTenantReferenceAlias = compareMigrationVersions([tenantReferenceMigration], [{
-  version: '20270214120000',
-  name: null,
-  statements: null,
-}]);
-assert.equal(repairedTenantReferenceAlias.unknownApplied.length, 0);
-assert.equal(repairedTenantReferenceAlias.nameMismatches.length, 0);
-assert.equal(repairedTenantReferenceAlias.statementMismatches.length, 0);
-assert.deepEqual(repairedTenantReferenceAlias.repairedMigrationAliases, [{
-  version: '20270214120000', name: 'tenant_reference_relationships',
-}]);
-assert.equal(repairedTenantReferenceAlias.canContinueToStagingReview, true);
-assert.match(formatReport(repairedTenantReferenceAlias), /telah direkonsiliasi dengan migration repair/);
-
-const changedRepairedTenantReferenceAlias = compareMigrationVersions([tenantReferenceMigration], [{
-  version: '20270214120000',
-  name: 'tenant_reference_relationships',
-  statements: ['CREATE TABLE public.tenant_reference_items (id text PRIMARY KEY)'],
-}]);
-assert.equal(changedRepairedTenantReferenceAlias.statementMismatches.length, 1);
-assert.equal(changedRepairedTenantReferenceAlias.canContinueToStagingReview, false);
-assert.throws(() => compareMigrationVersions([tenantReferenceMigration], [
-  { version: '20261101015832', name: 'tenant_reference_relationships', statements: tenantReferenceMigration.statements },
-  { version: '20270214120000', name: 'tenant_reference_relationships', statements: tenantReferenceMigration.statements },
-]), /duplikat/);
-
-const normal = compareMigrationVersions(local, [{ version: '20270101000000', name: 'profiles' }]);
-assert.equal(normal.appliedCount, 1);
-assert.equal(normal.pending.length, 1);
-assert.equal(normal.pending[0].version, '20270102000000');
-assert.equal(normal.canContinueToStagingReview, true);
-assert.match(formatReport(normal), /Migration yang belum tercatat \(1\)/);
-
-const unknownRemote = compareMigrationVersions(local, [{ version: '20261231000000', name: 'not_in_repository' }]);
-assert.deepEqual(unknownRemote.unknownApplied, ['20261231000000']);
-assert.equal(unknownRemote.canContinueToStagingReview, false);
-assert.match(formatReport(unknownRemote), /HENTIKAN/);
-assert.doesNotMatch(formatReport(unknownRemote), /selaras/);
-
-const outOfOrder = compareMigrationVersions(local, [{ version: '20270102000000', name: 'guardians' }]);
-assert.deepEqual(outOfOrder.outOfOrderPending.map(({ version }) => version), ['20270101000000']);
-assert.equal(outOfOrder.canContinueToStagingReview, false);
-
-// Regression fixture for the local upgrade-rehearsal boundary through
-// 20261206000000, including the migration Supabase recorded as 20261031104213.
-// The already-applied staging alias is covered separately below.
-const missingStagingMetadataVersions = new Set(['20261205000000', '20261206000000']);
-const observedStagingMigrations = sourceMigrationsWithSql
-  .filter(({ version }) => version <= '20261206000000')
-  .map(({ version, fileName, statements }) => ({
-    version,
-    name: missingStagingMetadataVersions.has(version)
-      ? null
-      : fileName.replace(/^\d{14}_/, '').replace(/\.sql$/i, ''),
-    // Mirror the observed gap without embedding staging SQL in this fixture.
-    statements: missingStagingMetadataVersions.has(version) ? null : statements,
-  }));
-assert.equal(observedStagingMigrations.length, 49);
-const stagingBaselineSource = sourceMigrationsWithSql.filter(({ version }) => version <= '20270302000000');
-assert.equal(stagingBaselineSource.length, 135);
-const stagingBaseline = compareMigrationVersions(stagingBaselineSource, observedStagingMigrations);
-assert.equal(stagingBaseline.appliedCount, 49);
-assert.equal(stagingBaseline.latestAppliedVersion, '20261206000000');
-assert.equal(stagingBaseline.pending.length, 86);
-assert.equal(stagingBaseline.pending[0].version, '20261207000000');
-assert.equal(stagingBaseline.pending.at(-1).version, '20270302000000');
-assert.equal(stagingBaseline.outOfOrderPending.length, 0);
-assert.equal(stagingBaseline.unknownApplied.length, 0);
-assert.deepEqual(stagingBaseline.nameMismatches.map(({ version }) => version), [...missingStagingMetadataVersions]);
-assert.deepEqual(stagingBaseline.statementMismatches.map(({ version, reason }) => ({ version, reason })), [
-  { version: '20261205000000', reason: 'missing' },
-  { version: '20261206000000', reason: 'missing' },
-]);
-assert.equal(stagingBaseline.canContinueToStagingReview, false);
-assert.match(formatReport(stagingBaseline), /HENTIKAN/);
-
-// Regression fixture for the read-only PTSAS Production inventory captured on
-// 2026-11-06: 47 applied versions through 20261206000000, two missing older
-// migrations, and two existing rows with missing name/statement metadata.
-const productionMissingMigrationVersions = new Set([
-  '20261031104213',
-  '20261031225438',
-]);
-const productionMissingMetadataVersions = new Set([
-  '20261205000000',
-  '20261206000000',
-]);
-const productionSourceAtBoundary = sourceMigrationsWithSql
-  .filter(({ version }) => version <= '20261206000000');
-assert.equal(productionSourceAtBoundary.length, 49);
-const observedProductionMigrations = productionSourceAtBoundary
-  .filter(({ version }) => !productionMissingMigrationVersions.has(version))
-  .map(({ version, fileName, statements }) => ({
-    version,
-    name: productionMissingMetadataVersions.has(version)
-      ? null
-      : fileName.replace(/^\d{14}_/, '').replace(/\.sql$/i, ''),
-    statements: productionMissingMetadataVersions.has(version) ? null : statements,
-  }));
-assert.equal(observedProductionMigrations.length, 47);
-const productionBaseline = compareMigrationVersions(sourceMigrationsWithSql, observedProductionMigrations);
-assert.equal(productionBaseline.appliedCount, 47);
-assert.equal(productionBaseline.latestAppliedVersion, '20261206000000');
-assert.equal(productionBaseline.pending.length, 125);
-assert.deepEqual(
-  productionBaseline.outOfOrderPending.map(({ version }) => version),
-  [...productionMissingMigrationVersions],
-);
-assert.equal(productionBaseline.unknownApplied.length, 0);
-assert.deepEqual(
-  productionBaseline.nameMismatches.map(({ version }) => version),
-  [...productionMissingMetadataVersions],
-);
-assert.deepEqual(
-  productionBaseline.statementMismatches.map(({ version, reason }) => ({ version, reason })),
-  [...productionMissingMetadataVersions].map((version) => ({ version, reason: 'missing' })),
-);
-assert.equal(productionBaseline.canContinueToStagingReview, false);
-assert.match(formatReport(productionBaseline), /lebih lama dari versi terakhir database/);
-assert.match(formatReport(productionBaseline), /20261031104213.*master_data_import_create_only/);
-assert.match(formatReport(productionBaseline), /20261031225438.*master_data_audit_feed/);
-assert.match(formatReport(productionBaseline), /statement SQL pada ledger kosong/);
-
-const twoMetadataMissingMigrations = sourceMigrationsWithSql.filter(({ version }) =>
-  ['20261205000000', '20261206000000'].includes(version)
-);
-const missingLedgerNames = compareMigrationVersions(twoMetadataMissingMigrations, [
-  { version: '20261205000000', name: null },
-  { version: '20261206000000', name: null },
-]);
-assert.deepEqual(missingLedgerNames.nameMismatches.map(({ version }) => version), ['20261205000000', '20261206000000']);
-assert.deepEqual(missingLedgerNames.statementMismatches.map(({ version, reason }) => ({ version, reason })), [
-  { version: '20261205000000', reason: 'missing' },
-  { version: '20261206000000', reason: 'missing' },
-]);
-assert.equal(missingLedgerNames.canContinueToStagingReview, false);
-assert.match(formatReport(missingLedgerNames), /nama migration pada ledger kosong/);
-assert.match(formatReport(missingLedgerNames), /statement SQL pada ledger kosong/);
-
-const wrongLedgerName = compareMigrationVersions(local, [{ version: '20270101000000', name: 'different_name' }]);
-assert.equal(wrongLedgerName.nameMismatches.length, 1);
-assert.equal(wrongLedgerName.canContinueToStagingReview, false);
-
-assert.throws(() => compareMigrationVersions(local, ['invalid-version']), /tidak valid/);
-assert.throws(() => compareMigrationVersions(local, ['20270101000000', '20270101000000']), /duplikat/);
-assert.deepEqual(parseAppliedMigrationsOutput('[{"version":"20270101000000","name":null}]'), [
-  { version: '20270101000000', name: null, statements: null },
-]);
-assert.throws(() => parseAppliedMigrationsOutput('not-json'), /bukan JSON/);
-
-const localPsqlEnv = psqlEnvironmentFromDatabaseUrl('postgresql://postgres:p%40ss@localhost:54322/postgres');
-assert.equal(localPsqlEnv.PGPASSWORD, 'p@ss');
-assert.equal(localPsqlEnv.PGSSLMODE, 'disable');
-assert.equal(localPsqlEnv.PGPORT, '54322');
-assert.equal(localPsqlEnv.PGOPTIONS, '-c default_transaction_read_only=on');
-
-const remotePsqlEnv = psqlEnvironmentFromDatabaseUrl('postgresql://postgres:p%40ss@db.example.invalid:5432/postgres');
-assert.equal(remotePsqlEnv.PGSSLMODE, 'require');
-assert.throws(
-  () => psqlEnvironmentFromDatabaseUrl('postgresql://postgres:p%40ss@db.example.invalid/postgres?sslmode=disable'),
-  /SSL mode/
-);
-assert.throws(() => psqlEnvironmentFromDatabaseUrl('https://db.example.invalid'), /protokol/);
-assert.equal(
-  psqlEnvironmentFromDatabaseUrl('postgresql://postgres:pw@[::1]:5432/postgres').PGHOST,
-  '::1'
-);
-assert.equal(
-  databaseUrlFromSupabaseStatus('API_URL=http://127.0.0.1:54321\nDB_URL="postgresql://postgres:postgres@127.0.0.1:54322/postgres"'),
-  'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
-);
-assert.equal(
-  databaseUrlFromSupabaseStatus('export DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres'),
-  'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
-);
-assert.throws(() => databaseUrlFromSupabaseStatus('API_URL=http://127.0.0.1:54321'), /DB_URL/);
-
-assert.match(READ_ONLY_LEDGER_QUERY, /BEGIN READ ONLY/);
-assert.match(READ_ONLY_LEDGER_QUERY, /SELECT COALESCE/);
-assert.match(READ_ONLY_LEDGER_QUERY, /version::text/);
-assert.match(READ_ONLY_LEDGER_QUERY, /'name', name/);
-assert.match(READ_ONLY_LEDGER_QUERY, /'statements', statements/);
-assert.match(READ_ONLY_LEDGER_QUERY, /COMMIT/);
-assert.doesNotMatch(READ_ONLY_LEDGER_QUERY, /\b(?:INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE)\b/i);
-
-console.log('Supabase migration preflight logic passed: version/name/SQL lineage comparison, safe SQL parsing, duplicate/unknown versions, TLS enforcement, and read-only SQL.');
-
-
+HOˆ]X˜\ÙU\›œ›ÛTİ\X˜\ÙTİ]\Ê	ĞTWÕT“Z‹ËÌLËŒŒŒNMÌŒIÊKÑ—ÕT“ÊNÃBƒB˜\ÜÙ\›X]Ú
+‘PQÓÓ“WÓQÑT—ÔUQT–KĞ‘QÒSˆ‘PQÓ“KÊNÃB˜\ÜÙ\›X]Ú
+‘PQÓÓ“WÓQÑT—ÔUQT–KÔÑSPÕÓĞSTĞÑKÊNÃB˜\ÜÙ\›X]Ú
+‘PQÓÓ“WÓQÑT—ÔUQT–Kİ™\œÚ[Û^ÊNÃB˜\ÜÙ\›X]Ú
+‘PQÓÓ“WÓQÑT—ÔUQT–KÉÛ˜[YIË˜[YKÊNÃB˜\ÜÙ\›X]Ú
+‘PQÓÓ“WÓQÑT—ÔUQT–KÉÜİ][Y[ÉËİ][Y[ËÊNÃB˜\ÜÙ\›X]Ú
+‘PQÓÓ“WÓQÑT—ÔUQT–KĞÓÓSRUÊNÃB˜\ÜÙ\™Ù\Ó›İX]Ú
+‘PQÓÓ“WÓQÑT—ÔUQT–K×ŠÎ’S”ÑT•TU_SU_STŸ“ÔÔ‘PU_•SĞUJW‹ÚJNÃBƒB˜ÛÛœÛÛK›ÙÊ	Ôİ\X˜\ÙHZYÜ˜][Ûˆ™Y›YÚÙÚXÈ\ÜÙYˆ™\œÚ[Û‹Û˜[YKÔÔS[™XYÙHÛÛ\\š\ÛÛ‹ØY™HÔS\œÚ[™Ë\XØ]Kİ[šÛ›İÛˆ™\œÚ[ÛœËÈ[™›Ü˜Ù[Y[[™™XY[Û›HÔS‰ÊNÃBƒBƒB
