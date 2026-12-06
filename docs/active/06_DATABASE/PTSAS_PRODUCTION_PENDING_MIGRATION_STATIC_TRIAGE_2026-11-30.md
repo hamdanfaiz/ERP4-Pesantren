@@ -100,3 +100,16 @@ Penanda awal ditemukan: DML pada 45/71 file dan DROP pada 12/71 file. Ini hanya 
 ## Kesimpulan
 
 71 versi adalah **selisih ledger yang perlu direkonsiliasi**, bukan antrean migration yang siap dijalankan. Inventaris ini membantu menemukan migration yang layak diperiksa lebih dulu; ia tidak mengubah gerbang Production yang saat ini menunggu full DDL comparison, dependency order, rehearsal, serta bukti backup/restore.
+
+
+## Addendum — revalidasi 6 Desember 2026
+
+Pada tree source PR #320 `518911f`, terdapat 172 file migrasi. Ledger PTSAS memuat 100 versi: 97 pasangan versi/nama cocok, tiga nama kosong, 72 versi source belum tercatat, dan tidak ada versi Production di luar source. Ledger VQE staging cocok 172/172, termasuk migrasi terbaru `20270410000000_pegawai_operational_rbac.sql`. Snapshot lengkap ada di [rekonsiliasi ledger 6 Desember](PRODUCTION_MIGRATION_LEDGER_SNAPSHOT_2026-12-06.md).
+
+Tambahan ini memperluas daftar historis 71 versi per 30 November dengan satu migrasi yang belum ada di Production:
+
+| Versi | File source | Penanda SQL terdeteksi | Fokus review manual |
+|---|---|---|---|
+| `20270410000000` | `20270410000000_pegawai_operational_rbac.sql` | ALTER=4, FUNCTION=6, GRANT=1, INSERT=1, UPDATE=2, DROP=2 | tinjau penggantian constraint role, kompatibilitas data profil yang sudah ada, batas izin Pegawai, serta hak EXECUTE fungsi dan consumer terkait; INSERT/UPDATE berada dalam definisi function, bukan dijalankan langsung oleh migrasi; DROP merujuk pada penggantian constraint, bukan penghapusan tabel |
+
+Indikator agregat menjadi DML pada 46/72 file dan DROP pada 13/72 file. Ini hanya penanda token statis. DDL Production aktual dan efek manual belum dibandingkan; migrasi ini belum mendapat persetujuan untuk Production.
