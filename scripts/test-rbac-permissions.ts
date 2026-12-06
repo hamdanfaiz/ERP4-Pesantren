@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, libraryStudentScope, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
+import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
 import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
@@ -75,6 +75,23 @@ assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance",
 }), false, "attendance writes require the attendance record field permission");
 assert.equal(isValidRolePermissionOverrides({ "hris.tab.attendance": true, "hris.action.record-attendance": true }, "Pegawai"), true);
 assert.equal(isValidRolePermissionOverrides({ "finance.tab.bills": true }, "Pegawai"), false, "a staff account cannot store overrides outside its role ceiling");
+const normalizedPegawaiOverrides = normalizeUserRolePermissionOverrides("Pegawai", pegawaiAttendancePermissions);
+assert.deepEqual(normalizedPegawaiOverrides, {
+  "hris.tab.employees": true,
+  "hris.tab.attendance": true,
+  "hris.action.record-attendance": true,
+  "hris.field.employee-directory": true,
+  "hris.field.attendance-records": true,
+});
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance", {
+  ...pegawaiAttendancePermissions,
+  ...normalizedPegawaiOverrides,
+}), true, "API permission normalization preserves an explicit Pegawai grant beside its module assignment");
+const normalizedUstadzOverrides = normalizeUserRolePermissionOverrides("Ustadz", {
+  tahfidz: true,
+  "tahfidz.tab.badges": false,
+});
+assert.deepEqual(normalizedUstadzOverrides, { "tahfidz.tab.badges": false }, "normalization preserves a valid explicit denial");
 assert.equal(isValidModulePermissions({ hris: true, "hris.tab.attendance": true }), true);
 assert.equal(isModuleAccessible("SuperAdmin", retiredModule), false);
 assert.equal(isModuleAccessible("Admin", retiredModule, { ecosystem: true }), false);
