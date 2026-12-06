@@ -3,8 +3,9 @@
 ## Posisi source
 
 - Repo resmi tetap `hamdanfaiz/ERP4-Pesantren`, branch deploy utama `main`.
-- PR #320 masih **open/draft** pada head GitHub `312f3a6eb14a775400f8592dfc538f1cef33c9db`; PR #319 masih **open** pada `4899d028cbe634b9ef0bbe85d056671082a05939`.
-- Checkout lokal untuk pekerjaan Pegawai berada di `erp4-employee-role-20261206`. Perubahan di bawah masih **belum di-commit atau dipush**; preview PR #320 belum memuat patch lokal ini.
+- PR #320 masih **open/draft**; commit RBAC Pegawai `1574a7e3f911a071facb5b9c2259a7294399dce4` sudah dipush ke branch `codex/rbac-screen-field-20261128`. CI database run `47605390163` masih antre saat checkpoint diperbarui.
+- PR #319 masih **open** pada `4899d028cbe634b9ef0bbe85d056671082a05939`; halaman commit yang dibuka hanya menampilkan perubahan kode dan tidak memerlukan tindakan manual.
+- Checkout lokal untuk pekerjaan Pegawai berada di `erp4-employee-role-20261206`. Preview PR #320 belum diperbarui ke commit `1574a7e`; tunggu Hostinger menayangkan hash baru sebelum UAT.
 - Jangan memasukkan `.supabase-cli-home/` atau file `.env` ke commit. `.supabase-cli-home/` adalah keadaan lokal alat, bukan bagian produk.
 
 ## Perubahan lokal yang sedang ditinjau
@@ -17,11 +18,11 @@
 ## Verifikasi yang sudah dilakukan
 
 - **76/76 tes lokal/unit** lulus, tidak termasuk tes `test:db*` dan tes API terikat target yang dijelaskan di bawah.
-- `npm run lint`, `npm run build`, `test:migration-preflight`, `test:rbac-permissions`, `test:ci-coverage` (86/86 skrip package tercakup workflow Supabase DB), dan `test:supabase-runtime-no-firebase` lulus.
+- `npm run lint`, `npm run build`, `test:migration-preflight`, `test:rbac-permissions`, `test:ci-coverage` (86/86 skrip package tercakup workflow Supabase DB), dan `test:supabase-runtime-no-firebase` lulus sebelum commit `1574a7e`.
 - Guard runtime memeriksa 193 modul aktif, 275 file source tanpa impor paket Firebase, tanpa dependency Firebase, dan 26 route Supabase; route migrasi legacy tertutup serta kebijakan penyimpanan browser lulus. Ini memverifikasi jalur runtime source, bukan seluruh konfigurasi cloud atau penghapusan referensi historis dari dokumentasi.
 - Empat tes API ber-fixture sintetis pada VQE lulus: Dokumen Digital, Finance Storage, Library Storage, dan Tahfidz Runtime. Skrip menyelesaikan pembersihan fixture. Tes `test:api:auth-tenant` berhenti sebelum membuat fixture karena hanya mendukung Supabase lokal dan CLI/Docker lokal tidak tersedia.
 - Build berhasil, dengan peringatan dependency Zod dan chunk PDF sekitar 1,46 MB melewati ambang 500 KB.
-- Jumlah 20 assertion pgTAP cocok dengan `plan(20)`, tetapi **pgTAP belum dijalankan** karena Supabase CLI dan Docker lokal tidak tersedia. CI pada commit yang memuat patch ini juga belum berjalan.
+- Jumlah 20 assertion pgTAP cocok dengan `plan(20)`, tetapi **pgTAP belum dikonfirmasi lulus**. Supabase CLI dan Docker lokal tidak tersedia; workflow CI database untuk commit `1574a7e` masih pending dan menjadi gate berikutnya.
 
 ## Staging dan Production
 
@@ -39,8 +40,8 @@
 
 ## Langkah lanjut
 
-1. Tinjau diff lokal dan pastikan hanya file fitur, migrasi, tes, dan checkpoint yang dipilih untuk commit; jangan sertakan `.supabase-cli-home/`.
-2. Setelah commit terbit ke branch PR #320, tunggu CI dan preview Hostinger untuk hash yang sama.
-3. Jalankan pgTAP/rehearsal migrasi secara berurutan pada VQE, lalu UAT role Pegawai untuk empat modul dan uji penolakan akses endpoint.
+1. Tunggu CI database dan pgTAP pada commit `1574a7e`; jangan sertakan `.supabase-cli-home/` dalam commit apa pun.
+2. Tunggu preview Hostinger menyajikan hash `1574a7e`, lalu jalankan UAT role Pegawai untuk empat modul serta penolakan akses endpoint.
+3. Setelah CI dan code review migrasi lulus, lakukan rehearsal/aplikasi migrasi di VQE staging saja, lalu verifikasi ledger dan UAT simpan-baca.
 4. Selesaikan preview/UAT PR #319.
 5. Sebelum Production: rekonsiliasi DDL dan ledger, urutan dependensi, serta bukti backup dan restore. Tidak ada promosi Production sebelum gate tersebut terpenuhi.
