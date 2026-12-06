@@ -2,8 +2,8 @@
 
 ## Posisi saat ini
 
-- Repo resmi: `hamdanfaiz/ERP4-Pesantren`. PR #320 masih **open/draft** pada branch `codex/rbac-screen-field-20261128`. Kode PR tersinkron pada `9252443a6ede3c4b7f9f95d5035701a58039c2d5`; head dokumentasi terbaru `a2f3960b598fcc642f68da4894a2f3a43060fee1`.
-- CI PR #320 run `47628539660` pada head terbaru **lulus 3/3 job**: replay migrasi/API auth/pgTAP, build dan Firebase guard, serta instalasi NPM.
+- Repo resmi: `hamdanfaiz/ERP4-Pesantren`. PR #320 masih **open/draft** pada branch `codex/rbac-screen-field-20261128`. Kode PR tersinkron pada `9252443a6ede3c4b7f9f95d5035701a58039c2d5`; pembaruan setelah sinkronisasi itu hanya mengubah dokumentasi status.
+- CI PR #320 run `47629770286` pada head terbaru **lulus 3/3 job**: replay migrasi/API auth/pgTAP pada Supabase lokal terisolasi, build dan Firebase guard, serta instalasi NPM. Tes API lintas modul, Storage, dan backup/restore lokal juga lulus; database staging dan Production tidak diubah.
 - PR #319 sudah digabung pada commit `f07d362e7989b3278661c4094688fe62b6458200`; pemilik menyatakan berhasil mengganti sandi dan masuk kembali.
 - Checkout kerja lokal: `erp4-employee-role-20261206`, commit lokal `db01edf`. Jangan masukkan `.supabase-cli-home/` atau file `.env` ke Git.
 - UAT UI Pegawai pada preview yang menyajikan head terbaru belum terverifikasi. Belum ada akun atau fixture Pegawai baru yang dibuat dalam checkpoint ini.
