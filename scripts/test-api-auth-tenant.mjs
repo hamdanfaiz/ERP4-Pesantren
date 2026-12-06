@@ -2282,7 +2282,7 @@ async function main() {
         PII_FINGERPRINT_KEY: piiFingerprintKey,
         SUPABASE_MASTER_DATA_RUNTIME_ENABLED: 'true',
         SUPABASE_MASTER_DATA_IMPORT_ENABLED: 'false',
-        PUBLIC_APP_URL: 'http://localhost:3000',
+        PUBLIC_APP_URL: 'https://erp4.example.test',
         SUPABASE_COMMUNICATION_RUNTIME_ENABLED: 'true',
         SUPABASE_FINANCE_RUNTIME_ENABLED: 'true',
         SUPABASE_BOARDING_PERMITS_RUNTIME_ENABLED: 'true',

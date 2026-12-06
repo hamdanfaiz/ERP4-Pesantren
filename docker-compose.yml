@@ -33,6 +33,7 @@ services:
       VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?Set VITE_SUPABASE_URL to the browser-reachable Supabase API URL}
       APP_URL: ${APP_URL:-}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      AUTH_REDIRECT_ALLOWED_ORIGINS: ${AUTH_REDIRECT_ALLOWED_ORIGINS:-}
       PUBLIC_PPDB_ENABLED: ${PUBLIC_PPDB_ENABLED:-false}
       PUBLIC_PPDB_TENANT_ID: ${PUBLIC_PPDB_TENANT_ID:-}
       PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:-}
@@ -98,4 +99,5 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 3
+
 

@@ -16,11 +16,13 @@ const exampleVariables = new Set(
 );
 assert.match(compose, /^\s+PUBLIC_PPDB_ENABLED: \$\{PUBLIC_PPDB_ENABLED:-false\}$/m, "public PPDB must stay disabled by default in customer Compose deployments");
 assert.match(compose, /^\s+PUBLIC_PPDB_TENANT_ID: \$\{PUBLIC_PPDB_TENANT_ID:-\}$/m, "public PPDB tenant must be supplied only to the server container");
+assert.match(compose, /^\s+AUTH_REDIRECT_ALLOWED_ORIGINS: \$\{AUTH_REDIRECT_ALLOWED_ORIGINS:-\}$/m, "optional Auth preview redirect origins must be passed only to the server container");
 assert.match(example, /^PUBLIC_PPDB_ENABLED=false$/m, ".env.example must keep public PPDB disabled");
 assert.match(example, /^PUBLIC_PPDB_TENANT_ID=$/m, ".env.example must not select a tenant for public PPDB");
 assert.doesNotMatch(compose, /^\s+VITE_PUBLIC_PPDB_(?:ENABLED|TENANT_ID):/m, "public PPDB server settings must not enter browser runtime config");
 assert.match(compose, /^\s+WA_GATEWAY_API_KEY: \$\{WA_GATEWAY_API_KEY:-\}$/m, "OpenWA API key must be passed as an optional server-only secret");
 assert.doesNotMatch(compose, /^\s+VITE_WA_GATEWAY_API_KEY:/m, "OpenWA API key must never be exposed to the browser");
+assert.doesNotMatch(compose, /^\s+VITE_AUTH_REDIRECT_ALLOWED_ORIGINS:/m, "Auth redirect allowlist must never be exposed to the browser");
 const missingVariables = composeVariables.filter((name) => !exampleVariables.has(name));
 assert.deepEqual(
   missingVariables,
@@ -57,3 +59,4 @@ for (const line of example.split(/\r?\n/)) {
 }
 
 console.log(`Customer environment example: ${composeVariables.length} Compose variables documented; secret placeholders are empty.`);
+

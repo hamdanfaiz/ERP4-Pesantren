@@ -2,25 +2,24 @@
 
 ### Kemajuan yang dapat dipertanggungjawabkan
 
-- **Kematangan source/runtime: sekitar 85%. Kesiapan handoff/UAT/cutover: sekitar 55%** sebagai estimasi konservatif berbobot (source 50%, UAT lintas modul/role 25%, cutover Production 25%; komponen diperkirakan 85%, 30%, dan 20%). Persentase ini indikator pekerjaan, bukan hitungan fitur yang lulus.
-- Revisi dari estimasi 60% pada 30 November mencerminkan konfirmasi baru bahwa PR #319 tidak memiliki deployment preview di hPanel, sehingga UAT pemulihan sandi belum bisa dilakukan pada kandidat terkini, serta tinjauan cutover yang tetap menunjukkan gap ledger dan belum adanya bukti kesetaraan DDL atau backup/restore Production.
-- Hanya dua PR yang masih terbuka: [#319](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/319) dan [#320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320). Keduanya tidak digabung pada checkpoint ini.
+- **Kematangan source/runtime: sekitar 85%. Kesiapan handoff/UAT/cutover: sekitar 58%** sebagai estimasi berbobot (source 50%, UAT lintas modul/role 25%, cutover Production 25%; komponen diperkirakan 85%, 40%, dan 30%). Persentase ini indikator pekerjaan, bukan hitungan fitur yang lulus.
+- PR #319 sudah digabung ke `main` pada commit `f07d362e7989b3278661c4094688fe62b6458200`. Pemilik mengonfirmasi tautan pemulihan berhasil dipakai untuk mengganti sandi dan masuk kembali; host serta commit aplikasi yang melayani UAT tersebut belum diverifikasi independen.
+- Hasil pencarian GitHub terkini menemukan satu PR terbuka: [#320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih draft. PR #320 belum boleh dianggap selesai sampai UAT izin akun pada antarmuka dan endpoint dibuktikan pada revisi yang sedang ditinjau.
 
 ### Bukti source, CI, dan preview
 
-- PR #319 head `4899d028`: tiga job CI wajib lulus. Pemilik memeriksa hPanel dan mengonfirmasi tidak ada deployment PR #319. Preview tidak dapat dipakai; alur pemulihan sandi belum lulus UAT.
-- PR #320 head GitHub `7967e2e`: workflow Supabase database `47605657910` gagal saat PostgreSQL mem-parse fungsi penjaga Laundry dalam migrasi Pegawai; pgTAP belum dimulai. Perbaikan lokal menunggu push dan replay baru. PR tetap open/draft. Preview Hostinger terakhir yang terverifikasi menyajikan hash `312f3a6`, jadi patch baru belum terverifikasi di UI.
-- Guard aktif memverifikasi runtime Supabase-only: 193 modul aktif, 275 file source tanpa impor Firebase, 26 route Supabase, dan tanpa dependency Firebase runtime. Ini tidak berarti seluruh string/helper arsip lama sudah dihapus dari repository; kode historis/kompatibilitas yang tidak aktif masih tersimpan.
-- Pada iterasi lokal 6 Desember, 76/76 tes unit/lokal lulus; empat tes API ber-fixture sintetis juga lulus pada VQE. Tes API auth-tenant dan tes DB lokal tidak berjalan karena mengharuskan Supabase CLI/Docker lokal. Migrasi RBAC Pegawai kini memiliki 22 assertion pgTAP; replay CI sebelumnya menemukan dan mengarahkan perbaikan sintaks, sedangkan hasil replay ulang masih menunggu; lihat [checkpoint terbaru](CHECKPOINT_2026-12-06_EMPLOYEE_RBAC.md).
-- UAT lintas role belum lengkap: pembatasan izin spesifik setelah login ulang dan penolakan endpoint untuk semua role, serta akun Wali dan petugas per unit, belum tervalidasi menyeluruh. Riwayat UAT sebelumnya tetap dicatat pada bagian di bawah.
+- PR #320 head `06180532cc21e80767d16611f002642f0bcefd78` lulus CI run `47614684240` pada tiga job wajib. Tes lokal yang sudah lulus pada head tersebut meliputi lint, tes RBAC, HRIS jabatan, verifier Supabase-only/Firebase, dan kontrak flag deployment pelanggan.
+- Pemeriksaan source pada head PR memastikan runtime Supabase-only: 193 modul aktif, 275 berkas source tanpa impor Firebase, 26 route Supabase aktif, serta 26 route migrasi lama tertutup. Guard ini tidak menghapus seluruh kata atau catatan historis Firebase dari dokumentasi.
+- UAT RBAC UI belum terkonfirmasi. Pemilik melaporkan halaman `403 Forbidden`; alamat penyebab belum dipastikan. Pemeriksaan lokal tidak menemukan server yang sedang mendengarkan port 3002. Jangan mengubah izin akun atau database untuk mengatasi halaman 403 tingkat hosting.
+- Worktree lokal `erp4-pr320-review-delta-20261205` masih berisi perubahan staged, unstaged, dan file baru yang belum menjadi bagian PR. Salah satunya migrasi `20270410000000_tahfidz_teacher_feedback.sql` memakai versi yang sama dengan migrasi `pegawai_operational_rbac` pada PR #320. Keduanya belum digabung atau diterapkan; konflik versi harus diselesaikan sebelum paket apa pun dipromosikan.
 
 ### Status database dan batas cutover
 
-- VQE staging: ledger **171/171** cocok dengan source.
-- PTSAS Production: **100 entri**, **97 pasangan versi/nama cocok**, **71 versi source belum tercatat**, **3 versi ledger tanpa nama**, dan tidak ada versi ledger asing. Ini metadata saja, bukan bukti kesetaraan DDL.
+- VQE staging: ledger **172/172** pasangan versi/nama cocok dengan 172 file migrasi PR #320.
+- PTSAS Production: **100 entri**, **97 pasangan versi/nama cocok**, **72 versi source belum tercatat**, **3 versi ledger tanpa nama**, dan tidak ada versi ledger asing. Ini metadata saja, bukan bukti kesetaraan DDL.
 - Pemeriksaan katalog baca-saja 6 Desember menemukan 188 tabel/partisi publik di VQE dan 162 di PTSAS; seluruhnya mengaktifkan RLS dan FORCE RLS. Rincian serta batas pemeriksaan ada di [snapshot rekonsiliasi metadata Production](../06_DATABASE/PRODUCTION_MIGRATION_LEDGER_SNAPSHOT_2026-12-06.md).
-- Tidak ada perubahan DDL, migrasi, data, Auth, Storage, feature flag, atau konfigurasi Supabase Production. Jangan promosikan migrasi sampai ledger, DDL aktual, urutan, dan prosedur restore direkonsiliasi.
-- Gerbang berikutnya: perbaiki koneksi/preview Hostinger untuk PR #319; lanjutkan UAT role dan izin rinci PR #320; minta tim backend merekonsiliasi drift Production dan menyediakan bukti restore; setelah itu baru nilai promosi.
+- Tidak ada perubahan DDL, migrasi, data, Auth, Storage, feature flag, atau konfigurasi Supabase Production. Tim backend masih perlu membandingkan DDL Production, meninjau urutan migrasi, serta membuktikan backup dan restore sebelum cutover.
+- Gerbang berikutnya: pulihkan akses preview untuk UAT PR #320, verifikasi izin tab dan API sebagai Admin/Ustadz, jalankan CI pada revisi sinkron, lalu tinjau Production bersama tim backend. Jangan promosikan migrasi massal untuk menutup selisih ledger.
 
 ---
 

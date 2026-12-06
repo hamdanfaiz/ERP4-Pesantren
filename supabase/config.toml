@@ -18,8 +18,8 @@ major_version = 17
 port = 54323
 
 [auth]
-# Allow only the local test app redirect required by guardian invitation E2E.
-additional_redirect_urls = ["http://localhost:3000/**"]
+# Allow local and reserved-domain test redirects for guardian invitation E2E.
+additional_redirect_urls = ["http://localhost:3000/**", "https://erp4.example.test/**"]
 
 [edge_runtime]
 enabled = true
