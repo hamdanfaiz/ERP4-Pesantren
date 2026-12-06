@@ -2,16 +2,18 @@
 
 ### Kemajuan yang dapat dipertanggungjawabkan
 
-- **Kematangan source/runtime: sekitar 85%. Kesiapan handoff/UAT/cutover: sekitar 58%** sebagai estimasi berbobot (source 50%, UAT lintas modul/role 25%, cutover Production 25%; komponen diperkirakan 85%, 40%, dan 30%). Persentase ini indikator pekerjaan, bukan hitungan fitur yang lulus.
+- **Kematangan source/runtime: sekitar 85%. Kesiapan handoff/UAT/cutover: sekitar 60%** sebagai indikator berbobot: source 50% × 85%, UAT lintas modul/role 25% × 40%, dan cutover Production 25% × 30% (42,5 + 10 + 7,5 = 60). Angka ini bukan hitungan fitur yang lulus.
 - PR #319 sudah digabung ke `main` pada commit `f07d362e7989b3278661c4094688fe62b6458200`. Pemilik mengonfirmasi tautan pemulihan berhasil dipakai untuk mengganti sandi dan masuk kembali; host serta commit aplikasi yang melayani UAT tersebut belum diverifikasi independen.
-- Hasil pencarian GitHub terkini menemukan satu PR terbuka: [#320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih draft. PR #320 belum boleh dianggap selesai sampai UAT izin akun pada antarmuka dan endpoint dibuktikan pada revisi yang sedang ditinjau.
+- Hanya satu PR yang masih terbuka: [#320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih draft. Head terbaru `9252443a6ede3c4b7f9f95d5035701a58039c2d5` menyinkronkan PR dengan `main` dan memperbarui lockfile keamanan. PR #320 belum selesai sampai UAT izin akun pada antarmuka dan endpoint dibuktikan.
 
 ### Bukti source, CI, dan preview
 
-- PR #320 head `06180532cc21e80767d16611f002642f0bcefd78` lulus CI run `47614684240` pada tiga job wajib. Tes lokal yang sudah lulus pada head tersebut meliputi lint, tes RBAC, HRIS jabatan, verifier Supabase-only/Firebase, dan kontrak flag deployment pelanggan.
-- Pemeriksaan source pada head PR memastikan runtime Supabase-only: 193 modul aktif, 275 berkas source tanpa impor Firebase, 26 route Supabase aktif, serta 26 route migrasi lama tertutup. Guard ini tidak menghapus seluruh kata atau catatan historis Firebase dari dokumentasi.
-- UAT RBAC UI belum terkonfirmasi. Pemilik melaporkan halaman `403 Forbidden`; alamat penyebab belum dipastikan. Pemeriksaan lokal tidak menemukan server yang sedang mendengarkan port 3002. Jangan mengubah izin akun atau database untuk mengatasi halaman 403 tingkat hosting.
-- Worktree lokal `erp4-pr320-review-delta-20261205` masih berisi perubahan staged, unstaged, dan file baru yang belum menjadi bagian PR. Salah satunya migrasi `20270410000000_tahfidz_teacher_feedback.sql` memakai versi yang sama dengan migrasi `pegawai_operational_rbac` pada PR #320. Keduanya belum digabung atau diterapkan; konflik versi harus diselesaikan sebelum paket apa pun dipromosikan.
+- CI run `47627404317` pada head PR terbaru lulus **3/3 job**: build frontend/Firebase bundle guard, instalasi NPM pelanggan, serta migrasi/API auth/tenant/pgTAP. Validasi lokal juga lulus untuk lint, build produksi, tes RBAC, pemulihan akun, 232 route API privat, flag deployment, HRIS, dan leaderboard Tahfidz.
+- `npm ci` berhasil memakai lockfile yang diperbarui; audit dependensi menghasilkan **0 kerentanan**. Paket rentan transitif `dompurify` dan `ws` sudah diperbarui ke versi patch.
+- Pemeriksaan runtime Supabase-only terbaru memeriksa 194 modul aktif dan 276 berkas source tanpa impor paket Firebase; tidak ditemukan dependency Firebase. Ada 26 route Supabase aktif dan 26 route migrasi lama tertutup. Ini tidak berarti catatan historis Firebase sudah dihapus dari seluruh dokumentasi.
+- UAT RBAC UI belum terkonfirmasi. Pemilik berhasil login setelah mengganti sandi, tetapi melaporkan preview PR #320 tidak dapat dimuat. Catatan Hostinger masih menunjukkan commit lama `0618053`; pemeriksaan HTTP workspace juga menerima koneksi yang di-reset. Belum ada perubahan izin akun atau database untuk mengatasi masalah preview ini.
+- Uji integrasi API di mesin lokal memerlukan Supabase CLI dan Docker yang belum terpasang. Job migrasi/API/pgTAP CI untuk head terbaru sudah lulus, jadi hasil tersebut tersedia di GitHub walau belum dapat diulang lokal.
+- Worktree terpisah `erp4-pr320-review-delta-20261205` masih menyimpan pekerjaan staged, unstaged, dan file baru yang belum masuk PR. Migrasi opsional `20270410000000_tahfidz_teacher_feedback.sql` memakai versi yang sama dengan migrasi `pegawai_operational_rbac` di PR #320. Keduanya belum digabung atau diterapkan; konflik versi harus diselesaikan sebelum pekerjaan itu dipromosikan.
 
 ### Status database dan batas cutover
 
@@ -19,7 +21,7 @@
 - PTSAS Production: **100 entri**, **97 pasangan versi/nama cocok**, **72 versi source belum tercatat**, **3 versi ledger tanpa nama**, dan tidak ada versi ledger asing. Ini metadata saja, bukan bukti kesetaraan DDL.
 - Pemeriksaan katalog baca-saja 6 Desember menemukan 188 tabel/partisi publik di VQE dan 162 di PTSAS; seluruhnya mengaktifkan RLS dan FORCE RLS. Rincian serta batas pemeriksaan ada di [snapshot rekonsiliasi metadata Production](../06_DATABASE/PRODUCTION_MIGRATION_LEDGER_SNAPSHOT_2026-12-06.md).
 - Tidak ada perubahan DDL, migrasi, data, Auth, Storage, feature flag, atau konfigurasi Supabase Production. Tim backend masih perlu membandingkan DDL Production, meninjau urutan migrasi, serta membuktikan backup dan restore sebelum cutover.
-- Gerbang berikutnya: pulihkan akses preview untuk UAT PR #320, verifikasi izin tab dan API sebagai Admin/Ustadz, jalankan CI pada revisi sinkron, lalu tinjau Production bersama tim backend. Jangan promosikan migrasi massal untuk menutup selisih ledger.
+- Gerbang berikutnya: pulihkan deployment preview PR #320, verifikasi simpan-baca serta penolakan izin pada UI/API sebagai Admin/Ustadz, lalu tinjau rekonsiliasi Production bersama tim backend. Jangan promosikan migrasi massal untuk menutup selisih ledger.
 
 ---
 
