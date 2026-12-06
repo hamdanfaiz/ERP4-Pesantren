@@ -1,47 +1,45 @@
-# Checkpoint — 6 Desember 2026: RBAC Pegawai dan verifikasi rilis
+# Checkpoint — 6 Desember 2026: RBAC Pegawai dan kesiapan rilis
 
-## Posisi source
+## Posisi saat ini
 
-- Repo resmi tetap `hamdanfaiz/ERP4-Pesantren`, branch deploy utama `main`.
-- PR #320 masih **open/draft**; commit RBAC Pegawai `1574a7e3f911a071facb5b9c2259a7294399dce4` sudah dipush ke branch `codex/rbac-screen-field-20261128`; head dokumentasi setelahnya `7967e2e16032d7a67e653a4fa8b809fdf98d6021`. CI run `47605657910` menemukan sintaks fungsi Laundry pada migration, sebelum pgTAP berjalan. Perbaikan telah dibuat lokal dan menunggu push/replay ulang.
-- PR #319 masih **open** pada `4899d028cbe634b9ef0bbe85d056671082a05939`; halaman commit yang dibuka hanya menampilkan perubahan kode dan tidak memerlukan tindakan manual.
-- Checkout lokal untuk pekerjaan Pegawai berada di `erp4-employee-role-20261206`. Preview PR #320 belum diperbarui ke commit `1574a7e`; tunggu Hostinger menayangkan hash baru sebelum UAT.
-- Jangan memasukkan `.supabase-cli-home/` atau file `.env` ke commit. `.supabase-cli-home/` adalah keadaan lokal alat, bukan bagian produk.
+- Repo resmi: `hamdanfaiz/ERP4-Pesantren`. PR #320 masih **open/draft** pada branch `codex/rbac-screen-field-20261128`, head `8cdc8e364e25bf81d199840ade85be6b39d5472b`.
+- CI PR #320 run `47608862830` **lulus**: replay seluruh migrasi pada Supabase lokal terisolasi dan pgTAP/API tests, build serta Firebase guard, dan instalasi NPM.
+- PR #319 masih open pada commit `4899d028cbe634b9ef0bbe85d056671082a05939`. Halaman commit yang dibuka tidak meminta tindakan; Anda tidak perlu menyetujui atau menjalankan apa pun di sana.
+- Checkout kerja lokal: `erp4-employee-role-20261206`, commit lokal `db01edf`. Jangan masukkan `.supabase-cli-home/` atau file `.env` ke Git.
+- UAT UI Pegawai pada preview yang menyajikan head terbaru belum terverifikasi. Belum ada akun atau fixture Pegawai baru yang dibuat dalam checkpoint ini.
 
-## Perubahan lokal yang sedang ditinjau
+## Perubahan RBAC Pegawai
 
-- Menambahkan role `Pegawai` dengan akses awal kosong. Admin dapat memberi hanya modul HRIS, Koperasi, Laundry, atau Donasi/Wakaf, lalu mengatur tab, tindakan, dan kelompok data yang diizinkan per akun.
-- Menegakkan batas modul pada API server dan helper database. Modul Finance dan Settings tetap tertutup untuk role Pegawai walaupun ada permission yang tidak valid.
-- Mempertahankan batas `SuperAdmin` untuk modul platform `settings`; perbaikan ini menghilangkan penolakan eskalasi palsu pada pemeriksaan role.
-- Menambahkan migrasi baru `20270410000000_pegawai_operational_rbac.sql` dan pgTAP `pegawai_operational_rbac.test.sql` berisi 20 assertion. Keduanya masih lokal dan belum diterapkan ke VQE maupun Production.
+- Role Pegawai mulai dengan akses kosong. Modul HRIS, Koperasi, Laundry, dan Donasi/Wakaf hanya bisa diberikan secara eksplisit; tab, tindakan, serta kelompok data juga dibatasi per akun.
+- Batas ditegakkan di UI, API, helper RLS, dan fungsi mutasi. Finance dan Settings tetap di luar batas Pegawai. Perilaku Admin dipertahankan.
+- Migrasi `20270410000000_pegawai_operational_rbac.sql` memiliki 24 assertion pgTAP. Perbaikan terakhir menyederhanakan pemeriksaan JSONB HRIS agar PostgreSQL dapat mem-parse guard; Admin tetap menerima pesan lama dan Pegawai tanpa grant tetap ditolak.
+- Fungsi guard di schema `public` yang diverifikasi tidak dapat dieksekusi langsung oleh `anon` atau `authenticated`. Helper RLS di schema `private` memakai fixed `search_path`, dapat digunakan oleh `authenticated`, dan tidak oleh `anon`.
 
-## Verifikasi yang sudah dilakukan
+## Verifikasi VQE staging
 
-- **76/76 tes lokal/unit** lulus, tidak termasuk tes `test:db*` dan tes API terikat target yang dijelaskan di bawah.
-- `npm run lint`, `npm run build`, `test:migration-preflight`, `test:rbac-permissions`, `test:ci-coverage` (86/86 skrip package tercakup workflow Supabase DB), dan `test:supabase-runtime-no-firebase` lulus sebelum commit `1574a7e`.
-- Guard runtime memeriksa 193 modul aktif, 275 file source tanpa impor paket Firebase, tanpa dependency Firebase, dan 26 route Supabase; route migrasi legacy tertutup serta kebijakan penyimpanan browser lulus. Ini memverifikasi jalur runtime source, bukan seluruh konfigurasi cloud atau penghapusan referensi historis dari dokumentasi.
-- Empat tes API ber-fixture sintetis pada VQE lulus: Dokumen Digital, Finance Storage, Library Storage, dan Tahfidz Runtime. Skrip menyelesaikan pembersihan fixture. Tes `test:api:auth-tenant` berhenti sebelum membuat fixture karena hanya mendukung Supabase lokal dan CLI/Docker lokal tidak tersedia.
-- Build berhasil, dengan peringatan dependency Zod dan chunk PDF sekitar 1,46 MB melewati ambang 500 KB.
-- Migrasi kini memiliki 22 assertion pgTAP (`plan(22)`), termasuk guard Laundry menolak Pegawai tanpa grant dan menerima grant eksplisit. **pgTAP belum lulus** karena CI sebelumnya berhenti saat parse migration; perbaikan syntax lokal telah lolos preflight statis dan menunggu replay CI berikutnya.
+- Target telah dicocokkan sebelum perubahan: ref `vqemuyzveuirlkvdggjd`, pooler `aws-0-ap-northeast-1.pooler.supabase.com`.
+- Dry-run CLI 2.122.0 menunjukkan tepat satu migration yang akan diterapkan. Setelah itu `db push --skip-vault` menerapkan migration yang sama; tidak mengubah Vault secrets.
+- Ledger baca-saja kini berisi **172 versi**, terakhir `20270410000000`; role constraint `public.profiles` juga menerima `pegawai`.
+- Tidak ada data, Auth, Storage, feature flag, atau Production yang diubah. Tidak ada fixture sintetis baru dibuat.
 
-## Staging dan Production
+## Tes yang lulus
 
-- VQE staging saat ini mencatat 171 migrasi sampai `20270409000000`; source GitHub pada PR #320 cocok 171/171. Migrasi lokal `20270410000000` belum diterapkan.
-- Snapshot Production baca-saja 6 Desember mencatat 100 entri ledger, 71 versi source yang belum tercatat, serta 3 versi ledger tanpa nama. Snapshot itu membandingkan metadata katalog; kesetaraan DDL penuh dan prosedur backup/restore Production belum dibuktikan.
-- Katalog terakhir menemukan 188 tabel/partisi publik pada VQE dan 162 pada PTSAS. Seluruh objek yang dihitung mengaktifkan RLS/FORCE RLS, tetapi ini tidak membuktikan kesetaraan fungsi, policy, trigger, indeks, constraint, route, atau Storage.
-- Tidak ada migrasi, data aplikasi, Auth, Storage, feature flag, konfigurasi, atau deployment Production yang diubah. Jangan promosikan seluruh selisih migration ledger dengan `db push`.
-- PR #319 belum punya deployment preview Hostinger yang dapat diuji; UAT reset password tetap tertunda. UAT lintas role/tenant, termasuk Pegawai baru dan penolakan API untuk semua permission turunan, belum lengkap.
+- CI run `47608862830`: seluruh job selesai sukses, termasuk replay baseline, database tests/pgTAP, build frontend dan Docker, Firebase runtime guard, serta install NPM.
+- Tes lokal: `test:migration-preflight`, `test:rbac-permissions`, `test:ci-coverage`, `test:hris-shift-scheduling`, `test:hris-job-title-catalog`, `test:supabase-runtime-no-firebase`, dan `test:api-route-auth-policy`.
+- Guard Supabase-only: 193 modul aktif, 275 file source tanpa impor Firebase, 26 route Supabase, tanpa dependency Firebase, dan tidak ada penulisan `localStorage` aktif.
+- Perintah test API tenant penuh hanya mendukung Supabase lokal, bukan VQE; test tersebut tidak dijalankan terhadap data staging.
 
-## Persentase progress
+## Production dan kesiapan
 
-- Kematangan source/runtime: **sekitar 85%**.
-- Handoff, UAT, dan kesiapan cutover Go Live: **sekitar 55%** (estimasi konservatif berbobot yang sudah dipakai di `COMMERCIAL_READINESS.md`, bukan hitungan fitur lulus).
-- Source/runtime Supabase-only sudah lolos guard statis. Produk **belum siap Go Live** karena UAT kandidat terbaru, replay pgTAP, rekonsiliasi skema/migrasi Production, dan bukti restore belum lengkap.
+- PTSAS Production **tidak disentuh**. Snapshot baca-saja terakhir menunjukkan ledger 100 entri, 71 versi source yang belum tercatat, dan 3 versi tanpa nama; kesetaraan DDL penuh dan bukti backup/restore belum tersedia.
+- PR #319 belum memiliki deployment PR di hPanel dan UAT pemulihan sandi belum lulus.
+- Progress estimasi berbobot: **source/runtime sekitar 86%**; **UAT, handoff, dan kesiapan cutover sekitar 58%**. Ini bukan persentase jumlah fitur dan bukan klaim siap go-live.
+- Produk belum dinyatakan siap Go Live.
 
-## Langkah lanjut
+## Langkah berikutnya
 
-1. Push perbaikan syntax Laundry, lalu tunggu CI database dan pgTAP mengulang seluruh replay; jangan sertakan `.supabase-cli-home/` dalam commit apa pun.
-2. Tunggu preview Hostinger menyajikan hash `1574a7e`, lalu jalankan UAT role Pegawai untuk empat modul serta penolakan akses endpoint.
-3. Setelah CI dan code review migrasi lulus, lakukan rehearsal/aplikasi migrasi di VQE staging saja, lalu verifikasi ledger dan UAT simpan-baca.
-4. Selesaikan preview/UAT PR #319.
-5. Sebelum Production: rekonsiliasi DDL dan ledger, urutan dependensi, serta bukti backup dan restore. Tidak ada promosi Production sebelum gate tersebut terpenuhi.
+1. Verifikasi preview PR #320 menyajikan head `8cdc8e3`, lalu UAT sebagai Pegawai untuk akses kosong, grant HRIS/operasional, penolakan Finance/Settings, dan batas API.
+2. Selesaikan UAT reset sandi PR #319 pada deployment preview yang benar.
+3. Lanjutkan audit interaksi role/tenant dan simpan-baca seluruh modul.
+4. Rekonsiliasi DDL dan ledger PTSAS, urutan migrasi, serta bukti backup/restore sebelum perubahan Production. Jangan memakai `db push` terhadap Production sampai semua prasyarat itu terbukti.
+
