@@ -2,7 +2,7 @@
 
 ## Tujuan dan batas pemeriksaan
 
-Snapshot ini memperbarui **metadata versi dan nama migrasi** untuk membantu handoff kepada tim backend. Pemeriksaan hanya memakai daftar migrasi source dan operasi Supabase baca-saja; tidak membaca DDL atau baris data aplikasi, tidak menjalankan SQL, dan tidak mengubah migrasi, database, feature flag, Auth, Storage, atau deployment.
+Snapshot ini memperbarui **metadata versi dan nama migrasi** untuk membantu handoff kepada tim backend. Pemeriksaan hanya memakai daftar migrasi source dan operasi Supabase baca-saja, termasuk query SELECT pada supabase_migrations.schema_migrations; tidak membaca DDL atau baris data aplikasi dan tidak mengubah migrasi, database, feature flag, Auth, Storage, atau deployment.
 
 ## Hasil perbandingan
 
@@ -17,6 +17,8 @@ Tiga versi PTSAS yang tidak memiliki nama adalah `20261205000000`, `202612060000
 
 Tidak ditemukan versi Production di luar 171 versi source. Rincian 71 versi yang tidak tercatat serta penanda triase SQL-nya ada pada [inventaris triase statis 30 November](PTSAS_PRODUCTION_PENDING_MIGRATION_STATIC_TRIAGE_2026-11-30.md). Inventaris itu berisi daftar untuk investigasi, **bukan** daftar perintah migrasi.
 
+Revalidasi baca-saja pada 6 Desember 2026 membandingkan seluruh versi/nama dari ledger PTSAS dengan 171 nama file migrasi pada source PR #320. Hasilnya tetap sama: 97 pasangan cocok, tiga baris pada versi yang sama tidak memiliki nama di ledger, 71 versi source belum tercatat, dan tidak ada versi ledger di luar source.
+
 ## Arti hasil dan tindak lanjut
 
 - VQE cocok dengan source pada metadata ledger saat diperiksa. Ini tidak membuktikan checksum, kesetaraan DDL, seluruh alur API, atau UAT setiap modul.
@@ -30,3 +32,4 @@ Tidak ditemukan versi Production di luar 171 versi source. Rincian 71 versi yang
 - Head PR #320: [`b0479df`](https://github.com/hamdanfaiz/ERP4-Pesantren/commit/b0479dfdd8913569866f8916c487ad3114f92572).
 - Daftar versi/nama pada VQE dan PTSAS dibaca melalui konektor Supabase dengan operasi `list_migrations` pada 6 Desember 2026.
 - Katalog database, DDL, dan record aplikasi tidak dibaca.
+
