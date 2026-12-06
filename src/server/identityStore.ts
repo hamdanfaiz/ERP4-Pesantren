@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHash, randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import { logIdentityStoreFailure } from "./identityDiagnostics";
 
 export class IdentityUnavailableError extends Error {}
@@ -569,12 +570,14 @@ export async function setAuthDisabled(uid: string, disabled: boolean): Promise<v
   if (error) throw new IdentityUnavailableError("Status autentikasi Supabase tidak dapat diperbarui.");
 }
 
-export async function createRecoveryLink(email: string): Promise<string> {
+export async function createRecoveryLink(email: string, requestOrigin?: string): Promise<string> {
   const supabase = supabaseAdmin();
+  const redirectTo = configuredPublicAppUrl(requestOrigin);
+  redirectTo.searchParams.set("passwordRecovery", "1");
   const { data, error } = await supabase.auth.admin.generateLink({
     type: "recovery",
     email,
-    options: { redirectTo: configuredPublicAppUrl().toString() },
+    options: { redirectTo: redirectTo.toString() },
   });
   const link = data?.properties?.action_link;
   if (error || !link) throw new IdentityUnavailableError("Gagal membuat tautan reset password.");
@@ -649,18 +652,67 @@ export async function listGuardianAccountCandidates(tenantId: string): Promise<G
     }))
     .sort((left, right) => left.name.localeCompare(right.name, "id"));
 }
-function configuredPublicAppUrl(): URL {
+function configuredPublicAppUrl(requestOrigin?: string): URL {
   const configured = String(process.env.PUBLIC_APP_URL || process.env.APP_URL || "").trim();
   let url: URL;
   try { url = new URL(configured); } catch {
-    throw new IdentityUnavailableError("PUBLIC_APP_URL belum dikonfigurasi untuk tautan undangan Wali.");
+    throw new IdentityUnavailableError("Alamat aplikasi publik belum dikonfigurasi untuk tautan akun.");
   }
   if (!["https:", "http:"].includes(url.protocol)
-      || (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname))
+      || (url.protocol !== "https:" && !isLoopbackHostname(url.hostname))
       || url.username || url.password || url.search || url.hash) {
-    throw new IdentityUnavailableError("PUBLIC_APP_URL tidak memenuhi konfigurasi keamanan.");
+    throw new IdentityUnavailableError("Alamat aplikasi publik tidak memenuhi konfigurasi keamanan.");
   }
+  const isProduction = String(process.env.NODE_ENV || "").trim().toLowerCase() === "production";
+  if (isProduction && (url.protocol !== "https:" || isLoopbackHostname(url.hostname))) {
+    throw new IdentityUnavailableError("Alamat aplikasi publik harus HTTPS dan tidak boleh mengarah ke localhost pada layanan production.");
+  }
+
+  if (!requestOrigin) return url;
+
+  const requested = parseAuthRedirectOrigin(requestOrigin, "Asal permintaan");
+  const allowedOrigins = new Set([url.origin]);
+  for (const configuredOrigin of String(process.env.AUTH_REDIRECT_ALLOWED_ORIGINS || "").split(",")) {
+    const value = configuredOrigin.trim();
+    if (!value) continue;
+    allowedOrigins.add(parseAuthRedirectOrigin(value, "AUTH_REDIRECT_ALLOWED_ORIGINS").origin);
+  }
+  if (!allowedOrigins.has(requested.origin)) {
+    throw new IdentityUnavailableError("Asal aplikasi tidak ada dalam daftar redirect Auth yang diizinkan.");
+  }
+  url = requested;
   return url;
+}
+
+function parseAuthRedirectOrigin(value: string, label: string): URL {
+  let url: URL;
+  try { url = new URL(value); } catch {
+    throw new IdentityUnavailableError(`${label} tidak valid untuk redirect Auth.`);
+  }
+  const localHostname = isLoopbackHostname(url.hostname);
+  const isProduction = String(process.env.NODE_ENV || "").trim().toLowerCase() === "production";
+  const supportedProtocol = url.protocol === "https:" || url.protocol === "http:";
+  if (!supportedProtocol
+      || url.username || url.password || url.search || url.hash
+      || (url.pathname !== "/" && url.pathname !== "")
+      || (url.protocol !== "https:" && !localHostname)
+      || (isProduction && (url.protocol !== "https:" || localHostname))) {
+    throw new IdentityUnavailableError(`${label} harus berupa origin HTTPS yang diizinkan.`);
+  }
+  return new URL(url.origin);
+}
+
+function isLoopbackHostname(rawHostname: string): boolean {
+  const hostname = rawHostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "::1") return true;
+
+  const ipVersion = isIP(hostname);
+  if (ipVersion === 4) return Number(hostname.split(".")[0]) === 127;
+  if (ipVersion !== 6) return false;
+
+  const mappedIpv4 = hostname.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (!mappedIpv4) return false;
+  return (Number.parseInt(mappedIpv4[1], 16) >>> 8) === 127;
 }
 
 export async function createGuardianAccountInvitation(input: {
@@ -1078,3 +1130,5 @@ export async function changeInitialPassword(uid: string, password: string): Prom
     }
   }
 }
+
+
