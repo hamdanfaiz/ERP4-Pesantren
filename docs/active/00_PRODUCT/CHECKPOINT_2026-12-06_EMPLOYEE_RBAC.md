@@ -3,7 +3,7 @@
 ## Posisi source
 
 - Repo resmi tetap `hamdanfaiz/ERP4-Pesantren`, branch deploy utama `main`.
-- PR #320 masih **open/draft**; commit RBAC Pegawai `1574a7e3f911a071facb5b9c2259a7294399dce4` sudah dipush ke branch `codex/rbac-screen-field-20261128`. CI database run `47605390163` masih antre saat checkpoint diperbarui.
+- PR #320 masih **open/draft**; commit RBAC Pegawai `1574a7e3f911a071facb5b9c2259a7294399dce4` sudah dipush ke branch `codex/rbac-screen-field-20261128`; head dokumentasi setelahnya `7967e2e16032d7a67e653a4fa8b809fdf98d6021`. CI run `47605657910` menemukan sintaks fungsi Laundry pada migration, sebelum pgTAP berjalan. Perbaikan telah dibuat lokal dan menunggu push/replay ulang.
 - PR #319 masih **open** pada `4899d028cbe634b9ef0bbe85d056671082a05939`; halaman commit yang dibuka hanya menampilkan perubahan kode dan tidak memerlukan tindakan manual.
 - Checkout lokal untuk pekerjaan Pegawai berada di `erp4-employee-role-20261206`. Preview PR #320 belum diperbarui ke commit `1574a7e`; tunggu Hostinger menayangkan hash baru sebelum UAT.
 - Jangan memasukkan `.supabase-cli-home/` atau file `.env` ke commit. `.supabase-cli-home/` adalah keadaan lokal alat, bukan bagian produk.
@@ -22,7 +22,7 @@
 - Guard runtime memeriksa 193 modul aktif, 275 file source tanpa impor paket Firebase, tanpa dependency Firebase, dan 26 route Supabase; route migrasi legacy tertutup serta kebijakan penyimpanan browser lulus. Ini memverifikasi jalur runtime source, bukan seluruh konfigurasi cloud atau penghapusan referensi historis dari dokumentasi.
 - Empat tes API ber-fixture sintetis pada VQE lulus: Dokumen Digital, Finance Storage, Library Storage, dan Tahfidz Runtime. Skrip menyelesaikan pembersihan fixture. Tes `test:api:auth-tenant` berhenti sebelum membuat fixture karena hanya mendukung Supabase lokal dan CLI/Docker lokal tidak tersedia.
 - Build berhasil, dengan peringatan dependency Zod dan chunk PDF sekitar 1,46 MB melewati ambang 500 KB.
-- Jumlah 20 assertion pgTAP cocok dengan `plan(20)`, tetapi **pgTAP belum dikonfirmasi lulus**. Supabase CLI dan Docker lokal tidak tersedia; workflow CI database untuk commit `1574a7e` masih pending dan menjadi gate berikutnya.
+- Migrasi kini memiliki 22 assertion pgTAP (`plan(22)`), termasuk guard Laundry menolak Pegawai tanpa grant dan menerima grant eksplisit. **pgTAP belum lulus** karena CI sebelumnya berhenti saat parse migration; perbaikan syntax lokal telah lolos preflight statis dan menunggu replay CI berikutnya.
 
 ## Staging dan Production
 
@@ -40,7 +40,7 @@
 
 ## Langkah lanjut
 
-1. Tunggu CI database dan pgTAP pada commit `1574a7e`; jangan sertakan `.supabase-cli-home/` dalam commit apa pun.
+1. Push perbaikan syntax Laundry, lalu tunggu CI database dan pgTAP mengulang seluruh replay; jangan sertakan `.supabase-cli-home/` dalam commit apa pun.
 2. Tunggu preview Hostinger menyajikan hash `1574a7e`, lalu jalankan UAT role Pegawai untuk empat modul serta penolakan akses endpoint.
 3. Setelah CI dan code review migrasi lulus, lakukan rehearsal/aplikasi migrasi di VQE staging saja, lalu verifikasi ledger dan UAT simpan-baca.
 4. Selesaikan preview/UAT PR #319.

@@ -244,13 +244,17 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Tenant unavailable' USING ERRCODE='42501'; END IF;
   SELECT role,module_permissions INTO v_role,v_permissions FROM public.profiles
     WHERE tenant_id=p_tenant_id AND user_id=p_actor_user_id AND status='active' AND role IN ('admin','super_admin','pegawai') FOR SHARE;
-  IF NOT FOUND OR CASE
-    WHEN v_role='pegawai' THEN
-      v_permissions ? 'laundry'
-      AND jsonb_typeof(v_permissions -> 'laundry')='boolean'
-      AND (v_permissions ->> 'laundry')='true'
-    ELSE COALESCE(v_permissions->>'laundry','true')='true'
-  END IS NOT TRUE THEN
+  IF NOT FOUND OR (
+    v_role = 'pegawai'
+    AND (
+      NOT COALESCE(v_permissions ? 'laundry', FALSE)
+      OR jsonb_typeof(v_permissions -> 'laundry') IS DISTINCT FROM 'boolean'
+      OR v_permissions ->> 'laundry' IS DISTINCT FROM 'true'
+    )
+  ) OR (
+    v_role <> 'pegawai'
+    AND COALESCE(v_permissions ->> 'laundry', 'true') <> 'true'
+  ) THEN
     RAISE EXCEPTION 'Laundry module access required' USING ERRCODE='42501';
   END IF;
 END $$;
