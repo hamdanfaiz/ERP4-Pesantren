@@ -1480,6 +1480,25 @@ export function isValidRolePermissionOverrides(value: unknown, role: UserRole): 
 }
 
 /**
+ * Keep only valid per-account granular overrides inside the immutable role
+ * ceiling. This is normalization, not an effective-access check: a Pegawai
+ * grant must survive storage even though the role has no module access until
+ * an explicit module grant is evaluated alongside it.
+ */
+export function normalizeUserRolePermissionOverrides(
+  role: UserRole,
+  value: unknown,
+): Partial<Record<RolePermissionId, boolean>> {
+  if (role === "SuperAdmin" || !value || typeof value !== "object" || Array.isArray(value)) return {};
+  const candidate = Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([permissionId, allowed]) =>
+        USER_OVERRIDABLE_ROLE_PERMISSION_SET.has(permissionId) && typeof allowed === "boolean",
+      ),
+  ) as Partial<Record<RolePermissionId, boolean>>;
+  return isValidRolePermissionOverrides(candidate, role) ? candidate : {};
+}
+/**
  * Detect newly enabled sub-module access that an actor cannot administer.
  * New granular grants must be within the actor's module-administration scope.
  * Explicit `true` selections require scope even while the parent module is
