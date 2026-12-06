@@ -1,3 +1,28 @@
+## Status aktual proyek — 6 Desember 2026
+
+### Kemajuan yang dapat dipertanggungjawabkan
+
+- **Kematangan source/runtime: sekitar 85%. Kesiapan handoff/UAT/cutover: sekitar 55%** sebagai estimasi konservatif berbobot (source 50%, UAT lintas modul/role 25%, cutover Production 25%; komponen diperkirakan 85%, 30%, dan 20%). Persentase ini indikator pekerjaan, bukan hitungan fitur yang lulus.
+- Revisi dari estimasi 60% pada 30 November mencerminkan konfirmasi baru bahwa PR #319 tidak memiliki deployment preview di hPanel, sehingga UAT pemulihan sandi belum bisa dilakukan pada kandidat terkini, serta tinjauan cutover yang tetap menunjukkan gap ledger dan belum adanya bukti kesetaraan DDL atau backup/restore Production.
+- Hanya dua PR yang masih terbuka: [#319](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/319) dan [#320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320). Keduanya tidak digabung pada checkpoint ini.
+
+### Bukti source, CI, dan preview
+
+- PR #319 head `4899d028`: tiga job CI wajib lulus. Pemilik memeriksa hPanel dan mengonfirmasi tidak ada deployment PR #319. Preview tidak dapat dipakai; alur pemulihan sandi belum lulus UAT.
+- PR #320 head `2ad45a89`: tiga job CI wajib lulus. Pemeriksaan Supabase Preview dilewati karena branch tidak terhubung ke Supabase Branch; replay migrasi dan pengujian database berjalan pada Supabase lokal terisolasi. PR masih draft.
+- Guard aktif memverifikasi runtime Supabase-only: 193 modul aktif, 275 file source tanpa impor Firebase, 26 route Supabase, dan tanpa dependency Firebase runtime. Ini tidak berarti seluruh string/helper arsip lama sudah dihapus dari repository; kode historis/kompatibilitas yang tidak aktif masih tersimpan.
+- UAT lintas role belum lengkap: pembatasan izin spesifik setelah login ulang dan penolakan endpoint untuk semua role, serta akun Wali dan petugas per unit, belum tervalidasi menyeluruh. Riwayat UAT sebelumnya tetap dicatat pada bagian di bawah.
+
+### Status database dan batas cutover
+
+- VQE staging: ledger **171/171** cocok dengan source.
+- PTSAS Production: **100 entri**, **97 pasangan versi/nama cocok**, **71 versi source belum tercatat**, **3 versi ledger tanpa nama**, dan tidak ada versi ledger asing. Ini metadata saja, bukan bukti kesetaraan DDL.
+- Pemeriksaan katalog baca-saja 6 Desember menemukan 188 tabel/partisi publik di VQE dan 162 di PTSAS; seluruhnya mengaktifkan RLS dan FORCE RLS. Rincian serta batas pemeriksaan ada di [snapshot rekonsiliasi metadata Production](../06_DATABASE/PRODUCTION_MIGRATION_LEDGER_SNAPSHOT_2026-12-06.md).
+- Tidak ada perubahan DDL, migrasi, data, Auth, Storage, feature flag, atau konfigurasi Supabase Production. Jangan promosikan migrasi sampai ledger, DDL aktual, urutan, dan prosedur restore direkonsiliasi.
+- Gerbang berikutnya: perbaiki koneksi/preview Hostinger untuk PR #319; lanjutkan UAT role dan izin rinci PR #320; minta tim backend merekonsiliasi drift Production dan menyediakan bukti restore; setelah itu baru nilai promosi.
+
+---
+
 ## Revalidasi progress — 30 November 2026
 
 ### Estimasi kemajuan yang dapat dipertanggungjawabkan
