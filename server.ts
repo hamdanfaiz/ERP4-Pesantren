@@ -60,6 +60,7 @@ import {
   findUnauthorizedRolePermissionGrants,
   isValidModulePermissions,
   isValidRolePermissionOverrides,
+  normalizeUserRolePermissionOverrides,
   type RolePermissionId,
   type UserRole,
 } from "./src/rbac";
@@ -379,13 +380,7 @@ function resolveUserModulePermissions(
   // Keep only explicit per-account choices for permissions that exist inside
   // the target role's immutable baseline. The baseline remains the hard ceiling.
   const overrides = safeRole === "SuperAdmin" ? {} : rolePermissionOverrides ?? perms ?? {};
-  Object.entries(overrides).forEach(([permissionId, allowed]) => {
-    if (typeof allowed === "boolean"
-      && isValidRolePermissionOverrides({ [permissionId]: allowed }, safeRole)
-      && isRolePermissionAllowed(safeRole, permissionId)) {
-      result[permissionId] = allowed;
-    }
-  });
+  Object.assign(result, normalizeUserRolePermissionOverrides(safeRole, overrides));
   return result;
 }
 
