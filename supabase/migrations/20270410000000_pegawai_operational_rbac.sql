@@ -197,20 +197,10 @@ BEGIN
   IF NOT FOUND OR v_role NOT IN ('admin', 'super_admin', 'pegawai') THEN
     RAISE EXCEPTION 'Admin tenant dengan izin HRIS diperlukan' USING ERRCODE = '42501';
   END IF;
-  IF v_role = 'pegawai' AND CASE
-    WHEN v_permissions ? 'hris' THEN
-      CASE WHEN jsonb_typeof(v_permissions -> 'hris') = 'boolean'
-        THEN (v_permissions ->> 'hris')::BOOLEAN ELSE false END
-    ELSE false
-  END IS NOT TRUE THEN
+  IF v_role = 'pegawai' AND COALESCE(v_permissions -> 'hris' = 'true'::JSONB, false) IS NOT TRUE THEN
     RAISE EXCEPTION 'Izin SDM tenant diperlukan' USING ERRCODE = '42501';
   END IF;
-  IF v_role = 'admin' AND CASE
-    WHEN v_permissions ? 'hris' THEN
-      CASE WHEN jsonb_typeof(v_permissions -> 'hris') = 'boolean'
-        THEN (v_permissions ->> 'hris')::BOOLEAN ELSE false END
-    ELSE true
-  END IS NOT TRUE THEN
+  IF v_role = 'admin' AND COALESCE(v_permissions -> 'hris' = 'true'::JSONB, true) IS NOT TRUE THEN
     RAISE EXCEPTION 'Admin tenant dengan izin HRIS diperlukan' USING ERRCODE = '42501';
   END IF;
 END;
