@@ -103,7 +103,18 @@ Setiap baris di bawah memiliki versi yang tidak ada dalam ledger Production saat
 4. Tinjau dependency serta urutan pada rehearsal database yang merepresentasikan kondisi aktual Production. Jalankan backup dan restore rehearsal yang dapat dibuktikan sebelum perubahan Production.
 5. Setelah reviewer backend menyetujui rencana per versi, gunakan file migration bernomor dan jalur Supabase CLI yang menjaga versi ledger; verifikasi ulang objek dan alur aplikasi sesudahnya.
 
-**Gerbang rilis:** hasil ini belum mengizinkan migration apa pun diterapkan ke Production. Delapan dari 28 fungsi yang ditargetkan oleh migration guard RBAC terakhir tidak ada di katalog PTSAS, sehingga migration tersebut tidak boleh diterapkan langsung ke Production.
+**Gerbang rilis:** hasil ini belum mengizinkan migration apa pun diterapkan ke Production. Pembacaan katalog 9 Desember yang lebih baru menemukan 7 dari 28 nama fungsi target migration `20270412000000` tidak ada di PTSAS. `private.has_module_access(text)` yang ditambahkan pada migration `20270410000000` juga belum ada. Migration tersebut tidak boleh diterapkan langsung ke Production.
+
+## Rekonsiliasi baca-saja fungsi target Production — 9 Desember 2026
+
+Kueri PostgreSQL pada PTSAS mencocokkan nama fungsi source di migration `20270412000000_align_superadmin_operational_module_guards.sql` dengan katalog `pg_proc`; kueri ini tidak membandingkan definisi fungsi.
+
+- **7/28 nama fungsi tidak ditemukan:** `adjust_marketplace_stock_pre_payload_guard`, `assert_marketplace_writer`, `create_marketplace_order_pre_payload_guard`, `manage_marketplace_product_pre_payload_guard`, `save_cbt_tenant_settings`, `transition_marketplace_order_pre_payload_guard`, dan `upsert_alumni_tracer_response`.
+- `private.has_module_access(text)` juga tidak ditemukan pada Production.
+- Constraint `profiles_role_check` dan `user_profiles_role_check` belum mengizinkan role Pegawai.
+- PTSAS ledger tetap 100 entri sampai `20270316000000`, dengan tiga nama kosong; VQE ledger tetap 172 entri sampai `20270410000000`.
+
+Keberadaan nama fungsi tidak membuktikan kesamaan signature atau definisi terhadap source. Tidak ada baris aplikasi dibaca dan tidak ada perubahan database, ledger, flag, Auth, Storage, atau deployment.
 
 ## Verifikasi catalog RBAC Pegawai PTSAS — baca-saja
 
