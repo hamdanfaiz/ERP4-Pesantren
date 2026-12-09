@@ -252,6 +252,13 @@ async function main() {
       'master-data.action.export-students': true,
     });
     users.push(masterDataStudentReadOnlyUser);
+    const pegawaiNoModuleUser = await createUserFixture(admin, tenantIds[0], 'pegawai', 'active', 'pegawai-no-hris', {});
+    users.push(pegawaiNoModuleUser);
+    const pegawaiHrisUser = await createUserFixture(admin, tenantIds[0], 'pegawai', 'active', 'pegawai-hris', {
+      hris: true,
+      'hris.action.manage-employees': true,
+    });
+    users.push(pegawaiHrisUser);
     const { data: gradeReferenceRows, error: gradeReferenceError } = await admin.from('tenant_reference_items').insert({
       tenant_id: tenantIds[0],
       domain: 'academic_grade_level',
@@ -523,6 +530,8 @@ async function main() {
     const noFinanceAdminToken = await signIn(anon, users[10]);
     const otherTenantMarketplaceAdminToken = await signIn(anon, users[11]);
     const hrisNoPermissionToken = await signIn(anon, hrisNoPermissionUser);
+    const pegawaiNoModuleToken = await signIn(anon, pegawaiNoModuleUser);
+    const pegawaiHrisToken = await signIn(anon, pegawaiHrisUser);
     const forcedPasswordToken = await signIn(anon, users[12]);
     const masterDataStructureLimitedToken = await signIn(anon, masterDataStructureLimitedUser);
     const masterDataStudentReadOnlyToken = await signIn(anon, masterDataStudentReadOnlyUser);
@@ -3728,6 +3737,20 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     });
     assert.equal(hrisDeniedSnapshot.status, 403, 'An Admin without HRIS permission cannot read HRIS records.');
 
+    const pegawaiNoModuleSnapshot = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiNoModuleSnapshot.status, 403, 'Pegawai access starts closed until an Admin explicitly grants HRIS.');
+
+    const pegawaiDeniedEmployeeManagement = await fetch(`${referenceApiBase}/api/hris/employees`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${pegawaiHrisToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ employee: {} }),
+    });
+    assert.equal(pegawaiDeniedEmployeeManagement.status, 403,
+      'A forged per-account override cannot grant Pegawai the Admin-only employee-management action.');
+    await pegawaiDeniedEmployeeManagement.body?.cancel();
+
     const hrisEmployeeId = randomUUID();
     const hrisEmployeeInput = {
       id: hrisEmployeeId,
@@ -3760,6 +3783,17 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(retriedHrisEmployee.id, hrisEmployeeId);
     assert.equal(retriedHrisEmployee.employeeNumber, createdHrisEmployee.employeeNumber);
     assert.equal(retriedHrisEmployee.replayed, true, 'The same client request ID is idempotent.');
+
+    const pegawaiHrisSnapshotResponse = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiHrisToken}` },
+    });
+    assert.equal(pegawaiHrisSnapshotResponse.status, 200,
+      'Pegawai with an explicit HRIS module grant can use the role-approved HRIS snapshot.');
+    const pegawaiHrisSnapshot = await pegawaiHrisSnapshotResponse.json();
+    const visiblePegawaiEmployee = pegawaiHrisSnapshot.employees.find((employee) => employee.id === hrisEmployeeId);
+    assert.ok(visiblePegawaiEmployee, 'The explicitly granted HRIS directory includes its tenant employee record.');
+    assert.equal(visiblePegawaiEmployee.email, '', 'Pegawai cannot read employee contact fields outside the role ceiling.');
+    assert.equal(visiblePegawaiEmployee.phone, '', 'Pegawai cannot read employee contact fields outside the role ceiling.');
 
     const otherTenantHrisSnapshotResponse = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
       headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
