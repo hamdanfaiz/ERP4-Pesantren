@@ -18,8 +18,35 @@ import { getMarketplaceReadAccess, projectMarketplaceSnapshot } from "../src/ser
 import { getDashboardReadAccess, projectDashboardSnapshot } from "../src/server/dashboardPermissions";
 import { getEnterpriseReadAccess, projectEnterpriseFinanceSnapshot, projectEnterpriseUnmappedFinance, projectEnterpriseUnitsSnapshot } from "../src/server/enterprisePermissions";
 import { getFinanceBudgetReadAccess, projectFinanceBudgetFinanceSnapshot, projectFinanceBudgetSnapshot } from "../src/server/financeBudgetPermissions";
+import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot } from "../src/server/generalAffairsPermissions";
 
 const retiredModule = "ecosystem" as ModuleId;
+
+const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));
+assert.equal(generalAffairsPermissionIds.length, 12, "the General Affairs permission matrix stays explicit and complete");
+assert.equal(isModuleAssignableToRole("Pegawai", "ga"), false, "General Affairs remains outside the operational staff module ceiling");
+for (const permissionId of generalAffairsPermissionIds) {
+  assert.equal(isRolePermissionAssignable("Pegawai", permissionId), false);
+  assert.equal(isRolePermissionAllowed("Pegawai", permissionId, { ga: true, [permissionId]: true }), false);
+  assert.equal(isRolePermissionAllowed("Admin", permissionId, { [permissionId]: false }), false);
+}
+
+const generalAffairsFixture = {
+  facilities: [{ id: "asset-1", acquisition_value: 125000, acquired_on: "2026-01-01", estimatedValue: 110000, last_opname_on: "2026-02-01", custodian: "Staf UAT" }],
+  inventory: [{ id: "item-1", unit_cost: 5000 }],
+  movements: [{ id: "movement-1", item_id: "item-1", quantity_delta: 2, balance_after: 8, reason: "UAT" }],
+};
+const restrictedGeneralAffairs = projectGeneralAffairsSnapshot(generalAffairsFixture, getGeneralAffairsReadAccess("Admin", {
+  "ga.field.asset-values": false,
+  "ga.field.asset-custodian": false,
+  "ga.field.inventory-costs": false,
+  "ga.field.inventory-movements": false,
+}));
+assert.equal(restrictedGeneralAffairs.facilities[0].acquisition_value, null);
+assert.equal(restrictedGeneralAffairs.facilities[0].custodian, null);
+assert.equal(restrictedGeneralAffairs.inventory[0].unit_cost, null);
+assert.deepEqual(restrictedGeneralAffairs.movements, []);
+
 
 assert.equal(isModuleAccessible("SuperAdmin", "settings", { settings: false }), true);
 assert.equal(isModuleAccessible("Admin", "settings"), false);
@@ -683,6 +710,7 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
   const block = apiSource.slice(start, nextRoute < 0 ? undefined : nextRoute);
   for (const permission of permissions) {
     const token = [
+      "loadGeneralAffairsActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot",
       "hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions", "canReadAcademicStudentRoster",
       "hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions", "listSupabaseBoardingSnapshot",
       "getSupabaseBoardingAttendance", "listSupabaseBoardingDiscipline", "listSupabaseBoardingPermits",
@@ -710,6 +738,20 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
     assert.ok(block.includes(token), `${routeDeclaration} must enforce ${permission}.`);
   }
 };
+assertRoutePermissions('app.get("/api/ga/assets-snapshot"', ["loadGeneralAffairsActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot"]);
+assertRoutePermissions('app.post("/api/ga/assets"', [
+  "loadGeneralAffairsActor", "ga.action.record-opname", "ga.action.dispose-assets", "ga.action.manage-assets",
+  "ga.field.asset-values", "ga.field.asset-custodian",
+]);
+assertRoutePermissions('app.post("/api/ga/inventory"', [
+  "loadGeneralAffairsActor", "ga.action.archive-inventory", "ga.action.manage-inventory", "ga.field.inventory-costs",
+]);
+assertRoutePermissions('app.post("/api/ga/stock-adjustments"', ["loadGeneralAffairsActor", "ga.action.adjust-stock"]);
+const generalAffairsGuardStart = apiSource.indexOf("const requireGeneralAffairsPermission");
+const generalAffairsGuardEnd = apiSource.indexOf("\n  app.", generalAffairsGuardStart);
+assert.ok(generalAffairsGuardStart >= 0 && apiSource.slice(generalAffairsGuardStart, generalAffairsGuardEnd).includes(
+  "isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)",
+), "General Affairs server permission checks honor per-account overrides.");
 assertRoutePermissions('app.post("/api/finance/bills"', ["finance.tab.bills", "finance.field.student-billing", "finance.action.issue-bill"]);
 assertRoutePermissions('app.post("/api/finance/expenses"', ["finance.tab.expenses", "finance.action.submit-expense"]);
 assertRoutePermissions('app.post("/api/finance/expenses/review"', ["finance.tab.expenses", "finance.action.approve-expense"]);
