@@ -111,6 +111,16 @@ Kueri PostgreSQL baca-saja pada PTSAS mencocokkan 28 tanda tangan fungsi source 
 
 - **7 nama fungsi tidak ditemukan:** `adjust_marketplace_stock_pre_payload_guard`, `assert_marketplace_writer`, `create_marketplace_order_pre_payload_guard`, `manage_marketplace_product_pre_payload_guard`, `save_cbt_tenant_settings`, `transition_marketplace_order_pre_payload_guard`, dan `upsert_alumni_tracer_response`.
 - `grade_lms_submission` ditemukan dengan tanda tangan aktual `public.grade_lms_submission(uuid,uuid,uuid,numeric,text)`, sedangkan migration mengharapkan `public.grade_lms_submission(uuid,uuid,uuid,uuid,numeric,text)`. Tanda tangan target ini juga belum tersedia; total **8/28 tanda tangan target** tidak tersedia.
+### Penelusuran source untuk objek yang tidak cocok
+
+Pembacaan source migration pada branch PR menunjukkan sumber yang relevan:
+
+- `20261213000000_marketplace_mutation_payload_guard` membuat `assert_marketplace_writer` dan mengganti empat worker dengan nama `*_pre_payload_guard` yang dipakai migration guard.
+- `20261225000000_lms_submission_grade_integrity` menghapus tanda tangan lama `grade_lms_submission(uuid,uuid,uuid,numeric,text)` dan membuat target `grade_lms_submission(uuid,uuid,uuid,uuid,numeric,text)`.
+- `20270321000000_cbt_tenant_settings_write_api` membuat `save_cbt_tenant_settings`.
+- `20270408000000_alumni_tracer_study` membuat `upsert_alumni_tracer_response`.
+
+Keempat versi source tersebut belum tercatat pada ledger PTSAS. Jejak ini menjelaskan prasyarat source untuk delapan tanda tangan yang tidak cocok, tetapi ledger kosong **bukan** bukti bahwa seluruh DDL migration belum pernah diterapkan secara manual. Sebelum memilih urutan atau menjalankan migration, tim backend tetap harus membandingkan definisi/efek aktual Production dengan source dan dependency. Secara khusus, target migration `20270412000000` memerlukan tanda tangan enam-argumen `grade_lms_submission`; kondisi katalog saat ini hanya memiliki lima argumen.
 - `private.has_module_access(text)` juga tidak ditemukan pada Production.
 - Constraint `profiles_role_check` dan `user_profiles_role_check` belum mengizinkan role Pegawai.
 - PTSAS ledger tetap 100 entri sampai `20270316000000`, dengan tiga nama kosong; VQE ledger tetap 172 entri sampai `20270410000000`.
