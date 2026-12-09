@@ -21,6 +21,7 @@ const originalFetch = globalThis.fetch;
 const calls: Array<{ url: URL; init: RequestInit }> = [];
 const references: Array<Record<string, unknown>> = [];
 let rpcPayload: Record<string, unknown> | null = null;
+let rpcErrorResponse: Response | null = null;
 
 process.env.SUPABASE_URL = "https://vqe-hris-job-title-test.example.invalid";
 process.env.SUPABASE_SECRET_KEY = "sb_secret_test_only_not_a_real_key";
@@ -66,6 +67,7 @@ globalThis.fetch = (async (input: URL | RequestInfo, init: RequestInit = {}) => 
   }
   if (url.pathname === "/rest/v1/rpc/upsert_hris_employee_with_unit") {
     rpcPayload = JSON.parse(String(init.body));
+    if (rpcErrorResponse) return rpcErrorResponse;
     return Response.json({ id: employeeId, employeeNumber: "EMP-00001", replayed: false });
   }
   return Response.json({ message: `Unexpected request: ${url.pathname}` }, { status: 500 });
@@ -114,9 +116,25 @@ try {
       organizationUnitId,
       employmentStatus: "active",
     }),
-    (error: any) => error.status === 400 && /Jabatan tidak aktif atau bukan milik tenant ini/.test(error.message),
+    (error: any) => error.status === 400 && /Jabatan yang dipilih sudah tidak tersedia/.test(error.message)
+      && !/tenant|supabase|firestore|snapshot|paginasi/i.test(error.message),
   );
   assert.equal(rpcPayload?.p_tenant_id, tenantId, "cross-tenant reference rejection must occur before the employee write RPC");
+
+  rpcErrorResponse = Response.json({ code: "23505", message: "duplicate key violates tenant-specific hris_employees constraint" }, { status: 409 });
+  await assert.rejects(
+    upsertSupabaseHrisEmployee(tenantId, actorId, {
+      id: employeeId,
+      clientRequestId,
+      employeeNumber: "PEG-00001",
+      fullName: "Uji Pegawai",
+      jobTitleReferenceId: referenceId,
+      organizationUnitId,
+      employmentStatus: "active",
+    }),
+    (error: any) => error.status === 409 && /Data bertentangan dengan catatan yang sudah ada/.test(error.message)
+      && !/tenant|supabase|postgres|constraint/i.test(error.message),
+  );
 
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const ui = fs.readFileSync(path.join(root, "src", "pages", "SupabaseHrisManager.tsx"), "utf8");

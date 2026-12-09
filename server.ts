@@ -794,17 +794,17 @@ async function startServer() {
   };
   const requireHrisPermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, permissionId: RolePermissionId) => {
     if (!isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)) {
-      throw new SupabaseHrisError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan HRIS tersebut.");
+      throw new SupabaseHrisError(403, "Akun ini tidak memiliki izin untuk bagian atau tindakan SDM tersebut.");
     }
   };
   const loadHrisActor = async (uid: string) => {
     const profile = await getUserProfile(uid);
     const tenantId = String(profile?.tenantId || "").trim();
     if (!profile || String(profile.status || "").toLowerCase() !== "active" || !tenantId) {
-      throw new SupabaseHrisError(403, "Profil aktif dengan tenant valid diperlukan.");
+      throw new SupabaseHrisError(403, "Profil akun yang terhubung ke pesantren aktif diperlukan.");
     }
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).hris) {
-      throw new SupabaseHrisError(403, "Akses modul HRIS tidak diberikan kepada akun ini.");
+      throw new SupabaseHrisError(403, "Akun ini tidak memiliki akses ke layanan SDM.");
     }
     if (!["Admin", "SuperAdmin", "Pegawai"].includes(profile.role)) {
       throw new SupabaseHrisError(403, "Akun ini tidak memiliki akses ke layanan SDM.");
