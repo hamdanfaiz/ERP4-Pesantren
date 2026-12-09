@@ -6,7 +6,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(24);
+SELECT plan(53);
 
 INSERT INTO public.tenants (id, slug, legacy_tenant_key, name, status)
 VALUES (
@@ -106,6 +106,165 @@ UPDATE public.profiles
 SET role = 'admin', module_permissions = '{}'::jsonb
 WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
 SELECT ok(private.has_module_access('hris'), 'Admin role-baseline access remains intact when no override exists');
+SELECT lives_ok(
+  $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'Admin role baseline permits Laundry when no override exists'
+);
+SELECT lives_ok(
+  $$SELECT public.assert_facility_booking_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'Admin role baseline permits facility bookings when no override exists'
+);
+
+UPDATE public.profiles SET module_permissions = '{"laundry":null}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Laundry module access required',
+  'Laundry guard rejects an explicit JSON null override'
+);
+
+UPDATE public.profiles SET module_permissions = '{"laundry":"true"}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Laundry module access required',
+  'Laundry guard rejects a non-boolean override'
+);
+
+UPDATE public.profiles SET module_permissions = '{"laundry":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Laundry module access required',
+  'Laundry guard respects an explicit boolean denial'
+);
+
+UPDATE public.profiles SET module_permissions = '{"laundry":true}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT lives_ok(
+  $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'Laundry guard accepts an explicit boolean grant'
+);
+
+UPDATE public.profiles SET module_permissions = '{"ga":null,"boarding":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_facility_booking_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Facility booking permission required',
+  'facility guard rejects explicit null and false denials on both owning modules'
+);
+
+UPDATE public.profiles SET module_permissions = '{"ga":false,"boarding":null}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_facility_booking_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Facility booking permission required',
+  'facility guard rejects explicit false and null denials on both owning modules'
+);
+
+UPDATE public.profiles SET module_permissions = '{"ga":"true","boarding":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_facility_booking_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Facility booking permission required',
+  'facility guard treats a malformed explicit value as a denial'
+);
+
+UPDATE public.profiles SET module_permissions = '{"ga":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT lives_ok(
+  $$SELECT public.assert_facility_booking_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'facility guard inherits the other owning module when it is not overridden'
+);
+
+UPDATE public.profiles SET module_permissions = '{"ga":true,"boarding":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT lives_ok(
+  $$SELECT public.assert_facility_booking_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'facility guard accepts an explicit grant for either owning module'
+);
+
+UPDATE public.profiles
+SET role = 'super_admin', module_permissions = '{"laundry":false,"ga":null,"boarding":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT lives_ok(
+  $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'SuperAdmin baseline bypasses tenant module overrides for Laundry'
+);
+SELECT lives_ok(
+  $$SELECT public.assert_facility_booking_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'SuperAdmin baseline bypasses tenant module overrides for facility bookings'
+);
+
+UPDATE public.profiles
+SET role = 'admin', module_permissions = '{"healthcare":false,"ga":false,"marketplace":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.manage_healthcare_record('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011','{}'::jsonb)$$,
+  '42501', 'Healthcare access denied',
+  'Admin explicit Healthcare denial remains enforced'
+);
+SELECT throws_ok(
+  $$SELECT public.manage_ga_facility('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011','{}'::jsonb)$$,
+  '42501', 'General Affairs permission required',
+  'Admin explicit General Affairs denial remains enforced'
+);
+SELECT throws_ok(
+  $$SELECT public.assert_marketplace_writer('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Marketplace permission required',
+  'Admin explicit Marketplace denial remains enforced'
+);
+
+UPDATE public.profiles
+SET role = 'super_admin', module_permissions = '{"healthcare":false,"ga":false,"marketplace":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.manage_healthcare_record('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011','{}'::jsonb)$$,
+  '23503', 'Student roster record is required',
+  'SuperAdmin passes the Healthcare override gate and reaches record validation'
+);
+SELECT throws_ok(
+  $$SELECT public.manage_ga_facility('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011','{}'::jsonb)$$,
+  '22023', 'Request ID required',
+  'SuperAdmin passes the General Affairs override gate and reaches request validation'
+);
+SELECT lives_ok(
+  $$SELECT public.assert_marketplace_writer('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'SuperAdmin Marketplace access ignores a tenant module override'
+);
+SELECT throws_ok(
+  $$SELECT public.manage_marketplace_product_pre_payload_guard('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011','{}'::jsonb)$$,
+  '22023', 'Request ID required',
+  'SuperAdmin passes the Marketplace writer gate and reaches request validation'
+);
+
+UPDATE public.profiles
+SET role = 'pegawai', module_permissions = '{"marketplace":true}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_marketplace_writer('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Marketplace permission required',
+  'SuperAdmin bypass does not widen Marketplace access to Pegawai'
+);
+
+SELECT ok(NOT has_function_privilege('anon', 'public.assert_tenant_laundry_admin(uuid,uuid)', 'EXECUTE'), 'anon cannot execute the Laundry guard');
+SELECT ok(NOT has_function_privilege('authenticated', 'public.assert_tenant_laundry_admin(uuid,uuid)', 'EXECUTE'), 'authenticated cannot execute the Laundry guard directly');
+SELECT ok(has_function_privilege('service_role', 'public.assert_tenant_laundry_admin(uuid,uuid)', 'EXECUTE'), 'service_role can execute the Laundry guard');
+SELECT ok(NOT has_function_privilege('anon', 'public.assert_facility_booking_admin(uuid,uuid)', 'EXECUTE'), 'anon cannot execute the facility booking guard');
+SELECT ok(NOT has_function_privilege('authenticated', 'public.assert_facility_booking_admin(uuid,uuid)', 'EXECUTE'), 'authenticated cannot execute the facility booking guard directly');
+SELECT ok(has_function_privilege('service_role', 'public.assert_facility_booking_admin(uuid,uuid)', 'EXECUTE'), 'service_role can execute the facility booking guard');
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_proc p
+  WHERE p.oid = 'public.assert_tenant_laundry_admin(uuid,uuid)'::regprocedure
+    AND p.prosecdef
+    AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+), 'Laundry guard is SECURITY DEFINER with a fixed search_path');
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_proc p
+  WHERE p.oid = 'public.assert_facility_booking_admin(uuid,uuid)'::regprocedure
+    AND p.prosecdef
+    AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+), 'facility booking guard is SECURITY DEFINER with a fixed search_path');
 
 UPDATE public.profiles
 SET role = 'pegawai', status = 'suspended', module_permissions = '{"hris":true}'::jsonb
