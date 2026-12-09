@@ -320,3 +320,27 @@ Inventaris lengkap per versi dan status ledger VQE tersedia di [Gap Ledger Migra
 - Runtime aktif tetap terbukti Supabase-only oleh guard CI. Repository masih dapat memuat artefak legacy Firebase; klaim ini tidak menyatakan seluruh source tree bebas referensi legacy.
 - Tidak ada perubahan VQE, PTSAS Production, migrasi live, feature flag, Auth, Storage, data aplikasi, atau deployment pada batch ini.
 - Estimasi tetap **sekitar 85% source/runtime** dan **sekitar 60% UAT/handoff/cutover**. UAT PR preview head terbaru belum tersedia. Production masih memerlukan rekonsiliasi DDL dan urutan migrasi; snapshot baca-saja terakhir menunjukkan 100 entri ledger, 74 versi source belum tercatat, dan 3 entri tanpa nama. Bukti backup/restore Production belum tersedia.
+
+
+## Lanjutan pengembangan — audit baca-saja PTSAS (9 Desember 2026)
+
+### Pemeriksaan yang diperbarui
+
+- Target Production terkonfirmasi sebagai proyek `ptsasgdvgrbdtgyqieie` melalui konektor Supabase yang berhasil membaca proyek. Pemeriksaan menggunakan kredensial lokal yang terabaikan Git; nilai kredensial tidak ditampilkan atau disimpan di dokumen.
+- Perbandingan ulang source pada commit `bc94bf80ca3953f7d660635a0b8739c848272167` dengan ledger Production menemukan **174 file migrasi source** dan **100 versi pada ledger Production**. Sebanyak **74 versi source belum tercatat**; versi tertinggi source `20270412000000`, sedangkan ledger Production tertinggi `20270316000000`. Tidak ada versi ledger yang tidak ada di source.
+- Tiga versi ledger Production tidak memiliki nama, tetapi versinya cocok dengan file source: `20261205000000` (`data_api_default_privilege_hardening`), `20261206000000` (`ppdb_legacy_candidate_import`), dan `20270118000000` (`crm_contact_management`). Daftar lengkap 74 versi yang belum tercatat tetap ada di `docs/active/06_DATABASE/PTSAS_PRODUCTION_MIGRATION_LEDGER_GAP_2026-12-09.md`.
+- Katalog `public` berisi **162 tabel**; seluruhnya mengaktifkan RLS dan `FORCE ROW LEVEL SECURITY`. Terdapat **5 policy SELECT** dan **5 grant SELECT**, semuanya hanya untuk `authenticated` pada `candidate_documents`, `candidates`, `profiles`, `tenants`, dan `user_profiles`. Tidak ditemukan policy atau grant tabel langsung untuk `anon` maupun `PUBLIC`. Ini pemeriksaan metadata katalog, bukan uji alur login/API.
+- Pemeriksaan role Production menemukan constraint `profiles_role_check` dan `user_profiles_role_check` belum menerima role `Pegawai`. Fungsi `public.has_module_access(text)` masih ada sebagai `SECURITY DEFINER`, dapat dipanggil `authenticated`, tidak dapat dipanggil `anon`; helper `private.has_module_access(text)` belum ada. Jalur role Pegawai/HRIS belum boleh diaktifkan di Production sebelum skema dan dependensinya ditinjau.
+- Repository hanya memiliki **satu PR terbuka**, yaitu **#320**, masih draft. Head `bc94bf80ca3953f7d660635a0b8739c848272167`, base `main` pada `f07d362e7989b3278661c4094688fe62b6458200`. Tiga pemeriksaan CI wajib sukses; pemeriksaan Supabase Preview berstatus skipped.
+- CI membuktikan graph runtime dan dependency aktif bebas Firebase pada source yang diuji. Shim dan artefak legacy masih ada; klaim yang tepat tetap “runtime aktif yang diuji tidak memakai Firebase,” bukan “seluruh repository bebas referensi Firebase.”
+- Estimasi belum berubah: source/runtime sekitar **85%**; UAT, handoff, dan cutover sekitar **60%**. Ini bukan pernyataan siap Go Live.
+
+### Batas batch ini
+
+Pemeriksaan hanya membaca metadata migrasi dan katalog PostgreSQL; tidak membaca baris data aplikasi. Tidak ada perubahan skema, data, feature flag, staging, Production, atau deployment. Staging VQE tidak diperiksa ulang pada batch ini. Tidak ada migrasi Production yang aman dijalankan sebelum rekonsiliasi DDL/dependensi dan bukti backup/restore.
+
+### Pekerjaan berikutnya
+
+1. Selesaikan UAT pada preview yang benar-benar menyajikan head PR #320; preview head terkini belum terbukti tersedia.
+2. Lanjutkan audit parity dan permission seluruh modul pada build yang sama, termasuk validasi simpan-baca serta penolakan endpoint.
+3. Untuk Production, tuntaskan rekonsiliasi DDL aktual, dependensi/urutan migrasi, dan latihan backup/restore yang dapat dibuktikan. Jangan menjalankan migrasi massal berdasarkan selisih ledger saja.
