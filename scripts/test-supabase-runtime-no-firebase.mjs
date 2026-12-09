@@ -202,7 +202,7 @@ const menuGroups = sidebarText.match(/const MENU_GROUPS = \[([\s\S]*?)\n\];/);
 assert.ok(menuGroups, 'Could not find the main Sidebar menu groups.');
 for (const moduleId of expectedRoutes.keys()) {
   if (moduleId === 'intelligence') continue; // This destination has its own Analitik group.
-  assert.match(menuGroups[1], new RegExp(`id:\s*['"]${moduleId}['"]`), `Sidebar must expose the ${moduleId} destination for roles allowed by RBAC.`);
+  assert.match(menuGroups[1], new RegExp(`id:\\s*['"]${moduleId}['"]`), `Sidebar must expose the ${moduleId} destination for roles allowed by RBAC.`);
 }
 assert.match(sidebarText, /allowedModules\.includes\(['"]intelligence['"]\)/, 'Sidebar must expose the Analitik destination through its dedicated group.');
 assert.ok(!routeClauses.has('ecosystem'), 'PPOB/ecosystem must not have an application route in the initial release.');
@@ -226,7 +226,7 @@ assert.match(masterDataSource, /id !== "structure" \|\| Object\.values\(MASTER_D
 const masterDataTabs = masterDataSource.match(/const TABS = \[([\s\S]*?)\n\];/);
 assert.ok(masterDataTabs, 'Could not find the Master Data tab catalog.');
 for (const tabId of ['entities', 'structure', 'naming', 'audit']) {
-  assert.match(masterDataTabs[1], new RegExp(`id:\s*["']${tabId}["']`),
+  assert.match(masterDataTabs[1], new RegExp(`id:\\s*["']${tabId}["']`),
     `Master Data must expose the ${tabId} owner tab.`);
 }
 assert.doesNotMatch(masterDataTabs[1], /id:\s*["']references["']/,
@@ -270,7 +270,7 @@ for (const [constant, flag] of [
   ['SUPABASE_MASTER_DATA_RUNTIME', 'VITE_SUPABASE_MASTER_DATA_RUNTIME_ENABLED'],
   ['SUPABASE_BOARDING_RUNTIME', 'VITE_SUPABASE_BOARDING_RUNTIME_ENABLED'],
 ]) {
-  assert.match(centralStructureSource, new RegExp(`${constant}\s*=\s*publicRuntimeConfigValue\(["']${flag}["']\\)\s*===\s*["']true["']`),
+  assert.match(centralStructureSource, new RegExp(`${constant}\\s*=\\s*publicRuntimeConfigValue\\(["']${flag}["']\\)\\s*===\\s*["']true["']`),
     `Tenant structure ${constant} must be disabled unless ${flag} is explicitly true.`);
 }
 assert.match(tahfidzSource, /requestSupabaseTahfidzApi\(["']\/api\/tahfidz\/references\/surahs["']/,
@@ -305,11 +305,11 @@ for (const [constant, flag] of [
   ['ASSIGNMENTS_ENABLED', 'VITE_SUPABASE_BOARDING_ASSIGNMENTS_RUNTIME_ENABLED'],
   ['FACILITY_OPS_ENABLED', 'VITE_SUPABASE_BOARDING_FACILITY_OPS_RUNTIME_ENABLED'],
 ]) {
-  assert.match(boardingSource, new RegExp(`${constant}\s*=\s*publicRuntimeConfigValue\(["']${flag}["']\\)\s*===\s*["']true["']`),
+  assert.match(boardingSource, new RegExp(`${constant}\\s*=\\s*publicRuntimeConfigValue\\(["']${flag}["']\\)\\s*===\\s*["']true["']`),
     `Asrama ${constant} must be disabled unless ${flag} is explicitly true.`);
 }
 for (const section of ['permits', 'discipline', 'attendance', 'assignments', 'facility-ops']) {
-  assert.match(boardingSource, new RegExp(`id:\s*["']${section}["']`), `Asrama must keep the ${section} section visible in the Supabase runtime.`);
+  assert.match(boardingSource, new RegExp(`id:\\s*["']${section}["']`), `Asrama must keep the ${section} section visible in the Supabase runtime.`);
 }
 assert.match(boardingSource, /<ERPTabs\s+tabs=\{tabs\}/,
   'Asrama sections must use the shared tab component.');
@@ -546,7 +546,7 @@ const importGateScreens = [
 ];
 for (const { path: relativePath, constant } of importGateScreens) {
   const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
-  const gate = new RegExp("const " + constant + "\s*=\s*legacyArchiveImportEnabled");
+  const gate = new RegExp("const " + constant + "\\s*=\\s*legacyArchiveImportEnabled");
   assert.match(source, gate, relativePath + ' must require the global no-copy policy without an operator-facing archive-import flag.');
 }
 
