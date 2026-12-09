@@ -4,14 +4,14 @@
 
 Dokumen ini membandingkan **versi dan nama** migration source di checkout ERP4 dengan ledger Supabase Production PTSAS dan staging VQE. Pemeriksaan bersifat baca-saja. Dokumen ini adalah inventaris untuk tinjauan tim backend, **bukan** daftar perintah untuk menjalankan semua migration.
 
-Tidak ada SQL yang dijalankan. Tidak ada DDL lengkap, fungsi, trigger, policy, grant, data, atau efek perubahan migration yang dibandingkan dalam pemeriksaan ini. Jangan melakukan `db push` massal hanya untuk menyamakan jumlah ledger.
+Semua pemeriksaan bersifat baca-saja. Selain ledger, kueri terbatas pada katalog PostgreSQL (`pg_proc`, `pg_namespace`, `pg_constraint`, `pg_class`, `pg_policies`, dan `information_schema.role_table_grants`) serta hasil Supabase lint. Tidak ada baris data aplikasi yang dibaca dan tidak ada DDL, data, ledger, flag, Auth, Storage, atau deployment yang diubah. Beberapa definisi fungsi katalog dibaca hanya untuk mencocokkan kontrol yang relevan; bukan audit DDL menyeluruh. Jangan melakukan `db push` massal hanya untuk menyamakan jumlah ledger.
 
 ## Ringkasan ledger
 
 - Source: **174** file migration.
 - PTSAS Production: **100** versi tercatat; 97 nama ledger cocok dengan source dan 3 versi tercatat tanpa nama. Tidak ditemukan versi ledger Production di luar source.
-- VQE staging: **172** versi tercatat. Dua file source terbaru, `20270411000000_align_operational_admin_module_guards.sql` dan `20270412000000_align_superadmin_operational_module_guards.sql`, belum tercatat di staging pada pembacaan ini.
-- Sebanyak **74** versi source belum tercatat di Production. Dari 74 versi itu, 72 juga sudah tercatat di VQE; dua versi terbaru tadi belum tercatat di VQE.
+- VQE staging: **174** versi tercatat dan cocok tepat dengan seluruh 174 versi serta nama source, sampai `20270412000000`. Tidak ada versi hilang, ekstra, atau nama kosong.
+- Sebanyak **74** versi source belum tercatat di Production. Seluruh 74 versi tersebut tercatat di VQE.
 - Tiga versi Production dengan nama kosong tetap memiliki versi yang cocok dengan source: `20261205000000` → `data_api_default_privilege_hardening`, `20261206000000` → `ppdb_legacy_candidate_import`, dan `20270118000000` → `crm_contact_management`. Ini selisih metadata nama, bukan tiga migration yang boleh dijalankan ulang.
 
 ## Versi source yang belum tercatat di PTSAS
@@ -92,8 +92,8 @@ Setiap baris di bawah memiliki versi yang tidak ada dalam ledger Production saat
 | `20270408000000` | `alumni_tracer_study` | Tercatat |
 | `20270409000000` | `rbac_role_module_ceiling` | Tercatat |
 | `20270410000000` | `pegawai_operational_rbac` | Tercatat |
-| `20270411000000` | `align_operational_admin_module_guards` | Belum tercatat |
-| `20270412000000` | `align_superadmin_operational_module_guards` | Belum tercatat |
+| `20270411000000` | `align_operational_admin_module_guards` | Tercatat |
+| `20270412000000` | `align_superadmin_operational_module_guards` | Tercatat |
 
 ## Prosedur rekonsiliasi yang disarankan
 
@@ -123,7 +123,7 @@ Pembacaan source migration pada branch PR menunjukkan sumber yang relevan:
 Keempat versi source tersebut belum tercatat pada ledger PTSAS. Jejak ini menjelaskan prasyarat source untuk delapan tanda tangan yang tidak cocok, tetapi ledger kosong **bukan** bukti bahwa seluruh DDL migration belum pernah diterapkan secara manual. Sebelum memilih urutan atau menjalankan migration, tim backend tetap harus membandingkan definisi/efek aktual Production dengan source dan dependency. Secara khusus, target migration `20270412000000` memerlukan tanda tangan enam-argumen `grade_lms_submission`; kondisi katalog saat ini hanya memiliki lima argumen.
 - `private.has_module_access(text)` juga tidak ditemukan pada Production.
 - Constraint `profiles_role_check` dan `user_profiles_role_check` belum mengizinkan role Pegawai.
-- PTSAS ledger tetap 100 entri sampai `20270316000000`, dengan tiga nama kosong; VQE ledger tetap 172 entri sampai `20270410000000`.
+- PTSAS ledger tetap 100 entri sampai `20270316000000`, dengan tiga nama kosong; VQE ledger kini 174 entri dan cocok dengan source sampai `20270412000000`.
 
 Keberadaan nama fungsi tidak membuktikan kesamaan signature atau definisi terhadap source. Pada pemeriksaan ini satu perbedaan signature terkonfirmasi secara eksplisit; perbandingan definisi penuh tetap belum dilakukan. Tidak ada baris aplikasi dibaca dan tidak ada perubahan database, ledger, flag, Auth, Storage, atau deployment.
 
@@ -137,3 +137,33 @@ Perbandingan definisi constraint dan fungsi yang dirujuk oleh `20270410000000_pe
 - Dampak: alur pembuatan profil Pegawai dan otorisasi HRIS/Koperasi/Laundry/Donasi belum siap di Production. Jangan aktifkan atau janjikan role Pegawai di Production sebelum jalur migration dan kompatibilitas schema ditinjau.
 
 Pemeriksaan hanya membaca `pg_constraint`, `pg_proc`, dan ledger migration. Tidak membaca baris aplikasi dan tidak mengubah PTSAS atau VQE.
+## Pemeriksaan tambahan katalog dan lint Supabase Production — baca-saja
+
+Pembacaan terbaru memberi bukti keadaan tertentu di Production yang berkaitan dengan versi source yang belum tercatat; temuan ini tetap bukan perbandingan DDL menyeluruh.
+
+### Akses tabel dan policy
+
+- Schema public memiliki **162 tabel**; seluruhnya mengaktifkan RLS dan FORCE ROW LEVEL SECURITY.
+- Satu-satunya grant tabel kepada anon atau authenticated adalah lima hak SELECT untuk role authenticated pada candidate_documents, candidates, profiles, tenants, dan user_profiles. Tidak ditemukan grant kepada anon, grant INSERT/UPDATE/DELETE, atau grant tabel lainnya.
+- Kelima tabel tersebut masing-masing memiliki satu policy SELECT untuk authenticated, yang membatasi akses ke dokumen/kandidat PPDB tenant-admin, profil sendiri atau admin yang berwenang, tenant saat ini, dan profil pengguna sendiri. Policy saat ini memakai helper fungsi pada schema public.
+- Sebanyak 157 tabel lainnya memiliki RLS tanpa policy. Dengan tidak adanya grant tabel langsung kepada role Data API, tabel-tabel itu tetap tertutup bagi akses tabel langsung; API server/role istimewa harus tetap menjadi jalur akses yang diaudit terpisah.
+
+### Temuan yang cocok dengan versi source yang belum tercatat
+
+- **Helper RLS masih berada di public:** current_app_role(), current_tenant_id(), has_module_access(text), dan is_tenant_admin() semuanya SECURITY DEFINER, dapat dieksekusi oleh authenticated, tidak oleh anon. Query definisinya membatasi pencarian profil ke auth.uid() serta tenant aktif, tetapi fungsi tetap menjadi RPC publik selama schema public terekspos ke Data API. Migration source 20270210000000_internalize_tenant_rls_helpers.sql memindahkan helper ke schema private; migration tersebut belum tercatat di PTSAS.
+- Definisi Production public.has_module_access(text) masih berisi daftar modul lama (termasuk modul arsip ecosystem) dan tidak mengenali role Pegawai. Ini konsisten dengan temuan sebelumnya bahwa constraints profiles_role_check dan user_profiles_role_check belum menerima Pegawai. Migration source 20270410000000 dan guard 20270411000000/20270412000000 belum tercatat di Production.
+- **Search path trigger PPDB belum dipatok:** erp4_ppdb_update_updated_at_column() memiliki search_path yang tidak ditetapkan. Migration 20270209000000_harden_ppdb_trigger_search_path.sql menetapkan pg_catalog.
+- **Indeks nomor dokumen ganda:** Supabase lint menemukan indeks identik document_records_tenant_document_number_uq dan document_records_tenant_number_normalized_uq. Migration 20270227000000_remove_redundant_document_number_index.sql menghapus indeks lama untuk mengurangi beban tulis.
+- **Inisialisasi helper RLS per baris:** lint Production menandai policy profiles_select_self_or_tenant_admin dan user_profiles_select_own. Migration 20270211000000_optimize_profile_rls_initplans.sql membungkus pemanggilan stabil dengan subquery agar dievaluasi sekali per statement.
+- **Pengamanan kata sandi bocor belum aktif** di Production maupun VQE staging; ini pengaturan Auth terpisah dari migration SQL dan perlu diverifikasi sebelum rilis.
+- Hasil lint juga menghitung **269 foreign key tanpa indeks penutup** dan **89 indeks yang belum dipakai** pada Production. Angka ini perlu ditinjau menurut pola beban nyata; indeks jangan ditambah atau dihapus massal hanya berdasarkan lint, khususnya indeks yang tampak tidak dipakai pada staging dengan data uji.
+
+### Tindakan sebelum cutover
+
+1. Cocokkan fungsi, grant, policy, trigger, indeks, dan urutan dependency yang disebut di atas dengan source satu per satu, termasuk efek jika telah dipasang manual.
+2. Tinjau apakah schema private memang tidak terekspos pada Supabase Data API dan jalankan uji role authenticated/anon untuk memastikan RPC helper tidak tersedia lewat endpoint publik.
+3. Rehearsal migration dari snapshot yang mewakili Production, lalu buktikan backup dan restore Production sesuai prosedur tim backend.
+4. Atur perlindungan sandi bocor Auth dan ulangi Supabase lint setelah perubahan yang disetujui.
+5. Baru setelah seluruh perbedaan direkonsiliasi dan direview, tentukan versi migration yang diterapkan. Jangan menerapkan 74 versi sekaligus berdasarkan ledger.
+
+Tidak ada DDL atau perubahan Auth yang dilakukan pada pemeriksaan ini.
