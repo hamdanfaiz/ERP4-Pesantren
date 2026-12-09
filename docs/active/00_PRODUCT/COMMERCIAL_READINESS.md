@@ -1,27 +1,34 @@
-## Status aktual proyek — 6 Desember 2026
+## Status aktual proyek — 9 Desember 2026
 
 ### Kemajuan yang dapat dipertanggungjawabkan
 
-- **Kematangan source/runtime: sekitar 85%. Kesiapan handoff/UAT/cutover: sekitar 60%** sebagai indikator berbobot: source 50% × 85%, UAT lintas modul/role 25% × 40%, dan cutover Production 25% × 30% (42,5 + 10 + 7,5 = 60). Angka ini bukan hitungan fitur yang lulus.
-- PR #319 sudah digabung ke `main` pada commit `f07d362e7989b3278661c4094688fe62b6458200`. Pemilik mengonfirmasi tautan pemulihan berhasil dipakai untuk mengganti sandi dan masuk kembali; host serta commit aplikasi yang melayani UAT tersebut belum diverifikasi independen.
-- Hanya satu PR yang masih terbuka: [#320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih draft. Kode PR tersinkron pada `9252443a6ede3c4b7f9f95d5035701a58039c2d5`; pembaruan setelah sinkronisasi itu hanya mengubah dokumentasi status. PR #320 belum selesai sampai UAT izin akun pada antarmuka dan endpoint dibuktikan.
+- **Kematangan source/runtime: sekitar 86%. Kesiapan UAT, handoff, dan cutover: sekitar 62%.** Ini estimasi berbobot, bukan hitungan fitur yang lulus atau klaim siap Go Live.
+- PR [#320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih **open/draft**, base `main` pada `f07d362e7989b3278661c4094688fe62b6458200`. Perubahan kode/regresi RBAC terbaru ada pada `d735a82daea175f1419571cf99a7b7e52620b5d8`; pembaruan setelahnya bersifat dokumentasi.
+- CI run [`48251776344`](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48251776344) pada perubahan kode tersebut lulus **3/3 job**. Run dokumentasi [`48253267313`](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48253267313) juga lulus **3/3 job**: replay migration dan tes database, instalasi NPM pelanggan, build/Firebase guard, serta build dan smoke test Docker/Compose. Backup/restore yang dijalankan CI memakai database lokal sintetis, bukan Production PTSAS.
+- Guard build memverifikasi graph runtime aktif menggunakan Supabase tanpa paket/import Firebase. Berkas aturan/config dan kode Legacy lama masih ada di repository untuk jejak historis, tetapi tidak masuk ke runtime aktif yang diuji. Klaim yang terbukti adalah **runtime aktif bebas Firebase**, bukan penghapusan semua artefak Firebase dari repository.
+- Test RBAC terbaru menambah pemeriksaan matriks izin Sarana & Prasarana, batas role Pegawai, masking nilai aset/biaya/pemegang aset, dan guard API. Ini memperluas verifikasi source, namun belum menggantikan UAT pada akun dan preview yang menjalankan head PR.
 
-### Bukti source, CI, dan preview
+### Status Supabase dan cutover Production
 
-- CI run `47629770286` pada PR head `b40263a` lulus **3/3 job**: build frontend/Firebase bundle guard, instalasi NPM pelanggan, serta migrasi/API auth/tenant/pgTAP. Job migrasi menjalankan replay pada Supabase lokal terisolasi, API/tenant dan pgTAP, Storage, serta uji backup/restore lokal. Ini bukan operasi pada VQE atau Production. Check Supabase Preview dilewati karena branch tidak terhubung ke Supabase Preview.
-- `npm ci` berhasil memakai lockfile yang diperbarui; audit dependensi menghasilkan **0 kerentanan**. Paket rentan transitif `dompurify` dan `ws` sudah diperbarui ke versi patch.
-- Pemeriksaan runtime Supabase-only terbaru memeriksa 194 modul aktif dan 276 berkas source tanpa impor paket Firebase; tidak ditemukan dependency Firebase. Ada 26 route Supabase aktif dan 26 route migrasi lama tertutup. Ini tidak berarti catatan historis Firebase sudah dihapus dari seluruh dokumentasi.
-- Pemilik memeriksa hPanel dan melaporkan situs staging utama `lightgreen-jay-425688.hostingersite.com` berada di `main`, commit `f07d362`. Ini bukan branch PR #320. Hostinger memberi preview PR melalui tautan pada komentar bot dan tab **Deployments → Open pull requests** di dashboard Node.js yang sama; preview dibangun terpisah dari situs staging utama. Komentar bot PR #320 masih menunjukkan commit `0618053`, sementara kode PR berada pada `9252443` dan pembaruan berikutnya hanya dokumentasi. Domain preview melaporkan `ERR_HTTP2_PROTOCOL_ERROR`, jadi UAT RBAC UI belum terkonfirmasi. Belum ada perubahan izin akun atau database untuk mengatasi masalah preview ini.
-- Uji integrasi API di mesin lokal memerlukan Supabase CLI dan Docker yang belum terpasang. Job migrasi/API/pgTAP CI untuk head terbaru sudah lulus, jadi hasil tersebut tersedia di GitHub walau belum dapat diulang lokal.
-- Worktree terpisah `erp4-pr320-review-delta-20261205` masih menyimpan pekerjaan staged, unstaged, dan file baru yang belum masuk PR. Migrasi opsional `20270410000000_tahfidz_teacher_feedback.sql` memakai versi yang sama dengan migrasi `pegawai_operational_rbac` di PR #320. Keduanya belum digabung atau diterapkan; konflik versi harus diselesaikan sebelum pekerjaan itu dipromosikan.
+- VQE staging: ledger **174/174** pasangan versi/nama migration cocok dengan source sampai `20270412000000`.
+- PTSAS Production: **100 entri**, **74 versi source belum tercatat**, **3 versi ledger tanpa nama**, dan tidak ada versi ledger yang tidak dikenal source. Selisih ledger adalah metadata; tidak membuktikan bahwa DDL belum diterapkan manual atau aman dijalankan ulang.
+- Katalog baca-saja PTSAS menunjukkan **162/162** tabel public memakai RLS dan FORCE RLS. Lima tabel memberi authenticated akses SELECT dengan policy terbatas; tidak ada grant tabel langsung ke anon/PUBLIC. Sebanyak 157 tabel RLS tanpa policy tidak memiliki grant Data API langsung, sehingga jalur server/role istimewa tetap perlu ditinjau.
+- Ketidaksesuaian katalog Production yang sudah terkonfirmasi mencakup **8 dari 28** tanda tangan fungsi target SuperAdmin yang belum tersedia (7 fungsi tidak ada dan 1 hanya tersedia dengan signature berbeda), `private.has_module_access(text)` yang belum ada, serta constraint role yang belum menerima Pegawai. Empat helper `SECURITY DEFINER` masih dapat dipanggil authenticated melalui schema public; ada pula trigger PPDB dengan search_path yang belum dipatok dan indeks dokumen duplikat.
+- Supabase Advisor baca-saja 9 Desember juga mencatat perlindungan kata sandi bocor belum aktif di PTSAS dan VQE; Production memiliki 2 peringatan initplan RLS, 269 foreign key tanpa indeks penutup, serta 89 indeks belum digunakan. VQE memiliki 1 peringatan initplan, 275 foreign key tanpa indeks penutup, dan 86 indeks belum digunakan. Temuan indeks harus ditinjau terhadap pola beban, bukan diperbaiki massal.
+- Tidak ada DDL, migrasi, data aplikasi, Auth, Storage, feature flag, atau deployment Production yang diubah. Tim backend/database masih perlu membandingkan DDL penuh, mereview dependency/urutan migration, dan membuktikan backup Production dapat dipulihkan sebelum cutover.
 
-### Status database dan batas cutover
+### Status UAT dan deployment
 
-- VQE staging: ledger **172/172** pasangan versi/nama cocok dengan 172 file migrasi PR #320.
-- PTSAS Production: **100 entri**, **97 pasangan versi/nama cocok**, **72 versi source belum tercatat**, **3 versi ledger tanpa nama**, dan tidak ada versi ledger asing. Ini metadata saja, bukan bukti kesetaraan DDL.
-- Pemeriksaan katalog baca-saja 6 Desember menemukan 188 tabel/partisi publik di VQE dan 162 di PTSAS; seluruhnya mengaktifkan RLS dan FORCE RLS. Rincian serta batas pemeriksaan ada di [snapshot rekonsiliasi metadata Production](../06_DATABASE/PRODUCTION_MIGRATION_LEDGER_SNAPSHOT_2026-12-06.md).
-- Tidak ada perubahan DDL, migrasi, data, Auth, Storage, feature flag, atau konfigurasi Supabase Production. Tim backend masih perlu membandingkan DDL Production, meninjau urutan migrasi, serta membuktikan backup dan restore sebelum cutover.
-- Gerbang berikutnya: buka dashboard Node.js staging → **Deployments → Open pull requests**, lihat status/build log PR #320 dan commit preview, lalu pulihkan preview yang gagal sebelum UAT simpan-baca serta penolakan izin UI/API sebagai Admin/Ustadz. Tinjau rekonsiliasi Production bersama tim backend. Jangan promosikan migrasi massal untuk menutup selisih ledger.
+- Staging Hostinger yang terakhir dikonfirmasi berjalan pada `main`/commit `f07d362`, bukan head PR #320. Preview PR #320 sebelumnya gagal dibuka dengan `ERR_HTTP2_PROTOCOL_ERROR`; belum ada bukti bahwa preview saat ini melayani head PR.
+- UAT terbatas Admin, Santri, dan Ustadz sudah pernah dilakukan pada build staging/preview sebelumnya. UAT izin rinci lintas tab/tindakan/data pada head PR terbaru, Pegawai, Wali, penolakan endpoint setelah override dicabut, serta isolasi negatif lintas tenant belum lengkap.
+- PR tetap draft sampai preview head terbaru dapat diuji, penolakan UI/API dibuktikan, dan gerbang Production di atas memiliki rencana per versi serta bukti pemulihan. Jangan menerapkan seluruh versi yang hilang hanya untuk menyamakan ledger.
+
+### Langkah berikutnya
+
+1. Pastikan preview staging memakai commit head PR yang sama, lalu lanjutkan UAT RBAC simpan-baca dan penolakan akses untuk Admin/Ustadz/Pegawai/Wali.
+2. Rekonsiliasi DDL dan dependency per migration terhadap Production; lakukan rehearsal/restore pada salinan yang mewakili Production sebelum menyiapkan perubahan sempit.
+3. Tinjau temuan keamanan Supabase dan konfigurasi Auth secara terpisah dari deployment; verifikasi ulang setelah perbaikan yang disetujui.
+
 
 ---
 
