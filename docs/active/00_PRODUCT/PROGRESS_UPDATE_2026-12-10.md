@@ -10,7 +10,7 @@ Dokumen ini mencatat bukti kemajuan untuk tim backend. Persentase adalah perkira
 
 ## Source, Firebase, dan CI
 
-PR #320 tetap **open/draft** pada branch `codex/rbac-screen-field-20261128`, head `5af178ae6d98a6b4aff9aed102f3f3847e256a1a`. Run CI `48384182339` lulus **3/3 job**: instalasi NPM pelanggan; build frontend dan guard runtime Firebase; serta migrasi, API auth/tenant, pgTAP, Storage, dan backup/restore lokal terisolasi.
+PR #320 tetap **open/draft** pada branch `codex/rbac-screen-field-20261128`. Kode pada head `5af178ae6d98a6b4aff9aed102f3f3847e256a1a` lulus CI run `48384182339` **3/3 job**. Head dokumentasi `0618ef0187b4c167f6e886e5a0ff1bfa2dc55632` juga lulus run `48387304069` **3/3 job**: instalasi NPM pelanggan; build frontend dan guard runtime Firebase; serta migrasi, API auth/tenant, pgTAP, Storage, dan backup/restore lokal terisolasi.
 
 Pemeriksaan lokal pada worktree audit `0799ea2` lulus untuk `npm run lint`, `npm run build`, `test:supabase-runtime-no-firebase`, `test:rbac-permissions`, `test:api-route-auth-policy`, dan `test:auth-recovery-redirect`. Build masih menampilkan peringatan anotasi Zod upstream dan chunk `react-pdf.browser` sekitar 1,46 MB.
 
@@ -39,7 +39,9 @@ Jangan menjalankan `db push` massal hanya untuk menyamakan ledger. Tim backend p
 
 Staging Hostinger `lightgreen-jay-425688.hostingersite.com` menyajikan branch `main`, commit `f07d362e`. Pada panel **Deployments → Open pull requests**, daftar saat ini kosong; panel meminta PR dibuka ke `main` untuk mendapat tautan preview. Karena itu domain preview PR #320 yang pernah tercatat tidak tersedia stabil saat ini. Staging utama tidak dialihkan dari `main`.
 
-Sebelas flag server dan delapan belas flag publik yang diaudit sebelumnya terdaftar aktif pada staging; flag bukan bukti bahwa setiap route atau alur modul berfungsi. UAT visual dan simpan-baca RBAC pada head PR #320 belum dapat dinyatakan lulus.
+Komentar preview Hostinger lama menyajikan commit `06180532cc21e80767d16611f002642f0bcefd78`, yang tertinggal 54 commit dari head `0618ef` dan memiliki perubahan source aplikasi serta migrasi di antaranya. Hasil UAT pada preview lama tidak memvalidasi head PR saat ini. Panel **Open pull requests** Hostinger kosong saat diperiksa; UAT visual dan simpan-baca RBAC pada head PR belum dapat dinyatakan lulus.
+
+Sebelas flag server dan delapan belas flag publik yang diaudit sebelumnya terdaftar aktif pada staging; flag bukan bukti bahwa setiap route atau alur modul berfungsi.
 
 UAT role/RBAC yang belum terbukti pada head yang sama meliputi penyimpanan override Admin melalui UI, penyembunyian tab setelah izin dicabut, dan penolakan endpoint setelah override tersimpan. Pengujian API otomatis lulus, tetapi tidak menggantikan UAT antarmuka.
 
