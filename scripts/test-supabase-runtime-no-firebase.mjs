@@ -103,6 +103,14 @@ const serverEntryPoint = path.join(root, 'server.ts');
 visit(serverEntryPoint);
 assert.ok(visited.has(serverEntryPoint), 'Server runtime entry point server.ts was not checked.');
 assert.deepEqual(violations, [], `Firebase must not appear in the active frontend or server import graph:\n${violations.join('\n')}`);
+const retiredRuntimeFiles = [...visited]
+  .map((absolutePath) => path.relative(root, absolutePath).replaceAll('\\\\', '/'))
+  .filter((relativePath) => relativePath === 'src/firebaseUtils.ts'
+    || relativePath === 'src/firebaseFirestoreDisabled.ts'
+    || /^src\\/pages\\/[^/]*Legacy\\.(?:ts|tsx)$/.test(relativePath));
+assert.deepEqual(retiredRuntimeFiles, [],
+  `The active runtime must not load Firebase compatibility shims or legacy screens:\\n${retiredRuntimeFiles.join('\\n')}`);
+
 const packageManifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const firebaseDependencies = [...Object.keys(packageManifest.dependencies || {}), ...Object.keys(packageManifest.devDependencies || {})]
   .filter(isFirebasePackage);
@@ -133,6 +141,18 @@ assert.match(legacyStoreSource, /const LEGACY_DATA_UNAVAILABLE =/,
 console.log('Retired Firestore compatibility helpers are fail-closed and contain no persistence path.');
 
 console.log(`Supabase-only runtime import graphs passed (${visited.size} active modules checked; all ${listSourceFiles(path.join(root, 'src')).length} source files are free of Firebase package imports and Firebase dependencies are absent).`);
+
+
+const legacyStoreSource = fs.readFileSync(path.join(root, 'src', 'firebaseUtils.ts'), 'utf8');
+assert.doesNotMatch(legacyStoreSource, /from\\s+['"][^'"]*(?:firebase|firestore)/i,
+  'Retired store helpers must not import a Firebase adapter.');
+assert.doesNotMatch(legacyStoreSource, /\\b(?:onSnapshot|writeBatch|collection|doc|setDoc|deleteDoc|runTransaction|updateDoc|getDocs|getDoc)\\s*\\(/,
+  'Retired store helpers must not contain Firestore reads or writes.');
+assert.doesNotMatch(legacyStoreSource, /_firestoreId|persistTenantOperationalDiff/,
+  'Retired store helpers must not retain Firestore persistence metadata or write paths.');
+assert.match(legacyStoreSource, /const LEGACY_DATA_UNAVAILABLE =/,
+  'Retired store calls must fail with an explicit unavailable state.');
+console.log('Retired Firestore compatibility helpers are fail-closed and contain no persistence path.');
 
 const appPath = path.join(root, 'src', 'App.tsx');
 const appText = fs.readFileSync(appPath, 'utf8');
