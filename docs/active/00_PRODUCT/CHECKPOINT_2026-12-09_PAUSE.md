@@ -355,3 +355,23 @@ Pemeriksaan hanya membaca metadata migrasi dan katalog PostgreSQL; tidak membaca
 - Build sukses dengan peringatan yang sudah diketahui: komentar anotasi Zod diabaikan oleh Rollup dan chunk `react-pdf` sekitar 1,46 MB.
 - Tidak ada akses atau perubahan pada VQE, Production PTSAS, feature flag, Auth, Storage, data aplikasi, atau hosting. UAT visual PR head tetap belum terbukti.
 - Estimasi tidak berubah: source/runtime **sekitar 85%**; UAT/handoff/cutover **sekitar 60%**. Produksi masih memerlukan rekonsiliasi DDL/ledger/dependensi, urutan migrasi aman, bukti backup/restore, serta UAT pada build yang benar.
+
+## Status diteruskan — PR #320 dan pemeriksaan Supabase (9 Desember 2026)
+
+Bagian ini memperbarui status PR dan temuan baca-saja sejak catatan “penyaringan tindakan Tahfidz” di atas.
+
+- GitHub PR #320 tetap **open/draft/mergeable**. Head remote 38eac22afb323ac230b499424730227c908f9e5f; tree 90dca111752c0725afbdb97dc85f2bc78eca26b3. Tree sama dengan commit lokal 7ee0d17, jadi perubahan yang dikirim cocok dengan sumber lokal. PR memuat 153 file; belum ada review atau thread review.
+- CI head PR 38eac22 lulus **3/3 job** pada run [48303296486](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48303296486): frontend build/runtime guard, instalasi NPM, dan migration/API auth/pgTAP. Jalur database memakai Supabase lokal terisolasi; backup/restore yang diuji memakai data sintetis lokal, bukan Production.
+- Uji lokal sesudah patch lulus: test:rbac-permissions dan test:supabase-runtime-no-firebase. Guard menghitung 194 modul runtime aktif, 276 file source tanpa impor paket Firebase, 26 route Supabase, dan 26 route migrasi lama tertutup. Klaim tetap khusus runtime aktif, bukan seluruh artefak legacy dalam repository.
+- Perbaikan Tahfidz membatasi override per akun untuk komentar, penilaian audio, dan pengingat yang belum memiliki workflow Supabase tersimpan; kontrol komentar dan pengingat terkait juga tidak ditampilkan dalam runtime Supabase. Jalur legacy tidak diubah.
+- Inventaris migration baca-saja menunjukkan source/VQE memiliki 174 versi dan Production memiliki 100; Production belum mencatat 74 migration source. Secara khusus 20270209000000_harden_ppdb_trigger_search_path dan 20270210000000_internalize_tenant_rls_helpers ada di source/VQE tetapi tidak terdaftar di Production.
+- Supabase Production advisor menandai fungsi timestamp PPDB dengan search_path mutable serta empat fungsi SECURITY DEFINER di schema public yang bisa dijalankan authenticated (current_app_role, current_tenant_id, has_module_access, is_tenant_admin). Source sudah memiliki migration hardening/internalisasi terkait, tetapi belum boleh dianggap diterapkan di Production hanya dari keberadaan file.
+- Advisor juga melaporkan perlindungan sandi bocor nonaktif di PTSAS dan VQE; RLS tanpa policy pada 157 tabel Production dan 182 tabel VQE (informasi bahwa akses langsung ditutup, bukan bukti sendiri atas keamanan route server); serta temuan performa seperti foreign key tanpa indeks dan indeks duplikat/tidak terpakai. Health advisor tidak melaporkan temuan. Semua temuan perlu dinilai dan dipetakan; tidak ada perubahan konfigurasi/database yang dibuat.
+- Tidak ada perubahan pada VQE, PTSAS Production, Auth, Storage, data aplikasi, migration ledger, feature flags, atau hosting pada batch ini. UAT UI pada preview yang menyajikan head #320 masih belum terbukti.
+- Estimasi tetap **sekitar 85% source/runtime** dan **sekitar 60% UAT/handoff/cutover**; ini bukan deklarasi siap Go Live.
+
+### Gate berikutnya
+
+1. Selesaikan UAT role dan alur simpan-baca pada preview yang benar-benar menyajikan head #320.
+2. Rekonsiliasi migration/DDL Production dan urutan dependensi; jangan terapkan 74 migration hanya berdasarkan selisih ledger.
+3. Dapatkan bukti backup/restore Production serta tinjau warning keamanan/performa sebelum persiapan cutover.
