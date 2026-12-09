@@ -104,12 +104,12 @@ visit(serverEntryPoint);
 assert.ok(visited.has(serverEntryPoint), 'Server runtime entry point server.ts was not checked.');
 assert.deepEqual(violations, [], `Firebase must not appear in the active frontend or server import graph:\n${violations.join('\n')}`);
 const retiredRuntimeFiles = [...visited]
-  .map((absolutePath) => path.relative(root, absolutePath).replaceAll('\\\\', '/'))
+  .map((absolutePath) => path.relative(root, absolutePath).replaceAll('\\', '/'))
   .filter((relativePath) => relativePath === 'src/firebaseUtils.ts'
     || relativePath === 'src/firebaseFirestoreDisabled.ts'
-    || /^src\\/pages\\/[^/]*Legacy\\.(?:ts|tsx)$/.test(relativePath));
+    || /^src\/pages\/[^/]*Legacy\.(?:ts|tsx)$/.test(relativePath));
 assert.deepEqual(retiredRuntimeFiles, [],
-  `The active runtime must not load Firebase compatibility shims or legacy screens:\\n${retiredRuntimeFiles.join('\\n')}`);
+  `The active runtime must not load Firebase compatibility shims or legacy screens:\n${retiredRuntimeFiles.join('\n')}`);
 
 const packageManifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const firebaseDependencies = [...Object.keys(packageManifest.dependencies || {}), ...Object.keys(packageManifest.devDependencies || {})]
