@@ -126,11 +126,14 @@ function date(value: unknown) {
 export async function listSupabaseBoardingFacilityOps(actor: Actor) {
   const tenantId = uuid(actor.tenantId, "Tenant"), userId = uuid(actor.uid, "Akun"), role = actorRole(actor);
   const canReadFacilityAudits = isRolePermissionAllowed(actor.role as UserRole, "boarding.field.facility-audits", actor.modulePermissions);
+  const canReadFacilityTickets = isRolePermissionAllowed(actor.role as UserRole, "boarding.tab.facility-tickets", actor.modulePermissions);
+  const canReadAnyFacilityOps = canReadFacilityAudits || canReadFacilityTickets;
   const canReadReporter = isRolePermissionAllowed(actor.role as UserRole, "boarding.field.facility-reporter", actor.modulePermissions);
+  if (!canReadAnyFacilityOps) return { rooms: [], audits: [], tickets: [], canCreateAudit: false, canCreateTicket: false, canResolveTicket: false };
   const [structures, auditRows, ticketRows] = await Promise.all([
     rows("master_data_records", tenantId, "id,name,category,status,parent_id,organization_unit_id", "category.asc,name.asc,id.asc"),
     !canReadFacilityAudits ? Promise.resolve([]) : rows("boarding_cleanliness_audits", tenantId, "id,room_id,audit_date,score,notes,inspector_name_snapshot,created_at", "audit_date.desc,created_at.desc,id.desc"),
-    rows("boarding_facility_tickets", tenantId,
+    !canReadFacilityTickets ? Promise.resolve([]) : rows("boarding_facility_tickets", tenantId,
       `id,room_id,reported_by_user_id,issue,description,priority,status,${canReadReporter ? "reporter_name_snapshot," : ""}created_at,resolved_at`,
       "created_at.desc,id.desc"),
   ]);

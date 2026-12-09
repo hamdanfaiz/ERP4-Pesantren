@@ -660,6 +660,18 @@ assert.equal(isRolePermissionAllowed("Walisantri", "communication.field.audience
 assert.equal(isRolePermissionAllowed("Admin", "communication.field.audience-metrics"), true);
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.tab.permits"), true);
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.tab.permits", { boarding: false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.tab.facility-audits"), true);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.tab.facility-tickets"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.tab.facility-audits"), true);
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.facility-audits"), false);
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.facility-tickets"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.tab.facility-tickets"), true);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.field.facility-audits", { "boarding.tab.facility-audits": false }), false, "audit data follows its independent tab permission");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.record-audit", { "boarding.field.facility-audits": false }), false, "audit writes require audit data access");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.record-audit", { "boarding.tab.facility-audits": false }), false, "audit writes require the audit tab");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.create-facility-ticket", { "boarding.tab.facility-tickets": false }), false, "ticket writes require the ticket tab");
+assert.equal(getUserOverridableRolePermissionIds("Admin").includes("boarding.tab.facility-audits"), true);
+assert.equal(getUserOverridableRolePermissionIds("Santri").includes("boarding.tab.facility-tickets"), true);
 assert.equal(isRolePermissionAllowed("Santri", "communication.tab.messages"), false);
 
 const limitedAdminPermissions = { finance: false };
@@ -809,6 +821,12 @@ assert.match(financeSnapshotSource, /const canReadExpenses = canRead\("finance\.
 const financePageSource = readFileSync(new URL("../src/pages/SupabaseFinanceManager.tsx", import.meta.url), "utf8");
 assert.match(financePageSource, /canReadExpenseRequests\s*=\s*isRolePermissionAllowed\(role,\s*"finance\.field\.expense-requests"/, "Finance UI must use the expense data permission.");
 assert.match(financePageSource, /canReadExpenseRequests\s*\?\s*\[\{\s*id:\s*"expenses"/, "The expense tab must remain available to authorized reviewers even when submitting is denied.");
+const boardingFacilityPageSource = readFileSync(new URL("../src/pages/SupabaseBoardingFacilityOpsManager.tsx", import.meta.url), "utf8");
+const boardingFacilityServiceSource = readFileSync(new URL("../src/server/supabaseBoardingFacilityOps.ts", import.meta.url), "utf8");
+assert.match(boardingFacilityPageSource, /\.\.\.\(canReadFacilityAudits\s*\?\s*\[\{\s*id:\s*"audits"/, "The read-only audit view remains visible without audit write permission.");
+assert.match(boardingFacilityPageSource, /\.\.\.\(canReadFacilityTickets\s*\?\s*\[\{\s*id:\s*"tickets"/, "The facility ticket view follows its own tab permission.");
+assert.match(boardingFacilityServiceSource, /!canReadFacilityTickets\s*\?\s*Promise\.resolve\(\[\]\)\s*:\s*rows\("boarding_facility_tickets"/, "The service must not query facility tickets when that tab is denied.");
+assert.match(boardingFacilityServiceSource, /if\s*\(!canReadAnyFacilityOps\)\s*return\s*\{\s*rooms:\s*\[\],\s*audits:\s*\[\],\s*tickets:\s*\[\]/, "The service must return an empty snapshot before querying room or facility records when both views are denied.");
 assertRoutePermissions('app.get("/api/lms/snapshot"', ["hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions"]);
 assertRoutePermissions('app.post("/api/lms/catalog/:action"', ["lms.tab.categories", "lms.tab.courses", "lms.tab.assessments", "lms.field.student-roster"]);
 assertRoutePermissions('app.post("/api/lms/progress"', ["lms.tab.courses", "lms.action.track-progress"]);
