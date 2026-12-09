@@ -919,12 +919,13 @@ const usersLimitedActor = { role: "Admin", modulePermissions: {
 } };
 assert.equal(hasUserManagementPermission(usersLimitedActor, "users.action.manage-access"), false, "User access management requires both role and module access fields");
 assert.equal(hasUserManagementPermission({ role: "Ustadz", modulePermissions: { users: true, "users.action.create-account": true } }, "users.action.create-account"), false, "User-management permissions cannot elevate a staff role");
-const projectedUser = projectUserManagementProfile({ uid: "user-1", name: "Admin Uji", email: "admin@example.invalid", role: "Admin", status: "active", modulePermissions: { finance: true }, linkedSantriName: "Santri Uji", linkedSantriNis: "NIS-001", mustChangePassword: true }, usersLimitedActor);
+const projectedUser = projectUserManagementProfile({ uid: "user-1", name: "Admin Uji", email: "admin@example.invalid", role: "Admin", status: "active", modulePermissions: { finance: true }, linkedSantriId: "student-001", linkedSantriName: "Santri Uji", linkedSantriNis: "NIS-001", mustChangePassword: true }, usersLimitedActor);
 assert.equal(projectedUser.name, "Admin Uji");
 assert.equal(projectedUser.email, "", "email is omitted when its field permission is denied");
 assert.equal(projectedUser.role, "", "role is omitted when its field permission is denied");
 assert.deepEqual(projectedUser.modulePermissions, {}, "per-user module permissions are omitted when access-summary permission is denied");
 assert.equal(projectedUser.linkedSantriName, null, "linked student names are omitted when their field permission is denied");
+assert.equal(projectedUser.linkedSantriId, null, "linked student IDs are omitted when linked-student identifier permission is denied");
 assert.equal(projectedUser.mustChangePassword, undefined, "security flags are omitted when their field permission is denied");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("donation.action.void-transactions"), "Admin accounts can separately limit financial reversal rights");
 assert.equal(isRolePermissionAllowed("Admin", "donation.action.record-transactions", { "donation.field.donation-amounts": false }), false, "recording donations requires visible amount fields");
