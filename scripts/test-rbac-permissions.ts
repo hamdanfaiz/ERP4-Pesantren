@@ -827,6 +827,8 @@ assert.match(boardingFacilityPageSource, /\.\.\.\(canReadFacilityAudits\s*\?\s*\
 assert.match(boardingFacilityPageSource, /\.\.\.\(canReadFacilityTickets\s*\?\s*\[\{\s*id:\s*"tickets"/, "The facility ticket view follows its own tab permission.");
 assert.match(boardingFacilityServiceSource, /!canReadFacilityTickets\s*\?\s*Promise\.resolve\(\[\]\)\s*:\s*rows\("boarding_facility_tickets"/, "The service must not query facility tickets when that tab is denied.");
 assert.match(boardingFacilityServiceSource, /if\s*\(!canReadAnyFacilityOps\)\s*return\s*\{\s*rooms:\s*\[\],\s*audits:\s*\[\],\s*tickets:\s*\[\]/, "The service must return an empty snapshot before querying room or facility records when both views are denied.");
+assert.match(readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8"), /"facility-audits": "Audit kebersihan"/, "Audit permission labels use product Indonesian.");
+assert.match(readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8"), /"facility-tickets": "Tiket fasilitas"/, "Facility-ticket permission labels use product Indonesian.");
 assertRoutePermissions('app.get("/api/lms/snapshot"', ["hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions"]);
 assertRoutePermissions('app.post("/api/lms/catalog/:action"', ["lms.tab.categories", "lms.tab.courses", "lms.tab.assessments", "lms.field.student-roster"]);
 assertRoutePermissions('app.post("/api/lms/progress"', ["lms.tab.courses", "lms.action.track-progress"]);
