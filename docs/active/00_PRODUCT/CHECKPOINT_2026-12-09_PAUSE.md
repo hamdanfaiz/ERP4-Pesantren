@@ -344,3 +344,14 @@ Pemeriksaan hanya membaca metadata migrasi dan katalog PostgreSQL; tidak membaca
 1. Selesaikan UAT pada preview yang benar-benar menyajikan head PR #320; preview head terkini belum terbukti tersedia.
 2. Lanjutkan audit parity dan permission seluruh modul pada build yang sama, termasuk validasi simpan-baca serta penolakan endpoint.
 3. Untuk Production, tuntaskan rekonsiliasi DDL aktual, dependensi/urutan migrasi, dan latihan backup/restore yang dapat dibuktikan. Jangan menjalankan migrasi massal berdasarkan selisih ledger saja.
+
+## Lanjutan pengembangan — penyaringan tindakan Tahfidz (9 Desember 2026)
+
+- Pemeriksaan ulang GitHub menunjukkan PR #320 masih **open/draft**, mergeable, head `6dac0b126f7af3dae864df1a632eb4af7702ca46`, base `main` pada `f07d362e7989b3278661c4094688fe62b6458200`. Belum ada review atau thread review. CI untuk head tersebut lulus 3/3 job pada run [48282637271](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48282637271). Hasil itu menguji head GitHub, bukan perubahan lokal batch ini.
+- Dalam mode Supabase, tombol “Aktifkan Pengingat” sebelumnya tetap terlihat meski dinonaktifkan dan tidak memiliki layanan persisten. `src/pages/TahfidzManager.tsx` kini menyembunyikan tombol itu pada runtime Supabase; jalur legacy tidak diubah. Regresi ditambahkan di `scripts/test-rbac-permissions.ts`.
+- Perubahan lokal yang belum dikirim ke GitHub: `src/pages/TahfidzManager.tsx`, `src/rbac.ts`, dan `scripts/test-rbac-permissions.ts`. Tidak ada commit, push, merge, atau deployment.
+- Verifikasi lokal sesudah perubahan lulus: `test:rbac-permissions`, `test:supabase-runtime-no-firebase`, `test:tahfidz-leaderboard`, `test:tahfidz-achievements`, `test:supabase-quran-catalog`, `test:auth-recovery-redirect`, `lint`, `build`, dan `git diff --check`. Uji katalog Quran menampilkan HTTP 503 dari mock yang sengaja dipasang untuk memverifikasi kegagalan tertangani; ini bukan panggilan live.
+- Guard runtime pada worktree menghitung 194 modul aktif, 276 file source tanpa impor paket Firebase, 26 route Supabase, serta tidak menemukan dependency Firebase aktif. Klaim tetap terbatas pada runtime/import graph; artefak legacy repository belum dinyatakan terhapus seluruhnya.
+- Build sukses dengan peringatan yang sudah diketahui: komentar anotasi Zod diabaikan oleh Rollup dan chunk `react-pdf` sekitar 1,46 MB.
+- Tidak ada akses atau perubahan pada VQE, Production PTSAS, feature flag, Auth, Storage, data aplikasi, atau hosting. UAT visual PR head tetap belum terbukti.
+- Estimasi tidak berubah: source/runtime **sekitar 85%**; UAT/handoff/cutover **sekitar 60%**. Produksi masih memerlukan rekonsiliasi DDL/ledger/dependensi, urutan migrasi aman, bukti backup/restore, serta UAT pada build yang benar.

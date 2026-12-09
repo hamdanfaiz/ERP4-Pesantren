@@ -431,6 +431,8 @@ export function TahfidzManager() {
   const canManageSessions = isRolePermissionAllowed(role, "tahfidz.action.manage-sessions", user?.modulePermissions);
   const canAssessAudio = isRolePermissionAllowed(role, "tahfidz.action.assess-audio", user?.modulePermissions);
   const canCommentOnStudent = isRolePermissionAllowed(role, "tahfidz.action.comment-student", user?.modulePermissions);
+  // The legacy comment dialog is not backed by a persisted Supabase workflow.
+  const canUseLegacyTahfidzComments = !SUPABASE_TAHFIDZ_RUNTIME && canCommentOnStudent;
   const canSendTahfidzReminders = isRolePermissionAllowed(role, "tahfidz.action.send-reminders", user?.modulePermissions);
   const canSubmitPeerReview = isRolePermissionAllowed(role, "tahfidz.action.submit-peer-review", user?.modulePermissions);
   const canModeratePeerReview = isRolePermissionAllowed(role, "tahfidz.action.moderate-peer-review", user?.modulePermissions);
@@ -1786,7 +1788,7 @@ export function TahfidzManager() {
                             >
                               <Layers className="w-4 h-4" />
                             </button>
-                            {canCommentOnStudent && <button
+                            {canUseLegacyTahfidzComments && <button
                               onClick={() => {
                                 setSelectedSantri(santri);
                                 setIsCommentModalOpen(true);
@@ -4018,7 +4020,7 @@ export function TahfidzManager() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {canSendTahfidzReminders && (!SUPABASE_TAHFIDZ_RUNTIME ? <button
+          {canSendTahfidzReminders && !SUPABASE_TAHFIDZ_RUNTIME && <button
             onClick={() =>
               isReminderEnabled
                 ? setIsReminderEnabled(false)
@@ -4039,7 +4041,7 @@ export function TahfidzManager() {
             <span className="hidden sm:inline">
               {isReminderEnabled ? "Pengingat Aktif" : "Aktifkan Pengingat"}
             </span>
-          </button> : <button type="button" disabled title="Pengingat belum tersedia." className="flex cursor-not-allowed items-center gap-2 rounded-lg border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-medium text-slate-500 opacity-80 dark:border-white/10 dark:bg-white/5 dark:text-slate-400"><Bell className="h-4 w-4" /><span>Aktifkan Pengingat</span></button>)}
+          </button>}
           {canExportTahfidz && (!SUPABASE_TAHFIDZ_RUNTIME ? <button className="flex items-center gap-2 bg-white dark:bg-black/40 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 px-4 py-2 rounded-lg font-medium text-sm hover:bg-slate-50 dark:hover:bg-white/5 transition-colors shadow-sm">
             <Download className="w-4 h-4" />
             <span className="hidden sm:inline">Ekspor Laporan</span>
@@ -4443,7 +4445,7 @@ export function TahfidzManager() {
       )}
 
       {/* Comment Modal */}
-      {isCommentModalOpen && canCommentOnStudent && selectedSantri && (
+      {isCommentModalOpen && canUseLegacyTahfidzComments && selectedSantri && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm animate-in fade-in">
           <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col border border-slate-200 dark:border-white/10">
             <div className="flex justify-between items-center p-4 border-b border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-black/40">

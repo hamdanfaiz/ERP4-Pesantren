@@ -1109,8 +1109,7 @@ for (const permissionId of [
   "erp.tab.budget", "erp.tab.forecast", "erp.tab.expenses", "erp.tab.approvals", "erp.tab.books", "erp.tab.statements", "erp.tab.cashflow",
   "erp.action.manage-plans", "erp.action.approve-plans", "erp.action.close-plans", "erp.action.map-legacy-unit",
   "erp.field.budget-plans", "erp.field.budget-allocations", "erp.field.budget-actuals", "erp.field.finance-ledger",
-  "erp.field.finance-bills", "erp.field.finance-expenses", "erp.field.finance-amounts",
-  "tahfidz.action.assess-audio", "tahfidz.action.comment-student", "tahfidz.action.send-reminders", "cbt.tab.import",
+  "erp.field.finance-bills", "erp.field.finance-expenses", "erp.field.finance-amounts", "cbt.tab.import",
 ]) assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), `${permissionId} can be customized per Admin account`);
 assert.equal(isRolePermissionAllowed("Admin", "enterprise.action.manage-units", { "enterprise.tab.registry": false }), false, "unit mutations require the registry tab");
 assert.equal(isRolePermissionAllowed("Admin", "erp.action.approve-plans", { "erp.tab.approvals": false }), false, "budget approval requires the approvals tab");
@@ -1252,5 +1251,17 @@ assert.deepEqual(
     ["intelligence", "Analisis Operasional", "Inti"],
   ],
 );
+
+for (const permissionId of ["tahfidz.action.assess-audio", "tahfidz.action.comment-student", "tahfidz.action.send-reminders"]) {
+  assert.equal(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), false, `${permissionId} is not an account override without a persisted workflow`);
+  assert.equal(getUserOverridableRolePermissionIds("Ustadz").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), false, `${permissionId} cannot be granted to Ustadz as an account override without a persisted workflow`);
+}
+
+const tahfidzManagerSource = readFileSync(new URL("../src/pages/TahfidzManager.tsx", import.meta.url), "utf8");
+assert.match(tahfidzManagerSource, /const canUseLegacyTahfidzComments = !SUPABASE_TAHFIDZ_RUNTIME && canCommentOnStudent;/, "the comment dialog stays hidden in the Supabase runtime until a persisted workflow exists");
+assert.match(tahfidzManagerSource, /\{canUseLegacyTahfidzComments && <button/, "the unsupported comment action is not exposed in Supabase mode");
+assert.match(tahfidzManagerSource, /isCommentModalOpen && canUseLegacyTahfidzComments/, "a stale open state cannot expose the unsupported modal in Supabase mode");
+assert.match(tahfidzManagerSource, /\{canSendTahfidzReminders && !SUPABASE_TAHFIDZ_RUNTIME && <button/, "the reminder action is hidden in Supabase mode until a persisted delivery service exists");
+assert.doesNotMatch(tahfidzManagerSource, /title="Pengingat belum tersedia\."/, "the Supabase screen must not show a dead disabled reminder control");
 
 console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, dan katalog Indonesia lulus.");

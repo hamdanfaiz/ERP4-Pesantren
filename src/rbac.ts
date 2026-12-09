@@ -1055,9 +1055,6 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "tahfidz.action.record-setoran",
   "tahfidz.action.manage-targets",
   "tahfidz.action.manage-sessions",
-  "tahfidz.action.assess-audio",
-  "tahfidz.action.comment-student",
-  "tahfidz.action.send-reminders",
   // Export is an account-level UI capability over records the actor can read.
   // The records endpoint remains the data boundary; hiding export alone is not
   // a substitute for the tenant- and role-scoped API checks.
