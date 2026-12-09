@@ -1081,7 +1081,7 @@ async function main() {
     });
     assert.equal(cooperativeDeniedSnapshot.status, 403, 'An Admin without Cooperative permission cannot read its API.');
 
-    const pegawaiCooperativeDeniedSnapshot = await fetch(`${referenceApiBase}/api/cooperative/snapshot`, {
+    const pegawaiCooperativeDeniedSnapshot = await fetch(`${apiBase}/api/cooperative/snapshot`, {
       headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
     });
     assert.equal(pegawaiCooperativeDeniedSnapshot.status, 403, 'Pegawai Cooperative access remains closed until an Admin explicitly grants the module.');
