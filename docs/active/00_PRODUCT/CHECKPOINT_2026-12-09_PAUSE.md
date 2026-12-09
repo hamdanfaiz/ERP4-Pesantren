@@ -297,3 +297,15 @@ Inventaris lengkap per versi dan status ledger VQE tersedia di [Gap Ledger Migra
 - Build berhasil dengan peringatan ukuran chunk `react-pdf` sekitar 1,46 MB serta anotasi komentar paket Zod. Uji HTTP runtime hanya memakai loopback lokal. Uji database pgTAP mengandalkan hasil CI untuk head PR; tidak dijalankan terhadap Supabase live.
 - Worktree lokal tetap memuat perubahan sebelumnya yang belum di-commit dan direktori `.supabase-cli-home/`. Build menghasilkan `dist/`; jangan commit artefak build, direktori CLI, secret, atau seluruh worktree secara massal. Tidak ada perubahan source, Supabase, Hostinger, PR, atau deployment pada revalidasi ini.
 - Estimasi tetap **86% source/runtime** dan **60% UAT/handoff/cutover**. Belum ada bukti preview yang menyajikan head PR #320 untuk UAT Pegawai, migrasi PTSAS belum direkonsiliasi, dan bukti backup/restore Production belum tersedia.
+
+
+## Lanjutan pekerjaan — 9 Desember 2026 (RBAC field-level)
+
+- Setelah checkpoint sebelumnya, audit endpoint `GET /api/users` menemukan bahwa `linkedSantriId` masih dikirim meskipun izin `users.field.linked-student-identifiers` dimatikan. ID ini tidak digunakan sebagai teks pada daftar Pengguna.
+- Perbaikan pada `src/server/userManagementPermissions.ts` sekarang memproyeksikan `linkedSantriId` hanya jika izin tersebut aktif; regresi ditambahkan ke `scripts/test-rbac-permissions.ts`. Commit kode `0d405df`, assertion `475a8fd`.
+- CI run [48258169149](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48258169149) untuk head kode `475a8fd` lulus **3/3 job**: frontend/runtime guard, pemasangan NPM, serta migrasi/API auth/pgTAP. Rehearsal database dalam CI memakai Supabase lokal sintetis; ini bukan UAT browser atau bukti pemulihan Production.
+- Pemeriksaan statis build mengonfirmasi tidak ada dependency Firebase dan active frontend/server import graph tidak memakai Firebase. Klaim ini hanya untuk runtime aktif; artefak legacy yang tidak dimuat dapat tetap berada di repository.
+- Hostinger preview PR #320 tetap gagal dimuat (`ERR_HTTP2_PROTOCOL_ERROR`) dan tidak menyajikan head terbaru. Tidak ada UAT tambahan pada perubahan RBAC ini. Staging VQE dan Production PTSAS tidak diubah.
+- Estimasi tetap **85% source/runtime** dan **60% UAT/handoff/cutover**. Source fix dan CI lulus tidak menutup gerbang UAT atau rekonsiliasi Production.
+- PR #320 tetap open/draft. Jangan merge atau menerapkan migration ke Production sebelum preview UAT, rekonsiliasi DDL/ledger/dependensi, serta bukti backup/restore Production tersedia.
+- Checkout lokal lama tetap memiliki perubahan belum di-commit pada `scripts/test-api-auth-tenant.mjs`; perubahan tersebut tidak ditimpa atau dimasukkan ke PR. Git fetch lokal masih gagal dengan `getaddrinfo() thread failed to start`.
