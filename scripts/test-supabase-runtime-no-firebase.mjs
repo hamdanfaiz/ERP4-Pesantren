@@ -143,17 +143,6 @@ console.log('Retired Firestore compatibility helpers are fail-closed and contain
 console.log(`Supabase-only runtime import graphs passed (${visited.size} active modules checked; all ${listSourceFiles(path.join(root, 'src')).length} source files are free of Firebase package imports and Firebase dependencies are absent).`);
 
 
-const legacyStoreSource = fs.readFileSync(path.join(root, 'src', 'firebaseUtils.ts'), 'utf8');
-assert.doesNotMatch(legacyStoreSource, /from\\s+['"][^'"]*(?:firebase|firestore)/i,
-  'Retired store helpers must not import a Firebase adapter.');
-assert.doesNotMatch(legacyStoreSource, /\\b(?:onSnapshot|writeBatch|collection|doc|setDoc|deleteDoc|runTransaction|updateDoc|getDocs|getDoc)\\s*\\(/,
-  'Retired store helpers must not contain Firestore reads or writes.');
-assert.doesNotMatch(legacyStoreSource, /_firestoreId|persistTenantOperationalDiff/,
-  'Retired store helpers must not retain Firestore persistence metadata or write paths.');
-assert.match(legacyStoreSource, /const LEGACY_DATA_UNAVAILABLE =/,
-  'Retired store calls must fail with an explicit unavailable state.');
-console.log('Retired Firestore compatibility helpers are fail-closed and contain no persistence path.');
-
 const appPath = path.join(root, 'src', 'App.tsx');
 const appText = fs.readFileSync(appPath, 'utf8');
 const app = ts.createSourceFile(appPath, appText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
