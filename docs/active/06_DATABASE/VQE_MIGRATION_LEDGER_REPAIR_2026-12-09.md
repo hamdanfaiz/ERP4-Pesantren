@@ -2,41 +2,32 @@
 
 ## Scope
 
-This note records a staging-only migration history mismatch for Supabase VQE (`vqemuyzveuirlkvdggjd`). Supabase Production PTSAS was not changed.
+This note records a staging-only migration repair for Supabase VQE (`vqemuyzveuirlkvdggjd`). Supabase Production PTSAS was not changed.
 
-## Verified state
+## Completed and verified
 
-- Source migration: `supabase/migrations/20270411000000_align_operational_admin_module_guards.sql`.
-- The SQL was applied to VQE using the Supabase MCP migration tool; the two intended function guards were then verified in the staging database.
-- A fresh `list_migrations` result contains a row named `align_operational_admin_module_guards` with version `20261209063616`.
-- The expected source version `20270411000000` is absent from the VQE ledger.
-- The next source migration, `20270412000000_align_superadmin_operational_module_guards.sql`, has not been applied.
+- Source migration `20270411000000_align_operational_admin_module_guards.sql` was applied to VQE. Its two intended function guards were verified.
+- The Supabase MCP migration tool recorded that apply under timestamp `20261209063616` instead of source version `20270411000000`.
+- The bad VQE metadata row was repaired in one conditional database transaction: it changed only that exact version/name row and aborted if the row count or source-version precondition differed.
+- Before migration 12, a read-only preflight confirmed all 28 target function signatures existed, each old guard fragment matched exactly once, and `private.has_module_access(text)` existed.
+- Source migration `20270412000000_align_superadmin_operational_module_guards.sql` then applied successfully to VQE. The migration itself checks each exact patch and aborts transactionally on schema drift.
+- The MCP tool recorded migration 12 under `20261209065028`; that exact version/name metadata row was repaired with the same guarded transaction procedure.
+- Final `list_migrations` returned 174 rows with `20270411000000` and `20270412000000` present and neither incorrect timestamp row present.
+- A separate read-only postflight found all 28 target signatures and each new SuperAdmin guard fragment exactly once.
+- No application rows were modified by these migrations or ledger repairs. Production PTSAS was not queried for writes or changed.
 
-The MCP migration tool recorded its own execution timestamp instead of the source file version. Although the migration DDL succeeded, the ledger is not aligned with the repository. Do not apply migration 12 or run a bulk migration push to VQE until this is repaired and verified.
+## Why a conditional ledger repair was used
 
-## Official repair path
+Supabase documents `supabase migration repair` for inserting or removing migration history entries without rerunning migration SQL: [Repair the migration history table](https://supabase.com/docs/reference/cli/supabase-migration-repair). The CLI was not installed in the current workspace, and npm network access was unavailable. Instead of rerunning DDL or applying a broad update, the metadata repair used an atomic `DO` block that required one exact erroneous row, required the source version to be absent, changed one row, and raised an exception otherwise.
 
-Supabase documents `supabase migration repair` for inserting or removing migration history entries without rerunning migration SQL: [Repair the migration history table](https://supabase.com/docs/reference/cli/supabase-migration-repair).
+The MCP `apply_migration` operation does not accept a repository migration version and records its execution timestamp. For future repository migrations, use a version-aware Supabase CLI workflow. If using the MCP migration tool, reconcile its ledger entry immediately and verify it before proceeding.
 
-From a clean checkout containing the source migrations, first make sure the Supabase CLI is linked to **VQE only**. Then, in order:
+## Current release gates
 
-```powershell
-supabase migration repair 20261209063616 --status reverted
-supabase migration repair 20270411000000 --status applied
-supabase migration list
-```
+1. VQE's migration ledger is aligned through source version `20270412000000`; the two guard migrations are applied and verified.
+2. Confirm the PR preview serves the current head and complete the outstanding role-specific UI acceptance.
+3. Keep Production read-only until the backend team reconciles its actual DDL and dependency history and supplies backup/restore evidence.
 
-Verify that the remote list no longer contains `20261209063616`, contains `20270411000000`, and matches the expected repository history before any next migration. These commands repair only migration metadata; they do not execute migration DDL or modify application rows.
+## Workspace tooling at repair time
 
-Use the Supabase CLI versioned migration workflow for subsequent source migrations. The MCP `apply_migration` operation used here does not accept a source version parameter, so it is unsuitable for keeping a timestamped repository ledger aligned.
-
-## Remaining release gates
-
-1. Complete the version-aware ledger repair and verify migration-list parity in VQE.
-2. Apply and validate migration 12 in VQE through the versioned CLI workflow.
-3. Confirm the PR preview is serving the current head and finish remaining role-specific UI acceptance.
-4. Keep Production read-only until the backend team reconciles the full live DDL, migration dependencies, and backup/restore evidence.
-
-## Local tooling status at capture time
-
-The current Windows workspace did not have `supabase` on PATH, and the CLI package was not available from the local npm cache. No raw SQL update to `supabase_migrations.schema_migrations` was attempted.
+The current Windows workspace had no `supabase` command on PATH. The Supabase CLI package was not available offline, and an npm registry probe did not return before it was stopped. No raw SQL repair was attempted against Production.
