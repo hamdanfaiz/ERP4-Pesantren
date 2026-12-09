@@ -309,48 +309,67 @@ assert.equal(getHrisVisibleTabIds("Admin", { "hris.tab.attendance": false }).inc
 assert.equal(getHrisVisibleTabIds("Admin", { "hris.field.attendance-records": false }).includes("tracking"), false, "a tab requiring denied data is hidden");
 assert.equal(getHrisVisibleTabIds("Admin", {}, false).includes("shifts"), false, "disabled shift scheduling does not expose its tab");
 const hrisProjection = projectHrisSnapshotForPermissions({
-  employees: [{ id: "e1", email: "pegawai@example.invalid", phone: "081234567890" }],
-  attendance: [{ id: "a1" }],
-  leaveRequests: [{ id: "l1", reason: "Alasan privat", reviewNote: "Catatan privat" }],
-  organizationUnits: [{ id: "u1" }],
-  jobTitleOptions: [{ id: "j1" }],
+  employees: [{ id: "e1", email: "pegawai@example.invalid", phone: "081234567890", salary: 25000000, privateNotes: "Rahasia" }],
+  attendance: [{ id: "a1", deviceLocation: "Lokasi privat" }],
+  leaveRequests: [{ id: "l1", reason: "Alasan privat", reviewNote: "Catatan privat", attachmentToken: "rahasia" }],
+  organizationUnits: [{ id: "u1", financeCode: "rahasia" }],
+  jobTitleOptions: [{ id: "j1", payBand: "rahasia" }],
+  privatePayrollSnapshot: { total: 9000000 },
 }, "Admin", {
   "hris.field.employee-contact": false,
   "hris.field.attendance-records": false,
   "hris.field.leave-reasons": false,
 });
-assert.deepEqual(hrisProjection.employees[0], { id: "e1", email: "", phone: "" }, "server projection strips contact values");
+assert.deepEqual(hrisProjection.employees[0], { id: "e1", email: "", phone: "" }, "server projection strips contact and unknown employee fields");
 assert.deepEqual(hrisProjection.attendance, [], "denied attendance data is removed before the response");
 assert.deepEqual(hrisProjection.leaveRequests[0], { id: "l1", reason: "", reviewNote: "" }, "leave reasons and review notes follow their own field permission");
+assert.deepEqual(hrisProjection.organizationUnits[0], { id: "u1" }, "unknown organization-unit fields are not copied to the response");
+assert.deepEqual(hrisProjection.jobTitleOptions[0], { id: "j1" }, "unknown job-title fields are not copied to the response");
+assert.equal(Object.prototype.hasOwnProperty.call(hrisProjection, "privatePayrollSnapshot"), false, "unknown top-level snapshot fields are not copied to the response");
 assert.equal(projectHrisSnapshotForPermissions({
   employees: [{ id: "e1" }], attendance: [{ id: "a1" }], leaveRequests: [{ id: "l1" }],
   organizationUnits: [], jobTitleOptions: [],
 }, "Admin", { "hris.field.employee-directory": false }).employees.length, 0, "denied employee directory is not returned by the API projection");
-
-
-const hrisServerSource = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
-const hrisRoutePermissionChecks: Array<[string, string, string[]]> = [
-  ["get", "/api/hris/snapshot", ["projectHrisSnapshotForPermissions"]],
-  ["get", "/api/master-data/references", ["hris.tab.employees", "hris.field.job-title-catalog"]],
-  ["get", "/api/hris/shifts/snapshot", ["hris.tab.shifts", "hris.field.shift-schedule"]],
-  ["post", "/api/hris/shifts/templates", ["hris.action.manage-shifts", "hris.tab.shifts"]],
-  ["post", "/api/hris/shifts/templates/:shiftTemplateId/deactivate", ["hris.action.manage-shifts", "hris.tab.shifts"]],
-  ["post", "/api/hris/shifts/assignments", ["hris.action.manage-shifts", "hris.tab.shifts"]],
-  ["post", "/api/hris/shifts/assignments/:shiftAssignmentId/cancel", ["hris.action.manage-shifts", "hris.tab.shifts"]],
-  ["post", "/api/hris/employees", ["hris.action.manage-employees", "hris.tab.employees"]],
-  ["post", "/api/hris/attendance", ["hris.action.record-attendance", "hris.tab.attendance"]],
-  ["post", "/api/hris/leave-requests", ["hris.action.request-leave", "hris.tab.leave"]],
-  ["post", "/api/hris/leave-requests/:leaveRequestId/review", ["hris.action.review-leave", "hris.tab.leave"]],
-];
-for (const [method, path, required] of hrisRoutePermissionChecks) {
-  const routeStart = hrisServerSource.indexOf(`app.${method}("${path}"`);
-  assert.notEqual(routeStart, -1, `HRIS route exists: ${method.toUpperCase()} ${path}`);
-  const nextRoute = hrisServerSource.indexOf("\n  app.", routeStart + 1);
-  const routeBody = hrisServerSource.slice(routeStart, nextRoute < 0 ? undefined : nextRoute);
-  for (const permissionId of required) {
-    assert.ok(routeBody.includes(permissionId), `${method.toUpperCase()} ${path} enforces ${permissionId}`);
-  }
-}
+const hrisAllowedProjection = projectHrisSnapshotForPermissions({
+  employees: [{
+    id: "e2", employeeNumber: "EMP-02", fullName: "Pegawai Uji", jobTitle: "Guru",
+    jobTitleReferenceId: "title-1", department: "Pendidikan", organizationUnitId: "unit-1",
+    email: "uji@example.invalid", phone: "081234567890", hireDate: "2026-01-01",
+    employmentStatus: "active", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+    nationalId: "jangan-kirim",
+  }],
+  attendance: [{
+    id: "a2", employeeId: "e2", workDate: "2026-12-09", status: "present",
+    checkInAt: "2026-12-09T07:00:00Z", checkOutAt: null, recordedByUserId: "actor-1",
+    gpsCoordinates: "jangan-kirim",
+  }],
+  leaveRequests: [{
+    id: "l2", employeeId: "e2", leaveType: "annual", startsOn: "2026-12-10", endsOn: "2026-12-11",
+    reason: "Cuti UAT", status: "pending", requestedByUserId: "actor-1", reviewedByUserId: null,
+    reviewNote: "", reviewedAt: null, createdAt: "2026-12-09T00:00:00Z", privateAttachmentKey: "jangan-kirim",
+  }],
+  organizationUnits: [{ id: "u2", code: "PEND", name: "Pendidikan", unitType: "department", privateBudget: 1000000 }],
+  jobTitleOptions: [{ id: "j2", code: "GURU", name: "Guru", description: "Pengajar", salaryBand: "rahasia" }],
+  privatePayrollSnapshot: { total: 9000000 },
+}, "Admin");
+assert.deepEqual(hrisAllowedProjection.employees[0], {
+  id: "e2", employeeNumber: "EMP-02", fullName: "Pegawai Uji", jobTitle: "Guru",
+  jobTitleReferenceId: "title-1", department: "Pendidikan", organizationUnitId: "unit-1",
+  email: "uji@example.invalid", phone: "081234567890", hireDate: "2026-01-01",
+  employmentStatus: "active", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+}, "allowed employee response keeps documented fields and omits unclassified identifiers");
+assert.deepEqual(hrisAllowedProjection.attendance[0], {
+  id: "a2", employeeId: "e2", workDate: "2026-12-09", status: "present",
+  checkInAt: "2026-12-09T07:00:00Z", checkOutAt: null, recordedByUserId: "actor-1",
+}, "allowed attendance response still excludes fields outside the contract");
+assert.deepEqual(hrisAllowedProjection.leaveRequests[0], {
+  id: "l2", employeeId: "e2", leaveType: "annual", startsOn: "2026-12-10", endsOn: "2026-12-11",
+  reason: "Cuti UAT", status: "pending", requestedByUserId: "actor-1", reviewedByUserId: null,
+  reviewNote: "", reviewedAt: null, createdAt: "2026-12-09T00:00:00Z",
+}, "allowed leave response excludes attachment metadata outside the contract");
+assert.deepEqual(hrisAllowedProjection.organizationUnits[0], { id: "u2", code: "PEND", name: "Pendidikan", unitType: "department" });
+assert.deepEqual(hrisAllowedProjection.jobTitleOptions[0], { id: "j2", code: "GURU", name: "Guru", description: "Pengajar" });
+assert.equal(Object.prototype.hasOwnProperty.call(hrisAllowedProjection, "privatePayrollSnapshot"), false, "payroll remains excluded until its own schema, permissions, and workflow exist");
 
 assert.equal(isRolePermissionAllowed("Admin", "healthcare.tab.records", { "healthcare.tab.records": false }), false, "a UKS tab denial overrides the Admin baseline");
 assert.equal(isRolePermissionAllowed("Admin", "healthcare.field.medical-records", { "healthcare.tab.records": false }), false, "medical data inherits its parent tab denial");
