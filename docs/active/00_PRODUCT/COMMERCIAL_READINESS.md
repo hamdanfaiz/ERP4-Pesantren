@@ -331,3 +331,10 @@ Temuan ini menahan klaim “sudah sepenuhnya pindah” dan deployment final. Per
 - Data sintetis tetap berada di VQE untuk skenario UAT berikutnya. Production tidak disentuh. Bukti ini belum menggantikan pengujian endpoint negatif lintas halaqah/tenant maupun UAT semua role dan modul.
 - PR #320 tetap draft sampai uji simpan-baca hak akses granular oleh Admin dan uji penolakan di luar batas role/tenant selesai.
 
+### Checkpoint verified — 9 Desember 2026
+
+- PR #320 masih **open/draft** pada head `466e012c1ced1ce3bf8545ba1fb0bc4c64efff11`. CI run [48330451952](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48330451952) lulus **3/3 job**: build/runtime guard pelanggan, instalasi NPM pelanggan, serta migration/API auth/pgTAP pada Supabase lokal terisolasi. Commit tersebut memperbaiki escape regex pada pemeriksaan graph runtime yang sebelumnya menggagalkan CI.
+- Guard CI memastikan graph runtime aktif bebas paket Firebase dan build pelanggan lulus; helper lama tetap fail-closed. Bukti ini berlaku untuk runtime aktif, bukan penghapusan semua berkas legacy dari source.
+- Pembandingan ledger PTSAS baca-saja dengan direktori migration `main`: 100 entri Production versus 170 file source; 70 versi source belum tercatat, tidak ada versi ledger yang tidak ditemukan di source, dan 3 baris ledger tidak menyertakan nama. Ini hanya rekonsiliasi metadata, bukan bukti DDL aktual, urutan aman, atau izin untuk menjalankan semua migration.
+- Pemeriksaan keamanan Supabase PTSAS baca-saja mencatat proteksi kata sandi bocor belum aktif dan satu fungsi trigger belum mematok `search_path`. Empat helper role/tenant `SECURITY DEFINER` terikat ke identitas terautentikasi dan tenant aktif serta memiliki `search_path` eksplisit; aksesnya tidak diberikan ke `anon`. Advisory tersebut perlu ditinjau sebelum rilis. Tidak ada perubahan Production atau VQE.
+- UAT pada preview yang menyajikan head `466e012`, verifikasi DDL penuh, serta bukti backup/restore Production masih terbuka. Estimasi tetap **86% source/runtime** dan **62% UAT, handoff, serta cutover**; ini bukan sertifikasi Go Live.
