@@ -256,6 +256,8 @@ async function main() {
     users.push(pegawaiNoModuleUser);
     const pegawaiHrisUser = await createUserFixture(admin, tenantIds[0], 'pegawai', 'active', 'pegawai-hris', {
       hris: true,
+      'hris.tab.employees': true,
+      'hris.field.employee-directory': true,
       'hris.action.manage-employees': true,
     });
     users.push(pegawaiHrisUser);
@@ -3741,6 +3743,29 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
     });
     assert.equal(pegawaiNoModuleSnapshot.status, 403, 'Pegawai access starts closed until an Admin explicitly grants HRIS.');
+    
+    const pegawaiPermissionSave = await fetch(`${referenceApiBase}/api/users/${pegawaiNoModuleUser.uid}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        modulePermissions: { hris: true },
+        rolePermissionOverrides: { 'hris.tab.employees': true, 'hris.field.employee-directory': true },
+      }),
+    });
+    assert.equal(pegawaiPermissionSave.status, 200,
+      'A tenant Admin can grant an eligible HRIS module, tab, and field to a Pegawai account.');
+    const pegawaiPermissionReadback = await fetch(`${referenceApiBase}/api/auth/profile`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiPermissionReadback.status, 200,
+      'Pegawai can re-read the saved role-specific permission set.');
+    const pegawaiPermissionProfile = await pegawaiPermissionReadback.json();
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.hris, true,
+      'The explicit HRIS module grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.tab.employees'], true,
+      'The explicit employee-tab grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.field.employee-directory'], true,
+      'The explicit employee-directory grant persists on the Pegawai profile.');
 
     const pegawaiDeniedEmployeeManagement = await fetch(`${referenceApiBase}/api/hris/employees`, {
       method: 'POST',
@@ -3785,7 +3810,7 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(retriedHrisEmployee.replayed, true, 'The same client request ID is idempotent.');
 
     const pegawaiHrisSnapshotResponse = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
-      headers: { Authorization: `Bearer ${pegawaiHrisToken}` },
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
     });
     assert.equal(pegawaiHrisSnapshotResponse.status, 200,
       'Pegawai with an explicit HRIS module grant can use the role-approved HRIS snapshot.');
