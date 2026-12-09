@@ -36,24 +36,50 @@ export function getHrisVisibleTabIds(
   });
 }
 
-type HrisSnapshot = {
-  employees: Array<{ [key: string]: unknown; email?: string | null; phone?: string | null }>;
-  attendance: unknown[];
-  leaveRequests: Array<{ [key: string]: unknown; reason?: string | null; reviewNote?: string | null }>;
-  organizationUnits: unknown[];
-  jobTitleOptions: unknown[];
+type HrisRecord = Record<string, unknown>;
+
+type HrisSnapshot = Record<string, unknown> & {
+  employees: HrisRecord[];
+  attendance: HrisRecord[];
+  leaveRequests: HrisRecord[];
+  organizationUnits: HrisRecord[];
+  jobTitleOptions: HrisRecord[];
 };
+
+const HRIS_EMPLOYEE_FIELDS = [
+  "id", "employeeNumber", "fullName", "jobTitle", "jobTitleReferenceId",
+  "department", "organizationUnitId", "email", "phone", "hireDate",
+  "employmentStatus", "createdAt", "updatedAt",
+] as const;
+const HRIS_ATTENDANCE_FIELDS = [
+  "id", "employeeId", "workDate", "status", "checkInAt", "checkOutAt", "recordedByUserId",
+] as const;
+const HRIS_LEAVE_FIELDS = [
+  "id", "employeeId", "leaveType", "startsOn", "endsOn", "reason", "status",
+  "requestedByUserId", "reviewedByUserId", "reviewNote", "reviewedAt", "createdAt",
+] as const;
+const HRIS_ORGANIZATION_UNIT_FIELDS = ["id", "code", "name", "unitType"] as const;
+const HRIS_JOB_TITLE_FIELDS = ["id", "code", "name", "description"] as const;
+
+function pickHrisFields(record: HrisRecord, fields: readonly string[]): HrisRecord {
+  const result: HrisRecord = {};
+  for (const field of fields) {
+    if (Object.prototype.hasOwnProperty.call(record, field)) result[field] = record[field];
+  }
+  return result;
+}
 
 /**
  * Remove HRIS records and sensitive fields before they leave the server. UI
- * hiding alone is not an authorization boundary.
+ * hiding alone is not an authorization boundary. Explicit field allowlists also
+ * prevent future service properties from bypassing per-account permissions.
  */
-export function projectHrisSnapshotForPermissions<T extends HrisSnapshot>(
-  snapshot: T,
+export function projectHrisSnapshotForPermissions(
+  snapshot: HrisSnapshot,
   role: UserRole,
   permissions?: Record<string, boolean> | null,
   shiftSchedulingEnabled = true,
-): T {
+): HrisSnapshot {
   const can = (permissionId: RolePermissionId) => hasHrisPermission(role, permissionId, permissions);
   const visibleTabs = getHrisVisibleTabIds(role, permissions, shiftSchedulingEnabled);
   const hasTab = (...tabIds: HrisTabId[]) => tabIds.some((tabId) => visibleTabs.includes(tabId));
@@ -65,15 +91,34 @@ export function projectHrisSnapshotForPermissions<T extends HrisSnapshot>(
   const canReadJobTitles = hasTab("employees", "hiring") && can("hris.field.job-title-catalog");
 
   return {
-    ...snapshot,
     employees: canReadDirectory
-      ? snapshot.employees.map((employee) => canReadContacts ? employee : { ...employee, email: "", phone: "" })
+      ? snapshot.employees.map((employee) => {
+        const projected = pickHrisFields(employee, HRIS_EMPLOYEE_FIELDS);
+        if (!canReadContacts) {
+          if (Object.prototype.hasOwnProperty.call(employee, "email")) projected.email = "";
+          if (Object.prototype.hasOwnProperty.call(employee, "phone")) projected.phone = "";
+        }
+        return projected;
+      })
       : [],
-    attendance: canReadDirectory && canReadAttendance ? snapshot.attendance : [],
+    attendance: canReadDirectory && canReadAttendance
+      ? snapshot.attendance.map((record) => pickHrisFields(record, HRIS_ATTENDANCE_FIELDS))
+      : [],
     leaveRequests: canReadDirectory && canReadLeave
-      ? snapshot.leaveRequests.map((request) => canReadLeaveReasons ? request : { ...request, reason: "", reviewNote: "" })
+      ? snapshot.leaveRequests.map((request) => {
+        const projected = pickHrisFields(request, HRIS_LEAVE_FIELDS);
+        if (!canReadLeaveReasons) {
+          if (Object.prototype.hasOwnProperty.call(request, "reason")) projected.reason = "";
+          if (Object.prototype.hasOwnProperty.call(request, "reviewNote")) projected.reviewNote = "";
+        }
+        return projected;
+      })
       : [],
-    organizationUnits: canReadDirectory ? snapshot.organizationUnits : [],
-    jobTitleOptions: canReadDirectory && canReadJobTitles ? snapshot.jobTitleOptions : [],
-  } as T;
+    organizationUnits: canReadDirectory
+      ? snapshot.organizationUnits.map((unit) => pickHrisFields(unit, HRIS_ORGANIZATION_UNIT_FIELDS))
+      : [],
+    jobTitleOptions: canReadDirectory && canReadJobTitles
+      ? snapshot.jobTitleOptions.map((option) => pickHrisFields(option, HRIS_JOB_TITLE_FIELDS))
+      : [],
+  };
 }
