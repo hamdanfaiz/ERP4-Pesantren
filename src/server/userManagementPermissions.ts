@@ -24,6 +24,7 @@ export function projectUserManagementProfile<T extends Record<string, any>>(
     modulePermissions: canRead("users.field.module-access") ? profile.modulePermissions : {},
     organizationUnitId: canRead("users.field.organization-unit") ? profile.organizationUnitId : null,
     linkedSantriName: canRead("users.field.linked-student-identity") ? profile.linkedSantriName : null,
+    linkedSantriId: canRead("users.field.linked-student-identifiers") ? profile.linkedSantriId : null,
     linkedSantriNis: canRead("users.field.linked-student-identifiers") ? profile.linkedSantriNis : null,
     mustChangePassword: canRead("users.field.security-status") ? profile.mustChangePassword : undefined,
   };
