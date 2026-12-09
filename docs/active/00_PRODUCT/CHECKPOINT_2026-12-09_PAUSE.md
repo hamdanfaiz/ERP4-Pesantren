@@ -309,3 +309,14 @@ Inventaris lengkap per versi dan status ledger VQE tersedia di [Gap Ledger Migra
 - Estimasi tetap **85% source/runtime** dan **60% UAT/handoff/cutover**. Source fix dan CI lulus tidak menutup gerbang UAT atau rekonsiliasi Production.
 - PR #320 tetap open/draft. Jangan merge atau menerapkan migration ke Production sebelum preview UAT, rekonsiliasi DDL/ledger/dependensi, serta bukti backup/restore Production tersedia.
 - Checkout lokal lama tetap memiliki perubahan belum di-commit pada `scripts/test-api-auth-tenant.mjs`; perubahan tersebut tidak ditimpa atau dimasukkan ke PR. Git fetch lokal masih gagal dengan `getaddrinfo() thread failed to start`.
+
+## Pembaruan pengerjaan — 9 Desember 2026 (hardening proyeksi HRIS)
+
+- PR #320 tetap open/draft. Head kode yang divalidasi: `377666b3178d3faf9ffcf8c10351826be382c4a1`; base `main` pada `f07d362e7989b3278661c4094688fe62b6458200`.
+- `src/lib/hrisPermissions.ts` kini memproyeksikan field respons HRIS melalui daftar kolom eksplisit untuk pegawai, presensi, cuti, unit organisasi, dan jabatan. Field kontak dan alasan/catatan cuti tetap mengikuti izin masing-masing.
+- `scripts/test-rbac-permissions.ts` menambahkan regresi untuk membuktikan properti yang tidak diklasifikasikan—termasuk field identitas, lokasi presensi, lampiran privat, anggaran unit, rentang gaji, dan properti snapshot tambahan—tidak ikut dikirim.
+- Ini hardening defense-in-depth. Tidak ada kebocoran aktif yang terbukti: service Supabase HRIS saat ini memilih/memetakan kolom yang dikenal secara eksplisit. Perubahan mencegah properti baru ikut terkirim tanpa ditinjau.
+- CI pada head kode lulus **3/3 job** pada run [48263887969](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48263887969): build/runtime guard, verifikasi instalasi NPM, dan migrasi/API auth/pgTAP. Uji database berlangsung di Supabase lokal terisolasi; smoke test backup/restore memakai data sintetis lokal dan bukan bukti pemulihan Production.
+- Runtime aktif tetap terbukti Supabase-only oleh guard CI. Repository masih dapat memuat artefak legacy Firebase; klaim ini tidak menyatakan seluruh source tree bebas referensi legacy.
+- Tidak ada perubahan VQE, PTSAS Production, migrasi live, feature flag, Auth, Storage, data aplikasi, atau deployment pada batch ini.
+- Estimasi tetap **sekitar 85% source/runtime** dan **sekitar 60% UAT/handoff/cutover**. UAT PR preview head terbaru belum tersedia. Production masih memerlukan rekonsiliasi DDL dan urutan migrasi; snapshot baca-saja terakhir menunjukkan 100 entri ledger, 74 versi source belum tercatat, dan 3 entri tanpa nama. Bukti backup/restore Production belum tersedia.
