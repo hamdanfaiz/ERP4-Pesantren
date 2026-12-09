@@ -52,3 +52,17 @@ UAT role/RBAC yang belum terbukti pada head yang sama meliputi penyimpanan overr
 - Tidak ada perubahan database Production/VQE, Auth, Storage, feature flag, atau deployment.
 - Satu-satunya PR yang terdaftar terbuka di GitHub saat pencarian adalah PR #320.
 
+
+
+## Pemeriksaan lanjutan — 10 Desember 2026
+
+Pemeriksaan ini memperbarui konteks operasional yang belum tercakup di catatan sebelumnya.
+
+- PR #320 masih **open/draft** dan mergeable, pada head `2933cc6c5ac54df8632013d39a02772b8d1dd490`. CI pada head ini menunjukkan workflow **Supabase database tests** sukses (run `48389531543`). Ini belum membuktikan UAT antarmuka pada build head yang sama.
+- Pemeriksaan lokal pada worktree `0799ea2` lulus lint, build, pemeriksaan runtime Firebase, dan RBAC. Worktree itu tidak identik byte-per-byte dengan head PR, sehingga hasil lokal tidak diklaim sebagai pengujian head PR.
+- Hostinger staging utama masih melayani branch `main`, commit `f07d362e`, di server berlokasi **Asia (Indonesia)**. Hostinger mencantumkan lokasi Mumbai dan Jerman sebagai lokasi yang mendukung PR preview Node.js; karena itu daftar PR preview kosong pada situs ini sesuai keterbatasan lokasi, bukan bukti fitur preview dimatikan. Tidak ada pengaturan hosting yang diubah.
+- Ledger Supabase yang diperiksa baca-saja: VQE 174 versi sampai `20270412000000`; PTSAS Production 100 versi sampai `20270316000000`, dengan tiga nama migrasi kosong. Selisih ledger tidak membuktikan DDL Production belum diterapkan. Rekonsiliasi DDL penuh dan urutan migrasi tetap tugas tim backend sebelum cutover.
+- Penasihat Production masih melaporkan: perlindungan sandi bocor Auth nonaktif, empat fungsi `SECURITY DEFINER` dapat dipanggil role authenticated, satu fungsi dengan search path yang dapat berubah, peringatan evaluasi RLS berulang, dan indeks duplikat. Ini temuan metadata untuk ditinjau; tidak ada perubahan konfigurasi atau database.
+- Tidak ada perubahan pada Production, VQE, Auth, Storage, feature flags, atau deployment.
+- **Progress tidak berubah:** source/runtime **86%**; UAT, handoff, dan cutover **62%**. Gate yang belum terpenuhi tetap UAT pada build PR yang sama serta rekonsiliasi dan rehearsal Production.
+
