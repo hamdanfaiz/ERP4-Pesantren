@@ -1081,6 +1081,12 @@ async function main() {
     });
     assert.equal(cooperativeDeniedSnapshot.status, 403, 'An Admin without Cooperative permission cannot read its API.');
 
+    const pegawaiCooperativeDeniedSnapshot = await fetch(`${referenceApiBase}/api/cooperative/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiCooperativeDeniedSnapshot.status, 403, 'Pegawai Cooperative access remains closed until an Admin explicitly grants the module.');
+    await pegawaiCooperativeDeniedSnapshot.body?.cancel();
+
     const cooperativeEmptySnapshot = await fetch(`${apiBase}/api/cooperative/snapshot`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -4512,6 +4518,12 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     });
     assert.equal(laundryDeniedRole.status, 403, 'Laundry management is restricted to an authorized tenant Admin.');
 
+    const pegawaiLaundryDeniedSnapshot = await fetch(`${referenceApiBase}/api/laundry/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiLaundryDeniedSnapshot.status, 403, 'Pegawai Laundry access remains closed until an Admin explicitly grants the module.');
+    await pegawaiLaundryDeniedSnapshot.body?.cancel();
+
     const laundryEmptyResponse = await fetch(`${referenceApiBase}/api/laundry/snapshot`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
@@ -4626,6 +4638,10 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     const donationSnapshotUrl = referenceApiBase + '/api/donation/snapshot';
     const donationUstadz = await fetch(donationSnapshotUrl, { headers: { Authorization: 'Bearer ' + ustadzToken } });
     assert.equal(donationUstadz.status, 403, 'Ustadz without Donation permission is denied.');
+
+    const pegawaiDonationDeniedSnapshot = await fetch(donationSnapshotUrl, { headers: { Authorization: 'Bearer ' + pegawaiNoModuleToken } });
+    assert.equal(pegawaiDonationDeniedSnapshot.status, 403, 'Pegawai Donation access remains closed until an Admin explicitly grants the module.');
+    await pegawaiDonationDeniedSnapshot.body?.cancel();
     const donationLimitedAdmin = await fetch(donationSnapshotUrl, { headers: { Authorization: 'Bearer ' + donationNoPermissionToken } });
     assert.equal(donationLimitedAdmin.status, 403, 'Admin without Donation permission is denied.');
     const donationInitialResponse = await fetch(donationSnapshotUrl, { headers: { Authorization: 'Bearer ' + adminToken } });
