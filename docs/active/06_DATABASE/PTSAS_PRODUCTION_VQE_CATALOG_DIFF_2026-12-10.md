@@ -285,3 +285,39 @@ Ketiadaan versi dari ledger tetap **bukan bukti bahwa DDL-nya tidak pernah diter
 
 Pembacaan katalog Production/VQE dan inventaris migrasi dalam laporan ini menggunakan source PR #320 pada commit `7e6f958d8a91a0bcf552c27147f3d589e73e9240`. Perbandingan GitHub ke head PR `0c8c26124f7cd0777509744a454318692d8ac890` menunjukkan empat commit tambahan yang hanya menambahkan catatan kemajuan; tidak ada file migrasi atau source aplikasi yang berubah. Karena itu inventaris source SQL dalam laporan ini tetap cocok dengan head kode terbaru yang diperiksa.
 
+
+
+## Penjelasan advisor dan privilege akses langsung — 10 Desember 2026
+
+Pemeriksaan ulang melalui katalog Production dan VQE memisahkan peringatan linter dari hak akses aktual.
+
+### Batas akses tabel Production
+
+- Advisor melaporkan **157 tabel ber-RLS tanpa policy** pada 162 tabel publik. Pemeriksaan `information_schema.role_table_grants` menemukan tepat lima tabel dengan `SELECT` untuk `authenticated`: `candidate_documents`, `candidates`, `profiles`, `tenants`, dan `user_profiles`.
+- Katalog `pg_policies` menemukan lima policy, semuanya `SELECT` untuk `authenticated` pada kelima tabel tersebut.
+- Tidak ditemukan table grant untuk `anon` atau `PUBLIC`. Karena itu lint `rls_enabled_no_policy` pada tabel lain adalah status tertutup untuk akses langsung melalui role API tersebut, bukan bukti bahwa tabel dapat dibaca publik.
+- Pemeriksaan ini tidak membuktikan route server yang memakai credential istimewa aman; isolasi tenant dan hak per modul pada route tetap harus diuji terpisah.
+
+### Fungsi SECURITY DEFINER dan lint yang terkait
+
+Katalog Production menunjukkan empat fungsi `SECURITY DEFINER` di schema `public`: `current_app_role()`, `current_tenant_id()`, `has_module_access(text)`, dan `is_tenant_admin()`. Keempatnya dimiliki `postgres`, memiliki `search_path=pg_catalog, public`, dapat dieksekusi `authenticated`, dan tidak dapat dieksekusi `anon`. Advisor memperingatkan bahwa pengguna yang sudah masuk dapat memanggil fungsi tersebut sebagai RPC; hasil katalog ini belum menilai logika body fungsi satu per satu.
+
+Source sudah menyediakan perbaikan berurutan:
+
+| Temuan Production | Migrasi source | Efek yang dimaksud |
+|---|---|---|
+| Fungsi PPDB dengan search path berubah | `20270209000000_harden_ppdb_trigger_search_path` | Mengunci search path ke `pg_catalog` |
+| Helper tenant/role berada di schema `public` | `20270210000000_internalize_tenant_rls_helpers` | Memindahkan helper ke schema `private`, mencabut akses `PUBLIC`/`anon`, dan memberi hak yang diperlukan untuk policy kepada `authenticated` |
+| Dua policy baca profil memicu initplan advisor | `20270211000000_optimize_profile_rls_initplans` | Mengevaluasi helper melalui subquery scalar dan schema `private` |
+| Indeks dokumen digital terduplikasi | `20270227000000_remove_redundant_document_number_index` | Menghapus indeks yang redundant menurut advisor |
+
+Keempat migrasi tersebut belum tercatat di ledger Production. Urutannya tidak boleh dipilih hanya dari hasil advisor: cocokkan definisi katalog aktual, pastikan schema `private` tidak dimasukkan ke schema yang diekspos Data API, tinjau policy yang bergantung pada helper, lalu rehearsal pada baseline Production terisolasi. Untuk indeks, verifikasi bahwa unique constraint/index yang dipertahankan memang memiliki perilaku yang sama sebelum drop dijalankan.
+
+### Peringatan Tahfidz dan statistik performa
+
+VQE memiliki satu lint `auth_rls_initplan` pada policy `tahfidz_student_ayah_progress_owner_all`. Policy live hanya berlaku untuk role `postgres`, dan kondisi `USING` serta `WITH CHECK` sudah membungkus `current_setting(...)` dalam scalar subquery. Source migration `20270404000000_tahfidz_unique_ayah_projection_indexes` juga mendefinisikan bentuk tersebut. Ini tidak menunjukkan policy yang dapat dipakai langsung oleh role pengguna, tetapi advisor tetap melaporkannya; ukur dampak query dan cek apakah lint mengenali bentuk scalar subquery sebelum menambah migrasi baru.
+
+Advisor level INFO mencatat foreign key tanpa covering index sebanyak 269 di Production dan 275 di VQE, serta indeks yang belum dipakai masing-masing 89 dan 86. Jangan menambah atau menghapus indeks secara massal dari lint saja; korelasikan dengan query plan dan beban kerja setelah ada data penggunaan yang representatif.
+
+Perlindungan kata sandi bocor Auth masih dinonaktifkan di kedua proyek. Ini pengaturan Auth, bukan bagian dari empat migrasi di atas; tinjau dan jadwalkan perubahan lewat pemilik proyek. Semua temuan di bagian ini berasal dari query/advisor baca-saja. Tidak ada perubahan live.
+
