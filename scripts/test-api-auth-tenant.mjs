@@ -3743,7 +3743,7 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
     });
     assert.equal(pegawaiNoModuleSnapshot.status, 403, 'Pegawai access starts closed until an Admin explicitly grants HRIS.');
-    
+
     const pegawaiPermissionSave = await fetch(`${referenceApiBase}/api/users/${pegawaiNoModuleUser.uid}`, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
