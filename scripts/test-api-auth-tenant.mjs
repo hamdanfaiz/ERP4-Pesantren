@@ -4357,6 +4357,50 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(deniedUstadzAchievementsStatus, 403,
       'A Ustadz with the achievement tab denied cannot read the Tahfidz achievements API.');
 
+    let persistedSantriBadgeDenialStatus = null;
+    try {
+      const saveSantriBadgeDenial = await fetch(`${referenceApiBase}/api/users/${users[1].uid}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rolePermissionOverrides: { 'tahfidz.tab.badges': false } }),
+      });
+      assert.equal(saveSantriBadgeDenial.status, 200,
+        'A tenant Admin can save a per-account Tahfidz tab restriction through the User Management API.');
+
+      const santriProfileAfterPermissionSave = await fetch(`${referenceApiBase}/api/auth/profile`, {
+        headers: { Authorization: `Bearer ${santriToken}` },
+      });
+      assert.equal(santriProfileAfterPermissionSave.status, 200,
+        'The affected account can re-read its own profile after the permission update.');
+      const santriProfileAfterPermissionSavePayload = await santriProfileAfterPermissionSave.json();
+      assert.equal(santriProfileAfterPermissionSavePayload.profile?.modulePermissions?.['tahfidz.tab.badges'], false,
+        'The per-account tab denial must persist through the application update path and be visible after a fresh profile read.');
+
+      const persistedSantriBadgeDenial = await fetch(`${referenceApiBase}/api/tahfidz/achievements`, {
+        headers: { Authorization: `Bearer ${santriToken}` },
+      });
+      persistedSantriBadgeDenialStatus = persistedSantriBadgeDenial.status;
+      await persistedSantriBadgeDenial.body?.cancel();
+    } finally {
+      const restoreSantriBadgePermission = await fetch(`${referenceApiBase}/api/users/${users[1].uid}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rolePermissionOverrides: {} }),
+      });
+      assert.equal(restoreSantriBadgePermission.status, 200,
+        'The temporary Santri tab restriction is restored to the role baseline through User Management API.');
+
+      const restoredSantriProfileResponse = await fetch(`${referenceApiBase}/api/auth/profile`, {
+        headers: { Authorization: `Bearer ${santriToken}` },
+      });
+      assert.equal(restoredSantriProfileResponse.status, 200);
+      const restoredSantriProfile = await restoredSantriProfileResponse.json();
+      assert.notEqual(restoredSantriProfile.profile?.modulePermissions?.['tahfidz.tab.badges'], false,
+        'Restoring to the role baseline removes the explicit denial from the persisted profile.');
+    }
+    assert.equal(persistedSantriBadgeDenialStatus, 403,
+      'A tab restriction persisted through User Management must deny direct access to the matching Tahfidz API.');
+
     const setoranCreate = await fetch(`${referenceApiBase}/api/tahfidz/records`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ustadzToken}`, 'Content-Type': 'application/json' },
