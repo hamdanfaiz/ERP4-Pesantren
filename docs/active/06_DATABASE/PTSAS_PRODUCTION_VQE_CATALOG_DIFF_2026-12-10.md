@@ -321,3 +321,27 @@ Advisor level INFO mencatat foreign key tanpa covering index sebanyak 269 di Pro
 
 Perlindungan kata sandi bocor Auth masih dinonaktifkan di kedua proyek. Ini pengaturan Auth, bukan bagian dari empat migrasi di atas; tinjau dan jadwalkan perubahan lewat pemilik proyek. Semua temuan di bagian ini berasal dari query/advisor baca-saja. Tidak ada perubahan live.
 
+
+
+## Perbandingan objek remediasi live — 10 Desember 2026
+
+Pembacaan katalog langsung pada kedua database mengonfirmasi dampak objek source yang terkait dengan warning Production:
+
+| Objek | PTSAS Production | VQE staging |
+|---|---|---|
+| Empat helper tenant/role | Berada di `public`; dapat dieksekusi `authenticated`; tidak dapat dieksekusi `anon` | Berada di `private`; dapat dieksekusi `authenticated`; tidak dapat dieksekusi `anon` |
+| `erp4_ppdb_update_updated_at_column()` | Tidak memiliki konfigurasi `search_path` khusus | `search_path=pg_catalog` |
+| Policy `profiles` dan `user_profiles` | Memanggil helper/Auth langsung di kondisi policy | Membungkus helper/Auth dalam scalar subquery |
+| Indeks nomor dokumen | Dua indeks unique dengan definisi identik pada `(tenant_id, lower(btrim(document_number)))` | Hanya indeks `document_records_tenant_number_normalized_uq` |
+
+Pemeriksaan ledger yang sama mengonfirmasi versi `20270209000000`, `20270210000000`, `20270211000000`, dan `20270227000000` **tercatat di VQE, tetapi tidak tercatat di ledger Production**. Keadaan objek VQE cocok dengan hasil yang dituju migrasi source; ini bukan izin untuk menyalin ledger atau menjalankan migrasi langsung pada Production.
+
+Batas yang masih perlu diperiksa sebelum cutover:
+
+1. Bandingkan DDL dan dependensi Production lengkap, termasuk definisi policy/fungsi serta indeks constraint, dan telusuri apakah perubahan pernah diterapkan manual atau memakai alias ledger.
+2. Pastikan schema `private` tidak termasuk daftar schema yang diekspos Data API Production. Katalog database saja tidak mengonfirmasi pengaturan API tersebut.
+3. Rehearsal empat migrasi dalam urutan dependensinya pada restore baseline Production yang terisolasi. Verifikasi policy yang bergantung pada helper, akses Data API, dan indeks unique yang dipertahankan.
+4. Buktikan restore backup dan lakukan validasi pasca-migrasi sebelum menyusun jendela perubahan live.
+
+Semua pemeriksaan pada bagian ini hanya membaca metadata katalog/ledger; tidak membaca baris aplikasi dan tidak mengubah Production maupun VQE.
+
