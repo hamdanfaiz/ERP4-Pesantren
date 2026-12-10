@@ -105,11 +105,13 @@ assert.ok(visited.has(serverEntryPoint), 'Server runtime entry point server.ts w
 assert.deepEqual(violations, [], `Firebase must not appear in the active frontend or server import graph:\n${violations.join('\n')}`);
 const retiredRuntimeFiles = [...visited]
   .map((absolutePath) => path.relative(root, absolutePath).replaceAll('\\', '/'))
-  .filter((relativePath) => relativePath === 'src/firebaseUtils.ts'
+  .filter((relativePath) => relativePath === 'src/firebase.ts'
+    || relativePath === 'src/firebaseUtils.ts'
     || relativePath === 'src/firebaseFirestoreDisabled.ts'
-    || /^src\/pages\/[^/]*Legacy\.(?:ts|tsx)$/.test(relativePath));
+    || relativePath === 'src/tenantDataContracts.ts'
+    || /^src\\/pages\\/[^/]*Legacy\\.(?:ts|tsx)$/.test(relativePath));
 assert.deepEqual(retiredRuntimeFiles, [],
-  `The active runtime must not load Firebase compatibility shims or legacy screens:\n${retiredRuntimeFiles.join('\n')}`);
+  `The active runtime must not load Firebase compatibility shims or legacy screens:\\n${retiredRuntimeFiles.join('\\n')}`);
 
 const packageManifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const firebaseDependencies = [...Object.keys(packageManifest.dependencies || {}), ...Object.keys(packageManifest.devDependencies || {})]
@@ -139,6 +141,23 @@ assert.doesNotMatch(legacyStoreSource, /_firestoreId|persistTenantOperationalDif
 assert.match(legacyStoreSource, /const LEGACY_DATA_UNAVAILABLE =/,
   'Retired store calls must fail with an explicit unavailable state.');
 console.log('Retired Firestore compatibility helpers are fail-closed and contain no persistence path.');
+
+const retiredFirebaseAdapterSource = fs.readFileSync(path.join(root, 'src', 'firebase.ts'), 'utf8');
+assert.doesNotMatch(retiredFirebaseAdapterSource, /from\\s+['"][^'"]*firebase(?:\\/|['"])/i,
+  'The retired Firebase adapter must not import a Firebase SDK package.');
+assert.match(retiredFirebaseAdapterSource, /throw new Error\\(/,
+  'Importing the retired Firebase adapter must fail closed.');
+const retiredFirestoreAdapterSource = fs.readFileSync(path.join(root, 'src', 'firebaseFirestoreDisabled.ts'), 'utf8');
+assert.doesNotMatch(retiredFirestoreAdapterSource, /from\\s+['"][^'"]*(?:firebase|firestore)/i,
+  'The retired Firestore adapter must not import a database SDK.');
+assert.match(retiredFirestoreAdapterSource, /const firebaseClientDatabaseDisabled[\\s\\S]*?throw new Error\\(/,
+  'All retired Firestore methods must use a fail-closed adapter.');
+const retiredTenantContractSource = fs.readFileSync(path.join(root, 'src', 'tenantDataContracts.ts'), 'utf8');
+assert.doesNotMatch(retiredTenantContractSource, /\\bfirestore\\.(?:query|where)\\s*\\(/,
+  'The retired tenant contract must not build Firestore queries.');
+assert.match(retiredTenantContractSource, /throw new Error\\(LEGACY_DATA_UNAVAILABLE\\)/,
+  'The retired tenant query helper must fail closed.');
+console.log('All retired Firebase and Firestore adapters are inert and guarded against re-entering the active runtime.');
 
 console.log(`Supabase-only runtime import graphs passed (${visited.size} active modules checked; all ${listSourceFiles(path.join(root, 'src')).length} source files are free of Firebase package imports and Firebase dependencies are absent).`);
 
