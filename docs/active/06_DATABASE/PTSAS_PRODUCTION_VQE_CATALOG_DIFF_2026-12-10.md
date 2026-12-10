@@ -345,3 +345,14 @@ Batas yang masih perlu diperiksa sebelum cutover:
 
 Semua pemeriksaan pada bagian ini hanya membaca metadata katalog/ledger; tidak membaca baris aplikasi dan tidak mengubah Production maupun VQE.
 
+## Perbandingan katalog MCP — validasi 10 Desember 2026
+
+Pembacaan ulang metadata langsung melalui MCP membandingkan objek katalog yang dapat dibaca pada schema `public`; tidak membaca baris aplikasi dan tidak menulis ke salah satu proyek.
+
+- PTSAS Production: **162 tabel**; VQE staging: **188 tabel**. Seluruh 162 tabel Production ada di VQE; ada 26 tabel VQE-only dan tidak ada tabel Production-only.
+- Seluruh tabel bersama memiliki signature primary key yang sama.
+- Ada **7 tabel bersama dengan perbedaan kolom**: `candidates` (VQE menambah `public_submission_fingerprint BYTEA`); `tahfidz_records` (`surah_number SMALLINT`); `library_books` dan `library_circulations` (masing-masing `source_fingerprint TEXT`); `hris_employees` (kolom `legacy_details JSONB`, `source_fingerprint`, `source_record_id`, `source_system` di VQE); `cooperative_sale_items` (Production mewajibkan `cost_price NUMERIC`, VQE mengizinkan null dan menambah `cost_snapshot_known BOOLEAN`); serta `cooperative_wallet_ledger` (`entry_sequence BIGINT` di VQE).
+- Perbandingan signature foreign key menemukan **66 relasi tambahan di VQE pada 16 tabel bersama** dan tidak ada signature FK Production-only: `candidates`, `tenants`, `profiles`, `students`, `tahfidz_halaqahs`, `tahfidz_records`, `alumni_profiles`, `finance_expenses`, `lms_materials`, `lms_assignments`, `lms_submissions`, `lms_student_notes`, `lms_material_comments`, `hris_employees`, `organization_units`, dan `crm_contacts`.
+- Ledger migration source berisi **174 versi**; VQE mencatat tepat **174/174 versi dan nama**. Production mencatat 100 versi: ada 74 versi source yang belum tercatat, tidak ada versi Production-only dan tidak ada perbedaan nama non-kosong. Tiga baris Production tidak memiliki nama migrasi: `20261205000000`, `20261206000000`, dan `20270118000000`.
+
+Perbedaan ini adalah **indikasi ketertinggalan schema Production dibanding staging/source, bukan migration plan**. Pembacaan tabel/kolom/PK/FK ini tidak membuktikan kesetaraan penuh DDL; belum mencakup secara lengkap default/check constraint, index, trigger, function body, policy/grant, ataupun pengaturan schema yang diekspos Data API. Jangan menyamakan ledger secara manual atau menjalankan migrasi berdasarkan hitungan ini. Rekonsiliasi DDL dan asal tiga nama kosong, lalu rehearsal pada restore Production yang terisolasi, tetap menjadi prasyarat sebelum cutover.
