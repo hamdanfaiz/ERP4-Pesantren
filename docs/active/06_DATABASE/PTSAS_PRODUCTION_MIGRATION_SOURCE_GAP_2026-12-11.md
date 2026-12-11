@@ -100,6 +100,23 @@ Ledger bukan bukti DDL aktual. Tidak boleh menjalankan `db push` massal hanya un
 - Pada VQE, `service_role` masih bisa menjalankan `public.assert_donation_admin(uuid,uuid)` secara langsung. Migration `20270414000000_donation_guard_service_role_revoke.sql` mencabut kemampuan langsung itu dan belum tercatat. Belum ada perubahan staging.
 - PTSAS belum menerima constraint role Pegawai, helper `private.has_module_access(text)` yang dipakai RBAC, ataupun migration pengamanan grant Donasi tersebut. PR #320 tidak siap digunakan di Production tanpa migrasi dan validasi yang sesuai.
 
+## Rekonsiliasi indeks foreign key inti — 11 Desember 2026
+
+Pembacaan katalog PTSAS Production dan VQE staging, dibandingkan dengan migration source `20270330000000_add_core_composite_fk_indexes.sql` pada head PR #320 `1b1428b0dcb9490855835080957924a51e0a560f`:
+
+- Migration source mendefinisikan 13 indeks B-tree tenant-scoped: 7 untuk `academic_records`, 3 untuk `boarding_attendance_records`, dan 3 untuk `students`.
+- PTSAS tidak memiliki satu pun dari 13 nama indeks tersebut.
+- VQE memiliki seluruh 13 indeks. Definisi aktual yang dibaca melalui `pg_get_indexdef` cocok dengan kolom dan urutan kunci pada source.
+- Ini membuktikan efek indeks migration tersebut belum diterapkan pada PTSAS dan sudah ada di VQE. Ini bukan pembuktian bahwa semua indeks lain di Production setara/tidak setara.
+- SQL source memakai `CREATE INDEX IF NOT EXISTS` biasa dan memperingatkan operasi ini dapat menahan penulisan saat indeks dibangun. Jika masuk ke rencana Production, ukur tabel dan jadwalkan jendela pemeliharaan; jangan menyimpulkan aman hanya dari status migration atau Advisor.
+
+Nama indeks yang dicek:
+- `academic_records_tenant_assessment_type_reference_fk_idx`, `academic_records_tenant_class_reference_fk_idx`, `academic_records_tenant_curriculum_reference_fk_idx`, `academic_records_tenant_facility_reference_fk_idx`, `academic_records_tenant_created_by_fk_idx`, `academic_records_tenant_updated_by_fk_idx`, `academic_records_tenant_subject_reference_fk_idx`
+- `boarding_attendance_records_tenant_marked_by_fk_idx`, `boarding_attendance_records_tenant_room_fk_idx`, `boarding_attendance_records_tenant_student_fk_idx`
+- `students_tenant_building_fk_idx`, `students_tenant_class_fk_idx`, `students_tenant_room_fk_idx`
+
+Pemeriksaan hanya membaca katalog dan statistik indeks; tidak membaca baris aplikasi serta tidak mengubah PTSAS atau VQE.
+
 ## Urutan kerja sebelum cutover
 
 1. Ambil snapshot katalog aktual untuk setiap migration yang belum tercatat; klasifikasikan efeknya sebagai sudah setara, belum ada, berbeda, atau memerlukan data precondition.
