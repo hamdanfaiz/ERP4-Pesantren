@@ -122,3 +122,10 @@ Pada head yang sama, CI lulus 3/3 job. Tes lokal memeriksa 194 modul aktif, 276 
 - Progress estimasi pada checkpoint ini: source/runtime 86%; UAT, handoff, dan cutover 63%.
 
 Dokumen ini inventaris kerja dan handoff, bukan otorisasi untuk menjalankan migration.
+
+## Tindak lanjut katalog VQE — 11 Desember 2026
+
+- Query katalog baca-saja pada head PR #320 `e46f67d4548883c92accba2cba3d0367d3c28afd` memverifikasi kolom `id` pada `public.hris_employee_account_link_events`: tipe `bigint`, `GENERATED ALWAYS AS IDENTITY` (`attidentity='a'`), dengan sequence `public.hris_employee_account_link_events_id_seq`. Metadata identity ini cocok dengan definisi migration source `20270413000000_hris_employee_account_scope.sql`.
+- Dengan hasil ini, pemeriksaan katalog yang sebelumnya mencocokkan kolom, constraint, index, RLS/FORCE RLS, grant tabel, trigger, dan body tiga fungsi juga mencakup metadata identity/sequence. Ini mendukung kecocokan efek katalog HRIS; ledger VQE tetap memiliki alias `20261211024459`, jadi administrasi ledger belum direkonsiliasi.
+- CI pada head `e46f67d4548883c92accba2cba3d0367d3c28afd` selesai dengan 3 job sukses. Supabase Preview dilewati karena branch tidak terhubung ke Supabase Branch.
+- Tidak ada baris aplikasi yang dibaca dan tidak ada perubahan pada VQE, PTSAS Production, ledger, migrasi, Auth, Storage, feature flag, atau deployment.
