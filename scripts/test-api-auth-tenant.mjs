@@ -213,6 +213,54 @@ async function main() {
     users.push(hrisNoPermissionUser);
     const alumniNoPermissionUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-no-alumni', { users: true, alumni: false });
     users.push(alumniNoPermissionUser);
+    const healthcareRecordsRestrictedUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-healthcare-records-limited', {
+      healthcare: true,
+      'healthcare.tab.records': false,
+      'healthcare.field.medical-records': true,
+    });
+    users.push(healthcareRecordsRestrictedUser);
+    const ppdbActionsRestrictedUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-ppdb-actions-limited', {
+      ppdb: true,
+      finance: true,
+      'ppdb.action.create-candidate': false,
+      'ppdb.action.import-candidates': false,
+      'ppdb.action.update-stage': false,
+    });
+    users.push(ppdbActionsRestrictedUser);
+    const masterDataStructureLimitedUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-master-data-building-only', {
+      'master-data': true,
+      'master-data.tab.entities': false,
+      'master-data.tab.students': false,
+      'master-data.field.student-records': false,
+      'master-data.tab.structure': true,
+      'master-data.tab.buildings': true,
+      'master-data.tab.rooms': false,
+      'master-data.tab.classes': false,
+      'master-data.tab.structure-map': false,
+      'master-data.action.manage-structures': true,
+    });
+    users.push(masterDataStructureLimitedUser);
+    const masterDataStudentReadOnlyUser = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'admin-master-data-minimal-student-fields', {
+      'master-data': true,
+      'master-data.tab.entities': true,
+      'master-data.tab.students': true,
+      'master-data.field.student-records': true,
+      'master-data.field.student-identifiers': false,
+      'master-data.field.student-contact': false,
+      'master-data.field.student-personal-details': false,
+      'master-data.field.student-health': false,
+      'master-data.action.export-students': true,
+    });
+    users.push(masterDataStudentReadOnlyUser);
+    const pegawaiNoModuleUser = await createUserFixture(admin, tenantIds[0], 'pegawai', 'active', 'pegawai-no-hris', {});
+    users.push(pegawaiNoModuleUser);
+    const pegawaiHrisUser = await createUserFixture(admin, tenantIds[0], 'pegawai', 'active', 'pegawai-hris', {
+      hris: true,
+      'hris.tab.employees': true,
+      'hris.field.employee-directory': true,
+      'hris.action.manage-employees': true,
+    });
+    users.push(pegawaiHrisUser);
     const { data: gradeReferenceRows, error: gradeReferenceError } = await admin.from('tenant_reference_items').insert({
       tenant_id: tenantIds[0],
       domain: 'academic_grade_level',
@@ -471,6 +519,8 @@ async function main() {
     const donationNoPermissionToken = await signIn(anon, users[14]);
     const documentNoPermissionToken = await signIn(anon, users[15]);
     const healthcareNoPermissionToken = await signIn(anon, users[16]);
+    const healthcareRecordsRestrictedToken = await signIn(anon, healthcareRecordsRestrictedUser);
+    const ppdbActionsRestrictedToken = await signIn(anon, ppdbActionsRestrictedUser);
     const facilityNoPermissionToken = await signIn(anon, users[17]);
     const libraryNoPermissionToken = await signIn(anon, users[18]);
     const waliToken = await signIn(anon, users[6]);
@@ -482,7 +532,11 @@ async function main() {
     const noFinanceAdminToken = await signIn(anon, users[10]);
     const otherTenantMarketplaceAdminToken = await signIn(anon, users[11]);
     const hrisNoPermissionToken = await signIn(anon, hrisNoPermissionUser);
+    const pegawaiNoModuleToken = await signIn(anon, pegawaiNoModuleUser);
+    const pegawaiHrisToken = await signIn(anon, pegawaiHrisUser);
     const forcedPasswordToken = await signIn(anon, users[12]);
+    const masterDataStructureLimitedToken = await signIn(anon, masterDataStructureLimitedUser);
+    const masterDataStudentReadOnlyToken = await signIn(anon, masterDataStudentReadOnlyUser);
     const port = await availablePort();
     const apiBase = `http://127.0.0.1:${port}`;
 
@@ -852,14 +906,24 @@ async function main() {
     assert.equal(marketplaceBatchError, null, 'A fresh tenant can inspect the optional Marketplace import ledger.');
     assert.equal(marketplaceBatches.length, 0, 'The Marketplace fixture starts without any imported Firestore snapshot.');
 
-    const emptyMarketplaceResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const emptyMarketplaceResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=storefront`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(emptyMarketplaceResponse.status, 200, 'Marketplace runtime must open for a tenant with no legacy import batch.');
     const emptyMarketplace = await emptyMarketplaceResponse.json();
     assert.deepEqual(emptyMarketplace.products, [], 'A new tenant starts with an empty product catalog.');
-    assert.deepEqual(emptyMarketplace.orders, [], 'A new tenant starts with no orders.');
-    assert.deepEqual(emptyMarketplace.movements, [], 'A new tenant starts with no stock movements.');
+    const emptyMarketplaceOrdersResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=orders`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(emptyMarketplaceOrdersResponse.status, 200);
+    assert.deepEqual((await emptyMarketplaceOrdersResponse.json()).orders, [], 'A new tenant starts with no orders.');
+    const emptyMarketplaceInventoryResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=inventory`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(emptyMarketplaceInventoryResponse.status, 200);
+    const emptyMarketplaceInventory = await emptyMarketplaceInventoryResponse.json();
+    assert.deepEqual(emptyMarketplaceInventory.products, [], 'A new tenant starts with no inventory products.');
+    assert.deepEqual(emptyMarketplaceInventory.movements, [], 'A new tenant starts with no stock movements.');
 
     const { data: marketplaceCategory, error: marketplaceCategoryError } = await admin.from('tenant_reference_items')
       .select('id,name')
@@ -890,7 +954,7 @@ async function main() {
     const createdProduct = await productResponse.json();
     assert.ok(createdProduct?.id, 'The first tenant product is persisted by the Supabase transaction.');
 
-    const marketplaceAfterCreateResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const marketplaceAfterCreateResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=storefront`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(marketplaceAfterCreateResponse.status, 200, 'Marketplace continues to read after the first product is created.');
@@ -910,15 +974,12 @@ async function main() {
     });
     assert.notEqual(crossTenantOrderResponse.status, 201, 'A tenant B Admin cannot create an order from a tenant A product.');
 
-    const otherTenantMarketplaceResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const otherTenantMarketplaceResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=storefront`, {
       headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
     });
     assert.equal(otherTenantMarketplaceResponse.status, 200, 'An authorized second-tenant Admin can read their own Marketplace snapshot.');
     const otherTenantMarketplace = await otherTenantMarketplaceResponse.json();
     assert.deepEqual(otherTenantMarketplace.products, [], 'Tenant B cannot see tenant A products.');
-    assert.deepEqual(otherTenantMarketplace.orders, [], 'Tenant B cannot see tenant A orders.');
-    assert.deepEqual(otherTenantMarketplace.movements, [], 'Tenant B cannot see tenant A stock movements.');
-
     const orderResponse = await fetch(`${apiBase}/api/marketplace/orders`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
@@ -933,7 +994,7 @@ async function main() {
     const createdOrder = await orderResponse.json();
     assert.ok(createdOrder?.id, 'The order is persisted through the transactional Supabase RPC.');
 
-    const marketplaceAfterOrderResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const marketplaceAfterOrderResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=orders`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(marketplaceAfterOrderResponse.status, 200);
@@ -941,11 +1002,45 @@ async function main() {
     const linkedOrder = marketplaceAfterOrder.orders.find((order) => order.id === createdOrder.id);
     assert.ok(linkedOrder, 'The tenant snapshot returns the newly created order.');
     assert.equal(linkedOrder.lines.length, 1, 'The order snapshot includes its relational order item.');
-    assert.equal(linkedOrder.lines[0].product_id, createdProduct.id, 'The order item references its same-tenant product.');
     assert.equal(linkedOrder.lines[0].product_name_snapshot, 'Produk Uji Tanpa Impor');
     assert.equal(linkedOrder.lines[0].quantity, 2);
-    assert.equal(marketplaceAfterOrder.products[0].stock, 6, 'Transactional checkout reserves stock exactly once.');
-    assert.ok(marketplaceAfterOrder.movements.some((movement) => movement.order_id === createdOrder.id && movement.product_id === createdProduct.id && movement.quantity_delta === -2), 'The stock ledger links its reservation to the order and product.');
+
+    const otherTenantMarketplaceOrdersResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=orders`, {
+      headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
+    });
+    assert.equal(otherTenantMarketplaceOrdersResponse.status, 200);
+    assert.deepEqual((await otherTenantMarketplaceOrdersResponse.json()).orders, [], 'Tenant B cannot see tenant A orders.');
+    const otherTenantMarketplaceInventoryResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=inventory`, {
+      headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
+    });
+    assert.equal(otherTenantMarketplaceInventoryResponse.status, 200);
+    const otherTenantMarketplaceInventory = await otherTenantMarketplaceInventoryResponse.json();
+    assert.deepEqual(otherTenantMarketplaceInventory.products, [], 'Tenant B cannot see tenant A inventory products.');
+    assert.deepEqual(otherTenantMarketplaceInventory.movements, [], 'Tenant B cannot see tenant A stock movements.');
+
+    const { data: storedOrderItems, error: storedOrderItemsError } = await admin.from('marketplace_order_items')
+      .select('tenant_id,order_id,product_id,product_name_snapshot,quantity')
+      .eq('tenant_id', tenantIds[0])
+      .eq('order_id', createdOrder.id);
+    assert.equal(storedOrderItemsError, null, 'The privileged local fixture can verify persisted Marketplace order-item relationships.');
+    assert.equal(storedOrderItems.length, 1, 'The transactional checkout persists exactly one order item.');
+    assert.equal(storedOrderItems[0].product_id, createdProduct.id, 'The order item references its same-tenant product.');
+    assert.equal(storedOrderItems[0].product_name_snapshot, 'Produk Uji Tanpa Impor');
+    assert.equal(storedOrderItems[0].quantity, 2);
+
+    const marketplaceInventoryAfterOrderResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=inventory`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(marketplaceInventoryAfterOrderResponse.status, 200);
+    const marketplaceInventoryAfterOrder = await marketplaceInventoryAfterOrderResponse.json();
+    assert.equal(marketplaceInventoryAfterOrder.products[0].stock, 6, 'Transactional checkout reserves stock exactly once.');
+    assert.ok(marketplaceInventoryAfterOrder.movements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === -2), 'The inventory view records the stock reservation.');
+    const { data: reservedStockMovements, error: reservedStockMovementsError } = await admin.from('marketplace_stock_movements')
+      .select('tenant_id,order_id,product_id,quantity_delta')
+      .eq('tenant_id', tenantIds[0])
+      .eq('order_id', createdOrder.id);
+    assert.equal(reservedStockMovementsError, null, 'The privileged local fixture can verify persisted Marketplace stock-movement relationships.');
+    assert.ok(reservedStockMovements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === -2), 'The stock ledger links its reservation to the order and product.');
 
     const cancelResponse = await fetch(`${apiBase}/api/marketplace/orders/${encodeURIComponent(createdOrder.id)}/status`, {
       method: 'PATCH',
@@ -953,14 +1048,26 @@ async function main() {
       body: JSON.stringify({ status: 'cancelled', clientRequestId: randomUUID() }),
     });
     assert.equal(cancelResponse.status, 200, 'An authorized tenant Admin can cancel an order.');
-    const marketplaceAfterCancelResponse = await fetch(`${apiBase}/api/marketplace/snapshot`, {
+    const marketplaceAfterCancelResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=orders`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(marketplaceAfterCancelResponse.status, 200);
     const marketplaceAfterCancel = await marketplaceAfterCancelResponse.json();
     assert.equal(marketplaceAfterCancel.orders.find((order) => order.id === createdOrder.id)?.status, 'cancelled');
-    assert.equal(marketplaceAfterCancel.products[0].stock, 8, 'Cancelling an order restores the reserved stock exactly once.');
-    assert.ok(marketplaceAfterCancel.movements.some((movement) => movement.order_id === createdOrder.id && movement.product_id === createdProduct.id && movement.quantity_delta === 2), 'The stock ledger links the cancellation reversal to the order and product.');
+    const marketplaceInventoryAfterCancelResponse = await fetch(`${apiBase}/api/marketplace/snapshot?view=inventory`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(marketplaceInventoryAfterCancelResponse.status, 200);
+    const marketplaceInventoryAfterCancel = await marketplaceInventoryAfterCancelResponse.json();
+    assert.equal(marketplaceInventoryAfterCancel.products[0].stock, 8, 'Cancelling an order restores the reserved stock exactly once.');
+    assert.ok(marketplaceInventoryAfterCancel.movements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === 2), 'The inventory view records the cancellation reversal.');
+    const { data: reversedStockMovements, error: reversedStockMovementsError } = await admin.from('marketplace_stock_movements')
+      .select('tenant_id,order_id,product_id,quantity_delta')
+      .eq('tenant_id', tenantIds[0])
+      .eq('order_id', createdOrder.id);
+    assert.equal(reversedStockMovementsError, null);
+    assert.ok(reversedStockMovements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === -2), 'The original stock reservation remains linked to the order.');
+    assert.ok(reversedStockMovements.some((movement) => movement.product_id === createdProduct.id && movement.quantity_delta === 2), 'The stock ledger links the cancellation reversal to the order and product.');
 
     const cooperativeDeniedAdmin = await createUserFixture(admin, tenantIds[0], 'admin', 'active', 'cooperative-denied', { cooperative: false, finance: true });
     users.push(cooperativeDeniedAdmin);
@@ -973,6 +1080,12 @@ async function main() {
       headers: { Authorization: `Bearer ${cooperativeDeniedToken}` },
     });
     assert.equal(cooperativeDeniedSnapshot.status, 403, 'An Admin without Cooperative permission cannot read its API.');
+
+    const pegawaiCooperativeDeniedSnapshot = await fetch(`${apiBase}/api/cooperative/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiCooperativeDeniedSnapshot.status, 403, 'Pegawai Cooperative access remains closed until an Admin explicitly grants the module.');
+    await pegawaiCooperativeDeniedSnapshot.body?.cancel();
 
     const cooperativeEmptySnapshot = await fetch(`${apiBase}/api/cooperative/snapshot`, {
       headers: { Authorization: `Bearer ${adminToken}` },
@@ -1209,8 +1322,17 @@ async function main() {
     assert.ok(savedCooperativeSale, 'A persisted sale appears in the same tenant snapshot.');
     assert.equal(savedCooperativeSale.studentId, tahfidzStudentId, 'The sale retains its same-tenant student relationship.');
     assert.equal(savedCooperativeSale.items.length, 1, 'The snapshot includes the relational sale line.');
-    assert.equal(savedCooperativeSale.items[0].productId, createdCooperativeProduct.id);
+    assert.equal(savedCooperativeSale.items[0].name, 'Perlengkapan Uji Koperasi', 'The permitted sale-item projection includes its product name.');
     assert.equal(savedCooperativeSale.items[0].quantity, 2);
+    const savedCooperativeSaleItems = await admin.from('cooperative_sale_items')
+      .select('tenant_id,sale_id,product_id,name_snapshot,quantity')
+      .eq('tenant_id', tenantIds[0])
+      .eq('sale_id', createdCooperativeSale.id);
+    assert.equal(savedCooperativeSaleItems.error, null, 'The privileged local fixture can verify persisted Cooperative sale-item relationships.');
+    assert.equal(savedCooperativeSaleItems.data.length, 1, 'A completed sale persists exactly one sale item.');
+    assert.equal(savedCooperativeSaleItems.data[0].product_id, createdCooperativeProduct.id, 'The sale item references its same-tenant product.');
+    assert.equal(savedCooperativeSaleItems.data[0].name_snapshot, 'Perlengkapan Uji Koperasi');
+    assert.equal(savedCooperativeSaleItems.data[0].quantity, 2);
     assert.ok(cooperativeAfterSale.walletLedger.some((entry) => entry.type === 'top_up' && entry.amount === 10000));
     assert.ok(cooperativeAfterSale.walletLedger.some((entry) => entry.type === 'purchase' && entry.amount === -4000));
 
@@ -1542,6 +1664,27 @@ async function main() {
       body: JSON.stringify({ limit: 250, search: '', stage: null }),
     });
     assert.equal(waliPpdbCandidateSearch.status, 403, 'Wali accounts cannot search the Admin PPDB candidate directory.');
+
+    const restrictedPpdbCandidateCreate = await fetch(`${apiBase}/api/ppdb/candidates`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ppdbActionsRestrictedToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientRequestId: randomUUID(), candidates: [{}] }),
+    });
+    assert.equal(restrictedPpdbCandidateCreate.status, 403, 'An account-level PPDB create denial is enforced by the API.');
+
+    const restrictedPpdbImportPreview = await fetch(`${apiBase}/api/ppdb/candidates/preview`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ppdbActionsRestrictedToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ candidates: [{}] }),
+    });
+    assert.equal(restrictedPpdbImportPreview.status, 403, 'An account-level CSV import denial is enforced by the API.');
+
+    const restrictedPpdbStageUpdate = await fetch(`${apiBase}/api/ppdb/candidates/${randomUUID()}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${ppdbActionsRestrictedToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ core: { stage: 'Interview' } }),
+    });
+    assert.equal(restrictedPpdbStageUpdate.status, 403, 'An account-level selection-stage denial blocks direct candidate updates.');
 
     const shortPpdbCandidateSearch = await fetch(`${apiBase}/api/ppdb/candidates/search`, {
       method: 'POST',
@@ -1917,7 +2060,8 @@ async function main() {
       body: JSON.stringify({
         email: `restricted-default-${randomUUID()}@example.test`,
         name: 'Akun uji terbatas',
-        role: 'Santri',
+        role: 'Ustadz',
+        organizationUnitId: hrisOrganizationUnitId,
         tempPassword: `Test-Password-${randomUUID()}-Aa1!`,
       }),
     });
@@ -2191,6 +2335,59 @@ async function main() {
     }
     assert.ok(referenceServerReady, 'The isolated server with Master Data enabled must start before catalog authorization tests.');
 
+    const restrictedFeatureUstadz = await createUserFixture(admin, tenantIds[0], 'ustadz', 'active', 'ustadz-feature-denials', {
+      tahfidz: true,
+      'tahfidz.action.record-setoran': false,
+      'tahfidz.action.manage-sessions': false,
+      'tahfidz.tab.dashboard': false,
+      'tahfidz.tab.records': false,
+      'tahfidz.tab.talaqqi': false,
+      'tahfidz.tab.peer-review': false,
+    });
+    users.push(restrictedFeatureUstadz);
+    const restrictedFeatureUstadzToken = await signIn(anon, restrictedFeatureUstadz);
+    const deniedTahfidzRecord = await fetch(`${referenceApiBase}/api/tahfidz/records`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${restrictedFeatureUstadzToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record: {} }),
+    });
+    assert.equal(deniedTahfidzRecord.status, 403, 'A per-account action denial must be enforced by the Tahfidz API, not only hidden in the client.');
+    await deniedTahfidzRecord.body?.cancel();
+    const deniedTahfidzRecordPage = await fetch(`${referenceApiBase}/api/tahfidz/records`, {
+      headers: { Authorization: `Bearer ${restrictedFeatureUstadzToken}` },
+    });
+    assert.equal(deniedTahfidzRecordPage.status, 403, 'A per-account tab denial must block direct access to its page API.');
+    await deniedTahfidzRecordPage.body?.cancel();
+    const deniedTahfidzRoster = await fetch(`${referenceApiBase}/api/tahfidz/roster?search=UAT`, {
+      headers: { Authorization: `Bearer ${restrictedFeatureUstadzToken}` },
+    });
+    assert.equal(deniedTahfidzRoster.status, 403, 'A dashboard denial must block direct roster-search access unless the account has another authorized roster workflow.');
+    await deniedTahfidzRoster.body?.cancel();
+    const deniedTahfidzLeaderboard = await fetch(`${referenceApiBase}/api/tahfidz/leaderboard`, {
+      headers: { Authorization: `Bearer ${restrictedFeatureUstadzToken}` },
+    });
+    assert.equal(deniedTahfidzLeaderboard.status, 403, 'A dashboard denial must block direct access to leaderboard data.');
+    await deniedTahfidzLeaderboard.body?.cancel();
+    const deniedTahfidzSessionTab = await fetch(`${referenceApiBase}/api/tahfidz/sessions?kind=talaqqi`, {
+      headers: { Authorization: `Bearer ${restrictedFeatureUstadzToken}` },
+    });
+    assert.equal(deniedTahfidzSessionTab.status, 403, 'A per-account tab denial must block direct access to the corresponding Tahfidz page API.');
+    await deniedTahfidzSessionTab.body?.cancel();
+    const deniedTahfidzSessionWrite = await fetch(`${referenceApiBase}/api/tahfidz/sessions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${restrictedFeatureUstadzToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: { kind: 'exam' } }),
+    });
+    assert.equal(deniedTahfidzSessionWrite.status, 403, 'A per-account action denial must block direct scheduling even when the tab is visible.');
+    await deniedTahfidzSessionWrite.body?.cancel();
+    const deniedTahfidzReviewModeration = await fetch(`${referenceApiBase}/api/tahfidz/peer-reviews/00000000-0000-4000-8000-000000000001/moderation`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${restrictedFeatureUstadzToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'approved' }),
+    });
+    assert.equal(deniedTahfidzReviewModeration.status, 403, 'A denied peer-review tab blocks direct moderation even if the Ustadz role has the moderator action baseline.');
+    await deniedTahfidzReviewModeration.body?.cancel();
+
     const guardianAdminB = await createUserFixture(admin, tenantIds[1], 'admin', 'active', 'guardian-admin-b', {
       users: true,
       communication: true,
@@ -2333,6 +2530,28 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.notEqual(foreignGuardianInvitation.status, 201, 'A tenant Admin cannot create an invitation for a Guardian owned by another tenant.');
 
     const masterDataAuthHeaders = { Authorization: `Bearer ${adminToken}` };
+    const masterDataStructureLimitedHeaders = { Authorization: `Bearer ${masterDataStructureLimitedToken}` };
+    const masterDataStructureLimitedResponse = await fetch(`${referenceApiBase}/api/master-data/structures`, {
+      headers: masterDataStructureLimitedHeaders,
+    });
+    assert.equal(masterDataStructureLimitedResponse.status, 200,
+      'An Admin with only the Gedung tab can load permitted structure references.');
+    const masterDataStructureLimited = await masterDataStructureLimitedResponse.json();
+    assert.deepEqual([...new Set(masterDataStructureLimited.records.map((record) => record.category))], ['Gedung'],
+      'The structures API filters Kamar and Kelas when only Gedung is permitted.');
+    const masterDataStudentTabDenied = await fetch(`${referenceApiBase}/api/master-data/students`, {
+      headers: masterDataStructureLimitedHeaders,
+    });
+    assert.equal(masterDataStudentTabDenied.status, 403,
+      'Direct student-list requests are denied when the account-level Santri tab is disabled.');
+    const masterDataRoomWriteDenied = await fetch(`${referenceApiBase}/api/master-data/structures/Kamar`, {
+      method: 'POST',
+      headers: { ...masterDataStructureLimitedHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record: { id: `DENIED-ROOM-${fixtureSuffix}`, name: `Kamar Ditolak ${fixtureSuffix}`, category: 'Kamar', status: 'Active' } }),
+    });
+    assert.equal(masterDataRoomWriteDenied.status, 403,
+      'Direct Kamar creation is denied even when the account can manage Gedung structures.');
+
     const namingSeriesResponse = await fetch(`${referenceApiBase}/api/master-data/naming-series`, {
       headers: masterDataAuthHeaders,
     });
@@ -2610,6 +2829,60 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       'Sensitive identity values are encrypted before database persistence.');
     assert.notEqual(masterDataImportedStudent.nik_ciphertext, masterDataImportNik);
     assert.notEqual(masterDataImportedStudent.nisn_ciphertext, masterDataImportNisn);
+
+    const masterDataStudentReadOnlyHeaders = { Authorization: `Bearer ${masterDataStudentReadOnlyToken}` };
+    const limitedStudentListResponse = await fetch(`${referenceApiBase}/api/master-data/students?search=${encodeURIComponent(masterDataImportSourceId)}`, {
+      headers: masterDataStudentReadOnlyHeaders,
+    });
+    assert.equal(limitedStudentListResponse.status, 200,
+      'An Admin with the student-records field can load the Santri directory.');
+    const limitedStudentList = await limitedStudentListResponse.json();
+    const limitedStudentFromList = limitedStudentList.records.find((record) => record.id === masterDataImportSourceId);
+    assert.ok(limitedStudentFromList, 'The limited account can see the permitted student row.');
+    const limitedStudentDetailResponse = await fetch(`${referenceApiBase}/api/master-data/students/${encodeURIComponent(masterDataImportedStudent.id)}`, {
+      headers: masterDataStudentReadOnlyHeaders,
+    });
+    assert.equal(limitedStudentDetailResponse.status, 200,
+      'An Admin with the Santri tab can open a profile while field groups are restricted.');
+    const limitedStudentDetail = (await limitedStudentDetailResponse.json()).record;
+    for (const record of [limitedStudentFromList, limitedStudentDetail]) {
+      for (const field of [
+        'nis', 'nik', 'nisn', 'hasNik', 'hasNis', 'hasNisn', 'phone', 'email', 'parentName', 'parentPhone',
+        'address', 'gender', 'dob', 'date_of_birth', 'religion', 'medical', 'bloodType',
+      ]) {
+        assert.equal(Object.hasOwn(record, field), false,
+          `The limited student response excludes denied identity/contact/personal/health field ${field}.`);
+      }
+    }
+    const limitedStudentUpdateResponse = await fetch(`${referenceApiBase}/api/master-data/students/${encodeURIComponent(masterDataImportedStudent.id)}`, {
+      method: 'PUT',
+      headers: { ...masterDataStudentReadOnlyHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record: { id: masterDataImportSourceId, name: `Tidak boleh diubah ${fixtureSuffix}` } }),
+    });
+    assert.equal(limitedStudentUpdateResponse.status, 403,
+      'Student updates are denied when required field groups are not readable by the account.');
+    const limitedStudentImportResponse = await fetch(`${referenceApiBase}/api/master-data/students/import/preview`, {
+      method: 'POST',
+      headers: { ...masterDataStudentReadOnlyHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rows: [masterDataImportRow] }),
+    });
+    assert.equal(limitedStudentImportResponse.status, 403,
+      'Student imports are denied when identity and contact fields are restricted.');
+    const limitedStudentExportResponse = await fetch(`${referenceApiBase}/api/master-data/students/export`, {
+      headers: masterDataStudentReadOnlyHeaders,
+    });
+    assert.equal(limitedStudentExportResponse.status, 200,
+      'The account can export the permitted basic student fields.');
+    const limitedStudentExport = await limitedStudentExportResponse.json();
+    const limitedExportedStudent = limitedStudentExport.records.find((record) => record.id === masterDataImportSourceId);
+    assert.ok(limitedExportedStudent, 'The limited export includes the permitted student row.');
+    assert.equal(Object.hasOwn(limitedExportedStudent, 'nis'), false,
+      'The limited export omits NIS when student-identifiers is denied.');
+    const deniedSensitiveStudentExportResponse = await fetch(`${referenceApiBase}/api/master-data/students/export?includeSensitive=true`, {
+      headers: masterDataStudentReadOnlyHeaders,
+    });
+    assert.equal(deniedSensitiveStudentExportResponse.status, 403,
+      'Sensitive export is denied when identifier and contact field permissions are disabled.');
 
     const masterDataImportAuditRows = await admin.from('master_data_audit_events')
       .select('tenant_id, actor_user_id, entity_type, entity_id, action, changed_fields, change_source')
@@ -3472,6 +3745,55 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     });
     assert.equal(hrisDeniedSnapshot.status, 403, 'An Admin without HRIS permission cannot read HRIS records.');
 
+    const pegawaiNoModuleSnapshot = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiNoModuleSnapshot.status, 403, 'Pegawai access starts closed until an Admin explicitly grants HRIS.');
+
+    const pegawaiPermissionSave = await fetch(`${referenceApiBase}/api/users/${pegawaiNoModuleUser.uid}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        modulePermissions: { hris: true },
+        rolePermissionOverrides: {
+          'hris.tab.employees': true,
+          'hris.tab.attendance': true,
+          'hris.field.employee-directory': true,
+          'hris.field.attendance-records': true,
+          'hris.action.record-attendance': true,
+        },
+      }),
+    });
+    assert.equal(pegawaiPermissionSave.status, 200,
+      'A tenant Admin can grant an eligible HRIS module, tab, and field to a Pegawai account.');
+    const pegawaiPermissionReadback = await fetch(`${referenceApiBase}/api/auth/profile`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiPermissionReadback.status, 200,
+      'Pegawai can re-read the saved role-specific permission set.');
+    const pegawaiPermissionProfile = await pegawaiPermissionReadback.json();
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.hris, true,
+      'The explicit HRIS module grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.tab.employees'], true,
+      'The explicit employee-tab grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.field.employee-directory'], true,
+      'The explicit employee-directory grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.tab.attendance'], true,
+      'The explicit attendance-tab grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.field.attendance-records'], true,
+      'The explicit attendance-records grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.action.record-attendance'], true,
+      'The explicit attendance action grant persists on the Pegawai profile.');
+
+    const pegawaiDeniedEmployeeManagement = await fetch(`${referenceApiBase}/api/hris/employees`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${pegawaiHrisToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ employee: {} }),
+    });
+    assert.equal(pegawaiDeniedEmployeeManagement.status, 403,
+      'A forged per-account override cannot grant Pegawai the Admin-only employee-management action.');
+    await pegawaiDeniedEmployeeManagement.body?.cancel();
+
     const hrisEmployeeId = randomUUID();
     const hrisEmployeeInput = {
       id: hrisEmployeeId,
@@ -3505,6 +3827,38 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(retriedHrisEmployee.employeeNumber, createdHrisEmployee.employeeNumber);
     assert.equal(retriedHrisEmployee.replayed, true, 'The same client request ID is idempotent.');
 
+    const unlinkedPegawaiSnapshotResponse = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(unlinkedPegawaiSnapshotResponse.status, 200,
+      'Pegawai with an explicit HRIS module grant can use the role-approved HRIS snapshot.');
+    const unlinkedPegawaiSnapshot = await unlinkedPegawaiSnapshotResponse.json();
+    assert.equal(unlinkedPegawaiSnapshot.employees.length, 0,
+      'An unlinked Pegawai cannot fall back to the tenant employee directory.');
+
+    const pegawaiAccountLinkResponse = await fetch(`${referenceApiBase}/api/hris/employees/${encodeURIComponent(hrisEmployeeId)}/link-account`, {
+      method: 'POST', headers: hrisHeaders,
+      body: JSON.stringify({ linkedUserId: pegawaiNoModuleUser.uid, clientRequestId: randomUUID() }),
+    });
+    assert.equal(pegawaiAccountLinkResponse.status, 200,
+      'A permitted Admin can link an active Pegawai account to its employee record.');
+    const pegawaiAccountLink = await pegawaiAccountLinkResponse.json();
+    assert.equal(pegawaiAccountLink.action, 'linked');
+
+    const pegawaiHrisSnapshotResponse = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiHrisSnapshotResponse.status, 200,
+      'A linked Pegawai with an explicit HRIS module grant can use the self-scoped HRIS snapshot.');
+    const pegawaiHrisSnapshot = await pegawaiHrisSnapshotResponse.json();
+    const visiblePegawaiEmployee = pegawaiHrisSnapshot.employees.find((employee) => employee.id === hrisEmployeeId);
+    assert.ok(visiblePegawaiEmployee, 'The linked Pegawai can read its own employee record.');
+    assert.equal(pegawaiHrisSnapshot.employees.length, 1, 'A Pegawai sees only the linked employee record.');
+    assert.equal(Object.hasOwn(visiblePegawaiEmployee, 'linkedUserId'), false,
+      'Pegawai cannot read the account-link identifier.');
+    assert.equal(visiblePegawaiEmployee.email, '', 'Pegawai cannot read employee contact fields outside the role ceiling.');
+    assert.equal(visiblePegawaiEmployee.phone, '', 'Pegawai cannot read employee contact fields outside the role ceiling.');
+
     const otherTenantHrisSnapshotResponse = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
       headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
     });
@@ -3532,6 +3886,31 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     });
     assert.equal(hrisAttendanceRetry.status, 200);
     assert.equal((await hrisAttendanceRetry.json()).replayed, true, 'Attendance retries are idempotent.');
+
+    const pegawaiAttendanceInput = {
+      employeeId: hrisEmployeeId,
+      workDate: '2026-11-07',
+      status: 'present',
+      checkInAt: '2026-11-07T08:00:00.000Z',
+      clientRequestId: randomUUID(),
+    };
+    const pegawaiAttendance = await fetch(`${referenceApiBase}/api/hris/attendance`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(pegawaiAttendanceInput),
+    });
+    assert.equal(pegawaiAttendance.status, 200,
+      'A linked Pegawai with explicit attendance permissions can record their own attendance.');
+    const createdPegawaiAttendance = await pegawaiAttendance.json();
+    assert.equal(createdPegawaiAttendance.status, 'present');
+
+    const pegawaiForeignAttendance = await fetch(`${referenceApiBase}/api/hris/attendance`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...pegawaiAttendanceInput, employeeId: randomUUID(), clientRequestId: randomUUID() }),
+    });
+    assert.equal(pegawaiForeignAttendance.status, 403,
+      'A linked Pegawai cannot record attendance against an unlinked employee ID.');
 
     const foreignHrisAttendance = await fetch(`${referenceApiBase}/api/hris/attendance`, {
       method: 'POST',
@@ -3585,6 +3964,8 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(persistedHrisEmployee?.jobTitleReferenceId, hrisJobTitleReferenceId);
     assert.equal(persistedHrisEmployee?.department, `Unit HRIS Uji ${fixtureSuffix}`);
     assert.equal(hrisFinalSnapshot.attendance.find((record) => record.id === createdHrisAttendance.id)?.employeeId, hrisEmployeeId);
+    assert.equal(hrisFinalSnapshot.attendance.find((record) => record.id === createdPegawaiAttendance.id)?.employeeId, hrisEmployeeId,
+      'Attendance recorded by the linked Pegawai persists on their employee record.');
     assert.equal(hrisFinalSnapshot.leaveRequests.find((request) => request.id === createdHrisLeave.id)?.status, 'approved');
     console.log('HRIS API round-trip passed: automatic employee number, tenant-owned references, employee persistence, attendance, leave review, idempotency, role permission, and tenant isolation.');
 
@@ -3679,7 +4060,7 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     const createdAnnouncement = communicationPayload.announcement;
     assert.ok(createdAnnouncement?.id, 'The communication API returns the persisted announcement ID.');
     assert.equal(createdAnnouncement.status, 'Sent');
-    assert.equal(createdAnnouncement.totalTarget, 1, 'The audience count is resolved from active tenant Ustadz profiles.');
+    assert.equal(createdAnnouncement.totalTarget, 2, 'The audience count includes both active tenant Ustadz profiles, even when one has narrower Tahfidz permissions.');
 
     const { data: communicationRow, error: communicationReadError } = await admin.from('communication_announcements')
       .select('tenant_id,title,target_audience,status,created_by_user_id')
@@ -3699,7 +4080,20 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     const ustadzAnnouncements = (await ustadzAnnouncementList.json()).announcements;
     const deliveredAnnouncement = ustadzAnnouncements.find((item) => item.id === createdAnnouncement.id);
     assert.ok(deliveredAnnouncement, 'The canonical Guru & Musyrif audience relationship makes the announcement visible to its Ustadz recipient.');
-    assert.equal(deliveredAnnouncement.totalTarget, 1);
+    assert.equal('totalTarget' in deliveredAnnouncement, false,
+      'Audience reach statistics are not disclosed to a non-Admin announcement recipient.');
+
+    const featureRestrictedUstadzAnnouncementList = await fetch(`${referenceApiBase}/api/communication/announcements`, {
+      headers: { Authorization: `Bearer ${restrictedFeatureUstadzToken}` },
+    });
+    assert.equal(featureRestrictedUstadzAnnouncementList.status, 200,
+      'A Ustadz with narrower Tahfidz permissions can still read a permitted communication audience.');
+    const featureRestrictedUstadzAnnouncements = (await featureRestrictedUstadzAnnouncementList.json()).announcements;
+    const featureRestrictedDeliveredAnnouncement = featureRestrictedUstadzAnnouncements.find((item) => item.id === createdAnnouncement.id);
+    assert.ok(featureRestrictedDeliveredAnnouncement,
+      'A Tahfidz permission denial does not incorrectly remove the Ustadz from a communication audience.');
+    assert.equal('totalTarget' in featureRestrictedDeliveredAnnouncement, false,
+      'Audience reach statistics are not disclosed to a non-Admin announcement recipient with other restricted features.');
 
     const tenantBAnnouncementList = await fetch(`${referenceApiBase}/api/communication/announcements`, {
       headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}` },
@@ -3989,6 +4383,35 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(membershipRow?.halaqah_id, halaqah.halaqahId);
     assert.equal(membershipRow?.status, 'active');
 
+    const santriTahfidzSnapshotResponse = await fetch(`${referenceApiBase}/api/tahfidz/snapshot`, {
+      headers: { Authorization: `Bearer ${santriToken}` },
+    });
+    assert.equal(santriTahfidzSnapshotResponse.status, 200, 'A linked Santri can read their Tahfidz snapshot.');
+    const santriTahfidzSnapshot = await santriTahfidzSnapshotResponse.json();
+    assert.ok(santriTahfidzSnapshot.halaqahs.some((item) => item.id === halaqah.halaqahId),
+      'The linked Santri can see their active Halaqah even when dashboard-only aggregate counts are unavailable.');
+
+    const { error: restrictSantriHalaqahTabError } = await admin.from('profiles')
+      .update({ module_permissions: {
+        tahfidz: true, academic: true, cbt: true, lms: true,
+        'tahfidz.tab.halaqah': false,
+      } })
+      .eq('tenant_id', tenantIds[0])
+      .eq('user_id', users[1].uid);
+    assert.equal(restrictSantriHalaqahTabError, null, 'The local Santri fixture can receive a temporary tab override.');
+    const restrictedSantriTahfidzSnapshotResponse = await fetch(`${referenceApiBase}/api/tahfidz/snapshot`, {
+      headers: { Authorization: `Bearer ${santriToken}` },
+    });
+    assert.equal(restrictedSantriTahfidzSnapshotResponse.status, 200, 'Other authorized Tahfidz tabs remain available after the Halaqah tab is restricted.');
+    const restrictedSantriTahfidzSnapshot = await restrictedSantriTahfidzSnapshotResponse.json();
+    assert.deepEqual(restrictedSantriTahfidzSnapshot.halaqahs, [],
+      'The snapshot must not disclose Halaqah data when the per-account Halaqah tab is denied.');
+    const { error: restoreSantriPermissionsError } = await admin.from('profiles')
+      .update({ module_permissions: { tahfidz: true, academic: true, cbt: true, lms: true } })
+      .eq('tenant_id', tenantIds[0])
+      .eq('user_id', users[1].uid);
+    assert.equal(restoreSantriPermissionsError, null, 'The temporary local Santri permission override is restored.');
+
     const setoranPayload = {
       studentId: tahfidzStudentId,
       halaqahId: halaqah.halaqahId,
@@ -4001,6 +4424,108 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       performedAt: new Date().toISOString(),
       clientRequestId: randomUUID(),
     };
+    const ustadzBasePermissions = {
+      communication: true, tahfidz: true, academic: true, cbt: true,
+      library: true, lms: true, boarding: true, alumni: true,
+    };
+    const { error: restrictUstadzSetoranError } = await admin.from('profiles')
+      .update({ module_permissions: { ...ustadzBasePermissions, 'tahfidz.action.record-setoran': false } })
+      .eq('tenant_id', tenantIds[0])
+      .eq('user_id', users[3].uid);
+    assert.equal(restrictUstadzSetoranError, null, 'The local Ustadz fixture can receive a temporary account-level action restriction.');
+    const deniedUstadzSetoran = await fetch(`${referenceApiBase}/api/tahfidz/records`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ustadzToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ record: setoranPayload }),
+    });
+    assert.equal(deniedUstadzSetoran.status, 403, 'A Ustadz account-level action restriction must deny direct setoran API calls.');
+    const { data: deniedSetoranRows, error: deniedSetoranReadError } = await admin.from('tahfidz_records')
+      .select('id')
+      .eq('tenant_id', tenantIds[0])
+      .eq('client_request_id', setoranPayload.clientRequestId);
+    assert.equal(deniedSetoranReadError, null);
+    assert.deepEqual(deniedSetoranRows, [], 'A denied direct API call must not create a Tahfidz record.');
+    const { error: restoreUstadzSetoranError } = await admin.from('profiles')
+      .update({ module_permissions: ustadzBasePermissions })
+      .eq('tenant_id', tenantIds[0])
+      .eq('user_id', users[3].uid);
+    assert.equal(restoreUstadzSetoranError, null, 'The local Ustadz fixture permission is restored before the authorized write.');
+
+    let deniedUstadzAchievementsStatus = null;
+    try {
+      const { error: restrictUstadzAchievementTabError } = await admin.from('profiles')
+        .update({ module_permissions: { ...ustadzBasePermissions, 'tahfidz.tab.badges': false } })
+        .eq('tenant_id', tenantIds[0])
+        .eq('user_id', users[3].uid);
+      assert.equal(restrictUstadzAchievementTabError, null, 'The local Ustadz fixture can receive a temporary achievement-tab denial.');
+
+      const { data: restrictedUstadzProfile, error: restrictedUstadzProfileError } = await admin.from('profiles')
+        .select('module_permissions')
+        .eq('tenant_id', tenantIds[0])
+        .eq('user_id', users[3].uid)
+        .maybeSingle();
+      assert.equal(restrictedUstadzProfileError, null);
+      assert.equal(restrictedUstadzProfile?.module_permissions?.['tahfidz.tab.badges'], false,
+        'The per-account achievement-tab denial must persist before the request is evaluated.');
+
+      const deniedUstadzAchievements = await fetch(`${referenceApiBase}/api/tahfidz/achievements`, {
+        headers: { Authorization: `Bearer ${ustadzToken}` },
+      });
+      deniedUstadzAchievementsStatus = deniedUstadzAchievements.status;
+    } finally {
+      const { error: restoreUstadzAchievementTabError } = await admin.from('profiles')
+        .update({ module_permissions: ustadzBasePermissions })
+        .eq('tenant_id', tenantIds[0])
+        .eq('user_id', users[3].uid);
+      assert.equal(restoreUstadzAchievementTabError, null, 'The temporary Ustadz achievement-tab override is restored.');
+    }
+    assert.equal(deniedUstadzAchievementsStatus, 403,
+      'A Ustadz with the achievement tab denied cannot read the Tahfidz achievements API.');
+
+    let persistedSantriBadgeDenialStatus = null;
+    try {
+      const saveSantriBadgeDenial = await fetch(`${referenceApiBase}/api/users/${users[1].uid}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rolePermissionOverrides: { 'tahfidz.tab.badges': false } }),
+      });
+      assert.equal(saveSantriBadgeDenial.status, 200,
+        'A tenant Admin can save a per-account Tahfidz tab restriction through the User Management API.');
+
+      const santriProfileAfterPermissionSave = await fetch(`${referenceApiBase}/api/auth/profile`, {
+        headers: { Authorization: `Bearer ${santriToken}` },
+      });
+      assert.equal(santriProfileAfterPermissionSave.status, 200,
+        'The affected account can re-read its own profile after the permission update.');
+      const santriProfileAfterPermissionSavePayload = await santriProfileAfterPermissionSave.json();
+      assert.equal(santriProfileAfterPermissionSavePayload.profile?.modulePermissions?.['tahfidz.tab.badges'], false,
+        'The per-account tab denial must persist through the application update path and be visible after a fresh profile read.');
+
+      const persistedSantriBadgeDenial = await fetch(`${referenceApiBase}/api/tahfidz/achievements`, {
+        headers: { Authorization: `Bearer ${santriToken}` },
+      });
+      persistedSantriBadgeDenialStatus = persistedSantriBadgeDenial.status;
+      await persistedSantriBadgeDenial.body?.cancel();
+    } finally {
+      const restoreSantriBadgePermission = await fetch(`${referenceApiBase}/api/users/${users[1].uid}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rolePermissionOverrides: {} }),
+      });
+      assert.equal(restoreSantriBadgePermission.status, 200,
+        'The temporary Santri tab restriction is restored to the role baseline through User Management API.');
+
+      const restoredSantriProfileResponse = await fetch(`${referenceApiBase}/api/auth/profile`, {
+        headers: { Authorization: `Bearer ${santriToken}` },
+      });
+      assert.equal(restoredSantriProfileResponse.status, 200);
+      const restoredSantriProfile = await restoredSantriProfileResponse.json();
+      assert.notEqual(restoredSantriProfile.profile?.modulePermissions?.['tahfidz.tab.badges'], false,
+        'Restoring to the role baseline removes the explicit denial from the persisted profile.');
+    }
+    assert.equal(persistedSantriBadgeDenialStatus, 403,
+      'A tab restriction persisted through User Management must deny direct access to the matching Tahfidz API.');
+
     const setoranCreate = await fetch(`${referenceApiBase}/api/tahfidz/records`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ustadzToken}`, 'Content-Type': 'application/json' },
@@ -4052,6 +4577,12 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       headers: { Authorization: `Bearer ${ustadzToken}` },
     });
     assert.equal(laundryDeniedRole.status, 403, 'Laundry management is restricted to an authorized tenant Admin.');
+
+    const pegawaiLaundryDeniedSnapshot = await fetch(`${referenceApiBase}/api/laundry/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(pegawaiLaundryDeniedSnapshot.status, 403, 'Pegawai Laundry access remains closed until an Admin explicitly grants the module.');
+    await pegawaiLaundryDeniedSnapshot.body?.cancel();
 
     const laundryEmptyResponse = await fetch(`${referenceApiBase}/api/laundry/snapshot`, {
       headers: { Authorization: `Bearer ${adminToken}` },
@@ -4167,6 +4698,10 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     const donationSnapshotUrl = referenceApiBase + '/api/donation/snapshot';
     const donationUstadz = await fetch(donationSnapshotUrl, { headers: { Authorization: 'Bearer ' + ustadzToken } });
     assert.equal(donationUstadz.status, 403, 'Ustadz without Donation permission is denied.');
+
+    const pegawaiDonationDeniedSnapshot = await fetch(donationSnapshotUrl, { headers: { Authorization: 'Bearer ' + pegawaiNoModuleToken } });
+    assert.equal(pegawaiDonationDeniedSnapshot.status, 403, 'Pegawai Donation access remains closed until an Admin explicitly grants the module.');
+    await pegawaiDonationDeniedSnapshot.body?.cancel();
     const donationLimitedAdmin = await fetch(donationSnapshotUrl, { headers: { Authorization: 'Bearer ' + donationNoPermissionToken } });
     assert.equal(donationLimitedAdmin.status, 403, 'Admin without Donation permission is denied.');
     const donationInitialResponse = await fetch(donationSnapshotUrl, { headers: { Authorization: 'Bearer ' + adminToken } });
@@ -4598,6 +5133,20 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(readbackMedicine?.stock_quantity, 18);
     assert.equal(readbackMedicine?.stockStatus, 'Sufficient');
     assert.equal(healthcareReadback.movements.find((item) => item.quantity_delta === -2)?.medicineName, healthcareMedicineInput.name);
+
+    const healthcareRestrictedSnapshotResponse = await fetch(healthcareSnapshotUrl, {
+      headers: { Authorization: 'Bearer ' + healthcareRecordsRestrictedToken },
+    });
+    assert.equal(healthcareRestrictedSnapshotResponse.status, 200);
+    const healthcareRestrictedSnapshot = await healthcareRestrictedSnapshotResponse.json();
+    assert.deepEqual(healthcareRestrictedSnapshot.records, [], 'A denied medical-record tab removes sensitive records from the API response.');
+    assert.ok(healthcareRestrictedSnapshot.visits.some((item) => item.id === healthcareVisit.id), 'Other permitted UKS tabs remain available to the same account.');
+    const restrictedHealthcareRecordMutation = await fetch(referenceApiBase + '/api/healthcare/records', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + healthcareRecordsRestrictedToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...healthcareRecordInput, studentId: tahfidzStudentId }),
+    });
+    assert.equal(restrictedHealthcareRecordMutation.status, 403, 'A denied medical-record tab also blocks direct record mutations.');
 
     const tenantBHealthcareResponse = await fetch(healthcareSnapshotUrl, { headers: { Authorization: 'Bearer ' + otherTenantMarketplaceAdminToken } });
     assert.equal(tenantBHealthcareResponse.status, 200);
@@ -5294,6 +5843,7 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
         `DELETE FROM public.hris_leave_requests WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.hris_attendance_events WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.hris_attendance WHERE tenant_id = ANY(${tenantArray});`,
+        `DELETE FROM public.hris_employee_account_link_events WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.hris_employee_events WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.hris_employees WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.organization_units WHERE tenant_id = ANY(${tenantArray});`,

@@ -31,12 +31,12 @@ async function request(path: string, init: RequestInit = {}) {
   if (!response.ok) {
     const code = String(body?.code || "");
     if (["23505", "23503", "23514"].includes(code) || response.status === 409) {
-      throw new SupabaseHrisError(409, body?.message || "Data HRIS berbenturan dengan record tenant yang sudah ada.");
+      throw new SupabaseHrisError(409, "Data bertentangan dengan catatan yang sudah ada. Periksa kembali isian.");
     }
-    if (code === "22023" || response.status === 400) throw new SupabaseHrisError(400, body?.message || "Data HRIS tidak valid.");
-    if (code === "P0002" || response.status === 404) throw new SupabaseHrisError(404, body?.message || "Record HRIS tidak ditemukan pada tenant ini.");
-    if (code === "42501" || response.status === 403) throw new SupabaseHrisError(403, "Operasi HRIS ditolak oleh kebijakan tenant.");
-    throw new SupabaseHrisError(response.status >= 500 ? 503 : response.status, "Layanan HRIS Supabase belum dapat diproses.");
+    if (code === "22023" || response.status === 400) throw new SupabaseHrisError(400, "Isian belum lengkap atau tidak valid. Periksa kembali.");
+    if (code === "P0002" || response.status === 404) throw new SupabaseHrisError(404, "Catatan tidak ditemukan atau sudah berubah. Muat ulang, lalu coba lagi.");
+    if (code === "42501" || response.status === 403) throw new SupabaseHrisError(403, "Anda tidak memiliki hak untuk melakukan tindakan ini.");
+    throw new SupabaseHrisError(response.status >= 500 ? 503 : response.status, "Layanan SDM sedang mengalami kendala. Coba kembali beberapa saat lagi.");
   }
   return body;
 }
@@ -47,7 +47,7 @@ function isUuid(value: string) {
 
 async function resolveTenantId(identifier: string) {
   const value = String(identifier || "").trim();
-  if (!value) throw new SupabaseHrisError(403, "Tenant aktif tidak ditemukan.");
+  if (!value) throw new SupabaseHrisError(403, "Pesantren aktif tidak ditemukan.");
   const params = new URLSearchParams({ select: "id,status", limit: "2" });
   if (isUuid(value)) params.set("id", "eq." + value);
   else {
@@ -58,46 +58,69 @@ async function resolveTenantId(identifier: string) {
       rows = await request("/rest/v1/tenants?" + slugParams.toString());
     }
     if (!Array.isArray(rows) || rows.length !== 1 || String(rows[0]?.status) !== "active") {
-      throw new SupabaseHrisError(403, "Tenant aktif tidak ditemukan di Supabase.");
+      throw new SupabaseHrisError(403, "Pesantren aktif tidak ditemukan.");
     }
     return String(rows[0].id);
   }
   const rows = await request("/rest/v1/tenants?" + params.toString());
   if (!Array.isArray(rows) || rows.length !== 1 || String(rows[0]?.status) !== "active") {
-    throw new SupabaseHrisError(403, "Tenant aktif tidak ditemukan di Supabase.");
+    throw new SupabaseHrisError(403, "Pesantren aktif tidak ditemukan.");
   }
   return String(rows[0].id);
 }
 
-async function listTenantRows(table: string, tenantId: string, select: string, order: string) {
+async function listTenantRows(
+  table: string,
+  tenantId: string,
+  select: string,
+  order: string,
+  filters: Record<string, string> = {},
+) {
   const all: Row[] = [];
   const pageSize = 1000;
   for (let offset = 0; offset < 5000; offset += pageSize) {
     const params = new URLSearchParams({
-      select, tenant_id: "eq." + tenantId, order, limit: String(pageSize), offset: String(offset),
+      select, tenant_id: "eq." + tenantId, order, limit: String(pageSize), offset: String(offset), ...filters,
     });
     const rows = await request("/rest/v1/" + table + "?" + params.toString());
-    if (!Array.isArray(rows)) throw new SupabaseHrisError(503, "Data HRIS tenant belum dapat dimuat.");
+    if (!Array.isArray(rows)) throw new SupabaseHrisError(503, "Data SDM belum dapat dimuat.");
     all.push(...rows);
     if (rows.length < pageSize) return all;
   }
-  throw new SupabaseHrisError(503, "Data HRIS melampaui batas snapshot. Tambahkan paginasi sebelum melanjutkan.");
+  throw new SupabaseHrisError(503, "Data SDM terlalu banyak untuk dimuat sekaligus. Hubungi administrator pesantren.");
 }
 
-export async function listSupabaseHrisSnapshot(tenantIdentifier: string) {
+export async function listSupabaseHrisSnapshot(
+  tenantIdentifier: string,
+  options?: { linkedUserId?: string },
+) {
   const tenantId = await resolveTenantId(tenantIdentifier);
-  const [employees, attendance, leaveRequests, organizationUnits, referenceRows] = await Promise.all([
-    listTenantRows("hris_employees", tenantId,
-      "id,employee_number,full_name,job_title,job_title_reference_id,department,organization_unit_id,email,phone,hire_date,employment_status,created_at,updated_at",
-      "full_name.asc,id.asc"),
+  const linkedUserId = options?.linkedUserId ? String(options.linkedUserId).trim() : "";
+  if (linkedUserId && !isUuid(linkedUserId)) throw new SupabaseHrisError(403, "Akun pegawai tidak dapat dipetakan.");
+  const employeeFilter = linkedUserId ? { linked_user_id: "eq." + linkedUserId } : {};
+  const employees = await listTenantRows("hris_employees", tenantId,
+    "id,employee_number,full_name,job_title,job_title_reference_id,department,organization_unit_id,email,phone,hire_date,employment_status,linked_user_id,created_at,updated_at",
+    "full_name.asc,id.asc", employeeFilter);
+  const employeeIds = employees.map((row) => String(row.id)).filter(isUuid);
+  if (linkedUserId && employeeIds.length === 0) {
+    return { employees: [], attendance: [], leaveRequests: [], organizationUnits: [], jobTitleOptions: [] };
+  }
+  const employeeFilterForRows = linkedUserId ? { employee_id: "in.(" + employeeIds.join(",") + ")" } : {};
+  const organizationUnitIds = [...new Set(employees.map((row) => String(row.organization_unit_id || "")).filter(isUuid))];
+  const unitFilter = linkedUserId
+    ? (organizationUnitIds.length ? { id: "in.(" + organizationUnitIds.join(",") + ")" } : null)
+    : {};
+  const [attendance, leaveRequests, organizationUnits, referenceRows] = await Promise.all([
     listTenantRows("hris_attendance", tenantId,
       "id,employee_id,work_date,attendance_status,check_in_at,check_out_at,recorded_by_user_id,created_at,updated_at",
-      "work_date.desc,created_at.desc"),
-    listTenantRows("hris_leave_requests", tenantId,
+      "work_date.desc,created_at.desc", employeeFilterForRows),
+    linkedUserId ? Promise.resolve([]) : listTenantRows("hris_leave_requests", tenantId,
       "id,employee_id,leave_type,starts_on,ends_on,reason,status,requested_by_user_id,reviewed_by_user_id,review_note,reviewed_at,created_at,updated_at",
       "created_at.desc,id.desc"),
-    listTenantRows("organization_units", tenantId, "id,code,name,unit_type,status", "name.asc,id.asc"),
-    listTenantRows("tenant_reference_items", tenantId, "id,code,name,description,status,domain", "name.asc,id.asc"),
+    unitFilter === null ? Promise.resolve([]) : listTenantRows("organization_units", tenantId,
+      "id,code,name,unit_type,status", "name.asc,id.asc", unitFilter),
+    linkedUserId ? Promise.resolve([]) : listTenantRows("tenant_reference_items", tenantId,
+      "id,code,name,description,status,domain", "name.asc,id.asc"),
   ]);
   const jobTitleOptions = referenceRows.filter((row) => row.domain === "hris_job_title" && row.status === "active")
     .map((row) => ({ id: String(row.id), code: String(row.code), name: String(row.name), description: String(row.description || "") }));
@@ -107,6 +130,7 @@ export async function listSupabaseHrisSnapshot(tenantIdentifier: string) {
       jobTitle: String(row.job_title), jobTitleReferenceId: row.job_title_reference_id == null ? "" : String(row.job_title_reference_id),
       department: String(row.department), organizationUnitId: row.organization_unit_id == null ? null : String(row.organization_unit_id), email: row.email || "",
       phone: row.phone || "", hireDate: row.hire_date || null, employmentStatus: String(row.employment_status),
+      linkedUserId: row.linked_user_id == null ? null : String(row.linked_user_id),
       createdAt: row.created_at, updatedAt: row.updated_at,
     })),
     organizationUnits: organizationUnits.filter((row) => row.status === "active").map((row) => ({
@@ -126,6 +150,98 @@ export async function listSupabaseHrisSnapshot(tenantIdentifier: string) {
       reviewedAt: row.reviewed_at || null, createdAt: row.created_at,
     })),
   };
+}
+
+export async function listSupabaseHrisLinkableAccounts(tenantIdentifier: string, employeeIdValue?: unknown) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const employeeId = employeeIdValue == null || employeeIdValue === "" ? "" : requiredText(employeeIdValue, "Pegawai", 64);
+  if (employeeId && !isUuid(employeeId)) throw new SupabaseHrisError(400, "Identitas pegawai tidak valid.");
+
+  let currentLinkedUserId = "";
+  if (employeeId) {
+    const employeeRows = await request("/rest/v1/hris_employees?" + new URLSearchParams({
+      select: "id,linked_user_id", tenant_id: "eq." + tenantId, id: "eq." + employeeId, limit: "2",
+    }).toString());
+    if (!Array.isArray(employeeRows) || employeeRows.length !== 1) {
+      throw new SupabaseHrisError(404, "Data pegawai tidak ditemukan.");
+    }
+    currentLinkedUserId = String(employeeRows[0].linked_user_id || "");
+  }
+
+  const [eligibleProfiles, links] = await Promise.all([
+    listTenantRows("profiles", tenantId, "user_id,display_name,role,status", "display_name.asc,user_id.asc", {
+      role: "eq.pegawai", status: "eq.active",
+    }),
+    listTenantRows("hris_employees", tenantId, "id,linked_user_id", "id.asc", { linked_user_id: "not.is.null" }),
+  ]);
+  const assignedEmployeeByUser = new Map<string, string>();
+  for (const row of links) {
+    if (row.linked_user_id != null) assignedEmployeeByUser.set(String(row.linked_user_id), String(row.id));
+  }
+
+  const profiles = [...eligibleProfiles];
+  if (currentLinkedUserId && !profiles.some((row) => String(row.user_id) === currentLinkedUserId)) {
+    const currentRows = await request("/rest/v1/profiles?" + new URLSearchParams({
+      select: "user_id,display_name,role,status", tenant_id: "eq." + tenantId,
+      user_id: "eq." + currentLinkedUserId, limit: "2",
+    }).toString());
+    if (Array.isArray(currentRows)) profiles.push(...currentRows);
+  }
+
+  return profiles
+    .filter((profile) => {
+      const userId = String(profile.user_id || "");
+      const linkedEmployeeId = assignedEmployeeByUser.get(userId);
+      return userId && (!linkedEmployeeId || linkedEmployeeId === employeeId);
+    })
+    .map((profile) => ({
+      userId: String(profile.user_id), displayName: String(profile.display_name || "Pegawai"),
+      role: String(profile.role || ""), status: String(profile.status || ""),
+      selectable: profile.role === "pegawai" && profile.status === "active",
+    }));
+}
+
+export async function assertSupabaseHrisAttendanceScope(
+  tenantIdentifier: string,
+  actorUserIdValue: unknown,
+  employeeIdValue: unknown,
+) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const actorId = requiredText(actorUserIdValue, "Akun pegawai", 64);
+  const employeeId = requiredText(employeeIdValue, "Pegawai", 64);
+  if (!isUuid(actorId) || !isUuid(employeeId)) throw new SupabaseHrisError(403, "Data kehadiran tidak sesuai dengan akun Anda.");
+  const rows = await request("/rest/v1/hris_employees?" + new URLSearchParams({
+    select: "id", tenant_id: "eq." + tenantId, id: "eq." + employeeId,
+    linked_user_id: "eq." + actorId, limit: "2",
+  }).toString());
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    throw new SupabaseHrisError(403, "Anda hanya dapat mencatat kehadiran untuk akun pegawai yang tertaut.");
+  }
+  return employeeId;
+}
+
+export async function linkSupabaseHrisEmployeeAccount(
+  tenantIdentifier: string,
+  actorUserIdValue: unknown,
+  employeeIdValue: unknown,
+  linkedUserIdValue: unknown,
+  clientRequestIdValue: unknown,
+) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const actorId = requiredText(actorUserIdValue, "ID akun Admin", 64);
+  const employeeId = requiredText(employeeIdValue, "Pegawai", 64);
+  const linkedUserId = linkedUserIdValue == null || linkedUserIdValue === "" ? null : requiredText(linkedUserIdValue, "Akun pegawai", 64);
+  const clientRequestId = requiredText(clientRequestIdValue, "ID permintaan", 64);
+  if (!isUuid(actorId) || !isUuid(employeeId) || !isUuid(clientRequestId) || (linkedUserId && !isUuid(linkedUserId))) {
+    throw new SupabaseHrisError(400, "Data tautan akun pegawai tidak valid.");
+  }
+  return request("/rest/v1/rpc/link_hris_employee_account", {
+    method: "POST",
+    body: JSON.stringify({
+      p_tenant_id: tenantId, p_actor_user_id: actorId, p_employee_id: employeeId,
+      p_linked_user_id: linkedUserId, p_client_request_id: clientRequestId,
+    }),
+  });
 }
 
 function validClockTime(value: unknown, label: string) {
@@ -205,7 +321,7 @@ export async function createSupabaseHrisShiftTemplate(tenantIdentifier: string, 
       p_client_request_id: requestId,
     }),
   });
-  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Backend tidak mengembalikan pola shift tersimpan.");
+  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Pola shift belum dapat disimpan.");
   return { id: String(result.id), replayed: Boolean(result.replayed) };
 }
 
@@ -230,7 +346,7 @@ export async function assignSupabaseHrisShift(tenantIdentifier: string, actorUse
       p_shift_assignment_id: shiftAssignmentId, p_client_request_id: requestId,
     }),
   });
-  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Backend tidak mengembalikan penugasan shift tersimpan.");
+  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Penugasan shift belum dapat disimpan.");
   return { id: String(result.id), status: String(result.status), replayed: Boolean(result.replayed) };
 }
 
@@ -251,7 +367,7 @@ export async function deactivateSupabaseHrisShiftTemplate(tenantIdentifier: stri
       p_shift_template_id: shiftTemplateId, p_client_request_id: requestId,
     }),
   });
-  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Backend tidak mengembalikan perubahan pola shift.");
+  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Perubahan pola shift belum dapat disimpan.");
   return { id: String(result.id), status: String(result.status), replayed: Boolean(result.replayed) };
 }
 
@@ -272,7 +388,7 @@ export async function cancelSupabaseHrisShiftAssignment(tenantIdentifier: string
       p_shift_assignment_id: assignmentId, p_client_request_id: requestId,
     }),
   });
-  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Backend tidak mengembalikan pembatalan shift.");
+  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Penugasan shift belum dapat dibatalkan.");
   return { id: String(result.id), status: String(result.status), replayed: Boolean(result.replayed) };
 }
 
@@ -282,7 +398,7 @@ export async function getSupabaseHrisLegacyImportContext(tenantIdentifier: strin
     select: "id,legacy_tenant_key", id: "eq." + tenantId, limit: "2",
   }).toString());
   const legacyTenantKey = Array.isArray(tenants) ? String(tenants[0]?.legacy_tenant_key || "").trim() : "";
-  if (!legacyTenantKey) throw new SupabaseHrisError(409, "Tenant belum memiliki pemetaan arsip Firestore lama.");
+  if (!legacyTenantKey) throw new SupabaseHrisError(409, "Arsip pegawai belum tersedia untuk dipindahkan.");
   const existingRows = await listTenantRows(
     "hris_employees", tenantId,
     "id,employee_number,email,employment_status,source_system,source_record_id,source_fingerprint",
@@ -323,12 +439,12 @@ function requiredText(value: unknown, label: string, maxLength: number) {
 
 async function activeJobTitleName(tenantId: string, referenceIdValue: unknown) {
   const referenceId = typeof referenceIdValue === "string" ? referenceIdValue.trim() : "";
-  if (!isUuid(referenceId)) throw new SupabaseHrisError(400, "Pilih jabatan dari katalog tenant.");
+  if (!isUuid(referenceId)) throw new SupabaseHrisError(400, "Pilih jabatan dari daftar jabatan yang tersedia.");
   const rows = await request("/rest/v1/tenant_reference_items?" + new URLSearchParams({
     select: "id,name", tenant_id: "eq." + tenantId, domain: "eq.hris_job_title",
     id: "eq." + referenceId, status: "eq.active", limit: "2",
   }).toString());
-  if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseHrisError(400, "Jabatan tidak aktif atau bukan milik tenant ini.");
+  if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseHrisError(400, "Jabatan yang dipilih sudah tidak tersedia. Muat ulang daftar, lalu coba lagi.");
   return String(rows[0].name);
 }
 
@@ -373,7 +489,7 @@ export async function upsertSupabaseHrisEmployee(tenantIdentifier: string, actor
       p_client_request_id: requestId,
     }),
   });
-  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Backend tidak mengembalikan pegawai tersimpan.");
+  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Data pegawai belum dapat disimpan.");
   return { id: String(result.id), employeeNumber: String(result.employeeNumber || ""), replayed: Boolean(result.replayed) };
 }
 
@@ -389,7 +505,7 @@ export async function recordSupabaseHrisAttendance(tenantIdentifier: string, act
   const tenantId = await resolveTenantId(tenantIdentifier);
   const input = inputValue && typeof inputValue === "object" && !Array.isArray(inputValue) ? inputValue as Row : null;
   if (!input) throw new SupabaseHrisError(400, "Data kehadiran tidak valid.");
-  const actorId = requiredText(actorUserIdValue, "ID akun Admin", 64);
+  const actorId = requiredText(actorUserIdValue, "ID akun pencatat", 64);
   const employeeId = requiredText(input.employeeId, "ID pegawai", 64);
   const requestId = requiredText(input.clientRequestId, "ID permintaan", 64);
   const workDate = requiredText(input.workDate, "Tanggal kehadiran", 10);
@@ -405,7 +521,7 @@ export async function recordSupabaseHrisAttendance(tenantIdentifier: string, act
       p_check_out_at: timestamp(input.checkOutAt, "Waktu pulang"), p_client_request_id: requestId,
     }),
   });
-  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Backend tidak mengembalikan kehadiran tersimpan.");
+  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Catatan kehadiran belum dapat disimpan.");
   return { id: String(result.id), workDate: String(result.workDate), status: String(result.status), replayed: Boolean(result.replayed) };
 }
 
@@ -432,7 +548,7 @@ export async function requestSupabaseHrisLeave(tenantIdentifier: string, actorUs
       p_reason: requiredText(input.reason, "Catatan alasan", 1000), p_client_request_id: requestId,
     }),
   });
-  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Backend tidak mengembalikan pengajuan cuti.");
+  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Pengajuan cuti belum dapat disimpan.");
   return { id: String(result.id), status: String(result.status), replayed: Boolean(result.replayed) };
 }
 
@@ -457,6 +573,6 @@ export async function reviewSupabaseHrisLeave(tenantIdentifier: string, actorUse
       p_target_status: reviewStatus, p_review_note: reviewNote || null, p_client_request_id: clientRequestId,
     }),
   });
-  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Backend tidak mengembalikan keputusan cuti.");
+  if (!result || typeof result !== "object" || !result.id) throw new SupabaseHrisError(503, "Keputusan cuti belum dapat disimpan.");
   return { id: String(result.id), status: String(result.status), replayed: Boolean(result.replayed) };
 }

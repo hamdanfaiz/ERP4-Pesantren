@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - 'codex/**'
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: supabase-db-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # PR synchronize events validate codex branches; push events validate main without duplicate branch runs.
+  group: supabase-db-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -470,6 +470,12 @@ jobs:
 
       - name: Verify HRIS shift API mapping and validation
         run: npm run test:hris-shift-scheduling
+
+      - name: Verify HRIS job title catalog handoff to employee form
+        run: npm run test:hris-job-title-catalog
+
+      - name: Verify HRIS employee account links and self-service scope
+        run: npm run test:hris-employee-account-scope
 
       - name: Verify Alumni graduation workflow logic
         run: npm run test:alumni-workflow

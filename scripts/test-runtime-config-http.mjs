@@ -23,6 +23,7 @@ const child = spawn(process.execPath, ["dist/server.cjs"], {
     ...process.env,
     NODE_ENV: "production",
     PORT: String(port),
+    HOST: "127.0.0.1",
     SUPABASE_URL: "https://server-side.supabase.invalid",
     SUPABASE_SECRET_KEY: secret,
     SUPABASE_TAHFIDZ_RUNTIME_ENABLED: "false",

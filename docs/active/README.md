@@ -6,9 +6,14 @@ Setelah fitur diterapkan dan digabung, pindahkan dokumentasinya ke folder `compl
 
 ## Kesiapan produk
 - [**Agent Start Here**](00_PRODUCT/AGENT_START_HERE.md) — wajib dibaca semua agent sebelum mengubah kode, skema, flag, atau data.
+- [Pembaruan Progres ERP4 — 11 Des 2026](00_PRODUCT/PROGRESS_UPDATE_2026-12-11.md) — persentase source/runtime dan UAT/cutover, verifikasi terbaru, serta gerbang tersisa.
+- [Rekonsiliasi PR #1–#13 — 11 Des 2026](00_PRODUCT/PR_1_11_RECONCILIATION_2026-12-11.md) — status lama, padanan pada source aktif, dan alasan tidak menggabungkan branch lama secara massal.
 - [Kesiapan Komersial dan Handoff Backend](00_PRODUCT/COMMERCIAL_READINESS.md) — status, bukti, risiko migrasi, dan tahapan handoff; periksa tanggal snapshot sebelum menggunakannya.
+- [Checkpoint RBAC Pegawai dan verifikasi rilis — 6 Des 2026](00_PRODUCT/CHECKPOINT_2026-12-06_EMPLOYEE_RBAC.md) — status patch lokal PR #320, hasil tes, batas UAT, serta gerbang VQE/Production.
+- [Matriks Cakupan UAT Role dan Akun — 30 Nov 2026](00_PRODUCT/ROLE_BASED_UAT_COVERAGE_2026-11-30.md) — bukti UAT per role/preview, fixture sintetis, batas yang belum diuji, dan gerbang role berikutnya.
 - [Checkpoint HRIS dan audit rilis — 24 Nov 2026](00_PRODUCT/CHECKPOINT_2026-11-24_HRIS_AND_RELEASE_AUDIT.md) — hasil tes HRIS, status/pengganti PR tertutup, gerbang aktivasi staging, dan batas promosi Production.
 - [Runbook promosi PTSAS Production — snapshot 20 Nov + refresh baca-saja 22 Nov 2026](06_DATABASE/PTSAS_PRODUCTION_MIGRATION_ROLLOUT_AUDIT_2026-11-20.md) — audit 63 versi yang tertinggal, DDL diff, bukti restore, rehearsal, dan gerbang penerapan.
+- [Snapshot ledger migrasi Production — 6 Des 2026](06_DATABASE/PRODUCTION_MIGRATION_LEDGER_SNAPSHOT_2026-12-06.md) — kecocokan metadata ledger source, staging, dan Production; tidak menjalankan migrasi.
 - [Checkpoint pengembangan — 12 Nov 2026](00_PRODUCT/CHECKPOINT_2026-11-12_RESUME.md) — posisi PR #91, penghambat, dan langkah saat melanjutkan.
 - [Checkpoint Relasi & Ekosistem + OpenWA — 13 Nov 2026](00_PRODUCT/CHECKPOINT_2026-11-13_RELASI_EKOSISTEM_OPENWA.md) — perubahan Alumni/CRM/Donasi/Marketplace/Analitik, integrasi OpenWA, dan backlog lanjutan.
 - [Checkpoint jeda pengembangan — 10 Nov 2026 (historis)](00_PRODUCT/CHECKPOINT_2026-11-10_PAUSE.md) — snapshot historis sebelum UAT Tahfidz terbaru.

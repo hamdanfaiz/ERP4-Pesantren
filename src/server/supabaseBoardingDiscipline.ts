@@ -3,9 +3,10 @@ import { createHash } from "node:crypto";
 import { SupabaseOnboardingError } from "./supabaseOnboarding";
 import { filterBoardingStructuresByUnit, isBoardingStudentInUnit, requireBoardingUnitId } from "./boardingUnitScope";
 import { isOperationalBoardingStudent } from "./boardingStatus";
+import { canReadRoleField, hideStudentNis } from "./roleFieldProjection";
 
 type JsonObject = Record<string, any>;
-type BoardingActor = { uid: string; tenantId: string; role: string; linkedSantriId?: string | null; organizationUnitId?: string | null };
+type BoardingActor = { uid: string; tenantId: string; role: string; linkedSantriId?: string | null; organizationUnitId?: string | null; modulePermissions?: Record<string, boolean> | null };
 type PreparedIncident = {
   sourceRecordId: string;
   studentId: string;
@@ -144,6 +145,7 @@ function legacyDate(value: unknown): string | null {
 export async function listSupabaseBoardingDiscipline(actor: BoardingActor) {
   const role = actorRole(actor);
   const tenantId = requiredUuid(actor.tenantId, "Tenant");
+  const canReadIdentifiers = canReadRoleField(actor.role, "boarding.field.student-identifiers", actor.modulePermissions);
   if (!(["admin", "super_admin", "ustadz"] as string[]).includes(role)) throw new SupabaseOnboardingError(403, "Catatan kedisiplinan hanya dapat diakses petugas asrama.");
   const unitId = role === "ustadz" ? requireBoardingUnitId(actor.organizationUnitId) : null;
   const scope = role === "ustadz" ? await getBoardingLocationScope(tenantId, requiredUuid(actor.uid, "Akun"), unitId!) : null;
@@ -162,16 +164,16 @@ export async function listSupabaseBoardingDiscipline(actor: BoardingActor) {
     incidents: incidents.filter((row) => !scope || studentById.has(String(row.student_id))).map((row) => {
       const student = studentById.get(String(row.student_id));
       const roomId = String(row.room_id || student?.room_id || "");
-      return {
+      return hideStudentNis({
         id: String(row.id), studentId: String(row.student_id), santriName: String(student?.name || "Santri diarsipkan"),
         nis: String(student?.nis || ""), roomId, room: String(row.room_name_snapshot || roomById.get(roomId) || "Belum ditempatkan"),
         offense: String(row.offense), category: String(row.category), points: Number(row.points), date: String(row.incident_date),
         resolved: Boolean(row.resolved), photoUrl: row.photo_url ? String(row.photo_url) : null,
         resolution: row.resolution ? String(row.resolution) : "", createdAt: String(row.created_at || ""),
-      };
+      }, canReadIdentifiers);
     }),
     students: visibleStudents
-      .map((row) => ({ id: String(row.id), name: String(row.name || ""), nis: String(row.nis || ""), roomId: row.room_id ? String(row.room_id) : null })),
+      .map((row) => hideStudentNis({ id: String(row.id), name: String(row.name || ""), nis: String(row.nis || ""), roomId: row.room_id ? String(row.room_id) : null }, canReadIdentifiers)),
     canManage: true,
   };
 }

@@ -7,6 +7,7 @@ import {
   parseDocumentListFilters,
   type DocumentListFilters,
 } from "./supabaseDocumentFilters";
+import type { DocumentReadAccess } from "./documentPermissions";
 
 const BUCKET = "erp4-private-document-attachments";
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
@@ -163,35 +164,53 @@ function encodeCursor(cursor: DocumentCursor) {
 export async function listSupabaseDocumentRecords(
   tenantId: string,
   rawCursor?: unknown,
-  rawFilters: { search?: unknown; direction?: unknown; statusGroup?: unknown } = {},
+  rawFilters: { search?: unknown; direction?: unknown; statusGroup?: unknown; view?: unknown } = {},
+  access: DocumentReadAccess = { correspondents: true, summary: true, attachmentMetadata: true },
 ) {
   if (!isUuid(tenantId)) throw new SupabaseDocumentError(403, "Tenant Dokumen Digital tidak valid.");
   let filters: DocumentListFilters;
   try { filters = parseDocumentListFilters(rawFilters); }
   catch (error: any) { throw new SupabaseDocumentError(400, error?.message || "Filter daftar dokumen tidak valid."); }
-  const filterFingerprint = documentListFilterFingerprint(filters, tenantId);
+  const filterFingerprint = documentListFilterFingerprint(filters, tenantId, access);
   const cursor = rawCursor ? decodeCursor(rawCursor, filterFingerprint) : null;
   if (rawCursor && !cursor) throw new SupabaseDocumentError(400, "Penanda halaman dokumen tidak valid.");
   const client = getClient();
+  const columns = [
+    "id", "document_number", "direction", "subject", "document_date", "status", "created_at", "updated_at",
+    ...(access.correspondents ? ["sender_name", "recipient_name"] : []),
+    ...(access.summary ? ["summary"] : []),
+  ].join(",");
+  const select = filters.view === "ocr" ? `${columns},document_attachments!inner(id)` : columns;
   let query = client.from("document_records")
-    .select("id,document_number,direction,subject,sender_name,recipient_name,document_date,summary,status,created_at,updated_at")
+    .select(select)
     .eq("tenant_id", tenantId)
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(101);
-  if (filters.direction) query = query.eq("direction", filters.direction);
-  if (filters.statusGroup === "approval") query = query.in("status", ["registered", "in_review", "approved", "rejected"]);
-  if (filters.statusGroup === "archive") query = query.eq("status", "archived");
+  if (filters.view === "ocr") query = query.eq("document_attachments.tenant_id", tenantId);
+  const forcedDirection = filters.view === "incoming" ? "incoming"
+    : filters.view === "outgoing" ? "outgoing"
+      : filters.view === "all" ? filters.direction : null;
+  if (forcedDirection) query = query.eq("direction", forcedDirection);
+  if (filters.view === "approval" || (filters.view === "all" && filters.statusGroup === "approval")) {
+    query = query.in("status", ["registered", "in_review", "approved", "rejected"]);
+  }
+  if (filters.view === "archive" || (filters.view === "all" && filters.statusGroup === "archive")) query = query.eq("status", "archived");
   const cursorCondition = cursor
     ? `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`
     : undefined;
-  const logicFilter = buildDocumentListLogicFilter(filters.search, cursorCondition);
+  const searchColumns = ["document_number", "subject"];
+  if (access.correspondents) searchColumns.push("sender_name", "recipient_name");
+  if (access.summary) searchColumns.push("summary");
+  const logicFilter = buildDocumentListLogicFilter(filters.search, cursorCondition, searchColumns);
   if (logicFilter) query = query.or(logicFilter);
   const { data: rows, error } = await query;
   if (error) throwServiceError(error, "Daftar dokumen belum dapat dimuat.");
-  const fetched = rows || [];
+  // Dynamic selects depend on optional field permissions, so the generated
+  // Supabase type cannot infer one fixed row shape here.
+  const fetched = (rows || []) as unknown as Array<Record<string, any>>;
   const page = fetched.slice(0, 100);
   const ids = page.map((row: any) => String(row.id));
   let attachments: any[] = [];
-  if (ids.length) {
+  if (ids.length && access.attachmentMetadata) {
     const { data, error: attachmentError } = await client.from("document_attachments")
       .select("id,document_id,original_file_name,content_type,file_size,uploaded_at")
       .eq("tenant_id", tenantId).in("document_id", ids)
@@ -212,9 +231,9 @@ export async function listSupabaseDocumentRecords(
   return {
     documents: page.map((row: any) => ({
       id: String(row.id), documentNumber: String(row.document_number), direction: String(row.direction),
-      subject: String(row.subject), senderName: row.sender_name ? String(row.sender_name) : null,
-      recipientName: row.recipient_name ? String(row.recipient_name) : null,
-      documentDate: String(row.document_date), summary: row.summary ? String(row.summary) : null,
+      subject: String(row.subject), senderName: access.correspondents && row.sender_name ? String(row.sender_name) : null,
+      recipientName: access.correspondents && row.recipient_name ? String(row.recipient_name) : null,
+      documentDate: String(row.document_date), summary: access.summary && row.summary ? String(row.summary) : null,
       status: String(row.status), createdAt: String(row.created_at), updatedAt: String(row.updated_at),
       attachments: byDocument.get(String(row.id)) || [],
     })),

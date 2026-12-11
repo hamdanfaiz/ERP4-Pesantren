@@ -3,9 +3,10 @@ import { createHash } from "node:crypto";
 import { SupabaseOnboardingError } from "./supabaseOnboarding";
 import { filterBoardingStructuresByUnit, isBoardingStudentInUnit, requireBoardingUnitId } from "./boardingUnitScope";
 import { isOperationalBoardingStudent } from "./boardingStatus";
+import { canReadRoleField, hideStudentNis } from "./roleFieldProjection";
 
 type Row = Record<string, any>;
-type Actor = { uid: string; tenantId: string; role: string; organizationUnitId?: string | null };
+type Actor = { uid: string; tenantId: string; role: string; organizationUnitId?: string | null; modulePermissions?: Record<string, boolean> | null };
 type PreparedAttendance = { sourceRecordId: string; studentId: string; roomId: string | null; roomName: string | null; status: string };
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ROLES: Record<string, string> = { Admin: "admin", SuperAdmin: "super_admin", Ustadz: "ustadz" };
@@ -121,6 +122,7 @@ export async function getSupabaseBoardingAttendance(actor: Actor, dateValue: unk
   const activeStudents = students.filter((student) => isOperationalBoardingStudent(student.status)
     && (!scope || (isBoardingStudentInUnit(student, unitId!) && isStudentInScope(student, scope))));
   const visibleStructures = unitId ? filterBoardingStructuresByUnit(structures, unitId) : structures;
+  const canReadIdentifiers = canReadRoleField(actor.role, "boarding.field.student-identifiers", actor.modulePermissions);
   const roomById = new Map(visibleStructures.filter((item) => item.category === "Kamar").map((item) => [String(item.id), String(item.name || item.id)] as const));
   const sessionParams = new URLSearchParams({ select: "id,attendance_date", tenant_id: "eq." + tenantId, attendance_date: "eq." + date, session_type: "eq.nightly_curfew", limit: "2" });
   const sessions = await request("/rest/v1/boarding_attendance_sessions?" + sessionParams.toString());
@@ -139,9 +141,9 @@ export async function getSupabaseBoardingAttendance(actor: Actor, dateValue: unk
     records: activeStudents.map((student) => {
       const row = byStudent.get(String(student.id));
       const roomId = String(row?.room_id || student.room_id || "");
-      return { studentId: String(student.id), studentName: String(student.name || ""), nis: String(student.nis || ""),
+      return hideStudentNis({ studentId: String(student.id), studentName: String(student.name || ""), nis: String(student.nis || ""),
         roomId, room: String(row?.room_name_snapshot || roomById.get(roomId) || "Belum ditempatkan"),
-        status: row ? String(row.status) : null, markedAt: row?.marked_at ? String(row.marked_at) : null };
+        status: row ? String(row.status) : null, markedAt: row?.marked_at ? String(row.marked_at) : null }, canReadIdentifiers);
     }),
   };
 }

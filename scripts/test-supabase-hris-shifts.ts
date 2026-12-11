@@ -130,7 +130,7 @@ try {
       employeeId: "d5200000-0000-4000-8000-000000000101", shiftTemplateId: templateId,
       startsOn: "2026-11-27", endsOn: "2026-11-27",
     }),
-    (error: any) => error.status === 403 && error.message === "Operasi HRIS ditolak oleh kebijakan tenant."
+    (error: any) => error.status === 403 && error.message === "Anda tidak memiliki hak untuk melakukan tindakan ini."
       && !error.message.includes("tenant id"),
   );
 

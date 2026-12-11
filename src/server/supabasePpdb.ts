@@ -7,6 +7,7 @@ import {
   uploadSupabasePpdbDocument,
 } from "./ppdbDocumentStorage";
 import { protectPpdbIdentityValues, SupabaseOnboardingError } from "./supabaseOnboarding";
+import type { PpdbCandidateReadAccess } from "./ppdbPermissions";
 
 type JsonObject = Record<string, any>;
 
@@ -444,6 +445,7 @@ export type SupabasePpdbCandidatePageInput = {
 export async function listSupabasePpdbCandidates(
   tenantIdentifier: string,
   input: SupabasePpdbCandidatePageInput = {},
+  readAccess?: PpdbCandidateReadAccess,
 ) {
   const tenantId = requireUuid(tenantIdentifier);
   await requireActiveTenant(tenantId);
@@ -498,8 +500,8 @@ export async function listSupabasePpdbCandidates(
       limit: "501",
     });
     const [documentRows, billRows] = await Promise.all([
-      request(`/rest/v1/candidate_documents?${documentParams.toString()}`),
-      String(process.env.SUPABASE_PPDB_FINANCE_BILLS_ENABLED || "").trim().toLowerCase() === "true"
+      readAccess?.documentStatus === false ? Promise.resolve([]) : request(`/rest/v1/candidate_documents?${documentParams.toString()}`),
+      readAccess?.billingStatus !== false && String(process.env.SUPABASE_PPDB_FINANCE_BILLS_ENABLED || "").trim().toLowerCase() === "true"
         ? request(`/rest/v1/finance_bills?${billParams.toString()}`)
         : Promise.resolve([]),
     ]);

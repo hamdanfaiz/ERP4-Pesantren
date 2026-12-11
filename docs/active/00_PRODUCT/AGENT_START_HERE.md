@@ -27,6 +27,11 @@ Baca dokumen ini **sebelum** mengubah kode, skema, flag, data Production, atau m
 
 | Area | Dokumen |
 | --- | --- |
+| Progres dan rekonsiliasi PR terbaru (11 Des 2026) | [Pembaruan progres ERP4](PROGRESS_UPDATE_2026-12-11.md) + [Rekonsiliasi PR #1–#13](PR_1_11_RECONCILIATION_2026-12-11.md) |
+| Checkpoint kelanjutan setelah jeda (9 Des 2026) | [Checkpoint jeda dan kelanjutan](CHECKPOINT_2026-12-09_PAUSE.md) |
+| Inventaris 74 migration source yang belum tercatat di Production (9 Des 2026) | [Gap ledger source–Production](../06_DATABASE/PRODUCTION_MIGRATION_SOURCE_GAP_2026-12-09.md) |
+| Audit konsistensi guard modul SuperAdmin (9 Des 2026) | [Audit guard modul Supabase](../06_DATABASE/SUPABASE_SUPERADMIN_MODULE_GUARD_AUDIT_2026-12-09.md) |
+| Patch RBAC Pegawai PR #320 dan verifikasi lokal/staging terbaru (6 Des 2026) | [Checkpoint RBAC Pegawai dan verifikasi rilis](CHECKPOINT_2026-12-06_EMPLOYEE_RBAC.md) |
 | Prasyarat leaderboard Tahfidz untuk tim backend — inventaris Production baca-saja, rehearsal, dan pengaman urutan migrasi | [Prasyarat Production leaderboard Tahfidz](../06_DATABASE/TAHFIDZ_LEADERBOARD_PRODUCTION_PREFLIGHT_2026-11-21.md) |
 | Snapshot Production 20 Nov 2026: inventaris DDL dan pemulihan belum dibuktikan | [Runbook promosi PTSAS Production](../06_DATABASE/PTSAS_PRODUCTION_MIGRATION_ROLLOUT_AUDIT_2026-11-20.md) |
 | Status kesiapan komersial, 20 Nov 2026; memisahkan CI, UAT, dan coverage ledger | [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md) |

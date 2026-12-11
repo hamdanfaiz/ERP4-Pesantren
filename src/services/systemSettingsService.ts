@@ -86,7 +86,7 @@ export const DEFAULT_MOBILE_CONFIG: MobileConfig = {
   supportWhatsapp: "",
 };
 
-export const SYSTEM_ROLES: UserRole[] = ["SuperAdmin", "Admin", "Ustadz", "Santri", "Walisantri"];
+export const SYSTEM_ROLES: UserRole[] = ["SuperAdmin", "Admin", "Ustadz", "Pegawai", "Santri", "Walisantri"];
 
 export const ALL_MODULE_LIST: { id: ModuleId; name: string; category: string }[] = [
   { id: "dashboard", name: "Ringkasan", category: "Inti" },

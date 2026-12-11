@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { isOperationalBoardingStudent } from "./boardingStatus";
+import { canReadRoleField, hideBoardingStudentProfile } from "./roleFieldProjection";
 
 export class SupabaseOnboardingError extends Error {
   status: number;
@@ -547,7 +548,7 @@ export type SupabaseBoardingStudent = {
 
 export async function listSupabaseBoardingSnapshot(
   tenantIdentifier: string,
-  actor?: { uid?: string; role?: string; organizationUnitId?: string | null },
+  actor?: { uid?: string; role?: string; organizationUnitId?: string | null; modulePermissions?: Record<string, boolean> | null },
 ): Promise<{
   structures: SupabaseStructureRecord[];
   students: SupabaseBoardingStudent[];
@@ -648,6 +649,7 @@ export async function listSupabaseBoardingSnapshot(
   }
 
   const byCategoryAndId = new Map(structures.map((item) => [item.category + ":" + item.id, item]));
+  const canReadIdentifiers = canReadRoleField(actor?.role || "", "boarding.field.student-identifiers", actor?.modulePermissions);
   const students: SupabaseBoardingStudent[] = visibleStudentRows.map((row) => {
     const supabaseId = String(row.id || "");
     const sourceRecordId = typeof row.source_record_id === "string" ? row.source_record_id : null;
@@ -657,7 +659,7 @@ export async function listSupabaseBoardingSnapshot(
     const room = roomId ? byCategoryAndId.get("Kamar:" + roomId) : undefined;
     const building = buildingId ? byCategoryAndId.get("Gedung:" + buildingId) : undefined;
     const schoolClass = classId ? byCategoryAndId.get("Kelas:" + classId) : undefined;
-    return {
+    return hideBoardingStudentProfile({
       id: sourceRecordId || supabaseId,
       supabaseId,
       sourceRecordId,
@@ -672,7 +674,7 @@ export async function listSupabaseBoardingSnapshot(
       dormitoryId: buildingId,
       dormitory: building?.name || null,
       status: String(row.status || "Active"),
-    };
+    }, canReadIdentifiers);
   });
 
   return { structures, students };

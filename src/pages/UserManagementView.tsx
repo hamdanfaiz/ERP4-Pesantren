@@ -8,10 +8,15 @@ import {
   PLATFORM_ONLY_MODULES, 
   TENANT_SCOPED_MODULES, 
   isModuleAccessible, 
-  getAllowedModulesForUser 
+  isModuleAssignableToRole,
+  getAllowedModulesForUser,
+  getUserOverridableRolePermissionIds,
+  isRolePermissionAllowed,
+  type RolePermissionId,
 } from '../rbac';
 import { ALL_MODULE_LIST } from '../services/systemSettingsService';
 import { ModuleId } from '../types';
+import { RoleFeaturePermissionEditor } from '../components/RoleFeaturePermissionEditor';
 import { 
   Users, 
   UserPlus, 
@@ -44,7 +49,7 @@ interface UserRecord {
   email: string;
   username: string;
   role: UserRole;
-  status: 'active' | 'disabled' | 'inactive';
+  status: 'active' | 'disabled' | 'inactive' | 'unknown';
   tenantId: string;
   tenantName: string;
   organizationUnitId?: string | null;
@@ -79,8 +84,34 @@ function actorCanGrantModule(
   return actorRole === "Admin" && isModuleAccessible(actorRole, moduleId, actorPermissions);
 }
 
+function getStoredRolePermissionOverrides(
+  role: UserRole,
+  permissions?: Record<string, boolean> | null,
+): Partial<Record<RolePermissionId, boolean>> {
+  return Object.fromEntries(getUserOverridableRolePermissionIds(role)
+    .filter((permissionId) => typeof permissions?.[permissionId] === "boolean")
+    .map((permissionId) => [permissionId, permissions?.[permissionId]])) as Partial<Record<RolePermissionId, boolean>>;
+}
+
 export function UserManagementView() {
   const { user: currentActor, role: currentRole } = useAuth();
+  const canReadUserDirectory = isRolePermissionAllowed(currentRole, "users.tab.directory", currentActor?.modulePermissions);
+  const canCreateUser = isRolePermissionAllowed(currentRole, "users.action.create-account", currentActor?.modulePermissions);
+  const canManageUserAccess = isRolePermissionAllowed(currentRole, "users.action.manage-access", currentActor?.modulePermissions);
+  const canUpdateUserProfile = isRolePermissionAllowed(currentRole, "users.action.update-profile", currentActor?.modulePermissions);
+  const canChangeUserStatus = isRolePermissionAllowed(currentRole, "users.action.change-status", currentActor?.modulePermissions);
+  const canResetUserPassword = isRolePermissionAllowed(currentRole, "users.action.reset-password", currentActor?.modulePermissions);
+  const canInviteGuardian = isRolePermissionAllowed(currentRole, "users.action.invite-guardian", currentActor?.modulePermissions);
+  const canReadUserIdentity = isRolePermissionAllowed(currentRole, "users.field.account-identity", currentActor?.modulePermissions);
+  const canReadUserEmail = isRolePermissionAllowed(currentRole, "users.field.account-email", currentActor?.modulePermissions);
+  const canReadUserRole = isRolePermissionAllowed(currentRole, "users.field.account-role", currentActor?.modulePermissions);
+  const canReadUserStatus = isRolePermissionAllowed(currentRole, "users.field.account-status", currentActor?.modulePermissions);
+  const canReadUserAccess = isRolePermissionAllowed(currentRole, "users.field.module-access", currentActor?.modulePermissions);
+  const canReadUserUnit = isRolePermissionAllowed(currentRole, "users.field.organization-unit", currentActor?.modulePermissions);
+  const canReadLinkedStudentIdentity = isRolePermissionAllowed(currentRole, "users.field.linked-student-identity", currentActor?.modulePermissions);
+  const canReadLinkedStudentIdentifiers = isRolePermissionAllowed(currentRole, "users.field.linked-student-identifiers", currentActor?.modulePermissions);
+  const canReadGuardianLinks = isRolePermissionAllowed(currentRole, "users.field.guardian-links", currentActor?.modulePermissions);
+  const canReadSecurityStatus = isRolePermissionAllowed(currentRole, "users.field.security-status", currentActor?.modulePermissions);
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [organizationUnits, setOrganizationUnits] = useState<OrganizationUnitOption[]>([]);
   const [isLoadingOrganizationUnits, setIsLoadingOrganizationUnits] = useState(true);
@@ -111,6 +142,7 @@ export function UserManagementView() {
   const [createTempPassword, setCreateTempPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [createPermissions, setCreatePermissions] = useState<Record<string, boolean>>({});
+  const [createRolePermissionOverrides, setCreateRolePermissionOverrides] = useState<Partial<Record<RolePermissionId, boolean>>>({});
   const [createLinkedName, setCreateLinkedName] = useState('');
   const [createLinkedNis, setCreateLinkedNis] = useState('');
   const [guardianCandidates, setGuardianCandidates] = useState<Array<{ id: string; name: string; students: Array<{ id: string; nis: string; name: string; grade: string }> }>>([]);
@@ -126,6 +158,7 @@ export function UserManagementView() {
   const [editOrganizationUnitId, setEditOrganizationUnitId] = useState('');
   const [editStatus, setEditStatus] = useState<'active' | 'disabled'>('active');
   const [editPermissions, setEditPermissions] = useState<Record<string, boolean>>({});
+  const [editRolePermissionOverrides, setEditRolePermissionOverrides] = useState<Partial<Record<RolePermissionId, boolean>>>({});
   const [isUpdating, setIsUpdating] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -140,6 +173,7 @@ export function UserManagementView() {
         && actorCanGrantModule(currentRole, currentActor?.modulePermissions, m.id);
     });
     setCreatePermissions(perms);
+    setCreateRolePermissionOverrides({});
   }, [createRole, currentRole, currentActor?.modulePermissions]);
 
   const generateRandomPassword = () => {
@@ -158,6 +192,13 @@ export function UserManagementView() {
 
   const fetchUsers = useCallback(async (pageIndex = page) => {
     if (!currentActor) return;
+    if (!canReadUserDirectory) {
+      userListRequestId.current += 1;
+      setIsLoading(false);
+      setUsers([]);
+      setTotalUsers(0);
+      return;
+    }
     const requestId = ++userListRequestId.current;
     const normalizedSearchQuery = searchQueryForFetch.trim();
     setErrorBanner(null);
@@ -226,14 +267,14 @@ export function UserManagementView() {
     } finally {
       if (requestId === userListRequestId.current) setIsLoading(false);
     }
-  }, [currentActor, searchQueryForFetch, roleFilter, statusFilter, page]);
+  }, [currentActor, canReadUserDirectory, searchQueryForFetch, roleFilter, statusFilter, page]);
 
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
 
   useEffect(() => {
-    if (!currentActor || !['Admin', 'SuperAdmin'].includes(currentRole)) {
+    if (!currentActor || !['Admin', 'SuperAdmin'].includes(currentRole) || !canReadUserUnit) {
       setIsLoadingOrganizationUnits(false);
       return;
     }
@@ -261,10 +302,10 @@ export function UserManagementView() {
       }
     })();
     return () => { active = false; };
-  }, [currentActor, currentRole]);
+  }, [currentActor, currentRole, canReadUserUnit]);
 
   useEffect(() => {
-    if (!isCreateModalOpen || createRole !== "Walisantri") return;
+    if (!isCreateModalOpen || createRole !== "Walisantri" || !canInviteGuardian || !canReadGuardianLinks) return;
     let cancelled = false;
     setIsLoadingGuardians(true);
     setCreateError(null);
@@ -287,7 +328,7 @@ export function UserManagementView() {
       }
     })();
     return () => { cancelled = true; };
-  }, [isCreateModalOpen, createRole]);
+  }, [isCreateModalOpen, createRole, canInviteGuardian, canReadGuardianLinks]);
   // Open Create Modal
   const handleOpenCreateModal = () => {
     setCreateName('');
@@ -304,6 +345,7 @@ export function UserManagementView() {
     setGuardianInviteLink('');
     setInviteLinkCopied(false);
     setCreateError(null);
+    setCreateRolePermissionOverrides({});
     generateRandomPassword();
     setIsCreateModalOpen(true);
   };
@@ -315,6 +357,14 @@ export function UserManagementView() {
 
     if (createRole === 'Walisantri' && !selectedGuardianId) {
       setCreateError('Pilih data Wali yang telah terhubung ke santri aktif.');
+      return;
+    }
+    if (createRole === 'Walisantri' && (!canInviteGuardian || !canReadGuardianLinks)) {
+      setCreateError('Akses undangan Wali tidak diberikan kepada akun ini.');
+      return;
+    }
+    if (!canCreateUser) {
+      setCreateError('Akses membuat akun tidak diberikan kepada akun ini.');
       return;
     }
     if (createRole === 'Ustadz' && isLoadingOrganizationUnits) {
@@ -342,7 +392,13 @@ export function UserManagementView() {
 
       const finalPerms = createRole === 'SuperAdmin'
         ? ALL_MODULE_LIST.reduce((acc, m) => ({ ...acc, [m.id]: true }), {})
-        : { ...createPermissions };
+        : ALL_MODULE_LIST.reduce((acc, m) => ({
+          ...acc,
+          [m.id]: isModuleAccessible(createRole, m.id, createPermissions),
+        }), {} as Record<string, boolean>);
+      const finalRolePermissionOverrides = createRole === 'SuperAdmin'
+        ? {}
+        : getStoredRolePermissionOverrides(createRole, createRolePermissionOverrides);
       if (currentRole === 'Admin' || createRole === 'Walisantri') {
         finalPerms['settings'] = false;
       }
@@ -354,7 +410,7 @@ export function UserManagementView() {
           body: JSON.stringify({
             email: createEmail.trim().toLowerCase(),
             guardianId: selectedGuardianId,
-            modulePermissions: finalPerms,
+            ...(canManageUserAccess ? { modulePermissions: finalPerms, rolePermissionOverrides: finalRolePermissionOverrides } : {}),
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -379,7 +435,7 @@ export function UserManagementView() {
         username: createUsername.trim() || undefined,
         role: createRole,
         tempPassword: createTempPassword,
-        modulePermissions: finalPerms,
+        ...(canManageUserAccess ? { modulePermissions: finalPerms, rolePermissionOverrides: finalRolePermissionOverrides } : {}),
         organizationUnitId: createRole === 'Ustadz' ? createOrganizationUnitId : undefined,
         linkedSantriName: createLinkedName.trim() || undefined,
         linkedSantriNis: createLinkedNis.trim() || undefined,
@@ -430,6 +486,7 @@ export function UserManagementView() {
       existingPerms[m.id] = isModuleAccessible(targetUser.role, m.id, targetUser.modulePermissions);
     });
     setEditPermissions(existingPerms);
+    setEditRolePermissionOverrides(getStoredRolePermissionOverrides(targetUser.role, targetUser.modulePermissions));
     setEditError(null);
   };
 
@@ -439,29 +496,30 @@ export function UserManagementView() {
     if (!editingUser) return;
     setEditError(null);
 
-    if (editRole === 'Ustadz' && isLoadingOrganizationUnits) {
+    const targetRole = canManageUserAccess ? editRole : editingUser.role;
+    if (canUpdateUserProfile && canReadUserUnit && targetRole === 'Ustadz' && isLoadingOrganizationUnits) {
       setEditError('Tunggu sampai daftar unit organisasi selesai dimuat.');
       return;
     }
-    if (editRole === 'Ustadz' && (unitLoadError || !editOrganizationUnitId)) {
+    if (canUpdateUserProfile && canReadUserUnit && targetRole === 'Ustadz' && (unitLoadError || !editOrganizationUnitId)) {
       setEditError(unitLoadError || 'Pilih unit organisasi aktif untuk akun Ustadz.');
       return;
     }
 
     // Self demote & disable checks
     if (editingUser.uid === currentActor?.uid) {
-      if (editStatus !== 'active') {
+      if (canChangeUserStatus && editStatus !== 'active') {
         setEditError('Anda tidak dapat menonaktifkan akun Anda sendiri.');
         return;
       }
-      if (editRole !== currentRole) {
+      if (canManageUserAccess && editRole !== currentRole) {
         setEditError('Anda tidak dapat mengubah peran akun Anda sendiri.');
         return;
       }
     }
 
     // Admin hierarchy check
-    if (currentRole === 'Admin') {
+    if (currentRole === 'Admin' && canManageUserAccess) {
       if (editingUser.role === 'SuperAdmin' || (editingUser.role === 'Admin' && editingUser.uid !== currentActor?.uid)) {
         setEditError('Admin tidak berwenang mengedit akun SuperAdmin atau Admin lainnya.');
         return;
@@ -476,19 +534,30 @@ export function UserManagementView() {
     try {
       const token = await getAccessToken();
 
-      const finalPerms = editRole === 'SuperAdmin'
-        ? ALL_MODULE_LIST.reduce((acc, m) => ({ ...acc, [m.id]: true }), {})
-        : { ...editPermissions };
-      if (currentRole === 'Admin') {
-        finalPerms['settings'] = false;
+      const payload: Record<string, unknown> = {};
+      if (canManageUserAccess) {
+        const finalPerms = editRole === 'SuperAdmin'
+          ? ALL_MODULE_LIST.reduce((acc, m) => ({ ...acc, [m.id]: true }), {})
+          : ALL_MODULE_LIST.reduce((acc, m) => ({
+            ...acc,
+            [m.id]: isModuleAccessible(editRole, m.id, editPermissions),
+          }), {} as Record<string, boolean>);
+        const finalRolePermissionOverrides = editRole === 'SuperAdmin'
+          ? {}
+          : getStoredRolePermissionOverrides(editRole, editRolePermissionOverrides);
+        if (currentRole === 'Admin') finalPerms['settings'] = false;
+        payload.role = editRole;
+        payload.modulePermissions = finalPerms;
+        payload.rolePermissionOverrides = finalRolePermissionOverrides;
       }
-
-      const payload = {
-        role: editRole,
-        status: editStatus,
-        modulePermissions: finalPerms,
-        organizationUnitId: editRole === 'Ustadz' ? editOrganizationUnitId : null,
-      };
+      if (canChangeUserStatus) payload.status = editStatus;
+      if (canUpdateUserProfile && canReadUserUnit) {
+        payload.organizationUnitId = targetRole === 'Ustadz' ? editOrganizationUnitId : null;
+      }
+      if (Object.keys(payload).length === 0) {
+        setEditError('Tidak ada perubahan yang diizinkan untuk akun ini.');
+        return;
+      }
 
       const res = await fetch(`/api/users/${editingUser.uid}`, {
         method: 'PATCH',
@@ -510,7 +579,7 @@ export function UserManagementView() {
       }
 
       setEditingUser(null);
-      setActionSuccessMessage(`Pengguna "${editingUser.name}" berhasil diperbarui.`);
+      setActionSuccessMessage(`Pengguna ${editingUser.name ? `"${editingUser.name}"` : ""} berhasil diperbarui.`);
       setTimeout(() => setActionSuccessMessage(null), 5000);
       fetchUsers();
     } catch (err: any) {
@@ -627,6 +696,12 @@ export function UserManagementView() {
     }
   };
 
+  if (!canReadUserDirectory) {
+    return <section className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
+      Akses direktori akun belum diberikan kepada akun ini.
+    </section>;
+  }
+
   return (
     <div className="space-y-6">
       {/* Top Banner / Breadcrumb */}
@@ -661,13 +736,13 @@ export function UserManagementView() {
             <span>Segarkan</span>
           </button>
 
-          <button
+          {canCreateUser && <button
             onClick={handleOpenCreateModal}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg shadow-emerald-900/20 transition-all flex items-center gap-2"
           >
             <UserPlus className="w-4 h-4" />
             <span>Tambah Pengguna</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -791,6 +866,7 @@ export function UserManagementView() {
               ) : (
                 users.map((item) => {
                   const isCurrentActor = item.uid === currentActor?.uid;
+                const canEditUser = canManageUserAccess || canChangeUserStatus || (canUpdateUserProfile && canReadUserUnit);
                   const activeModulesCount = ALL_MODULE_LIST.filter((m) =>
                     isModuleAccessible(item.role, m.id, item.modulePermissions)
                   ).length;
@@ -801,24 +877,24 @@ export function UserManagementView() {
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-600 to-slate-700 flex items-center justify-center text-white font-bold text-xs uppercase shadow-sm">
-                            {item.name ? item.name.substring(0, 2) : 'US'}
+                            {canReadUserIdentity && item.name ? item.name.substring(0, 2) : 'US'}
                           </div>
                           <div>
                             <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                              <span>{item.name}</span>
+                              <span>{canReadUserIdentity ? item.name : 'Pengguna'}</span>
                               {isCurrentActor && (
                                 <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                                   Akun Anda
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                            {canReadUserEmail && <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
                               <Mail className="w-3 h-3" />
                               <span>{item.email}</span>
-                            </div>
-                            {item.linkedSantriName && (
+                            </div>}
+                            {canReadLinkedStudentIdentity && item.linkedSantriName && (
                               <div className="text-[10px] text-cyan-500 mt-0.5">
-                                Terhubung Santri: {item.linkedSantriName} {item.linkedSantriNis ? `(${item.linkedSantriNis})` : ''}
+                                Terhubung Santri: {item.linkedSantriName} {canReadLinkedStudentIdentifiers && item.linkedSantriNis ? `(${item.linkedSantriNis})` : ''}
                               </div>
                             )}
                           </div>
@@ -828,11 +904,11 @@ export function UserManagementView() {
                       {/* Role & Hak Akses */}
                       <td className="py-3.5 px-4">
                         <div>
-                          {getRoleBadge(item.role)}
+                          {canReadUserRole ? getRoleBadge(item.role) : <span className="text-slate-400">—</span>}
                           <div className="text-[10px] text-slate-400 mt-1">
                             Pesantren: <span>{item.tenantName || 'Pesantren'}</span>
                           </div>
-                          {item.role === 'Ustadz' && (
+                          {canReadUserUnit && item.role === 'Ustadz' && (
                             <div className="text-[10px] text-slate-400 mt-1">
                               Unit: {organizationUnits.find((unit) => unit.id === item.organizationUnitId)?.name || (item.organizationUnitId ? 'Unit tidak aktif / tidak dimuat' : 'Belum ditugaskan')}
                             </div>
@@ -843,39 +919,39 @@ export function UserManagementView() {
                       {/* Status & Password Flag */}
                       <td className="py-3.5 px-4">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-1.5">
+                          {canReadUserStatus && <div className="flex items-center gap-1.5">
                             {item.status === 'active' ? (
                               <>
                                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                                 <span className="text-emerald-600 dark:text-emerald-400 font-semibold text-[11px]">Aktif</span>
                               </>
-                            ) : (
+                            ) : item.status === 'unknown' ? <span className="text-slate-400">—</span> : (
                               <>
                                 <span className="w-2 h-2 rounded-full bg-slate-400" />
                                 <span className="text-slate-400 font-semibold text-[11px]">Dinonaktifkan</span>
                               </>
                             )}
-                          </div>
+                          </div>}
 
-                          {item.mustChangePassword ? (
+                          {canReadSecurityStatus && item.mustChangePassword ? (
                             <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-medium">
                               <Key className="w-2.5 h-2.5" />
                               <span>Wajib Ganti Password</span>
                             </div>
-                          ) : (
+                          ) : canReadSecurityStatus ? (
                             <div className="text-[10px] text-slate-400">Password telah diatur</div>
-                          )}
+                          ) : null}
                         </div>
                       </td>
 
                       {/* Module Permissions Count */}
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5">
+                        {canReadUserAccess ? <div className="flex items-center gap-1.5">
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                           <span className="font-semibold text-slate-700 dark:text-slate-200">{activeModulesCount}</span>
                           <span className="text-slate-400 text-[11px]">/ {ALL_MODULE_LIST.length} modul</span>
-                        </div>
-                        {item.role === 'SuperAdmin' && (
+                        </div> : <span className="text-slate-400">—</span>}
+                        {canReadUserRole && item.role === 'SuperAdmin' && (
                           <div className="text-[10px] text-purple-400">Akses Penuh (Tak Terbatas)</div>
                         )}
                       </td>
@@ -884,7 +960,7 @@ export function UserManagementView() {
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {/* Edit Button */}
-                          <button
+                          {canEditUser && <button
                             onClick={() => handleOpenEditModal(item)}
                             disabled={currentRole === 'Admin' && (item.role === 'SuperAdmin' || (item.role === 'Admin' && !isCurrentActor))}
                             className={`p-1.5 rounded-lg border border-slate-200 dark:border-white/10 transition-colors ${
@@ -899,10 +975,10 @@ export function UserManagementView() {
                             }
                           >
                             <Edit3 className="w-3.5 h-3.5" />
-                          </button>
+                          </button>}
 
                           {/* Reset Password Button */}
-                          <button
+                          {canResetUserPassword && <button
                             onClick={() => handleResetPassword(item)}
                             disabled={currentRole === 'Admin' && (item.role === 'SuperAdmin' || (item.role === 'Admin' && !isCurrentActor))}
                             className={`p-1.5 rounded-lg border border-slate-200 dark:border-white/10 transition-colors ${
@@ -917,10 +993,10 @@ export function UserManagementView() {
                             }
                           >
                             <Key className="w-3.5 h-3.5" />
-                          </button>
+                          </button>}
 
                           {/* Toggle Active/Disabled */}
-                          <button
+                          {canChangeUserStatus && <button
                             onClick={() => handleToggleStatus(item)}
                             disabled={isCurrentActor || (currentRole === 'Admin' && (item.role === 'SuperAdmin' || item.role === 'Admin'))}
                             className={`p-1.5 rounded-lg border transition-colors ${
@@ -939,7 +1015,7 @@ export function UserManagementView() {
                             }
                           >
                             {item.status === 'active' ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5 text-emerald-400" />}
-                          </button>
+                          </button>}
                         </div>
                       </td>
                     </tr>
@@ -1043,7 +1119,7 @@ export function UserManagementView() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+                {canManageUserAccess ? <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                     Role Akun <span className="text-red-500">*</span>
                   </label>
@@ -1053,6 +1129,7 @@ export function UserManagementView() {
                     className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="Ustadz">Ustadz / Tenaga Pengajar</option>
+                    <option value="Pegawai">Pegawai / Staf Operasional</option>
                     <option value="Santri">Santri (Siswa)</option>
                     <option value="Walisantri">Wali Santri (Orang Tua)</option>
                     
@@ -1071,10 +1148,13 @@ export function UserManagementView() {
                   </select>
                   {currentRole === 'Admin' && (
                     <p className="text-[10px] text-amber-500/90 mt-1">
-                      Kebijakan Keamanan: Admin hanya berwenang membuat akun Staf/Ustadz, Santri, dan Wali Santri.
+                      Kebijakan keamanan: Admin pesantren dapat membuat akun Ustadz, Pegawai, Santri, dan Wali Santri. Hanya SuperAdmin yang dapat mengangkat Admin atau SuperAdmin.
                     </p>
                   )}
-                </div>
+                </div> : <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Role Akun</label>
+                  <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">Ustadz / Tenaga Pengajar — akses bawaan peran</p>
+                </div>}
 
                 {createRole !== 'Walisantri' && (
                 <div>
@@ -1266,11 +1346,11 @@ export function UserManagementView() {
                 </div>
               )}
               {/* Module Permissions Checklist */}
-              <div>
+              {canManageUserAccess ? <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                    <span>Izin akses modul sistem khusus pengguna</span>
+                    <span>Hak Akses Modul dan Fitur Khusus Pengguna Ini</span>
                   </label>
                   {createRole !== 'SuperAdmin' && (
                     <div className="flex items-center gap-2 text-[11px]">
@@ -1279,7 +1359,8 @@ export function UserManagementView() {
                         onClick={() => {
                           const all: Record<string, boolean> = {};
                           ALL_MODULE_LIST.forEach((m) => {
-                            all[m.id] = !PLATFORM_ONLY_MODULES.includes(m.id)
+                            all[m.id] = isModuleAssignableToRole(createRole, m.id)
+                              && !PLATFORM_ONLY_MODULES.includes(m.id)
                               && actorCanGrantModule(currentRole, currentActor?.modulePermissions, m.id);
                           });
                           setCreatePermissions(all);
@@ -1307,6 +1388,10 @@ export function UserManagementView() {
                   )}
                 </div>
 
+                <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                  Pilih modul utama, lalu sesuaikan tab, tindakan, dan kelompok data untuk akun ini. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Modul tanpa kontrol rinci mengikuti bawaan peran.
+                </p>
+
                 {createRole === 'SuperAdmin' ? (
                   <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-xs text-purple-600 dark:text-purple-300">
                     SuperAdmin otomatis memiliki akses penuh tanpa pembatasan ke seluruh modul sistem.
@@ -1315,8 +1400,10 @@ export function UserManagementView() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 max-h-52 overflow-y-auto">
                     {ALL_MODULE_LIST.map((mod) => {
                       const isPlatformOnly = PLATFORM_ONLY_MODULES.includes(mod.id);
-                      const isChecked = isPlatformOnly ? false : !!createPermissions[mod.id];
+                      const targetRoleCanAccess = isModuleAssignableToRole(createRole, mod.id);
+                      const isChecked = isPlatformOnly || !targetRoleCanAccess ? false : !!createPermissions[mod.id];
                       const isLockedForActor = isPlatformOnly
+                        || !targetRoleCanAccess
                         || (!actorCanGrantModule(currentRole, currentActor?.modulePermissions, mod.id) && !isChecked);
 
                       return (
@@ -1351,7 +1438,17 @@ export function UserManagementView() {
                     })}
                   </div>
                 )}
-              </div>
+              </div> : <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">Akses akun baru mengikuti bawaan role Ustadz.</p>}
+
+              {canManageUserAccess && createRole !== 'SuperAdmin' && <RoleFeaturePermissionEditor
+                role={createRole}
+                modulePermissions={createPermissions}
+                overrides={createRolePermissionOverrides}
+                actorRole={currentRole || 'Public'}
+                actorPermissions={currentActor?.modulePermissions}
+                disabled={isCreating}
+                onChange={setCreateRolePermissionOverrides}
+              />}
 
               {/* Submit Buttons */}
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-200 dark:border-white/10">
@@ -1418,17 +1515,24 @@ export function UserManagementView() {
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
+                {canManageUserAccess && <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                     Role Akun
                   </label>
                   <select
                     value={editRole}
-                    onChange={(e) => setEditRole(e.target.value as UserRole)}
+                    onChange={(e) => {
+                      const nextRole = e.target.value as UserRole;
+                      setEditRole(nextRole);
+                      setEditRolePermissionOverrides(nextRole === editingUser.role
+                        ? getStoredRolePermissionOverrides(editingUser.role, editingUser.modulePermissions)
+                        : {});
+                    }}
                     disabled={editingUser.uid === currentActor?.uid}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
                   >
                     <option value="Ustadz">Ustadz / Tenaga Pengajar</option>
+                    <option value="Pegawai">Pegawai / Staf Operasional</option>
                     <option value="Santri">Santri (Siswa)</option>
                     <option value="Walisantri">Wali Santri (Orang Tua)</option>
                     {currentRole === 'SuperAdmin' ? (
@@ -1446,9 +1550,9 @@ export function UserManagementView() {
                   {editingUser.uid === currentActor?.uid && (
                     <p className="text-[10px] text-amber-500 mt-1">Anda tidak dapat mengubah peran akun Anda sendiri.</p>
                   )}
-                </div>
+                </div>}
 
-                <div>
+                {canChangeUserStatus && <div>
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
                     Status Akun
                   </label>
@@ -1464,10 +1568,10 @@ export function UserManagementView() {
                   {editingUser.uid === currentActor?.uid && (
                     <p className="text-[10px] text-amber-500 mt-1">Anda tidak dapat menonaktifkan akun Anda sendiri.</p>
                   )}
-                </div>
+                </div>}
               </div>
 
-              {editRole === 'Ustadz' && (
+              {canUpdateUserProfile && canReadUserUnit && editRole === 'Ustadz' && (
                 <div className="p-3.5 bg-emerald-500/5 border border-emerald-500/20 rounded-xl space-y-2">
                   <label htmlFor="edit-user-organization-unit" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     Unit organisasi penugasan <span className="text-red-500">*</span>
@@ -1498,11 +1602,11 @@ export function UserManagementView() {
               )}
 
               {/* Module Permissions Grid */}
-              <div>
+              {canManageUserAccess ? <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                    <span>Hak Akses Modul Khusus Pengguna Ini</span>
+                    <span>Hak Akses Modul dan Fitur Khusus Pengguna Ini</span>
                   </label>
                   {editRole !== 'SuperAdmin' && (
                     <div className="flex items-center gap-2 text-[11px]">
@@ -1511,7 +1615,8 @@ export function UserManagementView() {
                         onClick={() => {
                           const all: Record<string, boolean> = {};
                           ALL_MODULE_LIST.forEach((m) => {
-                            all[m.id] = !PLATFORM_ONLY_MODULES.includes(m.id)
+                            all[m.id] = isModuleAssignableToRole(editRole, m.id)
+                              && !PLATFORM_ONLY_MODULES.includes(m.id)
                               && actorCanGrantModule(currentRole, currentActor?.modulePermissions, m.id);
                           });
                           setEditPermissions(all);
@@ -1539,6 +1644,10 @@ export function UserManagementView() {
                   )}
                 </div>
 
+                <p className="mb-2 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                  Pilih modul utama, lalu sesuaikan tab, tindakan, dan kelompok data untuk akun ini. Pengguna dengan peran yang sama dapat memiliki akses berbeda. Modul tanpa kontrol rinci mengikuti bawaan peran.
+                </p>
+
                 {editRole === 'SuperAdmin' ? (
                   <div className="p-3 bg-purple-500/10 border border-purple-500/20 rounded-xl text-xs text-purple-600 dark:text-purple-300">
                     SuperAdmin memiliki hak akses penuh tanpa batasan. Hak akses modul SuperAdmin tidak dapat dikurangi.
@@ -1547,8 +1656,10 @@ export function UserManagementView() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 p-3 bg-slate-50 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 max-h-56 overflow-y-auto">
                     {ALL_MODULE_LIST.map((mod) => {
                       const isPlatformOnly = PLATFORM_ONLY_MODULES.includes(mod.id);
-                      const isChecked = isPlatformOnly ? false : !!editPermissions[mod.id];
+                      const targetRoleCanAccess = isModuleAssignableToRole(editRole, mod.id);
+                      const isChecked = isPlatformOnly || !targetRoleCanAccess ? false : !!editPermissions[mod.id];
                       const isLockedForActor = isPlatformOnly
+                        || !targetRoleCanAccess
                         || (!actorCanGrantModule(currentRole, currentActor?.modulePermissions, mod.id) && !isChecked);
 
                       return (
@@ -1584,7 +1695,17 @@ export function UserManagementView() {
                     })}
                   </div>
                 )}
-              </div>
+              </div> : <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">Izin role dan modul tidak dapat diubah oleh akun ini.</p>}
+
+              {canManageUserAccess && editRole !== 'SuperAdmin' && <RoleFeaturePermissionEditor
+                role={editRole}
+                modulePermissions={editPermissions}
+                overrides={editRolePermissionOverrides}
+                actorRole={currentRole || 'Public'}
+                actorPermissions={currentActor?.modulePermissions}
+                disabled={isUpdating || editingUser.uid === currentActor?.uid}
+                onChange={setEditRolePermissionOverrides}
+              />}
 
               {/* Submit Buttons */}
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-200 dark:border-white/10">

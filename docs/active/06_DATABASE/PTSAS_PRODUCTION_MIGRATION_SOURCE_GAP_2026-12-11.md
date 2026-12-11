@@ -1,0 +1,194 @@
+# Gap ledger migrasi PTSAS Production–source — 11 Desember 2026
+
+## Ringkasan dan batas
+
+Snapshot ini membandingkan migration source pada head PR #320 `026ce029cd2e94209086a02ce917df099c8a9413` dengan metadata ledger Supabase PTSAS Production. SQL yang dijalankan hanya membaca `supabase_migrations.schema_migrations` dan katalog. Tidak ada baris aplikasi yang dibaca; tidak ada migration, ledger, flag, Auth, Storage, atau deployment yang diubah.
+
+- Source memiliki **176 file migration**.
+- Ledger Production memiliki **100 baris**, terbaru `20270316000000 | communication_ops_runtime`.
+- **76 versi source belum ada** pada ledger Production; tidak ada versi ledger Production yang tidak dikenal source.
+- Tiga baris Production tidak mengembalikan nama migration: `20261205000000`, `20261206000000`, dan `20270118000000`. Versinya punya file source bernama, jadi ini ketidakcocokan metadata, bukan izin untuk menjalankan migration ulang.
+- Dari 76 versi yang hilang, 27 lebih baru dari ledger terakhir. Sebanyak 49 lainnya berada lebih awal dari versi terakhir dan tetap perlu direkonsiliasi.
+
+Ledger bukan bukti DDL aktual. Tidak boleh menjalankan `db push` massal hanya untuk menyamakan jumlah atau nama versi.
+
+## Versi source yang belum tercatat
+
+| Versi | Nama file source |
+| --- | --- |
+| `20261207000000` | `library_legacy_catalog_import` |
+| `20261208000000` | `hris_legacy_employees_import` |
+| `20261210000000` | `cooperative_supplier_import_status` |
+| `20261211000000` | `library_circulation_legacy_import` |
+| `20261213000000` | `marketplace_mutation_payload_guard` |
+| `20261214000000` | `donation_mutation_payload_guard` |
+| `20261216000000` | `tahfidz_session_result_integrity` |
+| `20261217000000` | `tahfidz_target_tenant_business_date` |
+| `20261218000000` | `cbt_server_authoritative_deadline` |
+| `20261220000000` | `inventory_adjustment_payload_guard` |
+| `20261222000000` | `ga_inventory_event_payload_guard` |
+| `20261223000000` | `cbt_request_payload_guard` |
+| `20261224000000` | `lms_request_payload_guard` |
+| `20261225000000` | `lms_submission_grade_integrity` |
+| `20261226000000` | `lms_learning_record_integrity` |
+| `20261227000000` | `lms_progress_integrity` |
+| `20261228000000` | `boarding_attendance_active_students` |
+| `20261229000000` | `boarding_attendance_retry_after_status_change` |
+| `20261230000000` | `cooperative_financial_legacy_import` |
+| `20270101000000` | `profiles_user_directory_indexes` |
+| `20270104000000` | `guardian_boarding_access` |
+| `20270109000000` | `boarding_room_history_baseline` |
+| `20270111000000` | `ppdb_document_access_audit` |
+| `20270113000000` | `admin_ppdb_document_upload` |
+| `20270119000000` | `master_data_student_search_indexes` |
+| `20270120000000` | `communication_import_canonical_audience` |
+| `20270121000000` | `tenant_admin_bootstrap` |
+| `20270122000000` | `lms_learning_record_tenant_fk` |
+| `20270123000000` | `public_ppdb_idempotency` |
+| `20270127000000` | `fix_cbt_answer_object_limit` |
+| `20270131000000` | `finance_legacy_unit_assignment` |
+| `20270205000000` | `guardian_self_registration` |
+| `20270207000000` | `public_schema_migration_ownership` |
+| `20270208000000` | `guardian_pre_onboarding_candidate_finance` |
+| `20270209000000` | `harden_ppdb_trigger_search_path` |
+| `20270210000000` | `internalize_tenant_rls_helpers` |
+| `20270211000000` | `optimize_profile_rls_initplans` |
+| `20270212000000` | `optimize_core_tenant_query_indexes` |
+| `20270215000000` | `harden_reference_relationship_contract` |
+| `20270217000000` | `index_tenant_choice_foreign_keys` |
+| `20270220000000` | `student_nis_source_idempotency` |
+| `20270221000000` | `enforce_auto_business_identifiers` |
+| `20270224000000` | `ga_business_identifier_update_guard` |
+| `20270225000000` | `restore_idempotency_for_generated_identifiers` |
+| `20270226000000` | `ppdb_onboarding_uses_tenant_nis_grade_code` |
+| `20270227000000` | `remove_redundant_document_number_index` |
+| `20270303000000` | `master_data_student_import_relationships` |
+| `20270304000000` | `student_room_assignment_reference_locks` |
+| `20270307000000` | `tenant_settings_conflict_http_409` |
+| `20270320000000` | `tahfidz_quran_surah_catalog` |
+| `20270321000000` | `cbt_tenant_settings_write_api` |
+| `20270322000000` | `cbt_admin_dashboard_summary` |
+| `20270323000000` | `cbt_admin_question_keyset_pages` |
+| `20270324000000` | `cbt_admin_student_roster_pages` |
+| `20270325000000` | `cbt_admin_assignment_pages` |
+| `20270326000000` | `cbt_admin_exam_pages` |
+| `20270327000000` | `tahfidz_persisted_leaderboard` |
+| `20270328000000` | `tahfidz_bulk_daily_target_write_api` |
+| `20270329000000` | `tahfidz_target_decimal_precision` |
+| `20270330000000` | `add_core_composite_fk_indexes` |
+| `20270331000000` | `tahfidz_active_days_leaderboard` |
+| `20270401000000` | `tahfidz_monthly_leaderboard` |
+| `20270402000000` | `tahfidz_bulk_target_precision_guard` |
+| `20270403000000` | `tahfidz_unique_memorization_leaderboard` |
+| `20270404000000` | `tahfidz_unique_ayah_projection_indexes` |
+| `20270404010000` | `crm_broadcast_idempotency` |
+| `20270405000000` | `role_permission_fallback` |
+| `20270406000000` | `alumni_community_events` |
+| `20270407000000` | `hris_shift_scheduling` |
+| `20270408000000` | `alumni_tracer_study` |
+| `20270409000000` | `rbac_role_module_ceiling` |
+| `20270410000000` | `pegawai_operational_rbac` |
+| `20270411000000` | `align_operational_admin_module_guards` |
+| `20270412000000` | `align_superadmin_operational_module_guards` |
+| `20270413000000` | `hris_employee_account_scope` |
+| `20270414000000` | `donation_guard_service_role_revoke` |
+
+## VQE staging dan perubahan PR #320
+
+- VQE memiliki 175 baris ledger dan versi terakhir yang diperiksa adalah `20270412000000`. Versi source `20270413000000` dan `20270414000000` belum tercatat dengan versi yang sama.
+- VQE memiliki alias `20261211024459 | hris_employee_account_scope` untuk migration source `20270413000000_hris_employee_account_scope.sql`. Pemeriksaan katalog baca-saja mencocokkan kolom, constraint, index, RLS/FORCE RLS, grant tabel, trigger, serta body tiga fungsi setelah whitespace dinormalisasi. Ini bukti kuat bahwa efek katalog HRIS cocok, tetapi tidak mengubah metadata ledger.
+- Pada VQE, `service_role` masih bisa menjalankan `public.assert_donation_admin(uuid,uuid)` secara langsung. Migration `20270414000000_donation_guard_service_role_revoke.sql` mencabut kemampuan langsung itu dan belum tercatat. Belum ada perubahan staging.
+- PTSAS belum menerima constraint role Pegawai, helper `private.has_module_access(text)` yang dipakai RBAC, ataupun migration pengamanan grant Donasi tersebut. PR #320 tidak siap digunakan di Production tanpa migrasi dan validasi yang sesuai.
+
+## Rekonsiliasi indeks foreign key inti — 11 Desember 2026
+
+Pembacaan katalog PTSAS Production dan VQE staging, dibandingkan dengan migration source `20270330000000_add_core_composite_fk_indexes.sql` pada head PR #320 `1b1428b0dcb9490855835080957924a51e0a560f`:
+
+- Migration source mendefinisikan 13 indeks B-tree tenant-scoped: 7 untuk `academic_records`, 3 untuk `boarding_attendance_records`, dan 3 untuk `students`.
+- PTSAS tidak memiliki satu pun dari 13 nama indeks tersebut.
+- VQE memiliki seluruh 13 indeks. Definisi aktual yang dibaca melalui `pg_get_indexdef` cocok dengan kolom dan urutan kunci pada source.
+- Ini membuktikan efek indeks migration tersebut belum diterapkan pada PTSAS dan sudah ada di VQE. Ini bukan pembuktian bahwa semua indeks lain di Production setara/tidak setara.
+- SQL source memakai `CREATE INDEX IF NOT EXISTS` biasa dan memperingatkan operasi ini dapat menahan penulisan saat indeks dibangun. Jika masuk ke rencana Production, ukur tabel dan jadwalkan jendela pemeliharaan; jangan menyimpulkan aman hanya dari status migration atau Advisor.
+
+Nama indeks yang dicek:
+- `academic_records_tenant_assessment_type_reference_fk_idx`, `academic_records_tenant_class_reference_fk_idx`, `academic_records_tenant_curriculum_reference_fk_idx`, `academic_records_tenant_facility_reference_fk_idx`, `academic_records_tenant_created_by_fk_idx`, `academic_records_tenant_updated_by_fk_idx`, `academic_records_tenant_subject_reference_fk_idx`
+- `boarding_attendance_records_tenant_marked_by_fk_idx`, `boarding_attendance_records_tenant_room_fk_idx`, `boarding_attendance_records_tenant_student_fk_idx`
+- `students_tenant_building_fk_idx`, `students_tenant_class_fk_idx`, `students_tenant_room_fk_idx`
+
+Pemeriksaan hanya membaca katalog dan statistik indeks; tidak membaca baris aplikasi serta tidak mengubah PTSAS atau VQE.
+
+## Urutan kerja sebelum cutover
+
+1. Ambil snapshot katalog aktual untuk setiap migration yang belum tercatat; klasifikasikan efeknya sebagai sudah setara, belum ada, berbeda, atau memerlukan data precondition.
+2. Tinjau dependency setiap versi. Versi lebih lama yang hilang tidak boleh diasumsikan aman dilewati hanya karena versi lebih baru tercatat.
+3. Untuk migration import atau perubahan data, periksa dampak duplikasi dan integritas menggunakan data sintetis/backup terisolasi terlebih dahulu.
+4. Jika efek migration sudah diterapkan lewat jalur lain, catat bukti spesifik sebelum memutuskan apakah perbaikan ledger diperlukan. Jangan memperbarui alias tanpa persetujuan untuk baris yang tepat.
+5. Latih seluruh urutan pada restore yang terisolasi dari backup Production. Verifikasi restore berhasil dan cek role, policy, function grant, trigger, constraint, index, Storage, dan alur aplikasi.
+6. Setelah review dan rehearsal disetujui, susun batch migrasi yang terurut dengan preflight dan postcheck per batch. Jangan mengeksekusi ke Production hanya berdasarkan daftar versi yang hilang.
+
+## Pemeriksaan source/runtime
+
+Pada head yang sama, CI lulus 3/3 job. Tes lokal memeriksa 194 modul aktif, 276 source files tanpa impor package Firebase, tidak ada dependency Firebase, dan 26 route Supabase. Ini membuktikan jalur runtime yang diperiksa tidak menggunakan Firebase; teks dan kode arsip legacy masih perlu parity review terpisah.
+
+## Gate rilis yang masih terbuka
+
+- DDL Production penuh dan dependency 76 versi belum selesai direkonsiliasi.
+- Bukti backup Production dapat dipulihkan belum tersedia; rehearsal CI lokal sintetis bukan bukti pemulihan backup Production.
+- UAT antarmuka per role, tab, tindakan, field, dan lintas tenant belum lengkap.
+- PR #320 tetap open/draft; Supabase Preview CI dilewati karena branch tidak terhubung ke Supabase Branch.
+- Progress estimasi pada checkpoint ini: source/runtime 86%; UAT, handoff, dan cutover 63%.
+
+Dokumen ini inventaris kerja dan handoff, bukan otorisasi untuk menjalankan migration.
+
+## Tindak lanjut katalog VQE — 11 Desember 2026
+
+- Query katalog baca-saja pada head PR #320 `e46f67d4548883c92accba2cba3d0367d3c28afd` memverifikasi kolom `id` pada `public.hris_employee_account_link_events`: tipe `bigint`, `GENERATED ALWAYS AS IDENTITY` (`attidentity='a'`), dengan sequence `public.hris_employee_account_link_events_id_seq`. Metadata identity ini cocok dengan definisi migration source `20270413000000_hris_employee_account_scope.sql`.
+- Dengan hasil ini, pemeriksaan katalog yang sebelumnya mencocokkan kolom, constraint, index, RLS/FORCE RLS, grant tabel, trigger, dan body tiga fungsi juga mencakup metadata identity/sequence. Ini mendukung kecocokan efek katalog HRIS; ledger VQE tetap memiliki alias `20261211024459`, jadi administrasi ledger belum direkonsiliasi.
+- CI pada head `e46f67d4548883c92accba2cba3d0367d3c28afd` selesai dengan 3 job sukses. Supabase Preview dilewati karena branch tidak terhubung ke Supabase Branch.
+- Tidak ada baris aplikasi yang dibaca dan tidak ada perubahan pada VQE, PTSAS Production, ledger, migrasi, Auth, Storage, feature flag, atau deployment.
+
+## Preflight RBAC Production — 11 Desember 2026
+
+Katalog PTSAS dibaca tanpa membaca baris aplikasi. Snapshot menegaskan perubahan role Pegawai pada PR #320 belum dapat berfungsi di Production:
+
+- `profiles_role_check` hanya menerima `super_admin`, `admin`, `ustadz`, `santri`, dan `wali_santri`; `user_profiles_role_check` hanya menerima padanan kapitalnya. Keduanya belum menerima `pegawai`.
+- Trigger aktif `user_profiles_sync_tenant_profile` memakai `sync_user_profile_to_tenant_profile()`; definisi saat ini tidak memetakan `Pegawai` dan menolak role yang tidak dikenal. Migration source `20270410000000_pegawai_operational_rbac.sql` menambahkan pemetaan dan constraint tersebut.
+- `hris_employees` sudah ada dan memiliki kolom tautan pengguna, tetapi `hris_employee_account_link_events` belum ada. `private.has_module_access(text)` juga belum ada; migration source `20270409000000_rbac_role_module_ceiling.sql` menyediakannya sebelum helper role Pegawai digunakan.
+- `hris_assert_admin(uuid,uuid)` saat ini hanya menerima Admin/SuperAdmin. Migration source `20270410000000` mengizinkan Pegawai hanya dengan grant HRIS eksplisit. Fungsi `public.assert_donation_admin(uuid,uuid)` saat ini SECURITY DEFINER dengan `search_path=public, pg_temp`; `service_role` masih dapat memanggilnya langsung. Perubahan sumber terkait berada pada `20270410000000` dan penguncian grant pada `20270414000000_donation_guard_service_role_revoke.sql`.
+- Ini mengonfirmasi migration source yang relevan memang diperlukan untuk mendukung role Pegawai. Ini belum menentukan urutan aman keseluruhan: 76 versi source lain tetap harus direkonsiliasi terhadap DDL aktual, dependensi, data prasyarat, dan bukti restore sebelum batch produksi direncanakan.
+
+Tidak ada perubahan pada Production. Snapshot metadata ini bukan izin untuk menerapkan migration.
+
+## Gap katalog Tahfidz Production — 11 Desember 2026
+
+Pemeriksaan katalog hanya membaca metadata/struktur:
+
+- VQE memiliki `public.quran_surahs` dengan 114 nomor/nama unik (1–114), total 6.236 ayat, dan isi nomor/nama/jumlah ayat cocok persis dengan 114 entri seed pada migration source. Kolom `surah_number` tersedia di `public.tahfidz_records`, bersama trigger insert/update untuk memvalidasi hubungan Surah dan rentang ayat.
+- PTSAS Production tidak memiliki `public.quran_surahs`; tabel `public.tahfidz_records` belum memiliki `surah_number` dan belum memiliki trigger validasi referensi Al-Qur'an. Saat ini Production masih mengandalkan teks `surah_name` tanpa relasi katalog.
+- Migration source `20270320000000_tahfidz_quran_surah_catalog.sql` membuat katalog referensi kanonis, menambahkan relasi opsional untuk record lama, dan memasang validasi setoran. Migration ini mengisi 114 entri referensi tetap (bukan data pribadi atau contoh Firestore), lalu melakukan backfill `surah_number` hanya pada record lama yang `surah_name`-nya cocok setelah trim dan perbandingan tanpa membedakan huruf besar/kecil. Sebelum menerapkannya ke Production, hitung secara baca-saja record yang cocok/tidak cocok dan pastikan backup dapat dipulihkan; langkah backfill menulis ke record Tahfidz yang sudah ada.
+- Sampel migration `20261207000000`, `20261208000000`, `20261211000000`, `20261230000000`, `20270120000000`, dan `20270303000000` mendefinisikan API impor yang hanya berjalan saat dipanggil; SQL migration-nya tidak memanggil API tersebut. Karena itu, penerapan definisi ini sendiri tidak mengimpor record dummy. Prasyarat struktur/DDL tetap harus direkonsiliasi.
+
+Ini adalah bukti ketidaksetaraan staging–Production yang spesifik, bukan rekomendasi untuk langsung menjalankan satu file. Versi 76 migration yang tertinggal, urutan dependensi, precondition data, dan backup restore Production masih harus ditinjau sebelum cutover.
+
+## Batas rehearsal migration pada CI — 11 Desember 2026
+
+- Workflow `.github/workflows/supabase-db-tests.yml` mereset Supabase lokal ke `20261206000000`; fixture CI mensyaratkan baseline 49 baris ledger dan memodelkan gap historis pada dua versi out-of-order, dua efek migration Master Data, serta metadata kosong `20261205000000`/`20261206000000`.
+- Rehearsal lokal ini menguji urutan dari baseline historis dan tetap berguna sebagai regresi. Ia **tidak** merekonstruksi snapshot PTSAS terkini (100 ledger rows sampai `20270316000000`), tidak mereproduksi semua 76 versi source yang tidak ada, dan bukan restore backup Production.
+- CI juga menjalankan replay bersih dari source lengkap, tetapi kedua skenario tersebut belum membuktikan replay aman terhadap DDL aktual PTSAS. Rehearsal yang representatif memerlukan baseline schema Production terkini dan klasifikasi perbedaan DDL sebelum migrasi yang tertinggal dijalankan.
+
+## Dependensi helper tenant sebelum RBAC Pegawai — 11 Desember 2026
+
+Pemeriksaan katalog PTSAS baca-saja memperjelas urutan yang harus direkonsiliasi sebelum migration role Pegawai:
+
+- Schema `private` **belum ada**. Empat helper RLS masih berada di `public`: `current_app_role()`, `current_tenant_id()`, `has_module_access(text)`, dan `is_tenant_admin()`. Semuanya `SECURITY DEFINER` dengan `search_path=pg_catalog, public`; helper `public.has_module_access(text)` saat ini tidak memiliki role Pegawai.
+- Source migration `20270210000000_internalize_tenant_rls_helpers.sql` membuat schema `private`, memindahkan empat helper itu dari `public` (sehingga OID dan referensi policy tetap), lalu menata kembali grant `EXECUTE` agar role `authenticated` dapat memakainya untuk RLS. Versi ini belum tercatat di ledger PTSAS.
+- Source `20270409000000_rbac_role_module_ceiling.sql` membuat `private.has_module_access(text)`; source `20270410000000_pegawai_operational_rbac.sql` kemudian memperluas constraint role, sinkronisasi profil, dan guard operasional untuk Pegawai. Keduanya bergantung pada keadaan helper privat yang ditetapkan migration sebelumnya.
+- Karena schema `private` belum ada di PTSAS, menjalankan `20270409000000` atau `20270410000000` secara terpisah tidak layak. Rantai source `20270210000000 → 20270409000000 → 20270410000000` adalah dependency minimum yang teridentifikasi, bukan urutan cutover lengkap; DDL aktual, urutan semua gap sebelumnya, akses Data API, dan restore Production tetap harus ditinjau.
+
+Pengamatan ini hanya membaca katalog dan source; tidak ada migration atau perubahan Production yang dijalankan.
+
+### Perbandingan helper aktual dengan baseline source
+
+Perbandingan katalog baca-saja terhadap definisi fungsi pada `20261023000000_tenant_profile_foundation.sql` menemukan bahwa body `public.current_app_role()`, `public.current_tenant_id()`, `public.has_module_access(text)`, dan `public.is_tenant_admin()` cocok setelah normalisasi; keempatnya juga `SECURITY DEFINER` dengan `search_path=pg_catalog, public`. RLS policy yang terlihat masih memanggil helper-helper tersebut dari ekspresi policy.
+
+ACL aktual memberi `EXECUTE` kepada `authenticated` dan `service_role`, tidak kepada `anon`. Source `20270210000000_internalize_tenant_rls_helpers.sql` memindahkan fungsi ke schema internal dengan `ALTER FUNCTION` (mempertahankan OID agar referensi policy tetap) dan mencabut `EXECUTE` `service_role`, sambil mempertahankan akses `authenticated` untuk RLS. Ini memperjelas perubahan yang dimaksud dan mengurangi ketidakpastian body fungsi, tetapi tidak membuktikan konfigurasi exposed schemas, seluruh grant/schema DDL, urutan 76 versi yang hilang, atau pemulihan Production. Tidak ada perubahan database.

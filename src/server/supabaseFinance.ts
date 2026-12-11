@@ -1,5 +1,6 @@
 import { listGuardianCandidateIds, listGuardianStudentIds } from "./identityStore";
 import { readPostgrestRowsInPages } from "./postgrestPagination";
+import { isRolePermissionAllowed, type UserRole } from "../rbac";
 
 type Row = Record<string, any>;
 
@@ -100,16 +101,28 @@ async function activeReferenceItems(tenantId: string, domain: "finance_fee_type"
   return rows as Row[];
 }
 
-export async function listSupabaseFinanceSnapshot(tenantIdentifier: string, actorUserId: string, role: string) {
+export async function listSupabaseFinanceSnapshot(
+  tenantIdentifier: string,
+  actorUserId: string,
+  role: string,
+  modulePermissions?: Record<string, boolean> | null,
+) {
   const tenantId = await resolveTenantId(tenantIdentifier);
   const expected = expectedRole(role);
   if (!expected || !isUuid(actorUserId)) throw new SupabaseFinanceError(403, "Akun ini tidak dapat membaca keuangan tenant.");
   if (!["Admin", "SuperAdmin", "Ustadz", "Walisantri"].includes(role)) throw new SupabaseFinanceError(403, "Role ini belum memiliki akses Finance Supabase.");
+  const canRead = (permissionId: string) => isRolePermissionAllowed(role as UserRole, permissionId, modulePermissions);
+  const canReadBills = canRead("finance.tab.bills") && canRead("finance.field.student-billing");
+  const canReadExpenses = canRead("finance.tab.expenses") && canRead("finance.field.expense-requests");
+  const canReadLedger = canRead("finance.tab.ledger") && canRead("finance.field.ledger");
+  if (!canReadBills && !canReadExpenses && !canReadLedger) {
+    throw new SupabaseFinanceError(403, "Tidak ada bagian keuangan yang diberikan kepada akun ini.");
+  }
   const profileParams = new URLSearchParams({ select: "user_id,role,status,organization_unit_id", tenant_id: "eq." + tenantId, user_id: "eq." + actorUserId, status: "eq.active", limit: "2" });
   const profiles = await request("/rest/v1/profiles?" + profileParams.toString());
   if (!Array.isArray(profiles) || profiles.length !== 1 || String(profiles[0]?.role || "").toLowerCase() !== expected) throw new SupabaseFinanceError(403, "Profil Finance Supabase tidak cocok dengan tenant aktif.");
   const isAdmin = role === "Admin" || role === "SuperAdmin";
-  const unitRows = isAdmin || role === "Ustadz"
+  const unitRows = (canReadExpenses || canReadLedger || canReadBills) && (isAdmin || role === "Ustadz")
     ? await tenantRows("organization_units", tenantId, "id,code,name,unit_type,status", "name.asc,code.asc,id.asc")
     : [];
   const activeUnits = unitRows.filter((unit) => String(unit.status || "").toLowerCase() === "active");
@@ -135,22 +148,22 @@ export async function listSupabaseFinanceSnapshot(tenantIdentifier: string, acto
     }
   }
   const [studentBillRows, candidateBillRows, expenseRows, ledgerRows, students, controls, feeTypes, expenseCategories] = await Promise.all([
-    role === "Walisantri" && guardianStudentIds.length > 0
-      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,payment_method,proof_file,proof_storage_path,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
-      : isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,payment_method,proof_file,proof_storage_path,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc") : Promise.resolve([]),
-    role === "Walisantri" && guardianCandidateIds.length > 0
-      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,payment_method,proof_file,proof_storage_path,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc", { student_id: "is.null", candidate_id: "in.(" + guardianCandidateIds.join(",") + ")" })
+    canReadBills && role === "Walisantri" && guardianStudentIds.length > 0
+      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
+      : canReadBills && isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc") : Promise.resolve([]),
+    canReadBills && role === "Walisantri" && guardianCandidateIds.length > 0
+      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc", { student_id: "is.null", candidate_id: "in.(" + guardianCandidateIds.join(",") + ")" })
       : Promise.resolve([]),
-    isAdmin
+    canReadExpenses && isAdmin
       ? tenantRows("finance_expenses", tenantId, "id,unit_id,category,description,amount,expense_date,status,department,requester_user_id,requester_name,reviewed_by_user_id,reviewed_at,rejection_reason,created_at", "expense_date.desc,id.desc")
-      : role === "Ustadz" && financeUnits.length === 1
+      : canReadExpenses && role === "Ustadz" && financeUnits.length === 1
         ? tenantRows("finance_expenses", tenantId, "id,unit_id,category,description,amount,expense_date,status,department,requester_user_id,requester_name,reviewed_by_user_id,reviewed_at,rejection_reason,created_at", "expense_date.desc,id.desc", { requester_user_id: "eq." + actorUserId, unit_id: "eq." + String(financeUnits[0].id) })
         : Promise.resolve([]),
-    isAdmin ? tenantRows("finance_ledger", tenantId, "id,unit_id,entry_type,source_type,source_id,description,amount,payment_method,receipt_no,actor_user_id,posted_at", "posted_at.desc,id.desc") : Promise.resolve([]),
-    isAdmin ? tenantRows("students", tenantId, "id,name,grade,status", "grade.asc,name.asc") : Promise.resolve([]),
-    isAdmin ? request("/rest/v1/finance_controls?" + new URLSearchParams({ select: "finance_locked", tenant_id: "eq." + tenantId, limit: "2" }).toString()) : Promise.resolve([]),
-    isAdmin ? activeReferenceItems(tenantId, "finance_fee_type") : Promise.resolve([]),
-    isAdmin || role === "Ustadz" ? activeReferenceItems(tenantId, "finance_expense_category") : Promise.resolve([]),
+    canReadLedger && isAdmin ? tenantRows("finance_ledger", tenantId, "id,unit_id,entry_type,source_type,source_id,description,amount,payment_method,receipt_no,actor_user_id,posted_at", "posted_at.desc,id.desc") : Promise.resolve([]),
+    canReadBills && isAdmin && canRead("finance.action.issue-bill") ? tenantRows("students", tenantId, "id,name,grade,status", "grade.asc,name.asc") : Promise.resolve([]),
+    canRead("finance.action.manage-lock") ? request("/rest/v1/finance_controls?" + new URLSearchParams({ select: "finance_locked", tenant_id: "eq." + tenantId, limit: "2" }).toString()) : Promise.resolve([]),
+    canReadBills && isAdmin && canRead("finance.action.issue-bill") ? activeReferenceItems(tenantId, "finance_fee_type") : Promise.resolve([]),
+    canReadExpenses && (isAdmin || role === "Ustadz") && canRead("finance.action.submit-expense") ? activeReferenceItems(tenantId, "finance_expense_category") : Promise.resolve([]),
   ]);
   const billRows = [...studentBillRows, ...candidateBillRows];
   const normalizedExpenses = expenseRows.map((row) => ({
@@ -159,15 +172,19 @@ export async function listSupabaseFinanceSnapshot(tenantIdentifier: string, acto
     unitId: row.unit_id ? String(row.unit_id) : null,
     unitName: row.unit_id ? unitNames.get(String(row.unit_id)) || "Unit tidak aktif / belum dipetakan" : "Unit lama / belum dipetakan",
     requester: String(row.requester_name),
-    requesterUid: String(row.requester_user_id), approvedByUid: row.reviewed_by_user_id || null, approvedAt: row.reviewed_at || null,
-    rejectionReason: row.rejection_reason || "",
+    isOwnRequest: String(row.requester_user_id || "") === actorUserId,
+    rejectionReason: canRead("finance.field.expense-approval") ? row.rejection_reason || "" : "",
   }));
   const normalizedBills = billRows.map((row) => ({
     id: String(row.id), santriId: row.student_id ? String(row.student_id) : "", santriName: String(row.student_name), grade: String(row.grade || ""), isCandidate: !row.student_id && !!row.candidate_id,
     type: String(row.fee_type), period: String(row.period), amount: Number(row.amount), paidAmount: Number(row.paid_amount),
     status: String(row.status), date: String(row.bill_date), paymentMethod: row.payment_method || null,
-    proofFile: row.proof_file || null, proofStoragePath: row.proof_storage_path || null, uploadedAt: row.uploaded_at || null,
-    rejectionReason: row.rejection_reason || "", receiptNo: row.receipt_no || null, paidAt: row.paid_at || null,
+    proofFile: canRead("finance.field.payment-proof") ? row.proof_file || null : null,
+    proofAvailable: canRead("finance.field.payment-proof") && row.proof_storage_provider === "supabase" && typeof row.proof_storage_path === "string",
+    uploadedAt: canRead("finance.field.payment-proof") ? row.uploaded_at || null : null,
+    rejectionReason: canRead("finance.field.payment-proof") ? row.rejection_reason || "" : "",
+    receiptNo: canRead("finance.field.payment-proof") ? row.receipt_no || null : null,
+    paidAt: canRead("finance.field.payment-proof") ? row.paid_at || null : null,
     paymentType: row.payment_type || null, unitId: row.organization_unit_id ? String(row.organization_unit_id) : null,
     unitName: row.organization_unit_id ? unitNames.get(String(row.organization_unit_id)) || "Unit tidak aktif" : "Belum dipetakan",
   }));

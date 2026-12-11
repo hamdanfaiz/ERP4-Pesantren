@@ -1,17 +1,130 @@
 import assert from "node:assert/strict";
-import { findUnauthorizedModuleGrants, isModuleAccessible, isValidModulePermissions } from "../src/rbac";
+import { readFileSync } from "node:fs";
+import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
+import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
+import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "../src/server/lmsPermissions";
+import { getHrisVisibleTabIds, projectHrisSnapshotForPermissions } from "../src/lib/hrisPermissions";
+import { canReadRoleField, hideBoardingStudentProfile, hideStudentNis } from "../src/server/roleFieldProjection";
+import { getPpdbCandidateReadAccess, projectPpdbCandidatePage } from "../src/server/ppdbPermissions";
+import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "../src/server/masterDataPermissions";
+import { getLaundryVisibleTabIds, projectLaundrySnapshotForPermissions } from "../src/server/laundryPermissions";
+import { getAlumniVisibleTabIds, projectAlumniCommunityEventsForPermissions, projectAlumniSnapshotForPermissions, projectAlumniTracerSnapshotForPermissions } from "../src/server/alumniPermissions";
+import { hasUserManagementPermission, projectUserManagementProfile } from "../src/server/userManagementPermissions";
+import { getDonationReadAccess, projectDonationSnapshot } from "../src/server/donationPermissions";
+import { getCooperativeReadAccess, projectCooperativeSnapshot } from "../src/server/cooperativePermissions";
+import { filterCrmContactsQuery, getCrmReadAccess, projectCrmContactsPage } from "../src/server/crmPermissions";
+import { getMarketplaceReadAccess, projectMarketplaceSnapshot } from "../src/server/marketplacePermissions";
+import { getDashboardReadAccess, projectDashboardSnapshot } from "../src/server/dashboardPermissions";
+import { getEnterpriseReadAccess, projectEnterpriseFinanceSnapshot, projectEnterpriseUnmappedFinance, projectEnterpriseUnitsSnapshot } from "../src/server/enterprisePermissions";
+import { getFinanceBudgetReadAccess, projectFinanceBudgetFinanceSnapshot, projectFinanceBudgetSnapshot } from "../src/server/financeBudgetPermissions";
+import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot } from "../src/server/generalAffairsPermissions";
 
 const retiredModule = "ecosystem" as ModuleId;
+
+const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));
+assert.equal(generalAffairsPermissionIds.length, 12, "the General Affairs permission matrix stays explicit and complete");
+assert.equal(isModuleAssignableToRole("Pegawai", "ga"), false, "General Affairs remains outside the operational staff module ceiling");
+for (const permissionId of generalAffairsPermissionIds) {
+  assert.equal(isRolePermissionAssignable("Pegawai", permissionId), false);
+  assert.equal(isRolePermissionAllowed("Pegawai", permissionId, { ga: true, [permissionId]: true }), false);
+  assert.equal(isRolePermissionAllowed("Admin", permissionId, { [permissionId]: false }), false);
+}
+
+const generalAffairsFixture = {
+  facilities: [{ id: "asset-1", acquisition_value: 125000, acquired_on: "2026-01-01", estimatedValue: 110000, last_opname_on: "2026-02-01", custodian: "Staf UAT" }],
+  inventory: [{ id: "item-1", unit_cost: 5000 }],
+  movements: [{ id: "movement-1", item_id: "item-1", quantity_delta: 2, balance_after: 8, reason: "UAT" }],
+};
+const restrictedGeneralAffairs = projectGeneralAffairsSnapshot(generalAffairsFixture, getGeneralAffairsReadAccess("Admin", {
+  "ga.field.asset-values": false,
+  "ga.field.asset-custodian": false,
+  "ga.field.inventory-costs": false,
+  "ga.field.inventory-movements": false,
+}));
+assert.equal(restrictedGeneralAffairs.facilities[0].acquisition_value, null);
+assert.equal(restrictedGeneralAffairs.facilities[0].custodian, null);
+assert.equal(restrictedGeneralAffairs.inventory[0].unit_cost, null);
+assert.deepEqual(restrictedGeneralAffairs.movements, []);
+
 
 assert.equal(isModuleAccessible("SuperAdmin", "settings", { settings: false }), true);
 assert.equal(isModuleAccessible("Admin", "settings"), false);
 assert.equal(isModuleAccessible("Admin", "finance"), true);
 assert.equal(isModuleAccessible("Admin", "finance", { finance: false }), false);
-assert.equal(isModuleAccessible("Ustadz", "finance"), false);
-assert.equal(isModuleAccessible("Ustadz", "finance", { finance: true }), true);
+assert.equal(isModuleAccessible("Ustadz", "finance"), true, "Ustadz receive only the expense workflow within the Finance module.");
+assert.equal(isModuleAccessible("Ustadz", "finance", { finance: false }), false, "An explicit per-account deny still removes Finance access.");
+assert.equal(isModuleAccessible("Ustadz", "cbt"), false, "Ustadz cannot access CBT management until teacher-scoped endpoints are available.");
+assert.equal(isModuleAccessible("Ustadz", "cbt", { cbt: true }), false, "A per-account grant cannot expose CBT management to Ustadz.");
+assert.equal(isModuleAccessible("Santri", "finance"), false, "Finance is unavailable to Santri until a learner-facing finance workflow exists.");
+assert.equal(isModuleAccessible("Santri", "finance", { finance: true }), false, "A per-account grant cannot expose the staff Finance module to Santri.");
+assert.equal(isModuleAccessible("Walisantri", "donation"), false, "Wali Santri do not receive the internal donor and donation management screens.");
+assert.equal(isModuleAccessible("Walisantri", "donation", { donation: true }), false, "A per-account grant cannot expose internal donor records to Wali Santri.");
+assert.equal(isModuleAccessible("Santri", "healthcare", { healthcare: true }), false, "A per-account grant cannot elevate Santri above the role's module ceiling.");
+assert.equal(isModuleAccessible("Ustadz", "tahfidz", { tahfidz: true }), true);
+assert.equal(isModuleAccessible("Ustadz", "tahfidz", { tahfidz: false }), false);
 assert.equal(isModuleAccessible("Admin", "finance", { finance: "false" } as unknown as Record<string, boolean>), false);
+assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai receives no module access by default");
+const userManagementSource = readFileSync(new URL("../src/pages/UserManagementView.tsx", import.meta.url), "utf8");
+assert.match(userManagementSource, /Admin pesantren dapat membuat akun Ustadz, Pegawai, Santri, dan Wali Santri\./, "the user form accurately names every role a pesantren Admin may create");
+assert.match(userManagementSource, /Hanya SuperAdmin yang dapat mengangkat Admin atau SuperAdmin\./, "the user form explains platform-role escalation accurately");
+for (const moduleId of ["hris", "cooperative", "laundry", "donation"] as const) {
+  assert.equal(isModuleAssignableToRole("Pegawai", moduleId), true, `${moduleId} is in the operational staff ceiling`);
+  assert.equal(isModuleAccessible("Pegawai", moduleId), false, `${moduleId} stays off until explicitly assigned`);
+  assert.equal(isModuleAccessible("Pegawai", moduleId, { [moduleId]: true }), true, `${moduleId} can be granted per account`);
+}
+for (const moduleId of ["settings", "users", "finance", "master-data", "tahfidz"] as const) {
+  assert.equal(isModuleAssignableToRole("Pegawai", moduleId), false, `${moduleId} is outside the operational staff ceiling`);
+  assert.equal(isModuleAccessible("Pegawai", moduleId, { [moduleId]: true }), false, `${moduleId} cannot be elevated with a stale or crafted grant`);
+}
+assert.equal(isRolePermissionAssignable("Pegawai", "hris.tab.attendance"), true);
+assert.equal(isRolePermissionAssignable("Pegawai", "hris.tab.employees"), true, "the read-only employee roster is an explicit dependency for attendance entry");
+assert.equal(isRolePermissionAssignable("Pegawai", "hris.field.employee-contact"), false, "employee personal contacts remain outside the staff role ceiling");
+assert.equal(isRolePermissionAssignable("Pegawai", "hris.action.manage-employees"), false, "employee administration remains Admin-only");
+assert.equal(isRolePermissionAllowed("Admin", "hris.field.employee-account-link", { "hris.field.employee-account-link": false }), false, "an Admin account can be denied employee-account linking independently");
+assert.equal(isRolePermissionAssignable("Pegawai", "cooperative.action.top-up-wallet"), false, "wallet top-up remains outside the cashier role ceiling");
+assert.equal(isRolePermissionAssignable("Pegawai", "donation.action.void-transactions"), false, "voiding donations remains outside the cashier role ceiling");
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.tab.attendance", { hris: true }), false, "module assignment alone does not enable any tab");
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance", {
+  hris: true,
+  "hris.action.record-attendance": true,
+  "hris.field.employee-directory": true,
+  "hris.field.attendance-records": true,
+}), false, "an action cannot bypass its denied parent tab");
+const pegawaiAttendancePermissions = {
+  hris: true,
+  "hris.tab.employees": true,
+  "hris.tab.attendance": true,
+  "hris.action.record-attendance": true,
+  "hris.field.employee-directory": true,
+  "hris.field.attendance-records": true,
+};
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance", pegawaiAttendancePermissions), true);
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance", {
+  ...pegawaiAttendancePermissions,
+  "hris.field.attendance-records": false,
+}), false, "attendance writes require the attendance record field permission");
+assert.equal(isValidRolePermissionOverrides({ "hris.tab.attendance": true, "hris.action.record-attendance": true }, "Pegawai"), true);
+assert.equal(isValidRolePermissionOverrides({ "finance.tab.bills": true }, "Pegawai"), false, "a staff account cannot store overrides outside its role ceiling");
+const normalizedPegawaiOverrides = normalizeUserRolePermissionOverrides("Pegawai", pegawaiAttendancePermissions);
+assert.deepEqual(normalizedPegawaiOverrides, {
+  "hris.tab.employees": true,
+  "hris.tab.attendance": true,
+  "hris.action.record-attendance": true,
+  "hris.field.employee-directory": true,
+  "hris.field.attendance-records": true,
+});
+assert.equal(isRolePermissionAllowed("Pegawai", "hris.action.record-attendance", {
+  ...pegawaiAttendancePermissions,
+  ...normalizedPegawaiOverrides,
+}), true, "API permission normalization preserves an explicit Pegawai grant beside its module assignment");
+const normalizedUstadzOverrides = normalizeUserRolePermissionOverrides("Ustadz", {
+  tahfidz: true,
+  "tahfidz.tab.badges": false,
+});
+assert.deepEqual(normalizedUstadzOverrides, { "tahfidz.tab.badges": false }, "normalization preserves a valid explicit denial");
+assert.equal(isValidModulePermissions({ hris: true, "hris.tab.attendance": true }), true);
 assert.equal(isModuleAccessible("SuperAdmin", retiredModule), false);
 assert.equal(isModuleAccessible("Admin", retiredModule, { ecosystem: true }), false);
 assert.equal(isValidModulePermissions({ finance: true, library: false }), true);
@@ -20,11 +133,595 @@ assert.equal(isValidModulePermissions({ notARealModule: true }), false);
 assert.equal(isValidModulePermissions({ ecosystem: true }), false);
 assert.equal(isValidModulePermissions([]), false);
 
+
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.tab.employees"), "Admin accounts can have HRIS tabs customized individually");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.field.employee-contact"), "employee contact visibility can be restricted per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.field.employee-account-link"), "employee account linking can be restricted per Admin account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.tab.records"), "Admin accounts can have UKS tabs customized individually");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.field.medical-records"), "medical record access can be restricted per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.evaluate-religious"), "PPDB candidate evaluators can be customized per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.onboard-student"), "PPDB onboarding can be limited per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.field.internal-notes"), "private PPDB notes can be hidden per account");
+assert.equal(isRolePermissionAllowed("Admin", "ppdb.action.evaluate-religious", { "ppdb.action.evaluate-religious": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "ppdb.action.evaluate-religious", { "ppdb.action.evaluate-religious": true }), false, "PPDB permissions cannot raise a Ustadz above the role and module ceiling");
+const ppdbProjection = projectPpdbCandidatePage({ candidates: [{
+  id: "candidate-1", phone: "0812345678", email: "calon@example.invalid", score: 90,
+  examScores: { math: 90 }, interviewScores: { personality: 5 }, religiousScores: { quranFluency: 88 },
+  notes: "Catatan internal", documents: { kk: true, downloadable: { kk: true } },
+  bills: { registration: { amount: 300000 } }, onboardingStatus: "Completed", nis: "2027110001",
+}] }, getPpdbCandidateReadAccess("Admin", {
+  "ppdb.field.candidate-contact": false,
+  "ppdb.field.assessment-scores": false,
+  "ppdb.field.religious-assessment": false,
+  "ppdb.field.internal-notes": false,
+  "ppdb.field.document-status": false,
+  "ppdb.field.billing-status": false,
+  "ppdb.field.onboarding-status": false,
+}));
+assert.equal(ppdbProjection.candidates[0].phone, "", "Denied PPDB contact fields are stripped before leaving the API");
+assert.deepEqual(ppdbProjection.candidates[0].examScores, {}, "Denied PPDB assessment data is stripped before leaving the API");
+assert.deepEqual(ppdbProjection.candidates[0].religiousScores, {}, "Denied religious assessment data is stripped before leaving the API");
+assert.equal(ppdbProjection.candidates[0].notes, "", "Denied internal notes are stripped before leaving the API");
+assert.equal(ppdbProjection.candidates[0].documents.kk, false, "Denied document status is stripped before leaving the API");
+assert.equal(ppdbProjection.candidates[0].bills.registration, null, "Denied billing status is stripped before leaving the API");
+assert.equal(ppdbProjection.candidates[0].nis, undefined, "Denied onboarding status does not reveal the assigned NIS");
+assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("tahfidz.action.export-report"), "Ustadz accounts can have Tahfidz report export customized individually");
+for (const permissionId of Object.keys(ROLE_PERMISSION_POLICIES)) {
+  if (!permissionId.includes(".tab.")) {
+    assert.ok(getRolePermissionParentTabs(permissionId).length > 0 || getRolePermissionRequiredChildren(permissionId).length > 0, `${permissionId} is attached to a parent tab or is a required data gate`);
+  }
+}
+
+for (const permissionId of [
+  "master-data.tab.students", "master-data.tab.buildings", "master-data.tab.rooms", "master-data.tab.classes",
+  "master-data.tab.structure-map", "master-data.action.manage-students", "master-data.action.import-students",
+  "master-data.action.export-students", "master-data.action.manage-structures", "master-data.action.import-structures",
+  "master-data.action.export-structures", "master-data.action.manage-naming-series", "master-data.action.manage-references",
+  "master-data.action.export-audit", "master-data.field.student-identifiers", "master-data.field.student-contact",
+  "master-data.field.student-personal-details", "master-data.field.student-health",
+]) {
+  assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), `${permissionId} can be customized per Admin account`);
+}
+assert.equal(isRolePermissionAllowed("Admin", "master-data.tab.students", { "master-data.tab.entities": false }), false, "the student tab stays under the Data Induk entity permission");
+assert.equal(isRolePermissionAllowed("Admin", "master-data.action.manage-students", { "master-data.field.student-contact": false }), false, "editing students requires access to fields that the edit form could otherwise overwrite");
+assert.equal(isRolePermissionAllowed("Admin", "master-data.action.manage-students", { "master-data.field.student-health": false }), false, "editing students requires the health field group to avoid erasing hidden fields");
+assert.equal(isRolePermissionAllowed("Admin", "master-data.action.import-students", { "master-data.field.student-personal-details": false }), false, "student import requires personal-detail access because its CSV includes gender");
+assert.equal(isRolePermissionAllowed("Ustadz", "master-data.tab.students", { "master-data.tab.students": true }), false, "per-account overrides cannot raise Ustadz above the Master Data role ceiling");
+assert.equal(getMasterDataStructureTabPermission("Gedung"), "master-data.tab.buildings");
+assert.equal(getMasterDataStructureTabPermission("Kamar"), "master-data.tab.rooms");
+assert.equal(getMasterDataStructureTabPermission("Kelas"), "master-data.tab.classes");
+assert.equal(getMasterDataStructureTabPermission("Tidak dikenal"), null, "unknown structure categories fail closed");
+const structureFixture = [{ category: "Gedung" }, { category: "Kamar" }, { category: "Kelas" }];
+assert.deepEqual(projectMasterDataStructureRecords({ role: "Admin", modulePermissions: {
+  "master-data.tab.entities": false,
+  "master-data.tab.students": false,
+  "master-data.tab.structure": true,
+  "master-data.tab.buildings": true,
+  "master-data.tab.rooms": false,
+  "master-data.tab.classes": false,
+  "master-data.tab.structure-map": false,
+} }, structureFixture), [{ category: "Gedung" }], "structure API projection hides categories the account cannot open");
+assert.deepEqual(projectMasterDataStructureRecords({ role: "Admin", modulePermissions: {
+  "master-data.tab.entities": true,
+  "master-data.tab.students": true,
+} }, structureFixture), structureFixture, "student management can read structure choices needed for student relationships");
+const studentProjection = projectMasterDataStudentFields({ role: "Admin", modulePermissions: {
+  "master-data.field.student-identifiers": false,
+  "master-data.field.student-contact": false,
+  "master-data.field.student-personal-details": false,
+  "master-data.field.student-health": false,
+} }, {
+  id: "student-1", name: "Santri Uji", nis: "NIS-001", identifier: "NIS-ALIAS", nik: "1234", nisn: "5678", hasNik: true, hasNis: true, hasNisn: true,
+  phone: "081234567890", contact: "081234567890", email: "santri@example.invalid", parentName: "Wali Uji", parentPhone: "081299999999", waliSantriId: "wali-1",
+  address: "Alamat Uji", province: "Jawa Barat", postalCode: "40111", gender: "L", dob: "2012-01-01", date_of_birth: "2012-01-01", religion: "Islam", fatherJob: "Petani", familyIncome: "Rahasia", medical: "Alergi", bloodType: "O", grade: "VII",
+});
+assert.deepEqual(studentProjection, {
+  id: "student-1", name: "Santri Uji", grade: "VII",
+}, "Master Data response projection omits denied identity metadata, contact, personal detail, and health groups");
+const studentProjectionAllowed = projectMasterDataStudentFields({ role: "Admin" }, { nik: "1234", phone: "081234567890", medical: "Alergi" });
+assert.equal(studentProjectionAllowed.nik, "1234");
+assert.equal(studentProjectionAllowed.phone, "081234567890");
+assert.equal(studentProjectionAllowed.medical, "Alergi");
+const prototypeKeyProjection = projectMasterDataStudentFields({ role: "Admin" }, JSON.parse('{"name":"Santri Uji","__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}}}'));
+assert.equal(prototypeKeyProjection.name, "Santri Uji");
+assert.equal(Object.prototype.hasOwnProperty.call(prototypeKeyProjection, "__proto__"), false, "untrusted JSON cannot mutate the projection object's prototype");
+assert.equal(Object.prototype.hasOwnProperty.call(prototypeKeyProjection, "constructor"), false, "prototype constructor keys are omitted from projected student fields");
+const nestedStudentProjection = projectMasterDataStudentFields({ role: "Admin", modulePermissions: {
+  "master-data.field.student-identifiers": false,
+  "master-data.field.student-contact": false,
+  "master-data.field.student-personal-details": false,
+  "master-data.field.student-health": false,
+} }, {
+  id: "student-2", name: "Santri Bertingkat", grade: "VII",
+  identity: { studentCode: "NIS-002", nationalId: "NIK-002" },
+  contact: { fatherPhone: "081200000002", emergencyContacts: [{ name: "Wali", phone: "081200000003" }] },
+  customNotes: "Kontak wali: 081200000004",
+  unknownProfile: { nested: { medicalNotes: "Alergi", dateOfBirth: "2012-02-02" } },
+  className: "VII-A", halaqah: "Halaqah 1",
+});
+assert.deepEqual(nestedStudentProjection, {
+  id: "student-2", name: "Santri Bertingkat", grade: "VII",
+  className: "VII-A", halaqah: "Halaqah 1",
+}, "restricted Master Data projections fail closed for unknown/free-text details while preserving known student fields");
+const partialNestedProjection = projectMasterDataStudentFields({ role: "Admin", modulePermissions: {
+  "master-data.field.student-identifiers": true,
+  "master-data.field.student-contact": true,
+  "master-data.field.student-personal-details": false,
+  "master-data.field.student-health": true,
+} }, {
+  id: "student-3", name: "Santri Parsial", grade: "VIII", gradeLevelReferenceId: "grade-viii",
+  identity: { nis: "2026110001", email: "santri@example.invalid", personalDetails: { dateOfBirth: "2012-03-03" } },
+  contact: { phone: "081200000005", emergencyContacts: [{ name: "Wali", phone: "081200000006", customNotes: "081200000008" }], unclassifiedNote: "081200000009", medicalProfile: { diagnosis: "Alergi" } },
+  health: { diagnosis: "Asma", unclassifiedNotes: "Catatan medis" },
+  familyIncome: "Rahasia", medicalNotes: "Alergi", customNotes: "nomor kontak 081200000007",
+});
+assert.deepEqual(partialNestedProjection, {
+  id: "student-3", name: "Santri Parsial", grade: "VIII", gradeLevelReferenceId: "grade-viii",
+  identity: { nis: "2026110001", email: "santri@example.invalid" },
+  contact: {
+    phone: "081200000005", emergencyContacts: [{ name: "Wali", phone: "081200000006" }],
+    medicalProfile: { diagnosis: "Alergi" },
+  },
+  health: { diagnosis: "Asma" },
+  medicalNotes: "Alergi",
+}, "explicitly grouped fields remain available while unclassified nested text is omitted when any field group is denied");
+const nestedStudentProjectionAllowed = projectMasterDataStudentFields({ role: "Admin" }, {
+  details: { contact: { guardianPhone: "081200000004" }, health: { diagnosis: "Alergi" }, customNotes: "Alamat khusus" },
+});
+assert.equal((nestedStudentProjectionAllowed.details as any).contact.guardianPhone, "081200000004");
+assert.equal((nestedStudentProjectionAllowed.details as any).health.diagnosis, "Alergi");
+assert.equal((nestedStudentProjectionAllowed.details as any).customNotes, "Alamat khusus", "full access preserves unclassified data for users with every student field group");
+const masterDataServerSource = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
+const masterDataRoutePermissionChecks: Array<[string, string, string[]]> = [
+  ["get", "/api/master-data/audit", ["master-data.tab.audit"]],
+  ["get", "/api/master-data/structures", ["requireAnyActorRolePermission", "projectMasterDataStructureRecords"]],
+  ["get", "/api/master-data/students", ["requireMasterDataStudentTab", "projectMasterDataStudentFields"]],
+  ["get", "/api/master-data/students/export", ["master-data.action.export-students", "master-data.field.student-identifiers", "master-data.field.student-contact", "projectMasterDataStudentFields"]],
+  ["post", "/api/master-data/students/import/preview", ["master-data.action.import-students"]],
+  ["post", "/api/master-data/students/import/apply", ["master-data.action.import-students"]],
+  ["get", "/api/master-data/students/:studentId", ["requireMasterDataStudentTab", "projectMasterDataStudentFields"]],
+  ["put", "/api/master-data/students/:studentId", ["master-data.action.manage-students"]],
+  ["post", "/api/master-data/students", ["master-data.action.manage-students"]],
+  ["delete", "/api/master-data/students/:studentId", ["master-data.action.manage-students"]],
+  ["get", "/api/master-data/students/:studentId/room-history", ["requireMasterDataStudentTab"]],
+  ["get", "/api/master-data/naming-series", ["master-data.tab.naming"]],
+  ["put", "/api/master-data/naming-series/:seriesKey", ["master-data.action.manage-naming-series"]],
+  ["post", "/api/master-data/structures/import/preview", ["master-data.action.import-structures", "requireMasterDataStructurePermission"]],
+  ["post", "/api/master-data/structures/import/apply", ["master-data.action.import-structures", "requireMasterDataStructurePermission"]],
+  ["put", "/api/master-data/structures/:category/:recordId", ["master-data.action.manage-structures", "requireMasterDataStructurePermission"]],
+  ["post", "/api/master-data/structures/:category", ["master-data.action.manage-structures", "requireMasterDataStructurePermission"]],
+  ["delete", "/api/master-data/structures/:category/:recordId", ["master-data.action.manage-structures", "requireMasterDataStructurePermission"]],
+];
+for (const [method, path, required] of masterDataRoutePermissionChecks) {
+  const routeStart = masterDataServerSource.indexOf(`app.${method}("${path}"`);
+  assert.notEqual(routeStart, -1, `Master Data route exists: ${method.toUpperCase()} ${path}`);
+  const nextRoute = masterDataServerSource.indexOf("\n  app.", routeStart + 1);
+  const routeBody = masterDataServerSource.slice(routeStart, nextRoute < 0 ? undefined : nextRoute);
+  for (const permissionId of required) {
+    assert.ok(routeBody.includes(permissionId), `${method.toUpperCase()} ${path} enforces ${permissionId}`);
+  }
+}
+const masterDataPermissionHelpers = masterDataServerSource.slice(
+  masterDataServerSource.indexOf("const requireMasterDataStructurePermission"),
+  masterDataServerSource.indexOf("const requireHrisPermission"),
+);
+assert.ok(masterDataPermissionHelpers.includes("requireActorRolePermission(actor, actionPermission)"), "structure writes require the category-aware action permission");
+assert.ok(masterDataPermissionHelpers.includes("getMasterDataStructureTabPermission(categoryValue)"), "structure writes check the selected category tab");
+assert.ok(masterDataPermissionHelpers.includes("master-data.tab.students"), "student API calls require the student tab permission");
+assert.equal(isRolePermissionAllowed("Ustadz", "hris.tab.employees"), false, "HRIS employee administration is not added to the Ustadz role ceiling");
+assert.equal(isValidRolePermissionOverrides({ "hris.tab.employees": false }, "Admin"), true);
+assert.equal(isValidRolePermissionOverrides({ "hris.tab.employees": true }, "Ustadz"), false);
+assert.equal(getHrisVisibleTabIds("Admin", { "hris.tab.attendance": false }).includes("attendance"), false, "an account-level tab denial removes the HRIS tab");
+assert.equal(getHrisVisibleTabIds("Admin", { "hris.field.attendance-records": false }).includes("tracking"), false, "a tab requiring denied data is hidden");
+assert.equal(getHrisVisibleTabIds("Admin", {}, false).includes("shifts"), false, "disabled shift scheduling does not expose its tab");
+const hrisProjection = projectHrisSnapshotForPermissions({
+  employees: [{ id: "e1", email: "pegawai@example.invalid", phone: "081234567890", salary: 25000000, privateNotes: "Rahasia" }],
+  attendance: [{ id: "a1", deviceLocation: "Lokasi privat" }],
+  leaveRequests: [{ id: "l1", reason: "Alasan privat", reviewNote: "Catatan privat", attachmentToken: "rahasia" }],
+  organizationUnits: [{ id: "u1", financeCode: "rahasia" }],
+  jobTitleOptions: [{ id: "j1", payBand: "rahasia" }],
+  privatePayrollSnapshot: { total: 9000000 },
+}, "Admin", {
+  "hris.field.employee-contact": false,
+  "hris.field.attendance-records": false,
+  "hris.field.leave-reasons": false,
+});
+assert.deepEqual(hrisProjection.employees[0], { id: "e1", email: "", phone: "" }, "server projection strips contact and unknown employee fields");
+assert.deepEqual(hrisProjection.attendance, [], "denied attendance data is removed before the response");
+assert.deepEqual(hrisProjection.leaveRequests[0], { id: "l1", reason: "", reviewNote: "" }, "leave reasons and review notes follow their own field permission");
+assert.deepEqual(hrisProjection.organizationUnits[0], { id: "u1" }, "unknown organization-unit fields are not copied to the response");
+assert.deepEqual(hrisProjection.jobTitleOptions[0], { id: "j1" }, "unknown job-title fields are not copied to the response");
+assert.equal(Object.prototype.hasOwnProperty.call(hrisProjection, "privatePayrollSnapshot"), false, "unknown top-level snapshot fields are not copied to the response");
+const pegawaiSelfServicePermissions = {
+  hris: true,
+  "hris.tab.employees": true,
+  "hris.tab.attendance": true,
+  "hris.action.record-attendance": true,
+  "hris.field.employee-directory": true,
+  "hris.field.attendance-records": true,
+};
+const pegawaiSelfServiceProjection = projectHrisSnapshotForPermissions({
+  employees: [
+    { id: "employee-own", fullName: "Pegawai sendiri", linkedUserId: "account-own", organizationUnitId: "unit-own", email: "private@example.invalid" },
+    { id: "employee-other", fullName: "Pegawai lain", linkedUserId: "account-other", organizationUnitId: "unit-other" },
+    { id: "employee-unlinked", fullName: "Belum tertaut", linkedUserId: null, organizationUnitId: "unit-other" },
+  ],
+  attendance: [
+    { id: "attendance-own", employeeId: "employee-own", workDate: "2026-12-11" },
+    { id: "attendance-other", employeeId: "employee-other", workDate: "2026-12-11" },
+  ],
+  leaveRequests: [{ id: "leave-other", employeeId: "employee-other", reason: "rahasia" }],
+  organizationUnits: [{ id: "unit-own", name: "Unit sendiri" }, { id: "unit-other", name: "Unit lain" }],
+  jobTitleOptions: [{ id: "job-title", name: "Katalog tenant" }],
+}, "Pegawai", pegawaiSelfServicePermissions, true, "account-own");
+assert.deepEqual(pegawaiSelfServiceProjection.employees.map((employee) => employee.id), ["employee-own"], "Pegawai receives only the employee record linked to their account");
+assert.equal(Object.hasOwn(pegawaiSelfServiceProjection.employees[0], "linkedUserId"), false, "Pegawai cannot inspect account-link identifiers");
+assert.deepEqual(pegawaiSelfServiceProjection.attendance.map((record) => record.id), ["attendance-own"], "Pegawai sees only attendance for their linked employee record");
+assert.deepEqual(pegawaiSelfServiceProjection.leaveRequests, [], "Pegawai cannot receive other employees' leave records");
+assert.deepEqual(pegawaiSelfServiceProjection.organizationUnits.map((unit) => unit.id), ["unit-own"], "Pegawai sees only their linked organization unit");
+assert.deepEqual(projectHrisSnapshotForPermissions({
+  employees: [{ id: "employee-own", linkedUserId: "account-own" }], attendance: [], leaveRequests: [],
+  organizationUnits: [], jobTitleOptions: [],
+}, "Pegawai", pegawaiSelfServicePermissions).employees, [], "a missing actor link fails closed to no employee data");
+assert.equal(projectHrisSnapshotForPermissions({
+  employees: [{ id: "e1" }], attendance: [{ id: "a1" }], leaveRequests: [{ id: "l1" }],
+  organizationUnits: [], jobTitleOptions: [],
+}, "Admin", { "hris.field.employee-directory": false }).employees.length, 0, "denied employee directory is not returned by the API projection");
+const restrictedAccountLinkSnapshot = projectHrisSnapshotForPermissions({
+  employees: [{ id: "e1", linkedUserId: "linked-account" }], attendance: [], leaveRequests: [],
+  organizationUnits: [], jobTitleOptions: [],
+}, "Admin", { "hris.field.employee-account-link": false });
+assert.equal(Object.hasOwn(restrictedAccountLinkSnapshot.employees[0], "linkedUserId"), false,
+  "a denied account-link field is removed from the HRIS snapshot response");
+const hrisAllowedProjection = projectHrisSnapshotForPermissions({
+  employees: [{
+    id: "e2", employeeNumber: "EMP-02", fullName: "Pegawai Uji", jobTitle: "Guru",
+    jobTitleReferenceId: "title-1", department: "Pendidikan", organizationUnitId: "unit-1",
+    email: "uji@example.invalid", phone: "081234567890", hireDate: "2026-01-01",
+    employmentStatus: "active", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+    nationalId: "jangan-kirim",
+  }],
+  attendance: [{
+    id: "a2", employeeId: "e2", workDate: "2026-12-09", status: "present",
+    checkInAt: "2026-12-09T07:00:00Z", checkOutAt: null, recordedByUserId: "actor-1",
+    gpsCoordinates: "jangan-kirim",
+  }],
+  leaveRequests: [{
+    id: "l2", employeeId: "e2", leaveType: "annual", startsOn: "2026-12-10", endsOn: "2026-12-11",
+    reason: "Cuti UAT", status: "pending", requestedByUserId: "actor-1", reviewedByUserId: null,
+    reviewNote: "", reviewedAt: null, createdAt: "2026-12-09T00:00:00Z", privateAttachmentKey: "jangan-kirim",
+  }],
+  organizationUnits: [{ id: "u2", code: "PEND", name: "Pendidikan", unitType: "department", privateBudget: 1000000 }],
+  jobTitleOptions: [{ id: "j2", code: "GURU", name: "Guru", description: "Pengajar", salaryBand: "rahasia" }],
+  privatePayrollSnapshot: { total: 9000000 },
+}, "Admin");
+assert.deepEqual(hrisAllowedProjection.employees[0], {
+  id: "e2", employeeNumber: "EMP-02", fullName: "Pegawai Uji", jobTitle: "Guru",
+  jobTitleReferenceId: "title-1", department: "Pendidikan", organizationUnitId: "unit-1",
+  email: "uji@example.invalid", phone: "081234567890", hireDate: "2026-01-01",
+  employmentStatus: "active", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
+}, "allowed employee response keeps documented fields and omits unclassified identifiers");
+assert.deepEqual(hrisAllowedProjection.attendance[0], {
+  id: "a2", employeeId: "e2", workDate: "2026-12-09", status: "present",
+  checkInAt: "2026-12-09T07:00:00Z", checkOutAt: null, recordedByUserId: "actor-1",
+}, "allowed attendance response still excludes fields outside the contract");
+assert.deepEqual(hrisAllowedProjection.leaveRequests[0], {
+  id: "l2", employeeId: "e2", leaveType: "annual", startsOn: "2026-12-10", endsOn: "2026-12-11",
+  reason: "Cuti UAT", status: "pending", requestedByUserId: "actor-1", reviewedByUserId: null,
+  reviewNote: "", reviewedAt: null, createdAt: "2026-12-09T00:00:00Z",
+}, "allowed leave response excludes attachment metadata outside the contract");
+assert.deepEqual(hrisAllowedProjection.organizationUnits[0], { id: "u2", code: "PEND", name: "Pendidikan", unitType: "department" });
+assert.deepEqual(hrisAllowedProjection.jobTitleOptions[0], { id: "j2", code: "GURU", name: "Guru", description: "Pengajar" });
+assert.equal(Object.prototype.hasOwnProperty.call(hrisAllowedProjection, "privatePayrollSnapshot"), false, "payroll remains excluded until its own schema, permissions, and workflow exist");
+
+assert.equal(isRolePermissionAllowed("Admin", "healthcare.tab.records", { "healthcare.tab.records": false }), false, "a UKS tab denial overrides the Admin baseline");
+assert.equal(isRolePermissionAllowed("Admin", "healthcare.field.medical-records", { "healthcare.tab.records": false }), false, "medical data inherits its parent tab denial");
+assert.equal(isRolePermissionAllowed("Admin", "healthcare.action.manage-records", { "healthcare.tab.records": false }), false, "record mutations inherit their parent tab denial");
+assert.equal(isRolePermissionAllowed("Ustadz", "healthcare.tab.records"), false, "UKS remains outside the Ustadz role ceiling");
+const healthcareServerSource = readFileSync(new URL("../server.ts", import.meta.url), "utf8");
+const healthcareRoutePermissionChecks: Array<[string, string, string[]]> = [
+  ["get", "/api/healthcare/snapshot", ["actor.healthcareAccess"]],
+  ["post", "/api/healthcare/records", ["healthcare.action.manage-records", "healthcare.field.medical-records", "healthcare.field.student-identifiers"]],
+  ["post", "/api/healthcare/visits", ["healthcare.action.create-visit", "healthcare.field.visit-details", "healthcare.field.student-identifiers"]],
+  ["post", "/api/healthcare/medicines", ["healthcare.action.manage-medicines", "healthcare.field.medicine-inventory"]],
+  ["post", "/api/healthcare/stock-adjustments", ["healthcare.action.adjust-stock", "healthcare.field.stock-movements"]],
+  ["get", "/api/master-data/references", ["healthcare.tab.medicines", "healthcare.field.medicine-inventory"]],
+  ["post", "/api/master-data/references/:domain", ["loadReferenceCatalogAdmin"]],
+];
+for (const [method, path, required] of healthcareRoutePermissionChecks) {
+  const routeStart = healthcareServerSource.indexOf(`app.${method}("${path}"`);
+  assert.notEqual(routeStart, -1, `Healthcare route exists: ${method.toUpperCase()} ${path}`);
+  const nextRoute = healthcareServerSource.indexOf("\n  app.", routeStart + 1);
+  const routeBody = healthcareServerSource.slice(routeStart, nextRoute < 0 ? undefined : nextRoute);
+  for (const permissionId of required) {
+    assert.ok(routeBody.includes(permissionId), `${method.toUpperCase()} ${path} enforces ${permissionId}`);
+  }
+}
+const healthcareReferenceGuardStart = healthcareServerSource.indexOf("const loadReferenceCatalogAdmin");
+const healthcareReferenceGuardEnd = healthcareServerSource.indexOf("app.get(\"/api/master-data/references\"", healthcareReferenceGuardStart);
+assert.notEqual(healthcareReferenceGuardStart, -1, "Tenant reference catalog write guard exists");
+assert.notEqual(healthcareReferenceGuardEnd, -1, "Tenant reference catalog routes follow their write guard");
+assert.ok(healthcareServerSource.slice(healthcareReferenceGuardStart, healthcareReferenceGuardEnd).includes("healthcare.action.manage-medicine-catalog"), "UKS medicine catalog writes enforce the account-level permission");
+
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.tab.peer-review"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.peer-review"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.badges", { tahfidz: true }), true, "Pencapaian Tahfidz stays visible to an Ustadz with the module enabled and no tab override");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.badges", { tahfidz: true, "tahfidz.tab.badges": false }), false, "an explicit per-account denial hides Pencapaian Tahfidz for the Ustadz account");
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.submit-peer-review"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.submit-peer-review"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.moderate-peer-review"), true);
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.moderate-peer-review"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.tab.parent"), false);
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.tab.parent"), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "tahfidz.tab.peer-review"), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "tahfidz.tab.parent"), true);
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.manage-halaqah"), false, "student role cannot manage teacher-owned halaqahs");
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.record-setoran"), false, "students cannot record staff setoran for other students");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.record-setoran"), true, "Ustadz can record setoran within backend halaqah scope");
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.manage-sessions"), false, "students cannot schedule or grade teacher sessions");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.manage-sessions"), true, "Ustadz can manage their assigned Tahfidz sessions");
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.comment-student"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.comment-student"), true);
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.send-reminders"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.send-reminders"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "tahfidz.field.record-notes"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.field.record-notes"), true);
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.field.follow-ups"), false);
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.tab.peer-review", { tahfidz: false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "tahfidz.tab.not-registered"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.action.write-journal": false }), false, "a per-account action denial is enforced by the matching API");
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.tab.journal": false, "academic.action.write-journal": true }), false, "an enabled child action cannot bypass its disabled parent tab");
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.tab.journal": true, "academic.action.write-journal": false }), false, "a child action can be restricted while its parent tab remains available");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false, "academic.action.write-journal": true }, "Ustadz"), false, "stored account overrides cannot enable an action while its only parent tab is denied");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": true, "academic.action.write-journal": true }, "Ustadz"), true, "stored account overrides allow an action when its parent tab is enabled");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.manage-sessions", { "tahfidz.tab.talaqqi": false, "tahfidz.tab.exams": true }), true, "an action linked to two tabs remains usable while either parent tab is available");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.manage-sessions", { "tahfidz.tab.talaqqi": false, "tahfidz.tab.exams": false }), false, "an action linked to two tabs is denied when both parent tabs are unavailable");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.field.record-notes", { "tahfidz.field.record-notes": false }), false, "a per-account field denial removes Tahfidz staff notes from API projections");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.field.facility-reporter", { "boarding.field.facility-reporter": false }), false, "a per-account field denial removes facility reporter identity from API projections");
+assert.equal(isValidRolePermissionOverrides({ "academic.field.student-roster": false, "academic.field.student-identifiers": false }, "Ustadz"), true, "academic roster and identifiers may be restricted per account");
+assert.equal(isValidRolePermissionOverrides({ "boarding.field.student-identifiers": false }, "Ustadz"), true, "boarding student identifiers may be restricted per account");
+assert.equal(isValidRolePermissionOverrides({ "boarding.field.permit-identifiers": false }, "Walisantri"), true, "permit identifiers may be restricted per guardian account");
+assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("academic.field.student-roster"), "the user editor exposes roster scope for Ustadz accounts");
+assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("boarding.field.student-identifiers"), "the user editor exposes boarding identity scope for Ustadz accounts");
+assert.ok(getUserOverridableRolePermissionIds("Walisantri").includes("boarding.field.permit-identifiers"), "the user editor exposes permit identity scope for Wali accounts");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.field.student-identifiers", { "boarding.field.student-identifiers": false }), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.field.permit-identifiers", { "boarding.field.permit-identifiers": false }), false);
+assert.equal(canReadRoleField("Ustadz", "boarding.field.student-identifiers", { "boarding.field.student-identifiers": false }), false);
+assert.equal(hideStudentNis({ id: "s1", nis: "2026001" }, false).nis, "", "denied identifiers are stripped from API projection");
+assert.deepEqual(hideBoardingStudentProfile({ id: "s1", nis: "2026001", gender: "L", grade: "VII" }, false), {
+  id: "s1", nis: "", gender: null, grade: null,
+}, "boarding snapshot removes all fields controlled by the student-identity permission");
+assert.equal(isRolePermissionAllowed("Santri", "academic.tab.journal", { "academic.tab.journal": true }), false, "a stale screen permission cannot elevate Santri into a Ustadz screen");
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-journal", { "academic.action.write-journal": "false" as unknown as boolean }), false, "malformed sub-module permission fails closed");
+assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": false }, "Ustadz"), true);
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Ustadz"), true, "an Ustadz account may be restricted to its assigned Academic tabs");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "Santri"), false, "an override cannot be assigned to a role outside the baseline");
+assert.equal(isValidRolePermissionOverrides({ "academic.action.write-journal": true }, "Ustadz"), true, "an account may select an action inside its role baseline");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.schedule": false }, "Ustadz"), true, "an Ustadz account may hide the assigned-schedule tab");
+assert.equal(isValidRolePermissionOverrides({ "academic.action.map-class-units": false }, "Admin"), true, "Admin may restrict class-unit mapping per account");
+assert.equal(isValidRolePermissionOverrides({ "academic.action.map-class-units": true }, "Ustadz"), false, "class-unit mapping remains Admin-only");
+assert.equal(isValidRolePermissionOverrides({ "tahfidz.tab.records": true }, "Santri"), true, "an account may explicitly allow a supported learner tab");
+assert.equal(isValidRolePermissionOverrides({ "tahfidz.tab.parent": true }, "Santri"), false, "an account cannot gain a tab outside the role baseline");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.journal": false }, "SuperAdmin"), false, "SuperAdmin rights cannot be reduced");
+assert.equal(isRolePermissionAllowed("SuperAdmin", "academic.tab.journal", { "academic.tab.journal": false }), true, "stale detailed denials cannot reduce SuperAdmin access");
+assert.equal(isValidRolePermissionOverrides({ "academic.tab.unknown": false }, "Ustadz"), false, "unknown screen permissions are rejected");
+assert.equal(isValidModulePermissions({ tahfidz: true, "tahfidz.field.record-notes": false }), true, "stored profile permissions accept known feature choices alongside module settings");
+assert.equal(isValidModulePermissions({ tahfidz: true, "tahfidz.field.record-notes": true }), true, "stored profile permissions can persist an in-role feature choice");
+assert.equal(isValidModulePermissions({ tahfidz: true, "tahfidz.tab.unknown": true }), false, "stored profile permissions reject unknown feature keys");
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.record-setoran", { "tahfidz.action.record-setoran": true }), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "tahfidz.action.record-setoran", { "tahfidz.action.record-setoran": false }), false);
+assert.equal(isRolePermissionAllowed("Santri", "tahfidz.action.moderate-peer-review", { "tahfidz.action.moderate-peer-review": true }), false, "an explicit account selection cannot elevate above the role baseline");
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants("Admin", { tahfidz: false }, "Ustadz", { "tahfidz.action.record-setoran": true }),
+  ["tahfidz.action.record-setoran"],
+  "an administrator without module scope cannot grant a detailed permission",
+);
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants("Admin", { tahfidz: false }, "Ustadz", { tahfidz: false, "tahfidz.action.record-setoran": true }),
+  ["tahfidz.action.record-setoran"],
+  "a dormant granular grant still requires module scope before its parent module can be enabled later",
+);
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants("Admin", {}, "Ustadz", { "tahfidz.action.record-setoran": true }),
+  [],
+  "an administrator may assign any in-role permission within a module they administer",
+);
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants(
+    "Admin", { tahfidz: false }, "Ustadz",
+    { tahfidz: false, "tahfidz.action.record-setoran": true },
+    "Ustadz", { tahfidz: false },
+  ),
+  ["tahfidz.action.record-setoran"],
+  "an update cannot add a dormant granular grant without module scope",
+);
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants(
+    "Santri", {}, "Walisantri", {}, "Walisantri", { "communication.action.acknowledge-announcement": false },
+  ),
+  ["communication.action.acknowledge-announcement"],
+  "a Santri-level actor cannot restore a restricted communication action while editing a Wali account",
+);
+assert.deepEqual(
+  findUnauthorizedRolePermissionGrants(
+    "Admin", {}, "Walisantri", {}, "Walisantri", { "communication.action.acknowledge-announcement": false },
+  ),
+  [],
+  "an Admin with tenant Communication scope can restore a role-default Wali action",
+);
+
+assert.equal(isRolePermissionAllowed("Santri", "lms.tab.instructor"), false);
+assert.equal(isRolePermissionAllowed("Santri", "lms.tab.categories"), false);
+assert.equal(isRolePermissionAllowed("Santri", "lms.tab.peer-review"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.tab.instructor"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.tab.peer-review"), false);
+assert.equal(isRolePermissionAllowed("Admin", "lms.tab.categories"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.action.manage-categories"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.action.manage-content"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.action.manage-enrollments"), false);
+assert.equal(isRolePermissionAllowed("Santri", "lms.action.submit-assignment"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.action.submit-assignment"), false);
+assert.equal(isRolePermissionAllowed("Santri", "lms.field.submission-roster"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.field.submission-roster"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.tab.dashboard", { lms: false }), false);
+assert.equal(isValidRolePermissionOverrides({ "lms.tab.courses": false, "lms.action.manage-content": false }, "Ustadz"), true);
+assert.equal(isValidRolePermissionOverrides({ "lms.field.submission-roster": false }, "Santri"), false);
+assert.equal(isValidRolePermissionOverrides({ "lms.field.material-comments": false }, "Santri"), true);
+assert.equal(isValidRolePermissionOverrides({ "communication.tab.messages": false }, "Ustadz"), true);
+assert.equal(isRolePermissionAllowed("Admin", "communication.tab.messages", { "communication.tab.messages": false }), false);
+
+const academicSnapshot = {
+  schedules: [{ id: "schedule-1" }], journals: [{ id: "journal-1" }], assessments: [{ id: "assessment-1" }],
+  recordPages: { schedule: { hasMore: true, nextCursor: "s" }, journal: { hasMore: true, nextCursor: "j" }, assessment: { hasMore: true, nextCursor: "a" } },
+  students: [{ id: "student-1" }], studentPage: { hasMore: true, nextCursor: "student" },
+  teachers: [{ id: "teacher-1" }], subjects: [{ id: "subject-1" }], curricula: [{ id: "curriculum-1" }],
+  assessmentTypes: [{ id: "assessment-type-1" }], facilities: [{ id: "facility-1" }], units: [{ id: "unit-1" }],
+  unitsEnabled: true, unitFilter: "unit-1",
+};
+const journalOnlyAcademic = projectAcademicSnapshotForPermissions(academicSnapshot, "Ustadz", {
+  "academic.tab.schedule": false, "academic.tab.journal": true, "academic.tab.assessment": false,
+  "academic.tab.report-card": false, "academic.tab.conflict-resolver": false,
+});
+assert.deepEqual(journalOnlyAcademic.schedules, [], "a hidden Academic schedule tab removes its records from the API response");
+assert.deepEqual(journalOnlyAcademic.journals, [{ id: "journal-1" }], "a granted Academic journal tab retains its data");
+assert.deepEqual(journalOnlyAcademic.assessments, [], "a hidden Academic assessment tab removes assessment records");
+assert.deepEqual(journalOnlyAcademic.students, [], "a hidden Academic assessment tab removes its student roster");
+assert.deepEqual(journalOnlyAcademic.recordPages.assessment, { hasMore: false, nextCursor: null }, "a hidden Academic tab does not leak pagination state");
+assert.deepEqual(journalOnlyAcademic.facilities, [], "schedule-only reference data is not returned to a journal-only account");
+assert.equal(canReadAcademicStudentRoster("Ustadz", { "academic.field.student-roster": false }), false);
+assert.equal(hasAcademicWorkspaceAccess("Ustadz", {
+  "academic.tab.schedule": false, "academic.tab.journal": false, "academic.tab.assessment": true,
+  "academic.tab.report-card": false, "academic.tab.conflict-resolver": false, "academic.tab.teachers": false,
+  "academic.tab.subjects": false, "academic.tab.curricula": false, "academic.field.student-roster": false,
+}), false, "an assessment-only account needs roster permission to use the tab");
+assert.equal(hasAcademicWorkspaceAccess("Ustadz", {
+  "academic.tab.schedule": false, "academic.tab.journal": false, "academic.tab.assessment": false,
+  "academic.tab.report-card": true, "academic.tab.conflict-resolver": false, "academic.tab.teachers": false,
+  "academic.tab.subjects": false, "academic.tab.curricula": false, "academic.field.student-roster": false,
+}), false, "a report-card-only account needs roster permission to use the tab");
+const academicWithRoster = {
+  ...academicSnapshot,
+  students: [{ id: "student-1", nis: "2026001" }],
+};
+const academicWithoutIdentifiers = projectAcademicSnapshotForPermissions(academicWithRoster, "Ustadz", {
+  "academic.tab.assessment": true,
+  "academic.field.student-roster": true,
+  "academic.field.student-identifiers": false,
+});
+assert.equal(academicWithoutIdentifiers.students[0] && (academicWithoutIdentifiers.students[0] as { nis: string }).nis, "", "Academic roster omits NIS when identifiers are denied");
+const academicWithoutRoster = projectAcademicSnapshotForPermissions(academicWithRoster, "Ustadz", {
+  "academic.tab.assessment": true,
+  "academic.field.student-roster": false,
+});
+assert.deepEqual(academicWithoutRoster.students, []);
+assert.deepEqual(academicWithoutRoster.assessments, [], "assessment records that contain student identities are withheld with the roster permission");
+
+const lmsSnapshot = {
+  courses: [{ id: "course-1", title: "Fiqih", description: "Deskripsi rahasia kursus", grade: "VII", gradeLevelReferenceId: "grade-1", categoryId: "category-1", category: "Fiqih", instructorUserId: "teacher-1", status: "published", color: "emerald", enrollmentCount: 1, modules: [{ id: "module-1", title: "Thaharah", description: "Modul", display_order: 0, materials: [{ id: "material-1", title: "Video", material_type: "video", resource_url: "https://example.invalid/private", body: "Isi lengkap", duration_seconds: 60, display_order: 0 }] }] }],
+  categories: [{ id: "category-1", name: "Fiqih", description: "Deskripsi kategori" }],
+  gradeLevels: [{ id: "grade-1", name: "VII", description: "Jenjang" }],
+  instructors: [{ id: "teacher-1", name: "Ustadz Uji" }],
+  students: [{ id: "student-1", name: "Santri Uji", grade: "VII", className: "VII-A" }],
+  enrollments: [{ id: "enrollment-1", course_id: "course-1", student_id: "student-1", status: "active", enrolled_at: "2026-11-29" }],
+  assignments: [{ id: "assignment-1", courseId: "course-1", moduleId: "module-1", title: "Latihan", instructions: "Petunjuk privat", dueAt: "2026-11-30", allowLate: true, maxScore: 100, status: "published" }],
+  submissions: [{ id: "submission-1", assignmentId: "assignment-1", assignmentTitle: "Latihan", studentId: "student-1", studentName: "Santri Uji", responseText: "Jawaban santri", resourceUrl: "https://example.invalid/submission", submittedAt: "2026-11-29", score: null, feedback: "Feedback privat", gradedAt: null }],
+  progress: [{ materialId: "material-1", studentId: "student-1", positionSeconds: 30, completedAt: null }],
+  notes: [{ id: "note-1", materialId: "material-1", timestampSeconds: 10, note: "Catatan pribadi", createdAt: "2026-11-29" }],
+  comments: [{ id: "comment-1", materialId: "material-1", studentName: "Santri Uji", timestampSeconds: 10, comment: "Komentar santri", createdAt: "2026-11-29" }],
+};
+assert.equal(isRolePermissionAllowed("Ustadz", "lms.field.student-roster"), true, "Ustadz may read the roster scoped to courses assigned to them");
+assert.equal(isRolePermissionAllowed("Santri", "lms.field.student-roster"), false, "a Santri account cannot read another learner's roster");
+const teacherLmsRoster = projectLmsSnapshotForPermissions(lmsSnapshot, "Ustadz");
+assert.deepEqual(teacherLmsRoster.students, lmsSnapshot.students, "the teacher snapshot keeps enrolled learners for assigned-course workflows");
+assert.equal(teacherLmsRoster.enrollments[0].student_id, "student-1", "the teacher snapshot keeps enrolled student IDs for assigned-course workflows");
+const teacherLmsWithoutRoster = projectLmsSnapshotForPermissions(lmsSnapshot, "Ustadz", { "lms.field.student-roster": false });
+assert.deepEqual(teacherLmsWithoutRoster.students, [], "an account-level roster denial removes student identities from the teacher snapshot");
+assert.equal(teacherLmsWithoutRoster.enrollments[0].student_id, "", "an account-level roster denial removes enrollment student IDs");
+assert.equal(hasLmsWorkspaceAccess("Admin", { lms: true, ...Object.fromEntries(["dashboard", "courses", "categories", "video-library", "assessments", "submissions", "peer-review", "instructor"].map((tab) => [`lms.tab.${tab}`, false])) }), false);
+const dashboardOnlyPermissions = Object.fromEntries(["courses", "categories", "video-library", "assessments", "submissions", "peer-review", "instructor"].map((tab) => [`lms.tab.${tab}`, false]));
+const dashboardOnlyLms = projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", dashboardOnlyPermissions);
+assert.equal(dashboardOnlyLms.courses[0].modules[0].materials[0].body, "", "dashboard responses exclude course material bodies");
+assert.equal(dashboardOnlyLms.courses[0].modules[0].materials[0].resource_url, "", "dashboard responses exclude material links");
+assert.equal(dashboardOnlyLms.assignments[0].instructions, "", "dashboard responses exclude assessment instructions");
+assert.equal(dashboardOnlyLms.submissions[0].responseText, "", "dashboard responses exclude student answers");
+assert.equal(dashboardOnlyLms.submissions[0].studentId, "", "dashboard responses exclude roster identifiers");
+const privateDiscussionLms = projectLmsSnapshotForPermissions(lmsSnapshot, "Santri", { "lms.field.material-comments": false });
+assert.deepEqual(privateDiscussionLms.comments, [], "denying discussion data excludes comments from the service response");
+assert.deepEqual(projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", { "lms.tab.courses": false, "lms.tab.dashboard": false, "lms.tab.categories": false, "lms.tab.video-library": false, "lms.tab.assessments": false, "lms.tab.submissions": false, "lms.tab.peer-review": false, "lms.tab.instructor": false }), {
+  courses: [], categories: [], gradeLevels: [], instructors: [], students: [], enrollments: [], assignments: [], submissions: [], progress: [], notes: [], comments: [],
+}, "denied LMS tabs return no module data");
+
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.journal"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.schedule"), true, "Ustadz can access the schedule tab while API results remain scoped to assigned schedules");
+for (const adminOnlyAcademicTab of ["conflict-resolver", "teachers", "subjects", "curricula"] as const) {
+  assert.equal(isRolePermissionAllowed("Admin", `academic.tab.${adminOnlyAcademicTab}`), true);
+  assert.equal(isRolePermissionAllowed("SuperAdmin", `academic.tab.${adminOnlyAcademicTab}`), true);
+  assert.equal(isRolePermissionAllowed("Ustadz", `academic.tab.${adminOnlyAcademicTab}`), false);
+  assert.equal(isRolePermissionAllowed("Santri", `academic.tab.${adminOnlyAcademicTab}`), false);
+  assert.equal(isRolePermissionAllowed("Walisantri", `academic.tab.${adminOnlyAcademicTab}`), false);
+}
+assert.equal(isRolePermissionAllowed("Santri", "academic.tab.assessment"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.write-assessment"), true);
+assert.equal(isRolePermissionAllowed("Santri", "academic.field.student-identifiers"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.journal", { "academic.tab.journal": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.assessment", { "academic.tab.assessment": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "academic.tab.teachers", { "academic.tab.teachers": false }), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "finance.tab.bills"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "finance.tab.ledger"), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "finance.action.submit-payment"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "finance.tab.expenses"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "finance.tab.bills"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "finance.action.approve-expense"), false);
+assert.equal(isRolePermissionAllowed("Admin", "finance.field.admin-summary"), true);
+assert.equal(isRolePermissionAllowed("Santri", "finance.field.admin-summary"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "cbt.tab.dashboard"), false);
+assert.equal(isRolePermissionAllowed("Santri", "cbt.tab.dashboard"), false);
+assert.equal(isRolePermissionAllowed("Santri", "cbt.tab.student-exam"), true);
+assert.equal(isRolePermissionAllowed("Admin", "cbt.tab.student-exam"), false);
+assert.equal(isRolePermissionAllowed("Santri", "library.tab.circulation"), true);
+assert.equal(isRolePermissionAllowed("Santri", "library.field.student-circulation"), true);
+assert.equal(isRolePermissionAllowed("Santri", "library.field.circulation-roster"), false);
+assert.equal(isRolePermissionAllowed("Santri", "library.action.manage-circulation"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "library.action.manage-catalog"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "library.tab.catalog"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "library.tab.digital", { library: false }), false);
+assert.deepEqual(libraryStudentScope("Santri", "a1000000-0000-4000-8000-000000000101"), { kind: "linked-student", studentId: "a1000000-0000-4000-8000-000000000101" });
+assert.deepEqual(libraryStudentScope("Santri", null), { kind: "denied" });
+assert.deepEqual(libraryStudentScope("Santri", "not-a-uuid"), { kind: "denied" });
+assert.deepEqual(libraryStudentScope("Walisantri", null), { kind: "denied" });
+assert.deepEqual(libraryStudentScope("Ustadz", null), { kind: "tenant" });
+assert.equal(isRolePermissionAllowed("Walisantri", "communication.tab.announcements"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "communication.tab.templates"), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "communication.action.publish-announcement"), false);
+assert.equal(isRolePermissionAllowed("Admin", "communication.action.publish-announcement"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "communication.action.acknowledge-announcement"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "communication.action.acknowledge-announcement"), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "communication.action.create-ticket"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "communication.action.transition-ticket"), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "communication.action.send-message"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "communication.field.audience-metrics"), false);
+assert.equal(isRolePermissionAllowed("Admin", "communication.field.audience-metrics"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.tab.permits"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.tab.permits", { boarding: false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.tab.facility-audits"), true);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.tab.facility-tickets"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.tab.facility-audits"), true);
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.facility-audits"), false);
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.facility-tickets"), true);
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.tab.facility-tickets"), true);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.field.facility-audits", { "boarding.tab.facility-audits": false }), false, "audit data follows its independent tab permission");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.record-audit", { "boarding.field.facility-audits": false }), false, "audit writes require audit data access");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.record-audit", { "boarding.tab.facility-audits": false }), false, "audit writes require the audit tab");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.create-facility-ticket", { "boarding.tab.facility-tickets": false }), false, "ticket writes require the ticket tab");
+assert.equal(getUserOverridableRolePermissionIds("Admin").includes("boarding.tab.facility-audits"), true);
+assert.equal(getUserOverridableRolePermissionIds("Santri").includes("boarding.tab.facility-tickets"), true);
+assert.equal(isRolePermissionAllowed("Santri", "communication.tab.messages"), false);
+
 const limitedAdminPermissions = { finance: false };
 assert.deepEqual(
   findUnauthorizedModuleGrants("Admin", limitedAdminPermissions, "Santri", {}),
-  ["finance"],
-  "A role default cannot grant Finance beyond the actor's own scope.",
+  [],
+  "A Santri role does not inherit modules outside its role baseline.",
 );
 assert.deepEqual(
   findUnauthorizedModuleGrants("Admin", limitedAdminPermissions, "Santri", { finance: true }),
@@ -46,6 +743,621 @@ assert.deepEqual(
   [],
   "SuperAdmin grants are not limited by a tenant permission scope.",
 );
+assert.deepEqual(
+  findUnauthorizedModuleGrants("SuperAdmin", {}, "Ustadz", { tahfidz: true, donation: true }),
+  ["donation"],
+  "Even SuperAdmin cannot configure an account module above the target role ceiling.",
+);
+
+// Account-level choices for Finance, Library, and CBT remain within the role
+// ceiling and are checked by the corresponding server endpoints.
+assert.equal(isRolePermissionAllowed("Admin", "finance.tab.bills", { "finance.tab.bills": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.issue-bill", { "finance.action.issue-bill": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.issue-bill", { "finance.field.student-billing": false }), false, "bill issuance is unavailable when student billing data is hidden");
+assert.equal(isRolePermissionAllowed("Walisantri", "finance.action.submit-payment", { "finance.field.payment-proof": false }), false, "proof upload is unavailable when proof metadata is hidden");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.review-payment", { "finance.field.payment-proof": false }), false, "payment review cannot be used when proof access is denied");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.review-payment", { "finance.field.student-billing": false }), false, "payment review cannot be used when billing data is denied");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.submit-expense", { "finance.field.expense-requests": false }), false, "expense submission is unavailable when expense data is hidden");
+assert.equal(isRolePermissionAllowed("Ustadz", "finance.action.submit-expense", { "finance.field.expense-requests": false }), false, "teacher expense submission is unavailable when own request data is hidden");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.approve-expense", { "finance.field.expense-requests": false }), false, "expense approval is unavailable when expense records are hidden");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.approve-expense", { "finance.field.expense-approval": false }), false, "expense approval is unavailable when approval details are hidden");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.manage-lock", { "finance.field.ledger": false }), false, "finance lock is unavailable when ledger access is denied");
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.export-ledger", { "finance.field.ledger": false }), false, "ledger export is unavailable when ledger data is hidden");
+assert.equal(isRolePermissionAllowed("Ustadz", "finance.action.issue-bill", { "finance.action.issue-bill": true }), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "finance.field.payment-proof", { "finance.field.payment-proof": false }), false);
+assert.equal(isValidRolePermissionOverrides({ "finance.action.review-payment": true, "finance.field.payment-proof": false }, "Admin"), false, "an account cannot retain review-payment while denying proof access");
+assert.equal(isValidRolePermissionOverrides({ "finance.action.approve-expense": true, "finance.field.expense-requests": false }, "Admin"), false, "an account cannot approve expenses while denying expense records");
+assert.equal(isRolePermissionAllowed("Ustadz", "library.tab.digital", { "library.tab.digital": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "library.action.manage-catalog", { "library.action.manage-catalog": false }), false);
+assert.equal(isRolePermissionAllowed("Santri", "library.action.manage-catalog", { "library.action.manage-catalog": true }), false);
+assert.equal(isRolePermissionAllowed("Admin", "cbt.field.answer-key", { "cbt.field.answer-key": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "cbt.field.question-explanation", { "cbt.field.question-explanation": false }), false);
+assert.equal(isRolePermissionAllowed("Santri", "cbt.action.start-exam", { "cbt.action.start-exam": false }), false);
+assert.equal(isValidRolePermissionOverrides({ "finance.tab.bills": false }, "Admin"), true);
+assert.equal(isValidRolePermissionOverrides({ "cbt.action.submit-exam": true }, "Santri"), true);
+
+const apiSource = readFileSync("server.ts", "utf8");
+const assertRoutePermissions = (routeDeclaration: string, permissions: string[]) => {
+  const start = apiSource.indexOf(routeDeclaration);
+  assert.ok(start >= 0, `Expected route ${routeDeclaration} to exist.`);
+  const nextRoute = apiSource.indexOf("\n  app.", start + routeDeclaration.length);
+  const block = apiSource.slice(start, nextRoute < 0 ? undefined : nextRoute);
+  for (const permission of permissions) {
+    const token = [
+      "loadGeneralAffairsActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot",
+      "hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions", "canReadAcademicStudentRoster",
+      "hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions", "listSupabaseBoardingSnapshot",
+      "getSupabaseBoardingAttendance", "listSupabaseBoardingDiscipline", "listSupabaseBoardingPermits",
+      "requirePpdbCandidatePatchPermissions", "projectPpdbCandidatePage", "loadPpdbOnboardingActor",
+      "getAlumniVisibleTabIds", "projectAlumniSnapshotForPermissions",
+      "projectAlumniTracerSnapshotForPermissions", "projectAlumniCommunityEventsForPermissions",
+      "projectUserManagementProfile",
+      "getDonationReadAccess", "projectDonationSnapshot",
+      "requireCrmPermission(actor, `crm.tab.${view}`",
+      "filterCrmContactsQuery", "projectCrmContactsPage", "projectCrmInteractionsPage",
+      "requireMarketplacePermission(actor, `marketplace.tab.${view}`",
+      "getMarketplaceReadAccess", "projectMarketplaceSnapshot",
+      "marketplace.tab.${view}",
+      "requireReferenceDomainRuntimeEnabled(domain)", "loadReferenceCatalogAdmin",
+      "loadDashboardActor", "getDashboardReadAccess", "projectDashboardSnapshot",
+      "loadFinanceBudgetActor", "getFinanceBudgetReadAccess", "projectFinanceBudgetSnapshot",
+      "projectFinanceBudgetFinanceSnapshot",
+      "loadEnterpriseUnitsActor", "getEnterpriseReadAccess", "projectEnterpriseUnitsSnapshot",
+      "loadEnterpriseUnitsMasterDataActor", "projectEnterpriseUnmappedMasterData",
+      "loadEnterpriseUnitsFinanceActor", "projectEnterpriseUnmappedFinance", "projectEnterpriseFinanceSnapshot",
+      "assignSupabaseMasterDataUnit", "assignSupabaseLegacyFinanceExpenseUnit",
+    ].includes(permission)
+      ? permission
+      : `"${permission}"`;
+    assert.ok(block.includes(token), `${routeDeclaration} must enforce ${permission}.`);
+  }
+};
+assertRoutePermissions('app.get("/api/ga/assets-snapshot"', ["loadGeneralAffairsActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot"]);
+assertRoutePermissions('app.post("/api/ga/assets"', [
+  "loadGeneralAffairsActor", "ga.action.record-opname", "ga.action.dispose-assets", "ga.action.manage-assets",
+  "ga.field.asset-values", "ga.field.asset-custodian",
+]);
+assertRoutePermissions('app.post("/api/ga/inventory"', [
+  "loadGeneralAffairsActor", "ga.action.archive-inventory", "ga.action.manage-inventory", "ga.field.inventory-costs",
+]);
+assertRoutePermissions('app.post("/api/ga/stock-adjustments"', ["loadGeneralAffairsActor", "ga.action.adjust-stock"]);
+const generalAffairsGuardStart = apiSource.indexOf("const requireGeneralAffairsPermission");
+const generalAffairsGuardEnd = apiSource.indexOf("\n  app.", generalAffairsGuardStart);
+assert.ok(generalAffairsGuardStart >= 0 && apiSource.slice(generalAffairsGuardStart, generalAffairsGuardEnd).includes(
+  "isRolePermissionAllowed(actor.role as UserRole, permissionId, actor.modulePermissions)",
+), "General Affairs server permission checks honor per-account overrides.");
+assertRoutePermissions('app.post("/api/finance/bills"', ["finance.tab.bills", "finance.field.student-billing", "finance.action.issue-bill"]);
+assertRoutePermissions('app.post("/api/finance/expenses"', ["finance.tab.expenses", "finance.action.submit-expense"]);
+assertRoutePermissions('app.post("/api/finance/expenses/review"', ["finance.tab.expenses", "finance.action.approve-expense"]);
+assertRoutePermissions('app.post("/api/finance/bills/review"', ["finance.tab.bills", "finance.field.student-billing", "finance.action.review-payment"]);
+assertRoutePermissions('app.post("/api/finance/payment-proofs"', ["finance.tab.bills", "finance.field.student-billing", "finance.field.payment-proof", "finance.action.submit-payment"]);
+assertRoutePermissions('app.get("/api/finance/payment-proofs/:billingId"', ["finance.tab.bills", "finance.field.student-billing", "finance.field.payment-proof"]);
+assertRoutePermissions('app.post("/api/library/books"', ["library.tab.catalog", "library.action.manage-catalog"]);
+assertRoutePermissions('app.post("/api/library/checkout"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
+assertRoutePermissions('app.post("/api/library/returns"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
+assertRoutePermissions('app.get("/api/tahfidz/achievements"', ["tahfidz.tab.badges"]);
+assertRoutePermissions('app.get("/api/cbt/admin/questions"', ["cbt.tab.questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
+assertRoutePermissions('app.post("/api/cbt/questions"', ["cbt.tab.questions", "cbt.action.manage-questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
+assertRoutePermissions('app.get("/api/academic/snapshot"', ["hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions"]);
+assertRoutePermissions('app.get("/api/academic/records"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment", "canReadAcademicStudentRoster"]);
+assertRoutePermissions('app.get("/api/academic/students"', ["academic.tab.assessment", "canReadAcademicStudentRoster"]);
+assertRoutePermissions('app.get("/api/academic/classes"', ["academic.tab.schedule", "academic.tab.journal"]);
+assertRoutePermissions('app.get("/api/academic/schedule-conflicts"', ["academic.tab.conflict-resolver", "academic.action.resolve-conflicts"]);
+assertRoutePermissions('app.get("/api/academic/report-cards"', ["academic.tab.report-card", "academic.field.student-roster"]);
+assertRoutePermissions('app.post("/api/academic/report-cards"', ["academic.tab.report-card", "academic.field.student-roster", "academic.action.manage-report-card"]);
+assertRoutePermissions('app.post("/api/academic/classes/unit-assignment"', ["academic.action.map-class-units"]);
+assertRoutePermissions('app.post("/api/academic/:kind"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment", "canReadAcademicStudentRoster"]);
+assertRoutePermissions('app.get("/api/boarding/snapshot"', ["boarding.tab.rooms", "listSupabaseBoardingSnapshot"]);
+assertRoutePermissions('app.get("/api/boarding/attendance"', ["boarding.tab.attendance", "getSupabaseBoardingAttendance"]);
+assertRoutePermissions('app.get("/api/boarding/discipline"', ["boarding.tab.discipline", "listSupabaseBoardingDiscipline"]);
+assertRoutePermissions('app.get("/api/boarding/permits"', ["boarding.tab.permits", "listSupabaseBoardingPermits"]);
+const fieldProjectionSource = [
+  "src/server/supabaseOnboarding.ts",
+  "src/server/supabaseBoardingAttendance.ts",
+  "src/server/supabaseBoardingDiscipline.ts",
+  "src/server/supabaseBoardingPermits.ts",
+].map((path) => readFileSync(path, "utf8")).join("\n");
+for (const permission of ["boarding.field.student-identifiers", "boarding.field.permit-identifiers"]) {
+  assert.ok(fieldProjectionSource.includes(`"${permission}"`), `Boarding API projections must enforce ${permission}.`);
+}
+const financeSnapshotSource = readFileSync(new URL("../src/server/supabaseFinance.ts", import.meta.url), "utf8");
+assert.match(financeSnapshotSource, /const canReadExpenses = canRead\("finance\.tab\.expenses"\)\s*&&\s*canRead\("finance\.field\.expense-requests"\)/, "Finance snapshots must honor the expense data permission.");
+const financePageSource = readFileSync(new URL("../src/pages/SupabaseFinanceManager.tsx", import.meta.url), "utf8");
+assert.match(financePageSource, /canReadExpenseRequests\s*=\s*isRolePermissionAllowed\(role,\s*"finance\.field\.expense-requests"/, "Finance UI must use the expense data permission.");
+assert.match(financePageSource, /canReadExpenseRequests\s*\?\s*\[\{\s*id:\s*"expenses"/, "The expense tab must remain available to authorized reviewers even when submitting is denied.");
+const boardingFacilityPageSource = readFileSync(new URL("../src/pages/SupabaseBoardingFacilityOpsManager.tsx", import.meta.url), "utf8");
+const boardingFacilityServiceSource = readFileSync(new URL("../src/server/supabaseBoardingFacilityOps.ts", import.meta.url), "utf8");
+assert.match(boardingFacilityPageSource, /\.\.\.\(canReadFacilityAudits\s*\?\s*\[\{\s*id:\s*"audits"/, "The read-only audit view remains visible without audit write permission.");
+assert.match(boardingFacilityPageSource, /\.\.\.\(canReadFacilityTickets\s*\?\s*\[\{\s*id:\s*"tickets"/, "The facility ticket view follows its own tab permission.");
+assert.match(boardingFacilityServiceSource, /!canReadFacilityTickets\s*\?\s*Promise\.resolve\(\[\]\)\s*:\s*rows\("boarding_facility_tickets"/, "The service must not query facility tickets when that tab is denied.");
+assert.match(boardingFacilityServiceSource, /if\s*\(!canReadAnyFacilityOps\)\s*return\s*\{\s*rooms:\s*\[\],\s*audits:\s*\[\],\s*tickets:\s*\[\]/, "The service must return an empty snapshot before querying room or facility records when both views are denied.");
+assert.match(readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8"), /"facility-audits": "Audit kebersihan"/, "Audit permission labels use product Indonesian.");
+assert.match(readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8"), /"facility-tickets": "Tiket fasilitas"/, "Facility-ticket permission labels use product Indonesian.");
+assertRoutePermissions('app.get("/api/lms/snapshot"', ["hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions"]);
+assertRoutePermissions('app.post("/api/lms/catalog/:action"', ["lms.tab.categories", "lms.tab.courses", "lms.tab.assessments", "lms.field.student-roster"]);
+assertRoutePermissions('app.post("/api/lms/progress"', ["lms.tab.courses", "lms.action.track-progress"]);
+assertRoutePermissions('app.post("/api/lms/learning-records"', ["lms.tab.courses", "lms.action.save-private-note", "lms.action.comment-material"]);
+assertRoutePermissions('app.post("/api/lms/assignments/:assignmentId/submissions"', ["lms.tab.assessments", "lms.action.submit-assignment"]);
+assertRoutePermissions('app.patch("/api/lms/submissions/:submissionId/grade"', ["lms.tab.submissions", "lms.action.grade-submission"]);
+assertRoutePermissions('app.get("/api/communication/announcements"', ["communication.tab.announcements"]);
+assertRoutePermissions('app.post("/api/communication/announcements"', ["communication.tab.announcements", "communication.action.publish-announcement"]);
+assertRoutePermissions('app.post("/api/communication/announcements/:announcementId/acknowledge"', ["communication.tab.announcements", "communication.action.acknowledge-announcement"]);
+assertRoutePermissions('app.get("/api/communication/ops"', ["communication.tab.announcements", "communication.tab.helpdesk", "communication.tab.messages", "communication.tab.templates"]);
+assertRoutePermissions('app.post("/api/communication/tickets"', ["communication.tab.helpdesk", "communication.action.create-ticket"]);
+assertRoutePermissions('app.post("/api/communication/tickets/:ticketId/status"', ["communication.tab.helpdesk", "communication.action.transition-ticket"]);
+assertRoutePermissions('app.post("/api/communication/messages"', ["communication.tab.messages", "communication.action.send-message"]);
+assertRoutePermissions('app.post("/api/communication/messages/:messageId/status"', ["communication.tab.messages", "communication.action.update-message-status"]);
+assertRoutePermissions('app.post("/api/communication/templates"', ["communication.tab.templates", "communication.action.manage-templates"]);
+assertRoutePermissions('app.post("/api/cbt/exams"', ["cbt.tab.exams", "cbt.field.student-roster", "cbt.action.manage-exams", "cbt.action.manage-assignments"]);
+assertRoutePermissions('app.post("/api/cbt/exams/:examId/start"', ["cbt.tab.student-exam", "cbt.action.start-exam", "cbt.action.save-answer", "cbt.action.submit-exam"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/search"', ["ppdb.tab.candidates", "projectPpdbCandidatePage"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/preview"', ["ppdb.action.import-candidates"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates"', ["ppdb.action.create-candidate", "ppdb.action.import-candidates"]);
+assertRoutePermissions('app.patch("/api/ppdb/candidates/:candidateId"', ["requirePpdbCandidatePatchPermissions"]);
+assertRoutePermissions('app.get("/api/ppdb/candidates/:candidateId/documents/:documentKey"', ["ppdb.action.download-documents", "ppdb.field.document-status"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/:candidateId/documents/:documentKey"', ["ppdb.action.upload-documents", "ppdb.field.document-status"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/:candidateId/bills"', ["ppdb.action.issue-bills", "ppdb.field.billing-status"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/:candidateId/onboard"', ["loadPpdbOnboardingActor"]);
+const ppdbOnboardingActorStart = apiSource.indexOf("const loadPpdbOnboardingActor");
+const ppdbOnboardingActorEnd = apiSource.indexOf('app.post("/api/ppdb/candidates/:candidateId/onboard"', ppdbOnboardingActorStart);
+const ppdbOnboardingActorSource = apiSource.slice(ppdbOnboardingActorStart, ppdbOnboardingActorEnd);
+assert.ok(ppdbOnboardingActorSource.includes('"ppdb.action.onboard-student"'), "PPDB onboarding actor guard enforces the account-level action permission");
+assert.ok(ppdbOnboardingActorSource.includes('"ppdb.field.onboarding-status"'), "PPDB onboarding actor guard enforces the onboarding-status data permission");
+for (const permissionId of [
+  "ppdb.action.update-stage", "ppdb.action.evaluate-entry-exam", "ppdb.action.evaluate-interview",
+  "ppdb.action.evaluate-religious", "ppdb.action.manage-notes", "ppdb.field.assessment-scores",
+  "ppdb.field.religious-assessment", "ppdb.field.internal-notes",
+]) assert.ok(apiSource.includes(`"${permissionId}"`), `PPDB update guard enforces ${permissionId}.`);
+
+const pegawaiCooperativePermissions = {
+  cooperative: true,
+  "cooperative.tab.pos": true,
+  "cooperative.action.process-sale": true,
+  "cooperative.field.product-prices": true,
+  "cooperative.field.wallet-identifiers": true,
+  "cooperative.field.wallet-balances": true,
+};
+assert.equal(isRolePermissionAllowed("Pegawai", "cooperative.action.process-sale", pegawaiCooperativePermissions), true, "a Pegawai cashier can process a sale only with the POS tab and required sale data");
+assert.equal(isRolePermissionAllowed("Pegawai", "cooperative.action.create-product", { ...pegawaiCooperativePermissions, "cooperative.action.create-product": true }), false, "a cashier cannot create products even if a crafted override is supplied");
+const pegawaiCooperativeAccess = getCooperativeReadAccess("Pegawai", pegawaiCooperativePermissions);
+assert.equal(pegawaiCooperativeAccess.pos, true);
+assert.equal(pegawaiCooperativeAccess.inventory, false);
+assert.equal(pegawaiCooperativeAccess.transactions, false);
+const projectedPegawaiCooperative = projectCooperativeSnapshot({
+  products: [{ id: "product-1", sku: "KOP-001", name: "Buku", category: "ATK", stock: 8, costPrice: 1200, price: 2000, reorderPoint: 2, expiryDate: null, status: "active" }],
+  suppliers: [{ id: "supplier-1", name: "Pemasok Uji", contact: "08123456789", pic: "PIC Uji" }],
+  wallets: [{ id: "wallet-1", studentId: "student-1", student: "Santri Uji", nis: "NIS-001", grade: "VII", balance: 50000, limit: 10000, status: "active" }],
+  sales: [{ id: "sale-1", walletId: "wallet-1", studentId: "student-1", studentName: "Santri Uji", grade: "VII", date: "2026-12-11", businessDate: "2026-12-11", total: 2000, status: "confirmed", items: [{ id: "line-1", name: "Buku", quantity: 1, price: 2000, costPrice: 1200, lineTotal: 2000 }] }],
+  walletLedger: [{ id: "ledger-1", walletId: "wallet-1", studentId: "student-1", type: "purchase", amount: 2000, balanceAfter: 48000, reference: "sale-1", createdAt: "2026-12-11T00:00:00Z" }],
+}, pegawaiCooperativeAccess);
+assert.equal(projectedPegawaiCooperative.products[0].costPrice, null, "cashier responses exclude product cost");
+assert.equal(projectedPegawaiCooperative.products[0].price, 2000, "cashier responses retain the sale price needed at POS");
+assert.deepEqual(projectedPegawaiCooperative.suppliers, [], "cashier responses exclude supplier records");
+assert.equal(projectedPegawaiCooperative.sales.length, 0, "cashier responses exclude transaction history when its tab is denied");
+assert.equal(projectedPegawaiCooperative.wallets[0].balance, 50000, "the explicitly granted POS wallet balance is available for checkout");
+assert.deepEqual(projectedPegawaiCooperative.walletLedger, [], "cashier responses exclude the wallet ledger without its permission");
+
+const laundryAdminPermissions = getUserOverridableRolePermissionIds("Admin");
+for (const permissionId of [
+  "laundry.tab.scan", "laundry.tab.orders", "laundry.tab.quotas", "laundry.tab.labels", "laundry.tab.history", "laundry.tab.settings",
+  "laundry.action.create-order", "laundry.action.transition-order", "laundry.action.cancel-order", "laundry.action.manage-settings",
+  "laundry.field.student-directory", "laundry.field.student-identifiers", "laundry.field.order-details", "laundry.field.quota-financials",
+]) assert.ok(laundryAdminPermissions.includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), `${permissionId} can be customized per Admin account`);
+const laundryLimitedActor = { role: "Admin", modulePermissions: {
+  laundry: true,
+  "laundry.tab.scan": false, "laundry.tab.orders": false, "laundry.tab.quotas": true,
+  "laundry.tab.labels": false, "laundry.tab.history": false, "laundry.tab.settings": false,
+  "laundry.field.student-directory": false, "laundry.field.student-identifiers": false,
+  "laundry.field.order-details": false, "laundry.field.quota-financials": false,
+} };
+assert.deepEqual(getLaundryVisibleTabIds(laundryLimitedActor), ["quotas"], "Laundry account overrides expose only the selected tab");
+assert.equal(isRolePermissionAllowed("Admin", "laundry.action.create-order", laundryLimitedActor.modulePermissions), false, "creating an order requires the student directory data permission");
+assert.equal(isRolePermissionAllowed("Admin", "laundry.action.manage-settings", laundryLimitedActor.modulePermissions), false, "changing laundry settings requires quota financial data access");
+assert.equal(isRolePermissionAllowed("Ustadz", "laundry.tab.orders", { "laundry.tab.orders": true }), false, "Laundry per-account controls cannot elevate Ustadz beyond the role ceiling");
+const projectedLaundry = projectLaundrySnapshotForPermissions({
+  timeZone: "Asia/Jakarta", period: "2026-11", settings: { monthlyQuotaKg: 20, excessRatePerKg: 15000, updatedAt: "2026-11-01T00:00:00Z" },
+  students: [{ id: "student-1", name: "Santri Uji", nis: "NIS-001", room: "Kamar A" }],
+  orders: [
+    { id: "order-active", orderNumber: "LDY-001", studentId: "student-1", student: "Santri Uji", nis: "NIS-001", room: "Kamar A", weightKg: 3, pieces: 4, status: "received", receivedAt: "2026-11-01T00:00:00Z", collectedAt: null },
+    { id: "order-old", orderNumber: "LDY-000", studentId: "student-1", student: "Santri Uji", nis: "NIS-001", room: "Kamar A", weightKg: 2, pieces: 2, status: "collected", receivedAt: "2026-10-01T00:00:00Z", collectedAt: "2026-10-02T00:00:00Z" },
+  ],
+  quotas: [{ id: "student-1", name: "Santri Uji", nis: "NIS-001", room: "Kamar A", monthlyQuotaKg: 20, usedKg: 23, remainingKg: 0, excessKg: 3, estimatedCharge: 45000 }],
+}, laundryLimitedActor);
+assert.equal(projectedLaundry.students.length, 0, "student roster is omitted when its data permission is denied");
+assert.equal(projectedLaundry.orders.length, 0, "order rows from tabs the account cannot open are omitted");
+assert.equal(projectedLaundry.settings, undefined, "settings are omitted when the settings tab is denied");
+assert.equal(projectedLaundry.quotas[0].name, "Santri", "quota identity is generalized when directory access is denied");
+assert.equal(projectedLaundry.quotas[0].estimatedCharge, null, "quota and financial values are removed when their data permission is denied");
+const pegawaiLaundryActor = { role: "Pegawai", modulePermissions: {
+  laundry: true,
+  "laundry.tab.orders": true,
+  "laundry.action.create-order": true,
+  "laundry.field.student-directory": true,
+  "laundry.field.student-identifiers": true,
+  "laundry.field.order-details": true,
+} };
+assert.deepEqual(getLaundryVisibleTabIds(pegawaiLaundryActor), ["orders"], "Pegawai Laundry sees only the explicitly assigned orders tab");
+assert.equal(isRolePermissionAllowed("Pegawai", "laundry.action.create-order", pegawaiLaundryActor.modulePermissions), true, "Pegawai can create an order when the tab and student directory are assigned");
+assert.equal(isRolePermissionAllowed("Pegawai", "laundry.action.cancel-order", { ...pegawaiLaundryActor.modulePermissions, "laundry.action.cancel-order": true }), false, "Pegawai cannot cancel orders even with a crafted override");
+const projectedPegawaiLaundry = projectLaundrySnapshotForPermissions({
+  settings: { monthlyQuotaKg: 20, excessRatePerKg: 15000 },
+  students: [{ id: "student-1", name: "Santri Uji", nis: "NIS-001", room: "Kamar A" }],
+  orders: [{ id: "order-1", studentId: "student-1", student: "Santri Uji", nis: "NIS-001", room: "Kamar A", weightKg: 3, pieces: 4, status: "received", receivedAt: "2026-12-11T00:00:00Z" }],
+  quotas: [{ id: "student-1", name: "Santri Uji", nis: "NIS-001", monthlyQuotaKg: 20, usedKg: 3, estimatedCharge: 0 }],
+}, pegawaiLaundryActor);
+assert.equal(projectedPegawaiLaundry.orders[0].nis, "NIS-001", "assigned laundry orders retain identifiers needed by the worker workflow");
+assert.equal(projectedPegawaiLaundry.settings, undefined, "Laundry settings remain hidden from Pegawai");
+assert.deepEqual(projectedPegawaiLaundry.quotas, [], "quota and financial views remain hidden from Pegawai");
+assert.ok(apiSource.includes("projectLaundrySnapshotForPermissions"), "Laundry snapshot route projects data according to account permissions");
+assert.ok(apiSource.includes('requireLaundryPermission(actor, "laundry.action.create-order")'), "Laundry create endpoint checks the account-level action permission");
+assert.ok(apiSource.includes('requireLaundryPermission(actor, req.body?.status === "cancelled" ? "laundry.action.cancel-order"'), "Laundry status endpoint distinguishes cancellation from normal transitions");
+assert.ok(apiSource.includes('requireLaundryPermission(actor, "laundry.action.manage-settings")'), "Laundry settings endpoint checks the account-level action permission");
+
+for (const permissionId of [
+  "alumni.tab.directory", "alumni.tab.tracer", "alumni.tab.community", "alumni.tab.donations",
+  "alumni.action.record-graduation", "alumni.action.manage-tracer", "alumni.action.create-community-event", "alumni.action.transition-community-event",
+  "alumni.field.directory", "alumni.field.eligible-students", "alumni.field.student-identifiers", "alumni.field.tracer-results",
+  "alumni.field.tracer-identities", "alumni.field.community-events", "alumni.field.community-members",
+]) assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), `${permissionId} can be customized per Admin account`);
+const alumniLimitedActor = { role: "Admin", modulePermissions: {
+  alumni: true,
+  "alumni.tab.directory": false, "alumni.tab.tracer": true, "alumni.tab.community": false, "alumni.tab.donations": true,
+  "alumni.field.directory": false, "alumni.field.eligible-students": false, "alumni.field.student-identifiers": false,
+  "alumni.field.tracer-results": true, "alumni.field.tracer-identities": false,
+  "alumni.field.community-events": false, "alumni.field.community-members": false,
+} };
+assert.deepEqual(getAlumniVisibleTabIds(alumniLimitedActor), ["tracer", "donations"], "Alumni tabs follow account-level overrides");
+assert.equal(isRolePermissionAllowed("Admin", "alumni.action.manage-tracer", alumniLimitedActor.modulePermissions), false, "Tracer edits require identity data and may not bypass a denied parent");
+assert.equal(isRolePermissionAllowed("Ustadz", "alumni.tab.directory", { "alumni.tab.directory": true }), false, "Alumni overrides cannot elevate Ustadz beyond the role ceiling");
+const projectedAlumni = projectAlumniSnapshotForPermissions({
+  alumni: [{ id: "alumni-1", studentId: "student-1", name: "Alumni Uji", nis: "NIS-001", grade: "IX", graduationYear: 2026, graduatedAt: "2026-06-01" }],
+  eligibleStudents: [{ id: "student-2", name: "Santri Uji", nis: "NIS-002", grade: "IX", status: "Active" }],
+}, alumniLimitedActor);
+assert.equal(projectedAlumni.alumni.length, 0, "alumni identities are omitted when directory access is denied");
+assert.equal(projectedAlumni.eligibleStudents.length, 0, "eligible student identities are omitted when their field permission is denied");
+const tracerRows = projectAlumniTracerSnapshotForPermissions({ responses: [{ id: "response-1", alumniProfileId: "alumni-1", surveyYear: 2026, activityStatus: "employed" }] }, alumniLimitedActor);
+assert.equal(tracerRows.responses[0].alumniProfileId, "", "Tracer outcomes can be viewed without disclosing the associated alumni identity");
+const hiddenEvents = projectAlumniCommunityEventsForPermissions({ events: [{ id: "event-1", title: "Reuni" }] }, alumniLimitedActor);
+assert.deepEqual(hiddenEvents.events, [], "community details are omitted when their tab is denied");
+assertRoutePermissions('app.get("/api/alumni"', ["getAlumniVisibleTabIds", "projectAlumniSnapshotForPermissions"]);
+assertRoutePermissions('app.post("/api/alumni/graduations"', ["alumni.action.record-graduation"]);
+assertRoutePermissions('app.get("/api/alumni/tracer"', ["alumni.tab.tracer", "projectAlumniTracerSnapshotForPermissions"]);
+assertRoutePermissions('app.post("/api/alumni/tracer"', ["alumni.action.manage-tracer"]);
+assertRoutePermissions('app.get("/api/alumni/events"', ["alumni.tab.community", "projectAlumniCommunityEventsForPermissions"]);
+assertRoutePermissions('app.post("/api/alumni/events"', ["alumni.action.create-community-event"]);
+assertRoutePermissions('app.post("/api/alumni/events/:eventId/status"', ["alumni.action.transition-community-event"]);
+
+for (const permissionId of [
+  "users.tab.directory", "users.action.create-account", "users.action.update-profile", "users.action.manage-access",
+  "users.action.change-status", "users.action.reset-password", "users.action.invite-guardian", "users.field.account-identity",
+  "users.field.account-email", "users.field.account-role", "users.field.account-status", "users.field.module-access",
+  "users.field.organization-unit", "users.field.linked-student-identity", "users.field.linked-student-identifiers",
+  "users.field.guardian-links", "users.field.security-status",
+]) assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), `${permissionId} can be customized per Admin account`);
+const usersLimitedActor = { role: "Admin", modulePermissions: {
+  users: true,
+  "users.tab.directory": true,
+  "users.field.account-identity": true,
+  "users.field.account-email": false,
+  "users.field.account-role": false,
+  "users.field.account-status": true,
+  "users.field.module-access": false,
+  "users.field.organization-unit": false,
+  "users.field.linked-student-identity": false,
+  "users.field.linked-student-identifiers": false,
+  "users.field.guardian-links": false,
+  "users.field.security-status": false,
+} };
+assert.equal(hasUserManagementPermission(usersLimitedActor, "users.action.manage-access"), false, "User access management requires both role and module access fields");
+assert.equal(hasUserManagementPermission({ role: "Ustadz", modulePermissions: { users: true, "users.action.create-account": true } }, "users.action.create-account"), false, "User-management permissions cannot elevate a staff role");
+const projectedUser = projectUserManagementProfile({ uid: "user-1", name: "Admin Uji", email: "admin@example.invalid", role: "Admin", status: "active", modulePermissions: { finance: true }, linkedSantriId: "student-001", linkedSantriName: "Santri Uji", linkedSantriNis: "NIS-001", mustChangePassword: true }, usersLimitedActor);
+assert.equal(projectedUser.name, "Admin Uji");
+assert.equal(projectedUser.email, "", "email is omitted when its field permission is denied");
+assert.equal(projectedUser.role, "", "role is omitted when its field permission is denied");
+assert.deepEqual(projectedUser.modulePermissions, {}, "per-user module permissions are omitted when access-summary permission is denied");
+assert.equal(projectedUser.linkedSantriName, null, "linked student names are omitted when their field permission is denied");
+assert.equal(projectedUser.linkedSantriId, null, "linked student IDs are omitted when linked-student identifier permission is denied");
+assert.equal(projectedUser.mustChangePassword, undefined, "security flags are omitted when their field permission is denied");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("donation.action.void-transactions"), "Admin accounts can separately limit financial reversal rights");
+assert.equal(isRolePermissionAllowed("Admin", "donation.action.record-transactions", { "donation.field.donation-amounts": false }), false, "recording donations requires visible amount fields");
+const donationAccess = getDonationReadAccess("Admin", {
+  "donation.tab.overview": true,
+  "donation.tab.campaigns": true,
+  "donation.tab.transactions": false,
+  "donation.tab.donors": false,
+  "donation.tab.waqf": false,
+  "donation.field.campaign-financials": false,
+  "donation.field.donation-amounts": false,
+});
+const projectedDonation = projectDonationSnapshot({
+  campaigns: [{ id: "campaign-1", title: "Beasiswa", target: 1000000, current: 250000, status: "active" }],
+  donors: [{ id: "donor-1", name: "Donatur Uji", email: "donor@example.invalid", phone: "08123456789", lifetime: 250000 }],
+  donations: [{ id: "donation-1", donorName: "Donatur Uji", amount: 250000, receipt_number: "KW-001", reference_note: "transfer", status: "confirmed" }],
+  waqfAssets: [{ id: "asset-1", name: "Tanah", value: 10000000 }],
+  summary: { totalConfirmed: 250000, waqfAssetValue: 10000000, monthly: [{ month: "2026-11", total: 250000 }] },
+}, donationAccess);
+assert.equal(projectedDonation.campaigns[0].target, 0, "campaign targets are not returned without campaign financial permission");
+assert.equal(projectedDonation.campaigns[0].current, 0, "campaign realization is not returned without amount permission");
+assert.equal(projectedDonation.donations.length, 0, "transactions are omitted when their tab is denied");
+assert.equal(projectedDonation.donors.length, 0, "donor contact records are omitted when the donor tab is denied");
+assert.equal(projectedDonation.waqfAssets.length, 0, "waqf assets are omitted when their tab is denied");
+const pegawaiDonationPermissions = {
+  donation: true,
+  "donation.tab.transactions": true,
+  "donation.action.record-transactions": true,
+  "donation.field.donor-identities": true,
+  "donation.field.donation-amounts": true,
+  "donation.field.transaction-notes": true,
+  "donation.field.receipt-identifiers": true,
+};
+assert.equal(isRolePermissionAllowed("Pegawai", "donation.action.record-transactions", pegawaiDonationPermissions), true, "Pegawai ZIZWAF can record an assigned transaction with its required fields");
+assert.equal(isRolePermissionAllowed("Pegawai", "donation.action.void-transactions", { ...pegawaiDonationPermissions, "donation.action.void-transactions": true }), false, "Pegawai cannot void a transaction even with a crafted override");
+const pegawaiDonationAccess = getDonationReadAccess("Pegawai", pegawaiDonationPermissions);
+const projectedPegawaiDonation = projectDonationSnapshot({
+  donors: [{ id: "donor-1", name: "Donatur Uji", email: "donor@example.invalid", phone: "08123456789" }],
+  donations: [{ id: "donation-1", donor_id: "donor-1", donorName: "Donatur Uji", campaignTitle: "Operasional", amount: 50000, receipt_number: "ZWF-001", reference_note: "UAT", status: "confirmed" }],
+  waqfAssets: [{ id: "asset-1", name: "Tanah Wakaf", value: 10000000 }],
+  summary: { totalConfirmed: 50000, donorCount: 1, waqfAssetValue: 10000000 },
+}, pegawaiDonationAccess);
+assert.deepEqual(projectedPegawaiDonation.donors, [], "transaction staff do not receive the donor-directory response");
+assert.equal(projectedPegawaiDonation.donations[0].amount, 50000, "assigned donation transaction values remain available for receipt workflow");
+assert.equal(projectedPegawaiDonation.donations[0].receipt_number, "ZWF-001");
+assert.equal(projectedPegawaiDonation.donations[0].reference_note, "UAT");
+assert.equal(projectedPegawaiDonation.waqfAssets.length, 0, "transaction staff do not receive waqf asset records");
+assert.equal(projectedPegawaiDonation.summary.totalConfirmed, 0, "overview totals remain hidden when the overview permission is denied");
+for (const permissionId of [
+  "crm.tab.directory", "crm.tab.pipeline", "crm.tab.broadcast", "crm.tab.analytics",
+  "crm.action.manage-contacts", "crm.action.record-interactions", "crm.action.preview-audience", "crm.action.send-broadcast",
+  "crm.field.contact-identities", "crm.field.contact-channels", "crm.field.lifecycle-stage", "crm.field.marketing-consent",
+  "crm.field.interaction-history", "crm.field.analytics-metrics", "crm.field.broadcast-audience",
+]) assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), `${permissionId} can be customized per Admin account`);
+assert.equal(isRolePermissionAllowed("Admin", "crm.action.send-broadcast", { "crm.field.contact-channels": false }), false, "sending cannot be granted without access to the recipient channel");
+assert.equal(isRolePermissionAllowed("Ustadz", "crm.tab.directory", { "crm.tab.directory": true }), false, "CRM permissions cannot raise Ustadz above the role ceiling");
+const crmLimitedAccess = getCrmReadAccess("Admin", {
+  "crm.tab.directory": true,
+  "crm.field.contact-identities": true,
+  "crm.field.contact-channels": false,
+  "crm.field.lifecycle-stage": false,
+  "crm.field.marketing-consent": false,
+  "crm.field.interaction-history": false,
+  "crm.tab.analytics": false,
+  "crm.field.analytics-metrics": false,
+});
+assert.deepEqual(filterCrmContactsQuery({ search: "alamat@example.invalid", lifecycleStage: "active", contactType: "parent", cursor: "c1" }, crmLimitedAccess), {
+  contactType: "parent", cursor: "c1",
+}, "hidden channel and stage filters are removed before database lookup");
+const projectedCrm = projectCrmContactsPage({
+  contacts: [{ id: "contact-1", contactType: "parent", name: "Wali Uji", organizationName: "Pesantren Uji", email: "wali@example.invalid", phone: "08123456789", lifecycleStage: "active", marketingConsent: "granted", consentSource: "formulir", interactionCount: 4, lastInteractionAt: "2026-11-29T00:00:00Z" }],
+  summary: { totalContacts: 1, openLeads: 2, interactionsLast30Days: 3, marketingConsentedContacts: 1 },
+  nextCursor: "cursor",
+}, crmLimitedAccess, "directory");
+assert.equal(projectedCrm.contacts[0].name, "Wali Uji");
+assert.equal(projectedCrm.contacts[0].email, "", "contact channels are stripped before the response is returned");
+assert.equal(projectedCrm.contacts[0].phone, "", "phone numbers are stripped before the response is returned");
+assert.equal(projectedCrm.contacts[0].lifecycleStage, "", "stage is stripped before the response is returned");
+assert.equal(projectedCrm.contacts[0].marketingConsent, "unknown", "consent data is stripped before the response is returned");
+assert.equal(projectedCrm.contacts[0].interactionCount, 0, "interaction counts are stripped before the response is returned");
+assert.equal(projectedCrm.summary.totalContacts, 0, "analytics are omitted when the analytics permission is denied");
+assertRoutePermissions('app.get("/api/crm/contacts"', ["requireCrmPermission(actor, `crm.tab.${view}`", "filterCrmContactsQuery", "projectCrmContactsPage"]);
+assertRoutePermissions('app.get("/api/crm/contacts/:contactId/interactions"', ["crm.tab.directory", "crm.field.interaction-history", "projectCrmInteractionsPage"]);
+assertRoutePermissions('app.post("/api/crm/broadcasts"', ["crm.action.preview-audience", "crm.action.send-broadcast"]);
+for (const permissionId of [
+  "marketplace.tab.storefront", "marketplace.tab.orders", "marketplace.tab.inventory", "marketplace.tab.analytics",
+  "marketplace.action.manage-products", "marketplace.action.adjust-stock", "marketplace.action.create-order", "marketplace.action.transition-order",
+  "marketplace.field.product-catalog", "marketplace.field.product-prices", "marketplace.field.stock-balances",
+  "marketplace.field.order-identities", "marketplace.field.order-values", "marketplace.field.order-items",
+  "marketplace.field.order-status", "marketplace.field.inventory-movements", "marketplace.field.analytics-metrics",
+]) assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), `${permissionId} can be customized per Admin account`);
+assert.equal(isRolePermissionAllowed("Admin", "marketplace.action.create-order", { "marketplace.field.product-prices": false }), false, "order creation requires price visibility");
+assert.equal(isRolePermissionAllowed("Ustadz", "marketplace.tab.orders", { "marketplace.tab.orders": true }), false, "marketplace permissions cannot elevate Ustadz above the role ceiling");
+const marketplaceLimitedAccess = getMarketplaceReadAccess("Admin", {
+  "marketplace.tab.orders": true,
+  "marketplace.field.order-identities": false,
+  "marketplace.field.order-values": false,
+  "marketplace.field.order-items": true,
+  "marketplace.field.order-status": true,
+});
+const projectedMarketplace = projectMarketplaceSnapshot({
+  products: [{ id: "product-1", sku: "SKU-1", name: "Buku", category: "Kitab", price: 50000, stock: 12 }],
+  orders: [{ id: "order-1", customer: "Wali Uji", type: "Parent", status: "pending", total: 50000, items: 1, lines: [{ id: "line-1", product_name_snapshot: "Buku", quantity: 1, unit_price: 50000, line_total: 50000 }] }],
+  movements: [{ id: "movement-1", reason: "stok awal" }], productCategories: [],
+}, marketplaceLimitedAccess, "orders");
+assert.equal(projectedMarketplace.orders[0].customer, "", "buyer names are removed before the API response");
+assert.equal(projectedMarketplace.orders[0].total, null, "order values are removed before the API response");
+assert.equal(projectedMarketplace.orders[0].lines[0].unit_price, null, "item values are removed before the API response");
+assert.equal(projectedMarketplace.orders[0].status, "pending", "order status remains available when its field permission is granted");
+assert.deepEqual(projectedMarketplace.products, [], "non-view product data is omitted from order snapshots");
+const marketplaceAnalyticsWithoutOrderStatus = projectMarketplaceSnapshot({
+  products: [], productCategories: [], movements: [],
+  orders: [{ status: "delivered", total: 100 }, { status: "pending", total: 25 }],
+}, getMarketplaceReadAccess("Admin", {
+  "marketplace.tab.analytics": true,
+  "marketplace.field.analytics-metrics": true,
+  "marketplace.field.order-status": false,
+  "marketplace.field.order-values": false,
+}), "analytics");
+assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.completedOrders, null, "analytics does not disclose status-derived completed counts when status access is denied");
+assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.pendingOrders, null, "analytics does not disclose status-derived pending counts when status access is denied");
+const marketplaceWithoutCatalog = projectMarketplaceSnapshot({ products: [], productCategories: [{ id: "secret-category" }] }, {
+  ...marketplaceLimitedAccess,
+  orders: false,
+  storefront: true,
+  inventory: false,
+  productCatalog: false,
+}, "storefront");
+assert.deepEqual(marketplaceWithoutCatalog.productCategories, [], "category references are hidden with the product catalog permission");
+assertRoutePermissions('app.get("/api/marketplace/snapshot"', ["marketplace.tab.${view}", "getMarketplaceReadAccess", "projectMarketplaceSnapshot"]);
+assertRoutePermissions('app.post("/api/marketplace/products"', ["marketplace.action.manage-products"]);
+assertRoutePermissions('app.post("/api/marketplace/stock-adjustments"', ["marketplace.action.adjust-stock"]);
+assertRoutePermissions('app.post("/api/marketplace/orders"', ["marketplace.action.create-order"]);
+assertRoutePermissions('app.patch("/api/marketplace/orders/:orderId/status"', ["marketplace.action.transition-order"]);
+assertRoutePermissions('app.get("/api/master-data/references"', ["requireReferenceDomainRuntimeEnabled(domain)", "marketplace.field.product-catalog"]);
+assertRoutePermissions('app.put("/api/master-data/references/:domain/:referenceId"', ["loadReferenceCatalogAdmin"]);
+assertRoutePermissions('app.post("/api/master-data/references/:domain"', ["loadReferenceCatalogAdmin"]);
+assert.ok(apiSource.includes("marketplace_product_category: marketplaceRuntimeEnabled"), "Marketplace category references follow Marketplace runtime availability, not the Data Induk flag");
+assertRoutePermissions('app.get("/api/users/guardian-candidates"', ["users.field.guardian-links"]);
+assertRoutePermissions('app.post("/api/users/guardian-invitations"', ["users.action.invite-guardian"]);
+assertRoutePermissions('app.get("/api/users/organization-units"', ["users.field.organization-unit"]);
+assertRoutePermissions('app.get("/api/users"', ["users.tab.directory", "projectUserManagementProfile"]);
+assertRoutePermissions('app.post("/api/users"', ["users.action.create-account", "users.action.manage-access"]);
+assertRoutePermissions('app.patch("/api/users/:uid"', ["users.action.update-profile", "users.action.change-status", "users.action.manage-access"]);
+assertRoutePermissions('app.post("/api/users/:uid/reset-password"', ["users.action.reset-password"]);
+assertRoutePermissions('app.get("/api/donation/snapshot"', ["getDonationReadAccess", "projectDonationSnapshot"]);
+assertRoutePermissions('app.post("/api/donation/campaigns"', ["donation.action.manage-campaigns"]);
+assertRoutePermissions('app.post("/api/donation/donors"', ["donation.action.manage-donors", "donation.field.donor-contact"]);
+assertRoutePermissions('app.post("/api/donation/waqf-assets"', ["donation.action.manage-waqf-assets"]);
+assertRoutePermissions('app.post("/api/donation/transactions"', ["donation.action.record-transactions"]);
+assertRoutePermissions('app.patch("/api/donation/transactions/:donationId/void"', ["donation.action.void-transactions"]);
+
+// Dashboard, Multi-Unit, and Finance Budget permissions are enforced on the
+// server and the JSON projections remove fields outside the selected grants.
+for (const permissionId of [
+  "dashboard.tab.overview", "dashboard.field.admissions-summary", "dashboard.field.student-summary",
+  "dashboard.field.finance-summary", "dashboard.field.operational-signals",
+  "intelligence.tab.executive", "intelligence.tab.predictive", "intelligence.tab.tahfidz-ai",
+  "intelligence.tab.warehouse", "intelligence.tab.knowledge", "intelligence.field.operational-metrics",
+  "intelligence.field.tahfidz-leaderboard", "intelligence.field.document-search",
+  "enterprise.tab.dashboard", "enterprise.tab.registry", "enterprise.tab.transfers", "enterprise.tab.billing", "enterprise.tab.analytics",
+  "enterprise.action.manage-units", "enterprise.action.map-master-data", "enterprise.action.map-finance-records",
+  "enterprise.field.unit-summary", "enterprise.field.unit-directory", "enterprise.field.unit-location", "enterprise.field.audit-history",
+  "enterprise.field.master-data-records", "enterprise.field.finance-mapping-records", "enterprise.field.finance-bills",
+  "enterprise.field.finance-expenses", "enterprise.field.finance-ledger", "enterprise.field.finance-amounts",
+  "erp.tab.budget", "erp.tab.forecast", "erp.tab.expenses", "erp.tab.approvals", "erp.tab.books", "erp.tab.statements", "erp.tab.cashflow",
+  "erp.action.manage-plans", "erp.action.approve-plans", "erp.action.close-plans", "erp.action.map-legacy-unit",
+  "erp.field.budget-plans", "erp.field.budget-allocations", "erp.field.budget-actuals", "erp.field.finance-ledger",
+  "erp.field.finance-bills", "erp.field.finance-expenses", "erp.field.finance-amounts", "cbt.tab.import",
+]) assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), `${permissionId} can be customized per Admin account`);
+assert.equal(isRolePermissionAllowed("Admin", "enterprise.action.manage-units", { "enterprise.tab.registry": false }), false, "unit mutations require the registry tab");
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.approve-plans", { "erp.tab.approvals": false }), false, "budget approval requires the approvals tab");
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.approve-plans", { "erp.field.budget-allocations": false }), false, "budget approval requires access to allocations");
+assert.equal(isRolePermissionAllowed("Ustadz", "enterprise.tab.registry", { "enterprise.tab.registry": true }), false, "enterprise grants cannot elevate Ustadz above the role ceiling");
+
+const dashboardLimited = getDashboardReadAccess("Admin", {
+  "dashboard.tab.overview": true,
+  "dashboard.field.admissions-summary": true,
+  "dashboard.field.student-summary": false,
+  "dashboard.field.finance-summary": true,
+  "dashboard.field.operational-signals": false,
+}, "dashboard");
+const projectedDashboard: Record<string, any> = projectDashboardSnapshot({
+  ppdb: { enabled: true, total: 4, accepted: 2, pending: 2, stages: [{ stage: "Accepted", count: 2, candidateNames: ["private"] }], rawRows: [{ name: "private" }] },
+  masterData: { enabled: true, activeStudents: 9, maleStudents: 5, femaleStudents: 4, identities: ["private"] },
+  finance: { enabled: true, outstandingAmount: 500, periodIncome: 250, monthlyTrend: [{ month: "2026-11", income: 250, expense: 0, internalNote: "private" }], rawRows: ["private"] },
+  periodStart: "2026-11-01T00:00:00.000Z", periodEnd: "2026-11-30T23:59:59.000Z", unexpected: "private",
+}, dashboardLimited);
+assert.equal(projectedDashboard.ppdb.total, 4);
+assert.equal(projectedDashboard.ppdb.stages[0].candidateNames, undefined, "dashboard aggregation does not expose candidate identities");
+assert.equal(projectedDashboard.ppdb.rawRows, undefined, "unknown dashboard payload fields are not forwarded");
+assert.deepEqual(projectedDashboard.masterData, { enabled: false }, "student aggregates are removed when the field permission is denied");
+assert.equal(projectedDashboard.finance.outstandingAmount, 500);
+assert.equal(projectedDashboard.finance.monthlyTrend[0].internalNote, undefined, "finance projection forwards only aggregate fields");
+assert.equal(projectedDashboard.unexpected, undefined);
+
+const enterpriseAccess = getEnterpriseReadAccess("Admin", {
+  "enterprise.tab.registry": true, "enterprise.tab.transfers": true, "enterprise.tab.billing": true, "enterprise.tab.analytics": true,
+  "enterprise.field.unit-directory": true, "enterprise.field.unit-location": false, "enterprise.field.audit-history": true,
+  "enterprise.field.master-data-records": true, "enterprise.field.finance-mapping-records": true,
+  "enterprise.field.finance-bills": true, "enterprise.field.finance-expenses": true, "enterprise.field.finance-ledger": true,
+  "enterprise.field.finance-amounts": false,
+}, "registry");
+const projectedUnits: Record<string, any> = projectEnterpriseUnitsSnapshot({
+  units: [{ id: "unit-1", code: "PST", name: "Pesantren", unitType: "pesantren", location: "private address", status: "active", createdBy: "private", internal: "private" }],
+  events: [{ id: "event-1", actorUserId: "private", before: { name: "private" }, action: "update", after: { name: "Pesantren", location: "private address", secret: "private" }, createdAt: "2026-11-29T00:00:00Z" }],
+}, enterpriseAccess);
+assert.equal(projectedUnits.units[0].location, "", "unit locations are withheld when the location field is denied");
+assert.equal(projectedUnits.units[0].createdBy, undefined, "unit actor identifiers are never forwarded");
+assert.equal(projectedUnits.events[0].actorUserId, undefined, "audit actor identifiers are not forwarded");
+assert.equal(projectedUnits.events[0].before, undefined, "audit before-images are not forwarded");
+assert.equal(projectedUnits.events[0].after.secret, undefined, "audit payloads are allow-listed");
+const unitSummaryWithoutAudit = projectEnterpriseUnitsSnapshot({
+  units: [{ id: "unit-1", status: "active" }], events: [{ id: "event-1" }],
+}, { ...enterpriseAccess, unitSummary: true, auditHistory: false, unitDirectory: false });
+assert.equal(unitSummaryWithoutAudit.summary?.auditEvents, null, "unit summary does not disclose audit counts when audit history is denied");
+assert.deepEqual(unitSummaryWithoutAudit.events, []);
+const projectedEnterpriseFinance = projectEnterpriseFinanceSnapshot({
+  bills: [{ id: "bill-1", santriName: "Santri Uji", amount: 1000, paidAmount: 500, internal: "private" }],
+  expenses: [{ id: "expense-1", description: "Operasional", amount: 200, status: "approved", unitId: "unit-1", requesterId: "private" }],
+  ledger: [{ id: "ledger-1", amount: 500, description: "Penerimaan", unitId: "unit-1", raw: "private" }],
+}, enterpriseAccess, "transfers");
+assert.deepEqual(projectedEnterpriseFinance.bills, [], "the transfers endpoint omits billing data");
+assert.equal(projectedEnterpriseFinance.ledger[0].amount, null, "enterprise ledger amounts are withheld without the amount grant");
+assert.equal(projectedEnterpriseFinance.ledger[0].raw, undefined);
+const projectedUnmapped = projectEnterpriseUnmappedFinance({ expenses: [{ id: "expense-2", category: "Umum", description: "Operasional", department: "Dapur", amount: 100, requesterName: "Private Person", private: "private" }], expenseCount: 1 }, enterpriseAccess);
+assert.equal(projectedUnmapped.expenses[0].amount, null);
+assert.equal(projectedUnmapped.expenses[0].requesterName, "", "unmapped finance records do not expose requester identity");
+assert.equal(projectedUnmapped.expenses[0].private, undefined);
+
+const budgetAccess = getFinanceBudgetReadAccess("Admin", {
+  "erp.tab.books": true, "erp.tab.statements": true, "erp.tab.approvals": true,
+  "erp.field.finance-ledger": true, "erp.field.finance-bills": true, "erp.field.finance-expenses": true,
+  "erp.field.finance-amounts": false, "erp.field.budget-plans": true, "erp.field.budget-allocations": true,
+  "erp.field.budget-actuals": false,
+}, "books");
+const projectedBudget = projectFinanceBudgetSnapshot({
+  plans: [{ id: "plan-1", notes: "Plan", createdBy: "private", lines: [{ id: "line-1", allocatedAmount: 1000, actualAmount: 900, internal: "private" }] }],
+  units: [{ id: "unit-1", name: "Pesantren", internal: "private" }],
+  financeLocked: true,
+}, budgetAccess);
+assert.equal(projectedBudget.plans[0].createdBy, undefined, "budget projections omit actor identifiers");
+assert.equal(projectedBudget.plans[0].lines[0].actualAmount, null, "actual amounts require the actuals field permission");
+assert.equal(projectedBudget.plans[0].lines[0].internal, undefined);
+const projectedBudgetBooks = projectFinanceBudgetFinanceSnapshot({ ledger: [{ id: "ledger-1", amount: 100, private: "private" }] }, budgetAccess, "books");
+assert.equal(projectedBudgetBooks.ledger[0].amount, null, "ERP ledger amounts are withheld when denied");
+assert.equal(projectedBudgetBooks.ledger[0].private, undefined);
+assert.equal(projectFinanceBudgetFinanceSnapshot({ ledger: [{ id: "ledger-1" }] }, budgetAccess, "statements").ledger.length, 0, "statement views do not include ledger rows");
+
+assertRoutePermissions('app.get("/api/dashboard/snapshot"', ["loadDashboardActor", "projectDashboardSnapshot"]);
+assertRoutePermissions('app.get("/api/erp/budget/snapshot"', ["loadFinanceBudgetActor", "projectFinanceBudgetSnapshot"]);
+assertRoutePermissions('app.post("/api/erp/budget/mutations"', ["loadFinanceBudgetActor", "erp.action.manage-plans", "erp.action.approve-plans", "erp.action.close-plans"]);
+assertRoutePermissions('app.get("/api/finance/snapshot"', ["projectFinanceBudgetFinanceSnapshot"]);
+assertRoutePermissions('app.get("/api/enterprise/units/snapshot"', ["loadEnterpriseUnitsActor", "projectEnterpriseUnitsSnapshot"]);
+assertRoutePermissions('app.post("/api/enterprise/units/mutations"', ["enterprise.action.manage-units"]);
+assertRoutePermissions('app.get("/api/enterprise/master-data/unit-assignment/unmapped"', ["loadEnterpriseUnitsMasterDataActor", "projectEnterpriseUnmappedMasterData"]);
+assertRoutePermissions('app.post("/api/enterprise/master-data/unit-assignment"', ["loadEnterpriseUnitsMasterDataActor", "assignSupabaseMasterDataUnit"]);
+assertRoutePermissions('app.get("/api/enterprise/finance/unit-assignment/unmapped"', ["loadEnterpriseUnitsFinanceActor", "projectEnterpriseUnmappedFinance"]);
+assertRoutePermissions('app.post("/api/enterprise/finance/unit-assignment"', ["loadEnterpriseUnitsFinanceActor", "assignSupabaseLegacyFinanceExpenseUnit"]);
+assertRoutePermissions('app.get("/api/enterprise/finance/snapshot"', ["loadEnterpriseUnitsFinanceActor", "projectEnterpriseFinanceSnapshot"]);
+
+// Keep the SQL RLS role ceiling aligned with the application baseline. A drift
+// here can make direct database access disagree with the visible module map.
+const roleCeilingMigration = readFileSync("supabase/migrations/20270409000000_rbac_role_module_ceiling.sql", "utf8");
+for (const [appRole, databaseRole] of [
+  ["SuperAdmin", "super_admin"],
+  ["Admin", "admin"],
+  ["Ustadz", "ustadz"],
+  ["Santri", "santri"],
+  ["Walisantri", "wali_santri"],
+] as const) {
+  const roleBlock = roleCeilingMigration.match(
+    new RegExp(`WHEN '${databaseRole}' THEN\\s+v_role_modules := ARRAY\\[([\\s\\S]*?)\\]::TEXT\\[\\];`),
+  );
+  assert.ok(roleBlock, `Migration contains a role ceiling for ${databaseRole}.`);
+  const databaseModules = [...roleBlock[1].matchAll(/'([^']+)'/g)].map(([, moduleId]) => moduleId).sort();
+  assert.deepEqual(databaseModules, [...ROLE_MODULES[appRole]].sort(), `SQL role ceiling matches the ${appRole} application baseline.`);
+}
+
+// Pegawai has no default modules, but the database role ceiling must match the
+// separate set of modules an Admin may explicitly assign to that account.
+const pegawaiRbacMigration = readFileSync("supabase/migrations/20270410000000_pegawai_operational_rbac.sql", "utf8");
+const pegawaiRoleBlock = pegawaiRbacMigration.match(
+  /WHEN 'pegawai' THEN\s+v_role_modules := ARRAY\[([\s\S]*?)\]::TEXT\[\];/,
+);
+assert.ok(pegawaiRoleBlock, "Pegawai has an explicit database role ceiling.");
+const pegawaiDatabaseModules = [...pegawaiRoleBlock[1].matchAll(/'([^']+)'/g)].map(([, moduleId]) => moduleId).sort();
+assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai has no modules enabled by default.");
+assert.deepEqual(
+  pegawaiDatabaseModules,
+  [...(ROLE_MODULE_ASSIGNMENT_CEILINGS.Pegawai || [])].sort(),
+  "SQL Pegawai module ceiling matches the app's explicit assignment ceiling.",
+);
+
+const pegawaiRbacDatabaseTests = readFileSync("supabase/tests/pegawai_operational_rbac.test.sql", "utf8");
+const pgTapPlan = Number(pegawaiRbacDatabaseTests.match(/SELECT plan\((\d+)\);/)?.[1]);
+const pgTapAssertions = [...pegawaiRbacDatabaseTests.matchAll(/^SELECT\s+(?:ok|is|throws_ok|lives_ok)\(/gm)].length;
+assert.equal(pgTapPlan, pgTapAssertions, "Pegawai pgTAP plan matches its assertion count.");
+for (const guardName of ["assert_cooperative_actor", "assert_donation_admin"]) {
+  assert.ok(pegawaiRbacDatabaseTests.includes(`public.${guardName}(`), `${guardName} has database regression coverage.`);
+}
 
 assert.deepEqual(
   ALL_MODULE_LIST.map(({ id, name, category }) => [id, name, category]),
@@ -79,4 +1391,16 @@ assert.deepEqual(
   ],
 );
 
-console.log("RBAC permissions, batas pemberian modul, dan katalog Indonesia: 20 pemeriksaan lulus");
+for (const permissionId of ["tahfidz.action.assess-audio", "tahfidz.action.comment-student", "tahfidz.action.send-reminders"]) {
+  assert.equal(getUserOverridableRolePermissionIds("Admin").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), false, `${permissionId} is not an account override without a persisted workflow`);
+  assert.equal(getUserOverridableRolePermissionIds("Ustadz").includes(permissionId as keyof typeof ROLE_PERMISSION_POLICIES), false, `${permissionId} cannot be granted to Ustadz as an account override without a persisted workflow`);
+}
+
+const tahfidzManagerSource = readFileSync(new URL("../src/pages/TahfidzManager.tsx", import.meta.url), "utf8");
+assert.match(tahfidzManagerSource, /const canUseLegacyTahfidzComments = !SUPABASE_TAHFIDZ_RUNTIME && canCommentOnStudent;/, "the comment dialog stays hidden in the Supabase runtime until a persisted workflow exists");
+assert.match(tahfidzManagerSource, /\{canUseLegacyTahfidzComments && <button/, "the unsupported comment action is not exposed in Supabase mode");
+assert.match(tahfidzManagerSource, /isCommentModalOpen && canUseLegacyTahfidzComments/, "a stale open state cannot expose the unsupported modal in Supabase mode");
+assert.match(tahfidzManagerSource, /\{canSendTahfidzReminders && !SUPABASE_TAHFIDZ_RUNTIME && <button/, "the reminder action is hidden in Supabase mode until a persisted delivery service exists");
+assert.doesNotMatch(tahfidzManagerSource, /title="Pengingat belum tersedia\."/, "the Supabase screen must not show a dead disabled reminder control");
+
+console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, dan katalog Indonesia lulus.");

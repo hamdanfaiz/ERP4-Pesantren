@@ -111,12 +111,91 @@ const sourceMigrationsWithSql = listLocalMigrations(
   readdirSync(sourceMigrationsUrl),
   (fileName) => readFileSync(new URL(fileName, sourceMigrationsUrl), 'utf8')
 );
-assert.equal(sourceMigrationsWithSql.length, 170);
+assert.equal(sourceMigrationsWithSql.length, 176);
+const donationGuardPrivilegeMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270414000000_donation_guard_service_role_revoke.sql');
+assert(donationGuardPrivilegeMigration, 'Donation guard service_role access must be revoked by a forward-only migration.');
+assert.match(donationGuardPrivilegeMigration.statements.join('\n'), /REVOKE ALL ON FUNCTION public\.assert_donation_admin\(UUID,UUID\) FROM PUBLIC,anon,authenticated,service_role;?/i);
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270404010000_crm_broadcast_idempotency.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270308000000_academic_class_unit_admin_role_baseline.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270403000000_tahfidz_unique_memorization_leaderboard.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270404000000_tahfidz_unique_ayah_projection_indexes.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270407000000_hris_shift_scheduling.sql'));
+const roleCeilingMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270409000000_rbac_role_module_ceiling.sql');
+assert(roleCeilingMigration, 'Database module access must enforce the same role ceiling as the application.');
+assert.match(roleCeilingMigration.statements.join('\n'), /CREATE OR REPLACE FUNCTION private\.has_module_access\(p_module TEXT\)/i);
+assert.match(roleCeilingMigration.statements.join('\n'), /IF NOT \(p_module\s*=\s*ANY\(v_role_modules\)\) THEN/);
+const pegawaiRoleMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270410000000_pegawai_operational_rbac.sql');
+assert(pegawaiRoleMigration, 'Operational staff role requires a dedicated, versioned database migration.');
+assert.match(pegawaiRoleMigration.statements.join('\n'), /CHECK \(role IN \([^)]*'Pegawai'[^)]*\)\)/i);
+assert.match(pegawaiRoleMigration.statements.join('\n'), /WHEN 'Pegawai' THEN 'pegawai'/i);
+assert.match(pegawaiRoleMigration.statements.join('\n'), /CREATE OR REPLACE FUNCTION private\.has_module_access\(p_module TEXT\)/i);
+const pegawaiRoleSql = pegawaiRoleMigration.statements.join('\n');
+assert.match(pegawaiRoleSql, /WHEN 'pegawai' THEN\s+v_role_modules := ARRAY\[[^\]]*'hris'[^\]]*'cooperative'[^\]]*'laundry'[^\]]*'donation'[^\]]*\]/i);
+assert.match(pegawaiRoleSql, /IF v_role = 'pegawai' THEN\s+RETURN v_permissions \? p_module\s+AND jsonb_typeof\(v_permissions -> p_module\) = 'boolean'\s+AND \(v_permissions ->> p_module\) = 'true'/i);
+const pegawaiRolePgtap = readFileSync(new URL('../supabase/tests/pegawai_operational_rbac.test.sql', import.meta.url), 'utf8');
+assert.match(pegawaiRolePgtap, /SELECT plan\(70\)/);
+assert.match(pegawaiRolePgtap, /assert_tenant_laundry_admin[\s\S]*Laundry mutation guard denies Pegawai/);
+assert.match(pegawaiRolePgtap, /assert_cooperative_actor[\s\S]*Cooperative mutation guard denies Pegawai/);
+assert.match(pegawaiRolePgtap, /assert_donation_admin[\s\S]*Donation mutation guard denies Pegawai/);
+assert.match(pegawaiRolePgtap, /hris_assert_admin[\s\S]*HRIS guard denies Pegawai[\s\S]*hris_assert_admin[\s\S]*HRIS guard accepts an explicitly assigned Pegawai/);
+assert.match(pegawaiRolePgtap, /Pegawai cannot use finance-requiring wallet operations/);
+assert.match(pegawaiRolePgtap, /Cooperative guard rejects a null module grant[\s\S]*Donation guard rejects a non-boolean module grant/);
+assert.match(pegawaiRolePgtap, /has_function_privilege\('anon', 'public\.assert_cooperative_actor\(uuid,uuid,boolean\)', 'EXECUTE'\)/i);
+assert.match(pegawaiRolePgtap, /has_function_privilege\('anon', 'public\.assert_donation_admin\(uuid,uuid\)', 'EXECUTE'\)/i);
+assert.match(pegawaiRolePgtap, /has_function_privilege\('authenticated', 'private\.has_module_access\(text\)', 'EXECUTE'\)/i);
+const operationalAdminGuardMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270411000000_align_operational_admin_module_guards.sql');
+assert(operationalAdminGuardMigration, 'Admin/SuperAdmin module guard fixes require a new versioned migration.');
+const operationalAdminGuardSql = operationalAdminGuardMigration.statements.join('\n');
+assert.match(operationalAdminGuardSql, /CREATE OR REPLACE FUNCTION public\.assert_tenant_laundry_admin/);
+assert.match(operationalAdminGuardSql, /v_role='super_admin'[\s\S]*RETURN;[\s\S]*v_role='pegawai'[\s\S]*jsonb_typeof\(v_permissions->'laundry'\) IS DISTINCT FROM 'boolean'/);
+assert.match(operationalAdminGuardSql, /CREATE OR REPLACE FUNCTION public\.assert_facility_booking_admin[\s\S]*v_role <> 'super_admin'[\s\S]*COALESCE\(v_permissions \? 'ga',FALSE\)[\s\S]*COALESCE\(v_permissions \? 'boarding',FALSE\)/);
+assert.match(pegawaiRolePgtap, /explicit JSON null override[\s\S]*non-boolean override[\s\S]*explicit boolean denial[\s\S]*SuperAdmin baseline bypasses tenant module overrides/);
+const superAdminModuleGuardMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270412000000_align_superadmin_operational_module_guards.sql');
+assert(superAdminModuleGuardMigration, 'SuperAdmin module override consistency requires a new forward-only migration.');
+const superAdminModuleGuardSql = superAdminModuleGuardMigration.statements.join('\n');
+assert.match(superAdminModuleGuardSql, /to_regprocedure\(patch\.function_signature\)/);
+assert.match(superAdminModuleGuardSql, /match_count <> 1[\s\S]*USING ERRCODE = '55000'/);
+assert.match(superAdminModuleGuardSql, /pg_get_functiondef\(function_oid\)[\s\S]*new_match_count <> 1[\s\S]*USING ERRCODE = '55000'/);
+const superAdminGuardFunctions = [
+  'manage_healthcare_record(uuid,uuid,jsonb)',
+  'create_healthcare_visit(uuid,uuid,jsonb)',
+  'create_healthcare_medicine(uuid,uuid,jsonb)',
+  'adjust_healthcare_stock(uuid,uuid,uuid,integer,text,uuid)',
+  'import_legacy_healthcare(uuid,uuid,text,jsonb)',
+  'manage_ga_facility(uuid,uuid,jsonb)',
+  'manage_ga_inventory_item_with_legacy_code(uuid,uuid,jsonb)',
+  'adjust_ga_inventory_stock(uuid,uuid,uuid,integer,text,uuid)',
+  'import_legacy_ga_assets(uuid,uuid,text,jsonb)',
+  'manage_ga_inventory_item(uuid,uuid,jsonb)',
+  'assert_marketplace_writer(uuid,uuid)',
+  'manage_marketplace_product_pre_payload_guard(uuid,uuid,jsonb)',
+  'adjust_marketplace_stock_pre_payload_guard(uuid,uuid,uuid,integer,text,uuid)',
+  'create_marketplace_order_pre_payload_guard(uuid,uuid,jsonb)',
+  'transition_marketplace_order_pre_payload_guard(uuid,uuid,uuid,text,uuid)',
+  'create_cbt_exam(uuid,uuid,uuid,jsonb,uuid[],uuid[])',
+  'upsert_cbt_question(uuid,uuid,uuid,uuid,jsonb)',
+  'save_cbt_tenant_settings(uuid,uuid,timestamptz,jsonb)',
+  'import_legacy_cbt_questions(uuid,uuid,text,jsonb)',
+  'import_legacy_cbt_settings(uuid,uuid,text,text,jsonb)',
+  'grade_lms_submission(uuid,uuid,uuid,uuid,numeric,text)',
+  'manage_lms_catalog(uuid,uuid,text,jsonb)',
+  'import_legacy_lms_catalog(uuid,uuid,text,jsonb)',
+  'save_academic_record(uuid,uuid,text,uuid,uuid,jsonb)',
+  'import_legacy_academic_records(uuid,uuid,text,jsonb)',
+  'update_ppdb_candidate_guarded(uuid,uuid,uuid,jsonb,jsonb,jsonb)',
+  'update_ppdb_candidate_guarded_base(uuid,uuid,uuid,jsonb,jsonb,jsonb)',
+  'upsert_alumni_tracer_response(uuid,uuid,text,uuid,uuid,smallint,text,text,text,boolean)',
+];
+for (const signature of superAdminGuardFunctions) {
+  assert(superAdminModuleGuardSql.includes(`'public.${signature}'`), `SuperAdmin guard migration must target ${signature}.`);
+}
+assert.match(superAdminModuleGuardSql, /role = 'super_admin' OR NOT \(module_permissions \? 'cbt'\)/);
+assert.match(superAdminModuleGuardSql, /jsonb_typeof\(module_permissions->'academic'\) = 'boolean'[\s\S]*module_permissions->>'academic' = 'true'/);
+assert.match(superAdminModuleGuardSql, /jsonb_typeof\(module_permissions->'ppdb'\) = 'boolean'[\s\S]*module_permissions->>'ppdb' = 'true'/);
+assert.match(superAdminModuleGuardSql, /v_role <> 'super_admin' AND v_permissions @> '\{"alumni": false\}'::jsonb/);
+assert.match(pegawaiRolePgtap, /Admin explicit Healthcare denial remains enforced[\s\S]*Admin explicit General Affairs denial remains enforced[\s\S]*Admin explicit Marketplace denial remains enforced/);
+assert.match(pegawaiRolePgtap, /SuperAdmin passes the Healthcare override gate[\s\S]*SuperAdmin passes the General Affairs override gate[\s\S]*SuperAdmin Marketplace access ignores a tenant module override/);
+assert.match(pegawaiRolePgtap, /SuperAdmin bypass does not widen Marketplace access to Pegawai/);
 const rolePermissionFallbackMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270405000000_role_permission_fallback.sql');
 assert(rolePermissionFallbackMigration, 'SQL module gates must preserve role-baseline access when no per-module override is configured.');
 assert.match(rolePermissionFallbackMigration.statements.join('\n'), /v_permissions \? 'boarding'[\s\S]*IS DISTINCT FROM 'true'::jsonb/);
@@ -172,6 +251,12 @@ for (const aliasCase of [
     to: '20270327000000',
     name: 'tahfidz_persisted_leaderboard',
     fileName: '20270327000000_tahfidz_persisted_leaderboard.sql',
+  },
+  {
+    from: '20261211024459',
+    to: '20270413000000',
+    name: 'hris_employee_account_scope',
+    fileName: '20270413000000_hris_employee_account_scope.sql',
   },
   {
     from: '20261109145534',
@@ -501,6 +586,17 @@ const changedAcademicClassReferenceAlias = compareMigrationVersions([academicCla
 assert.equal(changedAcademicClassReferenceAlias.statementMismatches.length, 1);
 assert.equal(changedAcademicClassReferenceAlias.canContinueToStagingReview, false);
 
+const hrisEmployeeAccountScopeMigration = sourceMigrationsWithSql.find(({ version }) => version === '20270413000000');
+assert(hrisEmployeeAccountScopeMigration, 'HRIS employee account scope migration must be present in source.');
+const changedHrisEmployeeAccountScopeAlias = compareMigrationVersions([hrisEmployeeAccountScopeMigration], [{
+  version: '20261211024459',
+  name: 'hris_employee_account_scope',
+  statements: ['CREATE TABLE public.hris_account_scope_mismatch (id UUID PRIMARY KEY)'],
+}]);
+assert.equal(changedHrisEmployeeAccountScopeAlias.statementMismatches.length, 1,
+  'An HRIS alias with different SQL must remain blocked.');
+assert.equal(changedHrisEmployeeAccountScopeAlias.canContinueToStagingReview, false);
+
 const repairedAcademicClassReferenceAlias = compareMigrationVersions([academicClassReferenceMigration], [{
   version: '20270302000000',
   name: null,
@@ -623,7 +719,7 @@ assert.equal(observedProductionMigrations.length, 47);
 const productionBaseline = compareMigrationVersions(sourceMigrationsWithSql, observedProductionMigrations);
 assert.equal(productionBaseline.appliedCount, 47);
 assert.equal(productionBaseline.latestAppliedVersion, '20261206000000');
-assert.equal(productionBaseline.pending.length, 123);
+assert.equal(productionBaseline.pending.length, 129);
 assert.deepEqual(
   productionBaseline.outOfOrderPending.map(({ version }) => version),
   [...productionMissingMigrationVersions],

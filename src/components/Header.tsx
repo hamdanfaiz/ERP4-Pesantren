@@ -349,7 +349,7 @@ export function Header({ currentTenant, branding }: HeaderProps) {
               <div className="text-sm font-medium text-slate-700 dark:text-slate-300 group-hover:text-emerald-400 transition-colors">
                 {user?.name || user?.email || "Pengguna"}
               </div>
-              <div className="text-xs text-slate-500">{({ SuperAdmin: "Superadmin Yayasan", Admin: "Administrator", Ustadz: "Ustadz", Santri: "Santri", Walisantri: "Wali Santri", Public: "Pengunjung" } as Record<string, string>)[role] || role}</div>
+              <div className="text-xs text-slate-500">{({ SuperAdmin: "Superadmin Yayasan", Admin: "Administrator", Ustadz: "Ustadz", Pegawai: "Pegawai", Santri: "Santri", Walisantri: "Wali Santri", Public: "Pengunjung" } as Record<string, string>)[role] || role}</div>
             </div>
             <div className="w-9 h-9 rounded-full bg-emerald-900/30 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
               <User className="w-5 h-5" />
