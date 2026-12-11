@@ -42,3 +42,11 @@ Dokumen ini mencatat pemeriksaan lanjutan pada PR #320 setelah checkpoint progre
 2. Rekonsiliasi alias VQE dengan SQL source dan file ledger; terapkan migrasi staging hanya setelah preflight/dry-run bersih, lalu verifikasi katalog dan alur PPDB.
 3. Aktifkan flag PPDB dokumen/tagihan hanya di staging setelah migrasi dan Storage/RLS/role berhasil diuji; jangan ubah Production.
 4. Perluas UAT role sintetis dan tenant untuk modul lain. PTSAS Production tetap menunggu peninjauan DDL/dependency dan bukti backup-restore yang dapat dipulihkan.
+
+## Follow-up staging baca-saja — 11 Desember 2026
+
+- Preview lokal `127.0.0.1:3002/health/ready` merespons HTTP 200. Endpoint publik `/runtime-config.json` menyajikan nilai flag klien tanpa cache; flag PPDB dokumen dan tagihan pada proses lokal masih kosong. Endpoint ini bukan bukti konfigurasi Hostinger.
+- Katalog VQE menunjukkan `hris_employee_account_link_events` ada dengan RLS dan FORCE RLS; trigger `hris_attendance_pegawai_scope_guard` serta fungsi HRIS Pegawai juga ada. `link_hris_employee_account` dan `record_hris_attendance` dapat dieksekusi `service_role`, sesuai grant source; fungsi trigger guard tidak dapat dipanggil langsung. Ini membuktikan sebagian keadaan katalog, bukan kesamaan SQL migration dengan source.
+- `public.assert_donation_admin(uuid,uuid)` masih `SECURITY DEFINER` dan dapat dieksekusi `service_role`. Source migration `20270414000000_donation_guard_service_role_revoke.sql` mencabut hak itu; versi tersebut belum tercatat di ledger VQE. Migration tidak diterapkan karena lineage versi HRIS sebelumnya masih memakai alias `20261211024459` dan perlu direkonsiliasi lebih dahulu.
+- PR Hostinger masih menampilkan preview `modular-mistyrose-heron-40.hostingersite.com` pada commit `0618053` (6 Desember), bukan head PR terbaru. Tidak ada pengaturan hosting yang diubah pada pemeriksaan ini.
+- Semua query VQE pada follow-up ini hanya membaca katalog/metadata; tidak ada baris aplikasi, migration, atau flag cloud yang ditulis. PTSAS Production tidak disentuh.
