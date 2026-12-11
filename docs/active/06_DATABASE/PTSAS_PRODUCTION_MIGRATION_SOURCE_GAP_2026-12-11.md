@@ -141,3 +141,14 @@ Katalog PTSAS dibaca tanpa membaca baris aplikasi. Snapshot menegaskan perubahan
 - Ini mengonfirmasi migration source yang relevan memang diperlukan untuk mendukung role Pegawai. Ini belum menentukan urutan aman keseluruhan: 76 versi source lain tetap harus direkonsiliasi terhadap DDL aktual, dependensi, data prasyarat, dan bukti restore sebelum batch produksi direncanakan.
 
 Tidak ada perubahan pada Production. Snapshot metadata ini bukan izin untuk menerapkan migration.
+
+## Gap katalog Tahfidz Production — 11 Desember 2026
+
+Pemeriksaan katalog hanya membaca metadata/struktur:
+
+- VQE memiliki `public.quran_surahs` dengan 114 nomor unik (1–114), kolom `surah_number` di `public.tahfidz_records`, serta trigger insert/update untuk memvalidasi hubungan Surah dan rentang ayat.
+- PTSAS Production tidak memiliki `public.quran_surahs`; tabel `public.tahfidz_records` belum memiliki `surah_number` dan belum memiliki trigger validasi referensi Al-Qur'an. Saat ini Production masih mengandalkan teks `surah_name` tanpa relasi katalog.
+- Migration source `20270320000000_tahfidz_quran_surah_catalog.sql` membuat katalog referensi kanonis, menambahkan relasi opsional untuk record lama, dan memasang validasi setoran. Migration ini juga mengisi 114 entri referensi tetap; ini bukan penyalinan data pribadi atau data contoh Firestore.
+- Sampel migration `20261207000000`, `20261208000000`, `20261211000000`, `20261230000000`, `20270120000000`, dan `20270303000000` mendefinisikan API impor yang hanya berjalan saat dipanggil; SQL migration-nya tidak memanggil API tersebut. Karena itu, penerapan definisi ini sendiri tidak mengimpor record dummy. Prasyarat struktur/DDL tetap harus direkonsiliasi.
+
+Ini adalah bukti ketidaksetaraan staging–Production yang spesifik, bukan rekomendasi untuk langsung menjalankan satu file. Versi 76 migration yang tertinggal, urutan dependensi, precondition data, dan backup restore Production masih harus ditinjau sebelum cutover.
