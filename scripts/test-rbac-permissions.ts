@@ -67,7 +67,7 @@ assert.equal(isModuleAccessible("Ustadz", "tahfidz", { tahfidz: false }), false)
 assert.equal(isModuleAccessible("Admin", "finance", { finance: "false" } as unknown as Record<string, boolean>), false);
 assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai receives no module access by default");
 const userManagementSource = readFileSync(new URL("../src/pages/UserManagementView.tsx", import.meta.url), "utf8");
-assert.match(userManagementSource, /Admin tenant dapat membuat akun Ustadz, Pegawai, Santri, dan Wali Santri\./, "the user form accurately names every role a tenant Admin may create");
+assert.match(userManagementSource, /Admin pesantren dapat membuat akun Ustadz, Pegawai, Santri, dan Wali Santri\./, "the user form accurately names every role a pesantren Admin may create");
 assert.match(userManagementSource, /Hanya SuperAdmin yang dapat mengangkat Admin atau SuperAdmin\./, "the user form explains platform-role escalation accurately");
 for (const moduleId of ["hris", "cooperative", "laundry", "donation"] as const) {
   assert.equal(isModuleAssignableToRole("Pegawai", moduleId), true, `${moduleId} is in the operational staff ceiling`);
