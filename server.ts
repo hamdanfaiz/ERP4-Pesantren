@@ -4982,7 +4982,6 @@ async function startServer() {
       requireHrisPermission(actor, "hris.action.manage-employees");
       requireHrisPermission(actor, "hris.tab.employees");
       requireHrisPermission(actor, "hris.field.employee-directory");
-      requireHrisPermission(actor, "hris.field.employee-account-link");
       requireHrisPermission(actor, "hris.field.employee-contact");
       requireHrisPermission(actor, "hris.field.job-title-catalog");
       return res.json(await upsertSupabaseHrisEmployee(actor.tenantId, actor.uid, req.body?.employee));

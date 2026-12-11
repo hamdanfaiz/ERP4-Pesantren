@@ -184,6 +184,16 @@ try {
 
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const server = fs.readFileSync(path.join(root, "server.ts"), "utf8");
+  const employeeRouteStart = server.indexOf('app.post("/api/hris/employees"');
+  assert.notEqual(employeeRouteStart, -1, "the employee upsert route is registered");
+  const nextEmployeeRoute = server.indexOf("\n  app.", employeeRouteStart + 1);
+  const employeeRouteBody = server.slice(employeeRouteStart, nextEmployeeRoute < 0 ? undefined : nextEmployeeRoute);
+  for (const permission of ["hris.action.manage-employees", "hris.tab.employees", "hris.field.employee-directory"]) {
+    assert.ok(employeeRouteBody.includes(permission), `the employee upsert route checks ${permission}`);
+  }
+  assert.ok(!employeeRouteBody.includes("hris.field.employee-account-link"),
+    "employee directory edits do not require the separate account-link field permission");
+
   const linkRouteStart = server.indexOf('app.post("/api/hris/employees/:employeeId/link-account"');
   assert.notEqual(linkRouteStart, -1, "the account link route is registered");
   const nextRoute = server.indexOf("\n  app.", linkRouteStart + 1);
