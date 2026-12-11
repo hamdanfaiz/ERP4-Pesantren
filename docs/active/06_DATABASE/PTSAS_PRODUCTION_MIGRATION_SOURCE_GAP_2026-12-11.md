@@ -129,3 +129,15 @@ Dokumen ini inventaris kerja dan handoff, bukan otorisasi untuk menjalankan migr
 - Dengan hasil ini, pemeriksaan katalog yang sebelumnya mencocokkan kolom, constraint, index, RLS/FORCE RLS, grant tabel, trigger, dan body tiga fungsi juga mencakup metadata identity/sequence. Ini mendukung kecocokan efek katalog HRIS; ledger VQE tetap memiliki alias `20261211024459`, jadi administrasi ledger belum direkonsiliasi.
 - CI pada head `e46f67d4548883c92accba2cba3d0367d3c28afd` selesai dengan 3 job sukses. Supabase Preview dilewati karena branch tidak terhubung ke Supabase Branch.
 - Tidak ada baris aplikasi yang dibaca dan tidak ada perubahan pada VQE, PTSAS Production, ledger, migrasi, Auth, Storage, feature flag, atau deployment.
+
+## Preflight RBAC Production — 11 Desember 2026
+
+Katalog PTSAS dibaca tanpa membaca baris aplikasi. Snapshot menegaskan perubahan role Pegawai pada PR #320 belum dapat berfungsi di Production:
+
+- `profiles_role_check` hanya menerima `super_admin`, `admin`, `ustadz`, `santri`, dan `wali_santri`; `user_profiles_role_check` hanya menerima padanan kapitalnya. Keduanya belum menerima `pegawai`.
+- Trigger aktif `user_profiles_sync_tenant_profile` memakai `sync_user_profile_to_tenant_profile()`; definisi saat ini tidak memetakan `Pegawai` dan menolak role yang tidak dikenal. Migration source `20270410000000_pegawai_operational_rbac.sql` menambahkan pemetaan dan constraint tersebut.
+- `hris_employees` sudah ada dan memiliki kolom tautan pengguna, tetapi `hris_employee_account_link_events` belum ada. `private.has_module_access(text)` juga belum ada; migration source `20270409000000_rbac_role_module_ceiling.sql` menyediakannya sebelum helper role Pegawai digunakan.
+- `hris_assert_admin(uuid,uuid)` saat ini hanya menerima Admin/SuperAdmin. Migration source `20270410000000` mengizinkan Pegawai hanya dengan grant HRIS eksplisit. Fungsi `public.assert_donation_admin(uuid,uuid)` saat ini SECURITY DEFINER dengan `search_path=public, pg_temp`; `service_role` masih dapat memanggilnya langsung. Perubahan sumber terkait berada pada `20270410000000` dan penguncian grant pada `20270414000000_donation_guard_service_role_revoke.sql`.
+- Ini mengonfirmasi migration source yang relevan memang diperlukan untuk mendukung role Pegawai. Ini belum menentukan urutan aman keseluruhan: 76 versi source lain tetap harus direkonsiliasi terhadap DDL aktual, dependensi, data prasyarat, dan bukti restore sebelum batch produksi direncanakan.
+
+Tidak ada perubahan pada Production. Snapshot metadata ini bukan izin untuk menerapkan migration.
