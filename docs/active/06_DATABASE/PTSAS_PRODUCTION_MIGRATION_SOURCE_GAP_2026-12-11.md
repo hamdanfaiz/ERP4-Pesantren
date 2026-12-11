@@ -169,3 +169,9 @@ Pemeriksaan katalog PTSAS baca-saja memperjelas urutan yang harus direkonsiliasi
 - Karena schema `private` belum ada di PTSAS, menjalankan `20270409000000` atau `20270410000000` secara terpisah tidak layak. Rantai source `20270210000000 → 20270409000000 → 20270410000000` adalah dependency minimum yang teridentifikasi, bukan urutan cutover lengkap; DDL aktual, urutan semua gap sebelumnya, akses Data API, dan restore Production tetap harus ditinjau.
 
 Pengamatan ini hanya membaca katalog dan source; tidak ada migration atau perubahan Production yang dijalankan.
+
+### Perbandingan helper aktual dengan baseline source
+
+Perbandingan katalog baca-saja terhadap definisi fungsi pada `20261023000000_tenant_profile_foundation.sql` menemukan bahwa body `public.current_app_role()`, `public.current_tenant_id()`, `public.has_module_access(text)`, dan `public.is_tenant_admin()` cocok setelah normalisasi; keempatnya juga `SECURITY DEFINER` dengan `search_path=pg_catalog, public`. RLS policy yang terlihat masih memanggil helper-helper tersebut dari ekspresi policy.
+
+ACL aktual memberi `EXECUTE` kepada `authenticated` dan `service_role`, tidak kepada `anon`. Source `20270210000000_internalize_tenant_rls_helpers.sql` memindahkan fungsi ke schema internal dengan `ALTER FUNCTION` (mempertahankan OID agar referensi policy tetap) dan mencabut `EXECUTE` `service_role`, sambil mempertahankan akses `authenticated` untuk RLS. Ini memperjelas perubahan yang dimaksud dan mengurangi ketidakpastian body fungsi, tetapi tidak membuktikan konfigurasi exposed schemas, seluruh grant/schema DDL, urutan 76 versi yang hilang, atau pemulihan Production. Tidak ada perubahan database.
