@@ -64,7 +64,7 @@ VALUES
   ('d6000000-0000-4000-8000-000000000012', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'hris-account-denied-admin@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
   ('d6000000-0000-4000-8000-000000000013', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'hris-account-pegawai-one@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
   ('d6000000-0000-4000-8000-000000000014', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'hris-account-pegawai-two@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
-  ('d6000000-0000-4000-8000-000000000015', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'hris-account-pegawai-inactive@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
+  ('d6000000-0000-4000-8000-000000000015', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'hris-account-pegawai-suspended@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
   ('d6000000-0000-4000-8000-000000000016', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'hris-account-wrong-role@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
   ('d6000000-0000-4000-8000-000000000017', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'hris-account-link-restricted@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
   ('d6000000-0000-4000-8000-000000000021', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'hris-account-other-admin@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
@@ -76,7 +76,7 @@ VALUES
   ('d6000000-0000-4000-8000-000000000012', 'd6000000-0000-4000-8000-000000000001', 'hris-account-denied-admin@test.invalid', 'Admin tanpa akses HRIS', 'admin', 'active', '{"hris":false}'),
   ('d6000000-0000-4000-8000-000000000013', 'd6000000-0000-4000-8000-000000000001', 'hris-account-pegawai-one@test.invalid', 'Pegawai Satu', 'pegawai', 'active', '{"hris":true}'),
   ('d6000000-0000-4000-8000-000000000014', 'd6000000-0000-4000-8000-000000000001', 'hris-account-pegawai-two@test.invalid', 'Pegawai Dua', 'pegawai', 'active', '{"hris":true}'),
-  ('d6000000-0000-4000-8000-000000000015', 'd6000000-0000-4000-8000-000000000001', 'hris-account-pegawai-inactive@test.invalid', 'Pegawai Nonaktif', 'pegawai', 'inactive', '{"hris":true}'),
+  ('d6000000-0000-4000-8000-000000000015', 'd6000000-0000-4000-8000-000000000001', 'hris-account-pegawai-suspended@test.invalid', 'Pegawai Ditangguhkan', 'pegawai', 'suspended', '{"hris":true}'),
   ('d6000000-0000-4000-8000-000000000016', 'd6000000-0000-4000-8000-000000000001', 'hris-account-wrong-role@test.invalid', 'Bukan Pegawai', 'ustadz', 'active', '{"hris":true}'),
   ('d6000000-0000-4000-8000-000000000017', 'd6000000-0000-4000-8000-000000000001', 'hris-account-link-restricted@test.invalid', 'Admin tanpa hak tautan akun', 'admin', 'active', '{"hris":true,"hris.field.employee-account-link":false}'),
   ('d6000000-0000-4000-8000-000000000021', 'd6000000-0000-4000-8000-000000000002', 'hris-account-other-admin@test.invalid', 'Admin Tenant Lain', 'admin', 'active', '{"hris":true}'),
@@ -175,7 +175,7 @@ SELECT throws_ok(
     'd6000000-0000-4000-8000-000000000216'
   )$$,
   '42501', 'An active Pegawai account in this tenant is required',
-  'an inactive account cannot be linked'
+  'a suspended account cannot be linked'
 );
 SELECT throws_ok(
   $$SELECT public.link_hris_employee_account(

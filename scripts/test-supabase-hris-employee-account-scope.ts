@@ -13,7 +13,7 @@ const tenantId = "d5300000-0000-4000-8000-000000000001";
 const otherTenantId = "d5300000-0000-4000-8000-000000000002";
 const actorId = "d5300000-0000-4000-8000-000000000011";
 const otherActorId = "d5300000-0000-4000-8000-000000000012";
-const inactiveUserId = "d5300000-0000-4000-8000-000000000013";
+const suspendedUserId = "d5300000-0000-4000-8000-000000000013";
 const unlinkedUserId = "d5300000-0000-4000-8000-000000000014";
 const employeeId = "d5300000-0000-4000-8000-000000000101";
 const otherEmployeeId = "d5300000-0000-4000-8000-000000000102";
@@ -104,8 +104,8 @@ globalThis.fetch = (async (input: URL | RequestInfo, init: RequestInit = {}) => 
   }
   if (url.pathname === "/rest/v1/profiles") {
     const userFilter = url.searchParams.get("user_id")?.replace(/^eq\./, "");
-    if (userFilter === inactiveUserId) {
-      return Response.json([{ user_id: inactiveUserId, display_name: "Akun Pegawai Nonaktif", role: "pegawai", status: "inactive" }]);
+    if (userFilter === suspendedUserId) {
+      return Response.json([{ user_id: suspendedUserId, display_name: "Akun Pegawai Ditangguhkan", role: "pegawai", status: "suspended" }]);
     }
     return Response.json(activeProfiles);
   }
@@ -152,10 +152,10 @@ try {
     "a Pegawai cannot use an employee link from another tenant",
   );
 
-  employeeCurrentLink = inactiveUserId;
+  employeeCurrentLink = suspendedUserId;
   const currentAccountOptions = await listSupabaseHrisLinkableAccounts(tenantId, employeeId);
-  assert.ok(currentAccountOptions.some((account) => account.userId === inactiveUserId && !account.selectable),
-    "editing a legacy link keeps its inactive account visible without allowing a new assignment");
+  assert.ok(currentAccountOptions.some((account) => account.userId === suspendedUserId && !account.selectable),
+    "editing a legacy link keeps its suspended account visible without allowing a new assignment");
   assert.ok(currentAccountOptions.some((account) => account.userId === unlinkedUserId && account.selectable),
     "an unassigned active Pegawai account can be selected");
   assert.equal(currentAccountOptions.some((account) => account.userId === otherActorId), false,
