@@ -170,7 +170,7 @@ SELECT throws_ok(
     'd6000000-0000-4000-8000-000000000102', 'd6000000-0000-4000-8000-000000000014',
     'd6000000-0000-4000-8000-000000000214'
   )$$,
-  '42501', 'Admin tenant dengan izin HRIS diperlukan',
+  '42501', 'Only tenant administrators can link HRIS accounts',
   'a Pegawai cannot link accounts'
 );
 SELECT throws_ok(
