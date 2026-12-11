@@ -33,11 +33,12 @@
 
 ## Status repo dan validasi terbaru — 11 Desember 2026
 
-- Pemeriksaan daftar PR terbuka menemukan PR #320 sebagai satu-satunya PR yang masih open. PR #320 tetap **draft** pada head `4a874d9e594f7415bfd4544cfcdabfb729f1e29f`; tidak ada review GitHub yang tercatat.
-- CI pada head tersebut lulus **3/3 job** di run `48739697085`: migration/API/pgTAP, build frontend dan guard bundel Firebase, serta instalasi NPM untuk environment pelanggan.
+- Pemeriksaan daftar PR terbuka menemukan PR #320 sebagai satu-satunya PR yang masih open. PR #320 tetap **draft** pada head `116f81e7837866eadacd6ed7248ef39abeaefb5a`; tidak ada review GitHub yang tercatat.
+- CI pada head terbaru lulus **3/3 job** di run `48743575886`: migration/API/pgTAP, build frontend dan guard bundel Firebase, serta instalasi NPM untuk environment pelanggan.
 - Uji lokal pada head PR mencakup RBAC, kebijakan autentikasi route API, typecheck, pesan pengguna, dan salinan UI. Guard CI tidak menemukan Firebase pada bundel runtime aktif. Kesimpulan yang didukung adalah **runtime aktif Supabase-only**; sisa artefak legacy dalam repo tidak otomatis berarti dipakai runtime.
 - UAT staging VQE menguji pembatasan `Tahfidz → Pencapaian Tahfidz` pada akun Ustadz sintetis. Setelah menyimpan penolakan, login ulang membuat tab tersembunyi (termasuk setelah menggulir tab); izin kemudian dipulihkan. Nilai sebelumnya `tahfidz.field.recorded-by=false` tetap ada. Route `/api/tahfidz/achievements` juga dicek di source agar memakai izin tab yang sama. UAT ini membuktikan satu siklus izin pada satu role, bukan UAT seluruh matriks role/modul.
 - Audit PR #1–#11 telah direkonsiliasi ke path source aktif pada tabel di atas. Tidak ada branch lama yang digabung ulang. PR #320 belum dinyatakan selesai atau siap merge karena UAT lintas role masih terbatas dan gerbang Production belum tertutup.
+- Audit Advisor PTSAS baca-saja pada 11 Desember 2026 dirinci pada [pembaruan progres dan Advisor Production](PROGRESS_UPDATE_2026-12-11.md). Temuan mencakup empat helper `SECURITY DEFINER` yang masih berada di `public`, satu fungsi dengan search path mutable, perlindungan kata sandi bocor Auth yang nonaktif, dua lint performa policy RLS, indeks ganda, dan indeks FK yang belum lengkap. Source memiliki migration yang menangani sebagian temuan, tetapi DDL Production belum dibandingkan dan urutan migration belum disetujui.
 
 ## Progres dan gerbang rilis
 
@@ -55,5 +56,5 @@
 ## Gerbang yang tetap terbuka
 
 - Audit padanan di atas belum menggantikan UAT setiap alur pada build PR #320 yang sama.
-- Production PTSAS masih memerlukan rekonsiliasi DDL penuh, dependency dan urutan migration per objek, serta bukti backup yang berhasil dipulihkan. Jangan menjalankan ulang PR lama atau `db push` massal ke Production.
+- Production PTSAS masih memerlukan rekonsiliasi DDL penuh, dependency dan urutan migration per objek, peninjauan temuan Advisor, serta bukti backup yang berhasil dipulihkan. Jangan menjalankan ulang PR lama atau `db push` massal ke Production.
 - Status cutover Production, batas Finance/akuntansi, dan feature yang memang belum tersedia dicatat dalam dokumen kesiapan aktif; audit ini tidak mengubah database, flag, akun, atau deployment.
