@@ -2037,8 +2037,9 @@ export function TahfidzManager() {
       ? new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" })
         .format(new Date(`${leaderboard.periodStart}T00:00:00Z`))
       : leaderboard?.businessDate
-        ? `data hingga ${new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${leaderboard.businessDate}T00:00:00Z`))}`
-        : "data tersimpan";
+        ? new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" })
+          .format(new Date(`${leaderboard.businessDate}T00:00:00Z`))
+        : null;
     return (
       <div className="space-y-6">
         <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-500/20 dark:bg-blue-950/20 dark:text-blue-200">
@@ -2065,8 +2066,8 @@ export function TahfidzManager() {
             <div>
               <h2 id="tahfidz-leaderboard-title" className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100"><Trophy className="h-5 w-5 text-amber-500" /> {leaderboard?.rankingMode !== "monthly_ziyadah" ? "Peringkat Hafalan Santri" : "Peringkat Setoran Ziyadah"}</h2>
               <p className="mt-1 text-sm text-slate-500">{leaderboard?.rankingMode !== "monthly_ziyadah"
-                ? `Diurutkan dari jumlah ayat hafalan unik yang tersimpan hingga ${leaderboardPeriod}; jumlah setoran dan hari aktif menjadi pemecah seri.`
-                : `Berdasarkan jumlah setoran, ayat Ziyadah, dan hari aktif pada ${leaderboardPeriod}.`}</p>
+                ? `Diurutkan berdasarkan jumlah ayat hafalan unik yang tercatat${leaderboardPeriod ? ` hingga ${leaderboardPeriod}` : ""}; jumlah setoran dan hari aktif menjadi pemecah seri.`
+                : `Berdasarkan jumlah setoran, ayat Ziyadah, dan hari aktif${leaderboardPeriod ? ` pada ${leaderboardPeriod}` : ""}.`}</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">{leaderboard?.participants ?? 0} peserta</span>
