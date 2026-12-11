@@ -20,7 +20,7 @@
 2. Tinjau seluruh gap fitur yang masih disebut aplikasi, termasuk alur yang memang belum tersedia, agar materi komersial tidak menyamakan stub dengan fitur jadi.
 3. Tim database/backend perlu menyelesaikan rekonsiliasi DDL Production, dependency dan urutan migrasi, menilai advisor/security, serta memberi bukti backup yang benar-benar berhasil dipulihkan.
 4. Setelah bukti tersebut tersedia, buat rencana promosi migrasi yang kompatibel dan verifikasi deployment pada environment pelanggan. Jangan menyamakan ledger dengan bukti kesetaraan DDL.
-5. PR #320 tetap open/draft. Pada head `655fc2e`, tiga job CI wajib sukses: verifikasi instalasi npm, build frontend/guard Firebase, dan migration/API auth/pgTAP. Job Supabase Preview dilewati karena branch tidak terkait Supabase Branch. UAT satu izin Tahfidz tidak mencakup seluruh 161 file perubahan atau seluruh matriks RBAC; perubahan lokal terbaru belum didorong, tidak digabung ke `main`, dan tidak dideploy.
+5. PR #320 tetap open/draft. Perubahan RBAC telah didorong pada commit `74b3247`, tetapi belum digabung atau dideploy. UAT satu izin Tahfidz tidak mencakup seluruh 161 file perubahan atau seluruh matriks RBAC. Workflow CI diperbarui agar run `push` dan `pull_request` tidak saling membatalkan; hasil CI pada head terbaru masih perlu dipastikan.
 
 ## Snapshot ledger migrasi baca-saja — 11 Desember 2026
 
@@ -60,7 +60,7 @@ Versi source yang terkait temuan advisor tersebut tidak tercatat pada snapshot l
 
 ## Pembaruan RBAC dan peran Pegawai — 11 Desember 2026
 
-- PR #320 masih satu-satunya PR terbuka di repo; status **open/draft**, mergeable, dan belum memiliki review thread. Workflow CI untuk head `655fc2e` sukses (`48747205827`); tiga job wajib selesai dengan sukses, sedangkan Supabase Preview dilewati karena branch tidak terkait Supabase Branch. Perubahan kode lokal terbaru belum didorong dari pemeriksaan ini.
+- PR #320 masih satu-satunya PR terbuka di repo; status **open/draft**, mergeable, dan belum memiliki review thread. Perubahan lokal checkpoint ini didorong pada commit `74b3247`. Run push pada head tersebut kehilangan dua job karena kunci concurrency menyamakan event `push` dan `pull_request`; perubahan workflow memisahkan kedua event. Run CI yang baru harus lulus sebelum PR siap ditinjau atau digabung. Supabase Preview tetap dilewati karena branch tidak terkait Supabase Branch.
 - Pembacaan VQE mengonfirmasi untuk Ustadz sintetis bahwa `tahfidz.tab.badges` tidak memiliki override (`null`), sedangkan `tahfidz.field.recorded-by=false` tetap tersimpan. Admin siap; form ditutup tanpa menyimpan dan tidak ada penulisan database.
 - Source PR #320 sudah memiliki role umum `Pegawai`, default-deny, dengan batas modul HRIS, Koperasi, Laundry, dan Donasi; izin per tab/tindakan/kelompok data tetap dibatasi oleh kebijakan role. Healthcare/UKS tidak termasuk batas Pegawai.
 - Metadata VQE mengonfirmasi role database `pegawai`, tabel serta fungsi pengaitan akun HRIS dan pencatatan kehadiran sudah tersedia. Pada tenant UAT terdapat **0 akun Pegawai aktif**, **4 rekaman pegawai aktif belum tertaut**. DDL lengkap tetap harus direkonsiliasi; keberadaan object bukan bukti file migrasi dan urutannya cocok.
