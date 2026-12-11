@@ -27,6 +27,7 @@ Baca dokumen ini **sebelum** mengubah kode, skema, flag, data Production, atau m
 
 | Area | Dokumen |
 | --- | --- |
+| Progres dan rekonsiliasi PR terbaru (11 Des 2026) | [Pembaruan progres ERP4](PROGRESS_UPDATE_2026-12-11.md) + [Rekonsiliasi PR #1–#13](PR_1_11_RECONCILIATION_2026-12-11.md) |
 | Checkpoint kelanjutan setelah jeda (9 Des 2026) | [Checkpoint jeda dan kelanjutan](CHECKPOINT_2026-12-09_PAUSE.md) |
 | Inventaris 74 migration source yang belum tercatat di Production (9 Des 2026) | [Gap ledger source–Production](../06_DATABASE/PRODUCTION_MIGRATION_SOURCE_GAP_2026-12-09.md) |
 | Audit konsistensi guard modul SuperAdmin (9 Des 2026) | [Audit guard modul Supabase](../06_DATABASE/SUPABASE_SUPERADMIN_MODULE_GUARD_AUDIT_2026-12-09.md) |
