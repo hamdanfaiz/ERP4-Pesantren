@@ -75,3 +75,17 @@ Versi source yang terkait temuan advisor tersebut tidak tercatat pada snapshot l
 - **Pekerjaan berikutnya:** perbarui preview ke checkout terbaru, lalu UAT Pegawai HRIS dengan akun sintetis yang ditautkan ke rekaman pegawai sintetis; lanjutkan dengan Koperasi, Laundry, dan ZIZWAF secara terpisah, termasuk uji penolakan tab/tindakan/data dan row-scope. PR #320 tetap draft sampai UAT matriks serta gerbang migrasi/Production ditutup.
 
 Estimasi progres tetap **86% source/runtime** dan **63% UAT, serah terima, dan cutover**. Production tidak diubah.
+
+
+## Addendum pembaruan baca-saja — 11 Desember 2026
+
+Bagian ini menggantikan status CI dan inventaris Production yang lebih lama di atas jika berbeda. Tidak ada data aplikasi, skema, konfigurasi, migrasi, flag, atau deployment Production yang diubah.
+
+- PR #320 masih **open/draft** dan satu-satunya PR terbuka. Head terverifikasi pada **1cd7b0c**; GitHub Actions run [48810483328](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48810483328) selesai **3/3 job sukses**. Supabase Preview dilewati karena branch belum terhubung ke Supabase Branch. Ini memperbarui catatan lama yang masih menyebut pgTAP gagal dan CI perubahan korektif menunggu.
+- Guard **test:supabase-runtime-no-firebase** menelusuri graph import frontend dan server, memeriksa semua file sumber untuk paket Firebase, memastikan paket dan manifest/rules Firebase root tidak ada, serta menolak shim lama masuk ke graph runtime. **src/firebaseUtils.ts** masih ada sebagai shim gagal-aman yang tidak dipakai runtime; hasilnya membuktikan jalur runtime/build aktif bebas Firebase, bukan penghapusan seluruh istilah atau riwayat Firebase dari repositori.
+- Snapshot katalog Production terbaru: **100** entri ledger sampai **20270316000000**; **76** versi source belum tercatat dan **3** baris belum bernama. Ada **162** tabel dasar di **public**, semuanya memakai RLS dan FORCE RLS; hanya 5 tabel memiliki policy (total 5 policy). Ketiadaan policy menutup akses langsung melalui RLS secara bawaan, tetapi tidak membuktikan pembatasan route server yang memakai service role.
+- Schema **private** belum ada. Empat helper tenant/role masih **SECURITY DEFINER** di **public**; **authenticated** dan **service_role** dapat menjalankannya, sedangkan pemeriksaan privilege untuk **anon** bernilai false. Daftar schema Data API yang diekspos belum diverifikasi.
+- Constraint role **profiles** dan **user_profiles** belum menerima Pegawai; tabel event pengaitan akun HRIS belum ada. Katalog **quran_surahs**, kolom **tahfidz_records.surah_number**, dan pemicu validasi surat/ayat belum ada. Helper **public.assert_donation_admin(uuid,uuid)** masih dapat dijalankan **service_role**.
+- Source memiliki migration yang berkaitan dengan gap tersebut, termasuk **20270210000000_internalize_tenant_rls_helpers** dan **20270409000000–20270414000000**; versi-versi itu belum tercatat pada ledger Production. Ini belum membuktikan DDL aktual berbeda secara keseluruhan. Perlu rekonsiliasi DDL, ketergantungan dan urutan sebelum menyusun promosi; tidak ada migrasi Production yang dijalankan.
+- UAT lintas role, tab, tindakan, field, tenant, dan modul belum lengkap. Bukti backup Production yang berhasil direstore juga belum tersedia. Rehearsal CI memakai basis data sintetis dan tidak menggantikannya.
+- Estimasi tetap: **source/runtime 86%**; **UAT, handoff, dan cutover 63%**. Produk belum dinyatakan siap Go Live.
