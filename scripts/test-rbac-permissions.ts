@@ -831,6 +831,7 @@ assertRoutePermissions('app.get("/api/finance/payment-proofs/:billingId"', ["fin
 assertRoutePermissions('app.post("/api/library/books"', ["library.tab.catalog", "library.action.manage-catalog"]);
 assertRoutePermissions('app.post("/api/library/checkout"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
 assertRoutePermissions('app.post("/api/library/returns"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
+assertRoutePermissions('app.get("/api/tahfidz/achievements"', ["tahfidz.tab.badges"]);
 assertRoutePermissions('app.get("/api/cbt/admin/questions"', ["cbt.tab.questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
 assertRoutePermissions('app.post("/api/cbt/questions"', ["cbt.tab.questions", "cbt.action.manage-questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
 assertRoutePermissions('app.get("/api/academic/snapshot"', ["hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions"]);
