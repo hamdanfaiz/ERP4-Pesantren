@@ -72,3 +72,13 @@ Dokumen ini mencatat pemeriksaan lanjutan pada PR #320 setelah checkpoint progre
 
 ### Status pekerjaan
 - Perkiraan tetap: source/runtime **86%**; UAT, handoff, dan cutover **63%**. PR #320 masih open/draft. CI lulus tidak menutup UAT lintas role, prasyarat preview yang segar, rekonsiliasi DDL Production, atau bukti pemulihan Production.
+
+
+## Perbandingan Firebase source pada main dan PR #320 — 11 Desember 2026
+
+Pemeriksaan file GitHub read-only menemukan perbedaan berikut:
+
+- Pada default branch `main`, `package.json` tidak mendaftarkan paket Firebase dan `src/firebase.ts` menolak inisialisasi Firebase. Daftar route `src/App.tsx` memakai halaman Supabase untuk modul operasional.
+- Namun `main` masih memuat `src/firebaseUtils.ts` dengan import `firebase/firestore`, beberapa komponen/pages legacy yang mengimpor SDK tersebut, serta `firestore.rules` dan `firestore.indexes.json`. File legacy itu tidak tampak pada daftar route lazy-load `src/App.tsx`; ini belum menjadi bukti penuh untuk seluruh graph impor transitif `main`.
+- Pada branch PR #320, `firestore.rules`, `firestore.indexes.json`, dan berkas konfigurasi Firebase root tidak ada; `src/firebaseUtils.ts` menjadi shim kompatibilitas tanpa import SDK. Guard CI branch memeriksa impor source/runtime dan lulus pada head terbaru.
+- Kesimpulan yang aman: branch PR membersihkan residu Firebase dan telah lulus guard runtime, tetapi klaim “seluruh repository `main` bebas Firebase” belum benar. PR #320 masih open/draft; perubahan pembersihan belum masuk `main`. Sebelum menyebut cutover repository selesai, tinjau apakah legacy source dapat dihapus setelah penggabungan dan jalankan guard terhadap commit `main` hasil promosi.
