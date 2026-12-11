@@ -22,6 +22,15 @@
 4. Setelah bukti tersebut tersedia, buat rencana promosi migrasi yang kompatibel dan verifikasi deployment pada environment pelanggan. Jangan menyamakan ledger dengan bukti kesetaraan DDL.
 5. PR #320 tetap open/draft. UAT satu izin Tahfidz tidak mencakup seluruh 161 file perubahan atau seluruh matriks RBAC; perubahan tidak digabung ke `main` dan tidak dideploy.
 
+## Snapshot ledger migrasi baca-saja — 11 Desember 2026
+
+Perbandingan versi/nama source dengan katalog migrasi Supabase dilakukan tanpa membaca record aplikasi dan tanpa menulis database:
+
+- Source memiliki 175 file migrasi; versi tertinggi `20270413000000` (`hris_employee_account_scope`).
+- VQE memiliki 175 entri, tetapi satu versi source belum tercatat: `20270413000000`. Sebaliknya VQE menyimpan versi `20261211024459` dengan nama `hris_employee_account_scope`. Ini alias versi; kesamaan nama tidak membuktikan bahwa isi DDL sama. Jangan jalankan ulang DDL atau memperbaiki ledger tanpa memastikan isi dan prosedur rekonsiliasi.
+- PTSAS Production memiliki 100 entri. Ada 75 versi source yang belum tercatat, tidak ditemukan versi Production tambahan, dan tiga baris tidak memiliki nama: `20261205000000`, `20261206000000`, `20270118000000`. Nama source berdasarkan versi masing-masing adalah `data_api_default_privilege_hardening`, `ppdb_legacy_candidate_import`, dan `crm_contact_management`.
+- Ledger hanyalah metadata versi/nama. Snapshot ini tidak membuktikan kesamaan DDL, urutan dependency yang aman, atau kemampuan restore backup Production.
+
 ## Batas lingkungan
 
 - VQE `vqemuyzveuirlkvdggjd`: dipakai untuk UAT sintetik; override uji sudah dipulihkan.

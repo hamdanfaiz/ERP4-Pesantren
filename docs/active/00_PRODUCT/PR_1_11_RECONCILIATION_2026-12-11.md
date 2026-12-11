@@ -45,6 +45,13 @@
 - Estimasi UAT, handoff, dan cutover: **63%**.
 - PTSAS Production belum diubah. Rekonsiliasi DDL/dependensi, urutan migrasi, review advisor/security, dan bukti backup-restore Production belum tersedia. Karena itu perubahan source yang lulus CI tidak sama dengan kesiapan Go Live.
 
+### Snapshot ledger baca-saja — 11 Desember 2026
+
+- Source: 175 migration files, tertinggi `20270413000000_hris_employee_account_scope`.
+- VQE: 175 ledger rows; source version `20270413000000` tidak tercatat, sedangkan ledger mempunyai alias `20261211024459` bernama `hris_employee_account_scope`. Daftar ledger tidak menyertakan isi SQL; isi DDL alias belum dibuktikan identik.
+- PTSAS: 100 ledger rows, 75 source version belum tercatat, tidak ada remote-only version, dan tiga baris tidak bernama (`20261205000000`, `20261206000000`, `20270118000000`). Versi/nama lain yang disediakan konektor cocok dengan source.
+- Ini pemeriksaan metadata saja; bukan diff DDL, urutan promosi, atau bukti pemulihan Production.
+
 ## Gerbang yang tetap terbuka
 
 - Audit padanan di atas belum menggantikan UAT setiap alur pada build PR #320 yang sama.
