@@ -37,8 +37,10 @@ SELECT ok(
   'service_role cannot bypass the donation idempotency wrappers'
 );
 SELECT ok(
-  NOT has_function_privilege('service_role','public.assert_donation_admin(uuid,uuid)','EXECUTE'),
-  'service_role cannot call the internal donation authorization guard directly'
+  NOT has_function_privilege('anon','public.assert_donation_admin(uuid,uuid)','EXECUTE')
+  AND NOT has_function_privilege('authenticated','public.assert_donation_admin(uuid,uuid)','EXECUTE')
+  AND NOT has_function_privilege('service_role','public.assert_donation_admin(uuid,uuid)','EXECUTE'),
+  'API roles cannot call the internal donation authorization guard directly'
 );
 
 SELECT set_config(
