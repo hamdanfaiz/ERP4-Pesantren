@@ -8,7 +8,7 @@
 
 ## Yang selesai pada checkpoint ini
 
-- PR #320 head kode `4a874d9` dan head dokumentasi terbaru `116f81e` lulus CI **3/3 job** pada run `48743575886`: migration/API/pgTAP, build dan guard bundel Firebase, serta instalasi NPM lingkungan pelanggan.
+- Kode PR #320 pada head `4a874d9` lulus CI **3/3 job** pada run `48739697085`; checkpoint dokumentasi `116f81e` lulus **3/3** pada run `48743575886`, dan review Advisor terbaru pada commit `f34a381` lulus **3/3** pada run `48745806329`.
 - Tes lokal RBAC, aturan autentikasi route API, typecheck, pesan pengguna, dan pemeriksaan salinan UI lulus pada source PR.
 - Guard runtime dan bundel mendukung bahwa runtime aktif memakai Supabase tanpa SDK/persistensi Firebase. Ini tidak berarti semua artefak Firebase historis dihapus dari repositori.
 - UAT VQE untuk hak Ustadz atas Tahfidz → Pencapaian Tahfidz lulus untuk simpan, baca setelah login ulang, penolakan tampilan, serta pemulihan izin. Override pra-uji `tahfidz.field.recorded-by=false` tetap dipertahankan. Production tidak disentuh.
