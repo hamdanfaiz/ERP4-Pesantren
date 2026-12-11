@@ -152,3 +152,9 @@ Pemeriksaan katalog hanya membaca metadata/struktur:
 - Sampel migration `20261207000000`, `20261208000000`, `20261211000000`, `20261230000000`, `20270120000000`, dan `20270303000000` mendefinisikan API impor yang hanya berjalan saat dipanggil; SQL migration-nya tidak memanggil API tersebut. Karena itu, penerapan definisi ini sendiri tidak mengimpor record dummy. Prasyarat struktur/DDL tetap harus direkonsiliasi.
 
 Ini adalah bukti ketidaksetaraan staging–Production yang spesifik, bukan rekomendasi untuk langsung menjalankan satu file. Versi 76 migration yang tertinggal, urutan dependensi, precondition data, dan backup restore Production masih harus ditinjau sebelum cutover.
+
+## Batas rehearsal migration pada CI — 11 Desember 2026
+
+- Workflow `.github/workflows/supabase-db-tests.yml` mereset Supabase lokal ke `20261206000000`; fixture CI mensyaratkan baseline 49 baris ledger dan memodelkan gap historis pada dua versi out-of-order, dua efek migration Master Data, serta metadata kosong `20261205000000`/`20261206000000`.
+- Rehearsal lokal ini menguji urutan dari baseline historis dan tetap berguna sebagai regresi. Ia **tidak** merekonstruksi snapshot PTSAS terkini (100 ledger rows sampai `20270316000000`), tidak mereproduksi semua 76 versi source yang tidak ada, dan bukan restore backup Production.
+- CI juga menjalankan replay bersih dari source lengkap, tetapi kedua skenario tersebut belum membuktikan replay aman terhadap DDL aktual PTSAS. Rehearsal yang representatif memerlukan baseline schema Production terkini dan klasifikasi perbedaan DDL sebelum migrasi yang tertinggal dijalankan.
