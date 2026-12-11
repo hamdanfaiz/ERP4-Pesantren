@@ -158,3 +158,14 @@ Ini adalah bukti ketidaksetaraan staging–Production yang spesifik, bukan rekom
 - Workflow `.github/workflows/supabase-db-tests.yml` mereset Supabase lokal ke `20261206000000`; fixture CI mensyaratkan baseline 49 baris ledger dan memodelkan gap historis pada dua versi out-of-order, dua efek migration Master Data, serta metadata kosong `20261205000000`/`20261206000000`.
 - Rehearsal lokal ini menguji urutan dari baseline historis dan tetap berguna sebagai regresi. Ia **tidak** merekonstruksi snapshot PTSAS terkini (100 ledger rows sampai `20270316000000`), tidak mereproduksi semua 76 versi source yang tidak ada, dan bukan restore backup Production.
 - CI juga menjalankan replay bersih dari source lengkap, tetapi kedua skenario tersebut belum membuktikan replay aman terhadap DDL aktual PTSAS. Rehearsal yang representatif memerlukan baseline schema Production terkini dan klasifikasi perbedaan DDL sebelum migrasi yang tertinggal dijalankan.
+
+## Dependensi helper tenant sebelum RBAC Pegawai — 11 Desember 2026
+
+Pemeriksaan katalog PTSAS baca-saja memperjelas urutan yang harus direkonsiliasi sebelum migration role Pegawai:
+
+- Schema `private` **belum ada**. Empat helper RLS masih berada di `public`: `current_app_role()`, `current_tenant_id()`, `has_module_access(text)`, dan `is_tenant_admin()`. Semuanya `SECURITY DEFINER` dengan `search_path=pg_catalog, public`; helper `public.has_module_access(text)` saat ini tidak memiliki role Pegawai.
+- Source migration `20270210000000_internalize_tenant_rls_helpers.sql` membuat schema `private`, memindahkan empat helper itu dari `public` (sehingga OID dan referensi policy tetap), lalu menata kembali grant `EXECUTE` agar role `authenticated` dapat memakainya untuk RLS. Versi ini belum tercatat di ledger PTSAS.
+- Source `20270409000000_rbac_role_module_ceiling.sql` membuat `private.has_module_access(text)`; source `20270410000000_pegawai_operational_rbac.sql` kemudian memperluas constraint role, sinkronisasi profil, dan guard operasional untuk Pegawai. Keduanya bergantung pada keadaan helper privat yang ditetapkan migration sebelumnya.
+- Karena schema `private` belum ada di PTSAS, menjalankan `20270409000000` atau `20270410000000` secara terpisah tidak layak. Rantai source `20270210000000 → 20270409000000 → 20270410000000` adalah dependency minimum yang teridentifikasi, bukan urutan cutover lengkap; DDL aktual, urutan semua gap sebelumnya, akses Data API, dan restore Production tetap harus ditinjau.
+
+Pengamatan ini hanya membaca katalog dan source; tidak ada migration atau perubahan Production yang dijalankan.
