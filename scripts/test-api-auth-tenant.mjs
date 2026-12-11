@@ -3755,7 +3755,13 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         modulePermissions: { hris: true },
-        rolePermissionOverrides: { 'hris.tab.employees': true, 'hris.field.employee-directory': true },
+        rolePermissionOverrides: {
+          'hris.tab.employees': true,
+          'hris.tab.attendance': true,
+          'hris.field.employee-directory': true,
+          'hris.field.attendance-records': true,
+          'hris.action.record-attendance': true,
+        },
       }),
     });
     assert.equal(pegawaiPermissionSave.status, 200,
@@ -3772,6 +3778,12 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
       'The explicit employee-tab grant persists on the Pegawai profile.');
     assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.field.employee-directory'], true,
       'The explicit employee-directory grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.tab.attendance'], true,
+      'The explicit attendance-tab grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.field.attendance-records'], true,
+      'The explicit attendance-records grant persists on the Pegawai profile.');
+    assert.equal(pegawaiPermissionProfile.profile?.modulePermissions?.['hris.action.record-attendance'], true,
+      'The explicit attendance action grant persists on the Pegawai profile.');
 
     const pegawaiDeniedEmployeeManagement = await fetch(`${referenceApiBase}/api/hris/employees`, {
       method: 'POST',
@@ -3875,6 +3887,31 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(hrisAttendanceRetry.status, 200);
     assert.equal((await hrisAttendanceRetry.json()).replayed, true, 'Attendance retries are idempotent.');
 
+    const pegawaiAttendanceInput = {
+      employeeId: hrisEmployeeId,
+      workDate: '2026-11-07',
+      status: 'present',
+      checkInAt: '2026-11-07T08:00:00.000Z',
+      clientRequestId: randomUUID(),
+    };
+    const pegawaiAttendance = await fetch(`${referenceApiBase}/api/hris/attendance`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(pegawaiAttendanceInput),
+    });
+    assert.equal(pegawaiAttendance.status, 200,
+      'A linked Pegawai with explicit attendance permissions can record their own attendance.');
+    const createdPegawaiAttendance = await pegawaiAttendance.json();
+    assert.equal(createdPegawaiAttendance.status, 'present');
+
+    const pegawaiForeignAttendance = await fetch(`${referenceApiBase}/api/hris/attendance`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...pegawaiAttendanceInput, employeeId: randomUUID(), clientRequestId: randomUUID() }),
+    });
+    assert.equal(pegawaiForeignAttendance.status, 403,
+      'A linked Pegawai cannot record attendance against an unlinked employee ID.');
+
     const foreignHrisAttendance = await fetch(`${referenceApiBase}/api/hris/attendance`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${otherTenantMarketplaceAdminToken}`, 'Content-Type': 'application/json' },
@@ -3927,6 +3964,8 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(persistedHrisEmployee?.jobTitleReferenceId, hrisJobTitleReferenceId);
     assert.equal(persistedHrisEmployee?.department, `Unit HRIS Uji ${fixtureSuffix}`);
     assert.equal(hrisFinalSnapshot.attendance.find((record) => record.id === createdHrisAttendance.id)?.employeeId, hrisEmployeeId);
+    assert.equal(hrisFinalSnapshot.attendance.find((record) => record.id === createdPegawaiAttendance.id)?.employeeId, hrisEmployeeId,
+      'Attendance recorded by the linked Pegawai persists on their employee record.');
     assert.equal(hrisFinalSnapshot.leaveRequests.find((request) => request.id === createdHrisLeave.id)?.status, 'approved');
     console.log('HRIS API round-trip passed: automatic employee number, tenant-owned references, employee persistence, attendance, leave review, idempotency, role permission, and tenant isolation.');
 

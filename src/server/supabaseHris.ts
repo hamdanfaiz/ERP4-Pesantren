@@ -505,7 +505,7 @@ export async function recordSupabaseHrisAttendance(tenantIdentifier: string, act
   const tenantId = await resolveTenantId(tenantIdentifier);
   const input = inputValue && typeof inputValue === "object" && !Array.isArray(inputValue) ? inputValue as Row : null;
   if (!input) throw new SupabaseHrisError(400, "Data kehadiran tidak valid.");
-  const actorId = requiredText(actorUserIdValue, "ID akun Admin", 64);
+  const actorId = requiredText(actorUserIdValue, "ID akun pencatat", 64);
   const employeeId = requiredText(input.employeeId, "ID pegawai", 64);
   const requestId = requiredText(input.clientRequestId, "ID permintaan", 64);
   const workDate = requiredText(input.workDate, "Tanggal kehadiran", 10);

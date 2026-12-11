@@ -5,7 +5,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(33);
+SELECT plan(37);
 
 SELECT ok(
   to_regprocedure('public.link_hris_employee_account(uuid,uuid,uuid,uuid,uuid)') IS NOT NULL,
@@ -49,6 +49,13 @@ SELECT ok(
   AND NOT has_function_privilege('service_role', 'public.enforce_hris_pegawai_attendance_scope()', 'EXECUTE'),
   'the trigger guard cannot be called directly by API roles'
 );
+SELECT ok(
+  to_regprocedure('public.record_hris_attendance(uuid,uuid,uuid,date,text,timestamptz,timestamptz,uuid)') IS NOT NULL
+  AND has_function_privilege('service_role', 'public.record_hris_attendance(uuid,uuid,uuid,date,text,timestamptz,timestamptz,uuid)', 'EXECUTE')
+  AND NOT has_function_privilege('anon', 'public.record_hris_attendance(uuid,uuid,uuid,date,text,timestamptz,timestamptz,uuid)', 'EXECUTE')
+  AND NOT has_function_privilege('authenticated', 'public.record_hris_attendance(uuid,uuid,uuid,date,text,timestamptz,timestamptz,uuid)', 'EXECUTE'),
+  'the attendance RPC remains callable only by the trusted server role'
+);
 
 INSERT INTO public.tenants (id, slug, name, status)
 VALUES
@@ -75,7 +82,7 @@ VALUES
   ('d6000000-0000-4000-8000-000000000011', 'd6000000-0000-4000-8000-000000000001', 'hris-account-admin@test.invalid', 'Admin HRIS Uji', 'admin', 'active', '{"hris":true}'),
   ('d6000000-0000-4000-8000-000000000012', 'd6000000-0000-4000-8000-000000000001', 'hris-account-denied-admin@test.invalid', 'Admin tanpa akses HRIS', 'admin', 'active', '{"hris":false}'),
   ('d6000000-0000-4000-8000-000000000013', 'd6000000-0000-4000-8000-000000000001', 'hris-account-pegawai-one@test.invalid', 'Pegawai Satu', 'pegawai', 'active', '{"hris":true}'),
-  ('d6000000-0000-4000-8000-000000000014', 'd6000000-0000-4000-8000-000000000001', 'hris-account-pegawai-two@test.invalid', 'Pegawai Dua', 'pegawai', 'active', '{"hris":true}'),
+  ('d6000000-0000-4000-8000-000000000014', 'd6000000-0000-4000-8000-000000000001', 'hris-account-pegawai-two@test.invalid', 'Pegawai Dua', 'pegawai', 'active', '{"hris":true,"hris.tab.employees":true,"hris.tab.attendance":true,"hris.action.record-attendance":true,"hris.field.employee-directory":true,"hris.field.attendance-records":true}'),
   ('d6000000-0000-4000-8000-000000000015', 'd6000000-0000-4000-8000-000000000001', 'hris-account-pegawai-suspended@test.invalid', 'Pegawai Ditangguhkan', 'pegawai', 'suspended', '{"hris":true}'),
   ('d6000000-0000-4000-8000-000000000016', 'd6000000-0000-4000-8000-000000000001', 'hris-account-wrong-role@test.invalid', 'Bukan Pegawai', 'ustadz', 'active', '{"hris":true}'),
   ('d6000000-0000-4000-8000-000000000017', 'd6000000-0000-4000-8000-000000000001', 'hris-account-link-restricted@test.invalid', 'Admin tanpa hak tautan akun', 'admin', 'active', '{"hris":true,"hris.field.employee-account-link":false}'),
@@ -234,6 +241,37 @@ SELECT throws_ok(
     VALUES ('d6000000-0000-4000-8000-000000000001', 'd6000000-0000-4000-8000-000000000102', DATE '2026-12-11', 'present', TIMESTAMPTZ '2026-12-11 07:00:00+00', 'd6000000-0000-4000-8000-000000000014')$$,
   '42501', 'Pegawai may only record attendance for their linked employee record',
   'the database trigger denies attendance against another employee record'
+);
+UPDATE public.profiles
+SET module_permissions = jsonb_set(module_permissions, '{hris.action.record-attendance}', 'false'::JSONB)
+WHERE tenant_id = 'd6000000-0000-4000-8000-000000000001' AND user_id = 'd6000000-0000-4000-8000-000000000014';
+SELECT throws_ok(
+  $$SELECT public.record_hris_attendance(
+    'd6000000-0000-4000-8000-000000000001', 'd6000000-0000-4000-8000-000000000014',
+    'd6000000-0000-4000-8000-000000000101', DATE '2026-12-12', 'present',
+    TIMESTAMPTZ '2026-12-12 07:00:00+00', NULL, 'd6000000-0000-4000-8000-000000000226'
+  )$$,
+  '42501', 'HRIS attendance is not permitted',
+  'the attendance RPC honors an explicit per-account action denial'
+);
+UPDATE public.profiles
+SET module_permissions = jsonb_set(module_permissions, '{hris.action.record-attendance}', 'true'::JSONB)
+WHERE tenant_id = 'd6000000-0000-4000-8000-000000000001' AND user_id = 'd6000000-0000-4000-8000-000000000014';
+SELECT is(
+  public.record_hris_attendance(
+    'd6000000-0000-4000-8000-000000000001', 'd6000000-0000-4000-8000-000000000014',
+    'd6000000-0000-4000-8000-000000000101', DATE '2026-12-13', 'present',
+    TIMESTAMPTZ '2026-12-13 07:00:00+00', NULL, 'd6000000-0000-4000-8000-000000000224'
+  )->>'status', 'present', 'a linked Pegawai can record attendance through the trusted attendance RPC'
+);
+SELECT throws_ok(
+  $$SELECT public.record_hris_attendance(
+    'd6000000-0000-4000-8000-000000000001', 'd6000000-0000-4000-8000-000000000014',
+    'd6000000-0000-4000-8000-000000000102', DATE '2026-12-14', 'present',
+    TIMESTAMPTZ '2026-12-14 07:00:00+00', NULL, 'd6000000-0000-4000-8000-000000000225'
+  )$$,
+  '42501', 'Pegawai may only record attendance for their linked employee record',
+  'the trusted attendance RPC denies an unlinked employee record'
 );
 
 SELECT is(

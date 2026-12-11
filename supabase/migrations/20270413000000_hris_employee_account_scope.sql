@@ -154,6 +154,130 @@ REVOKE ALL ON FUNCTION public.link_hris_employee_account(UUID, UUID, UUID, UUID,
 GRANT EXECUTE ON FUNCTION public.link_hris_employee_account(UUID, UUID, UUID, UUID, UUID)
   TO service_role;
 
+CREATE OR REPLACE FUNCTION public.record_hris_attendance(
+  p_tenant_id UUID,
+  p_actor_user_id UUID,
+  p_employee_id UUID,
+  p_work_date DATE,
+  p_attendance_status TEXT,
+  p_check_in_at TIMESTAMPTZ,
+  p_check_out_at TIMESTAMPTZ,
+  p_client_request_id UUID
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  v_prior public.hris_attendance_events%ROWTYPE;
+  v_attendance public.hris_attendance%ROWTYPE;
+  v_actor_role TEXT;
+  v_actor_permissions JSONB;
+BEGIN
+  IF p_tenant_id IS NULL OR p_actor_user_id IS NULL THEN
+    RAISE EXCEPTION 'Tenant and actor are required' USING ERRCODE = '22023';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.tenants WHERE id = p_tenant_id AND status = 'active') THEN
+    RAISE EXCEPTION 'Tenant tidak aktif' USING ERRCODE = '42501';
+  END IF;
+  SELECT role::TEXT, COALESCE(module_permissions, '{}'::JSONB)
+  INTO v_actor_role, v_actor_permissions
+  FROM public.profiles
+  WHERE tenant_id = p_tenant_id AND user_id = p_actor_user_id AND status = 'active'
+  FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Akun tidak aktif pada tenant ini' USING ERRCODE = '42501';
+  END IF;
+
+  IF v_actor_role IN ('admin', 'super_admin') THEN
+    PERFORM public.hris_assert_admin(p_tenant_id, p_actor_user_id);
+  ELSIF v_actor_role = 'pegawai' THEN
+    IF jsonb_typeof(v_actor_permissions -> 'hris') IS DISTINCT FROM 'boolean'
+      OR (v_actor_permissions ->> 'hris') IS DISTINCT FROM 'true'
+      OR jsonb_typeof(v_actor_permissions -> 'hris.tab.employees') IS DISTINCT FROM 'boolean'
+      OR (v_actor_permissions ->> 'hris.tab.employees') IS DISTINCT FROM 'true'
+      OR jsonb_typeof(v_actor_permissions -> 'hris.tab.attendance') IS DISTINCT FROM 'boolean'
+      OR (v_actor_permissions ->> 'hris.tab.attendance') IS DISTINCT FROM 'true'
+      OR jsonb_typeof(v_actor_permissions -> 'hris.action.record-attendance') IS DISTINCT FROM 'boolean'
+      OR (v_actor_permissions ->> 'hris.action.record-attendance') IS DISTINCT FROM 'true'
+      OR jsonb_typeof(v_actor_permissions -> 'hris.field.employee-directory') IS DISTINCT FROM 'boolean'
+      OR (v_actor_permissions ->> 'hris.field.employee-directory') IS DISTINCT FROM 'true'
+      OR jsonb_typeof(v_actor_permissions -> 'hris.field.attendance-records') IS DISTINCT FROM 'boolean'
+      OR (v_actor_permissions ->> 'hris.field.attendance-records') IS DISTINCT FROM 'true' THEN
+      RAISE EXCEPTION 'HRIS attendance is not permitted' USING ERRCODE = '42501';
+    END IF;
+    IF p_employee_id IS NULL OR NOT EXISTS (
+      SELECT 1 FROM public.hris_employees
+      WHERE tenant_id = p_tenant_id AND id = p_employee_id
+        AND linked_user_id = p_actor_user_id AND employment_status = 'active'
+    ) THEN
+      RAISE EXCEPTION 'Pegawai may only record attendance for their linked employee record' USING ERRCODE = '42501';
+    END IF;
+  ELSE
+    RAISE EXCEPTION 'HRIS attendance is not permitted for this role' USING ERRCODE = '42501';
+  END IF;
+
+  IF p_employee_id IS NULL OR p_work_date IS NULL OR p_client_request_id IS NULL
+    OR p_attendance_status IS NULL OR p_attendance_status NOT IN ('present', 'late', 'absent', 'leave', 'remote')
+    OR (p_attendance_status IN ('present', 'late', 'remote') AND p_check_in_at IS NULL)
+    OR (p_attendance_status IN ('absent', 'leave') AND (p_check_in_at IS NOT NULL OR p_check_out_at IS NOT NULL))
+    OR (p_check_out_at IS NOT NULL AND (p_check_in_at IS NULL OR p_check_out_at <= p_check_in_at)) THEN
+    RAISE EXCEPTION 'Data kehadiran tidak valid' USING ERRCODE = '22023';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended('hris-attendance-request:' || p_tenant_id::TEXT || ':' || p_client_request_id::TEXT, 0));
+  SELECT * INTO v_prior FROM public.hris_attendance_events
+  WHERE tenant_id = p_tenant_id AND client_request_id = p_client_request_id FOR UPDATE;
+  IF FOUND THEN
+    IF v_prior.actor_user_id <> p_actor_user_id OR v_prior.employee_id <> p_employee_id
+      OR v_prior.work_date <> p_work_date OR v_prior.attendance_status <> p_attendance_status
+      OR v_prior.check_in_at IS DISTINCT FROM p_check_in_at
+      OR v_prior.check_out_at IS DISTINCT FROM p_check_out_at THEN
+      RAISE EXCEPTION 'ID permintaan kehadiran telah digunakan untuk data berbeda' USING ERRCODE = '23505';
+    END IF;
+    SELECT * INTO v_attendance FROM public.hris_attendance
+    WHERE tenant_id = p_tenant_id AND id = v_prior.attendance_id;
+    RETURN jsonb_build_object('id', v_attendance.id, 'workDate', v_attendance.work_date,
+      'status', v_attendance.attendance_status, 'replayed', true);
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended('hris-attendance-day:' || p_tenant_id::TEXT || ':' || p_employee_id::TEXT || ':' || p_work_date::TEXT, 0));
+  IF NOT EXISTS (
+    SELECT 1 FROM public.hris_employees
+    WHERE tenant_id = p_tenant_id AND id = p_employee_id AND employment_status = 'active'
+  ) THEN
+    RAISE EXCEPTION 'Pegawai aktif tidak ditemukan pada tenant ini' USING ERRCODE = 'P0002';
+  END IF;
+  INSERT INTO public.hris_attendance (
+    tenant_id, employee_id, work_date, attendance_status, check_in_at, check_out_at, recorded_by_user_id
+  ) VALUES (
+    p_tenant_id, p_employee_id, p_work_date, p_attendance_status, p_check_in_at, p_check_out_at, p_actor_user_id
+  )
+  ON CONFLICT (tenant_id, employee_id, work_date) DO UPDATE SET
+    attendance_status = EXCLUDED.attendance_status,
+    check_in_at = EXCLUDED.check_in_at,
+    check_out_at = EXCLUDED.check_out_at,
+    recorded_by_user_id = p_actor_user_id,
+    updated_at = now()
+  RETURNING * INTO v_attendance;
+  INSERT INTO public.hris_attendance_events (
+    tenant_id, attendance_id, employee_id, actor_user_id, client_request_id,
+    work_date, attendance_status, check_in_at, check_out_at
+  ) VALUES (
+    p_tenant_id, v_attendance.id, p_employee_id, p_actor_user_id, p_client_request_id,
+    p_work_date, p_attendance_status, p_check_in_at, p_check_out_at
+  );
+  RETURN jsonb_build_object('id', v_attendance.id, 'workDate', v_attendance.work_date,
+    'status', v_attendance.attendance_status, 'replayed', false);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_hris_attendance(UUID, UUID, UUID, DATE, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, UUID)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_hris_attendance(UUID, UUID, UUID, DATE, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, UUID)
+  TO service_role;
+
 CREATE OR REPLACE FUNCTION public.enforce_hris_pegawai_attendance_scope()
 RETURNS TRIGGER
 LANGUAGE plpgsql
