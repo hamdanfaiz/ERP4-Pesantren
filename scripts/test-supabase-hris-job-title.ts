@@ -139,8 +139,8 @@ try {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const ui = fs.readFileSync(path.join(root, "src", "pages", "SupabaseHrisManager.tsx"), "utf8");
   const referenceUi = fs.readFileSync(path.join(root, "src", "components", "SupabaseReferenceCatalogManager.tsx"), "utf8");
-  assert.match(ui, /const startNewEmployee = async \(\) => \{[\s\S]*?await refresh\(\);[\s\S]*?setEmployeeDraft\(\{ \.\.\.EMPTY_DRAFT \}\);/,
-    "opening the employee form must refresh the job-title catalog first");
+  assert.match(ui, /const startNewEmployee = async \(\) => \{[\s\S]*?await refresh\(\);[\s\S]*?\/api\/hris\/linkable-accounts[\s\S]*?setEmployeeDraft\(createEmployeeDraft\(\)\);/,
+    "opening the employee form must refresh the job-title catalog and linkable accounts first");
   assert.match(ui, /onClick=\{\(\) => void startNewEmployee\(\)\}/,
     "the add-employee control must use the fresh-snapshot handler");
   assert.match(referenceUi, /onClick=\{startCreate\}[\s\S]*?>Tambah<\/button>/,

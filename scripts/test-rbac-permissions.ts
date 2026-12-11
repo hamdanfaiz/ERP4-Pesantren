@@ -78,6 +78,7 @@ assert.equal(isRolePermissionAssignable("Pegawai", "hris.tab.attendance"), true)
 assert.equal(isRolePermissionAssignable("Pegawai", "hris.tab.employees"), true, "the read-only employee roster is an explicit dependency for attendance entry");
 assert.equal(isRolePermissionAssignable("Pegawai", "hris.field.employee-contact"), false, "employee personal contacts remain outside the staff role ceiling");
 assert.equal(isRolePermissionAssignable("Pegawai", "hris.action.manage-employees"), false, "employee administration remains Admin-only");
+assert.equal(isRolePermissionAllowed("Admin", "hris.field.employee-account-link", { "hris.field.employee-account-link": false }), false, "an Admin account can be denied employee-account linking independently");
 assert.equal(isRolePermissionAssignable("Pegawai", "cooperative.action.top-up-wallet"), false, "wallet top-up remains outside the cashier role ceiling");
 assert.equal(isRolePermissionAssignable("Pegawai", "donation.action.void-transactions"), false, "voiding donations remains outside the cashier role ceiling");
 assert.equal(isRolePermissionAllowed("Pegawai", "hris.tab.attendance", { hris: true }), false, "module assignment alone does not enable any tab");
@@ -131,6 +132,7 @@ assert.equal(isValidModulePermissions([]), false);
 
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.tab.employees"), "Admin accounts can have HRIS tabs customized individually");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.field.employee-contact"), "employee contact visibility can be restricted per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("hris.field.employee-account-link"), "employee account linking can be restricted per Admin account");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.tab.records"), "Admin accounts can have UKS tabs customized individually");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.field.medical-records"), "medical record access can be restricted per account");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.evaluate-religious"), "PPDB candidate evaluators can be customized per account");
@@ -326,10 +328,47 @@ assert.deepEqual(hrisProjection.leaveRequests[0], { id: "l1", reason: "", review
 assert.deepEqual(hrisProjection.organizationUnits[0], { id: "u1" }, "unknown organization-unit fields are not copied to the response");
 assert.deepEqual(hrisProjection.jobTitleOptions[0], { id: "j1" }, "unknown job-title fields are not copied to the response");
 assert.equal(Object.prototype.hasOwnProperty.call(hrisProjection, "privatePayrollSnapshot"), false, "unknown top-level snapshot fields are not copied to the response");
+const pegawaiSelfServicePermissions = {
+  hris: true,
+  "hris.tab.employees": true,
+  "hris.tab.attendance": true,
+  "hris.action.record-attendance": true,
+  "hris.field.employee-directory": true,
+  "hris.field.attendance-records": true,
+};
+const pegawaiSelfServiceProjection = projectHrisSnapshotForPermissions({
+  employees: [
+    { id: "employee-own", fullName: "Pegawai sendiri", linkedUserId: "account-own", organizationUnitId: "unit-own", email: "private@example.invalid" },
+    { id: "employee-other", fullName: "Pegawai lain", linkedUserId: "account-other", organizationUnitId: "unit-other" },
+    { id: "employee-unlinked", fullName: "Belum tertaut", linkedUserId: null, organizationUnitId: "unit-other" },
+  ],
+  attendance: [
+    { id: "attendance-own", employeeId: "employee-own", workDate: "2026-12-11" },
+    { id: "attendance-other", employeeId: "employee-other", workDate: "2026-12-11" },
+  ],
+  leaveRequests: [{ id: "leave-other", employeeId: "employee-other", reason: "rahasia" }],
+  organizationUnits: [{ id: "unit-own", name: "Unit sendiri" }, { id: "unit-other", name: "Unit lain" }],
+  jobTitleOptions: [{ id: "job-title", name: "Katalog tenant" }],
+}, "Pegawai", pegawaiSelfServicePermissions, true, "account-own");
+assert.deepEqual(pegawaiSelfServiceProjection.employees.map((employee) => employee.id), ["employee-own"], "Pegawai receives only the employee record linked to their account");
+assert.equal(Object.hasOwn(pegawaiSelfServiceProjection.employees[0], "linkedUserId"), false, "Pegawai cannot inspect account-link identifiers");
+assert.deepEqual(pegawaiSelfServiceProjection.attendance.map((record) => record.id), ["attendance-own"], "Pegawai sees only attendance for their linked employee record");
+assert.deepEqual(pegawaiSelfServiceProjection.leaveRequests, [], "Pegawai cannot receive other employees' leave records");
+assert.deepEqual(pegawaiSelfServiceProjection.organizationUnits.map((unit) => unit.id), ["unit-own"], "Pegawai sees only their linked organization unit");
+assert.deepEqual(projectHrisSnapshotForPermissions({
+  employees: [{ id: "employee-own", linkedUserId: "account-own" }], attendance: [], leaveRequests: [],
+  organizationUnits: [], jobTitleOptions: [],
+}, "Pegawai", pegawaiSelfServicePermissions).employees, [], "a missing actor link fails closed to no employee data");
 assert.equal(projectHrisSnapshotForPermissions({
   employees: [{ id: "e1" }], attendance: [{ id: "a1" }], leaveRequests: [{ id: "l1" }],
   organizationUnits: [], jobTitleOptions: [],
 }, "Admin", { "hris.field.employee-directory": false }).employees.length, 0, "denied employee directory is not returned by the API projection");
+const restrictedAccountLinkSnapshot = projectHrisSnapshotForPermissions({
+  employees: [{ id: "e1", linkedUserId: "linked-account" }], attendance: [], leaveRequests: [],
+  organizationUnits: [], jobTitleOptions: [],
+}, "Admin", { "hris.field.employee-account-link": false });
+assert.equal(Object.hasOwn(restrictedAccountLinkSnapshot.employees[0], "linkedUserId"), false,
+  "a denied account-link field is removed from the HRIS snapshot response");
 const hrisAllowedProjection = projectHrisSnapshotForPermissions({
   employees: [{
     id: "e2", employeeNumber: "EMP-02", fullName: "Pegawai Uji", jobTitle: "Guru",

@@ -49,7 +49,7 @@ type HrisSnapshot = Record<string, unknown> & {
 const HRIS_EMPLOYEE_FIELDS = [
   "id", "employeeNumber", "fullName", "jobTitle", "jobTitleReferenceId",
   "department", "organizationUnitId", "email", "phone", "hireDate",
-  "employmentStatus", "createdAt", "updatedAt",
+  "employmentStatus", "linkedUserId", "createdAt", "updatedAt",
 ] as const;
 const HRIS_ATTENDANCE_FIELDS = [
   "id", "employeeId", "workDate", "status", "checkInAt", "checkOutAt", "recordedByUserId",
@@ -79,6 +79,7 @@ export function projectHrisSnapshotForPermissions(
   role: UserRole,
   permissions?: Record<string, boolean> | null,
   shiftSchedulingEnabled = true,
+  actorUserId?: string | null,
 ): HrisSnapshot {
   const can = (permissionId: RolePermissionId) => hasHrisPermission(role, permissionId, permissions);
   const visibleTabs = getHrisVisibleTabIds(role, permissions, shiftSchedulingEnabled);
@@ -89,11 +90,22 @@ export function projectHrisSnapshotForPermissions(
   const canReadLeave = hasTab("leave", "performance", "analytics") && can("hris.field.leave-records");
   const canReadLeaveReasons = can("hris.field.leave-reasons");
   const canReadJobTitles = hasTab("employees", "hiring") && can("hris.field.job-title-catalog");
+  // Pegawai are self-service HRIS users. A linked employee record is required;
+  // an absent or ambiguous link must never fall back to the tenant directory.
+  const scopedEmployees = role === "Pegawai"
+    ? snapshot.employees.filter((employee) => Boolean(actorUserId)
+      && employee.linkedUserId === actorUserId)
+    : snapshot.employees;
+  const scopedEmployeeIds = new Set(scopedEmployees.map((employee) => String(employee.id || "")));
+  const scopedOrganizationUnitIds = new Set(scopedEmployees
+    .map((employee) => String(employee.organizationUnitId || ""))
+    .filter(Boolean));
 
   return {
     employees: canReadDirectory
-      ? snapshot.employees.map((employee) => {
+      ? scopedEmployees.map((employee) => {
         const projected = pickHrisFields(employee, HRIS_EMPLOYEE_FIELDS);
+        if (!can("hris.action.manage-employees") || !can("hris.field.employee-account-link")) delete projected.linkedUserId;
         if (!canReadContacts) {
           if (Object.prototype.hasOwnProperty.call(employee, "email")) projected.email = "";
           if (Object.prototype.hasOwnProperty.call(employee, "phone")) projected.phone = "";
@@ -102,10 +114,14 @@ export function projectHrisSnapshotForPermissions(
       })
       : [],
     attendance: canReadDirectory && canReadAttendance
-      ? snapshot.attendance.map((record) => pickHrisFields(record, HRIS_ATTENDANCE_FIELDS))
+      ? snapshot.attendance
+        .filter((record) => role !== "Pegawai" || scopedEmployeeIds.has(String(record.employeeId || "")))
+        .map((record) => pickHrisFields(record, HRIS_ATTENDANCE_FIELDS))
       : [],
     leaveRequests: canReadDirectory && canReadLeave
-      ? snapshot.leaveRequests.map((request) => {
+      ? snapshot.leaveRequests
+        .filter((request) => role !== "Pegawai" || scopedEmployeeIds.has(String(request.employeeId || "")))
+        .map((request) => {
         const projected = pickHrisFields(request, HRIS_LEAVE_FIELDS);
         if (!canReadLeaveReasons) {
           if (Object.prototype.hasOwnProperty.call(request, "reason")) projected.reason = "";
@@ -115,7 +131,9 @@ export function projectHrisSnapshotForPermissions(
       })
       : [],
     organizationUnits: canReadDirectory
-      ? snapshot.organizationUnits.map((unit) => pickHrisFields(unit, HRIS_ORGANIZATION_UNIT_FIELDS))
+      ? snapshot.organizationUnits
+        .filter((unit) => role !== "Pegawai" || scopedOrganizationUnitIds.has(String(unit.id || "")))
+        .map((unit) => pickHrisFields(unit, HRIS_ORGANIZATION_UNIT_FIELDS))
       : [],
     jobTitleOptions: canReadDirectory && canReadJobTitles
       ? snapshot.jobTitleOptions.map((option) => pickHrisFields(option, HRIS_JOB_TITLE_FIELDS))

@@ -69,12 +69,18 @@ async function resolveTenantId(identifier: string) {
   return String(rows[0].id);
 }
 
-async function listTenantRows(table: string, tenantId: string, select: string, order: string) {
+async function listTenantRows(
+  table: string,
+  tenantId: string,
+  select: string,
+  order: string,
+  filters: Record<string, string> = {},
+) {
   const all: Row[] = [];
   const pageSize = 1000;
   for (let offset = 0; offset < 5000; offset += pageSize) {
     const params = new URLSearchParams({
-      select, tenant_id: "eq." + tenantId, order, limit: String(pageSize), offset: String(offset),
+      select, tenant_id: "eq." + tenantId, order, limit: String(pageSize), offset: String(offset), ...filters,
     });
     const rows = await request("/rest/v1/" + table + "?" + params.toString());
     if (!Array.isArray(rows)) throw new SupabaseHrisError(503, "Data SDM belum dapat dimuat.");
@@ -84,20 +90,37 @@ async function listTenantRows(table: string, tenantId: string, select: string, o
   throw new SupabaseHrisError(503, "Data SDM terlalu banyak untuk dimuat sekaligus. Hubungi administrator pesantren.");
 }
 
-export async function listSupabaseHrisSnapshot(tenantIdentifier: string) {
+export async function listSupabaseHrisSnapshot(
+  tenantIdentifier: string,
+  options?: { linkedUserId?: string },
+) {
   const tenantId = await resolveTenantId(tenantIdentifier);
-  const [employees, attendance, leaveRequests, organizationUnits, referenceRows] = await Promise.all([
-    listTenantRows("hris_employees", tenantId,
-      "id,employee_number,full_name,job_title,job_title_reference_id,department,organization_unit_id,email,phone,hire_date,employment_status,created_at,updated_at",
-      "full_name.asc,id.asc"),
+  const linkedUserId = options?.linkedUserId ? String(options.linkedUserId).trim() : "";
+  if (linkedUserId && !isUuid(linkedUserId)) throw new SupabaseHrisError(403, "Akun pegawai tidak dapat dipetakan.");
+  const employeeFilter = linkedUserId ? { linked_user_id: "eq." + linkedUserId } : {};
+  const employees = await listTenantRows("hris_employees", tenantId,
+    "id,employee_number,full_name,job_title,job_title_reference_id,department,organization_unit_id,email,phone,hire_date,employment_status,linked_user_id,created_at,updated_at",
+    "full_name.asc,id.asc", employeeFilter);
+  const employeeIds = employees.map((row) => String(row.id)).filter(isUuid);
+  if (linkedUserId && employeeIds.length === 0) {
+    return { employees: [], attendance: [], leaveRequests: [], organizationUnits: [], jobTitleOptions: [] };
+  }
+  const employeeFilterForRows = linkedUserId ? { employee_id: "in.(" + employeeIds.join(",") + ")" } : {};
+  const organizationUnitIds = [...new Set(employees.map((row) => String(row.organization_unit_id || "")).filter(isUuid))];
+  const unitFilter = linkedUserId
+    ? (organizationUnitIds.length ? { id: "in.(" + organizationUnitIds.join(",") + ")" } : null)
+    : {};
+  const [attendance, leaveRequests, organizationUnits, referenceRows] = await Promise.all([
     listTenantRows("hris_attendance", tenantId,
       "id,employee_id,work_date,attendance_status,check_in_at,check_out_at,recorded_by_user_id,created_at,updated_at",
-      "work_date.desc,created_at.desc"),
-    listTenantRows("hris_leave_requests", tenantId,
+      "work_date.desc,created_at.desc", employeeFilterForRows),
+    linkedUserId ? Promise.resolve([]) : listTenantRows("hris_leave_requests", tenantId,
       "id,employee_id,leave_type,starts_on,ends_on,reason,status,requested_by_user_id,reviewed_by_user_id,review_note,reviewed_at,created_at,updated_at",
       "created_at.desc,id.desc"),
-    listTenantRows("organization_units", tenantId, "id,code,name,unit_type,status", "name.asc,id.asc"),
-    listTenantRows("tenant_reference_items", tenantId, "id,code,name,description,status,domain", "name.asc,id.asc"),
+    unitFilter === null ? Promise.resolve([]) : listTenantRows("organization_units", tenantId,
+      "id,code,name,unit_type,status", "name.asc,id.asc", unitFilter),
+    linkedUserId ? Promise.resolve([]) : listTenantRows("tenant_reference_items", tenantId,
+      "id,code,name,description,status,domain", "name.asc,id.asc"),
   ]);
   const jobTitleOptions = referenceRows.filter((row) => row.domain === "hris_job_title" && row.status === "active")
     .map((row) => ({ id: String(row.id), code: String(row.code), name: String(row.name), description: String(row.description || "") }));
@@ -107,6 +130,7 @@ export async function listSupabaseHrisSnapshot(tenantIdentifier: string) {
       jobTitle: String(row.job_title), jobTitleReferenceId: row.job_title_reference_id == null ? "" : String(row.job_title_reference_id),
       department: String(row.department), organizationUnitId: row.organization_unit_id == null ? null : String(row.organization_unit_id), email: row.email || "",
       phone: row.phone || "", hireDate: row.hire_date || null, employmentStatus: String(row.employment_status),
+      linkedUserId: row.linked_user_id == null ? null : String(row.linked_user_id),
       createdAt: row.created_at, updatedAt: row.updated_at,
     })),
     organizationUnits: organizationUnits.filter((row) => row.status === "active").map((row) => ({
@@ -126,6 +150,98 @@ export async function listSupabaseHrisSnapshot(tenantIdentifier: string) {
       reviewedAt: row.reviewed_at || null, createdAt: row.created_at,
     })),
   };
+}
+
+export async function listSupabaseHrisLinkableAccounts(tenantIdentifier: string, employeeIdValue?: unknown) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const employeeId = employeeIdValue == null || employeeIdValue === "" ? "" : requiredText(employeeIdValue, "Pegawai", 64);
+  if (employeeId && !isUuid(employeeId)) throw new SupabaseHrisError(400, "Identitas pegawai tidak valid.");
+
+  let currentLinkedUserId = "";
+  if (employeeId) {
+    const employeeRows = await request("/rest/v1/hris_employees?" + new URLSearchParams({
+      select: "id,linked_user_id", tenant_id: "eq." + tenantId, id: "eq." + employeeId, limit: "2",
+    }).toString());
+    if (!Array.isArray(employeeRows) || employeeRows.length !== 1) {
+      throw new SupabaseHrisError(404, "Data pegawai tidak ditemukan.");
+    }
+    currentLinkedUserId = String(employeeRows[0].linked_user_id || "");
+  }
+
+  const [eligibleProfiles, links] = await Promise.all([
+    listTenantRows("profiles", tenantId, "user_id,display_name,role,status", "display_name.asc,user_id.asc", {
+      role: "eq.pegawai", status: "eq.active",
+    }),
+    listTenantRows("hris_employees", tenantId, "id,linked_user_id", "id.asc", { linked_user_id: "not.is.null" }),
+  ]);
+  const assignedEmployeeByUser = new Map<string, string>();
+  for (const row of links) {
+    if (row.linked_user_id != null) assignedEmployeeByUser.set(String(row.linked_user_id), String(row.id));
+  }
+
+  const profiles = [...eligibleProfiles];
+  if (currentLinkedUserId && !profiles.some((row) => String(row.user_id) === currentLinkedUserId)) {
+    const currentRows = await request("/rest/v1/profiles?" + new URLSearchParams({
+      select: "user_id,display_name,role,status", tenant_id: "eq." + tenantId,
+      user_id: "eq." + currentLinkedUserId, limit: "2",
+    }).toString());
+    if (Array.isArray(currentRows)) profiles.push(...currentRows);
+  }
+
+  return profiles
+    .filter((profile) => {
+      const userId = String(profile.user_id || "");
+      const linkedEmployeeId = assignedEmployeeByUser.get(userId);
+      return userId && (!linkedEmployeeId || linkedEmployeeId === employeeId);
+    })
+    .map((profile) => ({
+      userId: String(profile.user_id), displayName: String(profile.display_name || "Pegawai"),
+      role: String(profile.role || ""), status: String(profile.status || ""),
+      selectable: profile.role === "pegawai" && profile.status === "active",
+    }));
+}
+
+export async function assertSupabaseHrisAttendanceScope(
+  tenantIdentifier: string,
+  actorUserIdValue: unknown,
+  employeeIdValue: unknown,
+) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const actorId = requiredText(actorUserIdValue, "Akun pegawai", 64);
+  const employeeId = requiredText(employeeIdValue, "Pegawai", 64);
+  if (!isUuid(actorId) || !isUuid(employeeId)) throw new SupabaseHrisError(403, "Data kehadiran tidak sesuai dengan akun Anda.");
+  const rows = await request("/rest/v1/hris_employees?" + new URLSearchParams({
+    select: "id", tenant_id: "eq." + tenantId, id: "eq." + employeeId,
+    linked_user_id: "eq." + actorId, limit: "2",
+  }).toString());
+  if (!Array.isArray(rows) || rows.length !== 1) {
+    throw new SupabaseHrisError(403, "Anda hanya dapat mencatat kehadiran untuk akun pegawai yang tertaut.");
+  }
+  return employeeId;
+}
+
+export async function linkSupabaseHrisEmployeeAccount(
+  tenantIdentifier: string,
+  actorUserIdValue: unknown,
+  employeeIdValue: unknown,
+  linkedUserIdValue: unknown,
+  clientRequestIdValue: unknown,
+) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const actorId = requiredText(actorUserIdValue, "ID akun Admin", 64);
+  const employeeId = requiredText(employeeIdValue, "Pegawai", 64);
+  const linkedUserId = linkedUserIdValue == null || linkedUserIdValue === "" ? null : requiredText(linkedUserIdValue, "Akun pegawai", 64);
+  const clientRequestId = requiredText(clientRequestIdValue, "ID permintaan", 64);
+  if (!isUuid(actorId) || !isUuid(employeeId) || !isUuid(clientRequestId) || (linkedUserId && !isUuid(linkedUserId))) {
+    throw new SupabaseHrisError(400, "Data tautan akun pegawai tidak valid.");
+  }
+  return request("/rest/v1/rpc/link_hris_employee_account", {
+    method: "POST",
+    body: JSON.stringify({
+      p_tenant_id: tenantId, p_actor_user_id: actorId, p_employee_id: employeeId,
+      p_linked_user_id: linkedUserId, p_client_request_id: clientRequestId,
+    }),
+  });
 }
 
 function validClockTime(value: unknown, label: string) {

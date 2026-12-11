@@ -16,8 +16,9 @@ const SHIFT_SCHEDULING_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_HRIS_SH
 type Employee = {
   id: string; employeeNumber: string; fullName: string; jobTitle: string; jobTitleReferenceId: string; department: string;
   organizationUnitId: string | null; email: string; phone: string; hireDate: string | null;
-  employmentStatus: "active" | "on_leave" | "inactive" | "terminated";
+  employmentStatus: "active" | "on_leave" | "inactive" | "terminated"; linkedUserId?: string | null;
 };
+type LinkableAccount = { userId: string; displayName: string; role: string; status: string; selectable: boolean };
 type OrganizationUnit = { id: string; code: string; name: string; unitType: string };
 type JobTitleOption = { id: string; code: string; name: string; description: string };
 type Attendance = {
@@ -37,7 +38,13 @@ type ShiftAssignment = {
 };
 type ShiftSchedule = { templates: ShiftTemplate[]; assignments: ShiftAssignment[]; truncated: boolean };
 type Snapshot = { employees: Employee[]; attendance: Attendance[]; leaveRequests: LeaveRequest[]; organizationUnits: OrganizationUnit[]; jobTitleOptions: JobTitleOption[] };
-type EmployeeDraft = Omit<Employee, "id"> & { id?: string };
+type EmployeeDraft = Employee & {
+  isNewEmployee: boolean;
+  employeeSaved: boolean;
+  originalLinkedUserId: string | null;
+  employeeRequestId: string;
+  accountLinkRequestId: string;
+};
 type LeaveDraft = { employeeId: string; leaveType: LeaveRequest["leaveType"]; startsOn: string; endsOn: string; reason: string };
 type HrisTab = "employees" | "attendance" | "leave" | "tracking" | "shifts" | "payroll" | "performance" | "hiring" | "analytics";
 const HRIS_TABS: Array<{ id: HrisTab; label: string; icon: React.ReactNode }> = [
@@ -52,7 +59,9 @@ const HRIS_TABS: Array<{ id: HrisTab; label: string; icon: React.ReactNode }> = 
   { id: "analytics", label: "Analitik SDM", icon: <Activity className="h-4 w-4" /> },
 ];
 const EMPTY_DRAFT: EmployeeDraft = {
-  employeeNumber: "", fullName: "", jobTitle: "", jobTitleReferenceId: "", department: "", organizationUnitId: null, email: "", phone: "", hireDate: "", employmentStatus: "active",
+  id: "", employeeNumber: "", fullName: "", jobTitle: "", jobTitleReferenceId: "", department: "", organizationUnitId: null, email: "", phone: "", hireDate: "", employmentStatus: "active",
+  linkedUserId: null, isNewEmployee: true, employeeSaved: false, originalLinkedUserId: null,
+  employeeRequestId: "", accountLinkRequestId: "",
 };
 const EMPTY_LEAVE_DRAFT: LeaveDraft = { employeeId: "", leaveType: "annual", startsOn: today(), endsOn: today(), reason: "" };
 
@@ -80,6 +89,19 @@ function leaveStatusText(status: LeaveRequest["status"]) {
 function leaveDayCount(item: Pick<LeaveRequest, "startsOn" | "endsOn">) {
   return Math.round((Date.parse(item.endsOn + "T00:00:00Z") - Date.parse(item.startsOn + "T00:00:00Z")) / 86_400_000) + 1;
 }
+function createEmployeeDraft(employee?: Employee): EmployeeDraft {
+  const linkedUserId = employee?.linkedUserId || null;
+  return {
+    ...(employee || EMPTY_DRAFT),
+    id: employee?.id || crypto.randomUUID(),
+    linkedUserId,
+    isNewEmployee: !employee,
+    employeeSaved: false,
+    originalLinkedUserId: linkedUserId,
+    employeeRequestId: crypto.randomUUID(),
+    accountLinkRequestId: crypto.randomUUID(),
+  };
+}
 
 async function hrisRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getAccessToken();
@@ -106,6 +128,7 @@ export function SupabaseHrisManager() {
     && canHris("hris.field.employee-directory")
     && canHris("hris.field.employee-contact")
     && canHris("hris.field.job-title-catalog");
+  const canLinkEmployeeAccounts = canManageEmployees && canHris("hris.field.employee-account-link");
   const canRecordAttendance = canHris("hris.tab.attendance")
     && canHris("hris.action.record-attendance")
     && canHris("hris.field.employee-directory")
@@ -137,7 +160,11 @@ export function SupabaseHrisManager() {
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [employeeDraft, setEmployeeDraft] = useState<EmployeeDraft | null>(null);
+  const [linkableAccounts, setLinkableAccounts] = useState<LinkableAccount[]>([]);
+  const [loadingLinkableAccounts, setLoadingLinkableAccounts] = useState(false);
+  const [linkableAccountsError, setLinkableAccountsError] = useState("");
   const snapshotRequestId = useRef(0);
+  const linkableAccountsRequestId = useRef(0);
   const [workDate, setWorkDate] = useState(today());
   const [employeeId, setEmployeeId] = useState("");
   const [status, setStatus] = useState<Attendance["status"]>("present");
@@ -179,10 +206,58 @@ export function SupabaseHrisManager() {
       // Load the tenant catalog at the point of use so a recently added job title is selectable.
       const refreshed = await refresh();
       if (!refreshed) return;
-      setEmployeeDraft({ ...EMPTY_DRAFT });
+      const requestId = ++linkableAccountsRequestId.current;
+      setLoadingLinkableAccounts(canLinkEmployeeAccounts); setLinkableAccountsError("");
+      if (canLinkEmployeeAccounts) {
+        try {
+          const result = await hrisRequest<{ accounts: LinkableAccount[] }>("/api/hris/linkable-accounts");
+          if (requestId !== linkableAccountsRequestId.current) return;
+          setLinkableAccounts(Array.isArray(result.accounts) ? result.accounts : []);
+        } catch (accountError: any) {
+          if (requestId !== linkableAccountsRequestId.current) return;
+          setLinkableAccounts([]);
+          setLinkableAccountsError(toERPUserMessage(accountError, "Daftar akun Pegawai belum dapat dimuat."));
+        } finally { if (requestId === linkableAccountsRequestId.current) setLoadingLinkableAccounts(false); }
+      } else {
+        setLinkableAccounts([]);
+      }
+      if (requestId !== linkableAccountsRequestId.current) return;
+      setEmployeeDraft(createEmployeeDraft());
     } catch (loadError: any) {
       setError(toERPUserMessage(loadError, "Pilihan jabatan terbaru belum dapat dimuat. Muat ulang modul SDM."));
     } finally { setRefreshingSnapshot(false); }
+  };
+
+  const startEditEmployee = async (employee: Employee) => {
+    const requestId = ++linkableAccountsRequestId.current;
+    setError(""); setNotice(""); setEmployeeDraft(null); setLoadingLinkableAccounts(true); setLinkableAccountsError("");
+    if (!canLinkEmployeeAccounts) {
+      setLoadingLinkableAccounts(false);
+      setLinkableAccounts([]);
+      setEmployeeDraft(createEmployeeDraft(employee));
+      return;
+    }
+    try {
+      const result = await hrisRequest<{ accounts: LinkableAccount[] }>(`/api/hris/linkable-accounts?employeeId=${encodeURIComponent(employee.id)}`);
+      if (requestId !== linkableAccountsRequestId.current) return;
+      setLinkableAccounts(Array.isArray(result.accounts) ? result.accounts : []);
+    } catch (accountError: any) {
+      if (requestId !== linkableAccountsRequestId.current) return;
+      setLinkableAccounts([]);
+      setLinkableAccountsError(toERPUserMessage(accountError, "Daftar akun Pegawai belum dapat dimuat."));
+    } finally {
+      if (requestId === linkableAccountsRequestId.current) {
+        setLoadingLinkableAccounts(false);
+        setEmployeeDraft(createEmployeeDraft(employee));
+      }
+    }
+  };
+
+  const updateEmployeeDraft = (patch: Partial<EmployeeDraft>) => {
+    setEmployeeDraft((current) => current ? {
+      ...current, ...patch, employeeSaved: false,
+      employeeRequestId: crypto.randomUUID(), accountLinkRequestId: crypto.randomUUID(),
+    } : current);
   };
 
   useEffect(() => {
@@ -191,6 +266,8 @@ export function SupabaseHrisManager() {
     setLoading(true); setError(""); setNotice("");
     setSnapshot({ employees: [], attendance: [], leaveRequests: [], organizationUnits: [], jobTitleOptions: [] });
     setEmployeeId(""); setEmployeeDraft(null); setLeaveDraft(null); setReviewingLeave(null);
+    linkableAccountsRequestId.current += 1;
+    setLinkableAccounts([]); setLinkableAccountsError(""); setLoadingLinkableAccounts(false);
     void loadSnapshot()
       .then((result) => {
         if (!mounted || requestId !== snapshotRequestId.current) return;
@@ -201,6 +278,7 @@ export function SupabaseHrisManager() {
     return () => {
       mounted = false;
       if (requestId === snapshotRequestId.current) snapshotRequestId.current += 1;
+      linkableAccountsRequestId.current += 1;
     };
   }, [user?.uid, user?.role, hrisPermissions, applySnapshot, loadSnapshot]);
 
@@ -217,12 +295,24 @@ export function SupabaseHrisManager() {
     if (!employeeDraft) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      const isNewEmployee = !employeeDraft.id;
-      await hrisRequest("/api/hris/employees", {
-        method: "POST",
-        body: JSON.stringify({ employee: { ...employeeDraft, id: employeeDraft.id || crypto.randomUUID(), clientRequestId: crypto.randomUUID() } }),
-      });
-      setEmployeeDraft(null); setNotice(isNewEmployee ? "Perubahan data pegawai berhasil disimpan. Nomor pegawai dibuat otomatis." : "Perubahan data pegawai berhasil disimpan."); await refresh();
+      const draft = employeeDraft;
+      if (!draft.employeeSaved) {
+        const { isNewEmployee, employeeSaved, originalLinkedUserId, employeeRequestId, accountLinkRequestId, linkedUserId, ...employee } = draft;
+        await hrisRequest("/api/hris/employees", {
+          method: "POST",
+          body: JSON.stringify({ employee: { ...employee, clientRequestId: employeeRequestId } }),
+        });
+        setEmployeeDraft((current) => current?.id === draft.id ? { ...current, employeeSaved: true } : current);
+      }
+      if (canLinkEmployeeAccounts && (draft.linkedUserId || null) !== draft.originalLinkedUserId) {
+        await hrisRequest(`/api/hris/employees/${encodeURIComponent(draft.id)}/link-account`, {
+          method: "POST",
+          body: JSON.stringify({ linkedUserId: draft.linkedUserId || null, clientRequestId: draft.accountLinkRequestId }),
+        });
+      }
+      setEmployeeDraft(null);
+      setNotice(draft.isNewEmployee ? "Data pegawai berhasil disimpan. Nomor pegawai dibuat otomatis." : "Perubahan data pegawai berhasil disimpan.");
+      try { await refresh(); } catch { setError("Perubahan tersimpan, tetapi data terbaru belum dapat dimuat. Muat ulang modul SDM."); }
     } catch (saveError: any) { setError(toERPUserMessage(saveError, "Data pegawai belum dapat disimpan.")); }
     finally { setSaving(false); }
   };
@@ -302,7 +392,7 @@ export function SupabaseHrisManager() {
             {canManageEmployees && <button type="button" onClick={() => void startNewEmployee()} disabled={refreshingSnapshot || loading} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"><Plus className="h-4 w-4" />{refreshingSnapshot ? "Memuat pilihan jabatan…" : "Tambah pegawai"}</button>}
           </div>
           <div className="grid gap-3 sm:grid-cols-3"><Metric label="Jumlah pegawai" value={snapshot.employees.length} /><Metric label="Aktif" value={snapshot.employees.filter((item) => item.employmentStatus === "active").length} /><Metric label="Tidak aktif / cuti" value={snapshot.employees.filter((item) => item.employmentStatus !== "active").length} /></div>
-          {filteredEmployees.length === 0 ? <EmptyState text={snapshot.employees.length ? "Tidak ada data yang cocok dengan pencarian." : "Belum ada pegawai pada pesantren ini. Tambahkan data pegawai untuk memulai."} /> : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Pegawai</th><th className="px-4 py-3">Nomor</th><th className="px-4 py-3">Jabatan / unit</th>{canReadEmployeeContacts && <th className="px-4 py-3">Kontak</th>}<th className="px-4 py-3">Status</th><th className="px-4 py-3"></th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{filteredEmployees.map((employee) => <tr key={employee.id}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{employee.fullName}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.employeeNumber}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.jobTitle}<div className="text-xs text-slate-400">{employee.department}</div></td>{canReadEmployeeContacts && <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.email || "—"}<div className="text-xs text-slate-400">{employee.phone || "—"}</div></td>}<td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${employee.employmentStatus === "active" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`}>{employmentText(employee.employmentStatus)}</span></td><td className="px-4 py-3 text-right">{canManageEmployees && <button type="button" onClick={() => { setError(""); setEmployeeDraft({ ...employee }); }} className="rounded-md px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30">Ubah</button>}</td></tr>)}</tbody></table></div>}
+          {filteredEmployees.length === 0 ? <EmptyState text={snapshot.employees.length ? "Tidak ada data yang cocok dengan pencarian." : hrisRole === "Pegawai" ? "Akun ini belum ditautkan ke data pegawai. Hubungi Admin pesantren." : "Belum ada pegawai pada pesantren ini. Tambahkan data pegawai untuk memulai."} /> : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Pegawai</th><th className="px-4 py-3">Nomor</th><th className="px-4 py-3">Jabatan / unit</th>{canReadEmployeeContacts && <th className="px-4 py-3">Kontak</th>}<th className="px-4 py-3">Status</th><th className="px-4 py-3"></th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{filteredEmployees.map((employee) => <tr key={employee.id}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{employee.fullName}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.employeeNumber}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.jobTitle}<div className="text-xs text-slate-400">{employee.department}</div></td>{canReadEmployeeContacts && <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{employee.email || "—"}<div className="text-xs text-slate-400">{employee.phone || "—"}</div></td>}<td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${employee.employmentStatus === "active" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300"}`}>{employmentText(employee.employmentStatus)}</span></td><td className="px-4 py-3 text-right">{canManageEmployees && <button type="button" disabled={loadingLinkableAccounts} onClick={() => void startEditEmployee(employee)} className="rounded-md px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30">Ubah</button>}</td></tr>)}</tbody></table></div>}
         </section>}
 
         {tab === "attendance" && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900 md:p-5">
@@ -387,15 +477,16 @@ export function SupabaseHrisManager() {
       </>}
 
       {employeeDraft && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><form onSubmit={(event) => void saveEmployee(event)} className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-slate-900">
-        <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">{employeeDraft.id ? "Ubah data pegawai" : "Tambah pegawai"}</h2><p className="mt-1 text-sm text-slate-500">Perubahan dicatat dengan akun Admin pesantren.</p></div>
-        <div className="grid gap-3 sm:grid-cols-2">{employeeDraft.id
+        <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">{employeeDraft.isNewEmployee ? "Tambah pegawai" : "Ubah data pegawai"}</h2><p className="mt-1 text-sm text-slate-500">Perubahan dicatat dengan akun Admin pesantren.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2">{!employeeDraft.isNewEmployee
           ? <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Nomor pegawai<input readOnly value={employeeDraft.employeeNumber} className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2.5 text-sm text-slate-600 dark:border-white/10 dark:bg-slate-950 dark:text-slate-300" /><span className="mt-1 block font-normal">Nomor identitas yang sudah diterbitkan tidak dapat diubah.</span></label>
           : <p role="note" className="rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs leading-relaxed text-sky-900 dark:border-sky-500/20 dark:bg-sky-950/30 dark:text-sky-200 sm:col-span-2">Nomor pegawai dibuat otomatis dan diperiksa unik saat data disimpan.</p>}
-          {(["fullName", "email", "phone"] as const).map((field) => <label key={field} className="text-xs font-medium text-slate-600 dark:text-slate-300">{{ fullName: "Nama lengkap", email: "Email", phone: "Telepon" }[field]}<input required={field !== "email" && field !== "phone"} type={field === "email" ? "email" : "text"} maxLength={field === "fullName" ? 180 : 120} value={employeeDraft[field] || ""} onChange={(e) => setEmployeeDraft({ ...employeeDraft, [field]: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950" /> </label>)}
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Jabatan<select required disabled={refreshingSnapshot} value={employeeDraft.jobTitleReferenceId || ""} onChange={(e) => { const selected = snapshot.jobTitleOptions.find((option) => option.id === e.target.value); setEmployeeDraft({ ...employeeDraft, jobTitleReferenceId: e.target.value, jobTitle: selected?.name || "" }); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"><option value="">Pilih jabatan</option>{snapshot.jobTitleOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select><span className="mt-1 block font-normal">Jabatan harus berasal dari katalog pesantren agar nama dan laporan SDM konsisten.</span>{!snapshot.jobTitleOptions.length && <span className="mt-1 block font-normal text-amber-700">Buka Pengaturan kategori modul SDM untuk menambahkan jabatan.</span>}</label>
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Unit kerja<select required value={employeeDraft.organizationUnitId || ""} onChange={(e) => setEmployeeDraft({ ...employeeDraft, organizationUnitId: e.target.value || null })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"><option value="">Pilih unit kerja</option>{snapshot.organizationUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.code}</option>)}</select><span className="mt-1 block font-normal">Unit kerja terhubung ke struktur organisasi pesantren.</span>{!snapshot.organizationUnits.length && <span className="mt-1 block font-normal text-amber-700">Tambahkan unit di Manajemen Multi-Unit sebelum mendaftarkan pegawai.</span>}</label>
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Tanggal mulai<input type="date" value={employeeDraft.hireDate || ""} onChange={(e) => setEmployeeDraft({ ...employeeDraft, hireDate: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950" /></label>
-          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Status kerja<select value={employeeDraft.employmentStatus} onChange={(e) => setEmployeeDraft({ ...employeeDraft, employmentStatus: e.target.value as Employee["employmentStatus"] })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"><option value="active">Aktif</option><option value="on_leave">Cuti</option><option value="inactive">Nonaktif</option><option value="terminated">Berakhir</option></select></label>
+          {(["fullName", "email", "phone"] as const).map((field) => <label key={field} className="text-xs font-medium text-slate-600 dark:text-slate-300">{{ fullName: "Nama lengkap", email: "Email", phone: "Telepon" }[field]}<input required={field !== "email" && field !== "phone"} type={field === "email" ? "email" : "text"} maxLength={field === "fullName" ? 180 : 120} value={employeeDraft[field] || ""} onChange={(e) => updateEmployeeDraft({ [field]: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950" /> </label>)}
+          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Jabatan<select required disabled={refreshingSnapshot} value={employeeDraft.jobTitleReferenceId || ""} onChange={(e) => { const selected = snapshot.jobTitleOptions.find((option) => option.id === e.target.value); updateEmployeeDraft({ jobTitleReferenceId: e.target.value, jobTitle: selected?.name || "" }); }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"><option value="">Pilih jabatan</option>{snapshot.jobTitleOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select><span className="mt-1 block font-normal">Jabatan harus berasal dari katalog pesantren agar nama dan laporan SDM konsisten.</span>{!snapshot.jobTitleOptions.length && <span className="mt-1 block font-normal text-amber-700">Buka Pengaturan kategori modul SDM untuk menambahkan jabatan.</span>}</label>
+          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Unit kerja<select required value={employeeDraft.organizationUnitId || ""} onChange={(e) => updateEmployeeDraft({ organizationUnitId: e.target.value || null })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"><option value="">Pilih unit kerja</option>{snapshot.organizationUnits.map((unit) => <option key={unit.id} value={unit.id}>{unit.name} · {unit.code}</option>)}</select><span className="mt-1 block font-normal">Unit kerja terhubung ke struktur organisasi pesantren.</span>{!snapshot.organizationUnits.length && <span className="mt-1 block font-normal text-amber-700">Tambahkan unit di Manajemen Multi-Unit sebelum mendaftarkan pegawai.</span>}</label>
+          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Tanggal mulai<input type="date" value={employeeDraft.hireDate || ""} onChange={(e) => updateEmployeeDraft({ hireDate: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950" /></label>
+          <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Status kerja<select value={employeeDraft.employmentStatus} onChange={(e) => updateEmployeeDraft({ employmentStatus: e.target.value as Employee["employmentStatus"] })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"><option value="active">Aktif</option><option value="on_leave">Cuti</option><option value="inactive">Nonaktif</option><option value="terminated">Berakhir</option></select></label>
+          {canLinkEmployeeAccounts && <label className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:col-span-2">Akun pengguna Pegawai (opsional)<select disabled={loadingLinkableAccounts || Boolean(linkableAccountsError)} value={employeeDraft.linkedUserId || ""} onChange={(e) => updateEmployeeDraft({ linkedUserId: e.target.value || null })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950"><option value="">Tidak ditautkan</option>{employeeDraft.linkedUserId && !linkableAccounts.some((account) => account.userId === employeeDraft.linkedUserId) && <option value={employeeDraft.linkedUserId}>Akun tertaut saat ini</option>}{linkableAccounts.map((account) => <option key={account.userId} value={account.userId} disabled={!account.selectable}>{account.displayName} · {account.role === "pegawai" ? "Pegawai" : account.role} · {account.status === "active" ? "Aktif" : "Nonaktif"}</option>)}</select><span className="mt-1 block font-normal">Hanya akun Pegawai aktif di pesantren ini yang dapat ditautkan. Tautan membatasi tampilan dan pencatatan kehadiran ke data pegawai ini.</span>{loadingLinkableAccounts && <span className="mt-1 block font-normal">Memuat akun yang dapat ditautkan…</span>}{linkableAccountsError && <span className="mt-1 block font-normal text-amber-700">{linkableAccountsError} Tautan saat ini dipertahankan; coba buka kembali formulir setelah daftar akun tersedia.</span>}</label>}
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-white/10"><button type="button" onClick={() => setEmployeeDraft(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-white/10">Batal</button><button type="submit" disabled={saving || refreshingSnapshot || !employeeDraft.organizationUnitId || !employeeDraft.jobTitleReferenceId} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Menyimpan…" : "Simpan"}</button></div>
       </form></div>}

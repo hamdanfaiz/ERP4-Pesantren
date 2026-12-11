@@ -474,6 +474,9 @@ jobs:
       - name: Verify HRIS job title catalog handoff to employee form
         run: npm run test:hris-job-title-catalog
 
+      - name: Verify HRIS employee account links and self-service scope
+        run: npm run test:hris-employee-account-scope
+
       - name: Verify Alumni graduation workflow logic
         run: npm run test:alumni-workflow
 

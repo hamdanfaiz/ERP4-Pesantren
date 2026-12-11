@@ -207,6 +207,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "quota-financials": "Kuota, pemakaian, dan estimasi biaya",
   "employee-contact": "Kontak pegawai",
   "employee-directory": "Direktori pegawai",
+  "employee-account-link": "Tautan akun pengguna pegawai",
   "employees": "Direktori pegawai",
   "leave": "Cuti",
   "tracking": "Pelacakan kehadiran",

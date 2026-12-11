@@ -237,11 +237,14 @@ import {
 } from "./src/server/supabaseCooperative";
 import {
   assignSupabaseHrisShift,
+  assertSupabaseHrisAttendanceScope,
   cancelSupabaseHrisShiftAssignment,
   createSupabaseHrisShiftTemplate,
   deactivateSupabaseHrisShiftTemplate,
   listSupabaseHrisSnapshot,
+  listSupabaseHrisLinkableAccounts,
   listSupabaseHrisShiftSnapshot,
+  linkSupabaseHrisEmployeeAccount,
   recordSupabaseHrisAttendance,
   requestSupabaseHrisLeave,
   reviewSupabaseHrisLeave,
@@ -4859,7 +4862,25 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadHrisActor(uid);
-      return res.json(projectHrisSnapshotForPermissions(await listSupabaseHrisSnapshot(actor.tenantId), actor.role as UserRole, actor.modulePermissions, hrisShiftSchedulingRuntimeEnabled));
+      const role = actor.role as UserRole;
+      const snapshot = await listSupabaseHrisSnapshot(actor.tenantId, role === "Pegawai" ? { linkedUserId: actor.uid } : undefined);
+      return res.json(projectHrisSnapshotForPermissions(snapshot, role, actor.modulePermissions, hrisShiftSchedulingRuntimeEnabled, actor.uid));
+    } catch (error) { return hrisRouteError(res, error); }
+  });
+
+  app.get("/api/hris/linkable-accounts", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!hrisRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.manage-employees");
+      requireHrisPermission(actor, "hris.tab.employees");
+      requireHrisPermission(actor, "hris.field.employee-directory");
+      requireHrisPermission(actor, "hris.field.employee-account-link");
+      const employeeId = typeof req.query.employeeId === "string" ? req.query.employeeId : undefined;
+      return res.json({ accounts: await listSupabaseHrisLinkableAccounts(actor.tenantId, employeeId) });
     } catch (error) { return hrisRouteError(res, error); }
   });
 
@@ -4961,9 +4982,27 @@ async function startServer() {
       requireHrisPermission(actor, "hris.action.manage-employees");
       requireHrisPermission(actor, "hris.tab.employees");
       requireHrisPermission(actor, "hris.field.employee-directory");
+      requireHrisPermission(actor, "hris.field.employee-account-link");
       requireHrisPermission(actor, "hris.field.employee-contact");
       requireHrisPermission(actor, "hris.field.job-title-catalog");
       return res.json(await upsertSupabaseHrisEmployee(actor.tenantId, actor.uid, req.body?.employee));
+    } catch (error) { return hrisRouteError(res, error); }
+  });
+
+  app.post("/api/hris/employees/:employeeId/link-account", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!hrisRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadHrisActor(uid);
+      requireHrisPermission(actor, "hris.action.manage-employees");
+      requireHrisPermission(actor, "hris.tab.employees");
+      requireHrisPermission(actor, "hris.field.employee-directory");
+      requireHrisPermission(actor, "hris.field.employee-account-link");
+      return res.json(await linkSupabaseHrisEmployeeAccount(
+        actor.tenantId, actor.uid, req.params.employeeId, req.body?.linkedUserId, req.body?.clientRequestId,
+      ));
     } catch (error) { return hrisRouteError(res, error); }
   });
 
@@ -4985,6 +5024,9 @@ async function startServer() {
       requireHrisPermission(actor, "hris.tab.attendance");
       requireHrisPermission(actor, "hris.field.employee-directory");
       requireHrisPermission(actor, "hris.field.attendance-records");
+      if (actor.role === "Pegawai") {
+        await assertSupabaseHrisAttendanceScope(actor.tenantId, actor.uid, req.body?.employeeId);
+      }
       return res.json(await recordSupabaseHrisAttendance(actor.tenantId, actor.uid, req.body));
     } catch (error) { return hrisRouteError(res, error); }
   });
