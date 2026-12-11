@@ -20,15 +20,15 @@
 2. Tinjau seluruh gap fitur yang masih disebut aplikasi, termasuk alur yang memang belum tersedia, agar materi komersial tidak menyamakan stub dengan fitur jadi.
 3. Tim database/backend perlu menyelesaikan rekonsiliasi DDL Production, dependency dan urutan migrasi, menilai advisor/security, serta memberi bukti backup yang benar-benar berhasil dipulihkan.
 4. Setelah bukti tersebut tersedia, buat rencana promosi migrasi yang kompatibel dan verifikasi deployment pada environment pelanggan. Jangan menyamakan ledger dengan bukti kesetaraan DDL.
-5. PR #320 tetap open/draft. Perubahan RBAC telah didorong pada commit `74b3247`, tetapi belum digabung atau dideploy. UAT satu izin Tahfidz tidak mencakup seluruh 161 file perubahan atau seluruh matriks RBAC. CI pada `084a76c` menemukan kata teknis “tenant” di helper pengguna; teks diganti menjadi “Admin pesantren”, dan uji copy UI/RBAC/typecheck lokal lulus. Workflow juga diubah agar branch PR divalidasi oleh event PR saja, tanpa run duplikat dari push branch. Hasil CI untuk head terbaru masih perlu dipastikan.
+5. PR #320 tetap open/draft. Perbaikan RBAC awal telah didorong pada branch PR, kemudian perbaikan copy/CI pada commit 5d15b65. UAT satu izin Tahfidz tidak mencakup seluruh 162 file atau matriks RBAC. CI head 5d15b65 gagal pada pgTAP test 59 karena service_role masih dapat menjalankan helper Donasi langsung. Migration korektif 20270414000000 dan assertion preflight baru sudah disiapkan di worktree; CI untuk perubahan ini masih menunggu.
 
 ## Snapshot ledger migrasi baca-saja — 11 Desember 2026
 
 Perbandingan versi/nama source dengan katalog migrasi Supabase dilakukan tanpa membaca record aplikasi dan tanpa menulis database:
 
-- Source memiliki 175 file migrasi; versi tertinggi `20270413000000` (`hris_employee_account_scope`).
-- VQE memiliki 175 entri, tetapi satu versi source belum tercatat: `20270413000000`. VQE menyimpan migration bernama sama di versi `20261211024459`. MCP baca-saja mengambil statement SQL ledger; 17 statement hasil normalisasi menghasilkan SHA-256 yang sama persis dengan source (`28a59e5f…54eba967`). Alias kini dicatat dalam preflight lokal. Migration tidak perlu dijalankan ulang; metadata ledger masih perlu rekonsiliasi dan preflight tetap menahan proses sampai itu ditinjau. Tidak ada perubahan VQE atau Production.
-- PTSAS Production memiliki 100 entri. Ada 75 versi source yang belum tercatat, tidak ditemukan versi Production tambahan, dan tiga baris tidak memiliki nama: `20261205000000`, `20261206000000`, `20270118000000`. Nama source berdasarkan versi masing-masing adalah `data_api_default_privilege_hardening`, `ppdb_legacy_candidate_import`, dan `crm_contact_management`.
+- Source memiliki 176 file migrasi; versi tertinggi adalah 20270414000000 (revoke langsung helper Donasi untuk service_role).
+- VQE memiliki 175 entri; dua versi source belum tercatat: 20270413000000 (alias ledger 20261211024459 dengan SQL identik) dan migration korektif 20270414000000 yang baru disiapkan. Tidak ada perubahan VQE atau Production.
+- PTSAS Production memiliki 100 entri. Ada 76 versi source yang belum tercatat, tidak ditemukan versi Production tambahan, dan tiga baris tidak memiliki nama: `20261205000000`, `20261206000000`, `20270118000000`. Nama source berdasarkan versi masing-masing adalah `data_api_default_privilege_hardening`, `ppdb_legacy_candidate_import`, dan `crm_contact_management`.
 - Ledger hanyalah metadata versi/nama. Snapshot ini tidak membuktikan kesamaan DDL, urutan dependency yang aman, atau kemampuan restore backup Production.
 
 ## Batas lingkungan
@@ -60,7 +60,7 @@ Versi source yang terkait temuan advisor tersebut tidak tercatat pada snapshot l
 
 ## Pembaruan RBAC dan peran Pegawai — 11 Desember 2026
 
-- PR #320 masih satu-satunya PR terbuka di repo; status **open/draft**, mergeable, dan belum memiliki review thread. Perubahan RBAC didorong pada `74b3247`; workflow terpisah sebelumnya didorong pada `084a76c`. CI `084a76c` mendapati satu kegagalan copy UI karena istilah “tenant”. Teks sudah diperbaiki menjadi “Admin pesantren”; pemeriksaan lokal UI-copy, RBAC, dan typecheck lulus. Workflow kini menghindari run ganda untuk branch PR. CI terbaru harus lulus sebelum PR siap ditinjau atau digabung. Supabase Preview tetap dilewati karena branch tidak terkait Supabase Branch.
+- PR #320 masih satu-satunya PR terbuka di repo; status open/draft, mergeable, dan belum memiliki review thread. CI head 5d15b65 gagal pada satu assertion helper Donasi. Migration korektif baru dan preflight sudah diperbarui secara lokal; hasil CI terbaru harus lulus sebelum PR siap ditinjau atau digabung. Supabase Preview tetap dilewati karena branch tidak terkait Supabase Branch.
 - Pembacaan VQE mengonfirmasi untuk Ustadz sintetis bahwa `tahfidz.tab.badges` tidak memiliki override (`null`), sedangkan `tahfidz.field.recorded-by=false` tetap tersimpan. Admin siap; form ditutup tanpa menyimpan dan tidak ada penulisan database.
 - Source PR #320 sudah memiliki role umum `Pegawai`, default-deny, dengan batas modul HRIS, Koperasi, Laundry, dan Donasi; izin per tab/tindakan/kelompok data tetap dibatasi oleh kebijakan role. Healthcare/UKS tidak termasuk batas Pegawai.
 - Metadata VQE mengonfirmasi role database `pegawai`, tabel serta fungsi pengaitan akun HRIS dan pencatatan kehadiran sudah tersedia. Pada tenant UAT terdapat **0 akun Pegawai aktif**, **4 rekaman pegawai aktif belum tertaut**. DDL lengkap tetap harus direkonsiliasi; keberadaan object bukan bukti file migrasi dan urutannya cocok.

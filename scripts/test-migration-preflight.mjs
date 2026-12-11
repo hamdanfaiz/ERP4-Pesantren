@@ -111,7 +111,10 @@ const sourceMigrationsWithSql = listLocalMigrations(
   readdirSync(sourceMigrationsUrl),
   (fileName) => readFileSync(new URL(fileName, sourceMigrationsUrl), 'utf8')
 );
-assert.equal(sourceMigrationsWithSql.length, 175);
+assert.equal(sourceMigrationsWithSql.length, 176);
+const donationGuardPrivilegeMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270414000000_donation_guard_service_role_revoke.sql');
+assert(donationGuardPrivilegeMigration, 'Donation guard service_role access must be revoked by a forward-only migration.');
+assert.match(donationGuardPrivilegeMigration.statements.join('\n'), /REVOKE ALL ON FUNCTION public\.assert_donation_admin\(UUID,UUID\) FROM PUBLIC,anon,authenticated,service_role;?/i);
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270404010000_crm_broadcast_idempotency.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270308000000_academic_class_unit_admin_role_baseline.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270403000000_tahfidz_unique_memorization_leaderboard.sql'));
@@ -716,7 +719,7 @@ assert.equal(observedProductionMigrations.length, 47);
 const productionBaseline = compareMigrationVersions(sourceMigrationsWithSql, observedProductionMigrations);
 assert.equal(productionBaseline.appliedCount, 47);
 assert.equal(productionBaseline.latestAppliedVersion, '20261206000000');
-assert.equal(productionBaseline.pending.length, 128);
+assert.equal(productionBaseline.pending.length, 129);
 assert.deepEqual(
   productionBaseline.outOfOrderPending.map(({ version }) => version),
   [...productionMissingMigrationVersions],
