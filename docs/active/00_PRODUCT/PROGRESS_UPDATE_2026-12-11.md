@@ -1,5 +1,7 @@
 # Pembaruan Progres ERP4 — 11 Desember 2026
 
+Addendum validasi terbaru pada head PR #320 `43b0553`: [hasil pengujian lokal, CI, dan snapshot VQE](PROGRESS_UPDATE_2026-12-11_VALIDATION_ADDENDUM.md).
+
 ## Posisi
 
 - Source/runtime: **86%**.
