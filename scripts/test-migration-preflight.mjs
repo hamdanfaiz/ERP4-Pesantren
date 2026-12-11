@@ -130,9 +130,15 @@ const pegawaiRoleSql = pegawaiRoleMigration.statements.join('\n');
 assert.match(pegawaiRoleSql, /WHEN 'pegawai' THEN\s+v_role_modules := ARRAY\[[^\]]*'hris'[^\]]*'cooperative'[^\]]*'laundry'[^\]]*'donation'[^\]]*\]/i);
 assert.match(pegawaiRoleSql, /IF v_role = 'pegawai' THEN\s+RETURN v_permissions \? p_module\s+AND jsonb_typeof\(v_permissions -> p_module\) = 'boolean'\s+AND \(v_permissions ->> p_module\) = 'true'/i);
 const pegawaiRolePgtap = readFileSync(new URL('../supabase/tests/pegawai_operational_rbac.test.sql', import.meta.url), 'utf8');
-assert.match(pegawaiRolePgtap, /SELECT plan\(53\)/);
+assert.match(pegawaiRolePgtap, /SELECT plan\(70\)/);
 assert.match(pegawaiRolePgtap, /assert_tenant_laundry_admin[\s\S]*Laundry mutation guard denies Pegawai/);
+assert.match(pegawaiRolePgtap, /assert_cooperative_actor[\s\S]*Cooperative mutation guard denies Pegawai/);
+assert.match(pegawaiRolePgtap, /assert_donation_admin[\s\S]*Donation mutation guard denies Pegawai/);
 assert.match(pegawaiRolePgtap, /hris_assert_admin[\s\S]*HRIS guard denies Pegawai[\s\S]*hris_assert_admin[\s\S]*HRIS guard accepts an explicitly assigned Pegawai/);
+assert.match(pegawaiRolePgtap, /Pegawai cannot use finance-requiring wallet operations/);
+assert.match(pegawaiRolePgtap, /Cooperative guard rejects a null module grant[\s\S]*Donation guard rejects a non-boolean module grant/);
+assert.match(pegawaiRolePgtap, /has_function_privilege\('anon', 'public\.assert_cooperative_actor\(uuid,uuid,boolean\)', 'EXECUTE'\)/i);
+assert.match(pegawaiRolePgtap, /has_function_privilege\('anon', 'public\.assert_donation_admin\(uuid,uuid\)', 'EXECUTE'\)/i);
 assert.match(pegawaiRolePgtap, /has_function_privilege\('authenticated', 'private\.has_module_access\(text\)', 'EXECUTE'\)/i);
 const operationalAdminGuardMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270411000000_align_operational_admin_module_guards.sql');
 assert(operationalAdminGuardMigration, 'Admin/SuperAdmin module guard fixes require a new versioned migration.');
@@ -242,6 +248,12 @@ for (const aliasCase of [
     to: '20270327000000',
     name: 'tahfidz_persisted_leaderboard',
     fileName: '20270327000000_tahfidz_persisted_leaderboard.sql',
+  },
+  {
+    from: '20261211024459',
+    to: '20270413000000',
+    name: 'hris_employee_account_scope',
+    fileName: '20270413000000_hris_employee_account_scope.sql',
   },
   {
     from: '20261109145534',
@@ -570,6 +582,17 @@ const changedAcademicClassReferenceAlias = compareMigrationVersions([academicCla
 }]);
 assert.equal(changedAcademicClassReferenceAlias.statementMismatches.length, 1);
 assert.equal(changedAcademicClassReferenceAlias.canContinueToStagingReview, false);
+
+const hrisEmployeeAccountScopeMigration = sourceMigrationsWithSql.find(({ version }) => version === '20270413000000');
+assert(hrisEmployeeAccountScopeMigration, 'HRIS employee account scope migration must be present in source.');
+const changedHrisEmployeeAccountScopeAlias = compareMigrationVersions([hrisEmployeeAccountScopeMigration], [{
+  version: '20261211024459',
+  name: 'hris_employee_account_scope',
+  statements: ['CREATE TABLE public.hris_account_scope_mismatch (id UUID PRIMARY KEY)'],
+}]);
+assert.equal(changedHrisEmployeeAccountScopeAlias.statementMismatches.length, 1,
+  'An HRIS alias with different SQL must remain blocked.');
+assert.equal(changedHrisEmployeeAccountScopeAlias.canContinueToStagingReview, false);
 
 const repairedAcademicClassReferenceAlias = compareMigrationVersions([academicClassReferenceMigration], [{
   version: '20270302000000',

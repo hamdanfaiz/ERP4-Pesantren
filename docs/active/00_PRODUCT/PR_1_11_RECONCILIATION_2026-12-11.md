@@ -49,7 +49,7 @@
 ### Snapshot ledger baca-saja — 11 Desember 2026
 
 - Source: 175 migration files, tertinggi `20270413000000_hris_employee_account_scope`.
-- VQE: 175 ledger rows; source version `20270413000000` tidak tercatat, sedangkan ledger mempunyai alias `20261211024459` bernama `hris_employee_account_scope`. Daftar ledger tidak menyertakan isi SQL; isi DDL alias belum dibuktikan identik.
+- VQE: 175 ledger rows; source version `20270413000000` tidak tercatat, sedangkan ledger mempunyai alias `20261211024459` bernama `hris_employee_account_scope`. MCP baca-saja mengambil 17 SQL statements dari ledger; hasil normalisasi memiliki SHA-256 yang sama persis dengan file source. Alias dipetakan dalam preflight lokal, yang tetap memblokir staging sampai metadata ledger direkonsiliasi. Tidak ada DDL yang dijalankan atau ledger yang diubah.
 - PTSAS: 100 ledger rows, 75 source version belum tercatat, tidak ada remote-only version, dan tiga baris tidak bernama (`20261205000000`, `20261206000000`, `20270118000000`). Versi/nama lain yang disediakan konektor cocok dengan source.
 - Ini pemeriksaan metadata saja; bukan diff DDL, urutan promosi, atau bukti pemulihan Production.
 

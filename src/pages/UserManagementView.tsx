@@ -1148,7 +1148,7 @@ export function UserManagementView() {
                   </select>
                   {currentRole === 'Admin' && (
                     <p className="text-[10px] text-amber-500/90 mt-1">
-                      Kebijakan Keamanan: Admin hanya berwenang membuat akun Staf/Ustadz, Santri, dan Wali Santri.
+                      Kebijakan keamanan: Admin tenant dapat membuat akun Ustadz, Pegawai, Santri, dan Wali Santri. Hanya SuperAdmin yang dapat mengangkat Admin atau SuperAdmin.
                     </p>
                   )}
                 </div> : <div>

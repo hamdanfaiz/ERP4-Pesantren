@@ -4,6 +4,19 @@ Tanggal pemeriksaan: 30 November 2026
 Lingkungan: preview Hostinger PR #320 dan staging utama Hostinger, keduanya terhubung ke tenant VQE staging (hasil diberi label per lingkungan)
 Production: tidak dibuka dan tidak diubah
 
+## Addendum status source PR #320 — 11 Desember 2026
+
+Addendum ini memperbarui status implementasi; tabel dan catatan UAT bertanggal 30 November di bawah tetap merupakan bukti historis pada build saat itu.
+
+- Role `Pegawai / Staf Operasional` sekarang tersedia di source PR #320 dan pada formulir Manajemen Pengguna (`src/rbac.ts`, `src/pages/UserManagementView.tsx`). Pegawai dimulai tanpa modul aktif; Admin hanya dapat memberikan modul yang termasuk batas role, lalu memilih izin tab, tindakan, dan data yang diizinkan.
+- Batas modul Pegawai saat ini hanya `hris`, `cooperative`, `laundry`, dan `donation`. Hak HRIS membatasi pegawai ke rekaman pegawai yang tertaut dan kehadiran miliknya. UKS/Healthcare, Keuangan, Master Data, Pengaturan, serta modul lain tetap di luar batas role.
+- Perubahan kontrak database ada di `supabase/migrations/20270410000000_pegawai_operational_rbac.sql`; pengaitan akun ke pegawai HRIS dan kehadiran mandiri ada di `supabase/migrations/20270413000000_hris_employee_account_scope.sql`. Tes `supabase/tests/pegawai_operational_rbac.test.sql` menguji default-deny, batas modul, penolakan tipe grant yang tidak valid, status tenant/akun, dan privilege guard.
+- Pada head PR #320 `655fc2e`, `npm run test:rbac-permissions`, `npm run test:hris-employee-account-scope`, dan `npm run test:supabase-runtime-no-firebase` lulus. CI run `48747205827` pada head tersebut sukses. Ini bukti source/CI, bukan UAT per bagian.
+- Pembacaan metadata VQE menunjukkan batas role database sudah menerima `Pegawai`; fungsi pengaitan akun dan pencatatan kehadiran juga tersedia. Pada tenant UAT belum ada akun Pegawai aktif dan terdapat empat rekaman pegawai aktif yang belum tertaut. Belum ada tindakan tulis pada database untuk menyiapkan akun.
+- `Pegawai` adalah satu role umum dengan izin per akun, bukan kumpulan role/jabatan per bagian. Akses staf Koperasi, Laundry, dan ZIZWAF pada build ini belum lulus UAT langsung. Batas row-level per unit/kasir/pengelola pada ketiga modul itu juga perlu diverifikasi sebelum dipakai akun operasional. Pegawai tidak mendapat akses UKS.
+- Penguatan cakupan tes lokal (11 Desember): `scripts/test-rbac-permissions.ts` kini membandingkan batas modul Pegawai dengan migrasi SQL dan memastikan Pegawai tidak mendapat modul bawaan. `supabase/tests/pegawai_operational_rbac.test.sql` memiliki plan 70 assertion untuk guard HRIS, Koperasi, Laundry, Donasi, dan izin eksekusinya; jumlah assertion dan plan cocok. PgTAP belum dijalankan pada PostgreSQL karena Docker/Supabase CLI tidak tersedia.
+- Kesimpulan: kemampuan source role Pegawai sudah diimplementasikan; validasi akun operasional di VQE dan cakupan data per bagian masih merupakan gerbang terbuka. PTSAS Production tidak disentuh.
+
 ## Pemeriksaan lanjutan tab Pencapaian Tahfidz — 30 November 2026
 
 - Pemilik awalnya melaporkan tab **Pencapaian Tahfidz** tidak terlihat setelah masuk sebagai Ustadz sintetis `ustadz-uat-20261121@example.invalid` pada preview PR #320, lalu mengonfirmasi tab muncul setelah bar digulir ke kanan.
@@ -59,7 +72,7 @@ Pembaruan ini menggantikan status “sesi login Santri tidak tampak” di bawah.
 
 ## Ringkasan
 
-Permintaan UAT lintas-role belum dapat dipenuhi dengan sekadar menambah akun. Sistem saat ini mendukung lima role aplikasi (`SuperAdmin`, `Admin`, `Ustadz`, `Santri`, `Walisantri`); tidak ada role `Pegawai` atau role petugas per bagian. Hak akun hanya dapat dipersempit di bawah batas role dan modul. Karena itu pegawai Koperasi/Kantin, Laundry, Donasi/ZIZWAF, HRIS, dan UKS belum dapat diberi akses operasional khusus secara aman.
+Pada snapshot 30 November, UAT lintas-role belum dapat dipenuhi dengan sekadar menambah akun: source snapshot saat itu belum memiliki role `Pegawai`. Status tersebut berubah pada head PR #320 yang dicatat dalam addendum di atas. Akses staf tetap dibatasi oleh role, izin tab/tindakan/data, dan scope tenant; ketersediaan role di source tidak menggantikan UAT per bagian.
 
 Admin, Santri, dan Ustadz/Staff sintetis sudah ada di VQE. Alur membuat Wali tersedia, tetapi daftar Wali aktif yang sudah terhubung ke santri dan belum memiliki akun kosong. Sistem meminta relasi kanonis tersebut sebelum menerbitkan undangan Wali. Addendum UAT di bagian atas mencatat sesi Santri, hasil lintas dua preview, dan record sintetis yang dibuat setelah pemeriksaan awal.
 
@@ -69,13 +82,10 @@ Pemeriksaan awal bersifat baca-saja. Setelahnya UAT secara eksplisit membuat sat
 
 | Temuan | Bukti |
 | --- | --- |
-| Role aplikasi tidak memiliki `Pegawai` | `src/rbac.ts:5` mendefinisikan lima role sistem dan `Public`; `src/rbac.ts:22` memberi baseline modul per role. |
-| Role database juga hanya mencakup lima role | `supabase/migrations/20261022000000_user_profiles.sql:27` dan `supabase/migrations/20261023000000_tenant_profile_foundation.sql:46`. |
-| Form Admin hanya menawarkan Ustadz/Staff, Santri, dan Wali; Admin/SuperAdmin dinonaktifkan | `src/pages/UserManagementView.tsx:1130-1134`. |
+| Pada snapshot awal role aplikasi belum mencakup `Pegawai` | Migrasi dasar `20261022000000_user_profiles.sql` dan `20261023000000_tenant_profile_foundation.sql` berisi batas role sebelum perluasan pada PR #320; lihat migrasi `20270410000000_pegawai_operational_rbac.sql`. |
+| Form pada snapshot audit 30 November hanya menawarkan Ustadz/Staff, Santri, dan Wali; Admin/SuperAdmin dinonaktifkan | Temuan ini bersifat historis. Form saat ini pada PR #320 juga mendukung role `Pegawai`; lihat perubahan `src/pages/UserManagementView.tsx` dan migrasi `20270410000000_pegawai_operational_rbac.sql`. |
 | Akses modul tidak dapat melampaui baseline role | `src/rbac.ts` (`isModuleAccessible`, `getAllowedModulesForUser`); formulir akun memakai helper yang sama di `src/pages/UserManagementView.tsx`. |
-| Izin HRIS tetap Admin/SuperAdmin | `src/rbac.ts:333-341`. |
-| Izin Koperasi, Laundry, dan Donasi tetap Admin/SuperAdmin | `src/rbac.ts:395-401`, `src/rbac.ts:431-436`, `src/rbac.ts:487-491`. |
-| Guard transaksi database ketiga area tersebut memeriksa Admin | `supabase/migrations/20261202000000_cooperative_runtime.sql:182`, `supabase/migrations/20261204000000_laundry_runtime.sql:65`, `supabase/migrations/20261126000000_donation_waqf_runtime.sql:137`. |
+| Pada snapshot 30 November, izin HRIS, Koperasi, Laundry, dan Donasi hanya untuk Admin/SuperAdmin | Temuan ini mendahului PR #320. Matriks terkini pada `src/rbac.ts` memberi role Pegawai izin terbatas; migration `20270410000000_pegawai_operational_rbac.sql` memperluas guard database Koperasi, Laundry, dan Donasi, sedangkan `20270413000000_hris_employee_account_scope.sql` membatasi kehadiran HRIS ke rekaman pegawai tertaut. |
 | Akun Wali mensyaratkan Wali aktif dan relasi santri | `src/server/identityStore.ts:668-700`; tabel kanonis `guardians` dan `guardian_students` dibuat di `supabase/migrations/20261030000000_master_data_onboarding.sql:97-123`. |
 | Jalur onboarding PPDB yang membuat rekaman Santri, Wali, dan relasinya | `supabase/migrations/20261030000000_master_data_onboarding.sql:343-350`, `:484-527`. Fungsi ini mensyaratkan kandidat diterima serta validasi identitas, kelas, kamar, kapasitas, gender, dan reservasi NIS. |
 
@@ -87,10 +97,10 @@ Pemeriksaan awal bersifat baca-saja. Setelahnya UAT secara eksplisit membuat sat
 | Santri | Akun Santri sintetis aktif dan tertaut ke Santri | UAT 30 November membuktikan login, cakupan data sendiri, CBT selesai sebelumnya, simpan-baca permohonan izin dan tiket fasilitas, serta pengiriman ulasan peer ke moderasi. Preview PR #320 menyaring tab LMS/Asrama sesuai role dan Perpustakaan termuat tanpa error. | Tampilan ulasan yang disetujui belum diperiksa dari sisi Santri; beberapa modul belum memiliki record/penugasan untuk skenario penuh; penolakan endpoint lintas tenant perlu tetap dibuktikan melalui suite lokal. Halaqah Saya memiliki perbaikan source lokal yang belum dipromosikan dan dites di preview. |
 | Ustadz/Staff | Satu akun sintetis aktif | Login dan ringkasan Tahfidz pada staging utama serta preview PR #320; 2 santri pada 1 Halaqah; leaderboard, roster, target, setoran, dan katalog surat/ayat dibatasi sesuai penugasan. Preview PR #320 tidak menampilkan Portal Wali dan memuat riwayat ulasan yang disetujui. | Penolakan endpoint langsung untuk ID di luar Halaqah/tenant belum diuji melalui sesi staging. Tampilan ulasan disetujui sebagai Santri belum diverifikasi pada build PR #320 terbaru. |
 | Wali Santri | Belum ada akun | Form undangan dan verifikasi relasi tersedia di source | Dropdown akun menampilkan “Tidak ada Wali aktif tanpa akun”. Belum ada fixture Wali kanonis aktif pada VQE. |
-| Pegawai Koperasi/Kantin | Role belum tersedia | Penolakan default tampak pada kebijakan role dan batas DB | Tidak boleh diberi modul dengan memaksa pilihan UI atau meminjam role Admin. Perlu role/izin operasi yang diselaraskan pada aplikasi, route, RPC, dan tenant scope. |
-| Pegawai Laundry | Role belum tersedia | Penolakan default tampak pada kebijakan role dan `assert_tenant_laundry_admin` | Belum dapat menguji petugas Laundry sampai guard dan relasi penugasan pekerja tersedia. |
-| Petugas ZIZWAF | Role belum tersedia | Penolakan default tampak pada kebijakan role dan `assert_donation_admin` | Belum dapat menguji petugas Donasi/Wakaf sampai hak kelola/transaksi dibedakan dan diselaraskan pada semua lapisan. |
-| Pegawai HRIS / UKS | Role staf mandiri belum tersedia | Izin layar dan API saat ini Admin/SuperAdmin | Modul memuat data kepegawaian/medis; tidak boleh dibuka ke Ustadz generik tanpa kebutuhan dan row-scope yang jelas. |
+| Pegawai Koperasi/Kantin | Belum ada akun UAT terpisah | Source PR #320 menyediakan izin eksplisit per akun, tab POS, dan proses penjualan; guard DB memiliki batas role Pegawai | Belum dibuktikan melalui login per bagian, transaksi staging, atau batas kasir/unit; UKS tetap di luar cakupan Pegawai. |
+| Pegawai Laundry | Belum ada akun UAT terpisah | Source PR #320 membatasi tab/aksi dan migration memperbarui `assert_tenant_laundry_admin` | Belum dibuktikan melalui login, pembuatan/perubahan pesanan staging, atau batas pekerja/unit. |
+| Petugas ZIZWAF | Belum ada akun UAT terpisah | Source PR #320 membatasi pencatatan transaksi, identitas, nilai, dan tanda terima; migration memperbarui `assert_donation_admin` | Belum dibuktikan melalui login dan pencatatan transaksi staging; pengelolaan kampanye/asset tetap di luar izin Pegawai. |
+| Pegawai HRIS / UKS | Belum ada akun Pegawai aktif pada VQE; empat rekaman pegawai belum tertaut saat pemeriksaan 11 Desember | Source PR #320 memberi akses Pegawai yang terbatas ke daftar pegawai dan presensi diri; UKS/Healthcare tetap Admin/SuperAdmin | Belum dibuktikan simpan-baca presensi dengan akun tertaut, penolakan rekaman pegawai lain, atau alur staf UKS (yang memang di luar cakupan role). |
 | SuperAdmin platform | Tidak dibuat oleh Admin tenant | Source membatasi pengangkatan role platform | Tidak dibuat sebagai fixture tenant. Uji memerlukan akun pemilik platform khusus pada staging terisolasi atau test harness. |
 
 ## Arti hasil saat ini
@@ -105,25 +115,25 @@ Pemeriksaan awal bersifat baca-saja. Setelahnya UAT secara eksplisit membuat sat
 1. **Santri:** pengujian login, scope data, simpan-baca izin/fasilitas, dan pengiriman peer review telah berjalan sebagian; lanjutkan setelah perbaikan Halaqah tersedia dan lengkapi uji negatif endpoint.
 2. **Ustadz/Staff yang sudah didukung:** moderasi ulasan sintetis pada staging utama sudah tersimpan dan terbaca kembali. Lanjutkan pada preview PR #320 dengan sesi Ustadz untuk memeriksa tab, cakupan Halaqah, status izin, dan tampilan ulasan dari sisi Santri. Siapkan penugasan unit/halaqah/kelas/asrama khusus VQE sebelum menguji scope. Jangan menguji Koperasi, Laundry, ZIZWAF, HRIS, atau UKS sebagai role ini.
 3. **Wali:** gunakan fixture PPDB sintetis terpisah untuk menghasilkan Santri + `guardians` + `guardian_students` melalui onboarding yang didukung; lalu terbitkan undangan Wali. Pemilik akun menetapkan sandi sendiri. Jangan mengubah kandidat yang ada atau memakai data orang nyata hanya untuk membuat relasi uji.
-4. **Pegawai per bagian:** sebelum membuat akun operasional, tentukan role `Pegawai` dan batas akses secara minimal per bagian. Pertahankan penugasan/relasi yang dibutuhkan, misalnya unit/kasir, pekerja/pesanan, pengelola kampanye/transaksi, dan pemilik data HR/medis. Implementasikan pengecekan yang sama pada UI, route, RPC/RLS, serta audit tenant; lalu buat akun sintetis VQE terpisah untuk setiap bagian.
+4. **Pegawai per bagian:** role generik `Pegawai` dan izin minimal per akun sudah ada di source PR #320. Buat akun sintetis VQE terpisah untuk HRIS, Koperasi, Laundry, dan ZIZWAF; tautkan relasi yang diperlukan, lalu verifikasi simpan-baca, penolakan lintas rekaman, serta batas tindakan pada UI, route, RPC/RLS, dan tenant. Jangan menganggap batas tenant sebagai batas kasir/unit; UKS tidak termasuk cakupan role ini.
 5. **Uji negatif:** setiap role mencoba tab dan endpoint lintas-modul, ID tenant lain, relasi santri lain, dan tindakan di luar cakupan. Hasil yang benar adalah penolakan tanpa kebocoran isi data. Simpan-baca dan pemulihan satu override tab Ustadz sudah lulus di UI Admin; akses tab dari sesi Ustadz dan penolakan API langsung tetap perlu dibuktikan.
 6. **Pembersihan:** catat ID setiap fixture sintetis dan bersihkan akun/record uji setelah bukti UAT disimpan. Jangan menyentuh Production.
 
-## Gerbang sebelum membuat role baru
+## Gerbang UAT role Pegawai per bagian
 
-Penambahan role `Pegawai` adalah perubahan kontrak akses, bukan sekadar pembuatan akun. Sebelum akun Koperasi, Laundry, ZIZWAF, HRIS, atau UKS dibuat, implementasi perlu menentukan:
+Role `Pegawai` sudah menjadi bagian dari source PR #320 dengan akses default-deny. Sebelum menandai UAT operasionalnya selesai:
 
-- apakah `Pegawai` satu role dengan izin modul/tindakan per akun, atau ada role/job profile khusus yang disediakan sebagai template;
-- sumber otoritatif penugasan dan cakupan data untuk tiap bagian;
-- penegakan izin di UI, API, RPC/database, dan query tenant;
-- aturan pembuatan, perubahan jabatan, pencabutan akses, dan pemulihan akun;
-- migrasi baru dan replay/test database sebelum staging.
+- buat akun sintetis VQE dengan satu modul yang diperlukan saja, lalu verifikasi simpan-baca izin setelah login ulang;
+- tautkan akun HRIS ke satu rekaman pegawai sintetis sebelum menguji data HRIS/kehadiran; pastikan akun tidak tertaut gagal-aman dan hanya dapat mencatat kehadirannya sendiri;
+- uji izin API/RPC secara langsung untuk setiap modul, tindakan, dan kelompok data yang diberikan serta ditolak;
+- buktikan batas data dan pencabutan akses untuk Koperasi, Laundry, dan ZIZWAF; jangan menganggap batas tenant sama dengan batas kasir atau unit;
+- jangan memberi akses Pegawai ke UKS/Healthcare melalui konfigurasi karena modul itu berada di luar batas role pada source ini.
 
 Saat pemeriksaan, Supabase CLI tidak tersedia di PATH workspace sehingga replay migration lokal belum dapat dilakukan. Proyek Production PTSAS tidak digunakan untuk uji ini.
 
 ## Langkah langsung berikutnya
 
-Tindakan manual berikutnya adalah beralih dari Santri ke akun Ustadz sintetis pada preview/VQE untuk memoderasi ulasan dan memproses izin. Akun Wali dan petugas bagian baru dibuat setelah relasi kanonis serta dukungan izin backend tersedia; membuat akun sebelum itu tidak menghasilkan skenario operasional yang valid.
+Langkah UAT role berikutnya adalah membuat akun Pegawai sintetis di VQE untuk HRIS dan mengaitkannya ke salah satu rekaman pegawai sintetis yang belum tertaut. Setelah alur HRIS lulus, lakukan UAT terpisah untuk Koperasi/Kantin, Laundry, dan ZIZWAF. Jangan menandai role Pegawai siap UKS; aksesnya memang tidak termasuk batas role PR #320.
 
 ## Addendum UAT Ustadz pada preview PR #320 — 30 November 2026
 
@@ -148,7 +158,7 @@ Pemeriksaan ini tidak menyimpan atau menghapus data, mengubah akun/izin, menguba
 1. Santri: lihat penilaian peer yang sudah disetujui pada preview terbaru dan uji negatif endpoint untuk setoran/halaqah di luar relasinya.
 2. Ustadz: tetapkan kebijakan status sesi lampau dan retensi jadwal santri arsip; uji penolakan API terhadap halaqah yang tidak ditugaskan melalui suite/integrasi yang sesuai.
 3. Wali: masih membutuhkan relasi wali–santri sintetis kanonis sebelum membuat akun UAT.
-4. Pegawai Koperasi/Kantin, Laundry, ZIZWAF, HRIS, dan UKS: role operasional terpisah belum didukung baseline saat ini; jangan menyamarkan akun sebagai Admin atau Ustadz untuk menandai UAT lulus.
+4. Pada snapshot 30 November, role Pegawai belum tersedia. Per 11 Desember role Pegawai sudah ada di source PR #320; UAT per bagian dan verifikasi scope masih belum selesai. UKS/Healthcare tetap di luar batas role Pegawai.
 5. UAT seluruh modul, role, tenant, simpan-baca, dan seluruh jalur API masih belum tuntas. UAT ini tidak membuktikan Production, backup/restore Production, atau paritas seluruh submodul.
 
 ### UAT simpan-baca setoran dan pembaruan leaderboard — preview PR #320 — 30 November 2026

@@ -6,7 +6,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(53);
+SELECT plan(70);
 
 INSERT INTO public.tenants (id, slug, legacy_tenant_key, name, status)
 VALUES (
@@ -72,6 +72,18 @@ SELECT throws_ok(
   'Laundry module access required',
   'Laundry mutation guard denies Pegawai until an explicit module grant exists'
 );
+SELECT throws_ok(
+  $$SELECT public.assert_cooperative_actor('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011',false)$$,
+  '42501',
+  'Cooperative module access required',
+  'Cooperative mutation guard denies Pegawai until an explicit module grant exists'
+);
+SELECT throws_ok(
+  $$SELECT public.assert_donation_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501',
+  'Donation module access required',
+  'Donation mutation guard denies Pegawai until an explicit module grant exists'
+);
 
 UPDATE public.profiles
 SET module_permissions = '{"hris":true,"cooperative":true,"laundry":true,"donation":true}'::jsonb
@@ -88,6 +100,34 @@ SELECT lives_ok(
 SELECT lives_ok(
   $$SELECT public.assert_tenant_laundry_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
   'Laundry mutation guard accepts an explicitly assigned Pegawai'
+);
+SELECT lives_ok(
+  $$SELECT public.assert_cooperative_actor('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011',false)$$,
+  'Cooperative mutation guard accepts an explicitly assigned Pegawai'
+);
+SELECT throws_ok(
+  $$SELECT public.assert_cooperative_actor('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011',true)$$,
+  '42501',
+  'Finance module access required for wallet top-up',
+  'Pegawai cannot use finance-requiring wallet operations'
+);
+SELECT lives_ok(
+  $$SELECT public.assert_donation_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'Donation mutation guard accepts an explicitly assigned Pegawai'
+);
+
+UPDATE public.profiles
+SET module_permissions = '{"cooperative":null,"donation":"true"}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_cooperative_actor('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011',false)$$,
+  '42501', 'Cooperative module access required',
+  'Cooperative guard rejects a null module grant'
+);
+SELECT throws_ok(
+  $$SELECT public.assert_donation_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Donation module access required',
+  'Donation guard rejects a non-boolean module grant'
 );
 
 UPDATE public.profiles
@@ -113,6 +153,28 @@ SELECT lives_ok(
 SELECT lives_ok(
   $$SELECT public.assert_facility_booking_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
   'Admin role baseline permits facility bookings when no override exists'
+);
+SELECT lives_ok(
+  $$SELECT public.assert_cooperative_actor('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011',false)$$,
+  'Admin role baseline permits Cooperative when no override exists'
+);
+SELECT lives_ok(
+  $$SELECT public.assert_donation_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  'Admin role baseline permits Donation when no override exists'
+);
+
+UPDATE public.profiles
+SET module_permissions = '{"cooperative":false,"donation":false}'::jsonb
+WHERE user_id = 'e1000000-0000-4000-8000-000000000011';
+SELECT throws_ok(
+  $$SELECT public.assert_cooperative_actor('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011',false)$$,
+  '42501', 'Cooperative module access required',
+  'Admin explicit Cooperative denial is enforced by the mutation guard'
+);
+SELECT throws_ok(
+  $$SELECT public.assert_donation_admin('e1000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000011')$$,
+  '42501', 'Donation module access required',
+  'Admin explicit Donation denial is enforced by the mutation guard'
 );
 
 UPDATE public.profiles SET module_permissions = '{"laundry":null}'::jsonb
@@ -250,6 +312,12 @@ SELECT throws_ok(
 SELECT ok(NOT has_function_privilege('anon', 'public.assert_tenant_laundry_admin(uuid,uuid)', 'EXECUTE'), 'anon cannot execute the Laundry guard');
 SELECT ok(NOT has_function_privilege('authenticated', 'public.assert_tenant_laundry_admin(uuid,uuid)', 'EXECUTE'), 'authenticated cannot execute the Laundry guard directly');
 SELECT ok(has_function_privilege('service_role', 'public.assert_tenant_laundry_admin(uuid,uuid)', 'EXECUTE'), 'service_role can execute the Laundry guard');
+SELECT ok(NOT has_function_privilege('anon', 'public.assert_cooperative_actor(uuid,uuid,boolean)', 'EXECUTE'), 'anon cannot execute the Cooperative guard');
+SELECT ok(NOT has_function_privilege('authenticated', 'public.assert_cooperative_actor(uuid,uuid,boolean)', 'EXECUTE'), 'authenticated cannot execute the Cooperative guard directly');
+SELECT ok(has_function_privilege('service_role', 'public.assert_cooperative_actor(uuid,uuid,boolean)', 'EXECUTE'), 'service_role can execute the Cooperative guard');
+SELECT ok(NOT has_function_privilege('anon', 'public.assert_donation_admin(uuid,uuid)', 'EXECUTE'), 'anon cannot execute the Donation guard');
+SELECT ok(NOT has_function_privilege('authenticated', 'public.assert_donation_admin(uuid,uuid)', 'EXECUTE'), 'authenticated cannot execute the Donation guard directly');
+SELECT ok(NOT has_function_privilege('service_role', 'public.assert_donation_admin(uuid,uuid)', 'EXECUTE'), 'service_role calls the Donation guard only through its protected mutation functions');
 SELECT ok(NOT has_function_privilege('anon', 'public.assert_facility_booking_admin(uuid,uuid)', 'EXECUTE'), 'anon cannot execute the facility booking guard');
 SELECT ok(NOT has_function_privilege('authenticated', 'public.assert_facility_booking_admin(uuid,uuid)', 'EXECUTE'), 'authenticated cannot execute the facility booking guard directly');
 SELECT ok(has_function_privilege('service_role', 'public.assert_facility_booking_admin(uuid,uuid)', 'EXECUTE'), 'service_role can execute the facility booking guard');

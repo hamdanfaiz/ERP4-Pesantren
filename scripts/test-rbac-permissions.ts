@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
+import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
 import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
@@ -13,6 +13,7 @@ import { getLaundryVisibleTabIds, projectLaundrySnapshotForPermissions } from ".
 import { getAlumniVisibleTabIds, projectAlumniCommunityEventsForPermissions, projectAlumniSnapshotForPermissions, projectAlumniTracerSnapshotForPermissions } from "../src/server/alumniPermissions";
 import { hasUserManagementPermission, projectUserManagementProfile } from "../src/server/userManagementPermissions";
 import { getDonationReadAccess, projectDonationSnapshot } from "../src/server/donationPermissions";
+import { getCooperativeReadAccess, projectCooperativeSnapshot } from "../src/server/cooperativePermissions";
 import { filterCrmContactsQuery, getCrmReadAccess, projectCrmContactsPage } from "../src/server/crmPermissions";
 import { getMarketplaceReadAccess, projectMarketplaceSnapshot } from "../src/server/marketplacePermissions";
 import { getDashboardReadAccess, projectDashboardSnapshot } from "../src/server/dashboardPermissions";
@@ -65,6 +66,9 @@ assert.equal(isModuleAccessible("Ustadz", "tahfidz", { tahfidz: true }), true);
 assert.equal(isModuleAccessible("Ustadz", "tahfidz", { tahfidz: false }), false);
 assert.equal(isModuleAccessible("Admin", "finance", { finance: "false" } as unknown as Record<string, boolean>), false);
 assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai receives no module access by default");
+const userManagementSource = readFileSync(new URL("../src/pages/UserManagementView.tsx", import.meta.url), "utf8");
+assert.match(userManagementSource, /Admin tenant dapat membuat akun Ustadz, Pegawai, Santri, dan Wali Santri\./, "the user form accurately names every role a tenant Admin may create");
+assert.match(userManagementSource, /Hanya SuperAdmin yang dapat mengangkat Admin atau SuperAdmin\./, "the user form explains platform-role escalation accurately");
 for (const moduleId of ["hris", "cooperative", "laundry", "donation"] as const) {
   assert.equal(isModuleAssignableToRole("Pegawai", moduleId), true, `${moduleId} is in the operational staff ceiling`);
   assert.equal(isModuleAccessible("Pegawai", moduleId), false, `${moduleId} stays off until explicitly assigned`);
@@ -905,6 +909,34 @@ for (const permissionId of [
   "ppdb.field.religious-assessment", "ppdb.field.internal-notes",
 ]) assert.ok(apiSource.includes(`"${permissionId}"`), `PPDB update guard enforces ${permissionId}.`);
 
+const pegawaiCooperativePermissions = {
+  cooperative: true,
+  "cooperative.tab.pos": true,
+  "cooperative.action.process-sale": true,
+  "cooperative.field.product-prices": true,
+  "cooperative.field.wallet-identifiers": true,
+  "cooperative.field.wallet-balances": true,
+};
+assert.equal(isRolePermissionAllowed("Pegawai", "cooperative.action.process-sale", pegawaiCooperativePermissions), true, "a Pegawai cashier can process a sale only with the POS tab and required sale data");
+assert.equal(isRolePermissionAllowed("Pegawai", "cooperative.action.create-product", { ...pegawaiCooperativePermissions, "cooperative.action.create-product": true }), false, "a cashier cannot create products even if a crafted override is supplied");
+const pegawaiCooperativeAccess = getCooperativeReadAccess("Pegawai", pegawaiCooperativePermissions);
+assert.equal(pegawaiCooperativeAccess.pos, true);
+assert.equal(pegawaiCooperativeAccess.inventory, false);
+assert.equal(pegawaiCooperativeAccess.transactions, false);
+const projectedPegawaiCooperative = projectCooperativeSnapshot({
+  products: [{ id: "product-1", sku: "KOP-001", name: "Buku", category: "ATK", stock: 8, costPrice: 1200, price: 2000, reorderPoint: 2, expiryDate: null, status: "active" }],
+  suppliers: [{ id: "supplier-1", name: "Pemasok Uji", contact: "08123456789", pic: "PIC Uji" }],
+  wallets: [{ id: "wallet-1", studentId: "student-1", student: "Santri Uji", nis: "NIS-001", grade: "VII", balance: 50000, limit: 10000, status: "active" }],
+  sales: [{ id: "sale-1", walletId: "wallet-1", studentId: "student-1", studentName: "Santri Uji", grade: "VII", date: "2026-12-11", businessDate: "2026-12-11", total: 2000, status: "confirmed", items: [{ id: "line-1", name: "Buku", quantity: 1, price: 2000, costPrice: 1200, lineTotal: 2000 }] }],
+  walletLedger: [{ id: "ledger-1", walletId: "wallet-1", studentId: "student-1", type: "purchase", amount: 2000, balanceAfter: 48000, reference: "sale-1", createdAt: "2026-12-11T00:00:00Z" }],
+}, pegawaiCooperativeAccess);
+assert.equal(projectedPegawaiCooperative.products[0].costPrice, null, "cashier responses exclude product cost");
+assert.equal(projectedPegawaiCooperative.products[0].price, 2000, "cashier responses retain the sale price needed at POS");
+assert.deepEqual(projectedPegawaiCooperative.suppliers, [], "cashier responses exclude supplier records");
+assert.equal(projectedPegawaiCooperative.sales.length, 0, "cashier responses exclude transaction history when its tab is denied");
+assert.equal(projectedPegawaiCooperative.wallets[0].balance, 50000, "the explicitly granted POS wallet balance is available for checkout");
+assert.deepEqual(projectedPegawaiCooperative.walletLedger, [], "cashier responses exclude the wallet ledger without its permission");
+
 const laundryAdminPermissions = getUserOverridableRolePermissionIds("Admin");
 for (const permissionId of [
   "laundry.tab.scan", "laundry.tab.orders", "laundry.tab.quotas", "laundry.tab.labels", "laundry.tab.history", "laundry.tab.settings",
@@ -936,6 +968,26 @@ assert.equal(projectedLaundry.orders.length, 0, "order rows from tabs the accoun
 assert.equal(projectedLaundry.settings, undefined, "settings are omitted when the settings tab is denied");
 assert.equal(projectedLaundry.quotas[0].name, "Santri", "quota identity is generalized when directory access is denied");
 assert.equal(projectedLaundry.quotas[0].estimatedCharge, null, "quota and financial values are removed when their data permission is denied");
+const pegawaiLaundryActor = { role: "Pegawai", modulePermissions: {
+  laundry: true,
+  "laundry.tab.orders": true,
+  "laundry.action.create-order": true,
+  "laundry.field.student-directory": true,
+  "laundry.field.student-identifiers": true,
+  "laundry.field.order-details": true,
+} };
+assert.deepEqual(getLaundryVisibleTabIds(pegawaiLaundryActor), ["orders"], "Pegawai Laundry sees only the explicitly assigned orders tab");
+assert.equal(isRolePermissionAllowed("Pegawai", "laundry.action.create-order", pegawaiLaundryActor.modulePermissions), true, "Pegawai can create an order when the tab and student directory are assigned");
+assert.equal(isRolePermissionAllowed("Pegawai", "laundry.action.cancel-order", { ...pegawaiLaundryActor.modulePermissions, "laundry.action.cancel-order": true }), false, "Pegawai cannot cancel orders even with a crafted override");
+const projectedPegawaiLaundry = projectLaundrySnapshotForPermissions({
+  settings: { monthlyQuotaKg: 20, excessRatePerKg: 15000 },
+  students: [{ id: "student-1", name: "Santri Uji", nis: "NIS-001", room: "Kamar A" }],
+  orders: [{ id: "order-1", studentId: "student-1", student: "Santri Uji", nis: "NIS-001", room: "Kamar A", weightKg: 3, pieces: 4, status: "received", receivedAt: "2026-12-11T00:00:00Z" }],
+  quotas: [{ id: "student-1", name: "Santri Uji", nis: "NIS-001", monthlyQuotaKg: 20, usedKg: 3, estimatedCharge: 0 }],
+}, pegawaiLaundryActor);
+assert.equal(projectedPegawaiLaundry.orders[0].nis, "NIS-001", "assigned laundry orders retain identifiers needed by the worker workflow");
+assert.equal(projectedPegawaiLaundry.settings, undefined, "Laundry settings remain hidden from Pegawai");
+assert.deepEqual(projectedPegawaiLaundry.quotas, [], "quota and financial views remain hidden from Pegawai");
 assert.ok(apiSource.includes("projectLaundrySnapshotForPermissions"), "Laundry snapshot route projects data according to account permissions");
 assert.ok(apiSource.includes('requireLaundryPermission(actor, "laundry.action.create-order")'), "Laundry create endpoint checks the account-level action permission");
 assert.ok(apiSource.includes('requireLaundryPermission(actor, req.body?.status === "cancelled" ? "laundry.action.cancel-order"'), "Laundry status endpoint distinguishes cancellation from normal transitions");
@@ -1029,6 +1081,30 @@ assert.equal(projectedDonation.campaigns[0].current, 0, "campaign realization is
 assert.equal(projectedDonation.donations.length, 0, "transactions are omitted when their tab is denied");
 assert.equal(projectedDonation.donors.length, 0, "donor contact records are omitted when the donor tab is denied");
 assert.equal(projectedDonation.waqfAssets.length, 0, "waqf assets are omitted when their tab is denied");
+const pegawaiDonationPermissions = {
+  donation: true,
+  "donation.tab.transactions": true,
+  "donation.action.record-transactions": true,
+  "donation.field.donor-identities": true,
+  "donation.field.donation-amounts": true,
+  "donation.field.transaction-notes": true,
+  "donation.field.receipt-identifiers": true,
+};
+assert.equal(isRolePermissionAllowed("Pegawai", "donation.action.record-transactions", pegawaiDonationPermissions), true, "Pegawai ZIZWAF can record an assigned transaction with its required fields");
+assert.equal(isRolePermissionAllowed("Pegawai", "donation.action.void-transactions", { ...pegawaiDonationPermissions, "donation.action.void-transactions": true }), false, "Pegawai cannot void a transaction even with a crafted override");
+const pegawaiDonationAccess = getDonationReadAccess("Pegawai", pegawaiDonationPermissions);
+const projectedPegawaiDonation = projectDonationSnapshot({
+  donors: [{ id: "donor-1", name: "Donatur Uji", email: "donor@example.invalid", phone: "08123456789" }],
+  donations: [{ id: "donation-1", donor_id: "donor-1", donorName: "Donatur Uji", campaignTitle: "Operasional", amount: 50000, receipt_number: "ZWF-001", reference_note: "UAT", status: "confirmed" }],
+  waqfAssets: [{ id: "asset-1", name: "Tanah Wakaf", value: 10000000 }],
+  summary: { totalConfirmed: 50000, donorCount: 1, waqfAssetValue: 10000000 },
+}, pegawaiDonationAccess);
+assert.deepEqual(projectedPegawaiDonation.donors, [], "transaction staff do not receive the donor-directory response");
+assert.equal(projectedPegawaiDonation.donations[0].amount, 50000, "assigned donation transaction values remain available for receipt workflow");
+assert.equal(projectedPegawaiDonation.donations[0].receipt_number, "ZWF-001");
+assert.equal(projectedPegawaiDonation.donations[0].reference_note, "UAT");
+assert.equal(projectedPegawaiDonation.waqfAssets.length, 0, "transaction staff do not receive waqf asset records");
+assert.equal(projectedPegawaiDonation.summary.totalConfirmed, 0, "overview totals remain hidden when the overview permission is denied");
 for (const permissionId of [
   "crm.tab.directory", "crm.tab.pipeline", "crm.tab.broadcast", "crm.tab.analytics",
   "crm.action.manage-contacts", "crm.action.record-interactions", "crm.action.preview-audience", "crm.action.send-broadcast",
@@ -1258,6 +1334,29 @@ for (const [appRole, databaseRole] of [
   assert.ok(roleBlock, `Migration contains a role ceiling for ${databaseRole}.`);
   const databaseModules = [...roleBlock[1].matchAll(/'([^']+)'/g)].map(([, moduleId]) => moduleId).sort();
   assert.deepEqual(databaseModules, [...ROLE_MODULES[appRole]].sort(), `SQL role ceiling matches the ${appRole} application baseline.`);
+}
+
+// Pegawai has no default modules, but the database role ceiling must match the
+// separate set of modules an Admin may explicitly assign to that account.
+const pegawaiRbacMigration = readFileSync("supabase/migrations/20270410000000_pegawai_operational_rbac.sql", "utf8");
+const pegawaiRoleBlock = pegawaiRbacMigration.match(
+  /WHEN 'pegawai' THEN\s+v_role_modules := ARRAY\[([\s\S]*?)\]::TEXT\[\];/,
+);
+assert.ok(pegawaiRoleBlock, "Pegawai has an explicit database role ceiling.");
+const pegawaiDatabaseModules = [...pegawaiRoleBlock[1].matchAll(/'([^']+)'/g)].map(([, moduleId]) => moduleId).sort();
+assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai has no modules enabled by default.");
+assert.deepEqual(
+  pegawaiDatabaseModules,
+  [...(ROLE_MODULE_ASSIGNMENT_CEILINGS.Pegawai || [])].sort(),
+  "SQL Pegawai module ceiling matches the app's explicit assignment ceiling.",
+);
+
+const pegawaiRbacDatabaseTests = readFileSync("supabase/tests/pegawai_operational_rbac.test.sql", "utf8");
+const pgTapPlan = Number(pegawaiRbacDatabaseTests.match(/SELECT plan\((\d+)\);/)?.[1]);
+const pgTapAssertions = [...pegawaiRbacDatabaseTests.matchAll(/^SELECT\s+(?:ok|is|throws_ok|lives_ok)\(/gm)].length;
+assert.equal(pgTapPlan, pgTapAssertions, "Pegawai pgTAP plan matches its assertion count.");
+for (const guardName of ["assert_cooperative_actor", "assert_donation_admin"]) {
+  assert.ok(pegawaiRbacDatabaseTests.includes(`public.${guardName}(`), `${guardName} has database regression coverage.`);
 }
 
 assert.deepEqual(
