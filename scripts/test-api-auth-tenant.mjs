@@ -3815,14 +3815,35 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(retriedHrisEmployee.employeeNumber, createdHrisEmployee.employeeNumber);
     assert.equal(retriedHrisEmployee.replayed, true, 'The same client request ID is idempotent.');
 
+    const unlinkedPegawaiSnapshotResponse = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
+      headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
+    });
+    assert.equal(unlinkedPegawaiSnapshotResponse.status, 200,
+      'Pegawai with an explicit HRIS module grant can use the role-approved HRIS snapshot.');
+    const unlinkedPegawaiSnapshot = await unlinkedPegawaiSnapshotResponse.json();
+    assert.equal(unlinkedPegawaiSnapshot.employees.length, 0,
+      'An unlinked Pegawai cannot fall back to the tenant employee directory.');
+
+    const pegawaiAccountLinkResponse = await fetch(`${referenceApiBase}/api/hris/employees/${encodeURIComponent(hrisEmployeeId)}/link-account`, {
+      method: 'POST', headers: hrisHeaders,
+      body: JSON.stringify({ linkedUserId: pegawaiNoModuleUser.uid, clientRequestId: randomUUID() }),
+    });
+    assert.equal(pegawaiAccountLinkResponse.status, 200,
+      'A permitted Admin can link an active Pegawai account to its employee record.');
+    const pegawaiAccountLink = await pegawaiAccountLinkResponse.json();
+    assert.equal(pegawaiAccountLink.action, 'linked');
+
     const pegawaiHrisSnapshotResponse = await fetch(`${referenceApiBase}/api/hris/snapshot`, {
       headers: { Authorization: `Bearer ${pegawaiNoModuleToken}` },
     });
     assert.equal(pegawaiHrisSnapshotResponse.status, 200,
-      'Pegawai with an explicit HRIS module grant can use the role-approved HRIS snapshot.');
+      'A linked Pegawai with an explicit HRIS module grant can use the self-scoped HRIS snapshot.');
     const pegawaiHrisSnapshot = await pegawaiHrisSnapshotResponse.json();
     const visiblePegawaiEmployee = pegawaiHrisSnapshot.employees.find((employee) => employee.id === hrisEmployeeId);
-    assert.ok(visiblePegawaiEmployee, 'The explicitly granted HRIS directory includes its tenant employee record.');
+    assert.ok(visiblePegawaiEmployee, 'The linked Pegawai can read its own employee record.');
+    assert.equal(pegawaiHrisSnapshot.employees.length, 1, 'A Pegawai sees only the linked employee record.');
+    assert.equal(Object.hasOwn(visiblePegawaiEmployee, 'linkedUserId'), false,
+      'Pegawai cannot read the account-link identifier.');
     assert.equal(visiblePegawaiEmployee.email, '', 'Pegawai cannot read employee contact fields outside the role ceiling.');
     assert.equal(visiblePegawaiEmployee.phone, '', 'Pegawai cannot read employee contact fields outside the role ceiling.');
 
@@ -5783,6 +5804,7 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
         `DELETE FROM public.hris_leave_requests WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.hris_attendance_events WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.hris_attendance WHERE tenant_id = ANY(${tenantArray});`,
+        `DELETE FROM public.hris_employee_account_link_events WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.hris_employee_events WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.hris_employees WHERE tenant_id = ANY(${tenantArray});`,
         `DELETE FROM public.organization_units WHERE tenant_id = ANY(${tenantArray});`,
