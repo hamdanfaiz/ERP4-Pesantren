@@ -33,8 +33,8 @@
 
 ## Status repo dan validasi terbaru — 11 Desember 2026
 
-- Pemeriksaan daftar PR terbuka menemukan PR #320 sebagai satu-satunya PR yang masih open. PR #320 tetap **draft** pada head `116f81e7837866eadacd6ed7248ef39abeaefb5a`; tidak ada review GitHub yang tercatat.
-- CI pada head terbaru lulus **3/3 job** di run `48743575886`: migration/API/pgTAP, build frontend dan guard bundel Firebase, serta instalasi NPM untuk environment pelanggan.
+- Pemeriksaan daftar PR terbuka menemukan PR #320 sebagai satu-satunya PR yang masih open. PR #320 tetap **open/draft** pada head `bbd3db7`; branch saat ini dapat di-merge menurut metadata GitHub, tetapi gate rilis tetap terbuka.
+- CI pada head `bbd3db7` lulus **3/3 job** di run [48805612130](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48805612130): migration/API/pgTAP, build frontend dan guard bundel Firebase, serta instalasi NPM untuk environment pelanggan. Supabase Preview dilewati karena branch belum terhubung ke Supabase Branch.
 - Uji lokal pada head PR mencakup RBAC, kebijakan autentikasi route API, typecheck, pesan pengguna, dan salinan UI. Guard CI tidak menemukan Firebase pada bundel runtime aktif. Kesimpulan yang didukung adalah **runtime aktif Supabase-only**; sisa artefak legacy dalam repo tidak otomatis berarti dipakai runtime.
 - UAT staging VQE menguji pembatasan `Tahfidz → Pencapaian Tahfidz` pada akun Ustadz sintetis. Setelah menyimpan penolakan, login ulang membuat tab tersembunyi (termasuk setelah menggulir tab); izin kemudian dipulihkan. Nilai sebelumnya `tahfidz.field.recorded-by=false` tetap ada. Route `/api/tahfidz/achievements` juga dicek di source agar memakai izin tab yang sama. UAT ini membuktikan satu siklus izin pada satu role, bukan UAT seluruh matriks role/modul.
 - Audit PR #1–#11 telah direkonsiliasi ke path source aktif pada tabel di atas. Tidak ada branch lama yang digabung ulang. PR #320 belum dinyatakan selesai atau siap merge karena UAT lintas role masih terbatas dan gerbang Production belum tertutup.
@@ -48,9 +48,9 @@
 
 ### Snapshot ledger baca-saja — 11 Desember 2026
 
-- Source: 175 migration files, tertinggi `20270413000000_hris_employee_account_scope`.
-- VQE: 175 ledger rows; source version `20270413000000` tidak tercatat, sedangkan ledger mempunyai alias `20261211024459` bernama `hris_employee_account_scope`. MCP baca-saja mengambil 17 SQL statements dari ledger; hasil normalisasi memiliki SHA-256 yang sama persis dengan file source. Alias dipetakan dalam preflight lokal, yang tetap memblokir staging sampai metadata ledger direkonsiliasi. Tidak ada DDL yang dijalankan atau ledger yang diubah.
-- PTSAS: 100 ledger rows, 75 source version belum tercatat, tidak ada remote-only version, dan tiga baris tidak bernama (`20261205000000`, `20261206000000`, `20270118000000`). Versi/nama lain yang disediakan konektor cocok dengan source.
+- Source: 176 migration files, tertinggi `20270414000000_donation_guard_service_role_revoke`.
+- VQE: 175 ledger rows; versi source `20270413000000` dan `20270414000000` belum tercatat dengan nomor yang sama. Ledger alias `20261211024459` bernama `hris_employee_account_scope`; 17 SQL statements-nya cocok SHA-256 dengan source `20270413000000`, tetapi alias belum direkonsiliasi dalam ledger. Preflight tetap memblokir penerapan sampai metadata dibenahi melalui proses yang disetujui. Tidak ada DDL atau ledger yang diubah.
+- PTSAS: 100 ledger rows sampai `20270316000000`; 76 source version belum tercatat, tidak ada remote-only version, dan tiga baris tidak bernama (`20261205000000`, `20261206000000`, `20270118000000`). Metadata ini tidak membuktikan kesamaan DDL.
 - Ini pemeriksaan metadata saja; bukan diff DDL, urutan promosi, atau bukti pemulihan Production.
 
 ## Gerbang yang tetap terbuka
