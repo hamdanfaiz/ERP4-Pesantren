@@ -3,7 +3,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path=public,extensions;
-SELECT plan(25);
+SELECT plan(26);
 
 INSERT INTO public.tenants(id,slug,name,status)
 VALUES('d9400000-0000-4000-8000-000000000009','donation-idempotency-test','Donation Idempotency Test','active');
@@ -35,6 +35,10 @@ SELECT ok(
   NOT has_function_privilege('service_role','public.record_donation_pre_payload_guard(uuid,uuid,jsonb)','EXECUTE')
   AND NOT has_function_privilege('service_role','public.void_donation_pre_payload_guard(uuid,uuid,uuid,text,uuid)','EXECUTE'),
   'service_role cannot bypass the donation idempotency wrappers'
+);
+SELECT ok(
+  NOT has_function_privilege('service_role','public.assert_donation_admin(uuid,uuid)','EXECUTE'),
+  'service_role cannot call the internal donation authorization guard directly'
 );
 
 SELECT set_config(
