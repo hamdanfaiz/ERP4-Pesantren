@@ -50,3 +50,25 @@ Dokumen ini mencatat pemeriksaan lanjutan pada PR #320 setelah checkpoint progre
 - `public.assert_donation_admin(uuid,uuid)` masih `SECURITY DEFINER` dan dapat dieksekusi `service_role`. Source migration `20270414000000_donation_guard_service_role_revoke.sql` mencabut hak itu; versi tersebut belum tercatat di ledger VQE. Migration tidak diterapkan karena lineage versi HRIS sebelumnya masih memakai alias `20261211024459` dan perlu direkonsiliasi lebih dahulu.
 - PR Hostinger masih menampilkan preview `modular-mistyrose-heron-40.hostingersite.com` pada commit `0618053` (6 Desember), bukan head PR terbaru. Tidak ada pengaturan hosting yang diubah pada pemeriksaan ini.
 - Semua query VQE pada follow-up ini hanya membaca katalog/metadata; tidak ada baris aplikasi, migration, atau flag cloud yang ditulis. PTSAS Production tidak disentuh.
+
+
+## Validasi ulang Production dan CI — 11 Desember 2026
+
+### CI PR #320
+- Head PR: `39b751cc6e26ed03bae246af92e621fcbe6eb274`; run [48823918657](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/48823918657) lulus **3/3 job**: build frontend dan guard bundel Firebase, migration/API auth/pgTAP, serta pemasangan NPM untuk lingkungan pelanggan.
+- Job database mengulang migrasi pada Supabase lokal terisolasi dengan baseline historis Production per 6 November 2026, lalu menjalankan pgTAP, pemeriksaan isolasi tenant, alur Storage, dan backup/restore lokal. Ini bukan bukti backup/restore atau rehearsal pada database Production terkini.
+- Supabase Preview dilewati karena branch GitHub tidak terkait dengan Supabase Branch. Tidak ada branch database yang dibuat.
+
+### PTSAS Production — metadata dan katalog baca-saja
+- Ledger berisi **100 entri**, dari `20260603000000` sampai `20270316000000`. Enam versi source berikut tidak tercatat: `20270209000000`, `20270210000000`, `20270211000000`, `20270227000000`, `20270330000000`, dan `20270414000000`. Perbedaan ledger sendiri tidak membuktikan DDL aktual tidak ada; tetap perlu rekonsiliasi katalog sebelum menyusun urutan promosi.
+- Katalog saat ini menempatkan empat helper RLS `current_app_role()`, `current_tenant_id()`, `has_module_access(text)`, dan `is_tenant_admin()` di schema `public`; semuanya `SECURITY DEFINER` dan role `authenticated` memiliki `EXECUTE`. Advisor memberi empat peringatan. Source `20270210000000_internalize_tenant_rls_helpers.sql` memindahkan helper ke schema internal; hak eksekusinya dibutuhkan untuk policy RLS dan tidak boleh dicabut massal tanpa mengikuti desain source.
+- Dua policy profil masih memanggil fungsi Auth/konteks secara langsung per baris. Advisor memberi dua peringatan performa; source `20270211000000_optimize_profile_rls_initplans.sql` belum tercatat di ledger.
+- Fungsi trigger PPDB `public.erp4_ppdb_update_updated_at_column()` tidak mengunci `search_path`; Advisor memberi satu peringatan keamanan. Source `20270209000000_harden_ppdb_trigger_search_path.sql` belum tercatat di ledger.
+- `document_records` memiliki dua unique index dengan definisi identik: `(tenant_id, lower(btrim(document_number)))`. Advisor menandai duplikasi ini; source `20270227000000_remove_redundant_document_number_index.sql` belum tercatat di ledger. Jangan menghapus index sebelum dependensi constraint dan DDL dibandingkan.
+- Source `20270330000000_add_core_composite_fk_indexes.sql` menambahkan 13 index FK inti: **0/13** terdaftar dengan nama source pada Production, sedangkan VQE memiliki **13/13** dengan definisi yang cocok. Migration menggunakan `CREATE INDEX` standar dan dapat menahan penulisan; promosinya perlu rencana jendela pemeliharaan.
+- Source `20270414000000_donation_guard_service_role_revoke.sql` mencabut akses langsung `service_role` ke helper Donasi; versi itu belum ada pada ledger Production. Assertion regresinya kini tercakup dalam CI yang lulus, tetapi migration belum diterapkan ke VQE atau Production.
+- Ringkasan Advisor Production: keamanan — 157 tabel RLS tanpa policy (INFO), 1 fungsi dengan `search_path` tidak dikunci (WARN), 4 helper `SECURITY DEFINER` yang dapat dipanggil authenticated (WARN), dan perlindungan kata sandi bocor nonaktif (WARN). Performa — 269 FK tanpa index penutup (INFO), 2 policy RLS dengan evaluasi berulang (WARN), 89 index belum tercatat digunakan (INFO), dan 1 duplikasi index (WARN). Temuan INFO/WARN perlu ditriase terhadap grant, pola pemakaian, serta konfigurasi; jangan terapkan perubahan massal.
+- Pemeriksaan ini hanya membaca ledger, katalog, dan Advisor; tidak membaca baris data aplikasi dan tidak mengubah Production.
+
+### Status pekerjaan
+- Perkiraan tetap: source/runtime **86%**; UAT, handoff, dan cutover **63%**. PR #320 masih open/draft. CI lulus tidak menutup UAT lintas role, prasyarat preview yang segar, rekonsiliasi DDL Production, atau bukti pemulihan Production.
