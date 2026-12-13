@@ -79,6 +79,13 @@ Sebelum apply, pencarian consumer pada source dan smoke test harus membuktikan b
 4. Tutup gate build UAT pada commit yang sama. CI run `49135058906` lulus pada head `27ae456` sebelum dokumen triage ini; CI replay lokal menggunakan fixture sintetis, bukan backup/restore PTSAS. Preview Hostinger head PR terbaru belum terverifikasi dari sesi ini.
 5. Setelah rehearsal dan verifikasi berhasil, siapkan batch apply dengan ledger/backup/hasil sebelum-sesudah dan lanjutkan sesuai otorisasi cutover Production yang telah diberikan sebelumnya. Setelah apply, ulangi pemeriksaan katalog, ledger, Advisor, serta smoke test role/tenant.
 
+## Advisor dan hak tabel — pembacaan ulang 14 Desember
+
+- **PTSAS** masih memiliki warning: perlindungan kata sandi bocor nonaktif; dua policy RLS dengan auth/current-setting init-plan; empat fungsi `SECURITY DEFINER` di schema `public` dapat dipanggil `authenticated`; satu duplicate index di `document_records`; dan satu fungsi trigger PPDB dengan `search_path` yang dapat berubah.
+- **VQE** memiliki warning perlindungan kata sandi bocor nonaktif dan satu init-plan warning pada policy `tahfidz_student_ayah_progress_owner_all`. Ekspresi policy saat ini sudah membungkus `current_setting()` dalam scalar subquery, tetapi Advisor masih menandainya. Jangan ubah ekspresi tanpa memeriksa plan dan hasil benchmark; tidak ada perubahan yang dibuat.
+- Hak efektif SELECT tingkat tabel: pada kedua proyek, `authenticated` memiliki SELECT pada lima tabel ber-policy (`candidate_documents`, `candidates`, `profiles`, `tenants`, `user_profiles`); `anon` tidak memiliki SELECT. `service_role` memiliki SELECT pada 157/162 tabel PTSAS dan 184/191 VQE. Karena service role melewati RLS, pemanggil backend istimewa harus menerapkan pembatasan tenant/aktor di route dan RPC.
+- Temuan INFO “RLS enabled no policy” masing-masing 157 PTSAS dan 185 VQE sesuai dengan tabel tanpa policy; hal itu tidak menjadikan tabel tersebut dapat dibaca role browser tanpa grant. Erratum efektif SELECT juga dicatat pada laporan katalog/readiness agar temuan lama tidak disalahartikan.
+
 ## Status setelah audit ini
 
 - Migrasi source: ditelaah statis; **belum dinyatakan aman untuk Production**.
