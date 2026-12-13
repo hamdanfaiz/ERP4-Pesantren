@@ -385,7 +385,8 @@ Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment 
 
 ### Penutupan CI dan pemeriksaan ulang ledger — 13 Desember 2026
 
-- Head PR saat ini `5624c031c63db0bfe58d9fe0849b480c1bf1132c` hanya menambahkan pembaruan dokumentasi setelah kode `32f44cdda47b837d75a814a359d2738b6c94aa47`. Run CI head PR [49074803149](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49074803149) selesai **3/3 job lulus**: instalasi NPM pelanggan, build/Firebase guard, serta replay migrasi, API auth dan isolasi tenant, pgTAP, Storage, dan backup/restore sintetis lokal.
+- Head dokumentasi `5624c031c63db0bfe58d9fe0849b480c1bf1132c` dibuat setelah kode terakhir yang diuji `32f44cdda47b837d75a814a359d2738b6c94aa47`; run CI [49074803149](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49074803149) lulus **3/3 job**: instalasi NPM pelanggan, build/Firebase guard, serta replay migrasi, API auth dan isolasi tenant, pgTAP, Storage, dan backup/restore sintetis lokal.
+- Pembaruan dokumentasi berikutnya, commit `f3c8731dcb77ab45d3861aa0e00ed6ccc4ce1be2`, juga lulus **3/3 job** pada [run 49076232321](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49076232321); kode aplikasi tidak berubah.
 - Pembacaan ledger terbaru mengonfirmasi VQE memiliki 176/176 versi/nama yang sama dengan source; PTSAS memiliki 100 versi, 76 versi source belum tercatat, tiga entri tanpa nama, dan tidak ada versi ekstra. Ini metadata saja, bukan bukti bahwa DDL aktual identik atau migrasi aman diterapkan.
 - Supabase Preview dan UAT UI di preview PR belum terkonfirmasi. Helper computer-use pada sesi ini gagal dimulai dan pembacaan web publik tidak dapat menjangkau domain Hostinger; versi commit yang dilayani preview tetap belum terbukti. Tidak ada deployment atau perubahan proyek Supabase.
 - Semua gerbang Production dan UAT pada bagian sebelumnya tetap terbuka. Estimasi tidak berubah: source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**.
