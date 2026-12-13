@@ -136,6 +136,12 @@ async function main() {
         '${tenantId}'::uuid, 'hris_job_title', '${referenceCode}', 'Ustadz', 'Jabatan sintetis untuk tes konkurensi.', 'active',
         '${actorId}'::uuid, '${actorId}'::uuid
       );
+      INSERT INTO public.organization_units (
+        id, tenant_id, code, name, unit_type, status, created_by_user_id, updated_by_user_id
+      ) VALUES (
+        'c7600000-0000-4000-8000-000000000501'::uuid, '${tenantId}'::uuid, 'PPDB', 'PPDB', 'lainnya', 'active',
+        '${actorId}'::uuid, '${actorId}'::uuid
+      );
       INSERT INTO public.candidates (id, tenant_id, registration_id, name, grade, stage) VALUES
         ('${candidateIds[0]}'::uuid, '${tenantId}'::uuid, 'RACE-001', 'Calon Uji A', 'VII', 'Interview'),
         ('${candidateIds[1]}'::uuid, '${tenantId}'::uuid, 'RACE-002', 'Calon Uji B', 'VII', 'Interview');
