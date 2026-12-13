@@ -444,6 +444,9 @@ jobs:
       - name: Verify concurrent NIS reservation
         run: npm run test:db:nis-race
 
+      - name: Verify concurrent PPDB interview scheduling
+        run: npm run test:db:ppdb-interview-race
+
       - name: Verify concurrent Tahfidz teacher slot reservation
         run: npm run test:db:tahfidz-session-race
 
