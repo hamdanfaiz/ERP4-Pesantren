@@ -346,38 +346,39 @@ Temuan ini menahan klaim “sudah sepenuhnya pindah” dan deployment final. Per
 
 ## Status aktual dan gerbang rilis — 13 Desember 2026
 
-Bagian ini memperbarui estimasi dan bukti yang lebih lama di atas. Statusnya dibaca dari branch serta proyek Supabase pada tanggal ini.
+Bagian ini menggantikan snapshot sebelumnya. Status diperiksa ulang pada head PR dan proyek Supabase.
 
 ### Status source dan validasi
 
-- Satu-satunya PR terbuka adalah [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih **Draft/Open**, head `63d314ef3281e5ed5984c78e8081edb72cc9255e`. Perubahan source terakhir diuji pada commit sebelumnya; commit terakhir menambah dokumentasi rekonsiliasi.
-- [CI terbaru, run 49068372752](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49068372752), lulus **3/3 job**: instalasi NPM pelanggan, build/Firebase guard, serta replay migrasi dan suite API auth/tenant, pgTAP, Storage, dan restore sintetis lokal.
-- Supabase Preview dilewati karena branch PR tidak ditautkan ke Supabase Branch. UAT UI yang dikonfirmasi sebelumnya mencakup satu siklus izin tab Tahfidz pada akun Ustadz sintetis; UAT seluruh role, modul, dan tenant belum lengkap.
-- Pemeriksaan CI dan source mengonfirmasi graph runtime aktif lulus Firebase bundle guard. Artefak konfigurasi/aturan/legacy Firebase masih ada; klaim bebas Firebase hanya untuk runtime aktif yang diuji.
+- Satu-satunya PR terbuka adalah [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih **Draft/Open**, head `32f44cdda47b837d75a814a359d2738b6c94aa47`.
+- [CI terbaru, run 49073400077](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49073400077), lulus **3/3 job**: pemasangan NPM pelanggan, build/Firebase guard, serta replay migrasi dan suite API auth/tenant, pgTAP, Storage, dan restore sintetis lokal.
+- Supabase Preview dilewati karena branch PR tidak ditautkan ke Supabase Branch. UAT VQE pada antarmuka PR hanya mencakup sebagian alur; UAT seluruh role, modul, fungsi, dan isolasi tenant belum lengkap.
+- Pemeriksaan baca-saja memindai 274 source files. Tidak ditemukan import Firebase SDK, package Firebase, atau URL host layanan Firebase. Pemeriksaan CI menolak package Firebase di seluruh `src/`, memastikan shim/layer lama tak masuk graph runtime, dan kini juga menolak URL layanan Firebase pada source. Layar/service legacy masih menyimpan pemanggilan adapter fail-closed; itu bukan koneksi aktif dan bukan bukti bahwa seluruh fitur lama telah memiliki paritas.
 
 ### Rekonsiliasi database baca-saja
 
-- Source memiliki 176 file migrasi. VQE memiliki **176/176** versi dan nama migrasi yang cocok persis dengan source.
+- Source memiliki 176 file migrasi. VQE memiliki **176/176** versi dan nama migrasi yang cocok persis.
 - PTSAS Production memiliki 100 baris ledger sampai `20270316000000`; **76 versi source belum tercatat**, tiga entri tidak memiliki nama, dan tidak ada versi ledger ekstra.
-- Katalog `public` berisi 162 tabel di Production dan 189 di VQE. RLS dan FORCE RLS aktif pada semua tabel; 27 tabel hanya ada di VQE. Temuan ini tidak membuktikan semua policy, endpoint, atau DDL setara.
-- PTSAS belum memiliki schema/helper privat RBAC yang sudah ada di VQE, dan `service_role` masih dapat mengeksekusi langsung helper Donasi yang eksekusinya sudah dicabut di VQE. Production belum dapat mendukung perubahan tersebut hanya dengan deployment frontend/server.
+- Katalog `public` berisi 162 tabel di Production dan 189 di VQE. RLS dan FORCE RLS aktif pada semua tabel; 27 tabel hanya ada di VQE. Ini tidak membuktikan kesetaraan DDL, policy, atau endpoint.
+- PTSAS belum memiliki schema/helper privat RBAC yang sudah ada di VQE; eksekusi langsung helper Donasi oleh `service_role` juga masih berbeda dari VQE.
+
+### Advisor Supabase baca-saja
+
+- PTSAS: **0 critical**, 5 warning groups, 3 info groups. VQE: **0 critical**, 2 warning groups, 3 info groups.
+- Source/VQE telah memperbaiki indeks duplikat `document_records` (`20270227000000_remove_redundant_document_number_index`) dan `search_path` trigger PPDB (`20270209000000_harden_ppdb_trigger_search_path`); kedua versi belum tercatat di PTSAS.
+- Advisor menandai empat fungsi SECURITY DEFINER pada PTSAS karena role `authenticated` dapat memanggilnya. Definisi yang dibaca hanya mengembalikan role/tenant aktif berdasarkan `auth.uid()`, membatasi `search_path`, dan menolak `anon`. Jangan mencabut grant sebelum menguji pemanggilan RLS yang bergantung pada helper tersebut.
+- Temuan lainnya mencakup leaked-password protection nonaktif, policy RLS dengan auth init-plan, tabel RLS tanpa policy, FK tanpa indeks, dan indeks belum digunakan. Tinjau dampak bersama grants, API server, volume, dan pola query; jangan mengubah massal hanya untuk menghilangkan lint.
+- Di VQE, override uji sementara `tahfidz.tab.badges` telah dipastikan tidak ada; `tahfidz.field.recorded-by=false` tetap sesuai keadaan awal yang diminta. Pemeriksaan ini baca-saja.
 
 ### Sisa gerbang komersial
 
-1. Rekonsiliasi DDL dan dependensi seluruh 76 versi source yang belum tercatat terhadap keadaan Production; ledger saja tidak cukup untuk menentukan apa yang harus diterapkan.
-2. Buktikan backup Production dapat dipulihkan dan uji rencana migrasi terhadap baseline yang mewakili DDL Production. CI restore sintetis bukan bukti restore backup Production.
+1. Rekonsiliasi DDL dan dependensi 76 versi source yang belum tercatat terhadap keadaan Production; ledger saja tidak cukup untuk menentukan apa yang harus diterapkan.
+2. Buktikan backup Production dapat dipulihkan dan uji rencana migrasi terhadap baseline yang mewakili DDL Production. Restore sintetis CI bukan bukti restore backup Production.
 3. Lengkapi UAT simpan-baca dan penolakan akses untuk role, modul, tab, tindakan, bidang, dan isolasi tenant pada build yang sama dengan kode yang akan dirilis.
-4. Tinjau temuan Advisor dan pengaturan Auth Production sesuai pola akses; jangan mengubah policy atau indeks secara massal hanya untuk menghilangkan lint.
-5. Setelah gerbang skema dan UAT ditutup, siapkan rencana deployment aplikasi/customer-hosted yang menggunakan konfigurasi Supabase Production dan feature flags yang telah diverifikasi.
+4. Perbarui atau pulihkan preview Hostinger PR: komentar integrasi terakhir masih menunjukkan commit `0618053`, bukan head sekarang. UAT terhadap build terbaru belum terbukti.
+5. Tinjau temuan Advisor dan pengaturan Auth Production sesuai pola akses yang dirancang.
+6. Setelah gerbang skema dan UAT ditutup, siapkan rencana deployment aplikasi customer-hosted dengan konfigurasi Production dan feature flags yang telah diverifikasi.
 
-**Estimasi saat ini:** source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**. Angka ini adalah perkiraan berbasis gerbang yang sudah dibuktikan, bukan klaim bahwa persentase fitur individual atau Go Live sudah selesai.
+**Estimasi saat ini:** source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**. Ini perkiraan gerbang yang sudah dibuktikan, bukan klaim bahwa fitur atau Go Live selesai.
 
-Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment Production dalam refresh ini. Rincian katalog dan ledger tersedia di [rekonsiliasi Production/VQE](../06_DATABASE/PTSAS_PRODUCTION_MIGRATION_SOURCE_GAP_2026-12-11.md).
-
-
-### Validasi ulang cakupan Firebase pada PR #320 — 13 Desember 2026
-
-- Pada head PR #320 `ed51a5147b25e53246e703615fda7b24e30af21f`, `scripts/test-supabase-runtime-no-firebase.mjs` memeriksa seluruh source di `src/`: tidak ada import paket Firebase, tidak ada paket Firebase di dependency/devDependency, dan manifest/aturan Firebase root sudah tidak ada. Pemeriksa graph juga menolak adapter kompatibilitas maupun layar `*Legacy` masuk ke runtime frontend atau server.
-- GitHub Actions [run 49070337103](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49070337103) lulus 3/3 job, termasuk pemeriksaan tersebut. Source masih dapat menyebut Firestore pada dokumentasi migrasi, helper fail-closed, dan importer snapshot lama; itu bukan koneksi aktif ke Firebase. Importer menerima data yang diberikan sebagai payload lalu menulis melalui backend Supabase.
-- Batas bukti: pemeriksaan ini membuktikan kode/dependency dan graph runtime pada head CI, bukan konfigurasi hosting yang sedang melayani trafik atau kesetaraan Production. UAT pada preview PR terbaru belum terkonfirmasi.
-
+Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment Production dalam refresh ini. Rincian katalog/ledger ada di [rekonsiliasi Production/VQE](../06_DATABASE/PTSAS_PRODUCTION_MIGRATION_SOURCE_GAP_2026-12-11.md).
