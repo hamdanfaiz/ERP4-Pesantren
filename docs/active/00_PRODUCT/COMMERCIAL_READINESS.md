@@ -390,3 +390,11 @@ Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment 
 - Pembacaan ledger terbaru mengonfirmasi VQE memiliki 176/176 versi/nama yang sama dengan source; PTSAS memiliki 100 versi, 76 versi source belum tercatat, tiga entri tanpa nama, dan tidak ada versi ekstra. Ini metadata saja, bukan bukti bahwa DDL aktual identik atau migrasi aman diterapkan.
 - Supabase Preview dan UAT UI di preview PR belum terkonfirmasi. Helper computer-use pada sesi ini gagal dimulai dan pembacaan web publik tidak dapat menjangkau domain Hostinger; versi commit yang dilayani preview tetap belum terbukti. Tidak ada deployment atau perubahan proyek Supabase.
 - Semua gerbang Production dan UAT pada bagian sebelumnya tetap terbuka. Estimasi tidak berubah: source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**.
+
+### Pemeriksaan matriks RBAC — 13 Desember 2026
+
+- Commit kode `25d3f47f759733b4dc1af6f74ed7f5544d158985` memperluas `test:rbac-permissions`: seluruh izin diuji terhadap tujuh role, termasuk batas izin role, grant palsu di luar role, ketergantungan izin pada modul induk, override per akun, dan larangan override SuperAdmin.
+- CI run [49078906330](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49078906330) lulus **3/3 job**. Log job frontend memastikan skrip matriks RBAC berjalan; typecheck, build/Firebase guard, instalasi NPM, replay migrasi, tes API/tenant, Storage, pgTAP, dan backup/restore lokal sintetis juga lulus.
+- Perubahan ini menambah pengujian dan tidak mengubah perilaku aplikasi, schema, atau data cloud. Runtime aktif tetap terverifikasi bebas Firebase oleh guard CI; klaim ini tidak berarti semua artefak historis Firebase telah dihapus.
+- PR #320 tetap open/draft. UAT antarmuka menyeluruh, verifikasi preview pada commit yang sama, rekonsiliasi DDL Production, dan pemulihan backup Production masih belum dibuktikan. Tidak ada perubahan Production.
+- Estimasi tidak berubah: source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**.
