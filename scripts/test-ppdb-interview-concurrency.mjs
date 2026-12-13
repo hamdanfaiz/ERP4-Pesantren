@@ -89,9 +89,11 @@ function cleanup(dbUrl) {
     DELETE FROM public.ppdb_interview_appointments WHERE tenant_id = '${tenantId}'::uuid;
     DELETE FROM public.candidates WHERE tenant_id = '${tenantId}'::uuid;
     DELETE FROM public.hris_employees WHERE tenant_id = '${tenantId}'::uuid;
-    DELETE FROM public.tenant_reference_items
-    WHERE tenant_id = '${tenantId}'::uuid AND domain = 'hris_job_title' AND code = '${referenceCode}';
+    -- An active Admin profile seeds tenant reference defaults; remove all isolated
+    -- tenant references before removing their creator profile and tenant.
+    DELETE FROM public.tenant_reference_items WHERE tenant_id = '${tenantId}'::uuid;
     DELETE FROM public.organization_units WHERE tenant_id = '${tenantId}'::uuid;
+    DELETE FROM public.user_profiles WHERE id = '${actorId}'::uuid;
     DELETE FROM public.profiles WHERE tenant_id = '${tenantId}'::uuid;
     DELETE FROM auth.users WHERE id = '${actorId}'::uuid;
     DELETE FROM public.tenants WHERE id = '${tenantId}'::uuid;
