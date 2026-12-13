@@ -317,3 +317,35 @@ The seven shared-table column differences map to these source migrations, all ab
 The RBAC catalog comparison also found a security-relevant implementation delta: PTSAS exposes current_app_role(), current_tenant_id(), has_module_access(text), and is_tenant_admin() in public; service_role has direct EXECUTE on them. VQE uses private helpers and denies direct service_role execution. The public assert_donation_admin(uuid,uuid) helper also allows direct service_role EXECUTE in PTSAS but denies it in VQE. PTSAS policies call the public helpers directly, while VQE policies use scalar-subselect calls to private helpers. Preserve existing callers and validate grants/RLS before proposing any replacement or revocation.
 
 These counts are a catalog comparison, not a complete DDL equivalence proof: index and object names can differ while semantics match, and the query does not validate all grants, storage policies, API behavior, or data-dependent migration safety. It confirms that migration parity alone is not a safe promotion criterion. Review the exact definitions and dependencies for all missing versions, then rehearse against a Production-representative restore before any PTSAS migration.
+
+
+## Live metadata recheck — 13 December 2026
+
+I reran read-only PostgreSQL catalog queries against PTSAS Production and VQE staging. The queries inspected catalog metadata only; they did not read application rows or change database objects, ledger entries, Auth, Storage, flags, or deployments.
+
+| Catalog item | PTSAS Production | VQE staging |
+| --- | ---: | ---: |
+| Public tables | 162 | 189 |
+| Tables with RLS and FORCE RLS | 162 / 162 | 189 / 189 |
+| Public columns | 1,896 | 2,136 |
+| Public policies | 5 | 6 |
+| Public constraints | 1,554 | 1,771 |
+| Public indexes | 611 | 728 |
+| Non-internal public triggers | 83 | 99 |
+| Table grants to authenticated | 5 tables | 5 tables |
+| Table grants to service_role | 157 tables | 182 tables |
+
+No table grants to PUBLIC or anon appeared in the inspected public-schema grant metadata. Counts alone do not prove endpoint behavior or tenant isolation.
+
+The four tenant helper routines were checked by schema, body fingerprint, fixed search_path, and effective role privileges:
+
+| Helper | PTSAS | VQE |
+| --- | --- | --- |
+| current_app_role() | public; same body as VQE; authenticated and service_role can execute | private; authenticated can execute for policy evaluation; service_role cannot |
+| current_tenant_id() | public; same body as VQE; authenticated and service_role can execute | private; authenticated can execute for policy evaluation; service_role cannot |
+| has_module_access(text) | public; authenticated and service_role can execute; body differs from VQE | private; authenticated can execute for policy evaluation; service_role cannot; body reflects newer role/module rules |
+| is_tenant_admin() | public; authenticated and service_role can execute; body differs from VQE | private; authenticated can execute for policy evaluation; service_role cannot |
+
+anon cannot execute these helpers in either project. The current Production placement and grants remain inconsistent with the source migrations that move the helpers to private and later update role/module rules. The catalog check does not establish whether the private schema is exposed through the Data API or prove full DDL equivalence; inspect the full migration dependencies, schema exposure, policy callers, and grants during rehearsal before proposing any change.
+
+The latest ledger read still shows 176 VQE entries and 100 PTSAS entries. PTSAS has 76 source versions not recorded and three unnamed ledger rows. This is not approval to run db push; no Production changes were made.
