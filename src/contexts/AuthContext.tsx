@@ -60,19 +60,26 @@ const AuthContext = createContext<AuthContextType>({
 
 const ALLOWED_ROLES: UserRole[] = ['SuperAdmin', 'Admin', 'Ustadz', 'Pegawai', 'Santri', 'Walisantri'];
 
+class AuthProfileAccessError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AuthProfileAccessError';
+  }
+}
+
 function profileToAuthUser(uid: string, email: string | null, profile: Record<string, any>): AuthUser {
   const role = profile.role as UserRole;
   const tenantId = typeof profile.tenantId === 'string' ? profile.tenantId.trim() : '';
   const status = typeof profile.status === 'string' ? profile.status.toLowerCase() : '';
 
   if (!ALLOWED_ROLES.includes(role)) {
-    throw new Error('Role akun tidak valid. Hubungi administrator pesantren.');
+    throw new AuthProfileAccessError('Role akun tidak valid. Hubungi administrator pesantren.');
   }
   if (!tenantId) {
-    throw new Error('Akun belum terhubung ke pesantren. Hubungi administrator.');
+    throw new AuthProfileAccessError('Akun belum terhubung ke pesantren. Hubungi administrator.');
   }
   if (status !== 'active') {
-    throw new Error('Akun belum aktif. Hubungi administrator pesantren.');
+    throw new AuthProfileAccessError('Akun belum aktif. Hubungi administrator pesantren.');
   }
 
   const modulePermissions = typeof profile.modulePermissions === 'object' && profile.modulePermissions !== null
@@ -110,11 +117,13 @@ async function loadUserProfile(authUser: SupabaseAuthUser, accessToken: string):
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: 'no-store',
   });
-  if (response.status === 404) {
-    throw new Error('Profil akun belum diprovisikan. Hubungi administrator pesantren.');
-  }
-  if (response.status === 401) {
-    throw new Error('Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.');
+  if (response.status === 401 || response.status === 403 || response.status === 404) {
+    const message = response.status === 404
+      ? 'Profil akun belum diprovisikan. Hubungi administrator pesantren.'
+      : response.status === 401
+        ? 'Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.'
+        : 'Akses profil akun telah dicabut. Silakan masuk kembali.';
+    throw new AuthProfileAccessError(message);
   }
   if (!response.ok) {
     throw new Error('Profil akun tidak dapat diverifikasi. Silakan coba kembali.');
@@ -123,7 +132,7 @@ async function loadUserProfile(authUser: SupabaseAuthUser, accessToken: string):
   const payload = await response.json().catch(() => null);
   const profile = payload?.profile;
   if (!profile || profile.uid !== authUser.id) {
-    throw new Error('Profil akun tidak dapat diverifikasi. Silakan coba kembali.');
+    throw new AuthProfileAccessError('Profil akun tidak dapat diverifikasi. Silakan coba kembali.');
   }
 
   const user = profileToAuthUser(authUser.id, authUser.email ?? null, profile);
@@ -181,7 +190,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               setRole('Public');
               if (!preserveAuthCallbackSession.current) {
                 setAuthSession(null);
-                try { await supabase.auth.signOut(); } catch { /* Keep the session fail-closed. */ }
+                try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* Keep the current browser session fail-closed. */ }
               }
             } finally {
               if (mounted && currentRevision === revision) setIsLoading(false);
@@ -236,7 +245,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setRole(session.role);
     } catch (error: any) {
       if (authenticatedUser) {
-        try { await supabase.auth.signOut(); } catch { /* Reject the session if profile validation fails. */ }
+        try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* Reject only this browser session if profile validation fails. */ }
       }
       setAuthSession(null);
       setUser(null);
@@ -262,7 +271,34 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const authSession = data.session;
     if (!authSession?.user) return;
 
-    const session = await loadUserProfile(authSession.user, authSession.access_token);
+    let session: { user: AuthUser; role: UserRole };
+    try {
+      session = await loadUserProfile(authSession.user, authSession.access_token);
+    } catch (error) {
+      if (!(error instanceof AuthProfileAccessError)) throw error;
+
+      const latest = await supabase.auth.getSession().catch(() => null);
+      if (refreshRevision !== profileRefreshRevision.current) return;
+      if (latest && latest.data.session?.user.id !== authSession.user.id) return;
+
+      setAuthSession(null);
+      setUser(null);
+      setRole('Public');
+
+      if (latest?.data.session?.user.id === authSession.user.id) {
+        try {
+          const current = await supabase.auth.getSession();
+          if (refreshRevision === profileRefreshRevision.current
+            && current.data.session?.user.id === authSession.user.id) {
+            await supabase.auth.signOut({ scope: 'local' });
+          }
+        } catch {
+          // The UI is already cleared; a storage/session error must not restore stale access.
+        }
+      }
+      throw error;
+    }
+
     const latest = await supabase.auth.getSession();
     if (refreshRevision !== profileRefreshRevision.current
       || latest.data.session?.user.id !== authSession.user.id) return;
@@ -279,7 +315,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       refreshPending = true;
       void refreshProfile()
         .catch(() => {
-          // Keep the current profile on transient errors; server routes still enforce current permissions.
+          // Rejected profiles clear this browser session in refreshProfile; transient errors preserve the profile.
         })
         .finally(() => {
           refreshPending = false;
