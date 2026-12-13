@@ -398,3 +398,14 @@ Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment 
 - Perubahan ini menambah pengujian dan tidak mengubah perilaku aplikasi, schema, atau data cloud. Runtime aktif tetap terverifikasi bebas Firebase oleh guard CI; klaim ini tidak berarti semua artefak historis Firebase telah dihapus.
 - PR #320 tetap open/draft. UAT antarmuka menyeluruh, verifikasi preview pada commit yang sama, rekonsiliasi DDL Production, dan pemulihan backup Production masih belum dibuktikan. Tidak ada perubahan Production.
 - Estimasi tidak berubah: source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**.
+
+
+## Revalidasi head PR, CI, dan preview — 13 Desember 2026
+
+- Head PR #320 adalah `8575ecd208157b481372efc3a510ca3d11fa5de1`; commit ini hanya memperbarui matriks UAT jabatan SDM. Perubahan kode aplikasi terakhir tetap berada pada commit terdahulu yang sudah diuji.
+- CI run [49101762823](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49101762823) lulus **3/3 job**: build dan guard Firebase, instalasi dependensi untuk lingkungan pelanggan, serta replay migrasi/API auth/pgTAP. Job database juga lulus `Verify HRIS job title catalog handoff to employee form`.
+- Pemeriksaan Supabase Preview berstatus **skipped** karena branch belum ditautkan ke Supabase Branch; ini bukan tes yang lulus.
+- Komentar Hostinger pada PR masih menunjukkan preview `modular-mistyrose-heron-40.hostingersite.com` menyajikan commit `0618053` (6 Desember), bukan head PR. Pemeriksaan browser otomatis tidak berhasil dijalankan pada sesi ini, sehingga tampilan head terbaru belum terverifikasi.
+- PR #320 tetap open/draft. Satu-satunya PR yang masih terbuka. Tidak ada perubahan database, feature flag, Auth, Storage, atau deployment Production.
+- Estimasi tetap: source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**. Gerbang UAT build terbaru dan rekonsiliasi DDL/dependensi serta pemulihan Production belum tertutup.
+
