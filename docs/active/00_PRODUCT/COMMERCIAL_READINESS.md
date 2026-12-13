@@ -439,3 +439,10 @@ Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment 
 - Ini katalog baca-saja, bukan rehearsal migration atau bukti backup/restore. Jangan jalankan migrasi massal atau memindahkan objek VQE ke PTSAS sampai setiap dependency, data compatibility, policy, dan consumer ditinjau serta backup Production berhasil dipulihkan pada salinan representatif.
 - Rincian dan metode ada di [rekonsiliasi katalog PTSAS–VQE 13 Desember](../06_DATABASE/PTSAS_PRODUCTION_VQE_CATALOG_DIFF_2026-12-13.md). Tidak ada perubahan pada schema, data, flags, Auth, Storage, atau deployment Production.
 - PR #320 tetap open/draft. Preview Hostinger untuk head terbaru tidak dapat dijangkau melalui pemeriksaan web; UAT pada commit terbaru belum terverifikasi. Estimasi tetap source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**.
+
+
+### Pembaruan Supabase Advisor — 13 Desember 2026
+
+- PTSAS Advisor baca-saja masih menandai search_path trigger PPDB, empat SECURITY DEFINER helper yang bisa dipanggil authenticated, dua policy RLS yang mengevaluasi fungsi auth per baris, satu indeks duplikat, dan proteksi kata sandi bocor nonaktif. VQE telah memperbaiki trigger dan indeks melalui migration source yang belum tercatat di PTSAS; proteksi kata sandi bocor nonaktif di kedua environment.
+- Hasil INFO “RLS enabled no policy” (157 PTSAS/185 VQE) tidak berarti tabel terbuka: RLS/FORCE RLS aktif dan role browser tidak memperoleh privilege tabel langsung pada pemeriksaan ini. Review akses backend tetap dibutuhkan sebelum mengubah policy.
+- Rincian dan batas temuannya ada di [laporan katalog dan Advisor](../06_DATABASE/PTSAS_PRODUCTION_VQE_CATALOG_DIFF_2026-12-13.md). Tidak ada perubahan konfigurasi Auth, schema, privilege, index, data, atau hosting.
