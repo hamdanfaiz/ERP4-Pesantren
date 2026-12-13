@@ -286,3 +286,34 @@ Pembandingan nama tabel publik baca-saja menemukan 27 tabel pada VQE yang tidak 
 | 20270413000000_hris_employee_account_scope.sql | hris_employee_account_link_events |
 
 Seluruh 27 nama terpetakan ke 21 file source pada branch PR tersebut. Beberapa file merupakan perubahan relasi/integritas untuk tabel yang sama, sehingga jumlah baris pemetaan bukan jumlah migration unik atau rencana eksekusi. Sebelum cutover, tetap perlu membandingkan definisi aktual setiap tabel/constraint/function/trigger/policy/grant/index pada PTSAS dan menentukan prasyarat serta dependency dari **semua** 76 versi yang belum tercatat. Jangan menganggap tabel yang tidak ada sebagai aman untuk dibuat ulang: migration dapat menyentuh objek lain yang sudah ada.
+
+
+## Read-only column and object comparison — 13 December 2026
+
+The PTSAS and VQE catalogs were compared using PostgreSQL metadata only (information_schema.columns, pg_catalog, and pg_policies). No application rows, credentials, or database objects were changed.
+
+| Object | PTSAS | VQE | Difference noted |
+| --- | ---: | ---: | --- |
+| Public tables | 162 | 189 | 162 shared; no PTSAS-only table; 27 VQE-only tables (mapped above) |
+| Public columns | — | — | 7 shared tables differ in column presence or nullability |
+| Constraints | 1,554 | 1,771 | 219 VQE-only names, 2 PTSAS-only names, and 5 same-name definitions differ |
+| Indexes | 611 | 728 | 121 VQE-only names and 4 PTSAS-only names |
+| RLS policies | 5 | 6 | 5 same-name policy expressions differ; 1 VQE-only policy |
+| Non-internal triggers | 83 | 99 | 16 VQE-only triggers; one same-name definition differs |
+| Functions in public/private | 244 | 305 | 68 VQE-only, 7 PTSAS-only, and 87 same-signature definitions/security attributes differ |
+
+The seven shared-table column differences map to these source migrations, all absent by version from the current PTSAS ledger (the blank-name PTSAS version 20261206000000 is a separate entry):
+
+| Table | PTSAS observation | VQE/source observation | Source migration |
+| --- | --- | --- | --- |
+| candidates | No public_submission_fingerprint | Column exists | 20270123000000_public_ppdb_idempotency.sql |
+| cooperative_sale_items | cost_price is NOT NULL; no cost_snapshot_known | cost_price nullable and cost_snapshot_known exists | 20261230000000_cooperative_financial_legacy_import.sql |
+| cooperative_wallet_ledger | No entry_sequence | Identity column and wallet-sequence unique index exist | 20261230000000_cooperative_financial_legacy_import.sql |
+| hris_employees | No legacy source columns | source_system, source_record_id, source_fingerprint, legacy_details exist | 20261208000000_hris_legacy_employees_import.sql |
+| library_books | No source_fingerprint | Column exists | 20261207000000_library_legacy_catalog_import.sql |
+| library_circulations | No source_fingerprint | Column exists | 20261211000000_library_circulation_legacy_import.sql |
+| tahfidz_records | No surah_number | Column exists | 20270320000000_tahfidz_quran_surah_catalog.sql |
+
+The RBAC catalog comparison also found a security-relevant implementation delta: PTSAS exposes current_app_role(), current_tenant_id(), has_module_access(text), and is_tenant_admin() in public; service_role has direct EXECUTE on them. VQE uses private helpers and denies direct service_role execution. The public assert_donation_admin(uuid,uuid) helper also allows direct service_role EXECUTE in PTSAS but denies it in VQE. PTSAS policies call the public helpers directly, while VQE policies use scalar-subselect calls to private helpers. Preserve existing callers and validate grants/RLS before proposing any replacement or revocation.
+
+These counts are a catalog comparison, not a complete DDL equivalence proof: index and object names can differ while semantics match, and the query does not validate all grants, storage policies, API behavior, or data-dependent migration safety. It confirms that migration parity alone is not a safe promotion criterion. Review the exact definitions and dependencies for all missing versions, then rehearse against a Production-representative restore before any PTSAS migration.
