@@ -321,3 +321,10 @@ Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment 
 - Persentase belum berubah: source/runtime **86%**; staging/UAT/handoff/cutover **68%**. Angka tidak dinaikkan karena CI dan pembacaan metadata tidak menutup gerbang UAT build terbaru atau rekonsiliasi/restore Production.
 
 **Langkah berikutnya:** lanjutkan audit source dan validasi lokal yang tidak membutuhkan akun operator; untuk menutup UAT perlu preview staging yang menyajikan head PR terbaru dan sesi role uji. Cutover PTSAS menunggu rehearsal pada backup Production yang berhasil dipulihkan, rekonsiliasi DDL/dependency 77 versi, dan rencana urutan yang terverifikasi. Jangan menerapkan `db push` linear atau menyamakan ledger hanya untuk menutup gap.
+
+
+## Audit paritas PPDB dan Keuangan — 14 Desember 2026
+
+Audit source membedakan kemampuan runtime Supabase, kemampuan prototipe lama, dan gap yang perlu validasi proses. Matriks bukti dan rekomendasi ada di [FEATURE_PARITY_REVIEW_PPDB_FINANCE_2026-12-14.md](FEATURE_PARITY_REVIEW_PPDB_FINANCE_2026-12-14.md). Ringkasan: alur transaksi utama PPDB dan Keuangan sudah tersedia; beberapa alat lama PPDB (operasi massal, promosi/kuota otomatis, sinkronisasi CBT, cetak/notifikasi) belum memiliki padanan Supabase; laporan keuangan berada di Keuangan & Anggaran; analisis arus kas multi-periode dan self-service dompet oleh Wali/Santri belum terverifikasi. Komposisi persentase statis dan e-wallet yang memang dinyatakan belum aktif pada layar lama tidak diperlakukan sebagai fitur siap pakai.
+
+Tidak ada perubahan database atau Production. CI head sebelumnya sukses. Uji lokal CSV, onboarding dan Firebase runtime guard lulus; sebagian uji/build lain masih terhalang dependency lokal yang tidak lengkap. PR #320 tetap Draft sampai UAT preview head dan gerbang rekonsiliasi/pemulihan Production selesai.
