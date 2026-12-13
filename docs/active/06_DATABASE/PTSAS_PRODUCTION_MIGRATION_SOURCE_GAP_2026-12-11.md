@@ -255,3 +255,34 @@ Dilakukan ulang pada PR #320 head `30fa34d0f644357f767370eb065f2043cab68cb4`. Da
 CI pada commit kode matriks RBAC `25d3f47f759733b4dc1af6f74ed7f5544d158985` lulus 3/3 job ([run 49078906330](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49078906330)); checkpoint dokumen head `30fa34d0f644357f767370eb065f2043cab68cb4` juga lulus 3/3 job ([run 49079723914](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49079723914)). CI memakai Supabase lokal sintetis dan tidak menggantikan rekonsiliasi DDL atau bukti restore PTSAS.
 
 **Kesimpulan dan gate:** PR #320 tetap open/draft. Deployment Production belum aman berdasarkan bukti saat ini: 76 versi belum direkonsiliasi terhadap DDL aktual, tiga nama ledger kosong, kesetaraan katalog hanya diperiksa terbatas, dan pemulihan backup Production belum dibuktikan. UAT seluruh role/modul/tab/action/field pada build head yang sama juga belum selesai. Estimasi tetap **86% source/runtime** dan **68% staging, UAT, handoff, serta cutover**.
+
+
+### Pemetaan tabel publik VQE-only ke migration source — 13 Desember 2026
+
+Pembandingan nama tabel publik baca-saja menemukan 27 tabel pada VQE yang tidak ada pada katalog PTSAS dan tidak ada tabel Production-only. Saya mencocokkan seluruh 27 nama dengan SQL pada branch PR #320 saat ini (eb2322db73b4becfcf63167c6f8051e932a831be). Pemetaan ini membantu mengurutkan pemeriksaan objek, tetapi **bukan** hasil DDL diff lengkap, pemeriksaan dependency menyeluruh, atau izin menjalankan migration.
+
+| Versi dan file migration source | Tabel publik VQE-only yang dirujuk/dibentuk oleh SQL |
+| --- | --- |
+| 20261207000000_library_legacy_catalog_import.sql | library_book_import_batches |
+| 20261208000000_hris_legacy_employees_import.sql | hris_employee_import_batches |
+| 20261211000000_library_circulation_legacy_import.sql | library_circulation_import_batches |
+| 20261213000000_marketplace_mutation_payload_guard.sql | marketplace_mutation_requests |
+| 20261214000000_donation_mutation_payload_guard.sql | donation_mutation_requests |
+| 20261225000000_lms_submission_grade_integrity.sql | lms_submission_grade_events, lms_submission_requests |
+| 20261226000000_lms_learning_record_integrity.sql | lms_learning_record_requests |
+| 20261230000000_cooperative_financial_legacy_import.sql | cooperative_financial_import_batches, cooperative_financial_import_records |
+| 20270111000000_ppdb_document_access_audit.sql | ppdb_document_access_events |
+| 20270113000000_admin_ppdb_document_upload.sql | ppdb_document_upload_events, ppdb_document_upload_requests |
+| 20270122000000_lms_learning_record_tenant_fk.sql | lms_learning_record_requests (relasi tenant/FK lanjutan) |
+| 20270131000000_finance_legacy_unit_assignment.sql | finance_legacy_unit_assignment_requests |
+| 20270208000000_guardian_pre_onboarding_candidate_finance.sql | guardian_candidate_accounts |
+| 20270320000000_tahfidz_quran_surah_catalog.sql | quran_surahs |
+| 20270328000000_tahfidz_bulk_daily_target_write_api.sql | tahfidz_target_bulk_write_requests |
+| 20270403000000_tahfidz_unique_memorization_leaderboard.sql | quran_surahs, tahfidz_student_ayah_progress |
+| 20270404010000_crm_broadcast_idempotency.sql | crm_broadcast_recipients, crm_broadcast_requests |
+| 20270406000000_alumni_community_events.sql | alumni_community_events |
+| 20270407000000_hris_shift_scheduling.sql | hris_shift_assignments, hris_shift_events, hris_shift_templates |
+| 20270408000000_alumni_tracer_study.sql | alumni_tracer_mutation_requests, alumni_tracer_responses |
+| 20270413000000_hris_employee_account_scope.sql | hris_employee_account_link_events |
+
+Seluruh 27 nama terpetakan ke 21 file source pada branch PR tersebut. Beberapa file merupakan perubahan relasi/integritas untuk tabel yang sama, sehingga jumlah baris pemetaan bukan jumlah migration unik atau rencana eksekusi. Sebelum cutover, tetap perlu membandingkan definisi aktual setiap tabel/constraint/function/trigger/policy/grant/index pada PTSAS dan menentukan prasyarat serta dependency dari **semua** 76 versi yang belum tercatat. Jangan menganggap tabel yang tidak ada sebagai aman untuk dibuat ulang: migration dapat menyentuh objek lain yang sudah ada.
