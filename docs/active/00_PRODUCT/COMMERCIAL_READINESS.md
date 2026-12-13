@@ -328,3 +328,13 @@ Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment 
 Audit source membedakan kemampuan runtime Supabase, kemampuan prototipe lama, dan gap yang perlu validasi proses. Matriks bukti dan rekomendasi ada di [FEATURE_PARITY_REVIEW_PPDB_FINANCE_2026-12-14.md](FEATURE_PARITY_REVIEW_PPDB_FINANCE_2026-12-14.md). Ringkasan: alur transaksi utama PPDB dan Keuangan sudah tersedia; beberapa alat lama PPDB (operasi massal, promosi/kuota otomatis, sinkronisasi CBT, cetak/notifikasi) belum memiliki padanan Supabase; laporan keuangan berada di Keuangan & Anggaran; analisis arus kas multi-periode dan self-service dompet oleh Wali/Santri belum terverifikasi. Komposisi persentase statis dan e-wallet yang memang dinyatakan belum aktif pada layar lama tidak diperlakukan sebagai fitur siap pakai.
 
 Tidak ada perubahan database atau Production. CI head sebelumnya sukses. Uji lokal CSV, onboarding dan Firebase runtime guard lulus; sebagian uji/build lain masih terhalang dependency lokal yang tidak lengkap. PR #320 tetap Draft sampai UAT preview head dan gerbang rekonsiliasi/pemulihan Production selesai.
+
+### Revalidasi setelah guard artefak masuk CI — 14 Desember 2026
+
+- Head PR #320 `9243e2d9a11c64de7742e07d55b45c8704b69246` tetap open/Draft. GitHub Actions run [49170521835](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49170521835) lulus **3/3 job**; job frontend menjalankan build dan pemindaian artefak JavaScript hasil build untuk paket SDK serta endpoint Firebase.
+- Pemeriksaan source/runtime lokal dan guard artefak pada 107 berkas JavaScript hasil build lulus. Ini membuktikan runtime aktif dan output build tidak membawa koneksi SDK/endpoint Firebase yang dipindai; kode importer/label arsip historis yang tidak masuk graph runtime masih ada.
+- Pembacaan Supabase read-only terbaru: VQE **177/177** migration source cocok; PTSAS memiliki **100** versi dan **77** versi source belum tercatat. Tidak ada schema, data, Auth, Storage, flag, atau deployment cloud yang diubah.
+- Server lokal dapat mulai dengan env VQE, tetapi sandbox menolak probe HTTP loopback; preview Hostinger tidak dapat dibuka lewat konektor web. Karena itu health check lokal, runtime-config, dan UAT browser pada head PR belum terverifikasi.
+- Rekonsiliasi 77 migration Production, urutan versi yang tidak linear, rehearsal dengan backup PTSAS yang berhasil dipulihkan, dan UAT head terbaru tetap menghalangi cutover. Tidak ada `db push` ke PTSAS.
+
+**Progress tidak berubah:** source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**.
