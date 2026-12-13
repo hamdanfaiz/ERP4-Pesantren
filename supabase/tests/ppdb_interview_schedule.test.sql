@@ -103,7 +103,7 @@ SELECT throws_ok(
   $$SELECT public.manage_admin_ppdb_interview_appointment(
     'c7300000-0000-4000-8000-000000000001','c7300000-0000-4000-8000-000000000011','schedule',
     'c7300000-0000-4000-8000-000000000102','c7300000-0000-4000-8000-000000000301',
-    now() + INTERVAL '2 days 30 minutes',now() + INTERVAL '2 days 90 minutes','Bentrok',NULL)$$,
+    now() + INTERVAL '2 days 2 hours 30 minutes',now() + INTERVAL '2 days 3 hours 30 minutes','Bentrok',NULL)$$,
   '23505','Jadwal pewawancara bertabrakan dengan jadwal lain','overlapping schedules for one interviewer are rejected');
 SELECT throws_ok(
   $$SELECT public.manage_admin_ppdb_interview_appointment(
