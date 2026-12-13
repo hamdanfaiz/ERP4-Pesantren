@@ -91,6 +91,8 @@ jobs:
 
       - name: Verify PPDB CSV import parsing and identity preservation
         run: bun run test:ppdb-csv-import
+      - name: Verify PPDB CSV export respects permissions
+        run: npm run test:ppdb-csv-export
 
       - name: Verify PPDB onboarding room eligibility
         run: npm run test:ppdb-onboarding-rooms
