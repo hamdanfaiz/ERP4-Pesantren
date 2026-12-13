@@ -1,4 +1,6 @@
-## Status aktual proyek — 9 Desember 2026
+## Snapshot proyek per 9 Desember 2026
+
+> Status pada tanggal ini adalah catatan historis. Gunakan pembaruan 13 Desember di bagian akhir untuk posisi terbaru.
 
 ### Kemajuan yang dapat dipertanggungjawabkan
 
@@ -341,3 +343,33 @@ Temuan ini menahan klaim “sudah sepenuhnya pindah” dan deployment final. Per
 - Ledger baca-saja: source PR #320 dan VQE cocok 174/174 versi/nama sampai `20270412000000`; PTSAS Production mencatat 100 entri, dengan 74 versi source belum tercatat dan 3 nama ledger kosong. Ini hanya metadata, bukan bukti DDL, urutan migration, atau izin untuk menjalankan migration massal.
 - PTSAS Production tidak diubah. Peninjauan baca-saja sebelumnya masih mencatat proteksi kata sandi bocor belum aktif dan satu fungsi trigger belum mematok `search_path`; rekonsiliasi DDL penuh serta bukti pemulihan Production tetap menjadi gate tim backend/database.
 - Estimasi tetap **86% source/runtime** dan **62% UAT, handoff, serta cutover**. PR #320 tetap draft sampai build head dapat diuji pada preview dan UAT UI/API lintas-role pada lingkungan staging selesai.
+
+## Status aktual dan gerbang rilis — 13 Desember 2026
+
+Bagian ini memperbarui estimasi dan bukti yang lebih lama di atas. Statusnya dibaca dari branch serta proyek Supabase pada tanggal ini.
+
+### Status source dan validasi
+
+- Satu-satunya PR terbuka adalah [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih **Draft/Open**, head `63d314ef3281e5ed5984c78e8081edb72cc9255e`. Perubahan source terakhir diuji pada commit sebelumnya; commit terakhir menambah dokumentasi rekonsiliasi.
+- [CI terbaru, run 49068372752](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49068372752), lulus **3/3 job**: instalasi NPM pelanggan, build/Firebase guard, serta replay migrasi dan suite API auth/tenant, pgTAP, Storage, dan restore sintetis lokal.
+- Supabase Preview dilewati karena branch PR tidak ditautkan ke Supabase Branch. UAT UI yang dikonfirmasi sebelumnya mencakup satu siklus izin tab Tahfidz pada akun Ustadz sintetis; UAT seluruh role, modul, dan tenant belum lengkap.
+- Pemeriksaan CI dan source mengonfirmasi graph runtime aktif lulus Firebase bundle guard. Artefak konfigurasi/aturan/legacy Firebase masih ada; klaim bebas Firebase hanya untuk runtime aktif yang diuji.
+
+### Rekonsiliasi database baca-saja
+
+- Source memiliki 176 file migrasi. VQE memiliki **176/176** versi dan nama migrasi yang cocok persis dengan source.
+- PTSAS Production memiliki 100 baris ledger sampai `20270316000000`; **76 versi source belum tercatat**, tiga entri tidak memiliki nama, dan tidak ada versi ledger ekstra.
+- Katalog `public` berisi 162 tabel di Production dan 189 di VQE. RLS dan FORCE RLS aktif pada semua tabel; 27 tabel hanya ada di VQE. Temuan ini tidak membuktikan semua policy, endpoint, atau DDL setara.
+- PTSAS belum memiliki schema/helper privat RBAC yang sudah ada di VQE, dan `service_role` masih dapat mengeksekusi langsung helper Donasi yang eksekusinya sudah dicabut di VQE. Production belum dapat mendukung perubahan tersebut hanya dengan deployment frontend/server.
+
+### Sisa gerbang komersial
+
+1. Rekonsiliasi DDL dan dependensi seluruh 76 versi source yang belum tercatat terhadap keadaan Production; ledger saja tidak cukup untuk menentukan apa yang harus diterapkan.
+2. Buktikan backup Production dapat dipulihkan dan uji rencana migrasi terhadap baseline yang mewakili DDL Production. CI restore sintetis bukan bukti restore backup Production.
+3. Lengkapi UAT simpan-baca dan penolakan akses untuk role, modul, tab, tindakan, bidang, dan isolasi tenant pada build yang sama dengan kode yang akan dirilis.
+4. Tinjau temuan Advisor dan pengaturan Auth Production sesuai pola akses; jangan mengubah policy atau indeks secara massal hanya untuk menghilangkan lint.
+5. Setelah gerbang skema dan UAT ditutup, siapkan rencana deployment aplikasi/customer-hosted yang menggunakan konfigurasi Supabase Production dan feature flags yang telah diverifikasi.
+
+**Estimasi saat ini:** source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**. Angka ini adalah perkiraan berbasis gerbang yang sudah dibuktikan, bukan klaim bahwa persentase fitur individual atau Go Live sudah selesai.
+
+Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment Production dalam refresh ini. Rincian katalog dan ledger tersedia di [rekonsiliasi Production/VQE](../06_DATABASE/PTSAS_PRODUCTION_MIGRATION_SOURCE_GAP_2026-12-11.md).
