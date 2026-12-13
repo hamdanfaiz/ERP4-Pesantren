@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { setAuthSession } from '../authSession';
 import { supabase, supabaseClientConfigured } from '../utils/supabase';
@@ -139,6 +139,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [role, setRole] = useState<UserRole>('Public');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const profileRefreshRevision = useRef(0);
 
   useEffect(() => {
     let mounted = true;
@@ -151,6 +152,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (!mounted) return;
 
         const { data } = supabase.auth.onAuthStateChange((_event, authSession) => {
+          profileRefreshRevision.current += 1;
           const currentRevision = ++revision;
           const authUser = authSession?.user ?? null;
           if (!authUser || !authSession) {
@@ -247,19 +249,50 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const logout = async () => {
+    profileRefreshRevision.current += 1;
     await supabase.auth.signOut();
     setAuthSession(null);
     setUser(null);
     setRole('Public');
   };
 
-  const refreshProfile = async () => {
+  const refreshProfile = useCallback(async () => {
+    const refreshRevision = ++profileRefreshRevision.current;
     const { data } = await supabase.auth.getSession();
-    if (!data.session?.user) return;
-    const session = await loadUserProfile(data.session.user, data.session.access_token);
+    const authSession = data.session;
+    if (!authSession?.user) return;
+
+    const session = await loadUserProfile(authSession.user, authSession.access_token);
+    const latest = await supabase.auth.getSession();
+    if (refreshRevision !== profileRefreshRevision.current
+      || latest.data.session?.user.id !== authSession.user.id) return;
+
     setUser(session.user);
     setRole(session.role);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    let refreshPending = false;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== 'visible' || refreshPending) return;
+      refreshPending = true;
+      void refreshProfile()
+        .catch(() => {
+          // Keep the current profile on transient errors; server routes still enforce current permissions.
+        })
+        .finally(() => {
+          refreshPending = false;
+        });
+    };
+
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [refreshProfile, user?.uid]);
 
   const completeGuardianInvitation = () => { preserveAuthCallbackSession.current = false; };
   const beginGuardianRegistration = () => { preserveAuthCallbackSession.current = true; };
