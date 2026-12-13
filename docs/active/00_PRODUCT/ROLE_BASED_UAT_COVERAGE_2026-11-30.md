@@ -4,6 +4,15 @@ Tanggal pemeriksaan: 30 November 2026
 Lingkungan: preview Hostinger PR #320 dan staging utama Hostinger, keduanya terhubung ke tenant VQE staging (hasil diberi label per lingkungan)
 Production: tidak dibuka dan tidak diubah
 
+## Addendum pemeriksaan alur jabatan SDM — 13 Desember 2026
+
+- Laporan UAT sebelumnya menyebut tombol **Tambah** jabatan tidak merespons dan jabatan baru tidak muncul pada formulir pegawai.
+- Pada head PR #320 `26f5d49`, tombol `Tambah` terhubung ke `startCreate`, yang membuka formulir dan menggulirkannya ke tampilan (`src/components/SupabaseReferenceCatalogManager.tsx`). Pengiriman formulir menyimpan referensi melalui layanan tenant.
+- Setelah referensi disimpan, layar SDM memuat ulang snapshot. Tombol **Tambah pegawai** juga memuat ulang snapshot sebelum membuka formulir; daftar jabatan diambil berdasarkan tenant dan domain `hris_job_title` dengan status aktif (`src/pages/SupabaseHrisManager.tsx`, `src/server/supabaseHris.ts`).
+- Endpoint pegawai menyelesaikan ID referensi aktif di tenant yang sama menjadi nama jabatan sebelum menulis, dan menolak referensi yang tidak tersedia atau lintas tenant.
+- Tes `scripts/test-supabase-hris-job-title.ts` memverifikasi alur simpan jabatan → snapshot pilihan formulir → penyimpanan pegawai dengan ID referensi, termasuk penolakan lintas tenant. GitHub Actions run `49094671190` lulus **3/3 job**, termasuk langkah `Verify HRIS job title catalog handoff to employee form`.
+- Ini menutup pemeriksaan source dan regresi otomatis untuk alur tersebut. UAT visual pada deployment yang menyajikan head PR #320 tetap belum terkonfirmasi karena preview Hostinger terakhir yang diketahui masih tertinggal dari head. Production dan database staging tidak diubah.
+
 ## Addendum status source PR #320 — 11 Desember 2026
 
 Addendum ini memperbarui status implementasi; tabel dan catatan UAT bertanggal 30 November di bawah tetap merupakan bukti historis pada build saat itu.
