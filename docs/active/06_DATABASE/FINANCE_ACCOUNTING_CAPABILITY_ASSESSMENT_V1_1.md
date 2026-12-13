@@ -2,8 +2,8 @@
 
 **Status:** assessment baca-saja untuk ditinjau; bukan spesifikasi implementasi dan bukan opini kepatuhan akuntansi
 **Referensi:** Panduan ERP4 Pesantren Finance & Accounting, revisi 1.1
-**Tanggal assessment:** 29–30 November 2026
-**Source yang diperiksa:** branch codex/rbac-user-feature-hierarchy-20261129, HEAD fd94988, worktree dengan perubahan lokal belum di-commit.
+**Tanggal assessment awal:** 29–30 November 2026; **revalidasi source PR #320:** 14 Desember 2026.
+**Baseline source awal:** branch codex/rbac-user-feature-hierarchy-20261129, HEAD fd94988, worktree dengan perubahan lokal belum di-commit. Status terkini divalidasi kembali pada branch PR #320 dan dirangkum di addendum terakhir dokumen ini.
 
 ## Ringkasan
 
@@ -261,3 +261,55 @@ Pada source yang diperiksa, Finance saat ini memadai sebagai pondasi workflow tr
 - Pencarian katalog pada schema aplikasi tidak menemukan tabel/kolom bernama pola CoA, journal, debit, credit, account ID, fiscal period, atau trial balance. Ini bukti pencarian metadata, bukan pembuktian matematis bahwa implementasi GL tidak mungkin memakai penamaan lain.
 - VQE memiliki tabel `public.finance_legacy_unit_assignment_requests` serta routine `get_tenant_unmapped_finance_expenses`, `assign_tenant_finance_expense_unit`, dan trigger routine `prevent_finance_unit_reassignment`; objek-objek ini tidak ditemukan pada katalog PTSAS. Source-nya adalah `supabase/migrations/20270131000000_finance_legacy_unit_assignment.sql` dan service integrasinya berada di `src/server/supabaseEnterpriseUnits.ts`. Perbedaan ini menunjukkan gap staging–Production pada penetapan unit transaksi lama; tidak mengubah kesimpulan bahwa keduanya belum menunjukkan GL double-entry.
 - Temuan ini perlu ditambahkan ke rekonsiliasi deployment oleh tim backend. Assessment tidak menerapkan migration tersebut dan tidak menganggap perbedaan ledger sebagai izin untuk menjalankan `db push`.
+
+
+## Revalidasi pada source PR #320 — 14 Desember 2026
+
+Addendum ini memperbarui bukti repository dan katalog yang mendasari assessment 29–30 November. Source code pada head PR `4f2164bbb407fdbb1bf83b5d6253d6c405c2277b` sama dengan head code `c1124028fe9b1dade10cb3b61d472d7f5a6f4fde`; commit setelah head code hanya memperbarui dokumentasi baca-saja. PR #320 masih open/draft.
+
+### Existing System Analysis — hasil verifikasi ulang
+
+- `supabase/migrations/20261117000000_finance_runtime.sql` tetap mendefinisikan `finance_ledger` sebagai satu baris per sumber dengan satu `amount`, `entry_type`, dan `source_type`; tidak ada akun, header/baris jurnal, nilai debit/kredit, atau kendala saldo seimbang.
+- `supabase/migrations/20261203000000_cooperative_finance_posting.sql` secara eksplisit menyebut akuntansi double-entry sebagai domain terpisah, serta menjelaskan bahwa arus dompet koperasi adalah cashbook/subledger kustodian. `src/server/supabaseFinance.ts` masih membaca dan menulis tagihan, pengeluaran, serta ledger operasional, bukan jurnal akun.
+- Pencarian migration dan katalog tabel pada seluruh schema VQE dan PTSAS menemukan `finance_bills`, `finance_expenses`, `finance_ledger`, `finance_controls`, tabel permintaan Finance, RKAT, dan subledger wallet; tidak ditemukan tabel bernama CoA, journal, account balance, fiscal period, atau trial balance. Ini metadata nama tabel, bukan bukti bahwa DDL lengkap kedua environment identik.
+- Consumer lama `finance_ledger` tetap dipakai oleh snapshot dashboard, posting Koperasi, budget actual, penetapan unit transaksi lama, dan halaman Finance. Peran Finance tidak berubah menjadi GL: jangan mengganti atau menghapus ledger ini.
+
+### Capability Mapping Matrix — status terkini
+
+| Kapabilitas | Klasifikasi terkini | Bukti dan batas |
+| --- | --- | --- |
+| Tagihan, bukti pembayaran, kuitansi, permohonan/persetujuan pengeluaran | Already Implemented untuk workflow operasional | Migration Finance, API/server Finance, Storage privat, dan seri kuitansi tersedia; bukan pencatatan jurnal atau pengakuan akuntansi. |
+| `finance_ledger`, cashbook, dan subledger saldo titipan | Already Implemented untuk pencatatan operasional | Satu nominal per sumber transaksi dan consumer existing harus dipertahankan; tidak ada pasangan debit/kredit. |
+| RKAT, persetujuan, unit, actual-versus-budget | Already Implemented untuk anggaran operasional; Needs Integration untuk actual GL/akrual | Actual bersumber dari pengeluaran yang diposting ke cashbook, bukan saldo akun. |
+| Hak akses Finance per tab, tindakan, dan data | Needs Optimization sebelum accounting | Source PR memuat izin Finance terpisah; tetapi belum ada izin CoA, jurnal, posting, periode, reversal, laporan GL, atau persetujuan jurnal. `Pegawai` saat ini dibatasi pada HRIS, Koperasi, Laundry, dan Donasi, bukan Finance. |
+| CoA, jurnal umum, saldo pembuka, GL seimbang, neraca saldo, laporan formal, kalender/penutupan periode | Needs Extension | Tidak ditemukan model, API, migration, atau consumer untuk kemampuan tersebut pada source terkini maupun katalog tabel yang diperiksa. |
+| Cicilan dan aging piutang; AP/vendor invoice/pembayaran | Needs Integration / Needs Extension | Bill, pengeluaran, dan direktori pemasok bukan alokasi pembayaran bertahap atau subledger piutang/utang. |
+| Donasi, wakaf, aset, stok/HPP, payroll dan konsolidasi | Needs Integration / Unknown / Requires Verification | Record operasional tersedia pada beberapa modul, tetapi aturan pengakuan, kepemilikan, pembatasan dana, payroll, dan status badan hukum belum ditetapkan/terhubung ke GL. |
+| Penagihan SaaS vendor | Not Applicable pada model instalasi per pelanggan | Produk diarahkan ke instalasi pelanggan VPS/on-premise, bukan SaaS ERP vendor. |
+
+Baris capability mapping rinci sebelumnya tetap berlaku. Pemeriksaan head terkini tidak menemukan perubahan yang membuat cashbook setara dengan GL atau mengubah kategori kesenjangan utama.
+
+### Accounting Compliance Gap Analysis
+
+- Kesimpulan lama diperkuat: source tidak menyediakan double-entry, trial balance, jurnal posted yang immutable, opening balance per akun, period close, rekonsiliasi kas/bank, atau statement berbasis saldo akun. Karena itu aplikasi belum dapat dinyatakan menghasilkan laporan keuangan formal yang sesuai kerangka akuntansi pelanggan.
+- RBAC umum pada source kini mengelola 434 izin untuk 7 role. Registry Finance saat ini tetap mencakup tagihan, pengeluaran, ledger, bukti bayar, lock, serta ekspor saja; ini bukan kontrol per akun jurnal atau pemisahan tugas accounting.
+- Kerangka laporan, badan hukum, basis akrual, pengakuan SPP/uang muka, dana terikat, wakaf, aset, pajak, payroll, dan periode fiskal tetap memerlukan keputusan pemilik produk dan akuntan. Dokumen ini tidak memberi opini kepatuhan.
+
+### Cross-Module Integration Analysis dan perubahan minimal
+
+- Alur operasional tetap dapat menjadi sumber event untuk integrasi masa depan, tetapi posting harus mengikuti kebijakan yang disepakati. Koperasi wallet tetap dicatat sebagai kewajiban titipan; top-up tidak boleh otomatis menjadi pendapatan.
+- Jika disetujui kelak, rancang GL sebagai domain additive yang terpisah, referensikan ID sumber Finance yang sudah ada, gunakan idempotensi/atomicity, pertahankan audit dan consumer, serta hasilkan laporan baru yang dapat direkonsiliasi dengan cashbook. Tidak ada rekomendasi untuk mengubah `finance_ledger` menjadi tabel jurnal.
+- Audit privilege dan RLS untuk objek accounting baru harus mencakup tenant, badan hukum, unit, dana, field sensitif, maker-checker, posting, reversal, periode tertutup, dan ekspor; role `Pegawai` tidak boleh diberi Finance secara otomatis.
+
+### Impact, compatibility, migration, testing, dan roadmap
+
+- Source PR #320 serta VQE sama-sama memiliki 177 versi migration yang cocok 177/177. PTSAS Production masih memiliki 100 entri; 77 versi source belum tercatat, 49 di antaranya berada sebelum atau sama dengan high-water `20270316000000`. Tabel `finance_legacy_unit_assignment_requests` hanya ditemukan di VQE, terkait `20270131000000_finance_legacy_unit_assignment.sql`. Ledger dan snapshot tabel bukan bukti urutan replay yang aman atau data Production kompatibel.
+- CI run [49148328235](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49148328235) lulus 3/3 job. Job mencakup test dashboard cash-flow/tren, unit scope/filter Finance, Finance/PPDB Storage, migration replay, API/tenant, pgTAP, serta backup/restore database lokal sintetis. Tidak ada tes GL untuk dijalankan karena domain GL belum diimplementasikan; backup/restore CI bukan backup Production.
+- Revalidasi di atas menggunakan source, migration, metadata tabel dan hasil CI; tidak membaca baris Finance aplikasi dan tidak mengubah database, Auth, Storage, feature flag, atau deployment. DDL lengkap PTSAS, bukti restore PTSAS, dan legal/accounting policy pelanggan tetap belum diverifikasi.
+- Roadmap assessment tetap: putuskan entitas dan standar bersama akuntan → setujui recognition/fund/period policy → tinjau desain additive dan kompatibilitas semua consumer → implementasi setelah persetujuan eksplisit → uji migration/API/RLS/replay/reconciliation pada staging → UAT akuntan → deployment customer. Pada tahap ini tidak ada implementasi accounting yang dilakukan.
+
+### Decisions Requiring Approval
+
+Keputusan akuntansi, entitas hukum, alokasi pendapatan/uang muka/cicilan/refund, donor terikat, wakaf, aset, payroll, transaksi antar-entitas, kalender fiskal, profil laporan, dan prioritas pilot yang dicantumkan pada bagian sebelumnya masih terbuka. Revalidasi source tidak menggantikan persetujuan itu dan tidak memulai pembangunan GL.
+
+**Kesimpulan revalidasi:** assessment capability Finance operasional masih relevan pada source PR #320. Sistem belum memiliki General Ledger double-entry dan belum siap menghasilkan laporan keuangan formal. Pertahankan `finance_ledger` beserta consumer; seluruh usulan accounting tetap menunggu peninjauan dan persetujuan terpisah.
