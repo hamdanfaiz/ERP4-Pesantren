@@ -220,6 +220,12 @@ Kueri katalog PostgreSQL baca-saja pada kedua proyek memeriksa keberadaan schema
 
 Ini mengonfirmasi migration yang memindahkan helper tenant ke schema privat, menambahkan guard RBAC Pegawai, dan mencabut eksekusi langsung fungsi Donasi belum tercermin di Production. Ini bukti perbedaan katalog terpilih, bukan perbandingan DDL menyeluruh atau izin untuk menerapkan migrasi.
 
+### Katalog tabel publik baca-saja (13 Desember 2026)
+
+- PTSAS memiliki 162 tabel publik dan VQE 189; semuanya mengaktifkan RLS dan `FORCE ROW LEVEL SECURITY` (masing-masing 162/162 dan 189/189).
+- Ada 27 tabel publik di VQE yang tidak ada di PTSAS, dan tidak ditemukan tabel Production yang tidak ada di VQE.
+- Ini membuktikan perbedaan objek tabel dan status RLS pada katalog yang dihitung. Status RLS tidak membuktikan policy benar, akses endpoint aman, atau data yang dimiliki tenant sudah terisolasi. Temuan Advisor “RLS enabled, no policy” perlu dinilai bersama grant dan jalur akses server; jangan menghapus atau menambah policy hanya untuk menghilangkan hitungan Advisor.
+
 ### Advisor Supabase terbaru
 
 Hasil Advisor dibaca pada 13 Desember. PTSAS melaporkan peringatan kebocoran kata sandi Auth (1), evaluasi berulang fungsi Auth pada policy RLS (2), fungsi `SECURITY DEFINER` yang dapat dieksekusi pengguna login (4), indeks duplikat (1), dan search path fungsi yang dapat berubah (1). Temuan informasional mencakup tabel RLS tanpa policy (157), foreign key tanpa indeks (269), serta indeks yang belum terpakai (89).
