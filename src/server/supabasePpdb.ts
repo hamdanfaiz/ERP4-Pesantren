@@ -851,7 +851,9 @@ export async function getSupabasePpdbCandidateInterviewAppointment(
     limit: "250",
   });
   const appointmentParams = new URLSearchParams({
-    select: "id,candidate_id,interviewer_employee_id,starts_at,ends_at,status,notes",
+    select: includeInterviewNotes
+      ? "id,candidate_id,interviewer_employee_id,starts_at,ends_at,status,notes"
+      : "id,candidate_id,interviewer_employee_id,starts_at,ends_at,status",
     tenant_id: `eq.${tenantId}`,
     candidate_id: `eq.${candidateId}`,
     order: "updated_at.desc,id.desc",
