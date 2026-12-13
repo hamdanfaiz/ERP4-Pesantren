@@ -328,6 +328,14 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "write-assessment": "Pencatatan penilaian",
   "write-journal": "Pencatatan jurnal mengajar",
   "write-schedule": "Pengelolaan jadwal",
+  "approvals": "Persetujuan",
+  "books": "Buku besar",
+  "budget": "Anggaran",
+  "expense-requests": "Permohonan pengeluaran",
+  "forecast": "Proyeksi",
+  import: "Impor data",
+  "manage-questions": "Mengelola bank soal",
+  "map-class-units": "Pemetaan kelas ke unit",
 };
 
 function humanizePermissionName(value: string): string {
