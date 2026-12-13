@@ -240,3 +240,18 @@ VQE melaporkan peringatan kebocoran kata sandi Auth (1) dan evaluasi berulang fu
 - PR #320 masih open/draft. Belum ada bukti katalog penuh Production, rencana urutan seluruh 76 migrasi yang tertinggal terhadap DDL aktual, atau backup Production yang berhasil dipulihkan. UAT lintas semua role, tab, tindakan, field, tenant, dan modul juga belum lengkap.
 
 **Status:** belum siap dipromosikan ke Production. Tidak ada perubahan pada PTSAS atau VQE dalam refresh ini; seluruh migrasi Production tetap menunggu rekonsiliasi DDL dan bukti pemulihan yang representatif.
+
+
+## Verifikasi baca-saja lanjutan — 13 Desember 2026
+
+Dilakukan ulang pada PR #320 head `30fa34d0f644357f767370eb065f2043cab68cb4`. Daftar versi migration source dihitung dari 176 file SQL pada checkout tersebut dan dicocokkan per versi serta nama dengan ledger Supabase melalui konektor Production dan VQE.
+
+- **VQE (`vqemuyzveuirlkvdggjd`)**: 176 baris; seluruh versi dan nama cocok tepat dengan 176 file source, tanpa versi hilang, versi tambahan, atau nama kosong.
+- **PTSAS Production (`ptsasgdvgrbdtgyqieie`)**: 100 baris sampai `20270316000000`; 76 versi source tidak tercatat, tidak ada versi ledger tambahan, dan tiga versi tidak memiliki nama: `20261205000000`, `20261206000000`, `20270118000000`.
+- Katalog: PTSAS memiliki 162 tabel public dengan RLS dan FORCE RLS aktif pada seluruhnya; VQE memiliki 189/189. Pemeriksaan ini tidak menilai seluruh definisi kolom, policy, trigger, index, grant, atau kesetaraan DDL.
+- Constraint role pada `profiles` dan `user_profiles` di PTSAS belum menerima `Pegawai`; VQE sudah menerima `Pegawai`. Schema `private` dan `private.has_module_access(text)` tidak ada di PTSAS, sedangkan keduanya tersedia di VQE.
+- Hasil tetap metadata/katalog saja; tidak ada baris aplikasi yang dibaca. Tidak ada migration, data, Auth, Storage, feature flag, atau deployment yang diubah.
+
+CI pada commit kode matriks RBAC `25d3f47f759733b4dc1af6f74ed7f5544d158985` lulus 3/3 job ([run 49078906330](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49078906330)); checkpoint dokumen head `30fa34d0f644357f767370eb065f2043cab68cb4` juga lulus 3/3 job ([run 49079723914](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49079723914)). CI memakai Supabase lokal sintetis dan tidak menggantikan rekonsiliasi DDL atau bukti restore PTSAS.
+
+**Kesimpulan dan gate:** PR #320 tetap open/draft. Deployment Production belum aman berdasarkan bukti saat ini: 76 versi belum direkonsiliasi terhadap DDL aktual, tiga nama ledger kosong, kesetaraan katalog hanya diperiksa terbatas, dan pemulihan backup Production belum dibuktikan. UAT seluruh role/modul/tab/action/field pada build head yang sama juga belum selesai. Estimasi tetap **86% source/runtime** dan **68% staging, UAT, handoff, serta cutover**.
