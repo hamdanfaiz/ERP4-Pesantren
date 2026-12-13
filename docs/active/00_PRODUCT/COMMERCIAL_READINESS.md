@@ -350,7 +350,7 @@ Bagian ini menggantikan snapshot sebelumnya. Status diperiksa ulang pada head PR
 
 ### Status source dan validasi
 
-- Satu-satunya PR terbuka adalah [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih **Draft/Open**, head `32f44cdda47b837d75a814a359d2738b6c94aa47`.
+- Satu-satunya PR terbuka adalah [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320), masih **Draft/Open**. Perubahan kode terakhir yang diuji berada pada commit `32f44cdda47b837d75a814a359d2738b6c94aa47`; setelahnya hanya dokumen kesiapan yang diperbarui.
 - [CI terbaru, run 49073400077](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49073400077), lulus **3/3 job**: pemasangan NPM pelanggan, build/Firebase guard, serta replay migrasi dan suite API auth/tenant, pgTAP, Storage, dan restore sintetis lokal.
 - Supabase Preview dilewati karena branch PR tidak ditautkan ke Supabase Branch. UAT VQE pada antarmuka PR hanya mencakup sebagian alur; UAT seluruh role, modul, fungsi, dan isolasi tenant belum lengkap.
 - Pemeriksaan baca-saja memindai 274 source files. Tidak ditemukan import Firebase SDK, package Firebase, atau URL host layanan Firebase. Pemeriksaan CI menolak package Firebase di seluruh `src/`, memastikan shim/layer lama tak masuk graph runtime, dan kini juga menolak URL layanan Firebase pada source. Layar/service legacy masih menyimpan pemanggilan adapter fail-closed; itu bukan koneksi aktif dan bukan bukti bahwa seluruh fitur lama telah memiliki paritas.
