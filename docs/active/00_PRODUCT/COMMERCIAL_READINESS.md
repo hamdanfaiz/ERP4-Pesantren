@@ -373,3 +373,11 @@ Bagian ini memperbarui estimasi dan bukti yang lebih lama di atas. Statusnya dib
 **Estimasi saat ini:** source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**. Angka ini adalah perkiraan berbasis gerbang yang sudah dibuktikan, bukan klaim bahwa persentase fitur individual atau Go Live sudah selesai.
 
 Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment Production dalam refresh ini. Rincian katalog dan ledger tersedia di [rekonsiliasi Production/VQE](../06_DATABASE/PTSAS_PRODUCTION_MIGRATION_SOURCE_GAP_2026-12-11.md).
+
+
+### Validasi ulang cakupan Firebase pada PR #320 — 13 Desember 2026
+
+- Pada head PR #320 `ed51a5147b25e53246e703615fda7b24e30af21f`, `scripts/test-supabase-runtime-no-firebase.mjs` memeriksa seluruh source di `src/`: tidak ada import paket Firebase, tidak ada paket Firebase di dependency/devDependency, dan manifest/aturan Firebase root sudah tidak ada. Pemeriksa graph juga menolak adapter kompatibilitas maupun layar `*Legacy` masuk ke runtime frontend atau server.
+- GitHub Actions [run 49070337103](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49070337103) lulus 3/3 job, termasuk pemeriksaan tersebut. Source masih dapat menyebut Firestore pada dokumentasi migrasi, helper fail-closed, dan importer snapshot lama; itu bukan koneksi aktif ke Firebase. Importer menerima data yang diberikan sebagai payload lalu menulis melalui backend Supabase.
+- Batas bukti: pemeriksaan ini membuktikan kode/dependency dan graph runtime pada head CI, bukan konfigurasi hosting yang sedang melayani trafik atau kesetaraan Production. UAT pada preview PR terbaru belum terkonfirmasi.
+
