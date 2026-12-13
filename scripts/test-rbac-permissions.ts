@@ -22,6 +22,36 @@ import { getEnterpriseReadAccess, projectEnterpriseFinanceSnapshot, projectEnter
 import { getFinanceBudgetReadAccess, projectFinanceBudgetFinanceSnapshot, projectFinanceBudgetSnapshot } from "../src/server/financeBudgetPermissions";
 import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot } from "../src/server/generalAffairsPermissions";
 
+const permissionEditorSource = readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8");
+const genericPermissionLabelBlock = permissionEditorSource.match(/const PERMISSION_NAME_LABEL:\\s*Record<string, string>\\s*=\\s*\\{([\\s\\S]*?)\\r?\\n\\};/)?.[1];
+assert.ok(genericPermissionLabelBlock, "the per-account permission editor keeps its Indonesian label catalog");
+const collectPermissionLabelKeys = (source: string) => new Set(
+  [...source.matchAll(/^\\s*["']?([a-z0-9-]+)["']?\\s*:/gm)]
+    .map((match) => match[1])
+    .filter((key): key is string => Boolean(key)),
+);
+const genericPermissionLabelKeys = collectPermissionLabelKeys(genericPermissionLabelBlock);
+const modulePermissionLabelSection = permissionEditorSource.match(
+  /function humanizeModulePermissionName[\\s\\S]*?\\r?\\nfunction actorCanManageModule/,
+)?.[0];
+assert.ok(modulePermissionLabelSection, "module-specific permission labels remain discoverable for regression checks");
+const modulePermissionLabelKeys = new Map<string, Set<string>>();
+for (const match of modulePermissionLabelSection.matchAll(
+  /if \\(moduleId === "([^"]+)"\\) \\{\\s*const labels: Record<string, string> = \\{([\\s\\S]*?)\\}\\;/g,
+)) {
+  modulePermissionLabelKeys.set(match[1], collectPermissionLabelKeys(match[2]));
+}
+const missingPermissionLabels = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => {
+  const [moduleId, , ...labelParts] = permissionId.split(".");
+  const labelId = labelParts.join(".");
+  return !genericPermissionLabelKeys.has(labelId) && !modulePermissionLabelKeys.get(moduleId)?.has(labelId);
+});
+assert.deepEqual(
+  missingPermissionLabels,
+  [],
+  "permission labels stay localized for every assignable permission",
+);
+
 const retiredModule = "ecosystem" as ModuleId;
 
 const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));
