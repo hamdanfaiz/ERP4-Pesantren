@@ -169,3 +169,16 @@ Pemeriksaan ini tidak menyimpan atau menghapus data, mengubah akun/izin, menguba
 - Tidak ada error konsol yang teramati pada alur ini. Bukti ini mencakup satu skenario simpan-baca Ustadz dalam satu tenant staging; belum membuktikan penolakan request langsung lintas halaqah atau tenant.
 - Record sintetis sengaja dipertahankan di VQE untuk skenario UAT berikutnya; jangan salin ke Production. Tidak ada konfigurasi, izin, migrasi, atau data Production yang diubah.
 
+
+
+### UAT pembatasan tab Tahfidz setelah login ulang — 13 Desember 2026
+
+Catatan ini memperbarui gerbang UAT yang pada addendum sebelumnya menyebut visibilitas tab setelah login ulang belum dibuktikan.
+
+| Langkah | Hasil |
+| --- | --- |
+| Admin pada preview PR #320 menyimpan pembatasan Tahfidz → Pencapaian Tahfidz untuk akun Ustadz sintetis. | Editor izin memuat ulang keadaan tersimpan: 16/17 izin aktif dan tab ditandai dibatasi untuk akun tersebut. |
+| Sesi Ustadz yang sudah terbuka diperiksa, lalu akun keluar dan masuk kembali pada preview yang sama. | Sebelum sesi diperbarui, tab masih terlihat saat digulir. Setelah login ulang, tab Pencapaian Tahfidz tidak tampil. Ini menunjukkan perubahan terlihat pada sesi baru; jangan mengandalkan tampilan tab sebagai satu-satunya lapisan keamanan. |
+| Admin menghapus override uji dan mengembalikan izin ke bawaan peran. | Override tab sementara dipulihkan. Pemeriksaan baca-saja setelahnya tidak menemukan override tahfidz.tab.badges; pembatasan field tahfidz.field.recorded-by=false tetap merupakan keadaan awal yang dipertahankan. |
+
+UAT ini membuktikan satu siklus simpan-baca, pemutakhiran sesi Ustadz setelah login ulang, dan pemulihan override pada satu akun di VQE staging. Ini belum membuktikan penolakan endpoint ketika dipanggil langsung, seluruh izin, modul/role lain, isolasi tenant lintas akun, atau kesiapan Production. Tidak ada perubahan Production. Bukti CI untuk matriks izin dan route/API tetap terpisah dari UAT antarmuka ini.
