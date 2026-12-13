@@ -5,6 +5,7 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
+import { summarizeFinanceCashflow } from "../utils/financeCashflow";
 import { ERPTabs } from "../components/ERPDesignSystem";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 
@@ -168,7 +169,7 @@ export function SupabaseFinanceBudgetManager() {
   }, [refresh, effectiveView, user?.tenantId, user?.uid]);
 
   useEffect(() => {
-    if (effectiveView !== "books" && effectiveView !== "statements") return;
+    if (effectiveView !== "books" && effectiveView !== "statements" && effectiveView !== "cashflow") return;
     let active = true;
     setFinanceBooksLoading(true);
     setFinanceBooksError("");
@@ -341,8 +342,8 @@ export function SupabaseFinanceBudgetManager() {
             const allocated = plan.lines.reduce((sum, line) => sum + Number(line.allocatedAmount || 0), 0);
             return <li key={plan.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-medium text-slate-900 dark:text-white">{plan.periodLabel}</p><p className="mt-1 text-xs text-slate-500">{plan.unitCode ? `${plan.unitCode} · ${plan.unitName}` : "Unit belum dipetakan"} · {dateLabel(plan.periodStart)} – {dateLabel(plan.periodEnd)}{canReadAllocations ? ` · ${currency(allocated)}` : ""}</p></div>{canApprovePlans && <button type="button" className={PRIMARY} disabled={saving || plan.lines.length === 0 || plan.needsUnitMapping} onClick={() => void mutation("approve", null, plan.id)}><Check className="h-4 w-4" />Setujui</button>}</li>;
           })}</ul>}
-      </section> : effectiveView === "expenses" || effectiveView === "cashflow" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-        <div><h2 className="font-semibold text-slate-900 dark:text-white">{effectiveView === "expenses" ? "Realisasi terhadap anggaran" : "Sisa alokasi aktif"}</h2><p className="mt-1 text-sm text-slate-500">{effectiveView === "expenses" ? "Realisasi diambil dari pengeluaran yang sudah disetujui dan tercatat pada buku Keuangan untuk unit serta periode yang sama. Catat pengeluaran baru di modul Keuangan." : "Sisa dihitung dari alokasi rencana aktif dikurangi realisasi tercatat. Analisis arus kas multi-periode belum tersedia."}</p></div>
+      </section> : effectiveView === "expenses" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+        <div><h2 className="font-semibold text-slate-900 dark:text-white">Realisasi terhadap anggaran</h2><p className="mt-1 text-sm text-slate-500">Realisasi diambil dari pengeluaran yang sudah disetujui dan tercatat pada buku Keuangan untuk unit serta periode yang sama. Catat pengeluaran baru di modul Keuangan.</p></div>
         <div className="grid gap-3 sm:grid-cols-3">{canReadAllocations && <Metric label="Alokasi aktif" value={currency(totals.allocated)} />}{canReadActuals && <Metric label="Realisasi" value={currency(totals.actual)} />}{canReadAllocations && canReadActuals && <Metric label="Sisa" value={currency(totals.remaining)} />}</div>
         {!activePlan ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada rencana aktif untuk unit terpilih.</p>
           : activePlan.lines.length === 0 ? <p className="text-sm text-slate-500">Rencana aktif belum memiliki baris alokasi.</p>
@@ -382,6 +383,34 @@ export function SupabaseFinanceBudgetManager() {
                 return <tr key={unit.id}><td className="px-3 py-2.5 font-medium">{unit.code} · {unit.name}</td>{canReadFinanceAmounts && <><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitIncome)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitExpense)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(unitDifference)}</td></>}</tr>;
               })}</tbody></table></div>
             </>;
+          })()}
+      </section> : effectiveView === "cashflow" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+        <div><h2 className="font-semibold text-slate-900 dark:text-white">Arus kas tercatat · 12 bulan</h2><p className="mt-1 text-sm text-slate-500">Berdasarkan posting buku Keuangan pada tenant ini. Setoran dompet santri ditampilkan sebagai dana titipan; penggunaannya tidak dihitung lagi sebagai arus kas keluar. Ringkasan ini bukan laporan buku besar berpasangan.</p></div>
+        {financeBooksError && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{financeBooksError}</div>}
+        {financeBooksLoading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat arus kas…</div>
+          : !can("erp.field.finance-ledger") ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Izin membaca posting buku Keuangan belum diberikan.</p>
+          : !canReadFinanceAmounts ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Izin melihat nominal arus kas belum diberikan.</p>
+          : (() => {
+            const months = summarizeFinanceCashflow(financeBooks.ledger);
+            const totals = months.reduce((sum, month) => ({
+              income: sum.income + month.income,
+              custodialInflows: sum.custodialInflows + month.custodialInflows,
+              expenses: sum.expenses + month.expenses,
+              custodialReleases: sum.custodialReleases + month.custodialReleases,
+              netCashflow: sum.netCashflow + month.netCashflow,
+            }), { income: 0, custodialInflows: 0, expenses: 0, custodialReleases: 0, netCashflow: 0 });
+            return months.every((month) => month.entryCount === 0)
+              ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada posting buku Keuangan dalam 12 bulan terakhir.</p>
+              : <>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                  <Metric label="Penerimaan operasional" value={currency(totals.income)} />
+                  <Metric label="Dana titipan masuk" value={currency(totals.custodialInflows)} />
+                  <Metric label="Pengeluaran kas" value={currency(totals.expenses)} />
+                  <Metric label="Arus kas bersih" value={currency(totals.netCashflow)} />
+                  <Metric label="Pelepasan dana titipan" value={currency(totals.custodialReleases)} />
+                </div>
+                <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-white/10"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-3 py-2.5">Bulan</th><th className="px-3 py-2.5 text-right">Penerimaan</th><th className="px-3 py-2.5 text-right">Dana titipan masuk</th><th className="px-3 py-2.5 text-right">Pengeluaran</th><th className="px-3 py-2.5 text-right">Arus kas bersih</th><th className="px-3 py-2.5 text-right">Pelepasan titipan</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{months.map((month) => <tr key={month.key}><td className="px-3 py-2.5 font-medium capitalize">{month.label}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(month.income)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(month.custodialInflows)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(month.expenses)}</td><td className={`px-3 py-2.5 text-right tabular-nums ${month.netCashflow < 0 ? "font-semibold text-rose-700 dark:text-rose-300" : ""}`}>{currency(month.netCashflow)}</td><td className="px-3 py-2.5 text-right tabular-nums">{currency(month.custodialReleases)}</td></tr>)}</tbody></table></div>
+              </>;
           })()}
       </section> : null}
     </main>

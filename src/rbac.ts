@@ -607,10 +607,10 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "erp.field.budget-plans": ["erp.tab.budget", "erp.tab.forecast", "erp.tab.expenses", "erp.tab.approvals", "erp.tab.cashflow"],
   "erp.field.budget-allocations": ["erp.tab.budget", "erp.tab.forecast", "erp.tab.expenses", "erp.tab.cashflow"],
   "erp.field.budget-actuals": ["erp.tab.forecast", "erp.tab.expenses", "erp.tab.cashflow"],
-  "erp.field.finance-ledger": ["erp.tab.books"],
+  "erp.field.finance-ledger": ["erp.tab.books", "erp.tab.cashflow"],
   "erp.field.finance-bills": ["erp.tab.statements"],
   "erp.field.finance-expenses": ["erp.tab.statements"],
-  "erp.field.finance-amounts": ["erp.tab.books", "erp.tab.statements"],
+  "erp.field.finance-amounts": ["erp.tab.books", "erp.tab.statements", "erp.tab.cashflow"],
 
   "tahfidz.action.manage-halaqah": ["tahfidz.tab.halaqah"],
   "tahfidz.action.record-setoran": ["tahfidz.tab.records"],

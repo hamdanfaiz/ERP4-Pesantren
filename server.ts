@@ -3276,10 +3276,10 @@ async function startServer() {
       if (String(req.query.surface || "") === "erp-budget") {
         if (!financeBudgetRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
         const viewValue = String(req.query.view || "").trim();
-        if (viewValue !== "books" && viewValue !== "statements") return res.status(400).json({ error: "Bagian laporan Keuangan dan Anggaran tidak valid." });
-        const view = viewValue as "books" | "statements";
+        if (viewValue !== "books" && viewValue !== "statements" && viewValue !== "cashflow") return res.status(400).json({ error: "Bagian laporan Keuangan dan Anggaran tidak valid." });
+        const view = viewValue as "books" | "statements" | "cashflow";
         const actor = await loadFinanceBudgetActor(uid, view);
-        const snapshot = await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role);
+        const snapshot = await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role, actor.modulePermissions, { erpBudgetLedger: view === "cashflow" && actor.access.financeLedger });
         return res.json(projectFinanceBudgetFinanceSnapshot(snapshot, actor.access, view));
       }
       const actor = await loadFinanceActor(uid);

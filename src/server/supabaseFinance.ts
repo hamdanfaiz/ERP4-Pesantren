@@ -106,6 +106,7 @@ export async function listSupabaseFinanceSnapshot(
   actorUserId: string,
   role: string,
   modulePermissions?: Record<string, boolean> | null,
+  options: { erpBudgetLedger?: boolean } = {},
 ) {
   const tenantId = await resolveTenantId(tenantIdentifier);
   const expected = expectedRole(role);
@@ -114,7 +115,9 @@ export async function listSupabaseFinanceSnapshot(
   const canRead = (permissionId: string) => isRolePermissionAllowed(role as UserRole, permissionId, modulePermissions);
   const canReadBills = canRead("finance.tab.bills") && canRead("finance.field.student-billing");
   const canReadExpenses = canRead("finance.tab.expenses") && canRead("finance.field.expense-requests");
-  const canReadLedger = canRead("finance.tab.ledger") && canRead("finance.field.ledger");
+  // Keuangan & Anggaran has its own field-level permission gate. This option
+  // is only set by that authenticated route after checking its ERP permission.
+  const canReadLedger = (canRead("finance.tab.ledger") && canRead("finance.field.ledger")) || options.erpBudgetLedger === true;
   if (!canReadBills && !canReadExpenses && !canReadLedger) {
     throw new SupabaseFinanceError(403, "Tidak ada bagian keuangan yang diberikan kepada akun ini.");
   }

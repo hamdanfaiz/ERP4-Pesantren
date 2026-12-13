@@ -1399,11 +1399,31 @@ const projectedBudgetBooks = projectFinanceBudgetFinanceSnapshot({ ledger: [{ id
 assert.equal(projectedBudgetBooks.ledger[0].amount, null, "ERP ledger amounts are withheld when denied");
 assert.equal(projectedBudgetBooks.ledger[0].private, undefined);
 assert.equal(projectFinanceBudgetFinanceSnapshot({ ledger: [{ id: "ledger-1" }] }, budgetAccess, "statements").ledger.length, 0, "statement views do not include ledger rows");
+const cashflowAccess = getFinanceBudgetReadAccess("Admin", {
+  "erp.tab.cashflow": true,
+  "erp.field.finance-ledger": true,
+  "erp.field.finance-amounts": true,
+}, "cashflow");
+assert.equal(cashflowAccess.financeLedger, true, "cashflow ledger requires and honors its per-account field permission");
+const projectedCashflow = projectFinanceBudgetFinanceSnapshot({
+  ledger: [{ id: "cash-1", type: "income", date: "2026-12-01T00:00:00Z", amount: 100, private: "private" }],
+  bills: [{ paidAmount: 500 }], expenses: [{ amount: 200 }],
+}, cashflowAccess, "cashflow");
+assert.equal(projectedCashflow.ledger[0].amount, 100, "authorized ERP cashflow includes posted ledger amounts");
+assert.equal(projectedCashflow.ledger[0].private, undefined, "ERP cashflow uses an explicit ledger projection");
+assert.deepEqual(projectedCashflow.bills, [], "ERP cashflow does not duplicate bill source rows");
+assert.deepEqual(projectedCashflow.expenses, [], "ERP cashflow does not duplicate expense source rows");
+const deniedCashflowAccess = getFinanceBudgetReadAccess("Admin", {
+  "erp.tab.cashflow": true,
+  "erp.field.finance-ledger": false,
+  "erp.field.finance-amounts": false,
+}, "cashflow");
+assert.deepEqual(projectFinanceBudgetFinanceSnapshot({ ledger: [{ id: "cash-1", amount: 100 }] }, deniedCashflowAccess, "cashflow").ledger, [], "cashflow never returns rows when ledger access is denied");
 
 assertRoutePermissions('app.get("/api/dashboard/snapshot"', ["loadDashboardActor", "projectDashboardSnapshot"]);
 assertRoutePermissions('app.get("/api/erp/budget/snapshot"', ["loadFinanceBudgetActor", "projectFinanceBudgetSnapshot"]);
 assertRoutePermissions('app.post("/api/erp/budget/mutations"', ["loadFinanceBudgetActor", "erp.action.manage-plans", "erp.action.approve-plans", "erp.action.close-plans"]);
-assertRoutePermissions('app.get("/api/finance/snapshot"', ["projectFinanceBudgetFinanceSnapshot"]);
+assertRoutePermissions('app.get("/api/finance/snapshot"', ["loadFinanceBudgetActor", "projectFinanceBudgetFinanceSnapshot"]);
 assertRoutePermissions('app.get("/api/enterprise/units/snapshot"', ["loadEnterpriseUnitsActor", "projectEnterpriseUnitsSnapshot"]);
 assertRoutePermissions('app.post("/api/enterprise/units/mutations"', ["enterprise.action.manage-units"]);
 assertRoutePermissions('app.get("/api/enterprise/master-data/unit-assignment/unmapped"', ["loadEnterpriseUnitsMasterDataActor", "projectEnterpriseUnmappedMasterData"]);

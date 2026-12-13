@@ -37,4 +37,31 @@ assert.equal(
   "malformed aggregate values do not poison the executive metric with NaN or Infinity",
 );
 
-console.log("Dashboard cash-flow accounting passed: wallet liability release is not double-counted as a cash outflow.");
+const financeCashflowPath = path.join(root, "src", "utils", "financeCashflow.ts");
+const financeCashflowSource = fs.readFileSync(financeCashflowPath, "utf8");
+const financeCashflowCompiled = ts.transpileModule(financeCashflowSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  fileName: financeCashflowPath,
+}).outputText;
+const financeCashflowUrl = `data:text/javascript;base64,${Buffer.from(financeCashflowCompiled).toString("base64")}`;
+const { summarizeFinanceCashflow } = await import(financeCashflowUrl);
+const financeCashflow = summarizeFinanceCashflow([
+  { type: "income", amount: 1_000_000, date: "2026-12-14T02:00:00Z" },
+  { type: "custodial_inflow", amount: 200_000, date: "2026-12-14T02:00:00Z" },
+  { type: "expense", amount: 350_000, date: "2026-12-14T02:00:00Z" },
+  { type: "custodial_release", amount: 75_000, date: "2026-12-14T02:00:00Z" },
+  { type: "income", amount: 25, date: "2026-11-30T16:59:00Z" },
+  { type: "expense", amount: 10, date: "2026-11-30T17:01:00Z" },
+  { type: "income", amount: 99, date: "not-a-date" },
+  { type: "unknown", amount: 99, date: "2026-12-14T02:00:00Z" },
+], new Date("2026-12-14T02:00:00Z"), 2);
+assert.deepEqual(financeCashflow.map(({ key }) => key), ["2026-11", "2026-12"], "cashflow shows the requested Jakarta month range");
+assert.equal(financeCashflow[0].income, 25, "month boundaries follow Asia/Jakarta rather than UTC");
+assert.equal(financeCashflow[1].income, 1_000_000);
+assert.equal(financeCashflow[1].custodialInflows, 200_000, "wallet top-ups remain visible as custodial cash receipts");
+assert.equal(financeCashflow[1].expenses, 350_010, "month boundaries include payments after midnight Jakarta time");
+assert.equal(financeCashflow[1].custodialReleases, 75_000, "wallet releases are disclosed separately");
+assert.equal(financeCashflow[1].netCashflow, 849_990, "wallet releases are not double-counted as cash outflow");
+assert.equal(financeCashflow[1].entryCount, 5, "invalid dates and unknown ledger entry types are excluded");
+
+console.log("Dashboard and ERP finance cash-flow accounting passed: Jakarta periods and custodial movements are handled without double counting.");

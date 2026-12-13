@@ -77,8 +77,8 @@ export function projectFinanceBudgetSnapshot(snapshot: Record<string, any>, acce
   };
 }
 
-export function projectFinanceBudgetFinanceSnapshot(snapshot: Record<string, any>, access: FinanceBudgetReadAccess, view: "books" | "statements") {
-  const ledger = view === "books" && access.financeLedger ? (snapshot.ledger || []).map((item: Record<string, any>) => ({
+export function projectFinanceBudgetFinanceSnapshot(snapshot: Record<string, any>, access: FinanceBudgetReadAccess, view: "books" | "statements" | "cashflow") {
+  const ledger = (view === "books" || view === "cashflow") && access.financeLedger ? (snapshot.ledger || []).map((item: Record<string, any>) => ({
     id: item.id,
     type: item.type,
     description: item.description,
