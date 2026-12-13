@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
+import { ALL_SYSTEM_MODULE_IDS, findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
 import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
@@ -200,6 +200,59 @@ assert.ok(getUserOverridableRolePermissionIds("Ustadz").includes("tahfidz.action
 for (const permissionId of Object.keys(ROLE_PERMISSION_POLICIES)) {
   if (!permissionId.includes(".tab.")) {
     assert.ok(getRolePermissionParentTabs(permissionId).length > 0 || getRolePermissionRequiredChildren(permissionId).length > 0, `${permissionId} is attached to a parent tab or is a required data gate`);
+  }
+}
+
+const rbacMatrixRoles = ["SuperAdmin", "Admin", "Ustadz", "Santri", "Walisantri", "Pegawai", "Public"] as const;
+const rbacMatrixPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES);
+for (const role of rbacMatrixRoles) {
+  const overridableIds = new Set<string>(getUserOverridableRolePermissionIds(role));
+  const allModuleGrants = Object.fromEntries(ALL_SYSTEM_MODULE_IDS.map((moduleId) => [moduleId, true]));
+  const allFeatureGrants = Object.fromEntries([...overridableIds].map((permissionId) => [permissionId, true]));
+  const allEligibleGrants = { ...allModuleGrants, ...allFeatureGrants };
+
+  for (const permissionId of rbacMatrixPermissionIds) {
+    const moduleId = permissionId.split(".")[0] as ModuleId;
+    const assignable = isRolePermissionAssignable(role, permissionId);
+    const overridable = overridableIds.has(permissionId);
+    const expectedWithAllEligibleGrants = assignable && (role !== "Pegawai" || overridable);
+    assert.equal(
+      isRolePermissionAllowed(role, permissionId, allEligibleGrants),
+      expectedWithAllEligibleGrants,
+      `${role} ${permissionId} follows the role ceiling and explicit-grant model`,
+    );
+
+    if (!assignable) {
+      assert.equal(
+        isRolePermissionAllowed(role, permissionId, { ...allEligibleGrants, [permissionId]: true }),
+        false,
+        `${role} cannot gain ${permissionId} through a forged feature grant`,
+      );
+      assert.equal(
+        isValidRolePermissionOverrides({ [permissionId]: true }, role),
+        false,
+        `${role} cannot persist an override outside its role ceiling`,
+      );
+      continue;
+    }
+
+    if (role !== "SuperAdmin") {
+      assert.equal(
+        isRolePermissionAllowed(role, permissionId, { ...allEligibleGrants, [moduleId]: false }),
+        false,
+        `${role} ${permissionId} remains subordinate to its module grant`,
+      );
+      if (overridable) {
+        assert.equal(isValidRolePermissionOverrides({ [permissionId]: false }, role), true);
+        assert.equal(
+          isRolePermissionAllowed(role, permissionId, { ...allEligibleGrants, [permissionId]: false }),
+          false,
+          `${role} can explicitly deny ${permissionId} for one account`,
+        );
+      }
+    } else {
+      assert.equal(isValidRolePermissionOverrides({ [permissionId]: false }, role), false);
+    }
   }
 }
 
