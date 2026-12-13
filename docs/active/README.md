@@ -9,6 +9,7 @@ Setelah fitur diterapkan dan digabung, pindahkan dokumentasinya ke folder `compl
 - [Pembaruan Progres ERP4 — 11 Des 2026](00_PRODUCT/PROGRESS_UPDATE_2026-12-11.md) — persentase source/runtime dan UAT/cutover, verifikasi terbaru, serta gerbang tersisa.
 - [Rekonsiliasi PR #1–#13 — 11 Des 2026](00_PRODUCT/PR_1_11_RECONCILIATION_2026-12-11.md) — status lama, padanan pada source aktif, dan alasan tidak menggabungkan branch lama secara massal.
 - [Kesiapan Komersial dan Handoff Backend](00_PRODUCT/COMMERCIAL_READINESS.md) — status, bukti, risiko migrasi, dan tahapan handoff; periksa tanggal snapshot sebelum menggunakannya.
+- [Snapshot baca-saja PTSAS–VQE — 14 Des 2026](06_DATABASE/PTSAS_PRODUCTION_VQE_READ_ONLY_SNAPSHOT_2026-12-14.md) — validasi ledger, perbedaan katalog aktual, FORCE RLS, dan Advisor terbaru; tidak mengubah Production.
 - [Checkpoint RBAC Pegawai dan verifikasi rilis — 6 Des 2026](00_PRODUCT/CHECKPOINT_2026-12-06_EMPLOYEE_RBAC.md) — status patch lokal PR #320, hasil tes, batas UAT, serta gerbang VQE/Production.
 - [Matriks Cakupan UAT Role dan Akun — 30 Nov 2026](00_PRODUCT/ROLE_BASED_UAT_COVERAGE_2026-11-30.md) — bukti UAT per role/preview, fixture sintetis, batas yang belum diuji, dan gerbang role berikutnya.
 - [Checkpoint HRIS dan audit rilis — 24 Nov 2026](00_PRODUCT/CHECKPOINT_2026-11-24_HRIS_AND_RELEASE_AUDIT.md) — hasil tes HRIS, status/pengganti PR tertutup, gerbang aktivasi staging, dan batas promosi Production.
@@ -38,3 +39,4 @@ Setelah fitur diterapkan dan digabung, pindahkan dokumentasinya ke folder `compl
 - [Petunjuk Teknis Akses dan Rehearsal Migrasi](06_DATABASE/TEAM_TECHNICAL_ACCESS_AND_REHEARSAL_RUNBOOK_2026-10-26.md) — langkah connector Supabase, ADC Firestore, migration preflight, dry-run, dan checklist bukti untuk tim teknis.
 - [ERD target Supabase](06_DATABASE/SUPABASE_ERD.md) — relasi tenant, domain utama, dan tabel berdasarkan migration pada checkout.
 - [Checkpoint rilis — arsip estimasi 26 Okt 2026](05_ARCHITECTURE/CHECKPOINT_2026-10-25.md) — snapshot historis; gunakan dokumen Kesiapan Komersial untuk estimasi saat ini.
+
