@@ -162,6 +162,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "create-facility-ticket": "Pelaporan fasilitas",
   "create-candidate": "Tambah calon santri",
   "import-candidates": "Impor pendaftar dari CSV",
+  "export-candidates": "Ekspor daftar calon santri",
   "update-stage": "Perubahan tahap seleksi",
   "issue-bills": "Penerbitan tagihan pendaftar",
   "evaluate-entry-exam": "Penilaian ujian masuk",

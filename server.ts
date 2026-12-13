@@ -285,6 +285,7 @@ import {
   uploadSupabasePpdbCandidateDocument,
 } from "./src/server/supabasePpdb";
 import { getPpdbCandidateReadAccess, projectPpdbCandidatePage } from "./src/server/ppdbPermissions";
+import { buildPpdbCandidatesCsv } from "./src/utils/ppdbCsvExport";
 import {
   addSupabaseLmsLearningRecord,
   getSupabaseLmsSnapshot,
@@ -1379,6 +1380,60 @@ async function startServer() {
         cursor: rawCursor || null,
       }, readAccess);
       return res.json(projectPpdbCandidatePage(result, readAccess));
+    } catch (error) { return ppdbRouteError(res, error); }
+  });
+
+  app.post("/api/ppdb/candidates/export", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!ppdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.tab.candidates");
+      requirePpdbPermission(actor, "ppdb.action.export-candidates");
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+
+      const input = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+      const search = typeof input.search === "string" ? input.search.trim() : "";
+      const stage = typeof input.stage === "string" && input.stage !== "All" ? input.stage.trim() : null;
+      const readAccess = getPpdbCandidateReadAccess(actor.role as UserRole, actor.modulePermissions);
+      if (search && !readAccess.candidateDirectory) requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      if (stage && !readAccess.selectionStatus) requirePpdbPermission(actor, "ppdb.field.selection-status");
+
+      const pageSize = 250;
+      const maximumRows = 10_000;
+      const candidates: Record<string, unknown>[] = [];
+      let cursor: { createdAt: string; id: string } | null = null;
+      let hasMore = true;
+      while (hasMore && candidates.length < maximumRows) {
+        const result = await listSupabasePpdbCandidates(actor.tenantId, {
+          limit: pageSize,
+          search,
+          stage,
+          cursor,
+        }, { ...readAccess, documentStatus: false, billingStatus: false });
+        const projected = projectPpdbCandidatePage(result, readAccess);
+        candidates.push(...projected.candidates);
+        hasMore = projected.hasMore;
+        const nextCursor = projected.nextCursor;
+        if (hasMore && (!nextCursor || (cursor?.id === nextCursor.id && cursor?.createdAt === nextCursor.createdAt))) {
+          throw new SupabasePpdbError(503, "Daftar pendaftar berubah saat ekspor. Silakan ulangi beberapa saat lagi.");
+        }
+        cursor = nextCursor;
+      }
+      if (hasMore) {
+        throw new SupabasePpdbError(413, "Ekspor maksimal 10.000 calon per berkas. Gunakan pencarian atau filter tahap untuk membagi hasil.");
+      }
+
+      const csv = buildPpdbCandidatesCsv(candidates, readAccess);
+      const exportDate = new Date().toISOString().slice(0, 10);
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename="ppdb-pendaftar-${exportDate}.csv"`);
+      res.setHeader("Content-Length", Buffer.byteLength(csv, "utf8"));
+      res.setHeader("X-Export-Count", String(candidates.length));
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      return res.status(200).send(csv);
     } catch (error) { return ppdbRouteError(res, error); }
   });
 

@@ -1,7 +1,7 @@
 import { toERPUserMessage } from "../utils/userMessages";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, FileSpreadsheet, Loader2, Plus, RefreshCw, Search, ShieldAlert, UserCheck, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, Plus, RefreshCw, Search, ShieldAlert, UserCheck, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { listSupabaseMasterDataStructures, type SupabaseStructureRecord } from "../services/masterDataApi";
@@ -91,6 +91,32 @@ async function requestPpdb(path: string, init: RequestInit = {}) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "Data PPDB belum dapat diproses.");
   return payload;
+}
+
+async function downloadPpdbCandidateCsv(search: string, stage: string) {
+  const token = await getAccessToken();
+  if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
+  const response = await fetch("/api/ppdb/candidates/export", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "text/csv" },
+    body: JSON.stringify({ search, stage: stage || null }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.error || "Daftar calon santri belum dapat diekspor.");
+  }
+  const count = Number(response.headers.get("x-export-count") || "0");
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = `ppdb-pendaftar-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  return count;
 }
 
 async function downloadPpdbDocument(candidate: Candidate, key: CandidateDocumentKey, label: string) {
@@ -300,6 +326,7 @@ export function SupabasePpdbManager() {
   const canReadCandidateDirectory = can("ppdb.field.candidate-directory");
   const canCreateCandidate = can("ppdb.action.create-candidate") && canReadCandidateDirectory;
   const canImportCandidates = can("ppdb.action.import-candidates") && canReadCandidateDirectory;
+  const canExportCandidates = can("ppdb.action.export-candidates") && canReadCandidateDirectory;
   const canReadSelectionStatus = can("ppdb.field.selection-status");
   const canUpdateStage = can("ppdb.action.update-stage") && canReadSelectionStatus && canReadCandidateDirectory;
   const canEvaluateEntryExam = can("ppdb.action.evaluate-entry-exam") && can("ppdb.field.assessment-scores") && canReadCandidateDirectory;
@@ -330,6 +357,7 @@ export function SupabasePpdbManager() {
   const [stageFilter, setStageFilter] = useState<"All" | Stage>("All");
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<CandidatePageCursor | null>(null);
   const [loadedQueryKey, setLoadedQueryKey] = useState("");
@@ -411,6 +439,17 @@ export function SupabasePpdbManager() {
       setNextCursor(payload.nextCursor && typeof payload.nextCursor.createdAt === "string" && typeof payload.nextCursor.id === "string" ? payload.nextCursor : null);
     } catch (loadError: any) { if (requestId === requestSequence.current) setError(toERPUserMessage(loadError, "Data berikutnya belum dapat dimuat.")); }
     finally { if (requestId === requestSequence.current) setLoadingMore(false); }
+  };
+
+  const exportCandidates = async () => {
+    if (!canExportCandidates || loading || loadingMore || exporting || (searchTerm.length > 0 && searchTerm.length < 3)) return;
+    setExporting(true); setError(""); setNotice("");
+    try {
+      const count = await downloadPpdbCandidateCsv(serverSearch, stageFilter === "All" ? "" : stageFilter);
+      setNotice(`Ekspor selesai. ${count} calon santri masuk ke berkas CSV.`);
+    } catch (exportError: any) {
+      setError(toERPUserMessage(exportError, "Daftar calon santri belum dapat diekspor."));
+    } finally { setExporting(false); }
   };
 
   useEffect(() => {
@@ -642,6 +681,7 @@ export function SupabasePpdbManager() {
         <div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">Penerimaan Santri Baru</h1><p className="mt-1 text-sm text-slate-500">Data calon santri dimuat di sini. Perubahan status, nilai, dan catatan diperiksa sebelum disimpan.</p></div>
         <div className="flex flex-wrap gap-2">
           {PPDB_RUNTIME_ENABLED && canImportCandidates && <button type="button" onClick={() => { setCsvImportOpen(true); setCsvError(""); }} className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-950/30"><FileSpreadsheet className="h-4 w-4" />Impor CSV</button>}
+          {PPDB_RUNTIME_ENABLED && canExportCandidates && <button type="button" onClick={() => void exportCandidates()} disabled={exporting || loading || loadingMore || queryLoading || (searchTerm.length > 0 && searchTerm.length < 3)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-white/5"><Download className={`h-4 w-4 ${exporting ? "animate-pulse" : ""}`} />{exporting ? "Menyiapkan CSV…" : "Ekspor CSV"}</button>}
           {PPDB_RUNTIME_ENABLED && canCreateCandidate && <button type="button" onClick={() => { setError(""); setCreateError(""); setCreateOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><Plus className="h-4 w-4" />Tambah pendaftar</button>}
           <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button>
         </div>
@@ -664,6 +704,7 @@ export function SupabasePpdbManager() {
           <div className="relative flex-1"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={canReadCandidateDirectory ? "Cari nama, nomor pendaftaran, sekolah, telepon" : "Pencarian identitas tidak diizinkan"} disabled={!canReadCandidateDirectory} className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>{searchTerm.length > 0 && searchTerm.length < 3 && <p role="note" className="mt-1 text-xs text-slate-500">Pencarian seluruh pesantren memerlukan minimal 3 karakter.</p>}</div>
           <select aria-label="Filter tahap PPDB" value={stageFilter} disabled={!canReadSelectionStatus} onChange={(event) => setStageFilter(event.target.value as "All" | Stage)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-950 dark:text-white"><option value="All">{canReadSelectionStatus ? "Semua tahap" : "Filter tahap tidak diizinkan"}</option>{canReadSelectionStatus && STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>
         </div>
+        {canExportCandidates && <p className="-mt-2 mb-4 text-xs text-slate-500">Ekspor mengikuti pencarian dan tahap yang dipilih. Kolom yang tidak diizinkan tidak ikut disertakan; maksimal 10.000 calon per berkas.</p>}
         {queryLoading ? <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat daftar PPDB pesantren…</div>
           : candidates.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-white/10">{searchTerm.length > 0 && searchTerm.length < 3 ? "Masukkan minimal 3 karakter untuk mencari semua pendaftar pesantren." : serverSearch || stageFilter !== "All" ? "Tidak ada calon santri yang cocok dengan filter." : "Belum ada calon santri untuk pesantren ini."}</div>
           : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500 dark:border-white/10"><th className="px-3 py-3">Pendaftar</th><th className="px-3 py-3">Sekolah / jenjang</th><th className="px-3 py-3">Tanggal</th><th className="px-3 py-3">Tahap</th><th className="px-3 py-3"></th></tr></thead><tbody>{candidates.map((candidate) => {

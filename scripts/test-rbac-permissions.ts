@@ -869,6 +869,10 @@ assert.equal(isRolePermissionAllowed("Admin", "cbt.field.question-explanation", 
 assert.equal(isRolePermissionAllowed("Santri", "cbt.action.start-exam", { "cbt.action.start-exam": false }), false);
 assert.equal(isValidRolePermissionOverrides({ "finance.tab.bills": false }, "Admin"), true);
 assert.equal(isValidRolePermissionOverrides({ "cbt.action.submit-exam": true }, "Santri"), true);
+assert.equal(isRolePermissionAllowed("Admin", "ppdb.action.export-candidates"), true, "PPDB exports are enabled for Admin by the role baseline");
+assert.equal(isRolePermissionAllowed("Admin", "ppdb.action.export-candidates", { "ppdb.action.export-candidates": false }), false, "PPDB export can be denied per account");
+assert.equal(isRolePermissionAllowed("Admin", "ppdb.action.export-candidates", { "ppdb.field.candidate-directory": false }), false, "PPDB export requires candidate identity access");
+assert.equal(isRolePermissionAllowed("Santri", "ppdb.action.export-candidates", { ppdb: true, "ppdb.tab.candidates": true, "ppdb.field.candidate-directory": true, "ppdb.action.export-candidates": true }), false, "PPDB export cannot be granted beyond the role ceiling");
 
 const apiSource = readFileSync("server.ts", "utf8");
 const assertRoutePermissions = (routeDeclaration: string, permissions: string[]) => {
@@ -985,6 +989,7 @@ assertRoutePermissions('app.post("/api/communication/templates"', ["communicatio
 assertRoutePermissions('app.post("/api/cbt/exams"', ["cbt.tab.exams", "cbt.field.student-roster", "cbt.action.manage-exams", "cbt.action.manage-assignments"]);
 assertRoutePermissions('app.post("/api/cbt/exams/:examId/start"', ["cbt.tab.student-exam", "cbt.action.start-exam", "cbt.action.save-answer", "cbt.action.submit-exam"]);
 assertRoutePermissions('app.post("/api/ppdb/candidates/search"', ["ppdb.tab.candidates", "projectPpdbCandidatePage"]);
+assertRoutePermissions('app.post("/api/ppdb/candidates/export"', ["ppdb.action.export-candidates", "ppdb.field.candidate-directory", "projectPpdbCandidatePage"]);
 assertRoutePermissions('app.post("/api/ppdb/candidates/preview"', ["ppdb.action.import-candidates"]);
 assertRoutePermissions('app.post("/api/ppdb/candidates"', ["ppdb.action.create-candidate", "ppdb.action.import-candidates"]);
 assertRoutePermissions('app.patch("/api/ppdb/candidates/:candidateId"', ["requirePpdbCandidatePatchPermissions"]);
