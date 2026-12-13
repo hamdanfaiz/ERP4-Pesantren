@@ -51,6 +51,7 @@ const PPDB_RUNTIME_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_PPDB_RUNTIM
 const PPDB_DOCUMENTS_ENABLED = PPDB_RUNTIME_ENABLED
   && publicRuntimeConfigValue("VITE_SUPABASE_PPDB_DOCUMENTS_RUNTIME_ENABLED") === "true";
 const PPDB_FINANCE_BILLS_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_PPDB_FINANCE_BILLS_ENABLED") === "true";
+const PPDB_INTERVIEW_SCHEDULE_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_PPDB_INTERVIEW_SCHEDULE_ENABLED") === "true";
 const FORM_CONTROL = "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-950 dark:text-white";
 
 const STAGES: Stage[] = ["Registered", "Document Review", "Entry Exam", "Interview", "Accepted", "Rejected"];
@@ -129,6 +130,168 @@ async function fileAsBase64(file: File) {
   return { base64: btoa(binary), sha256 };
 }
 
+type PpdbInterviewer = { id: string; fullName: string; jobTitle: string; department: string };
+type PpdbInterviewAppointment = {
+  id: string;
+  candidateId: string;
+  interviewerEmployeeId: string;
+  interviewerName: string;
+  interviewerJobTitle: string;
+  interviewerActive: boolean;
+  startsAt: string;
+  endsAt: string;
+  notes: string;
+  status: "scheduled" | "completed" | "cancelled";
+};
+
+function toDateTimeLocal(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const offsetMilliseconds = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMilliseconds).toISOString().slice(0, 16);
+}
+
+function defaultInterviewTime() {
+  const startsAt = new Date();
+  startsAt.setMinutes(0, 0, 0);
+  startsAt.setHours(startsAt.getHours() + 1);
+  const endsAt = new Date(startsAt.getTime() + 60 * 60_000);
+  return { startsAt: toDateTimeLocal(startsAt), endsAt: toDateTimeLocal(endsAt) };
+}
+
+function PpdbInterviewAppointmentPanel({
+  candidate,
+  canManage,
+  canCancel,
+  canReadNotes,
+}: {
+  candidate: Candidate;
+  canManage: boolean;
+  canCancel: boolean;
+  canReadNotes: boolean;
+}) {
+  const [interviewers, setInterviewers] = useState<PpdbInterviewer[]>([]);
+  const [appointment, setAppointment] = useState<PpdbInterviewAppointment | null>(null);
+  const [interviewerEmployeeId, setInterviewerEmployeeId] = useState("");
+  const [times, setTimes] = useState(defaultInterviewTime);
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let disposed = false;
+    setLoading(true);
+    setError("");
+    setNotice("");
+    void requestPpdb(`/api/ppdb/candidates/${encodeURIComponent(candidate.id)}/interview-appointment`)
+      .then((payload) => {
+        if (disposed) return;
+        const choices = Array.isArray(payload.interviewers)
+          ? payload.interviewers.filter((item: any) => item && typeof item.id === "string" && typeof item.fullName === "string") as PpdbInterviewer[]
+          : [];
+        const current = payload.appointment && typeof payload.appointment.id === "string"
+          ? payload.appointment as PpdbInterviewAppointment
+          : null;
+        setInterviewers(choices);
+        setAppointment(current);
+        setInterviewerEmployeeId(current?.interviewerEmployeeId || choices[0]?.id || "");
+        setTimes(current
+          ? { startsAt: toDateTimeLocal(current.startsAt), endsAt: toDateTimeLocal(current.endsAt) }
+          : defaultInterviewTime());
+        setNotes(current?.notes || "");
+      })
+      .catch((loadError: any) => {
+        if (!disposed) setError(toERPUserMessage(loadError, "Jadwal wawancara belum dapat dimuat."));
+      })
+      .finally(() => { if (!disposed) setLoading(false); });
+    return () => { disposed = true; };
+  }, [candidate.id]);
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!canManage || candidate.stage !== "Interview" || !interviewerEmployeeId) return;
+    const startsAt = new Date(times.startsAt);
+    const endsAt = new Date(times.endsAt);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt || endsAt.getTime() - startsAt.getTime() > 8 * 60 * 60_000) {
+      setError("Waktu selesai harus setelah waktu mulai dan durasi maksimal 8 jam.");
+      return;
+    }
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const result = await requestPpdb(`/api/ppdb/candidates/${encodeURIComponent(candidate.id)}/interview-appointment`, {
+        method: "POST",
+        body: JSON.stringify({
+          interviewerEmployeeId,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+          ...(canReadNotes ? { notes } : {}),
+        }),
+      });
+      const selected = interviewers.find((item) => item.id === interviewerEmployeeId);
+      setAppointment({
+        id: String(result.appointmentId),
+        candidateId: candidate.id,
+        interviewerEmployeeId,
+        interviewerName: selected?.fullName || "Pewawancara",
+        interviewerJobTitle: selected?.jobTitle || "",
+        interviewerActive: true,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        notes: canReadNotes ? notes.trim() : "",
+        status: "scheduled",
+      });
+      setNotice(result.alreadyApplied ? "Jadwal ini sudah tersimpan." : appointment ? "Jadwal wawancara berhasil diperbarui." : "Jadwal wawancara berhasil disimpan.");
+    } catch (saveError: any) {
+      setError(toERPUserMessage(saveError, "Jadwal wawancara belum dapat disimpan."));
+    } finally { setSaving(false); }
+  };
+
+  const transition = async (action: "cancel" | "complete") => {
+    if (!appointment || (action === "cancel" && !canCancel) || (action === "complete" && !canManage)) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const result = await requestPpdb(`/api/ppdb/interview-appointments/${encodeURIComponent(appointment.id)}/transition`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+      setAppointment((current) => current ? { ...current, status: result.status } : current);
+      setNotice(action === "complete" ? "Wawancara ditandai selesai." : "Jadwal wawancara dibatalkan.");
+    } catch (transitionError: any) {
+      setError(toERPUserMessage(transitionError, "Status jadwal wawancara belum dapat diperbarui."));
+    } finally { setSaving(false); }
+  };
+
+  return <section aria-labelledby={`ppdb-interview-${candidate.id}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
+    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      <div><h3 id={`ppdb-interview-${candidate.id}`} className="font-semibold text-slate-900 dark:text-white">Jadwal wawancara</h3><p className="mt-1 text-xs text-slate-500">{candidate.name} · {candidate.registrationId}</p></div>
+      {appointment && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${appointment.status === "scheduled" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>{appointment.status === "scheduled" ? "Terjadwal" : appointment.status === "completed" ? "Selesai" : "Dibatalkan"}</span>}
+    </div>
+    {loading ? <div role="status" className="flex items-center gap-2 py-5 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat jadwal dan pewawancara…</div> : <>
+      {error && <div role="alert" className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">{error}</div>}
+      {notice && <div role="status" className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">{notice}</div>}
+      {appointment && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-white/10 dark:bg-slate-950/60">
+        <div><div className="font-medium text-slate-900 dark:text-slate-100">{appointment.interviewerName}{appointment.interviewerJobTitle ? ` · ${appointment.interviewerJobTitle}` : ""}{appointment.interviewerActive ? "" : " · tidak aktif"}</div><div className="mt-1 text-slate-600 dark:text-slate-300">{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(appointment.startsAt))}–{new Intl.DateTimeFormat("id-ID", { timeStyle: "short" }).format(new Date(appointment.endsAt))}</div>{canReadNotes && appointment.notes && <div className="mt-1 text-xs text-slate-500">{appointment.notes}</div>}</div>
+        <div className="flex flex-wrap gap-2">
+          {appointment.status === "scheduled" && canManage && new Date(appointment.startsAt).getTime() <= Date.now() && <button type="button" onClick={() => void transition("complete")} disabled={saving} className="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-50 dark:border-emerald-800 dark:text-emerald-200">Tandai selesai</button>}
+          {appointment.status === "scheduled" && canCancel && <button type="button" onClick={() => void transition("cancel")} disabled={saving} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-200">Batalkan</button>}
+        </div>
+      </div>}
+      {candidate.stage === "Interview" && canManage && <form onSubmit={(event) => void save(event)} className="grid gap-3 md:grid-cols-2">
+        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Pewawancara<select required value={interviewerEmployeeId} onChange={(event) => setInterviewerEmployeeId(event.target.value)} disabled={!canManage || saving || interviewers.length === 0} className={FORM_CONTROL}><option value="">Pilih pegawai aktif</option>{appointment && !interviewers.some((item) => item.id === appointment.interviewerEmployeeId) && <option value={appointment.interviewerEmployeeId} disabled>{appointment.interviewerName} · tidak aktif</option>}{interviewers.map((item) => <option key={item.id} value={item.id}>{item.fullName}{item.jobTitle ? ` · ${item.jobTitle}` : ""}</option>)}</select></label>
+        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Waktu mulai<input required type="datetime-local" value={times.startsAt} onChange={(event) => setTimes((current) => ({ ...current, startsAt: event.target.value }))} disabled={!canManage || saving} className={FORM_CONTROL} /></label>
+        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Waktu selesai<input required type="datetime-local" value={times.endsAt} onChange={(event) => setTimes((current) => ({ ...current, endsAt: event.target.value }))} disabled={!canManage || saving} className={FORM_CONTROL} /></label>
+        {canReadNotes && <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Catatan jadwal (opsional)<textarea maxLength={1000} rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} disabled={!canManage || saving} className={FORM_CONTROL} /></label>}
+        {canManage && <div className="md:col-span-2"><button type="submit" disabled={saving || interviewers.length === 0} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{appointment ? "Jadwalkan ulang wawancara" : "Jadwalkan wawancara"}</button></div>}
+        {interviewers.length === 0 && <p role="note" className="md:col-span-2 text-sm text-slate-500">Belum ada pegawai aktif pada direktori SDM untuk dipilih sebagai pewawancara.</p>}
+      </form>}
+      {candidate.stage !== "Interview" && !appointment && <p role="note" className="text-sm text-slate-500">Penjadwalan tersedia setelah calon santri berada pada tahap wawancara.</p>}
+      {candidate.stage !== "Interview" && appointment && <p role="note" className="text-xs text-slate-500">Perubahan jadwal baru tersedia ketika tahap calon santri kembali ke wawancara; jadwal ini tetap dapat diselesaikan atau dibatalkan sesuai hak akses.</p>}
+    </>}
+  </section>;
+}
+
 export function SupabasePpdbManager() {
   const { user, role } = useAuth();
   const isAdmin = ["Admin", "SuperAdmin"].includes(role);
@@ -146,6 +309,13 @@ export function SupabasePpdbManager() {
   const canReadContact = can("ppdb.field.candidate-contact");
   const canReadDocuments = can("ppdb.field.document-status");
   const canReadBilling = can("ppdb.field.billing-status");
+  const canReadInterviewSchedule = PPDB_INTERVIEW_SCHEDULE_ENABLED
+    && canReadCandidateDirectory && canReadSelectionStatus
+    && can("ppdb.field.interview-schedule") && can("ppdb.field.interviewers")
+    && can("hris.field.employee-directory");
+  const canManageInterviews = canReadInterviewSchedule && can("ppdb.action.manage-interviews");
+  const canCancelInterviews = canReadInterviewSchedule && can("ppdb.action.cancel-interviews");
+  const canReadInterviewNotes = canReadInterviewSchedule && can("ppdb.field.interview-notes");
   const canReadOnboarding = can("ppdb.field.onboarding-status");
   const canUploadDocuments = can("ppdb.action.upload-documents") && canReadDocuments && canReadCandidateDirectory;
   const canDownloadDocuments = can("ppdb.action.download-documents") && canReadDocuments && canReadCandidateDirectory;
@@ -504,6 +674,7 @@ export function SupabasePpdbManager() {
           })}</tbody></table></div>}
         {hasMore && <div className="mt-4 flex justify-center border-t border-slate-100 pt-4 dark:border-white/5"><button type="button" onClick={() => void loadMore()} disabled={loadingMore || loading || loadedQueryKey !== queryKey} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}Muat 250 pendaftar berikutnya</button></div>}
       </section>
+      {expandedId && candidates.some((candidate) => candidate.id === expandedId) && canReadInterviewSchedule && <PpdbInterviewAppointmentPanel candidate={candidates.find((candidate) => candidate.id === expandedId)!} canManage={canManageInterviews} canCancel={canCancelInterviews} canReadNotes={canReadInterviewNotes} />}
       {expandedId && candidates.some((candidate) => candidate.id === expandedId) && (canUploadDocuments || canDownloadDocuments) && <CandidateDocumentManager candidate={candidates.find((candidate) => candidate.id === expandedId)!} enabled={PPDB_DOCUMENTS_ENABLED} canUpload={canUploadDocuments} canDownload={canDownloadDocuments} tenantId={user?.tenantId || ""} actorUserId={user?.uid || ""} onUpdated={() => { void refresh(); }} />}
       {csvImportOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-5"><section role="dialog" aria-modal="true" aria-labelledby="ppdb-csv-title" className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><div><h2 id="ppdb-csv-title" className="text-lg font-bold text-slate-900 dark:text-white">Impor pendaftar dari CSV</h2><p className="mt-1 text-sm text-slate-500">Pratinjau memeriksa kelengkapan dan duplikasi pada pesantren ini. Tidak ada data yang disimpan sebelum Anda menekan “Impor pendaftar”.</p></div><button type="button" aria-label="Tutup impor CSV" onClick={closeCsvImport} disabled={csvSaving || csvLoading} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-white/5"><X className="h-5 w-5" /></button></header>

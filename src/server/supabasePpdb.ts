@@ -826,3 +826,157 @@ export async function updateSupabasePpdbCandidate(tenantIdentifier: string, acto
   if (result !== true) throw new SupabasePpdbError(404, "Calon santri tidak ditemukan pada tenant ini.");
   return { success: true };
 }
+
+export async function getSupabasePpdbCandidateInterviewAppointment(
+  tenantIdentifier: string,
+  actorUserId: string,
+  actorRole: string,
+  candidateIdentifier: string,
+  includeInterviewNotes = true,
+) {
+  const { tenantId } = assertAdminPpdbActor(tenantIdentifier, actorUserId, actorRole);
+  await requireActiveTenant(tenantId);
+  const candidateId = requireUuid(candidateIdentifier);
+  const candidateParams = new URLSearchParams({
+    select: "id,stage",
+    tenant_id: `eq.${tenantId}`,
+    id: `eq.${candidateId}`,
+    limit: "1",
+  });
+  const employeeParams = new URLSearchParams({
+    select: "id,full_name,job_title,department",
+    tenant_id: `eq.${tenantId}`,
+    employment_status: "eq.active",
+    order: "full_name.asc,id.asc",
+    limit: "250",
+  });
+  const appointmentParams = new URLSearchParams({
+    select: "id,candidate_id,interviewer_employee_id,starts_at,ends_at,status,notes",
+    tenant_id: `eq.${tenantId}`,
+    candidate_id: `eq.${candidateId}`,
+    order: "updated_at.desc,id.desc",
+    limit: "1",
+  });
+  const [candidateRows, employeeRows, appointmentRows] = await Promise.all([
+    request(`/rest/v1/candidates?${candidateParams.toString()}`),
+    request(`/rest/v1/hris_employees?${employeeParams.toString()}`),
+    request(`/rest/v1/ppdb_interview_appointments?${appointmentParams.toString()}`),
+  ]);
+  if (!Array.isArray(candidateRows) || candidateRows.length !== 1) {
+    throw new SupabasePpdbError(404, "Calon santri tidak ditemukan pada tenant ini.");
+  }
+  if (!Array.isArray(employeeRows) || !Array.isArray(appointmentRows) || appointmentRows.length > 1) {
+    throw new SupabasePpdbError(503, "Pilihan pewawancara atau jadwal belum dapat dimuat.");
+  }
+  let appointment: JsonObject | null = null;
+  if (appointmentRows.length === 1) {
+    const row = appointmentRows[0] as JsonObject;
+    const interviewerId = String(row.interviewer_employee_id || "");
+    let interviewer = (employeeRows as JsonObject[]).find((item) => String(item.id) === interviewerId) || null;
+    if (!interviewer && /^[0-9a-f-]{36}$/i.test(interviewerId)) {
+      const inactiveEmployeeParams = new URLSearchParams({
+        select: "id,full_name,job_title,employment_status",
+        tenant_id: `eq.${tenantId}`,
+        id: `eq.${interviewerId}`,
+        limit: "1",
+      });
+      const inactiveEmployeeRows = await request(`/rest/v1/hris_employees?${inactiveEmployeeParams.toString()}`);
+      if (!Array.isArray(inactiveEmployeeRows)) throw new SupabasePpdbError(503, "Identitas pewawancara belum dapat dimuat.");
+      interviewer = (inactiveEmployeeRows as JsonObject[])[0] || null;
+    }
+    appointment = {
+      id: String(row.id),
+      candidateId,
+      interviewerEmployeeId: interviewerId,
+      interviewerName: interviewer ? String(interviewer.full_name || "") : "Pegawai tidak aktif",
+      interviewerJobTitle: interviewer ? String(interviewer.job_title || "") : "",
+      interviewerActive: interviewer ? String(interviewer.employment_status || "active") === "active" : false,
+      startsAt: String(row.starts_at || ""),
+      endsAt: String(row.ends_at || ""),
+      notes: includeInterviewNotes ? String(row.notes || "") : "",
+      status: "scheduled",
+    };
+  }
+  return {
+    candidateStage: String((candidateRows[0] as JsonObject).stage || ""),
+    interviewers: (employeeRows as JsonObject[])
+      .filter((row) => /^[0-9a-f-]{36}$/i.test(String(row.id || "")) && String(row.full_name || "").trim())
+      .map((row) => ({ id: String(row.id), fullName: String(row.full_name).trim(), jobTitle: String(row.job_title || "").trim(), department: String(row.department || "").trim() })),
+    appointment,
+  };
+}
+
+export async function saveSupabasePpdbInterviewAppointment(
+  tenantIdentifier: string,
+  actorUserId: string,
+  actorRole: string,
+  candidateIdentifier: string,
+  value: unknown,
+) {
+  const { tenantId, actorId } = assertAdminPpdbActor(tenantIdentifier, actorUserId, actorRole);
+  await requireActiveTenant(tenantId);
+  const candidateId = requireUuid(candidateIdentifier);
+  const input = value && typeof value === "object" && !Array.isArray(value) ? value as JsonObject : {};
+  const interviewerEmployeeId = requireUuid(String(input.interviewerEmployeeId || ""));
+  const startsAtDate = new Date(String(input.startsAt || ""));
+  const endsAtDate = new Date(String(input.endsAt || ""));
+  const hasNotesField = Object.hasOwn(input, "notes");
+  if (hasNotesField && typeof input.notes !== "string") throw new SupabasePpdbError(400, "Catatan jadwal tidak valid.");
+  const notes = hasNotesField ? input.notes.trim() : null;
+  if (!Number.isFinite(startsAtDate.getTime()) || !Number.isFinite(endsAtDate.getTime())
+    || startsAtDate.getTime() <= Date.now() || endsAtDate.getTime() <= startsAtDate.getTime()
+    || endsAtDate.getTime() - startsAtDate.getTime() > 8 * 60 * 60_000
+    || (notes !== null && notes.length > 1000)) {
+    throw new SupabasePpdbError(400, "Pilih waktu wawancara yang valid dan catatan maksimal 1.000 karakter.");
+  }
+  let result: JsonObject;
+  try {
+    result = await request("/rest/v1/rpc/manage_admin_ppdb_interview_appointment", {
+      method: "POST",
+      body: JSON.stringify({
+        p_tenant_id: tenantId,
+        p_actor_user_id: actorId,
+        p_action: "schedule",
+        p_candidate_id: candidateId,
+        p_interviewer_employee_id: interviewerEmployeeId,
+        p_starts_at: startsAtDate.toISOString(),
+        p_ends_at: endsAtDate.toISOString(),
+        p_notes: notes,
+      }),
+    });
+  } catch (error) {
+    if (error instanceof SupabasePpdbError && error.status === 409) {
+      throw new SupabasePpdbError(409, "Jadwal berbenturan atau calon santri tidak lagi berada pada tahap wawancara.");
+    }
+    throw error;
+  }
+  if (!result || typeof result !== "object" || !/^[0-9a-f-]{36}$/i.test(String(result.appointmentId || ""))) {
+    throw new SupabasePpdbError(503, "Jadwal wawancara belum dapat disimpan.");
+  }
+  return { appointmentId: String(result.appointmentId), alreadyApplied: result.alreadyApplied === true, status: String(result.status || "scheduled") };
+}
+
+export async function transitionSupabasePpdbInterviewAppointment(
+  tenantIdentifier: string,
+  actorUserId: string,
+  actorRole: string,
+  appointmentIdentifier: string,
+  action: "cancel" | "complete",
+) {
+  const { tenantId, actorId } = assertAdminPpdbActor(tenantIdentifier, actorUserId, actorRole);
+  await requireActiveTenant(tenantId);
+  const appointmentId = requireUuid(appointmentIdentifier);
+  const result = await request("/rest/v1/rpc/manage_admin_ppdb_interview_appointment", {
+    method: "POST",
+    body: JSON.stringify({
+      p_tenant_id: tenantId,
+      p_actor_user_id: actorId,
+      p_action: action,
+      p_appointment_id: appointmentId,
+    }),
+  });
+  if (!result || typeof result !== "object" || String(result.appointmentId || "") !== appointmentId) {
+    throw new SupabasePpdbError(404, "Jadwal wawancara tidak ditemukan pada tenant ini.");
+  }
+  return { appointmentId, alreadyApplied: result.alreadyApplied === true, status: String(result.status || "") };
+}

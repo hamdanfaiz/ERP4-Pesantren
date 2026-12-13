@@ -553,6 +553,7 @@ async function main() {
         PII_FINGERPRINT_KEY: piiFingerprintKey,
         SUPABASE_PUBLIC_PPDB_RUNTIME_ENABLED: 'false',
         SUPABASE_PPDB_RUNTIME_ENABLED: 'true',
+        SUPABASE_PPDB_INTERVIEW_SCHEDULE_ENABLED: 'false',
         SUPABASE_PPDB_DOCUMENTS_RUNTIME_ENABLED: 'false',
         SUPABASE_PPDB_FINANCE_BILLS_ENABLED: 'false',
         SUPABASE_FINANCE_RUNTIME_ENABLED: 'true',
@@ -1606,6 +1607,25 @@ async function main() {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(disabledPpdbDocument.status, 503, 'Private PPDB documents must stay closed until their server runtime is enabled.');
+
+    const disabledInterviewSchedule = await fetch(`${apiBase}/api/ppdb/candidates/${randomUUID()}/interview-appointment`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(disabledInterviewSchedule.status, 503, 'Interview scheduling must fail closed until its schema and runtime are enabled.');
+
+    const disabledInterviewScheduleWrite = await fetch(`${apiBase}/api/ppdb/candidates/${randomUUID()}/interview-appointment`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ interviewerEmployeeId: randomUUID(), startsAt: new Date(Date.now() + 3600000).toISOString(), endsAt: new Date(Date.now() + 7200000).toISOString() }),
+    });
+    assert.equal(disabledInterviewScheduleWrite.status, 503, 'Interview writes remain closed until the dedicated runtime flag is enabled.');
+
+    const disabledInterviewTransition = await fetch(`${apiBase}/api/ppdb/interview-appointments/${randomUUID()}/transition`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'cancel' }),
+    });
+    assert.equal(disabledInterviewTransition.status, 503, 'Interview transitions remain closed until the dedicated runtime flag is enabled.');
 
     const noPpdbDocument = await fetch(`${apiBase}/api/ppdb/candidates/${randomUUID()}/documents/kk`, {
       headers: { Authorization: `Bearer ${noPpdbAdminToken}` },

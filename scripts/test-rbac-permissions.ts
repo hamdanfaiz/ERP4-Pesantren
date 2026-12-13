@@ -173,6 +173,16 @@ assert.ok(getUserOverridableRolePermissionIds("Admin").includes("healthcare.fiel
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.evaluate-religious"), "PPDB candidate evaluators can be customized per account");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.onboard-student"), "PPDB onboarding can be limited per account");
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.field.internal-notes"), "private PPDB notes can be hidden per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.manage-interviews"), "PPDB interview scheduling can be limited per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.action.cancel-interviews"), "PPDB interview cancellation can be limited per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.field.interviewers"), "interviewer directory access can be limited per account");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("ppdb.field.interview-notes"), "interview notes can be hidden per account");
+assert.ok(getRolePermissionParentTabs("ppdb.action.manage-interviews").includes("ppdb.tab.candidates"), "interview management belongs to the candidate workflow tab");
+assert.ok(getRolePermissionRequiredChildren("hris.field.employee-directory").includes("ppdb.action.manage-interviews"), "interview management depends on HRIS employee directory access");
+assert.equal(isRolePermissionAllowed("Admin", "ppdb.action.manage-interviews", { ppdb: true, hris: true, "hris.field.employee-directory": false }), false, "interview management cannot bypass an account-level HRIS directory denial");
+assert.equal(isRolePermissionAllowed("Admin", "ppdb.action.cancel-interviews", { ppdb: true, "ppdb.field.interview-schedule": false }), false, "cancellation cannot bypass an account-level interview schedule denial");
+assert.equal(isRolePermissionAllowed("Admin", "ppdb.field.interview-notes", { ppdb: true, "ppdb.field.interview-schedule": true, "ppdb.field.interview-notes": false }), false, "interview notes honor account-level field restrictions");
+assert.equal(isRolePermissionAllowed("Santri", "ppdb.action.manage-interviews", { ppdb: true, "ppdb.action.manage-interviews": true }), false, "learners cannot gain PPDB interview management through a forged grant");
 assert.equal(isRolePermissionAllowed("Admin", "ppdb.action.evaluate-religious", { "ppdb.action.evaluate-religious": false }), false);
 assert.equal(isRolePermissionAllowed("Ustadz", "ppdb.action.evaluate-religious", { "ppdb.action.evaluate-religious": true }), false, "PPDB permissions cannot raise a Ustadz above the role and module ceiling");
 const ppdbProjection = projectPpdbCandidatePage({ candidates: [{

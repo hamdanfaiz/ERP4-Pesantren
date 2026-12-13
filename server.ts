@@ -275,9 +275,12 @@ import {
   createSupabasePpdbCandidateBill,
   createSupabasePpdbCandidates,
   downloadSupabasePpdbCandidateDocument,
+  getSupabasePpdbCandidateInterviewAppointment,
   listSupabasePpdbCandidates,
   previewSupabasePpdbCandidates,
+  saveSupabasePpdbInterviewAppointment,
   SupabasePpdbError,
+  transitionSupabasePpdbInterviewAppointment,
   updateSupabasePpdbCandidate,
   uploadSupabasePpdbCandidateDocument,
 } from "./src/server/supabasePpdb";
@@ -957,6 +960,7 @@ async function startServer() {
   const ppdbRuntimeEnabled = String(process.env.SUPABASE_PPDB_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const ppdbDocumentsRuntimeEnabled = String(process.env.SUPABASE_PPDB_DOCUMENTS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const ppdbFinanceBillsEnabled = String(process.env.SUPABASE_PPDB_FINANCE_BILLS_ENABLED || "").trim().toLowerCase() === "true";
+  const ppdbInterviewScheduleEnabled = String(process.env.SUPABASE_PPDB_INTERVIEW_SCHEDULE_ENABLED || "").trim().toLowerCase() === "true";
   const financeRuntimeEnabled = String(process.env.SUPABASE_FINANCE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const financeBudgetRuntimeEnabled = String(process.env.SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const enterpriseUnitsRuntimeEnabled = String(process.env.SUPABASE_ENTERPRISE_UNITS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
@@ -1430,6 +1434,66 @@ async function startServer() {
       requirePpdbPermission(actor, "ppdb.field.candidate-directory");
       requirePpdbCandidatePatchPermissions(actor, req.body);
       return res.json(await updateSupabasePpdbCandidate(actor.tenantId, actor.uid, req.params.candidateId, req.body));
+    } catch (error) { return ppdbRouteError(res, error); }
+  });
+
+  app.get("/api/ppdb/candidates/:candidateId/interview-appointment", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    if (!ppdbRuntimeEnabled || !ppdbInterviewScheduleEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      requirePpdbPermission(actor, "ppdb.field.selection-status");
+      requirePpdbPermission(actor, "ppdb.field.interview-schedule");
+      requirePpdbPermission(actor, "ppdb.field.interviewers");
+      if (!isRolePermissionAllowed(actor.role as UserRole, "hris.field.employee-directory", actor.modulePermissions)) {
+        throw new SupabasePpdbError(403, "Izin direktori pegawai diperlukan untuk memilih pewawancara.");
+      }
+      const includeInterviewNotes = isRolePermissionAllowed(actor.role as UserRole, "ppdb.field.interview-notes", actor.modulePermissions);
+      return res.json(await getSupabasePpdbCandidateInterviewAppointment(actor.tenantId, actor.uid, actor.role, req.params.candidateId, includeInterviewNotes));
+    } catch (error) { return ppdbRouteError(res, error); }
+  });
+
+  app.post("/api/ppdb/candidates/:candidateId/interview-appointment", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!ppdbRuntimeEnabled || !ppdbInterviewScheduleEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.action.manage-interviews");
+      requirePpdbPermission(actor, "ppdb.field.candidate-directory");
+      requirePpdbPermission(actor, "ppdb.field.selection-status");
+      requirePpdbPermission(actor, "ppdb.field.interview-schedule");
+      requirePpdbPermission(actor, "ppdb.field.interviewers");
+      if (!isRolePermissionAllowed(actor.role as UserRole, "hris.field.employee-directory", actor.modulePermissions)) {
+        throw new SupabasePpdbError(403, "Izin direktori pegawai diperlukan untuk memilih pewawancara.");
+      }
+      if (!isRolePermissionAllowed(actor.role as UserRole, "ppdb.field.interview-notes", actor.modulePermissions)
+        && Object.hasOwn(req.body || {}, "notes")) {
+        throw new SupabasePpdbError(403, "Izin catatan wawancara diperlukan untuk menyimpan catatan.");
+      }
+      const result = await saveSupabasePpdbInterviewAppointment(actor.tenantId, actor.uid, actor.role, req.params.candidateId, req.body);
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return ppdbRouteError(res, error); }
+  });
+
+  app.post("/api/ppdb/interview-appointments/:appointmentId/transition", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!ppdbRuntimeEnabled || !ppdbInterviewScheduleEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadPpdbActor(uid);
+      requirePpdbPermission(actor, "ppdb.field.interview-schedule");
+      const action = req.body?.action;
+      if (action === "cancel") requirePpdbPermission(actor, "ppdb.action.cancel-interviews");
+      else if (action === "complete") requirePpdbPermission(actor, "ppdb.action.manage-interviews");
+      else throw new SupabasePpdbError(400, "Tindakan jadwal wawancara tidak valid.");
+      const result = await transitionSupabasePpdbInterviewAppointment(actor.tenantId, actor.uid, actor.role, req.params.appointmentId, action);
+      return res.json(result);
     } catch (error) { return ppdbRouteError(res, error); }
   });
 
