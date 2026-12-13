@@ -25,6 +25,30 @@ const interviewPostEnd = source.indexOf('\n  app.', interviewPostStart + 1);
 const interviewPostBlock = source.slice(interviewPostStart, interviewPostEnd);
 assert.match(interviewPostBlock, /ppdb\.field\.interview-notes/, 'interview-note writes require the field permission');
 assert.match(interviewPostBlock, /Object\.hasOwn\(req\.body \|\| \{\}, "notes"\)/, 'actors without note-field access cannot submit even an empty note field');
+const interviewTransitionStart = source.indexOf('app.post("/api/ppdb/interview-appointments/:appointmentId/transition"');
+const interviewTransitionEnd = source.indexOf('\n  app.', interviewTransitionStart + 1);
+const interviewTransitionBlock = source.slice(interviewTransitionStart, interviewTransitionEnd);
+
+for (const [block, permission, label] of [
+  [interviewGetBlock, 'ppdb.field.candidate-directory', 'interview schedule reads require candidate-directory access'],
+  [interviewGetBlock, 'ppdb.field.selection-status', 'interview schedule reads require selection-status access'],
+  [interviewGetBlock, 'ppdb.field.interview-schedule', 'interview schedule reads require schedule-field access'],
+  [interviewGetBlock, 'ppdb.field.interviewers', 'interview schedule reads require interviewer-field access'],
+  [interviewPostBlock, 'ppdb.action.manage-interviews', 'scheduling and rescheduling require the manage-interviews action'],
+  [interviewPostBlock, 'ppdb.field.candidate-directory', 'scheduling requires candidate-directory access'],
+  [interviewPostBlock, 'ppdb.field.selection-status', 'scheduling requires selection-status access'],
+  [interviewPostBlock, 'ppdb.field.interview-schedule', 'scheduling requires schedule-field access'],
+  [interviewPostBlock, 'ppdb.field.interviewers', 'scheduling requires interviewer-field access'],
+  [interviewTransitionBlock, 'ppdb.field.interview-schedule', 'status transitions require schedule-field access'],
+  [interviewTransitionBlock, 'ppdb.action.cancel-interviews', 'cancellation requires its own action permission'],
+  [interviewTransitionBlock, 'ppdb.action.manage-interviews', 'completion requires its own action permission'],
+]) {
+  assert.ok(block.includes(`requirePpdbPermission(actor, "${permission}")`), label);
+}
+assert.match(interviewGetBlock, /isRolePermissionAllowed\(actor\.role as UserRole, "hris\.field\.employee-directory"/,
+  'interview schedule reads require access to the HRIS employee directory');
+assert.match(interviewPostBlock, /isRolePermissionAllowed\(actor\.role as UserRole, "hris\.field\.employee-directory"/,
+  'scheduling requires access to the HRIS employee directory');
 
 // Mutation check proves the guard catches a private route that accidentally loses requireAuth.
 const profileRoute = 'app.get("/api/auth/profile", requireAuth,';
