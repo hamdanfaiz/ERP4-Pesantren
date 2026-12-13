@@ -93,6 +93,10 @@ function cleanup(dbUrl) {
     -- tenant references before removing their creator profile and tenant.
     DELETE FROM public.tenant_reference_items WHERE tenant_id = '${tenantId}'::uuid;
     DELETE FROM public.organization_units WHERE tenant_id = '${tenantId}'::uuid;
+    DELETE FROM public.tenant_naming_series_allocations WHERE tenant_id = '${tenantId}'::uuid;
+    DELETE FROM public.tenant_naming_series_counters WHERE tenant_id = '${tenantId}'::uuid;
+    DELETE FROM public.tenant_naming_series_events WHERE tenant_id = '${tenantId}'::uuid;
+    DELETE FROM public.tenant_naming_series WHERE tenant_id = '${tenantId}'::uuid;
     DELETE FROM public.user_profiles WHERE id = '${actorId}'::uuid;
     DELETE FROM public.profiles WHERE tenant_id = '${tenantId}'::uuid;
     DELETE FROM auth.users WHERE id = '${actorId}'::uuid;
@@ -136,6 +140,14 @@ async function main() {
         tenant_id, domain, code, name, description, status, created_by_user_id, updated_by_user_id
       ) VALUES (
         '${tenantId}'::uuid, 'hris_job_title', '${referenceCode}', 'Ustadz', 'Jabatan sintetis untuk tes konkurensi.', 'active',
+        '${actorId}'::uuid, '${actorId}'::uuid
+      );
+      INSERT INTO public.tenant_reference_items (
+        tenant_id, domain, code, name, description, status, nis_grade_code,
+        created_by_user_id, updated_by_user_id
+      ) VALUES (
+        '${tenantId}'::uuid, 'academic_grade_level', 'UAT_GRADE_VII', 'VII',
+        'Jenjang kelas tujuh sintetis untuk tes jadwal wawancara.', 'active', '07',
         '${actorId}'::uuid, '${actorId}'::uuid
       );
       INSERT INTO public.organization_units (
@@ -224,4 +236,6 @@ main().catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
 });
+
+
 
