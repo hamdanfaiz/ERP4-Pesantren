@@ -80,3 +80,8 @@ Perubahan minimal yang disarankan sebelum menghapus jalur lama:
 5. Tambahkan pgTAP, API simpan-baca, isolasi tenant, konflik bersamaan, pembatasan izin, dan UAT VQE sebelum fitur diaktifkan.
 
 Perubahan skema/UI tersebut **belum diterapkan**; tidak ada migrasi, flag, atau data yang diubah. CI pada head PR #320 lulus 3/3 job, tetapi belum menguji kemampuan jadwal yang memang belum tersedia, dan preview Hostinger masih menyajikan commit lama.
+## Konfirmasi metadata staging VQE — 13 Desember 2026
+
+Pemeriksaan hanya-baca terhadap katalog PostgreSQL dan ledger VQE mengonfirmasi bahwa `candidates` memiliki kolom jadwal warisan `interviewer` dan `interview_slot` sebagai teks serta `interview_notified` sebagai boolean. Belum ada kolom waktu terstruktur atau foreign key dari kandidat ke `hris_employees`. RLS dan FORCE RLS pada tabel `candidates` aktif. Ledger staging memuat 176 migration, versi maksimum `20270414000000`, tanpa nama kosong. Tidak ada baris kandidat yang dibaca dan tidak ada perubahan database.
+
+Temuan ini mempertahankan klasifikasi **Needs Extension** untuk jadwal wawancara. Revisi yang aman tetap memerlukan skema relasional, pilihan pegawai aktif satu tenant, pencegahan konflik transaksi, izin RBAC terpisah, dan bukti simpan-baca/penolakan lintas tenant. Jangan menandai jadwal atau notifikasi sebagai tersedia hanya dari kolom lama. Build PR dan suite CI yang lulus tidak menggantikan UAT browser pada build terkini; preview Hostinger belum dapat dijangkau pada pemeriksaan ini.
