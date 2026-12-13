@@ -35,7 +35,7 @@ Di antara 77 file pending terdapat 82 `ALTER TABLE`, 77 `CREATE INDEX`, 29 `CREA
 - `20270307000000_tenant_settings_conflict_http_409.sql`
 - `20270330000000_add_core_composite_fk_indexes.sql`
 
-Sebelum replay, pastikan perilaku transaction runner untuk file-file tersebut dan dampak partial failure. Pemindaian tidak menemukan `DROP TABLE`, `DELETE FROM`, atau `TRUNCATE` sebagai statement migrasi tingkat atas. Namun terdapat 10 penghapusan objek: tiga signature RPC LMS lama, dua indeks, satu trigger Finance, dua trigger validasi Tahfidz, dan satu policy Tahfidz, plus objek lain pada daftar penghapusan di bawah. Penggantian API dan trigger tetap dapat memutus consumer.
+Sebelum replay, pastikan perilaku transaction runner untuk file-file tersebut dan dampak partial failure. Pemindaian tidak menemukan `DROP TABLE`, `DELETE FROM`, atau `TRUNCATE` sebagai statement migrasi tingkat atas. Sepuluh `DROP` objek tingkat atas terdiri dari tiga signature RPC LMS lama, tiga indeks, tiga trigger (satu Finance dan dua validasi Tahfidz), serta satu policy Tahfidz. Penggantian API dan trigger tetap dapat memutus consumer.
 
 Pemindaian header menemukan 53 statement fungsi `SECURITY DEFINER`; semuanya mencantumkan `SET search_path`. Itu bukan audit isi lengkap: hak `EXECUTE`, validasi tenant/actor, dan jalur pemanggil perlu dibandingkan dengan baseline live. Temuan Advisor Production sebelumnya juga masih harus ditutup terpisah.
 
