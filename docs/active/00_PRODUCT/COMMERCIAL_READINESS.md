@@ -428,3 +428,14 @@ Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment 
 - Pemeriksaan PR terbaru tetap menemukan preview Hostinger menyajikan commit lama `0618053`, bukan head PR #320. Karena itu UI pada build terkini belum terverifikasi. Job uji lokal dan CI bukan pengganti UAT peran/modul pada deployment terbaru.
 - PR #320 tetap **open/draft**. Rekonsiliasi DDL/dependensi PTSAS, bukti pemulihan backup Production, UAT antarmuka pada head yang sama, dan rencana deploy Production masih terbuka. Run CI menggunakan database lokal sintetis; tidak ada migrasi, data, flag, Auth, Storage, atau deployment Production yang diubah.
 - Estimasi tetap: source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**. Persentase belum dinaikkan karena gerbang staging UI dan Production belum tertutup.
+
+
+## Rekonsiliasi katalog Production–staging terkini — 13 Desember 2026
+
+- Audit SELECT-only pada katalog public menemukan 162 tabel PTSAS dan 191 di VQE; RLS dan FORCE RLS aktif di semua tabel pada kedua proyek. Tidak ada record isi tabel aplikasi yang dibaca atau diubah.
+- Selisih struktural masih material: 29 tabel hanya di VQE; 265 kolom hanya di VQE dan satu kolom bersama berbeda nullability; 237 constraint, 129 indeks, dan 16 trigger hanya di VQE. Ada pula objek Production-only dan definisi policy, trigger, constraint, fungsi, serta privilege yang berbeda.
+- Dari 244 signature fungsi PTSAS, 7 tidak ada di VQE dan 87 signature bersama berbeda pada fingerprint definisi/config/akses; ada 65 signature VQE-only. Empat helper SECURITY DEFINER Production masih dapat dieksekusi authenticated dan memerlukan penelusuran dependensi sebelum perubahan. Satu selisih hak tabel: service_role SELECT pada `ppdb_onboarding_events` hanya ditemukan di VQE.
+- Ledger terkini: source dan VQE **177/177** versi/nama cocok. PTSAS mencatat 100 versi; **77 versi source belum ada** dan tiga baris ledger tidak mengembalikan nama.
+- Ini katalog baca-saja, bukan rehearsal migration atau bukti backup/restore. Jangan jalankan migrasi massal atau memindahkan objek VQE ke PTSAS sampai setiap dependency, data compatibility, policy, dan consumer ditinjau serta backup Production berhasil dipulihkan pada salinan representatif.
+- Rincian dan metode ada di [rekonsiliasi katalog PTSAS–VQE 13 Desember](../06_DATABASE/PTSAS_PRODUCTION_VQE_CATALOG_DIFF_2026-12-13.md). Tidak ada perubahan pada schema, data, flags, Auth, Storage, atau deployment Production.
+- PR #320 tetap open/draft. Preview Hostinger untuk head terbaru tidak dapat dijangkau melalui pemeriksaan web; UAT pada commit terbaru belum terverifikasi. Estimasi tetap source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**.
