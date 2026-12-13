@@ -385,7 +385,7 @@ export function SupabaseFinanceBudgetManager() {
             </>;
           })()}
       </section> : effectiveView === "cashflow" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-        <div><h2 className="font-semibold text-slate-900 dark:text-white">Arus kas tercatat · 12 bulan</h2><p className="mt-1 text-sm text-slate-500">Berdasarkan posting buku Keuangan pada tenant ini. Setoran dompet santri ditampilkan sebagai dana titipan; penggunaannya tidak dihitung lagi sebagai arus kas keluar. Ringkasan ini bukan laporan buku besar berpasangan.</p></div>
+        <div><h2 className="font-semibold text-slate-900 dark:text-white">Arus kas tercatat · 12 bulan</h2><p className="mt-1 text-sm text-slate-500">Berdasarkan pencatatan Keuangan pesantren. Setoran dompet santri ditampilkan sebagai dana titipan; penggunaannya tidak dihitung lagi sebagai pengeluaran kas. Ringkasan ini tidak menggantikan laporan akuntansi lengkap.</p></div>
         {financeBooksError && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{financeBooksError}</div>}
         {financeBooksLoading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat arus kas…</div>
           : !can("erp.field.finance-ledger") ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Izin membaca posting buku Keuangan belum diberikan.</p>
