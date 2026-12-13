@@ -58,3 +58,17 @@ Metadata dikumpulkan dengan query SELECT pada `pg_class`, `pg_attribute`, `pg_co
 Laporan ini tidak menyatakan Production siap cutover. Batas gerbang rilis dan riwayat validasi ada di [COMMERCIAL_READINESS.md](../00_PRODUCT/COMMERCIAL_READINESS.md) dan [gap ledger Production–source](PTSAS_PRODUCTION_MIGRATION_SOURCE_GAP_2026-12-11.md).
 
 **Kesimpulan operasional:** VQE lulus pencocokan ledger, tetapi PTSAS berbeda secara material pada schema dan function contract. Tahap aman berikutnya adalah rekonsiliasi terarah serta rehearsal pemulihan, bukan migrasi langsung.
+
+
+## Supabase Advisor baca-saja — 13 Desember 2026
+
+Hasil security dan performance Advisor pada hari audit:
+
+- **PTSAS security:** satu warning trigger `public.erp4_ppdb_update_updated_at_column` dengan search_path yang dapat berubah; empat helper SECURITY DEFINER lama dapat dipanggil `authenticated` (tidak `anon`); dan proteksi kata sandi bocor Supabase Auth nonaktif.
+- **PTSAS performance:** dua policy RLS pada `profiles` dan `user_profiles` berulang mengevaluasi fungsi auth per baris; satu indeks duplikat pada `public.document_records`.
+- **VQE:** proteksi kata sandi bocor juga nonaktif. Advisor tidak melaporkan warning mutable search_path, helper SECURITY DEFINER yang sama, atau indeks duplikat tersebut pada VQE.
+- Migration source `20270209000000_harden_ppdb_trigger_search_path` dan `20270227000000_remove_redundant_document_number_index` tercatat sudah ada di VQE tetapi belum pada ledger PTSAS. Ini memberi kandidat rekonsiliasi yang spesifik, bukan izin untuk menjalankannya sebelum DDL/data/dependensi serta rencana pemulihan ditinjau.
+- Advisor menandai tabel tanpa policy sebagai INFO (157 PTSAS, 185 VQE). Angka itu sama dengan jumlah tabel yang tidak memiliki policy; semua tabel tetap RLS/FORCE RLS dan pemeriksaan privilege tidak menemukan hak tabel langsung bagi `anon`/ `authenticated`. Karena itu temuan ini perlu dinilai bersama model akses backend, bukan ditangani dengan menambahkan policy generik.
+- Advisor juga memberi INFO untuk foreign key tanpa indeks yang diduga menutup FK (269 PTSAS, 281 VQE) dan indeks yang belum terpakai (89 PTSAS, 91 VQE). Cocokkan dengan indeks komposit dan pola query/beban sebelum membuat atau menghapus indeks.
+
+Tidak ada kelompok lint berlevel CRITICAL pada hasil yang diambil. Tidak ada perubahan Auth, grants, index, schema, data, atau deployment pada proyek mana pun. Auth password-protection memerlukan keputusan/konfigurasi terpisah; tidak diaktifkan otomatis di Production atau staging.
