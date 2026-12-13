@@ -279,13 +279,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
       const latest = await supabase.auth.getSession().catch(() => null);
       if (refreshRevision !== profileRefreshRevision.current) return;
-      if (latest && latest.data.session?.user.id !== authSession.user.id) return;
+      const latestUserId = latest?.data.session?.user.id ?? null;
+      if (latestUserId && latestUserId !== authSession.user.id) return;
 
       setAuthSession(null);
       setUser(null);
       setRole('Public');
 
-      if (latest?.data.session?.user.id === authSession.user.id) {
+      if (latestUserId === authSession.user.id) {
         try {
           const current = await supabase.auth.getSession();
           if (refreshRevision === profileRefreshRevision.current
