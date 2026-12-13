@@ -167,3 +167,18 @@ Pembacaan terbaru memberi bukti keadaan tertentu di Production yang berkaitan de
 5. Baru setelah seluruh perbedaan direkonsiliasi dan direview, tentukan versi migration yang diterapkan. Jangan menerapkan 74 versi sekaligus berdasarkan ledger.
 
 Tidak ada DDL atau perubahan Auth yang dilakukan pada pemeriksaan ini.
+
+
+### Rekonsiliasi ulang berdasarkan metadata Production baca-saja — 13 Desember 2026
+
+Bagian bertanggal 9 Desember di atas adalah snapshot historis. Pembacaan ulang pada exact source PR #320 dan katalog PTSAS/VQE memberi status berikut:
+
+- Source berisi 176 migration; ledger PTSAS berisi 100 entri sampai `20270316000000`; VQE berisi 176 sampai `20270414000000`. Jadi ada 76 source version yang belum tercatat di PTSAS, nol versi remote-only, dan 76 tercatat di VQE. Tiga versi PTSAS tanpa nama yang dicocokkan dengan source berdasarkan version adalah `20261205000000_data_api_default_privilege_hardening`, `20261206000000_ppdb_legacy_candidate_import`, serta `20270118000000_crm_contact_management`. Kecocokan ledger bukan bukti kesetaraan DDL atau efek data.
+- Katalog objek `public`: 162 di PTSAS dan 189 di VQE. Semua nama objek PTSAS ditemukan di VQE; 27 objek dan 75 foreign key hanya ditemukan di VQE. Tidak ada objek atau FK PTSAS-only pada hasil konektor. Sepuluh objek bersama berbeda pada kolom/constraint: role Pegawai di `profiles`/`user_profiles`; fingerprint PPDB publik; nomor Surah; fingerprint katalog dan sirkulasi perpustakaan; kolom provenance HRIS; `cost_snapshot_known` dan nullability harga pokok Koperasi; sequence ledger Koperasi; serta nilai baseline riwayat kamar. Production memiliki 5 policy dan VQE 6; lima policy bersama berbeda ekspresi dan satu policy progres ayat hanya ada di VQE. Metadata ini bukan dump DDL lengkap.
+- Tambahan dua source gap setelah snapshot 74 versi lama adalah `20270413000000_hris_employee_account_scope` dan `20270414000000_donation_guard_service_role_revoke`; keduanya tercatat di VQE, tidak tercatat di PTSAS.
+- Audit source menemukan **enam jalur mutasi data saat migrasi** dalam 76 versi hilang: empat backfill ledger idempotensi Marketplace; backfill ledger idempotensi Donasi; pengisian email Wali kosong dari kandidat terkait; katalog 114 Surah dan pengisian nomor Surah; proyeksi ayat unik leaderboard dari rentang setoran Ziyadah; serta snapshot baseline penempatan kamar/gedung saat cutover. Snapshot kamar tidak merekonstruksi perpindahan lama. Kandidat/jumlah baris tiap backfill di PTSAS belum dihitung.
+- Dua migration juga memberi nilai kolom baru kepada baris yang sudah ada: default `source_system='manual'` dan `legacy_details={}` pada pegawai HRIS; serta `cost_snapshot_known=true` dan kolom identity `entry_sequence` pada Koperasi. Semantik biaya historis, jumlah baris, urutan identity, lock, dan durasi belum diuji pada salinan Production yang dapat dipulihkan.
+
+Tujuh versi seed/backfill `20270215500000` dan `20270310000000`–`20270315000000` sudah ada di ledger PTSAS; jangan hitung sebagai bagian dari 76 gap. Ledger tidak membuktikan keadaan row-level-nya.
+
+Kesimpulan: PR dan VQE telah melewati replay migration serta database CI pada database uji sintetis, tetapi DDL Production menyimpang dari VQE/source dan efek backfill Production belum dihitung. Backup Production yang berhasil dipulihkan juga belum dibuktikan. Jangan menjalankan `db push` massal atau merekonsiliasi ledger tanpa rencana per migration, rehearsal yang dapat dipulihkan, dan pemeriksaan risiko per tenant. Pembacaan ini tidak mengubah DDL, data, ledger, Auth, Storage, flags, atau deployment PTSAS/VQE.
