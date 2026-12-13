@@ -11,8 +11,13 @@ Firebase **bukan backend runtime** PR #13. Jalur aplikasi yang aktif menggunakan
 | Adapter/kontrak lama | `src/firebase.ts`, `src/firebaseFirestoreDisabled.ts`, `src/firebaseUtils.ts`, `src/tenantDataContracts.ts` | Tidak menjadi jalur runtime aktif. Adapter akses Firestore klien menolak operasi. Sebagian test kontrak lama masih memeriksa agar batasnya tidak dilonggarkan. |
 | Layar dan komponen lama | `src/pages/*Legacy.tsx`, `src/components/*Legacy.tsx` | Arsip source untuk referensi/kompatibilitas historis; router Supabase tidak mengimpornya. Jangan aktifkan kembali untuk rilis Supabase. |
 | Impor arsip server | `src/server/legacyFirestoreTenantScope.ts`, `src/server/supabase*Import.ts`, serta jalur terkait di `server.ts` | Tooling migrasi terkendali, bukan sinkronisasi runtime. Flag impor dibuat nonaktif; Firebase Admin access gate selalu menolak, dan endpoint migrasi harus tetap gagal tertutup. |
-| Skrip pembuktian | `scripts/test-legacy-*`, `scripts/test-supabase-runtime-no-firebase.mjs`, `scripts/test-production-dependencies.mjs`, `scripts/test-production-runtime.mjs` | Guard/regression tests. Paket Firebase hanya dipertahankan pada dependency pengembangan untuk pemeriksaan source lama; tidak masuk instalasi dependency produksi. |
+| Skrip pembuktian | `scripts/test-legacy-*`, `scripts/test-supabase-runtime-no-firebase.mjs`, `scripts/test-production-dependencies.mjs`, `scripts/test-production-runtime.mjs` | Guard/regression tests. Manifest aplikasi tidak mencantumkan paket Firebase pada dependency maupun devDependency; uji source CI juga menolak impor Firebase di seluruh `src/`. |
 | Migration Supabase yang menyebut Firebase | `supabase/migrations/*legacy*` dan fungsi import terkait | Fungsi PostgreSQL hanya menerima snapshot yang dikirim melalui jalur impor berotorisasi. Migration tidak membuka koneksi Firebase dan tidak otomatis menyalin data. Firestore dummy tidak perlu disalin sesuai keputusan pemilik produk. |
+
+## Revalidasi source — 13 Desember 2026
+
+Pada head PR #320 `4f5aa2c111b400344f339a96fa4dcc735c63875d`, run CI `49088035875` lulus 3/3 job. Guard source kini memindai seluruh source JavaScript/TypeScript dan menolak impor paket Firebase serta endpoint layanan Firebase; paket Firebase tidak ada dalam manifest; graph runtime aktif tidak memuat shim maupun layar lama; konfigurasi Firebase root juga tidak ada. Angka 13 import langsung pada inventaris 30 November adalah catatan historis sebelum penguncian source dan bukan keadaan branch saat ini. Shim fail-closed dan string historis masih tersimpan di repository. Hasil ini membuktikan pemakaian runtime Supabase-only pada source/build yang diuji, bukan paritas fitur legacy atau konfigurasi deployment staging/Production.
+
 
 ## Bukti yang sudah dijalankan
 
