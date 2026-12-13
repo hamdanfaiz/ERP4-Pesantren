@@ -23,6 +23,8 @@ INSERT INTO public.profiles(user_id, tenant_id, email, display_name, role, statu
   ('c7300000-0000-4000-8000-000000000013','c7300000-0000-4000-8000-000000000001','ppdb-interview-wali@test.invalid','Wali Wawancara','wali_santri','active','{"ppdb":true}'),
   ('c7300000-0000-4000-8000-000000000014','c7300000-0000-4000-8000-000000000002','ppdb-interview-admin-b@test.invalid','Admin Tenant B','admin','active','{"ppdb":true}');
 
+\ir test_support/seed_tenant_reference_catalogs.psql
+
 INSERT INTO public.candidates(id, tenant_id, registration_id, name, stage) VALUES
   ('c7300000-0000-4000-8000-000000000101','c7300000-0000-4000-8000-000000000001','INT-001','Calon Wawancara Satu','Interview'),
   ('c7300000-0000-4000-8000-000000000102','c7300000-0000-4000-8000-000000000001','INT-002','Calon Wawancara Dua','Interview'),

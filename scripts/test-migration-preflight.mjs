@@ -111,10 +111,15 @@ const sourceMigrationsWithSql = listLocalMigrations(
   readdirSync(sourceMigrationsUrl),
   (fileName) => readFileSync(new URL(fileName, sourceMigrationsUrl), 'utf8')
 );
-assert.equal(sourceMigrationsWithSql.length, 176);
+assert.equal(sourceMigrationsWithSql.length, 177);
 const donationGuardPrivilegeMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270414000000_donation_guard_service_role_revoke.sql');
 assert(donationGuardPrivilegeMigration, 'Donation guard service_role access must be revoked by a forward-only migration.');
 assert.match(donationGuardPrivilegeMigration.statements.join('\n'), /REVOKE ALL ON FUNCTION public\.assert_donation_admin\(UUID,UUID\) FROM PUBLIC,anon,authenticated,service_role;?/i);
+const ppdbInterviewScheduleMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270415000000_ppdb_interview_schedule.sql');
+assert(ppdbInterviewScheduleMigration, 'PPDB interview scheduling must use a forward-only migration after the current source ledger.');
+assert.match(ppdbInterviewScheduleMigration.statements.join('\n'), /ALTER TABLE public\.ppdb_interview_appointments ENABLE ROW LEVEL SECURITY/i);
+assert.match(ppdbInterviewScheduleMigration.statements.join('\n'), /ALTER TABLE public\.ppdb_interview_appointments FORCE ROW LEVEL SECURITY/i);
+assert.match(ppdbInterviewScheduleMigration.statements.join('\n'), /REVOKE ALL ON TABLE public\.ppdb_interview_appointments, public\.ppdb_interview_appointment_events FROM PUBLIC, anon, authenticated/i);
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270404010000_crm_broadcast_idempotency.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270308000000_academic_class_unit_admin_role_baseline.sql'));
 assert(sourceMigrationsWithSql.some(({ fileName }) => fileName === '20270403000000_tahfidz_unique_memorization_leaderboard.sql'));
@@ -719,7 +724,7 @@ assert.equal(observedProductionMigrations.length, 47);
 const productionBaseline = compareMigrationVersions(sourceMigrationsWithSql, observedProductionMigrations);
 assert.equal(productionBaseline.appliedCount, 47);
 assert.equal(productionBaseline.latestAppliedVersion, '20261206000000');
-assert.equal(productionBaseline.pending.length, 129);
+assert.equal(productionBaseline.pending.length, 130);
 assert.deepEqual(
   productionBaseline.outOfOrderPending.map(({ version }) => version),
   [...productionMissingMigrationVersions],
