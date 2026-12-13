@@ -409,3 +409,12 @@ Tidak ada migrasi, perubahan data, Auth, Storage, feature flag, atau deployment 
 - PR #320 tetap open/draft. Satu-satunya PR yang masih terbuka. Tidak ada perubahan database, feature flag, Auth, Storage, atau deployment Production.
 - Estimasi tetap: source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**. Gerbang UAT build terbaru dan rekonsiliasi DDL/dependensi serta pemulihan Production belum tertutup.
 
+
+### Pemeriksaan lanjutan lokal dan staging — 13 Desember 2026
+
+- Sebelum catatan ini, head PR #320 adalah `6d2cf553edea951ad607290fed1a20c223e73c87`. CI [run 49103450366](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49103450366) lulus **3/3 job**. Job frontend menyelesaikan typecheck/build dan seluruh pemeriksaan CI yang dijadwalkan; job database menyelesaikan replay migration pada baseline historis, pgTAP, isolasi tenant, Storage, konkurensi, dan backup/restore lokal sintetis. Uji pemulihan lokal ini bukan bukti pemulihan backup PTSAS.
+- Pemeriksaan lokal pada checkout yang sama lulus: `npm run lint`, `npm run build`, `test:ci-coverage` (87 skrip tercakup), tes RBAC, PPDB CSV dan kelayakan ruang onboarding, HRIS jabatan, auth recovery, route auth, helper schema privat, migration preflight, pemilihan anak Wali, customer flags, pemeriksaan runtime Supabase-only, dan salinan UI.
+- Build lokal berhasil tetapi memberi peringatan ukuran chunk PDF sekitar 1,46 MB. Perlu ditinjau sebagai optimasi performa; tidak menggagalkan build.
+- Pemeriksaan metadata baca-saja pada VQE mengonfirmasi ledger **176 versi**, maksimum `20270414000000`, tanpa nama kosong. Tabel `candidates` mengaktifkan RLS dan FORCE RLS. Penjadwalan PPDB masih hanya punya `interviewer`/`interview_slot` bertipe teks dan `interview_notified`; belum ada kolom waktu atau foreign key ke `hris_employees`. Tidak ada baris aplikasi yang dibaca.
+- Tidak ada perubahan data, schema, Auth, Storage, feature flag, atau deployment pada VQE maupun PTSAS. Hostinger PR preview masih belum bisa diverifikasi pada head PR; percobaan browser gagal di tingkat runtime computer-use. UAT UI head saat ini tetap terbuka.
+- PR #320 tetap **open/draft**. Estimasi tidak berubah: source/runtime **86%**; staging, UAT, handoff, dan cutover **68%**.
