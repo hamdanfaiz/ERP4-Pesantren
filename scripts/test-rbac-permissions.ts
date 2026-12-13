@@ -1526,6 +1526,7 @@ const authContextSource = readFileSync(new URL("../src/contexts/AuthContext.tsx"
 assert.match(authContextSource, /class AuthProfileAccessError extends Error/, "profile access denials are separated from transient failures");
 assert.match(authContextSource, /response\.status === 401 \|\| response\.status === 403 \|\| response\.status === 404/, "revoked or missing profiles are treated as terminal access denials");
 assert.match(authContextSource, /if \(!\(error instanceof AuthProfileAccessError\)\) throw error;/, "transient profile failures do not clear an existing session");
+assert.match(authContextSource, /const latestUserId = latest\?\.data\.session\?\.user\.id \?\? null;/, "an absent local Supabase session cannot preserve stale UI identity");
 assert.match(authContextSource, /setAuthSession\(null\);\s*setUser\(null\);\s*setRole\('Public'\);/, "terminal profile denials immediately clear stale client identity and permissions");
 assert.match(authContextSource, /signOut\(\{ scope: 'local' \}\)/, "invalid profiles revoke only the current browser session");
 assert.match(authContextSource, /transient errors preserve the profile/, "the focus refresh preserves the UI profile when the service is temporarily unavailable");
