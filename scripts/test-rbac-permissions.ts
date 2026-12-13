@@ -7,6 +7,7 @@ import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcadem
 import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "../src/server/lmsPermissions";
 import { getHrisVisibleTabIds, projectHrisSnapshotForPermissions } from "../src/lib/hrisPermissions";
 import { canReadRoleField, hideBoardingStudentProfile, hideStudentNis } from "../src/server/roleFieldProjection";
+import { DOCUMENT_VIEWS, getDocumentReadAccess, parseDocumentView } from "../src/server/documentPermissions";
 import { getPpdbCandidateReadAccess, projectPpdbCandidatePage } from "../src/server/ppdbPermissions";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "../src/server/masterDataPermissions";
 import { getLaundryVisibleTabIds, projectLaundrySnapshotForPermissions } from "../src/server/laundryPermissions";
@@ -1403,4 +1404,39 @@ assert.match(tahfidzManagerSource, /isCommentModalOpen && canUseLegacyTahfidzCom
 assert.match(tahfidzManagerSource, /\{canSendTahfidzReminders && !SUPABASE_TAHFIDZ_RUNTIME && <button/, "the reminder action is hidden in Supabase mode until a persisted delivery service exists");
 assert.doesNotMatch(tahfidzManagerSource, /title="Pengingat belum tersedia\."/, "the Supabase screen must not show a dead disabled reminder control");
 
-console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, dan katalog Indonesia lulus.");
+for (const view of DOCUMENT_VIEWS) {
+  assert.equal(parseDocumentView(view), view, `document view ${view} is accepted`);
+}
+assert.equal(parseDocumentView("unknown-view"), null, "unknown document views are denied");
+assert.equal(parseDocumentView(null), null, "non-string document views are denied");
+
+assert.deepEqual(getDocumentReadAccess("Admin"), {
+  correspondents: true,
+  summary: true,
+  attachmentMetadata: true,
+}, "Admin receives the default document read fields");
+assert.deepEqual(getDocumentReadAccess("Admin", {
+  document: true,
+  "document.field.correspondents": false,
+}), {
+  correspondents: false,
+  summary: true,
+  attachmentMetadata: true,
+}, "a per-account field deny removes only correspondent data");
+assert.deepEqual(getDocumentReadAccess("Admin", { document: false }), {
+  correspondents: false,
+  summary: false,
+  attachmentMetadata: false,
+}, "a disabled parent module denies every document field");
+assert.deepEqual(getDocumentReadAccess("Santri", {
+  document: true,
+  "document.field.correspondents": true,
+  "document.field.summary": true,
+  "document.field.attachment-metadata": true,
+}), {
+  correspondents: false,
+  summary: false,
+  attachmentMetadata: false,
+}, "stored grants cannot expose internal document fields to Santri");
+
+console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, dan Dokumen Digital dan katalog Indonesia lulus.");
