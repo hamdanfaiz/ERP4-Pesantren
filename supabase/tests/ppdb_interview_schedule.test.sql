@@ -25,11 +25,17 @@ INSERT INTO public.profiles(user_id, tenant_id, email, display_name, role, statu
 
 \ir test_support/seed_tenant_reference_catalogs.psql
 
-INSERT INTO public.candidates(id, tenant_id, registration_id, name, stage) VALUES
-  ('c7300000-0000-4000-8000-000000000101','c7300000-0000-4000-8000-000000000001','INT-001','Calon Wawancara Satu','Interview'),
-  ('c7300000-0000-4000-8000-000000000102','c7300000-0000-4000-8000-000000000001','INT-002','Calon Wawancara Dua','Interview'),
-  ('c7300000-0000-4000-8000-000000000103','c7300000-0000-4000-8000-000000000001','INT-003','Calon Tahap Awal','Registered'),
-  ('c7300000-0000-4000-8000-000000000201','c7300000-0000-4000-8000-000000000002','INT-201','Calon Tenant B','Interview');
+INSERT INTO public.tenant_reference_items (
+  tenant_id, domain, code, name, description, status, created_by_user_id, updated_by_user_id
+) VALUES
+  ('c7300000-0000-4000-8000-000000000001','hris_job_title','UAT_PPDB_INTERVIEWER','Ustadz','Jabatan pewawancara sintetis untuk pengujian.','active','c7300000-0000-4000-8000-000000000011','c7300000-0000-4000-8000-000000000011'),
+  ('c7300000-0000-4000-8000-000000000002','hris_job_title','UAT_PPDB_INTERVIEWER','Ustadz','Jabatan pewawancara sintetis untuk pengujian.','active','c7300000-0000-4000-8000-000000000014','c7300000-0000-4000-8000-000000000014');
+
+INSERT INTO public.candidates(id, tenant_id, registration_id, name, grade, stage) VALUES
+  ('c7300000-0000-4000-8000-000000000101','c7300000-0000-4000-8000-000000000001','INT-001','Calon Wawancara Satu','VII','Interview'),
+  ('c7300000-0000-4000-8000-000000000102','c7300000-0000-4000-8000-000000000001','INT-002','Calon Wawancara Dua','VII','Interview'),
+  ('c7300000-0000-4000-8000-000000000103','c7300000-0000-4000-8000-000000000001','INT-003','Calon Tahap Awal','VII','Registered'),
+  ('c7300000-0000-4000-8000-000000000201','c7300000-0000-4000-8000-000000000002','INT-201','Calon Tenant B','VII','Interview');
 
 INSERT INTO public.hris_employees(
   id, tenant_id, employee_number, full_name, job_title, department, employment_status,
