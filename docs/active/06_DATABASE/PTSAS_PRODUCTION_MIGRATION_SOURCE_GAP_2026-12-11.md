@@ -192,3 +192,45 @@ Pengamatan ini hanya membaca katalog dan source; tidak ada migration atau peruba
 Perbandingan katalog baca-saja terhadap definisi fungsi pada `20261023000000_tenant_profile_foundation.sql` menemukan bahwa body `public.current_app_role()`, `public.current_tenant_id()`, `public.has_module_access(text)`, dan `public.is_tenant_admin()` cocok setelah normalisasi; keempatnya juga `SECURITY DEFINER` dengan `search_path=pg_catalog, public`. RLS policy yang terlihat masih memanggil helper-helper tersebut dari ekspresi policy.
 
 ACL aktual memberi `EXECUTE` kepada `authenticated` dan `service_role`, tidak kepada `anon`. Source `20270210000000_internalize_tenant_rls_helpers.sql` memindahkan fungsi ke schema internal dengan `ALTER FUNCTION` (mempertahankan OID agar referensi policy tetap) dan mencabut `EXECUTE` `service_role`, sambil mempertahankan akses `authenticated` untuk RLS. Ini memperjelas perubahan yang dimaksud dan mengurangi ketidakpastian body fungsi, tetapi tidak membuktikan konfigurasi exposed schemas, seluruh grant/schema DDL, urutan 76 versi yang hilang, atau pemulihan Production. Tidak ada perubahan database.
+
+## Refresh baca-saja — 13 Desember 2026
+
+Bagian ini memperbarui keadaan yang berubah sejak snapshot 11 Desember di atas. Pemeriksaan tidak membaca baris data aplikasi dan tidak menjalankan perubahan pada database, ledger, Auth, Storage, feature flag, atau deployment.
+
+### Rekonsiliasi versi dan nama migrasi
+
+Pohon Git pada head PR #320 `53d0e50b2a09e969077d9db379a83348006f2122` berisi 176 file source migration, dari `20260603000000_initial_schema.sql` sampai `20270414000000_donation_guard_service_role_revoke.sql`. Daftar tersebut dicocokkan satu per satu dengan ledger yang dibaca langsung:
+
+- **VQE:** 176 baris; tidak ada versi source yang hilang atau versi ledger ekstra, dan seluruh nama ledger cocok dengan nama source. Versi terakhir `20270414000000 | donation_guard_service_role_revoke`. Alias ledger lama `20261211024459` sudah tidak ada; `20270413000000` dan `20270414000000` kini tercatat dengan versi kanonis.
+- **PTSAS:** tetap 100 baris sampai `20270316000000 | communication_ops_runtime`. Sebanyak 76 dari 176 versi source belum tercatat; tidak ada versi ledger ekstra. Tiga baris tetap tanpa nama: `20261205000000`, `20261206000000`, dan `20270118000000`.
+
+Kecocokan ledger VQE terhadap source tidak membuktikan DDL Production setara, maupun membuktikan pemulihan backup Production. Jangan menjalankan `db push` massal untuk mengejar kesamaan angka.
+
+### Pemeriksaan katalog helper akses dan fungsi Donasi
+
+Kueri katalog PostgreSQL baca-saja pada kedua proyek memeriksa keberadaan schema/helper dan hak eksekusi untuk `public.assert_donation_admin(uuid,uuid)`:
+
+| Kondisi | PTSAS Production | VQE staging |
+| --- | --- | --- |
+| Schema `private` tersedia | Tidak | Ya |
+| `private.has_module_access(text)` | Tidak ada | Ada |
+| `public.has_module_access(text)` | Ada | Tidak ada |
+| `public.assert_donation_admin(uuid,uuid)` ada | Ya | Ya |
+| `service_role` dapat menjalankan fungsi Donasi secara langsung | Ya | Tidak |
+
+Ini mengonfirmasi migration yang memindahkan helper tenant ke schema privat, menambahkan guard RBAC Pegawai, dan mencabut eksekusi langsung fungsi Donasi belum tercermin di Production. Ini bukti perbedaan katalog terpilih, bukan perbandingan DDL menyeluruh atau izin untuk menerapkan migrasi.
+
+### Advisor Supabase terbaru
+
+Hasil Advisor dibaca pada 13 Desember. PTSAS melaporkan peringatan kebocoran kata sandi Auth (1), evaluasi berulang fungsi Auth pada policy RLS (2), fungsi `SECURITY DEFINER` yang dapat dieksekusi pengguna login (4), indeks duplikat (1), dan search path fungsi yang dapat berubah (1). Temuan informasional mencakup tabel RLS tanpa policy (157), foreign key tanpa indeks (269), serta indeks yang belum terpakai (89).
+
+VQE melaporkan peringatan kebocoran kata sandi Auth (1) dan evaluasi berulang fungsi Auth pada policy RLS (1). Temuan informasional mencakup tabel RLS tanpa policy (183), foreign key tanpa indeks (275), serta indeks yang belum terpakai (87). Temuan informasional harus ditinjau terhadap pola akses dan beban nyata; angka Advisor sendiri bukan instruksi untuk mengubah policy atau menghapus indeks.
+
+### Validasi source terbaru dan gerbang rilis
+
+- CI PR #320 pada head `53d0e50b2a09e969077d9db379a83348006f2122` lulus **3/3 job** pada [run 49066995671](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49066995671): pemasangan dependensi pelanggan, build frontend beserta Firebase bundle guard, serta migration/API auth/pgTAP.
+- Supabase Preview dilewati karena branch tidak ditautkan ke Supabase Branch. Ini tidak menggagalkan tiga job di atas, tetapi bukan validasi database preview.
+- Runtime aktif yang diuji tetap Supabase-only dan guard bundle lulus; file konfigurasi, aturan, serta utilitas Firebase historis masih ada sebagai artefak/kompatibilitas. Klaim bebas Firebase dibatasi pada jalur runtime yang diperiksa.
+- PR #320 masih open/draft. Belum ada bukti katalog penuh Production, rencana urutan seluruh 76 migrasi yang tertinggal terhadap DDL aktual, atau backup Production yang berhasil dipulihkan. UAT lintas semua role, tab, tindakan, field, tenant, dan modul juga belum lengkap.
+
+**Status:** belum siap dipromosikan ke Production. Tidak ada perubahan pada PTSAS atau VQE dalam refresh ini; seluruh migrasi Production tetap menunggu rekonsiliasi DDL dan bukti pemulihan yang representatif.
