@@ -30,12 +30,12 @@ const originalUrl = process.env.SUPABASE_URL;
 const originalSecret = process.env.SUPABASE_SECRET_KEY;
 process.env.SUPABASE_URL = "https://ppdb-interview-test.supabase.co";
 process.env.SUPABASE_SECRET_KEY = "sb_secret_synthetic_test_only";
-const capturedRequests: Array<{ path: string; method: string; body: Record<string, unknown> | null }> = [];
+const capturedRequests: Array<{ path: string; method: string; select: string | null; body: Record<string, unknown> | null }> = [];
 let interviewStatus = "scheduled";
 globalThis.fetch = async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = new URL(String(input));
   const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
-  capturedRequests.push({ path: url.pathname, method: init.method || "GET", body });
+  capturedRequests.push({ path: url.pathname, method: init.method || "GET", select: url.searchParams.get("select"), body });
   let payload: unknown = [];
   if (url.pathname === "/rest/v1/tenants") payload = [{ id: tenantId }];
   else if (url.pathname === "/rest/v1/candidates") payload = [{ id: candidateId, stage: "Interview" }];
@@ -62,11 +62,15 @@ try {
   );
   assert.equal(withoutNotePermission.appointment?.notes, "", "interview notes are omitted when field access is denied");
   assert.equal(withoutNotePermission.appointment?.interviewerName, "Pewawancara Uji");
+  assert.equal(capturedRequests.filter((item) => item.path === "/rest/v1/ppdb_interview_appointments").at(-1)?.select,
+    "id,candidate_id,interviewer_employee_id,starts_at,ends_at,status", "unauthorized interview-note fields are not queried from Supabase");
 
   const withNotePermission = await getSupabasePpdbCandidateInterviewAppointment(
     tenantId, actorId, "Admin", candidateId, true,
   );
   assert.equal(withNotePermission.appointment?.notes, "Catatan rahasia UAT", "authorized viewers receive interview notes");
+  assert.equal(capturedRequests.filter((item) => item.path === "/rest/v1/ppdb_interview_appointments").at(-1)?.select,
+    "id,candidate_id,interviewer_employee_id,starts_at,ends_at,status,notes", "authorized interview-note fields are selected from Supabase");
   interviewStatus = "completed";
   const completedAppointment = await getSupabasePpdbCandidateInterviewAppointment(
     tenantId, actorId, "Admin", candidateId, true,
