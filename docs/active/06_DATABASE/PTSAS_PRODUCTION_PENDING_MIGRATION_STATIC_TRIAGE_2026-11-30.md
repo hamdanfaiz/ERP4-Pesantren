@@ -113,3 +113,12 @@ Tambahan ini memperluas daftar historis 71 versi per 30 November dengan satu mig
 | `20270410000000` | `20270410000000_pegawai_operational_rbac.sql` | ALTER=4, FUNCTION=6, GRANT=1, INSERT=1, UPDATE=2, DROP=2 | tinjau penggantian constraint role, kompatibilitas data profil yang sudah ada, batas izin Pegawai, serta hak EXECUTE fungsi dan consumer terkait; INSERT/UPDATE berada dalam definisi function, bukan dijalankan langsung oleh migrasi; DROP merujuk pada penggantian constraint, bukan penghapusan tabel |
 
 Indikator agregat menjadi DML pada 46/72 file dan DROP pada 13/72 file. Ini hanya penanda token statis. DDL Production aktual dan efek manual belum dibandingkan; migrasi ini belum mendapat persetujuan untuk Production.
+
+
+## Addendum — status 13 Desember 2026
+
+Inventaris 71 versi dan addendum 72 versi di atas adalah snapshot historis dari 30 November dan 6 Desember. Daftar token SQL tersebut belum diperbarui baris demi baris; jangan gunakan daftar itu sebagai urutan atau batch migrasi saat ini.
+
+Pada head PR #320 saat ini, source berisi 176 file migration. Pembacaan ledger terbaru menunjukkan VQE memiliki 176 versi, sedangkan PTSAS memiliki 100 versi; 76 versi source belum tercatat di Production dan tiga entri ledger Production tidak memiliki nama. Selisih ledger bukan antrean migrasi yang siap diterapkan. Perbandingan katalog dan helper akses yang lebih baru ada di [laporan rekonsiliasi Production/VQE](PTSAS_PRODUCTION_MIGRATION_SOURCE_GAP_2026-12-11.md).
+
+Tidak ada migration, data, flag, atau deployment Production yang diubah dalam revalidasi ini. Rekonsiliasi DDL penuh, urutan dependensi, dan bukti restore Production tetap menjadi gerbang sebelum promosi.
