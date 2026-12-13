@@ -871,6 +871,10 @@ export async function getSupabasePpdbCandidateInterviewAppointment(
   let appointment: JsonObject | null = null;
   if (appointmentRows.length === 1) {
     const row = appointmentRows[0] as JsonObject;
+    const status = String(row.status || "");
+    if (!["scheduled", "completed", "cancelled"].includes(status)) {
+      throw new SupabasePpdbError(503, "Status jadwal wawancara tidak valid.");
+    }
     const interviewerId = String(row.interviewer_employee_id || "");
     let interviewer = (employeeRows as JsonObject[]).find((item) => String(item.id) === interviewerId) || null;
     if (!interviewer && /^[0-9a-f-]{36}$/i.test(interviewerId)) {
@@ -894,7 +898,7 @@ export async function getSupabasePpdbCandidateInterviewAppointment(
       startsAt: String(row.starts_at || ""),
       endsAt: String(row.ends_at || ""),
       notes: includeInterviewNotes ? String(row.notes || "") : "",
-      status: "scheduled",
+      status,
     };
   }
   return {

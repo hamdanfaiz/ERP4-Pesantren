@@ -31,6 +31,12 @@ INSERT INTO public.tenant_reference_items (
   ('c7300000-0000-4000-8000-000000000001','hris_job_title','UAT_PPDB_INTERVIEWER','Ustadz','Jabatan pewawancara sintetis untuk pengujian.','active','c7300000-0000-4000-8000-000000000011','c7300000-0000-4000-8000-000000000011'),
   ('c7300000-0000-4000-8000-000000000002','hris_job_title','UAT_PPDB_INTERVIEWER','Ustadz','Jabatan pewawancara sintetis untuk pengujian.','active','c7300000-0000-4000-8000-000000000014','c7300000-0000-4000-8000-000000000014');
 
+INSERT INTO public.organization_units (
+  id, tenant_id, code, name, unit_type, status, created_by_user_id, updated_by_user_id
+) VALUES
+  ('c7300000-0000-4000-8000-000000000501','c7300000-0000-4000-8000-000000000001','PPDB','PPDB','lainnya','active','c7300000-0000-4000-8000-000000000011','c7300000-0000-4000-8000-000000000011'),
+  ('c7300000-0000-4000-8000-000000000502','c7300000-0000-4000-8000-000000000002','PPDB','PPDB','lainnya','active','c7300000-0000-4000-8000-000000000014','c7300000-0000-4000-8000-000000000014');
+
 INSERT INTO public.candidates(id, tenant_id, registration_id, name, grade, stage) VALUES
   ('c7300000-0000-4000-8000-000000000101','c7300000-0000-4000-8000-000000000001','INT-001','Calon Wawancara Satu','VII','Interview'),
   ('c7300000-0000-4000-8000-000000000102','c7300000-0000-4000-8000-000000000001','INT-002','Calon Wawancara Dua','VII','Interview'),

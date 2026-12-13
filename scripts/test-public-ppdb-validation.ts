@@ -31,6 +31,7 @@ const originalSecret = process.env.SUPABASE_SECRET_KEY;
 process.env.SUPABASE_URL = "https://ppdb-interview-test.supabase.co";
 process.env.SUPABASE_SECRET_KEY = "sb_secret_synthetic_test_only";
 const capturedRequests: Array<{ path: string; method: string; body: Record<string, unknown> | null }> = [];
+let interviewStatus = "scheduled";
 globalThis.fetch = async (input: string | URL | Request, init: RequestInit = {}) => {
   const url = new URL(String(input));
   const body = typeof init.body === "string" ? JSON.parse(init.body) : null;
@@ -45,7 +46,7 @@ globalThis.fetch = async (input: string | URL | Request, init: RequestInit = {})
     interviewer_employee_id: employeeId,
     starts_at: "2030-01-01T10:00:00.000Z",
     ends_at: "2030-01-01T11:00:00.000Z",
-    status: "scheduled",
+    status: interviewStatus,
     notes: "Catatan rahasia UAT",
   }];
   else if (url.pathname === "/rest/v1/rpc/manage_admin_ppdb_interview_appointment") {
@@ -66,6 +67,23 @@ try {
     tenantId, actorId, "Admin", candidateId, true,
   );
   assert.equal(withNotePermission.appointment?.notes, "Catatan rahasia UAT", "authorized viewers receive interview notes");
+  interviewStatus = "completed";
+  const completedAppointment = await getSupabasePpdbCandidateInterviewAppointment(
+    tenantId, actorId, "Admin", candidateId, true,
+  );
+  assert.equal(completedAppointment.appointment?.status, "completed", "the read API preserves a completed appointment status");
+  interviewStatus = "cancelled";
+  const cancelledAppointment = await getSupabasePpdbCandidateInterviewAppointment(
+    tenantId, actorId, "Admin", candidateId, true,
+  );
+  assert.equal(cancelledAppointment.appointment?.status, "cancelled", "the read API preserves a cancelled appointment status");
+  interviewStatus = "unexpected";
+  await assert.rejects(
+    getSupabasePpdbCandidateInterviewAppointment(tenantId, actorId, "Admin", candidateId, true),
+    (error: unknown) => error instanceof SupabasePpdbError && error.status === 503,
+    "the read API fails closed for an unknown persisted appointment status",
+  );
+  interviewStatus = "scheduled";
 
   const futureStart = new Date(Date.now() + 60 * 60_000);
   const futureEnd = new Date(futureStart.getTime() + 60 * 60_000);
