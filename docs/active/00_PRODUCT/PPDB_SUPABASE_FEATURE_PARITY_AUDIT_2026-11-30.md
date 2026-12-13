@@ -61,3 +61,22 @@ Build/CI atau UAT pada hash yang sama di staging belum dibuktikan. Tidak ada per
 - Setelah kontrak jadwal disepakati, buat perubahan paling kecil yang memakai sumber identitas staf/jadwal kanonis dan RBAC per tindakan.
 - Uji lokal, CI pada source yang sama, lalu VQE staging dengan fixture sintetis; jangan promosikan migrasi ke PTSAS hanya berdasarkan tes lokal.
 - Pertahankan audit akuntansi terpisah sebagai bahan tinjauan pengguna; dokumen ini tidak mengimplementasikan atau mengubah desain Finance & Accounting.
+
+
+## Revalidasi source PR #320 — 13 Desember 2026
+
+Pemeriksaan ulang dilakukan pada head PR #320 `c3fa8367e7058dbdc81cbb7c4199d662d4979799`; tidak mengubah kode atau database.
+
+- `src/server/supabasePpdb.ts` masih memetakan `interviewer`, `interviewSlot`, dan `interviewNotified` dari hasil baca, tetapi `CORE_FIELDS` hanya mengizinkan `stage` dan `notes`. `src/pages/SupabasePpdbManager.tsx` tidak membawa properti jadwal dalam tipe kandidat atau menyediakan kontrol penjadwalan.
+- Fungsi database `update_ppdb_candidate` masih menerima kolom teks `interviewer` dan `interviewSlot`, tetapi tidak ada relasi `candidates.interviewer` ke `hris_employees`. Karena itu, kolom yang ada tidak cukup untuk menjamin pewawancara valid, berasal dari tenant yang sama, masih aktif, atau bentrok jadwal dicegah secara transaksi.
+- `src/pages/PPDBManagerLegacy.tsx` membentuk tiga sesi contoh dan nama pewawancara tetap. `src/services/ppdbIntegrationService.ts` mengandung operasi Firestore yang memakai adapter yang kini gagal-tertutup. Pembuat tautan WhatsApp juga memakai nomor cadangan sintetis, nama pesantren bawaan, dan layar lama menandai notifikasi saat tautan dibuka. Bagian tersebut tidak aman untuk dipakai sebagai runtime atau bukti pesan terkirim.
+- PPDB aktif tetap memiliki penilaian wawancara; temuan ini khusus pada papan jadwal, relasi penugasan pewawancara, dan notifikasi wawancara.
+
+Perubahan minimal yang disarankan sebelum menghapus jalur lama:
+1. Tambahkan relasi tenant-scoped kandidat–pegawai yang mengacu pada `hris_employees(tenant_id,id)`, tanpa menghapus kolom lama selama kompatibilitas diperlukan.
+2. Gunakan pilihan pegawai aktif dari direktori SDM, validasi slot terstruktur dan konflik secara transaksional di backend, serta mencatat perubahan melalui jalur audit tenant yang sudah ada.
+3. Tambahkan izin RBAC terpisah untuk membaca dan mengatur jadwal. Jangan memberi akses RPC langsung kepada browser.
+4. Buat pesan dari kontak kandidat dan konfigurasi tenant yang tersimpan. Jangan memakai nomor cadangan; jangan menyimpan status “terkirim” sebelum ada bukti dari kanal pengiriman.
+5. Tambahkan pgTAP, API simpan-baca, isolasi tenant, konflik bersamaan, pembatasan izin, dan UAT VQE sebelum fitur diaktifkan.
+
+Perubahan skema/UI tersebut **belum diterapkan**; tidak ada migrasi, flag, atau data yang diubah. CI pada head PR #320 lulus 3/3 job, tetapi belum menguji kemampuan jadwal yang memang belum tersedia, dan preview Hostinger masih menyajikan commit lama.
