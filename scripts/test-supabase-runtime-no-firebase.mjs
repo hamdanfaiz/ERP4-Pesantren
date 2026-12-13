@@ -56,6 +56,21 @@ for (const sourcePath of listSourceFiles(path.join(root, 'src'))) {
 }
 assert.deepEqual(sourcePackageViolations, [], `Firebase packages must not be imported anywhere under src/ (including retired screens):\n${sourcePackageViolations.join('\n')}`);
 
+const firebaseEndpointPattern = /\\b(?:firestore\\.googleapis\\.com|firebasestorage\\.googleapis\\.com|firebasedatabase\\.app|firebaseio\\.com|identitytoolkit\\.googleapis\\.com|securetoken\\.googleapis\\.com|firebaseapp\\.com)\\b/i;
+const firebaseEndpointViolations = [];
+for (const sourcePath of listSourceFiles(path.join(root, 'src'))) {
+  const source = ts.sys.readFile(sourcePath);
+  if (source === undefined) continue;
+  const match = firebaseEndpointPattern.exec(source);
+  if (!match) continue;
+  const sourceFile = ts.createSourceFile(sourcePath, source, ts.ScriptTarget.Latest, true);
+  const { line, character } = sourceFile.getLineAndCharacterOfPosition(match.index);
+  firebaseEndpointViolations.push(`${path.relative(root, sourcePath)}:${line + 1}:${character + 1} references Firebase service endpoint ${match[0]}`);
+}
+assert.deepEqual(firebaseEndpointViolations, [],
+  `Firebase service endpoints must not be referenced anywhere under src/:\\n${firebaseEndpointViolations.join('\\n')}`);
+console.log('Firebase service endpoint references are absent from src/.');
+
 function visit(fileName) {
   const normalizedFile = path.resolve(fileName);
   if (visited.has(normalizedFile)) return;
