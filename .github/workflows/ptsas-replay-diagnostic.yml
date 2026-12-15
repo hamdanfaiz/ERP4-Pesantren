@@ -40,6 +40,7 @@ jobs:
             exit 1
           fi
           ERP4_DIAGNOSTIC_LOCAL_ONLY=true \
+            ERP4_DIAGNOSTIC_TEST_GA_BRIDGE=true \
             ERP4_DIAGNOSTIC_DB_URL="$db_url" \
             ERP4_DIAGNOSTIC_REPORT="$RUNNER_TEMP/ptsas-replay-report.json" \
             node scripts/diagnose-ptsas-migration-replay.mjs

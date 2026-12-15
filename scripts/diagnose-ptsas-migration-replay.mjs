@@ -51,6 +51,31 @@ function apply(version) {
   const ledger = psql(['-c', "INSERT INTO supabase_migrations.schema_migrations(version,name) VALUES ('" + version + "','" + name + "')"]);
   return ledger.status === 0 ? null : sqlError(ledger);
 }
+function testGaBridge() {
+  const check = psql(['-At', '-c', `
+    SELECT CASE WHEN
+      to_regprocedure('public.manage_ga_inventory_item_with_legacy_code(uuid,uuid,jsonb)') IS NOT NULL
+      AND strpos(pg_get_functiondef(to_regprocedure('public.manage_ga_inventory_item(uuid,uuid,jsonb)')), 'v_existing_event') > 0
+      AND strpos(pg_get_functiondef(to_regprocedure('public.manage_ga_inventory_item(uuid,uuid,jsonb)')), 'allocate_tenant_extended_naming_series') = 0
+    THEN 'expected-drift' ELSE 'unexpected' END
+  `]);
+  if (check.status !== 0 || check.stdout.trim() !== 'expected-drift') return false;
+  const extract = (file, declaration) => {
+    const sql = readFileSync(join('supabase/migrations', file), 'utf8');
+    const start = sql.indexOf(declaration);
+    const end = sql.indexOf('$$;', start);
+    if (start < 0 || end < 0) throw new Error('Cannot locate source function for local bridge experiment.');
+    return sql.slice(start, end + 3);
+  };
+  const legacy = extract('20261222000000_ga_inventory_event_payload_guard.sql',
+    'CREATE OR REPLACE FUNCTION public.manage_ga_inventory_item(')
+    .replace('public.manage_ga_inventory_item(', 'public.manage_ga_inventory_item_with_legacy_code(');
+  const wrapper = extract('20270222000000_extend_naming_series_business_identifiers.sql',
+    'CREATE FUNCTION public.manage_ga_inventory_item(')
+    .replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION');
+  const repair = psql(['-c', 'BEGIN;\n' + legacy + '\n' + wrapper + '\nCOMMIT;']);
+  return repair.status === 0;
+}
 for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pending]]) {
   for (const version of versions) {
     const error = apply(version);
@@ -62,6 +87,23 @@ for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pe
     else report.pendingApplied++;
   }
   if (report.status !== 'replayed') break;
+}
+if (process.env.ERP4_DIAGNOSTIC_TEST_GA_BRIDGE === 'true'
+  && report.status === 'pending_replay_failed' && report.version === '20270412000000'
+  && report.error.includes('manage_ga_inventory_item(')) {
+  const experiment = { status: 'bridge_not_applied', pendingApplied: report.pendingApplied };
+  report.bridgeExperiment = experiment;
+  if (testGaBridge()) {
+    experiment.status = 'replayed_with_local_bridge';
+    for (const version of pending.slice(report.pendingApplied)) {
+      const error = apply(version);
+      if (error) {
+        Object.assign(experiment, { status: 'replay_failed_after_local_bridge', version, error });
+        break;
+      }
+      experiment.pendingApplied++;
+    }
+  }
 }
 const output = JSON.stringify(report, null, 2);
 console.log(output);
