@@ -35,6 +35,9 @@ docker exec "$container" pg_dump -U postgres -Fc --no-subscriptions --no-publica
 test -s "$archive"
 docker exec "$container" createdb -U postgres --template=template0 "$restore_db"
 created=true
+# A schema-filtered archive explicitly creates public. The fresh template0 database
+# already has an empty public schema, so remove only that empty schema first.
+docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_db" -c 'DROP SCHEMA public;'
 # Prepare the extension schema used by the application's SQL functions.
 docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_db" -c \
   'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;'

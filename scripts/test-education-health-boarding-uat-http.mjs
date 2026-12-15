@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
-import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -21,7 +21,7 @@ async function insert(admin, table, rows) {
 }
 async function main() {
   const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
-  if (target !== 'staging') throw new Error('This UAT requires the explicitly enabled VQE staging target.');
+  assertSyntheticUatTarget(target, url);
   const options = { auth: { persistSession: false, autoRefreshToken: false } };
   const admin = createClient(url, serviceKey, options);
   const tenantIds = [], userIds = [];

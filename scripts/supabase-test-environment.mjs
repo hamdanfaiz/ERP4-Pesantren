@@ -83,3 +83,15 @@ export function getSupabaseTestEnvironment({ allowStagingWrites = false } = {}) 
   assertLocalUrl(url);
   return { url, anonKey, serviceKey, target };
 }
+
+/** Restrict synthetic domain UAT to opted-in VQE or the isolated GitHub runner. */
+export function assertSyntheticUatTarget(target, url, env = process.env) {
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new Error('Invalid synthetic UAT URL.'); }
+  if (target === 'staging' && env.ERP4_ALLOW_STAGING_MUTATIONS === 'true'
+    && parsed.protocol === 'https:' && parsed.hostname === `${VERIFIED_STAGING_REF}.supabase.co`) return;
+  if (target === 'local' && env.GITHUB_ACTIONS === 'true' && env.RUNNER_OS === 'Linux'
+    && env.ERP4_SUPABASE_TEST_TARGET === 'local'
+    && ['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname)) return;
+  throw new Error('Synthetic UAT requires explicitly enabled VQE staging or an isolated local GitHub runner.');
+}

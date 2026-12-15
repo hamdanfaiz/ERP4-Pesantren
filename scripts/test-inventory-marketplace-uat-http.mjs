@@ -3,12 +3,12 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
-import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
 // Explicitly opt-in VQE-only test. Audit rows are retained in suspended synthetic tenants.
 const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
-assert.equal(target, 'staging', 'This test requires explicitly enabled VQE staging.');
+assertSyntheticUatTarget(target, url);
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, serviceKey, options);
 const tenants = [];

@@ -526,6 +526,9 @@ jobs:
       - name: Verify Document Center API, tenant relationships, and private Storage
         run: npm run test:api:document-center
 
+      - name: Verify synthetic UAT target restrictions
+        run: node scripts/test-supabase-uat-target.mjs
+
       - name: Verify local synthetic UAT Data Induk dan akses pengguna
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-master-data-user-access-uat-http.mjs
 
