@@ -130,3 +130,27 @@ Satu tenant dan sepuluh akun sintetis diisolasi setelah uji. Ulangi melalui
 `scripts/load-test-vqe-read-bursts.mjs` memakai konfigurasi VQE yang diabaikan Git,
 `ERP4_SUPABASE_TEST_TARGET=staging`, dan `ERP4_ALLOW_STAGING_MUTATIONS=true`.
 Build harus cocok dengan sumber. Pengujian ini tidak menerima target Production.
+
+### Uji lintas tenant VQE, 16 Desember
+
+Runtime lokal memakai lima tenant sintetis, masing-masing dua akun. Uji
+menyimpan sepuluh gedung melalui API lalu membaca ulang dengan sepuluh sesi
+sebelum dan sesudah gelombang baca. ID bisnis dapat berulang antar-tenant.
+Pemeriksaan membandingkan ID dan nama dalam cakupan tenant masing-masing.
+Percobaan pertama gagal karena pemeriksaan uji keliru mengharuskan ID unik
+secara global. Pemeriksaan diperbaiki dan pengulangan berikut lulus.
+
+| Sesi serentak | Respons berhasil | p95 |
+| --- | --- | --- |
+| 2 | 6/6 | 531,1 ms |
+| 5 | 15/15 | 741,2 ms |
+| 10 | 30/30 | 924,1 ms |
+
+RSS Node lokal naik dari 72,8 ke 93,0 MiB dan heap puncak 25,0 MiB.
+Pengujian tidak mengukur RAM hosting atau Supabase. Pada kedua percobaan,
+fixture diisolasi dengan menangguhkan tenant dan profil serta memblokir akun
+Auth. Jejak audit tetap tersimpan.
+
+Uji ulang tersedia melalui scripts/load-test-vqe-multitenant.mjs dengan
+konfigurasi VQE lokal yang diabaikan Git, ERP4_SUPABASE_TEST_TARGET=staging,
+dan ERP4_ALLOW_STAGING_MUTATIONS=true. Build harus cocok dengan sumber.
