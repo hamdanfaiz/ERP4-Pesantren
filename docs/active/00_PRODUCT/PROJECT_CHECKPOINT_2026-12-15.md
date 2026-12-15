@@ -23,6 +23,7 @@
 2. Uji preview VQE pada head yang sama untuk alur simpan-baca PPDB, izin tab/tindakan/kolom, akses langsung API, dan isolasi tenant dengan akun sintetis. Catat hasil per role dan pulihkan fixture uji sesuai persetujuan.
 3. Buktikan backup dan restore PTSAS pada lingkungan terisolasi. Tinjau urutan 77 migrasi, termasuk 49 versi sebelum batas ledger, perubahan RPC, backfill, dampak lock, dan kompatibilitas consumer lama.
    Dashboard PTSAS menunjukkan paket Free tanpa pencadangan terjadwal. [Rencana pencadangan dan pemulihan](../06_DATABASE/PTSAS_BACKUP_RESTORE_REHEARSAL_2026-12-15.md) mencatat bukti yang masih diperlukan.
+   [Simulasi ledger sintetis](../06_DATABASE/PTSAS_BACKUP_RESTORE_REHEARSAL_2026-12-15.md#simulasi-tambahan-tanpa-data-production) memeriksa urutan SQL sumber pada Supabase lokal. Hasilnya belum menggantikan uji pemulihan PTSAS.
 4. Lakukan rehearsal pada salinan, bandingkan katalog hasil dengan VQE, dan siapkan prosedur pemulihan. Promosi PTSAS hanya setelah seluruh gerbang lokal dan VQE terpenuhi serta prosedur Production tervalidasi.
 5. Pertahankan `finance_ledger` dan consumer existing. [Assessment Accounting v1.1](../06_DATABASE/FINANCE_ACCOUNTING_CAPABILITY_ASSESSMENT_V1_1.md) tetap menunggu keputusan atas rekomendasi sebelum implementasi tambahan.
 

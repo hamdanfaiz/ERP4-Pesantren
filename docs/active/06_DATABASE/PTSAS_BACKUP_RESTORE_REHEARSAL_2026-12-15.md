@@ -19,3 +19,9 @@ Menurut [dokumentasi pencadangan Supabase](https://supabase.com/docs/guides/plat
 ## Status
 
 Pemeriksaan dashboard telah dilakukan. Pencadangan dan uji pemulihan belum dilakukan karena belum ada lingkungan pemulihan yang disetujui dan bukti akses koneksi pencadangan yang tervalidasi. Tidak ada perubahan pada PTSAS dalam pemeriksaan ini.
+
+## Simulasi tambahan tanpa data Production
+
+Workflow `ptsas-replay-diagnostic.yml` membangun basis sintetis dari 100 versi ledger PTSAS yang dicatat pada 15 Desember, lalu mencoba 77 versi yang belum tercatat. Skrip hanya menerima koneksi loopback Supabase lokal dengan izin eksplisit. Simulasi menjalankan file SQL melalui `psql` dan mencatat versi secara berurutan. Hasil dapat berbeda dari perilaku CLI dan DDL aktual PTSAS.
+
+Laporan mencatat versi kegagalan pertama bila basis sintetis atau migrasi tertunda tidak dapat dijalankan. Hasil `replayed` juga belum membuktikan pemulihan data Production. Laporan tersedia pada ringkasan dan artefak workflow.
