@@ -50,6 +50,32 @@ assert.match(interviewGetBlock, /isRolePermissionAllowed\(actor\.role as UserRol
 assert.match(interviewPostBlock, /isRolePermissionAllowed\(actor\.role as UserRole, "hris\.field\.employee-directory"/,
   'scheduling requires access to the HRIS employee directory');
 
+function assertPpdbStageWritePolicy(text) {
+  const routeStart = text.indexOf('app.patch("/api/ppdb/candidates/:candidateId"');
+  const routeEnd = text.indexOf('\n  app.', routeStart + 1);
+  assert.ok(routeStart >= 0 && routeEnd > routeStart, 'PPDB candidate PATCH route exists');
+  const route = text.slice(routeStart, routeEnd);
+  for (const required of [
+    'requireAuth',
+    'loadPpdbActor(uid)',
+    'requirePpdbPermission(actor, "ppdb.field.candidate-directory")',
+    'requirePpdbCandidatePatchPermissions(actor, req.body)',
+    'updateSupabasePpdbCandidate(actor.tenantId, actor.uid, req.params.candidateId, req.body)',
+  ]) assert.ok(route.includes(required), `Candidate writes require ${required}`);
+  const helperStart = text.indexOf('const requirePpdbCandidatePatchPermissions =');
+  const helperEnd = text.indexOf('const loadAcademicActor', helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, 'PPDB patch permission helper exists');
+  const helper = text.slice(helperStart, helperEnd);
+  for (const permission of ['ppdb.action.update-stage', 'ppdb.field.selection-status']) {
+    assert.ok(helper.includes(`requirePpdbPermission(actor, "${permission}")`), `Stage writes require ${permission}`);
+  }
+}
+assertPpdbStageWritePolicy(source);
+assert.throws(
+  () => assertPpdbStageWritePolicy(source.replace('requirePpdbPermission(actor, "ppdb.action.update-stage")', '')),
+  'The stage permission check detects a missing action guard',
+);
+
 // Mutation check proves the guard catches a private route that accidentally loses requireAuth.
 const profileRoute = 'app.get("/api/auth/profile", requireAuth,';
 assert.ok(source.includes(profileRoute), 'Expected profile route declaration was not found for mutation check.');
