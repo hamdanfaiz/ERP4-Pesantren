@@ -178,3 +178,15 @@ HTTP 413 jika batas terlampaui. Pengujian unit memeriksa batas 0, 1.000,
 10.000, dan 10.001 catatan. Urutan tambahan berdasarkan ID menjaga urutan
 tetap konsisten untuk nama yang sama saat mengambil halaman. Perubahan data
 di tengah pembacaan dengan offset masih dapat memengaruhi hasil.
+
+
+### Verifikasi hosting build a4196d0 — 16 Desember 2026
+
+Dashboard Hostinger menampilkan commit a4196d0 sebagai deployment staging
+aktif. Pemeriksaan GET untuk health, konfigurasi publik, target VQE, dan
+sidik sumber build lulus. Dua akun sintetis menjalankan 15/15 pembacaan pada
+tingkat 1, 3, dan 5 pengguna virtual, dengan batas satu permintaan per detik.
+p95 masing-masing 550,1 ms, 539,1 ms, dan 546,7 ms. Puncak HTTP satu
+permintaan, sehingga uji ini belum mengukur lima permintaan serentak.
+Tenant dan profil disuspensi, serta akun Auth uji diblokir. RSS hosting tidak
+tersedia. UAT Data Induk dan hak akses pada VQE lulus 1/1.

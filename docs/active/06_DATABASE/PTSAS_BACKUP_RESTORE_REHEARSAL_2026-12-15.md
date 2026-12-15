@@ -120,3 +120,17 @@ dan `ERP4_SYNTHETIC_MIGRATION_DB_URL` dari Supabase CLI lokal, lalu jalankan
 `ERP4_SYNTH_PG_BIN`. Skrip membuat dan menghapus hanya database uji acak.
 Skema fixture diperkecil sehingga hasil ini belum membuktikan kompatibilitas
 seluruh data dan layanan PTSAS.
+
+
+## Pemeriksaan hosting dan cadangan ulang 16 Desember 2026
+
+Preview staging Hostinger menampilkan commit a4196d0 dan sidik sumber
+cocok dengan checkout. Health dan konfigurasi publik mengarah ke VQE.
+Domain Production yang dikelola tim merespons health/live dan health/ready
+serta konfigurasi publik menunjuk PTSAS. Endpoint build-info tidak
+mengembalikan JSON, sehingga kesesuaian build Production belum terbukti.
+
+Dashboard PTSAS tetap menampilkan Free Plan does not include project
+backups. Banner juga menampilkan jadwal pemeliharaan 16 Desember pukul
+03.00–07.00 menurut tampilan dashboard. Cadangan eksternal aktual dan
+uji pemulihannya belum dibuktikan. Tidak ada perubahan database Production.
