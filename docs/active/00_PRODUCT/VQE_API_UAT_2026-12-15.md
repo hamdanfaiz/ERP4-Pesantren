@@ -31,6 +31,6 @@ Hasil baca API memakai tenant uji dan tidak membuktikan semua aksi tulis, semua 
 
 ## UAT browser RBAC lokal dengan VQE
 
-`scripts/test-rbac-browser-uat.mjs` menjalankan aplikasi dari checkout lokal dan Chrome headless dengan profil sementara. Akun Ustadz sintetis berhasil masuk. Izin bawaan menampilkan tab Pencapaian Tahfidz dan tombol Input Setoran. Setelah dua override disimpan dan akun masuk kembali di sesi browser baru, tab dan tombol tersebut hilang, sementara Riwayat Setoran tetap tersedia.
+`scripts/test-rbac-browser-uat.mjs` menjalankan aplikasi dari checkout lokal dan Chrome headless dengan profil sementara. Akun Ustadz sintetis berhasil masuk. Izin bawaan menampilkan tab Pencapaian Tahfidz dan tombol Input Setoran. Setelah dua override disimpan, pengujian memicu peristiwa fokus pada sesi yang masih terbuka. Tab dan tombol hilang, sementara Riwayat Setoran tetap tersedia. Login baru menunjukkan hasil yang sama. Setelah izin dipulihkan, sesi awal kembali menampilkan tab dan tombol.
 
 Pengujian ini memerlukan konfigurasi VQE privat, `ERP4_SUPABASE_TEST_TARGET=staging`, `ERP4_ALLOW_STAGING_MUTATIONS=true`, serta Chrome atau `CHROME_BIN`. Tenant dan profil uji disuspensi dan akun Auth diblokir sesudah pengujian. Pemeriksaan mencakup antarmuka lokal, belum membuktikan deployment hosting, semua izin kolom, atau seluruh peran.

@@ -97,7 +97,11 @@ async function connectPage(debugPort, origin) {
   await click('Masuk');
   await click('Tahfidz');
   await waitFor(() => hasButton('Riwayat Setoran'), 'Tahfidz tabs did not load.');
-  return { hasButton, close: async () => {
+  return { hasButton, focus: async () => {
+    await command('Page.bringToFront');
+    await waitFor(() => evaluate('document.visibilityState === "visible"'), 'Browser tab did not become visible.');
+    await evaluate('window.dispatchEvent(new Event("focus"))');
+  }, close: async () => {
     socket.close();
     sockets.delete(socket);
     await fetch(`http://127.0.0.1:${debugPort}/json/close/${targetInfo.id}`).catch(() => {});
@@ -141,20 +145,28 @@ try {
   const baseline = await connectPage(debugPort, origin);
   assert.equal(await baseline.hasButton('Pencapaian Tahfidz'), true, 'Default Ustadz permission shows the tab.');
   assert.equal(await baseline.hasButton('Input Setoran'), true, 'Default Ustadz permission shows the action.');
-  await baseline.close();
-  const update = await admin.from('profiles').update({ module_permissions: {
-    'tahfidz.tab.badges': false, 'tahfidz.action.record-setoran': false,
-  } })
-    .eq('tenant_id', tenantId).eq('user_id', uid).select('module_permissions').single();
-  assert.ok(!update.error && update.data.module_permissions['tahfidz.tab.badges'] === false
-    && update.data.module_permissions['tahfidz.action.record-setoran'] === false,
-    'The staging override was not persisted.');
+  const savePermissions = async (permissions) => {
+    const update = await admin.from('profiles').update({ module_permissions: permissions })
+      .eq('tenant_id', tenantId).eq('user_id', uid).select('module_permissions').single();
+    assert.ok(!update.error, 'The staging permissions could not be saved.');
+    assert.deepEqual(update.data.module_permissions, permissions, 'The staging permissions were not persisted.');
+  };
+  await savePermissions({ 'tahfidz.tab.badges': false, 'tahfidz.action.record-setoran': false });
+  await baseline.focus();
+  await waitFor(async () => !(await baseline.hasButton('Pencapaian Tahfidz'))
+    && !(await baseline.hasButton('Input Setoran')) && await baseline.hasButton('Riwayat Setoran'),
+  'The open session did not refresh its permissions on focus.');
   const restricted = await connectPage(debugPort, origin);
   assert.equal(await restricted.hasButton('Pencapaian Tahfidz'), false, 'The restricted tab must be hidden after login.');
   assert.equal(await restricted.hasButton('Input Setoran'), false, 'The restricted action must be hidden after login.');
   assert.equal(await restricted.hasButton('Riwayat Setoran'), true, 'An allowed tab must remain visible.');
   await restricted.close();
-  console.log('VQE browser RBAC UAT passed: login, default tab/action, persisted overrides, restricted tab/action and allowed tab.');
+  await savePermissions({});
+  await baseline.focus();
+  await waitFor(async () => await baseline.hasButton('Pencapaian Tahfidz') && await baseline.hasButton('Input Setoran'),
+    'The open session did not refresh restored permissions.');
+  await baseline.close();
+  console.log('VQE browser RBAC UAT passed: login, saved tab/action overrides, new and focused sessions, and restored permissions.');
 } finally {
   for (const socket of sockets) socket.close();
   browser?.kill();
