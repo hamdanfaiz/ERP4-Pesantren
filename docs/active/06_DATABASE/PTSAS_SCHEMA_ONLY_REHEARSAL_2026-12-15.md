@@ -47,3 +47,30 @@ perbandingan katalog dengan replay sumber bersih. Perbedaan posisi kolom dapat
 dilaporkan terpisah. Hasil ini belum membuktikan kelayakan penerapan pada data
 PTSAS aktual. Bridge tetap merupakan eksperimen, belum menjadi skrip promosi.
 Pemulihan cadangan aktual dan peninjauan hak serta dampak data tetap diperlukan.
+
+## Pemeriksaan ulang katalog dan ledger, 16 Desember
+
+Pembacaan metadata PTSAS pada 16 Desember cocok dengan seluruh 12 jenis sidik
+katalog dalam baseline 15 Desember, termasuk posisi kolom dan izin efektif.
+Katalog mencakup objek non-extension pada schema public dan private. Ledger
+berisi 100 versi sampai 20270316000000. Sidik versi dan nama dicatat pada
+scripts/fixtures/ptsas-ledger-summary-2026-12-16.json.
+
+Perbandingan baca-saja VQE dan PTSAS dengan sidik mentah juga mempertahankan
+daftar selisih objek sebelumnya. Satu sidik fungsi VQE berubah pada
+checkout_cooperative_wallet_sale_pre_wallet_guard, sesuai fungsi yang disentuh
+migrasi 20270416000000. Hash mentah sensitif terhadap akhir baris sehingga
+pemeriksaan katalog normalisasi tetap menjadi pembanding utama.
+
+Untuk mengulang pemeriksaan, hasilkan SQL dengan
+node scripts/check-ptsas-catalog-drift.mjs --sql
+lalu jalankan SELECT yang dihasilkan pada proyek PTSAS yang telah dipastikan.
+Simpan hanya JSON kolom snapshot di lokasi lokal terbatas. Pemeriksaan berkas
+dilakukan dengan
+node scripts/check-ptsas-catalog-drift.mjs --check snapshot.json --project-ref ptsasgdvgrbdtgyqieie
+
+Kode keluar 0 berarti cocok, 1 berarti ada perbedaan, dan 2 berarti input atau
+identitas proyek yang dinyatakan tidak valid. Identitas proyek harus diperiksa
+di konektor karena SQL tidak membuktikan identitas proyek. Perbedaan versi
+PostgreSQL atau search_path juga menahan hasil. Pemeriksaan ini tidak membaca
+baris aplikasi, Auth, atau objek Storage dan tidak membuktikan pemulihan data.
