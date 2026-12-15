@@ -44,3 +44,9 @@ Perbandingan sidik isi fungsi tanpa mengekspor isinya menunjukkan bahwa `create_
 Tinjau perilaku idempotensi dan penomoran Laundry serta pelindung kode GA pada salinan tersebut sebelum menerapkan migrasi tertunda. Jangan mengubah ledger atau menjalankan ulang migrasi hanya berdasarkan kecocokan sidik badan fungsi. Sidik tidak membuktikan hasil transaksi maupun keadaan data.
 
 CI juga merekonstruksi tiga variasi fungsi tersebut pada database lokal terisolasi dari source migrasi yang cocok dengan sidik badan dan konfigurasi yang tercatat. Hasil replay dalam kondisi ini disimpan terpisah sebagai `ptsas-function-drift-report.json`. Simulasi tidak menyalin data Production dan tidak merekonstruksi seluruh riwayat DDL.
+
+### Hasil perincian dan simulasi
+
+[Run diagnostik](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49532758605) menemukan perbedaan posisi hanya pada `public.candidates.created_by_user_id` dan `public.candidates.organization_unit_id`. Di Production posisinya masing-masing 58 dan 57. Urutan migrasi source menambahkan kolom pembuat lebih dahulu. Perbedaan ini menyangkut posisi fisik, dengan sidik definisi kolom yang cocok.
+
+Simulasi tiga fungsi mencocokkan sidik badan, mode keamanan, dan konfigurasi dengan metadata Production. Replay langsung tetap berhenti pada `20270412000000`. Dengan bridge diagnostik lokal, 78 migrasi dapat direplay. Pengujian pgTAP Laundry, sarana, dan penomoran setelah simulasi ditambahkan untuk memeriksa perilaku transaksi. Hasil ini belum menggantikan pengujian pada cadangan Production yang dipulihkan.
