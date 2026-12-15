@@ -19,6 +19,7 @@
 - [Audit katalog](../06_DATABASE/PTSAS_VQE_CATALOG_COMPARISON_2026-12-15.md) mencatat 177 versi VQE dan 100 versi PTSAS. Dari 77 versi source yang belum tercatat di PTSAS, 49 berada sebelum atau pada batas versi tertinggi Production.
 - [Audit kontrak RPC](../06_DATABASE/PTSAS_RPC_CONTRACT_AUDIT_2026-12-15.md) menemukan 39 lokasi panggilan dengan nama fungsi yang belum tersedia dan tiga ketidakcocokan argumen LMS di PTSAS. Pada VQE, nama dan bentuk argumen statis cocok. Empat penerus dinamis masih perlu ditinjau.
 - [Perbandingan rantai fungsi](../06_DATABASE/PTSAS_FUNCTION_CHAIN_COMPARISON_2026-12-15.md) menemukan dua definisi cocok, tujuh berbeda, dan empat belum ada di PTSAS dari 13 signature yang diperiksa. Perbandingan memakai metadata baca-saja.
+- Tinjauan definisi lanjutan mengidentifikasi perbedaan status pemasok, izin SuperAdmin, dan pemeriksaan pengulangan mutasi pada GA, Marketplace, Wakaf, serta Donasi. Sidik VQE untuk 13 signature cocok dengan replay source. Rincian dependensi dan batas bukti dicatat pada laporan yang sama.
 - [Preflight agregat](../06_DATABASE/RESTORED_PTSAS_BACKFILL_PREFLIGHT_READ_ONLY.sql) telah diperiksa pada VQE. Hasilnya belum mewakili data PTSAS. Jalankan pada salinan PTSAS yang dipulihkan setelah prasyarat tersedia.
 
 ## Gerbang sebelum promosi

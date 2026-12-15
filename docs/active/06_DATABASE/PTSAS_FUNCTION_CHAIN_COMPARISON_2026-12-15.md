@@ -36,3 +36,16 @@ Kode keluar 2 menandakan perbedaan. Pastikan kedua hasil berasal dari versi sour
 
 Simulasi ledger menunjukkan migrasi lama dapat menimpa pembungkus yang lebih baru. Rantai yang perlu ditinjau mencakup inventaris GA, Marketplace, pemasok Koperasi, aset Wakaf, dan Donasi. Lihat [rencana pemulihan](PTSAS_BACKUP_RESTORE_REHEARSAL_2026-12-15.md). Jangan menerapkan bridge eksperimen ke PTSAS tanpa backup, restore, dan pengujian pada salinan aktual. Tidak ada perubahan Production dalam pemeriksaan ini.
 
+## Tinjauan definisi dan dependensi
+
+Sidik 13 signature VQE cocok dengan replay source bersih. Pembandingan definisi katalog PTSAS dan VQE memberi rincian berikut.
+
+| Bagian | Temuan dan langkah validasi |
+| --- | --- |
+| Pemasok Koperasi | Pembungkus `manage_cooperative_supplier` sama setelah normalisasi spasi. Fungsi internal di PTSAS belum memasukkan status pemasok pada jalur create seperti VQE. Uji status aktif dan nonaktif serta pengulangan permintaan. Lihat `supabase/migrations/20261210000000_cooperative_supplier_import_status.sql` dan `20261231000000_cooperative_supplier_payload_idempotency.sql`. |
+| Inventaris GA | Pembungkus VQE memperlakukan pengecualian izin modul untuk SuperAdmin secara eksplisit. Fungsi legacy VQE membandingkan aktor dan isi mutasi dengan peristiwa terdahulu sebelum menerima pengulangan. PTSAS membaca ID peristiwa yang sudah ada. Uji permintaan identik dan berbeda, termasuk batas izin. Lihat `supabase/migrations/20261222000000_ga_inventory_event_payload_guard.sql` dan `20270222000000_extend_naming_series_business_identifiers.sql`. |
+| Marketplace | PTSAS belum memiliki `marketplace_mutation_requests` serta fungsi guard yang diperiksa. VQE menyimpan fingerprint dan menolak penggunaan ulang ID untuk mutasi berbeda. Uji pembuatan, perubahan stok, pengulangan, dan arsip. Lihat `supabase/migrations/20261213000000_marketplace_mutation_payload_guard.sql`. |
+| Wakaf dan Donasi | PTSAS belum memiliki `donation_mutation_requests`, dua guard yang diperiksa, dan pembungkus penomoran Donasi. VQE menyimpan fingerprint, memeriksa aktor dan operasi, serta menolak mutasi berbeda dengan ID yang sama. Uji penomoran, pencatatan, pengulangan, dan kompatibilitas catatan lama. Lihat `supabase/migrations/20261214000000_donation_mutation_payload_guard.sql` dan `20270225000000_restore_idempotency_for_generated_identifiers.sql`. |
+
+Perbedaan teks yang hilang setelah normalisasi spasi belum membuktikan kesetaraan perilaku. Pemeriksaan relasi memakai `to_regclass` dan definisi memakai `pg_get_functiondef` pada kedua proyek. Semua kueri hanya membaca katalog. Evaluasi urutan DDL, data lama, hak EXECUTE, dan hasil transaksi pada salinan PTSAS yang dipulihkan sebelum promosi.
+
