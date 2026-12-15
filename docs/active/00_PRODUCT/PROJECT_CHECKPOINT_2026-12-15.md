@@ -144,3 +144,11 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - [Diagnostik replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49521198874) lulus dengan batasan bridge yang telah dicatat. Ini tetap simulasi dari source.
 - Uji browser RBAC dengan akun sintetis, perubahan izin tab dan tindakan, penyembunyian kolom, pemuatan ulang izin, cakupan wali, dan leaderboard ditambahkan ke CI lokal. Hasil CI berikutnya perlu diperiksa.
 - Production tidak diubah. Pemulihan cadangan aktual, dampak data seed Pendidikan, dan urutan migrasi Production masih memerlukan bukti dari salinan terisolasi. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
+
+## Hasil akhir uji browser dan pemeriksaan riwayat
+
+- [CI head 5dbd0bd](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49523926144) lulus 3 dari 3 job. UAT Chrome lokal membuka 26 modul dan 125 tab standar. Uji RBAC browser juga lulus untuk pembatasan tab, tindakan, kolom, pemuatan ulang izin, cakupan Wali, dan penolakan aksi staf.
+- [Diagnostik head yang sama](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49523926096) lulus dengan batasan bridge yang terdokumentasi.
+- Konfigurasi publik di staging menunjuk VQE dan konfigurasi publik situs Production menunjuk PTSAS. Pembacaan ini tidak membuktikan versi server, flag server, atau UAT setelah login.
+- Riwayat [kesiapan komersial](COMMERCIAL_READINESS.md) dipulihkan dari main dan catatan tambahan cabang dipertahankan. Pemeriksaan awal seluruh 241 berkas berubah dan ditambahkan menemukan satu dokumen yang terpotong.
+- Production tidak diubah. Bukti pemulihan cadangan aktual, dampak seed Pendidikan, dan urutan migrasi aman masih terbuka. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
