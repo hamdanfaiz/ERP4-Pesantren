@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validatePublicConfig, verifyDeployment } from './verify-deployment-target.mjs';
+import { validateBuildInfo, validatePublicConfig, verifyDeployment } from './verify-deployment-target.mjs';
 
 const expected = 'https://vqemuyzveuirlkvdggjd.supabase.co';
 const config = {
@@ -36,3 +36,15 @@ await assert.rejects(() => verifyDeployment({
   fetchImpl: async () => ({ ok: false, status: 503 }),
 }), /HTTP 503/);
 console.log('Pemeriksaan target deployment, kesiapan, dan kerahasiaan konfigurasi publik lulus.');
+
+const sha = 'a'.repeat(64);
+const buildInfo = { scope: 'erp4-runtime-v1', sourceSha256: sha };
+validateBuildInfo(buildInfo, sha);
+assert.throws(() => validateBuildInfo(buildInfo, 'b'.repeat(64)), /berbeda/);
+assert.throws(() => validateBuildInfo(buildInfo, 'invalid'), /SHA-256/);
+const withBuild = async (url, options) => url.endsWith('/build-info.json')
+  ? { ok: true, json: async () => buildInfo } : fetchFor()(url, options);
+assert.equal((await verifyDeployment({ baseUrl: 'https://example.com', expectedSupabaseUrl: expected,
+  expectedSourceSha256: sha, fetchImpl: withBuild })).status, 'passed');
+await assert.rejects(() => verifyDeployment({ baseUrl: 'https://example.com', expectedSupabaseUrl: expected,
+  expectedSourceSha256: 'b'.repeat(64), fetchImpl: withBuild }), /berbeda/);

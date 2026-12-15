@@ -62,6 +62,9 @@ jobs:
       - name: Verify VQE UAT runner safeguards
         run: npm run test:uat-vqe-runner
 
+      - name: Verify build source fingerprint
+        run: npm run test:build-source-fingerprint
+
       - name: Typecheck
         run: bun run lint
 
@@ -256,6 +259,9 @@ jobs:
 
       - name: Build client and server
         run: bun run build
+
+      - name: Match build fingerprint to checkout
+        run: node scripts/build-source-fingerprint.mjs --check
 
       - name: Verify compiled application artifacts contain no Firebase runtime
         run: node scripts/test-built-artifacts-no-firebase.mjs

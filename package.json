@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:deployment-target": "node scripts/test-deployment-target.mjs",
+    "test:build-source-fingerprint": "node scripts/test-build-source-fingerprint.mjs",
     "uat:vqe": "node scripts/run-vqe-uat.mjs",
     "test:uat-vqe-runner": "node scripts/test-vqe-uat-runner.mjs",
     "test:ci-coverage": "node scripts/test-package-test-ci-coverage.mjs",

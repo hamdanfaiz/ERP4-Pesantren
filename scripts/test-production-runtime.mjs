@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
+import { computeSourceFingerprint, fingerprintScope } from './build-source-fingerprint.mjs';
 
 const require = createRequire(import.meta.url);
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -57,6 +58,12 @@ try {
   assert.ok(child.exitCode === null, `Production server exited before becoming ready. ${output.slice(-1500)}`);
   assert.equal(pageResponse?.status, 200, `Production server did not serve its built frontend. ${output.slice(-1500)}`);
   assert.match(pageResponse.headers.get('content-type') || '', /text\/html/i);
+
+  const buildInfo = await fetch(baseUrl + '/build-info.json');
+  assert.equal(buildInfo.status, 200, 'Build identity is served.');
+  const fingerprint = await buildInfo.json();
+  assert.equal(fingerprint.scope, fingerprintScope);
+  assert.equal(fingerprint.sourceSha256, computeSourceFingerprint(process.cwd()), 'Served build matches the checkout.');
 
   const protectedApi = await fetch(`${baseUrl}/api/users`);
   assert.equal(protectedApi.status, 401, 'Protected APIs must still reject requests without Supabase authentication.');

@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
+import { fingerprintScope } from './build-source-fingerprint.mjs';
 
 function serviceOrigin(value, label) {
   let url;
@@ -45,7 +46,21 @@ export function validatePublicConfig(config, expectedSupabaseUrl) {
   return { publicConfigKeys: Object.keys(config).length };
 }
 
-export async function verifyDeployment({ baseUrl, expectedSupabaseUrl, fetchImpl = fetch }) {
+function assertSourceSha256(value) {
+  if (typeof value !== 'string' || !/^[a-f0-9]{64}$/.test(value)) {
+    throw new Error('Sidik sumber harus berupa SHA-256 heksadesimal huruf kecil.');
+  }
+}
+
+export function validateBuildInfo(info, expectedSourceSha256) {
+  assertSourceSha256(expectedSourceSha256);
+  if (info?.scope !== fingerprintScope || info?.sourceSha256 !== expectedSourceSha256) {
+    throw new Error('Sidik build deployment berbeda dari sumber yang diharapkan.');
+  }
+}
+
+export async function verifyDeployment({ baseUrl, expectedSupabaseUrl, expectedSourceSha256, fetchImpl = fetch }) {
+  if (expectedSourceSha256 !== undefined) assertSourceSha256(expectedSourceSha256);
   const origin = serviceOrigin(baseUrl, 'Origin aplikasi');
   serviceOrigin(expectedSupabaseUrl, 'Origin Supabase tujuan');
   const read = async (path) => {
@@ -63,18 +78,23 @@ export async function verifyDeployment({ baseUrl, expectedSupabaseUrl, fetchImpl
   ]);
   if (live?.status !== 'live') throw new Error('Pemeriksaan layanan belum lulus.');
   if (ready?.status !== 'ready') throw new Error('Pemeriksaan kesiapan backend belum lulus.');
+  if (expectedSourceSha256 !== undefined) {
+    validateBuildInfo(await read('/build-info.json'), expectedSourceSha256);
+  }
   return { status: 'passed', ...validatePublicConfig(config, expectedSupabaseUrl) };
 }
 
 async function main() {
   const { values } = parseArgs({ options: {
     'base-url': { type: 'string' }, 'expected-supabase-url': { type: 'string' },
+    'expected-source-sha256': { type: 'string' },
   } });
   if (!values['base-url'] || !values['expected-supabase-url']) {
     throw new Error('Gunakan --base-url dan --expected-supabase-url.');
   }
   const result = await verifyDeployment({
     baseUrl: values['base-url'], expectedSupabaseUrl: values['expected-supabase-url'],
+    expectedSourceSha256: values['expected-source-sha256'],
   });
   console.log(JSON.stringify(result));
 }
