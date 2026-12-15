@@ -18,7 +18,7 @@ INSERT INTO public.profiles (user_id, tenant_id, email, display_name, role, stat
 INSERT INTO public.organization_units (id, tenant_id, code, name, unit_type, created_by_user_id, updated_by_user_id) VALUES
   ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'UAT-A', 'Unit Uji A', 'pesantren', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001'),
   ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', 'UAT-B', 'Unit Uji B', 'pesantren', '10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002');
-INSERT INTO public.tenant_reference_items (id, tenant_id, domain, code, name, organization_unit_id, created_by_user_id, updated_by_user_id) VALUES
-  ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'finance_fee_type', 'UAT-A', 'Biaya Uji A', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001'),
-  ('40000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', 'finance_fee_type', 'UAT-B', 'Biaya Uji B', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002');
+INSERT INTO public.tenant_reference_items (id, tenant_id, domain, code, name, description, organization_unit_id, created_by_user_id, updated_by_user_id) VALUES
+  ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'finance_fee_type', 'UAT-A', 'Biaya Uji A', 'Referensi biaya sintetis untuk pengujian pemulihan A', '30000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001'),
+  ('40000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000002', 'finance_fee_type', 'UAT-B', 'Biaya Uji B', 'Referensi biaya sintetis untuk pengujian pemulihan B', '30000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002');
 COMMIT;

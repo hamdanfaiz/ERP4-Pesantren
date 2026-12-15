@@ -80,3 +80,7 @@ UAT browser lokal juga memeriksa tampilan Ringkasan dan peringkat Tahfidz di Pus
 ## UAT sirkulasi dan transaksi keuangan
 
 `scripts/test-library-finance-uat-http.mjs` memeriksa katalog, peminjaman, batas eksemplar, pengembalian, pengulangan permintaan, dan isolasi tenant. Uji Keuangan mencakup penerbitan serta pelunasan tagihan, persetujuan pengeluaran oleh akun lain, penolakan persetujuan sendiri, pencatatan ledger satu kali, dan penguncian serta pembukaan buku. Pengujian lulus pada API lokal dengan tenant sintetis VQE yang kemudian diisolasi. Alur akuntansi berpasangan belum dinyatakan lengkap.
+
+## UAT alur SDM dan Asrama
+
+`scripts/test-hris-boarding-workflows-uat-http.mjs` memeriksa data pegawai, pola dan penugasan shift, benturan, pembatalan, serta persetujuan cuti. Untuk Asrama, pengujian mencakup kedisiplinan, audit kebersihan, tiket fasilitas Santri, penyelesaian oleh Admin, pengulangan, dan isolasi tenant. UAT lulus melalui API lokal dengan data sintetis VQE yang kemudian diisolasi.
