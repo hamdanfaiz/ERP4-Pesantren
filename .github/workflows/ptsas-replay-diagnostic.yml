@@ -14,6 +14,9 @@ on:
       - 'scripts/fixtures/ptsas-ledger-versions-2026-12-15.json'
       - 'scripts/diagnose-ptsas-migration-replay.mjs'
       - 'scripts/lib/ptsas-bridge-candidates.mjs'
+      - 'scripts/lib/ptsas-strict-rehearsal.mjs'
+      - 'scripts/test-ptsas-strict-rehearsal-sequence.mjs'
+      - 'scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-16.json'
       - 'scripts/test-ptsas-bridge-candidates.mjs'
       - 'scripts/compare-replay-catalog.mjs'
       - 'scripts/compare-schema-rehearsal-catalog.mjs'
@@ -122,6 +125,29 @@ jobs:
       - name: Verify database suite after recorded drift rehearsal
         if: steps.replay.outputs.bridge_ok == 'true'
         run: supabase test db --local
+      - name: Verify pinned strict rehearsal sequence
+        run: node scripts/test-ptsas-strict-rehearsal-sequence.mjs
+      - name: Replay pinned sequence against synthetic recorded drift
+        if: steps.replay.outputs.bridge_ok == 'true'
+        shell: bash
+        run: |
+          db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
+          if [[ ! "$db_url" =~ ^postgresql://postgres:postgres@127\.0\.0\.1:[0-9]+/postgres$ ]]; then
+            echo "Refusing a non-local database." >&2
+            exit 1
+          fi
+          supabase db reset --local --version 20260603000000 --no-seed
+          export ERP4_DIAGNOSTIC_LOCAL_ONLY=true ERP4_DIAGNOSTIC_DB_URL="$db_url"
+          ERP4_DIAGNOSTIC_STRICT_SEQUENCE=true \
+            ERP4_DIAGNOSTIC_SIMULATE_RECORDED_FUNCTION_DRIFT=true \
+            ERP4_DIAGNOSTIC_SYNTHETIC_FIXTURE=true \
+            ERP4_DIAGNOSTIC_REPORT="$RUNNER_TEMP/ptsas-strict-report.json" \
+            node scripts/diagnose-ptsas-migration-replay.mjs
+          node -e "const r=require(process.env.RUNNER_TEMP+'/ptsas-strict-report.json'); if(r.status!=='replayed'||r.strictSequence?.status!=='verified'||!r.syntheticFixtureVerified||!r.functionDriftSimulation?.verified) process.exit(1)"
+          supabase test db --local
+          node scripts/compare-replay-catalog.mjs capture "$RUNNER_TEMP/ptsas-strict-catalog.json"
+          supabase db reset --local --no-seed
+          node scripts/compare-replay-catalog.mjs compare "$RUNNER_TEMP/ptsas-strict-catalog.json" "$RUNNER_TEMP/ptsas-strict-catalog-diff.json"
       - name: Require a completed synthetic replay
         if: steps.replay.outputs.bridge_ok != 'true'
         run: echo 'Synthetic replay did not complete, even with the diagnostic bridge.' >&2; exit 1
@@ -148,5 +174,7 @@ jobs:
             ${{ runner.temp }}/ptsas-replay-report.json
             ${{ runner.temp }}/ptsas-function-drift-report.json
             ${{ runner.temp }}/ptsas-catalog-diff.json
+            ${{ runner.temp }}/ptsas-strict-report.json
+            ${{ runner.temp }}/ptsas-strict-catalog-diff.json
             ${{ runner.temp }}/source-function-fingerprints.json
           if-no-files-found: warn

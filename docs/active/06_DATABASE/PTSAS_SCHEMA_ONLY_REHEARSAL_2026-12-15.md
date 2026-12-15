@@ -32,3 +32,18 @@ Pemulihan rantai tambahan untuk Laundry, Koperasi, Wakaf, dan Donasi dilakukan p
 Simulasi memakai eksekusi SQL lokal, bukan `supabase db push` terhadap Production. Skrip tidak mencatat ulang ledger Production. Tidak ada perubahan pada PTSAS atau VQE selama simulasi ini. Perbedaan posisi kolom dapat diabaikan oleh konsumen yang memakai nama kolom, tetapi tetap perlu ditinjau. Mengubah urutan fisik kolom dapat memerlukan operasi yang merusak. Jangan lakukan perubahan tersebut tanpa analisis dan persetujuan terpisah.
 
 Pemulihan lengkap dan pengujian data nyata belum dilakukan. Status promosi Production tetap tertahan sampai bukti pemulihan dan kompatibilitas data tersedia. Lihat [rencana pemulihan](PTSAS_BACKUP_RESTORE_REHEARSAL_2026-12-15.md) dan [perbandingan PTSAS/VQE](PTSAS_VQE_CATALOG_COMPARISON_2026-12-15.md).
+## Urutan replay yang dipatok
+
+`scripts/lib/ptsas-strict-rehearsal.mjs` membangun urutan eksperimen dari
+manifest sumber dan sidik SQL bridge. Urutan tersimpan pada
+`scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-16.json` mencakup
+78 migrasi dan tiga tahap bridge. Bridge GA dan Marketplace dijalankan sebelum
+`20270412000000`, lalu rantai fungsi lain dipulihkan sesudah migrasi terakhir.
+Pemeriksaan sumber, urutan, dan sidik SQL harus cocok sebelum replay lokal.
+
+Workflow diagnostik menjalankan urutan tersebut pada Supabase lokal sintetis
+dengan simulasi perbedaan fungsi PTSAS. Pengujian mencakup suite database dan
+perbandingan katalog dengan replay sumber bersih. Perbedaan posisi kolom dapat
+dilaporkan terpisah. Hasil ini belum membuktikan kelayakan penerapan pada data
+PTSAS aktual. Bridge tetap merupakan eksperimen, belum menjadi skrip promosi.
+Pemulihan cadangan aktual dan peninjauan hak serta dampak data tetap diperlukan.

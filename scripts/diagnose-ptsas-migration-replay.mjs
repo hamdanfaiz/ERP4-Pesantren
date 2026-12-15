@@ -1,4 +1,5 @@
 import { buildPtsasBridge, sourceFunction } from './lib/ptsas-bridge-candidates.mjs';
+import { verifyStrictSequence } from './lib/ptsas-strict-rehearsal.mjs';
 import { compareCatalogSummary, compareCatalogDetails } from './lib/compare-catalog-summary.mjs';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -40,6 +41,25 @@ function sqlError(result) {
   return String(result.stderr || result.error?.code || 'psql failed').split(/\r?\n/)
     .find((line) => line.includes('ERROR:'))?.replace(/\s+/g, ' ').slice(0, 300) || 'psql failed';
 }
+const strictSequence = process.env.ERP4_DIAGNOSTIC_STRICT_SEQUENCE === 'true' ? verifyStrictSequence() : null;
+if (strictSequence && process.env.ERP4_DIAGNOSTIC_TEST_GA_BRIDGE === 'true') {
+  throw new Error('Strict and fallback bridge modes cannot be combined.');
+}
+let strictCursor = 0;
+function consumeStrictStep(kind, value) {
+  if (!strictSequence) return;
+  const step = strictSequence.steps[strictCursor++];
+  if (!step || step.kind !== kind || (kind === 'migration' ? step.version : step.bridge) !== value) {
+    throw new Error('Unexpected strict rehearsal step: ' + kind + ' ' + value);
+  }
+}
+function applyStrictBridge(name) {
+  consumeStrictStep('bridge', name);
+  const ok = name === 'ga' ? testGaBridge()
+    : name === 'marketplace' ? testMarketplaceBridge() : testRemainingFunctionChains();
+  if (!ok) throw new Error('Strict local bridge precondition failed: ' + name);
+}
+
 const state = psql(['-At', '-c', "SELECT count(*) || ':' || min(version) FROM supabase_migrations.schema_migrations"]);
 if (state.status !== 0 || state.stdout.trim() !== '1:' + baseline[0]) {
   throw new Error('Reset the isolated local database to the first source migration before replay.');
@@ -163,6 +183,13 @@ function simulateRecordedFunctionDrift() {
 
 for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pending]]) {
   for (const version of versions) {
+    if (strictSequence && phase === 'pending') {
+      if (version === '20270412000000') {
+        applyStrictBridge('ga');
+        applyStrictBridge('marketplace');
+      }
+      consumeStrictStep('migration', version);
+    }
     const error = apply(version);
     if (error) {
       Object.assign(report, { status: phase === 'baseline' ? 'baseline_unreproducible' : 'pending_replay_failed', phase, version, error });
@@ -182,6 +209,12 @@ for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pe
     report.syntheticFixtureSeeded = true;
   }
 }
+if (strictSequence && report.status === 'replayed') {
+  applyStrictBridge('remaining');
+  if (strictCursor !== strictSequence.steps.length) throw new Error('Strict rehearsal ended before all steps ran.');
+  report.strictSequence = { status: 'verified', steps: strictCursor, bridges: ['ga', 'marketplace', 'remaining'] };
+}
+
 if (process.env.ERP4_DIAGNOSTIC_TEST_GA_BRIDGE === 'true'
   && report.status === 'pending_replay_failed' && report.version === '20270412000000'
   && report.error.includes('manage_ga_inventory_item(')) {

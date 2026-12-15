@@ -11,6 +11,8 @@ const inputs = [
   'scripts/plan-ptsas-cutover-rehearsal.mjs',
   'scripts/diagnose-ptsas-migration-replay.mjs',
   'scripts/lib/ptsas-bridge-candidates.mjs',
+  'scripts/lib/ptsas-strict-rehearsal.mjs',
+  'scripts/test-ptsas-strict-rehearsal-sequence.mjs',
   'scripts/preflight-supabase-migrations.mjs',
   'scripts/test-ptsas-ledger-review.mjs',
   'scripts/compare-replay-catalog.mjs',
