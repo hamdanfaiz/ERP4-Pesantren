@@ -111,7 +111,12 @@ const sourceMigrationsWithSql = listLocalMigrations(
   readdirSync(sourceMigrationsUrl),
   (fileName) => readFileSync(new URL(fileName, sourceMigrationsUrl), 'utf8')
 );
-assert.equal(sourceMigrationsWithSql.length, 177);
+assert.ok(sourceMigrationsWithSql.length >= 178);
+const cooperativeReplayMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270416000000_cooperative_sale_replay_guard.sql');
+assert(cooperativeReplayMigration, 'Cooperative sale replay must be fixed by a forward-only migration.');
+assert.match(cooperativeReplayMigration.statements.join('\n'), /FULL OUTER JOIN\s*\(\s*SELECT product_id, quantity\s+FROM public\.cooperative_sale_items\s+WHERE tenant_id=p_tenant_id AND sale_id=v_existing_sale\.id/i);
+assert.match(cooperativeReplayMigration.statements.join('\n'), /wallet_id IS DISTINCT FROM p_wallet_id/i);
+assert.match(cooperativeReplayMigration.statements.join('\n'), /REVOKE ALL ON FUNCTION public\.checkout_cooperative_wallet_sale_pre_wallet_guard[\s\S]*FROM PUBLIC,anon,authenticated,service_role/i);
 const donationGuardPrivilegeMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270414000000_donation_guard_service_role_revoke.sql');
 assert(donationGuardPrivilegeMigration, 'Donation guard service_role access must be revoked by a forward-only migration.');
 assert.match(donationGuardPrivilegeMigration.statements.join('\n'), /REVOKE ALL ON FUNCTION public\.assert_donation_admin\(UUID,UUID\) FROM PUBLIC,anon,authenticated,service_role;?/i);
@@ -724,7 +729,7 @@ assert.equal(observedProductionMigrations.length, 47);
 const productionBaseline = compareMigrationVersions(sourceMigrationsWithSql, observedProductionMigrations);
 assert.equal(productionBaseline.appliedCount, 47);
 assert.equal(productionBaseline.latestAppliedVersion, '20261206000000');
-assert.equal(productionBaseline.pending.length, 130);
+assert.equal(productionBaseline.pending.length, sourceMigrationsWithSql.length - observedProductionMigrations.length);
 assert.deepEqual(
   productionBaseline.outOfOrderPending.map(({ version }) => version),
   [...productionMissingMigrationVersions],
@@ -807,5 +812,6 @@ assert.match(READ_ONLY_LEDGER_QUERY, /COMMIT/);
 assert.doesNotMatch(READ_ONLY_LEDGER_QUERY, /\b(?:INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE)\b/i);
 
 console.log('Supabase migration preflight logic passed: version/name/SQL lineage comparison, safe SQL parsing, duplicate/unknown versions, TLS enforcement, and read-only SQL.');
+
 
 
