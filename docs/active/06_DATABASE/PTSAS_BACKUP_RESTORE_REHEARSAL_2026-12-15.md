@@ -95,3 +95,9 @@ Dashboard PTSAS menampilkan Free Plan does not include project backups. Tidak ad
 Uji CI terbaru menjalankan arsip sintetis terenkripsi dan pemulihan lokal terisolasi. Hasilnya membuktikan mekanisme uji pada data sintetis. Untuk data PTSAS aktual masih diperlukan otorisasi pencadangan data sensitif, koneksi baca yang aman, pengelolaan kunci terpisah, dan tempat pemulihan terisolasi yang disetujui. Cakupan Storage dan konfigurasi layanan memerlukan prosedur tersendiri.
 
 [Audit katalog keamanan](PTSAS_SECURITY_ADVISORS_2026-12-16.md) mencatat pemeriksaan ulang fungsi, RLS, dan indeks. Peringatan keamanan dan urutan migrasi harus dinilai kembali sebelum perubahan Production.
+
+## Latihan PostgreSQL 17 di Windows, 16 Desember
+
+Skrip `scripts/test-windows-postgres-restore.mjs` telah lulus pada PostgreSQL 17.12 Windows. Skrip membuat klaster sementara di loopback, memasukkan data sintetis, membuat arsip terenkripsi, memverifikasi dan memulihkannya ke database terpisah. Jumlah baris, relasi, RLS, dan policy dibandingkan. Kunci uji hanya berada di memori. Klaster dihentikan dan folder sementara dibersihkan setelah uji.
+
+Untuk mengulang, arahkan `ERP4_SYNTH_PG_BIN` ke direktori bin PostgreSQL 17 tepercaya dan jalankan `node scripts/test-windows-postgres-restore.mjs`. Biner Windows yang digunakan berasal dari [EDB](https://www.enterprisedb.com/download-postgresql-binaries), dengan SHA-256 arsip `a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08` sesuai checksum penerbit. Latihan ini memakai data sintetis saja dan belum membuktikan pemulihan PTSAS aktual.
