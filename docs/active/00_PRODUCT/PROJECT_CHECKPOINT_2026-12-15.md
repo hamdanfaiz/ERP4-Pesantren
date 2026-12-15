@@ -31,6 +31,8 @@
 
 - [UAT UKS VQE](../../../scripts/test-healthcare-uat-http.mjs) lulus simpan dan perbarui rekam sintetis, kunjungan, katalog obat, mutasi stok, penolakan perubahan permintaan yang sama, pembatasan izin, dan isolasi tenant.
 
+- [UAT LMS VQE](../../../scripts/test-lms-uat-http.mjs) lulus katalog, pendaftaran kursus, progres, catatan, pengumpulan dan penilaian tugas, pengulangan permintaan, serta isolasi tenant. Ustadz tanpa izin pengelolaan pendaftaran ditolak.
+
 ## Gerbang sebelum promosi
 
 1. Pastikan seluruh CI head terbaru lulus, termasuk migrasi pada database sintetis, API, dan pgTAP.
