@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -21,11 +21,9 @@ assert.equal(target, 'staging', 'This test requires explicitly enabled VQE stagi
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const tenantId = randomUUID();
-const email = `rbac-browser-${tenantId}@example.test`;
-const password = `Uat-${randomUUID()}-Aa1!`;
 let tenantCreated = false;
-let uid;
-let profileCreated = false;
+const authIds = [];
+const profileIds = [];
 let server;
 let browser;
 let profileDir;
@@ -48,7 +46,7 @@ async function waitFor(check, message, timeout = 60000) {
   throw new Error(message);
 }
 
-async function connectPage(debugPort, origin) {
+async function connectPage(debugPort, origin, { email, password }) {
   const response = await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' });
   assert.ok(response.ok, 'Chrome page creation failed.');
   const targetInfo = await response.json();
@@ -83,7 +81,8 @@ async function connectPage(debugPort, origin) {
   const button = (label) => `Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === ${JSON.stringify(label)} && b.getClientRects().length > 0)`;
   const hasButton = (label) => evaluate(`Boolean(${button(label)})`);
   const click = async (label) => {
-    await waitFor(() => hasButton(label), `Button ${label} was not available.`);
+    await waitFor(() => evaluate(`Boolean(${button(label)} && !(${button(label)}).disabled)`),
+      `Button ${label} was not available.`, 25000);
     await evaluate(`${button(label)}.click()`);
   };
   await command('Page.enable');
@@ -95,9 +94,17 @@ async function connectPage(debugPort, origin) {
     await command('Input.insertText', { text: value });
   }
   await click('Masuk');
-  await click('Tahfidz');
+  try {
+    await click('Tahfidz');
+  } catch {
+    const state = await evaluate(`({ login: Boolean(document.querySelector('#login-email')),
+      hasAlert: Boolean(document.querySelector('[role="alert"]')),
+      menu: Array.from(document.querySelectorAll('button')).map(b => b.textContent.trim())
+        .filter(t => ['Ringkasan', 'Tahfidz', 'Masuk', 'Masuk ke Sistem', 'Manajemen Pengguna'].includes(t)) })`);
+    throw new Error('Tahfidz navigation failed: ' + JSON.stringify(state));
+  }
   await waitFor(() => hasButton('Riwayat Setoran'), 'Tahfidz tabs did not load.');
-  return { hasButton, focus: async () => {
+  return { hasButton, click, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`), focus: async () => {
     await command('Page.bringToFront');
     await waitFor(() => evaluate('document.visibilityState === "visible"'), 'Browser tab did not become visible.');
     await evaluate('window.dispatchEvent(new Event("focus"))');
@@ -108,18 +115,96 @@ async function connectPage(debugPort, origin) {
   } };
 }
 
+async function createAccount(role) {
+  const email = `rbac-${role}-${tenantId}@example.test`;
+  const password = `Uat-${randomUUID()}-Aa1!`;
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error || !created.data.user) throw new Error('Synthetic account creation failed.');
+  const uid = created.data.user.id;
+  authIds.push(uid);
+  const profile = await admin.from('profiles').insert({ user_id: uid, tenant_id: tenantId, email,
+    display_name: `UAT ${role} Browser`, role, status: 'active', module_permissions: {} });
+  if (profile.error) throw new Error('Synthetic profile creation failed.');
+  profileIds.push(uid);
+  return { uid, email, password };
+}
+
+async function createLearnerAndGuardian() {
+  const learner = await createAccount('santri');
+  const guardian = await createAccount('wali_santri');
+  const suffix = tenantId.slice(0, 8);
+  const candidateId = randomUUID();
+  const studentId = randomUUID();
+  const otherCandidateId = randomUUID();
+  const otherStudentId = randomUUID();
+  const guardianId = randomUUID();
+  const grade = await admin.from('tenant_reference_items').insert({ tenant_id: tenantId,
+    domain: 'academic_grade_level', code: `UAT-${suffix}`, name: 'VII', description: 'Jenjang UAT browser',
+    status: 'active', nis_grade_code: '07', created_by_user_id: learner.uid, updated_by_user_id: learner.uid,
+  }).select('id').single();
+  if (grade.error) throw new Error('Synthetic grade creation failed.');
+  const identity = () => ({ nik_ciphertext: `\\x${randomBytes(44).toString('hex')}`,
+    nik_fingerprint: `\\x${randomBytes(32).toString('hex')}` });
+  const candidate = await admin.from('candidates').insert({ id: candidateId, tenant_id: tenantId,
+    registration_id: `UAT-${suffix}`, name: 'Santri UAT Browser', grade: 'VII',
+    grade_level_reference_id: grade.data.id, ...identity() });
+  if (candidate.error) throw new Error('Synthetic candidate creation failed.');
+  const student = await admin.from('students').insert({ id: studentId, tenant_id: tenantId,
+    source_candidate_id: candidateId, nis: String(randomInt(1000000000, 2000000000)),
+    name: 'Santri UAT Browser', gender: 'L', grade: 'VII', grade_level_reference_id: grade.data.id,
+    status: 'Active', ...identity() });
+  if (student.error) throw new Error('Synthetic student creation failed.');
+  const otherCandidate = await admin.from('candidates').insert({ id: otherCandidateId, tenant_id: tenantId,
+    registration_id: `UAT-OTHER-${suffix}`, name: 'Santri Pembanding UAT', grade: 'VII',
+    grade_level_reference_id: grade.data.id, ...identity() });
+  if (otherCandidate.error) throw new Error('Synthetic comparison candidate creation failed.');
+  const otherStudent = await admin.from('students').insert({ id: otherStudentId, tenant_id: tenantId,
+    source_candidate_id: otherCandidateId, nis: String(randomInt(2000000000, 3000000000)),
+    name: 'Santri Pembanding UAT', gender: 'L', grade: 'VII', grade_level_reference_id: grade.data.id,
+    status: 'Active', ...identity() });
+  if (otherStudent.error) throw new Error('Synthetic comparison student creation failed.');
+  const link = await admin.from('profiles').update({ linked_santri_id: studentId })
+    .eq('tenant_id', tenantId).eq('user_id', learner.uid);
+  if (link.error) throw new Error('Synthetic student link failed.');
+  const guardianRow = await admin.from('guardians').insert({ id: guardianId, tenant_id: tenantId,
+    source_candidate_id: candidateId, name: 'Wali UAT Browser', phone: '080000000000', status: 'active' });
+  if (guardianRow.error) throw new Error('Synthetic guardian creation failed.');
+  const relations = await Promise.all([
+    admin.from('guardian_students').insert({ tenant_id: tenantId, guardian_id: guardianId,
+      student_id: studentId, relationship: 'Wali' }),
+    admin.from('guardian_user_accounts').insert({ tenant_id: tenantId, guardian_id: guardianId,
+      user_id: guardian.uid, status: 'active' }),
+  ]);
+  if (relations.some((result) => result.error)) throw new Error('Synthetic guardian relationship failed.');
+  return { learner, guardian, studentId, otherStudentId };
+}
+
+async function verifyLearnerScope(account, studentId, otherStudentId, origin) {
+  const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const session = await auth.auth.signInWithPassword({ email: account.email, password: account.password });
+  if (session.error || !session.data.session) throw new Error('Synthetic scope login failed.');
+  const headers = { Authorization: `Bearer ${session.data.session.access_token}` };
+  try {
+    const response = await fetch(new URL('/api/tahfidz/snapshot', origin), { headers });
+    assert.equal(response.status, 200, 'Learner or guardian snapshot is readable.');
+    const snapshot = await response.json();
+    assert.ok(snapshot.roster.some((row) => row.id === studentId), 'Linked student is present.');
+    assert.ok(snapshot.roster.every((row) => row.id !== otherStudentId && row.id === studentId),
+      'Unlinked student is excluded.');
+    const write = await fetch(new URL('/api/tahfidz/records', origin), { method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' }, body: '{"record":{}}' });
+    assert.equal(write.status, 403, 'Learner or guardian cannot submit staff records.');
+    await write.body?.cancel();
+  } finally {
+    await auth.auth.signOut({ scope: 'local' });
+  }
+}
+
 try {
   const tenant = await admin.from('tenants').insert({ id: tenantId,
     slug: `rbac-browser-${tenantId.slice(0, 12)}`, name: 'UAT Browser RBAC Sintetis', status: 'active' });
   if (tenant.error) throw new Error('Synthetic tenant creation failed.');
   tenantCreated = true;
-  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-  if (created.error || !created.data.user) throw new Error('Synthetic account creation failed.');
-  uid = created.data.user.id;
-  const profile = await admin.from('profiles').insert({ user_id: uid, tenant_id: tenantId, email,
-    display_name: 'UAT Ustadz Browser', role: 'ustadz', status: 'active', module_permissions: {} });
-  if (profile.error) throw new Error('Synthetic profile creation failed.');
-  profileCreated = true;
 
   const appPort = await port();
   const origin = `http://127.0.0.1:${appPort}/`;
@@ -142,12 +227,13 @@ try {
   await waitFor(() => existsSync(activePort), 'Chrome debugging endpoint did not start.', 20000);
   const debugPort = readFileSync(activePort, 'utf8').split(/\r?\n/)[0];
 
-  const baseline = await connectPage(debugPort, origin);
+  const teacher = await createAccount('ustadz');
+  const baseline = await connectPage(debugPort, origin, teacher);
   assert.equal(await baseline.hasButton('Pencapaian Tahfidz'), true, 'Default Ustadz permission shows the tab.');
   assert.equal(await baseline.hasButton('Input Setoran'), true, 'Default Ustadz permission shows the action.');
   const savePermissions = async (permissions) => {
     const update = await admin.from('profiles').update({ module_permissions: permissions })
-      .eq('tenant_id', tenantId).eq('user_id', uid).select('module_permissions').single();
+      .eq('tenant_id', tenantId).eq('user_id', teacher.uid).select('module_permissions').single();
     assert.ok(!update.error, 'The staging permissions could not be saved.');
     assert.deepEqual(update.data.module_permissions, permissions, 'The staging permissions were not persisted.');
   };
@@ -156,7 +242,7 @@ try {
   await waitFor(async () => !(await baseline.hasButton('Pencapaian Tahfidz'))
     && !(await baseline.hasButton('Input Setoran')) && await baseline.hasButton('Riwayat Setoran'),
   'The open session did not refresh its permissions on focus.');
-  const restricted = await connectPage(debugPort, origin);
+  const restricted = await connectPage(debugPort, origin, teacher);
   assert.equal(await restricted.hasButton('Pencapaian Tahfidz'), false, 'The restricted tab must be hidden after login.');
   assert.equal(await restricted.hasButton('Input Setoran'), false, 'The restricted action must be hidden after login.');
   assert.equal(await restricted.hasButton('Riwayat Setoran'), true, 'An allowed tab must remain visible.');
@@ -166,17 +252,33 @@ try {
   await waitFor(async () => await baseline.hasButton('Pencapaian Tahfidz') && await baseline.hasButton('Input Setoran'),
     'The open session did not refresh restored permissions.');
   await baseline.close();
-  console.log('VQE browser RBAC UAT passed: login, saved tab/action overrides, new and focused sessions, and restored permissions.');
+  const { learner, guardian, studentId, otherStudentId } = await createLearnerAndGuardian();
+  const learnerPage = await connectPage(debugPort, origin, learner);
+  assert.equal(await learnerPage.hasButton('Input Setoran'), false, 'Santri cannot record staff submissions.');
+  assert.equal(await learnerPage.hasButton('Portal Wali Santri'), false, 'Santri cannot access the guardian tab.');
+  assert.equal(await learnerPage.hasButton('Penilaian Antar-Santri'), true, 'Santri can access peer review.');
+  await learnerPage.close();
+  const guardianPage = await connectPage(debugPort, origin, guardian);
+  assert.equal(await guardianPage.hasButton('Input Setoran'), false, 'Wali cannot record staff submissions.');
+  assert.equal(await guardianPage.hasButton('Portal Wali Santri'), true, 'Wali can access the guardian tab.');
+  assert.equal(await guardianPage.hasButton('Penilaian Antar-Santri'), false, 'Wali cannot access peer review.');
+  await guardianPage.click('Portal Wali Santri');
+  await waitFor(() => guardianPage.hasText('Santri UAT Browser'), 'Guardian portal did not display the linked student.');
+  assert.equal(await guardianPage.hasText('Santri Pembanding UAT'), false, 'Guardian portal excludes unlinked students.');
+  await guardianPage.close();
+  await verifyLearnerScope(learner, studentId, otherStudentId, origin);
+  await verifyLearnerScope(guardian, studentId, otherStudentId, origin);
+  console.log('VQE browser RBAC UAT passed: Ustadz overrides and focus refresh, Santri and Wali UI, linked roster and write denial.');
 } finally {
   for (const socket of sockets) socket.close();
   browser?.kill();
   server?.kill();
   try {
-    if (profileCreated || tenantCreated) await isolateSyntheticTenantFixture(admin, {
-      tenantIds: tenantCreated ? [tenantId] : [], userIds: profileCreated ? [uid] : [],
+    if (profileIds.length || tenantCreated) await isolateSyntheticTenantFixture(admin, {
+      tenantIds: tenantCreated ? [tenantId] : [], userIds: profileIds,
     });
   } finally {
-    if (uid && !profileCreated) {
+    for (const uid of authIds.filter((id) => !profileIds.includes(id))) {
       const result = await admin.auth.admin.updateUserById(uid, { ban_duration: '876600h' });
       if (result.error) throw new Error('Synthetic Auth isolation failed.');
     }

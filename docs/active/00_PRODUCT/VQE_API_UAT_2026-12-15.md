@@ -33,4 +33,6 @@ Hasil baca API memakai tenant uji dan tidak membuktikan semua aksi tulis, semua 
 
 `scripts/test-rbac-browser-uat.mjs` menjalankan aplikasi dari checkout lokal dan Chrome headless dengan profil sementara. Akun Ustadz sintetis berhasil masuk. Izin bawaan menampilkan tab Pencapaian Tahfidz dan tombol Input Setoran. Setelah dua override disimpan, pengujian memicu peristiwa fokus pada sesi yang masih terbuka. Tab dan tombol hilang, sementara Riwayat Setoran tetap tersedia. Login baru menunjukkan hasil yang sama. Setelah izin dipulihkan, sesi awal kembali menampilkan tab dan tombol.
 
+Akun Santri dan Wali sintetis juga diuji. Santri melihat Penilaian Antar-Santri dan tidak melihat Portal Wali Santri. Wali melihat portal dan tidak melihat penilaian antar-santri. Portal Wali menampilkan santri tertaut. API untuk keduanya hanya mengembalikan santri tertaut dan menolak pencatatan setoran staf. Santri pembanding pada tenant yang sama tidak terlihat.
+
 Pengujian ini memerlukan konfigurasi VQE privat, `ERP4_SUPABASE_TEST_TARGET=staging`, `ERP4_ALLOW_STAGING_MUTATIONS=true`, serta Chrome atau `CHROME_BIN`. Tenant dan profil uji disuspensi dan akun Auth diblokir sesudah pengujian. Pemeriksaan mencakup antarmuka lokal, belum membuktikan deployment hosting, semua izin kolom, atau seluruh peran.
