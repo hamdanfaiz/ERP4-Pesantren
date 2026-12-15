@@ -9,10 +9,15 @@ Pengujian memakai server lokal dari kode PR #320 dan Supabase staging VQE. Kode 
 - Tahfidz menguji katalog, halaqah, anggota, setoran dengan relasi surah dan ayat, idempotensi, peringkat, cakupan Santri, penolakan tulis, dan isolasi tenant.
 - Dokumen Digital dan Perpustakaan menguji unggah dan unduh privat, validasi isi, finalisasi idempoten, serta isolasi akses. Dokumen Digital juga menguji alur kerja dan jejak audit.
 - Keuangan dan PPDB menguji bukti pembayaran, pendaftaran publik, identitas terenkripsi, dokumen privat, tagihan, penerimaan, serta onboarding atomik dengan relasi NIS, wali, kelas, dan kamar. Pengujian mencakup penolakan konflik dan batas akses.
+- [UAT peran operasional](../../../scripts/test-operational-role-uat-http.mjs) menggunakan empat akun Pegawai sintetis terpisah untuk Koperasi, Laundry, Donasi, dan SDM. Dua puluh pemeriksaan API mencakup akses modul yang diberikan, penolakan lintas modul, bagian tersembunyi, dan penolakan tindakan tanpa izin.
+- Dengan izin sementara pada akun sintetis, transaksi penjualan Koperasi memeriksa pengurangan stok, saldo dompet, dan pencatatan `finance_ledger` satu kali. Laundry memeriksa penyimpanan pesanan dan penolakan perubahan status yang tidak sah. Donasi memeriksa pencatatan, penolakan identitas tanpa izin, serta penyamaran identitas. SDM memeriksa presensi sendiri, penolakan pegawai lain, dan pembacaan kembali.
+- Keempat alur memeriksa idempotensi dan pemulihan izin. Pengulangan dengan isi berbeda ditolak pada Koperasi, Laundry, dan Donasi. Pengujian SDM memeriksa pengulangan dengan isi yang sama.
 
 ## Data dan pemulihan
 
 Pengujian membuat tenant dan akun sintetis khusus VQE. Sesudah uji, tenant dan profil disuspensi, serta akun Auth diblokir. Referensi audit yang bersifat append-only tetap tersimpan. Skrip penyimpanan membersihkan objek uji yang dibuatnya. Tidak ada undangan email atau perubahan Production.
+
+UAT peran operasional mempertahankan transaksi sintetis dalam tenant yang disuspensi agar catatan audit tetap utuh. Skrip hanya mengizinkan referensi VQE terverifikasi dan memerlukan persetujuan eksplisit melalui `ERP4_ALLOW_STAGING_MUTATIONS=true` serta `ERP4_SUPABASE_TEST_TARGET=staging`. Kunci server dibaca dari lingkungan privat dan tidak dicetak.
 
 ## Bukti dan batas
 
