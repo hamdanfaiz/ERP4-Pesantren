@@ -5,7 +5,7 @@
   "source": "docs/active/06_DATABASE/SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql",
   "context": {
     "server_version_num": "170011",
-    "search_path": "\"$user\", public, extensions"
+    "search_path": "\"\\$user\", public, extensions"
   },
   "summary": [
     {

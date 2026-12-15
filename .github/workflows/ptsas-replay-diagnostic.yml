@@ -9,6 +9,8 @@ on:
       - 'scripts/compare-replay-catalog.mjs'
       - 'scripts/compare-schema-rehearsal-catalog.mjs'
       - 'scripts/lib/compare-catalog-summary.mjs'
+      - 'scripts/fixtures/catalog-detail-select.sql'
+      - 'scripts/fixtures/ptsas-catalog-details-2026-12-15.json'
       - 'scripts/test-catalog-summary-comparison.mjs'
       - 'scripts/fixtures/ptsas-catalog-summary-2026-12-15.json'
       - 'docs/active/06_DATABASE/SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql'

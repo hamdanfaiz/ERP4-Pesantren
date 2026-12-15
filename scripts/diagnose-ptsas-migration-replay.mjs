@@ -1,4 +1,4 @@
-import { compareCatalogSummary } from './lib/compare-catalog-summary.mjs';
+import { compareCatalogSummary, compareCatalogDetails } from './lib/compare-catalog-summary.mjs';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -177,12 +177,17 @@ function compareProductionCatalog() {
   `;
   const result = psql(['-At', '-c', query]);
   if (result.status !== 0) throw new Error('Local catalog query failed: ' + sqlError(result));
+  const detailQuery = catalogSql.slice(0, offset) + readFileSync('scripts/fixtures/catalog-detail-select.sql', 'utf8');
+  const detailResult = psql(['-At', '-c', detailQuery]);
+  if (detailResult.status !== 0) throw new Error('Local catalog detail query failed: ' + sqlError(detailResult));
+  const recordedDetails = JSON.parse(readFileSync('scripts/fixtures/ptsas-catalog-details-2026-12-15.json', 'utf8'));
+  const detailComparison = compareCatalogDetails(recordedDetails.details, JSON.parse(detailResult.stdout.trim()));
   const context = psql(['-At', '-c', "select jsonb_build_object('server_version_num', current_setting('server_version_num'), 'search_path', current_setting('search_path'))"]);
   if (context.status !== 0) throw new Error('Local catalog context query failed.');
   const recorded = JSON.parse(readFileSync('scripts/fixtures/ptsas-catalog-summary-2026-12-15.json', 'utf8'));
   const comparison = compareCatalogSummary(recorded.summary, JSON.parse(result.stdout.trim()));
   return { scope: 'recorded Production versus local reconstruction at recorded ledger',
-    localContext: JSON.parse(context.stdout.trim()), productionContext: recorded.context, ...comparison };
+    localContext: JSON.parse(context.stdout.trim()), productionContext: recorded.context, ...comparison, detailComparison };
 }
 
 for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pending]]) {

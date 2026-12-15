@@ -32,3 +32,5 @@ Untuk `20261206000000` dan `20270118000000`, lima tabel `ppdb_legacy_import_batc
 [Snapshot agregat](../../../scripts/fixtures/ptsas-catalog-summary-2026-12-15.json) memuat jumlah dan sidik per kategori dari katalog PTSAS pada 15 Desember 2026. Kueri hanya membaca metadata objek di `public` dan `private`, dengan pengecualian objek milik ekstensi. Tidak ada baris data aplikasi dalam snapshot.
 
 Diagnostik membandingkan snapshot tersebut dengan rekonstruksi lokal tepat setelah versi ledger yang tercatat diterapkan. Perbedaan dilaporkan per kategori. Perbedaan versi PostgreSQL, pemilik, hak akses, urutan kolom, atau riwayat DDL dapat memengaruhi hasil. Kesamaan sidik agregat tetap memerlukan pemeriksaan pada salinan Production yang dipulihkan, termasuk data dan konfigurasi layanan.
+
+Perincian baca-saja [sidik objek](../../../scripts/fixtures/ptsas-catalog-details-2026-12-15.json) membedakan definisi fungsi, hak eksekusi dan pemilik fungsi, serta posisi kolom per tabel. Laporan CI menampilkan jumlah dan contoh objek yang berbeda. Sidik fungsi tidak memuat isi definisi.

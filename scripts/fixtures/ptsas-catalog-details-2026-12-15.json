@@ -1,0 +1,3257 @@
+{
+  "project_ref": "ptsasgdvgrbdtgyqieie",
+  "captured_on": "2026-12-15",
+  "source": "docs/active/06_DATABASE/SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql + scripts/fixtures/catalog-detail-select.sql",
+  "details": [
+    {
+      "kind": "function_access",
+      "name": "public.academic_kktp_threshold(uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.academic_report_authorize(uuid, uuid, text, text[])",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.academic_report_cards_freeze_published()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.academic_report_score_snapshot(uuid, uuid, date, date, numeric)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.add_lms_learning_record(uuid, uuid, text, uuid, integer, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.adjust_cooperative_stock(uuid, uuid, uuid, integer, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.adjust_ga_inventory_stock(uuid, uuid, uuid, integer, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.adjust_healthcare_stock(uuid, uuid, uuid, integer, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.adjust_marketplace_stock(uuid, uuid, uuid, integer, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.allocate_tenant_additional_naming_series(uuid, text, date, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.allocate_tenant_core_extended_naming_series(uuid, text, date, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.allocate_tenant_extended_naming_series(uuid, text, date, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.allocate_tenant_naming_series(uuid, text, date, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.allocate_tenant_structure_naming_series(uuid, text, date)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.apply_academic_report_action(uuid, uuid, text, text, jsonb, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.archive_master_data_student(uuid, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.archive_master_data_student_with_actor(uuid, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assert_cooperative_actor(uuid, uuid, boolean)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assert_donation_admin(uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assert_facility_booking_admin(uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assert_tenant_communication_actor(uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assert_tenant_crm_actor(uuid, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assert_tenant_document_actor(uuid, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assert_tenant_laundry_admin(uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assign_ga_facility_naming_series_code()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assign_ga_inventory_naming_series_code()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assign_student_to_room(uuid, uuid, text, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assign_student_to_room_audited(uuid, uuid, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assign_tahfidz_membership(uuid, uuid, uuid, date, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assign_tenant_academic_class_unit(uuid, uuid, text, text, uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assign_tenant_boarding_location_unit(uuid, uuid, text, text, text, uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.assign_tenant_master_data_unit(uuid, uuid, text, text, uuid, uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.boarding_user_can_access_room(uuid, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.boarding_user_can_access_student(uuid, uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.capture_master_data_audit_event()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.capture_student_room_assignment_history()",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.checkout_cooperative_wallet_sale(uuid, uuid, uuid, jsonb, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.checkout_cooperative_wallet_sale_pre_wallet_guard(uuid, uuid, uuid, jsonb, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.checkout_tenant_library_book(uuid, uuid, uuid, date, date, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.claim_guardian_account_invitation(bytea, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.communication_announcement_recipient_user_ids(uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.consume_finance_proof_upload_rate_limit(uuid, text, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.consume_public_ppdb_rate_limit(uuid, text, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_admin_ppdb_candidate(uuid, uuid, text, jsonb, jsonb, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_admin_ppdb_candidates_batch(uuid, uuid, text, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_boarding_cleanliness_audit(uuid, text, date, integer, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_boarding_discipline_incident(uuid, uuid, text, text, integer, date, text, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_boarding_facility_ticket(uuid, text, text, text, text, uuid, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_cbt_exam(uuid, uuid, uuid, jsonb, uuid[], uuid[])",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_communication_direct_message(uuid, uuid, uuid, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_communication_ticket(uuid, uuid, text, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_cooperative_wallet_for_student()",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_healthcare_medicine(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_healthcare_visit(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_marketplace_order(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_master_data_structure_if_absent(uuid, text, text, jsonb)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_master_data_structure_if_absent_with_actor(uuid, text, text, jsonb, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_tenant_finance_bills(uuid, uuid, text, jsonb, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_tenant_finance_expense(uuid, uuid, text, text, text, text, numeric, date, text, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_tenant_finance_expense_for_unit(uuid, uuid, text, uuid, text, text, text, numeric, date, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_tenant_laundry_order(uuid, uuid, uuid, numeric, integer, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_tenant_laundry_order_pre_payload_guard(uuid, uuid, uuid, numeric, integer, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.create_tenant_ppdb_candidate_bill(uuid, uuid, text, uuid, text, numeric, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.current_app_role()",
+      "fingerprint": "20076d2ee92d2fd9080253eb016d0ae7"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.current_tenant_id()",
+      "fingerprint": "20076d2ee92d2fd9080253eb016d0ae7"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.delete_master_data_structure_with_actor(uuid, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.enforce_boarding_staff_assignment_unit_scope()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.enforce_library_upload_request_asset_consistency()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.ensure_tenant_reference_item(uuid, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.erp4_ppdb_update_updated_at_column()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.finalize_tenant_document_attachment_upload(uuid, uuid, text, uuid, bigint, text, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.finalize_tenant_library_digital_asset_upload(uuid, uuid, text, uuid, bigint, text, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_academic_report_workspace(uuid, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_published_academic_report_cards(uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_tenant_academic_class_page(uuid, uuid, text, boolean, text, uuid, text, text, text, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_tenant_academic_roster_page(uuid, uuid, text, boolean, text, uuid, text, text, uuid, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_tenant_dashboard_snapshot(uuid, uuid, boolean, boolean, boolean, timestamp with time zone, timestamp with time zone)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_tenant_enterprise_units_snapshot(uuid, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_tenant_finance_budget_snapshot(uuid, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_tenant_tahfidz_peer_review_snapshot(uuid, uuid, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_tenant_unmapped_academic_classes(uuid, uuid, text, integer, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.get_tenant_unmapped_master_data_units(uuid, uuid, text, integer, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.grade_lms_submission(uuid, uuid, uuid, numeric, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.graduate_tenant_student(uuid, uuid, smallint, date, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.guard_tenant_reference_nis_grade_code()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.guard_ustadz_academic_assessment_class_scope()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.guardian_can_access_student(uuid, uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.has_module_access(text)",
+      "fingerprint": "20076d2ee92d2fd9080253eb016d0ae7"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.hris_assert_admin(uuid, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_communication_announcements(uuid, uuid, jsonb, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_academic_records(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_boarding_attendance(uuid, uuid, date, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_boarding_discipline(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_boarding_facility_ops(uuid, uuid, jsonb, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_boarding_permits(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_cbt_questions(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_cbt_settings(uuid, uuid, text, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_facility_bookings(uuid, uuid, text, integer, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_ga_assets(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_healthcare(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_lms_catalog(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_marketplace(uuid, uuid, text, integer, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_master_data_student(uuid, jsonb, jsonb, boolean)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_master_data_student_with_actor(uuid, jsonb, jsonb, boolean, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_ppdb_candidates(uuid, uuid, text, text, text, integer, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_tahfidz_configuration(uuid, jsonb, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.import_legacy_tenant_settings(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.increment_communication_announcement_read_count()",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.inherit_candidate_organization_unit()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.inherit_finance_bill_organization_unit()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.is_tenant_admin()",
+      "fingerprint": "20076d2ee92d2fd9080253eb016d0ae7"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.jsonb_deep_merge(jsonb, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.laundry_request_fingerprint(jsonb)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_academic_record_references()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_candidate_grade_level_reference()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_cbt_exam_references()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_cbt_question_references()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_class_grade_level_reference()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_existing_guardian_account(uuid, uuid, uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_facility_booking_reference()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_finance_bill_fee_type()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_finance_bill_grade_level_reference()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_finance_budget_line_references()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_finance_expense_category()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_hris_employee_job_title_reference()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_hris_employee_organization_unit()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_lms_course_category()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_lms_course_grade_reference()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_operational_catalog_category()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_ppdb_candidate_finance_bills()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.link_student_grade_level_reference()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.list_admin_ppdb_candidates_page(uuid, text, text, timestamp with time zone, uuid, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.list_tahfidz_achievement_page(uuid, uuid, text, date, uuid, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.list_tahfidz_roster_page(uuid, uuid, text, date, uuid, text, integer, boolean)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.list_tenant_crm_contacts_page(uuid, uuid, text, text, text, text, timestamp with time zone, uuid, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.list_tenant_crm_interactions_page(uuid, uuid, text, uuid, timestamp with time zone, uuid, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_boarding_staff_assignment(uuid, uuid, text, uuid, uuid, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_cooperative_product(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_cooperative_product_with_legacy_sku(uuid, uuid, jsonb)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_cooperative_supplier(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_cooperative_supplier_pre_payload_guard(uuid, uuid, jsonb)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_donation_campaign(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_donation_donor(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_facility_booking(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_ga_facility(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_ga_inventory_item(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_ga_inventory_item_with_legacy_code(uuid, uuid, jsonb)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_healthcare_record(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_lms_catalog(uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_marketplace_product(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_marketplace_product_with_legacy_sku(uuid, uuid, jsonb)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_tenant_crm_contact(uuid, uuid, text, uuid, uuid, text, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_tenant_enterprise_unit(uuid, uuid, text, text, uuid, jsonb, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_tenant_finance_budget(uuid, uuid, text, text, uuid, jsonb, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_waqf_asset(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.manage_waqf_asset_with_legacy_code(uuid, uuid, jsonb)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.moderate_tenant_tahfidz_peer_review(uuid, uuid, text, uuid, text, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.mutate_tenant_tahfidz_session(uuid, uuid, text, uuid, text, uuid, uuid, uuid, text, smallint, smallint, timestamp with time zone, smallint, text, text, numeric, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.next_available_santri_nis(uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.normalize_legacy_lms_category_description()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.onboard_accepted_ppdb_candidate(uuid, uuid, text, text, text, text, text, text)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.onboard_accepted_ppdb_candidate_for_admin(uuid, uuid, uuid, text, text, text, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.onboard_accepted_ppdb_candidate_with_room_history_actor(uuid, uuid, uuid, text, text, text, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.prevent_cooperative_history_mutation()",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.prevent_master_data_unit_reassignment()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.protect_ga_business_codes()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.record_donation(uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.record_hris_attendance(uuid, uuid, uuid, date, text, timestamp with time zone, timestamp with time zone, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.record_search_feedback(text, uuid, uuid, smallint)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.record_tahfidz_daily_target(uuid, uuid, date, date, numeric, numeric, text, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.record_tahfidz_setoran(uuid, uuid, uuid, text, text, integer, integer, text, text, text, timestamp with time zone, uuid, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.record_tenant_crm_interaction(uuid, uuid, text, uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.register_tenant_document(uuid, uuid, text, uuid, uuid, text, text, text, text, text, date, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.register_tenant_finance_payment_proof(uuid, uuid, text, uuid, text, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.reject_cooperative_supplier_request_mutation()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.reject_crm_immutable_mutation()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.reject_master_data_audit_event_mutation()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.request_boarding_permit(uuid, uuid, text, text, date, date, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.request_hris_leave(uuid, uuid, uuid, text, date, date, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.reserve_tenant_document_attachment_upload(uuid, uuid, text, uuid, uuid, uuid, text, bigint, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.reserve_tenant_library_digital_asset_upload(uuid, uuid, text, uuid, uuid, text, text, text, text, bigint, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.resolve_boarding_discipline_incident(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.resolve_boarding_facility_ticket(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.return_tenant_library_book(uuid, uuid, date, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.review_hris_leave(uuid, uuid, uuid, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.review_tenant_finance_bill(uuid, uuid, text, uuid, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.review_tenant_finance_expense(uuid, uuid, text, uuid, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_academic_record(uuid, uuid, text, uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_cbt_attempt_answers(uuid, uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_lms_progress(uuid, uuid, uuid, integer, boolean)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tahfidz_halaqah(uuid, uuid, text, uuid, text, text, numeric, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tenant_additional_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tenant_core_extended_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tenant_extended_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tenant_laundry_settings(uuid, uuid, numeric, bigint, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tenant_laundry_settings_pre_payload_guard(uuid, uuid, numeric, bigint, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tenant_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tenant_structure_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.save_tenant_system_settings(uuid, uuid, timestamp with time zone, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.seed_tenant_extended_naming_series_defaults()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.seed_tenant_naming_series_defaults()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.seed_tenant_reference_defaults_for_admin()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.seed_tenant_structure_naming_series_defaults()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.set_boarding_attendance_status(uuid, uuid, date, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.set_cooperative_wallet_policy(uuid, uuid, uuid, numeric, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.set_imported_room_occupancy(uuid, text, integer)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.set_tenant_finance_lock(uuid, uuid, text, boolean, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.set_updated_at()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.start_cbt_attempt(uuid, uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.submit_cbt_attempt(uuid, uuid, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.submit_lms_assignment(uuid, uuid, uuid, text, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.submit_public_ppdb(uuid, uuid, smallint, jsonb, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.submit_tenant_tahfidz_peer_review(uuid, uuid, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.sync_candidate_organization_unit_to_student()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.sync_master_data_unit_to_finance_bills()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.sync_user_profile_to_tenant_profile()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.top_up_cooperative_wallet(uuid, uuid, uuid, numeric, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.transition_boarding_permit(uuid, uuid, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.transition_communication_direct_message(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.transition_communication_ticket(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.transition_marketplace_order(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.transition_tenant_document(uuid, uuid, text, uuid, text, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.transition_tenant_laundry_order(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.transition_tenant_laundry_order_pre_payload_guard(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.update_ppdb_candidate(uuid, uuid, jsonb, jsonb, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.update_ppdb_candidate_guarded(uuid, uuid, uuid, jsonb, jsonb, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.update_ppdb_candidate_guarded_base(uuid, uuid, uuid, jsonb, jsonb, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.update_ppdb_candidates_batch(uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_cbt_question(uuid, uuid, uuid, uuid, jsonb)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_communication_template(uuid, uuid, uuid, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_hris_employee(uuid, uuid, uuid, text, text, text, text, text, text, date, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_hris_employee_with_unit(uuid, uuid, uuid, text, text, text, uuid, text, text, date, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_master_data_structure(uuid, text, text, jsonb)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_master_data_structure_auto_with_actor(uuid, text, text, jsonb, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_master_data_structure_with_actor(uuid, text, text, jsonb, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_master_data_student(uuid, uuid, text, jsonb, text, text, text, text)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_master_data_student_auto_nis_with_actor(uuid, uuid, text, jsonb, text, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_master_data_student_with_actor(uuid, uuid, text, jsonb, text, text, text, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_tenant_library_book(uuid, uuid, text, text, text, text, integer, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.upsert_tenant_library_book_with_reference(uuid, uuid, text, text, text, uuid, text, integer, text, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.validate_finance_cooperative_wallet_source()",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.validate_master_data_audit_actor(uuid, uuid)",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.validate_master_data_record()",
+      "fingerprint": "16db6ea2f3d8329e9a5fb5bb79dfd15b"
+    },
+    {
+      "kind": "function_access",
+      "name": "public.void_donation(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "c1948a77f96b51acabd0f027f0b673dc"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.academic_kktp_threshold(uuid)",
+      "fingerprint": "549773a0d9902d29022d09dfce1c715f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.academic_report_authorize(uuid, uuid, text, text[])",
+      "fingerprint": "c6c11df8278c7d9e38058e2875dd52ef"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.academic_report_cards_freeze_published()",
+      "fingerprint": "74590f93deb0c0449376f05bea30f127"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.academic_report_score_snapshot(uuid, uuid, date, date, numeric)",
+      "fingerprint": "9909817fa759e70de8d149b24f932745"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.add_lms_learning_record(uuid, uuid, text, uuid, integer, text)",
+      "fingerprint": "0e38328a08b30f4e3456eaede9982d1a"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.adjust_cooperative_stock(uuid, uuid, uuid, integer, text, uuid)",
+      "fingerprint": "c57db09aa596bdfdede6dab5478e4a67"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.adjust_ga_inventory_stock(uuid, uuid, uuid, integer, text, uuid)",
+      "fingerprint": "b7fd155fd4a1d8ac85ce450f41b2f1a3"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.adjust_healthcare_stock(uuid, uuid, uuid, integer, text, uuid)",
+      "fingerprint": "ca6e292753a51d55c8c39ffd8bb31031"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.adjust_marketplace_stock(uuid, uuid, uuid, integer, text, uuid)",
+      "fingerprint": "d5cfbd6290896795352c63067d990115"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.allocate_tenant_additional_naming_series(uuid, text, date, uuid)",
+      "fingerprint": "9cca5e5e7f45d98d33e6b949b0160d14"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.allocate_tenant_core_extended_naming_series(uuid, text, date, uuid)",
+      "fingerprint": "5dc84144782d794597ef584f4619ba31"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.allocate_tenant_extended_naming_series(uuid, text, date, uuid)",
+      "fingerprint": "4dfbb5faef16efce000bbfab84703111"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.allocate_tenant_naming_series(uuid, text, date, jsonb)",
+      "fingerprint": "c891c81401e77945a4c275b438fb2511"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.allocate_tenant_structure_naming_series(uuid, text, date)",
+      "fingerprint": "5723ff29e9debb9c8faf174d3972450e"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.apply_academic_report_action(uuid, uuid, text, text, jsonb, uuid)",
+      "fingerprint": "c7d80aada6b6dd421660895dba551cba"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.archive_master_data_student(uuid, uuid, text)",
+      "fingerprint": "d91307e961d876b153c46b4dfbb28fe0"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.archive_master_data_student_with_actor(uuid, uuid, text, uuid)",
+      "fingerprint": "bfb9e6653aa15bb6955b8955088e536b"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assert_cooperative_actor(uuid, uuid, boolean)",
+      "fingerprint": "c397f9586af6ba555bf8b57f4610a7e7"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assert_donation_admin(uuid, uuid)",
+      "fingerprint": "f0c05d55e5644f90f4b39bd6fcbcedf1"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assert_facility_booking_admin(uuid, uuid)",
+      "fingerprint": "689d782b93330dd707356505892a933f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assert_tenant_communication_actor(uuid, uuid)",
+      "fingerprint": "e21627fbca90ab2634cc8f09dd192c2b"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assert_tenant_crm_actor(uuid, uuid, text)",
+      "fingerprint": "8a1999de0cae0b2bd22ab4459563c069"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assert_tenant_document_actor(uuid, uuid, text)",
+      "fingerprint": "f33714129737b2035e6528ede8c1a4cc"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assert_tenant_laundry_admin(uuid, uuid)",
+      "fingerprint": "d517563e4abc6a3df87ee14e632c2197"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assign_ga_facility_naming_series_code()",
+      "fingerprint": "39d39ad20bc28c3504373a75f3bd1963"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assign_ga_inventory_naming_series_code()",
+      "fingerprint": "84423c35b8ab626f9db888d6545948bc"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assign_student_to_room(uuid, uuid, text, text)",
+      "fingerprint": "121a1f984352c58f9e60a7e6037eebb0"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assign_student_to_room_audited(uuid, uuid, text, text, uuid)",
+      "fingerprint": "7f5d8f7ef79bd11b7233e3ca87c39702"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assign_tahfidz_membership(uuid, uuid, uuid, date, uuid, text, uuid)",
+      "fingerprint": "d491f3883fe9093193bd3b69af76a1b3"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assign_tenant_academic_class_unit(uuid, uuid, text, text, uuid, uuid)",
+      "fingerprint": "aabfb9ca0a7511484325210beecc4e71"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assign_tenant_boarding_location_unit(uuid, uuid, text, text, text, uuid, uuid)",
+      "fingerprint": "42a66a25d60fb9f39928bcb823c764b2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.assign_tenant_master_data_unit(uuid, uuid, text, text, uuid, uuid, uuid)",
+      "fingerprint": "d40f6cb8e98b75c8e21d59d400134e59"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.boarding_user_can_access_room(uuid, uuid, text)",
+      "fingerprint": "2bcbf96a80401ace0444aa73bfcd9c3c"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.boarding_user_can_access_student(uuid, uuid, uuid)",
+      "fingerprint": "45772cb028f855eacdb3eea34177112d"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.capture_master_data_audit_event()",
+      "fingerprint": "acf426a35457ecb7aaae9778e166ec94"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.capture_student_room_assignment_history()",
+      "fingerprint": "c770f5d0feedb295e09278bfed28b064"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.checkout_cooperative_wallet_sale(uuid, uuid, uuid, jsonb, uuid)",
+      "fingerprint": "c62062fdc05d199b1dd1531f04471d76"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.checkout_cooperative_wallet_sale_pre_wallet_guard(uuid, uuid, uuid, jsonb, uuid)",
+      "fingerprint": "c2cfab0f8d9977c3ab6cc976b91873bc"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.checkout_tenant_library_book(uuid, uuid, uuid, date, date, uuid, text, uuid)",
+      "fingerprint": "770ca960ad87304d740e04035ec64d7d"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.claim_guardian_account_invitation(bytea, uuid, text)",
+      "fingerprint": "3dfb15e2ffc074375dda394c87774fa4"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.communication_announcement_recipient_user_ids(uuid, text)",
+      "fingerprint": "3837d83fd80a340918c60ec0a1f00366"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.consume_finance_proof_upload_rate_limit(uuid, text, integer)",
+      "fingerprint": "41dc63bb2589c5315cae2a60b2d38445"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.consume_public_ppdb_rate_limit(uuid, text, integer)",
+      "fingerprint": "4387ee77ad624b9380398199a81f46c4"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_admin_ppdb_candidate(uuid, uuid, text, jsonb, jsonb, jsonb)",
+      "fingerprint": "4ceb8f770b5973b089698a68dc5fed02"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_admin_ppdb_candidates_batch(uuid, uuid, text, uuid, text, jsonb)",
+      "fingerprint": "2a59174cb26d2ce435411387d2611444"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_boarding_cleanliness_audit(uuid, text, date, integer, text, uuid, text, uuid)",
+      "fingerprint": "e138670407d217dd9e1970b883a0e836"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_boarding_discipline_incident(uuid, uuid, text, text, integer, date, text, text, uuid, text, uuid)",
+      "fingerprint": "409c27d78129207916c36eb7578aadc1"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_boarding_facility_ticket(uuid, text, text, text, text, uuid, text, text, uuid)",
+      "fingerprint": "bfd0730a60a6401a0610c7b056820e53"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_cbt_exam(uuid, uuid, uuid, jsonb, uuid[], uuid[])",
+      "fingerprint": "98f1362e26ef1a4ec1fe12da19e6b30d"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_communication_direct_message(uuid, uuid, uuid, text, text, text, uuid)",
+      "fingerprint": "c0d0358752f22ed4744c6e2ce9c983e0"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_communication_ticket(uuid, uuid, text, text, text, text, uuid)",
+      "fingerprint": "0b07d383444fc789f93e4b8fe69ca19e"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_cooperative_wallet_for_student()",
+      "fingerprint": "77c4c2fcc0f325f2db7c30b6bf246531"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_healthcare_medicine(uuid, uuid, jsonb)",
+      "fingerprint": "73593521c26608085550e818025537e3"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_healthcare_visit(uuid, uuid, jsonb)",
+      "fingerprint": "2b43e18a76cd2ef535dadedc2502c633"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_marketplace_order(uuid, uuid, jsonb)",
+      "fingerprint": "e6c3ce3b1bb28664fb169655def0728b"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_master_data_structure_if_absent(uuid, text, text, jsonb)",
+      "fingerprint": "2f3c72d0efd7f68c584a4758b4856613"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_master_data_structure_if_absent_with_actor(uuid, text, text, jsonb, uuid)",
+      "fingerprint": "46c7c22f660d2dd1d492ccb308cc7d3f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_tenant_finance_bills(uuid, uuid, text, jsonb, uuid)",
+      "fingerprint": "281943a785b1973708111370bc11c03b"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_tenant_finance_expense(uuid, uuid, text, text, text, text, numeric, date, text, uuid)",
+      "fingerprint": "f9ada8a05719915903a52a997117cee0"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_tenant_finance_expense_for_unit(uuid, uuid, text, uuid, text, text, text, numeric, date, text, uuid)",
+      "fingerprint": "d360de0add16bd454238581282db0c39"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_tenant_laundry_order(uuid, uuid, uuid, numeric, integer, uuid)",
+      "fingerprint": "84ae053aca9d4c9bf07d7b866a121dce"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_tenant_laundry_order_pre_payload_guard(uuid, uuid, uuid, numeric, integer, uuid)",
+      "fingerprint": "a2f55e14d2dbb8712ef9a58dc3f4c7ca"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.create_tenant_ppdb_candidate_bill(uuid, uuid, text, uuid, text, numeric, uuid)",
+      "fingerprint": "3c8f31e554201cdc9f05399bf42395f8"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.current_app_role()",
+      "fingerprint": "08d85346b19e0e64b9bd4e96b2d22ccd"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.current_tenant_id()",
+      "fingerprint": "f1e807e4ac3f1b39453ad9f53fa7f2a3"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.delete_master_data_structure_with_actor(uuid, text, text, uuid)",
+      "fingerprint": "e34b2d666a1dda1bfdea4aa109388029"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.enforce_boarding_staff_assignment_unit_scope()",
+      "fingerprint": "aa03980b85919117d2803c4a61c3fde1"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.enforce_library_upload_request_asset_consistency()",
+      "fingerprint": "34c8d17000acf0204cb6a43b1ffb9c5e"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.ensure_tenant_reference_item(uuid, text, text, uuid)",
+      "fingerprint": "bbe0a5d1d95ae2d66971c8f6e785a8f6"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.erp4_ppdb_update_updated_at_column()",
+      "fingerprint": "d90fd3c243f1699a947cb43cfd6e806a"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.finalize_tenant_document_attachment_upload(uuid, uuid, text, uuid, bigint, text, text)",
+      "fingerprint": "afb4ec6b600795f10984df085ada9a1f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.finalize_tenant_library_digital_asset_upload(uuid, uuid, text, uuid, bigint, text, text)",
+      "fingerprint": "71939f597d83cdef083f5e956f29d7c6"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_academic_report_workspace(uuid, uuid, text)",
+      "fingerprint": "6cb38b01a04ac31d79daaf279b6f59ff"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_published_academic_report_cards(uuid, uuid)",
+      "fingerprint": "350df9cd562d1fa96ae2fd1e4de47bf2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_tenant_academic_class_page(uuid, uuid, text, boolean, text, uuid, text, text, text, integer)",
+      "fingerprint": "b8a8d1c05869ec7114044b9f5cab074b"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_tenant_academic_roster_page(uuid, uuid, text, boolean, text, uuid, text, text, uuid, integer)",
+      "fingerprint": "ae5630d8df73bef952ec5d1995444e77"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_tenant_dashboard_snapshot(uuid, uuid, boolean, boolean, boolean, timestamp with time zone, timestamp with time zone)",
+      "fingerprint": "3c14209cb2818bf17fdaefa8c6dad236"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_tenant_enterprise_units_snapshot(uuid, uuid, text)",
+      "fingerprint": "a25e52b52707def8e3c9b5234f341eae"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_tenant_finance_budget_snapshot(uuid, uuid, text)",
+      "fingerprint": "7e354c7a0e300a6dc0e0159fe567b6b6"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_tenant_tahfidz_peer_review_snapshot(uuid, uuid, text)",
+      "fingerprint": "6b6a92a3561898d6e58d978988f144d9"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_tenant_unmapped_academic_classes(uuid, uuid, text, integer, integer)",
+      "fingerprint": "c3bb205748684c8c14b9b4207937be76"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.get_tenant_unmapped_master_data_units(uuid, uuid, text, integer, integer)",
+      "fingerprint": "587c0bba060c57c2810ed34ab7e61faf"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.grade_lms_submission(uuid, uuid, uuid, numeric, text)",
+      "fingerprint": "848fbb23c18836ef8064281cee80f0c7"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.graduate_tenant_student(uuid, uuid, smallint, date, uuid, text, uuid)",
+      "fingerprint": "108655b54bb74c2ed62a05e5e605e271"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.guard_tenant_reference_nis_grade_code()",
+      "fingerprint": "a7959072fc1b8ae3943cba0a0c952e59"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.guard_ustadz_academic_assessment_class_scope()",
+      "fingerprint": "65f7c2789796fce2df41205acd84dc65"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.guardian_can_access_student(uuid, uuid, uuid)",
+      "fingerprint": "a63a6d17b4106a68f27dbb1a23001727"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.has_module_access(text)",
+      "fingerprint": "e42992bf66ec1f270e0eec5f3a51bff9"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.hris_assert_admin(uuid, uuid)",
+      "fingerprint": "a09a4b93dfba2aff0a1a90b4046a97aa"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_communication_announcements(uuid, uuid, jsonb, text)",
+      "fingerprint": "a79d15e5d3e42e620e08251376a4f16f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_academic_records(uuid, uuid, text, jsonb)",
+      "fingerprint": "fd1836e562d53887654e716c96c6b84e"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_boarding_attendance(uuid, uuid, date, text, jsonb)",
+      "fingerprint": "4bdbbe53b5f513d3ee9536ff6b9c63b8"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_boarding_discipline(uuid, uuid, text, jsonb)",
+      "fingerprint": "ea60505c7be116586fbeeabe6ff2a393"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_boarding_facility_ops(uuid, uuid, jsonb, jsonb)",
+      "fingerprint": "9efa5d7c8f1a6bf67e3c83269b3f86ae"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_boarding_permits(uuid, uuid, text, jsonb)",
+      "fingerprint": "efd0bed7bc131a040d87669636a01061"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_cbt_questions(uuid, uuid, text, jsonb)",
+      "fingerprint": "ca6636992ee27c889d275f3f1335a4c1"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_cbt_settings(uuid, uuid, text, text, jsonb)",
+      "fingerprint": "801b964fce2f0b8e7a690410b7e790ff"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_facility_bookings(uuid, uuid, text, integer, jsonb)",
+      "fingerprint": "bf32c37579b820e19891a2172220c22c"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_ga_assets(uuid, uuid, text, jsonb)",
+      "fingerprint": "50a8b4500261e0a992f8e1fc25cf1c11"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_healthcare(uuid, uuid, text, jsonb)",
+      "fingerprint": "487dac09a211d8603fea2be8a7cba751"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_lms_catalog(uuid, uuid, text, jsonb)",
+      "fingerprint": "bb2a3bff00c3be37a9af7bdfc60ab4c2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_marketplace(uuid, uuid, text, integer, jsonb)",
+      "fingerprint": "b8318908b7c072dc11a153578eb013dc"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_master_data_student(uuid, jsonb, jsonb, boolean)",
+      "fingerprint": "b3d5d88d89a9ceaae375ec8d1f48e331"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_master_data_student_with_actor(uuid, jsonb, jsonb, boolean, uuid)",
+      "fingerprint": "49a82c39eea339fa633f51f456b5c6da"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_ppdb_candidates(uuid, uuid, text, text, text, integer, jsonb)",
+      "fingerprint": "9b3013549f01f97574f211bcac3771d5"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_tahfidz_configuration(uuid, jsonb, jsonb)",
+      "fingerprint": "3efafc6ee9bae2ae09b2f3f54657a187"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.import_legacy_tenant_settings(uuid, uuid, text, jsonb)",
+      "fingerprint": "a191bd09f941f868480d2beb61c855bb"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.increment_communication_announcement_read_count()",
+      "fingerprint": "d755b3cf52ea17670ae3b76662ee22db"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.inherit_candidate_organization_unit()",
+      "fingerprint": "7654aa8959864e154bc313b5edddd71f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.inherit_finance_bill_organization_unit()",
+      "fingerprint": "779f7efaa1e19727ad20f257189474ff"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.is_tenant_admin()",
+      "fingerprint": "a964b98550f58cb9d6e21ab5d18ea2e9"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.jsonb_deep_merge(jsonb, jsonb)",
+      "fingerprint": "439ca2d5e74a4961755e205292981c3d"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.laundry_request_fingerprint(jsonb)",
+      "fingerprint": "3c7217d1106b73d40b34512d1a94dd71"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_academic_record_references()",
+      "fingerprint": "7546e56cd5009186f371e72a8e19628c"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_candidate_grade_level_reference()",
+      "fingerprint": "323b84e7e99a3ba8783275866c7d35e2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_cbt_exam_references()",
+      "fingerprint": "e1f5878dd3c94833f6f1d97b5378790a"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_cbt_question_references()",
+      "fingerprint": "029e28cb9e1b6dbdca77f3b96441273f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_class_grade_level_reference()",
+      "fingerprint": "558062c67ba106aafb652c90cfdbb781"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_existing_guardian_account(uuid, uuid, uuid, uuid)",
+      "fingerprint": "393a23dad0b6dd93f5f638ab8f7c6dc6"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_facility_booking_reference()",
+      "fingerprint": "9b72f8f219f413e19a88824ed062d629"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_finance_bill_fee_type()",
+      "fingerprint": "10696f7ea20d1a8500f92a176b443bef"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_finance_bill_grade_level_reference()",
+      "fingerprint": "a0bef7eb2f70968e31c6b2a1d8c17906"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_finance_budget_line_references()",
+      "fingerprint": "951b96febb8d3e43b1fa5efae0d6db21"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_finance_expense_category()",
+      "fingerprint": "9d775de9dfe84c1a46cd7746f9460959"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_hris_employee_job_title_reference()",
+      "fingerprint": "c7b31faecf6a754a0242e16890c25418"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_hris_employee_organization_unit()",
+      "fingerprint": "100b711e28e0d2ce082d1a6364e2c595"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_lms_course_category()",
+      "fingerprint": "463ecc0f5a160a4afb8f46fbb0171cf9"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_lms_course_grade_reference()",
+      "fingerprint": "c60a7e63ce906be1fe3bbbc7886556bd"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_operational_catalog_category()",
+      "fingerprint": "28a137d4d5ffe9aa2c5db813ecabf340"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_ppdb_candidate_finance_bills()",
+      "fingerprint": "116cbb37634643a20e3b33ef5bcddf64"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.link_student_grade_level_reference()",
+      "fingerprint": "6f3d5abdadc78726422860529e4493bd"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.list_admin_ppdb_candidates_page(uuid, text, text, timestamp with time zone, uuid, integer)",
+      "fingerprint": "82360b2794c66af17cda4cec29dae2c7"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.list_tahfidz_achievement_page(uuid, uuid, text, date, uuid, integer)",
+      "fingerprint": "66439ed73eef06cf2f4bd72867cd4bd8"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.list_tahfidz_roster_page(uuid, uuid, text, date, uuid, text, integer, boolean)",
+      "fingerprint": "3380f6803e6182570a288ad98c7bb3ad"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.list_tenant_crm_contacts_page(uuid, uuid, text, text, text, text, timestamp with time zone, uuid, integer)",
+      "fingerprint": "33b3aa639bff1c9cef8464fddfa8e21c"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.list_tenant_crm_interactions_page(uuid, uuid, text, uuid, timestamp with time zone, uuid, integer)",
+      "fingerprint": "2de4c4856ddf845d7f09d124b29236ee"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_boarding_staff_assignment(uuid, uuid, text, uuid, uuid, text, text, text, uuid)",
+      "fingerprint": "d1382d3169d0d8d93cacf67f3a364ea7"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_cooperative_product(uuid, uuid, jsonb)",
+      "fingerprint": "276b035b8f826592f1805c66ac6de9d4"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_cooperative_product_with_legacy_sku(uuid, uuid, jsonb)",
+      "fingerprint": "56239de0d12ca842b9901927792e82fb"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_cooperative_supplier(uuid, uuid, jsonb)",
+      "fingerprint": "b1812769ee41c250dca32eead2b5bb45"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_cooperative_supplier_pre_payload_guard(uuid, uuid, jsonb)",
+      "fingerprint": "93ba56bc2b761edc71d2b7e5878a1db3"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_donation_campaign(uuid, uuid, jsonb)",
+      "fingerprint": "e99cd2e8c7b9414d876b52c9819cccea"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_donation_donor(uuid, uuid, jsonb)",
+      "fingerprint": "a1c4da1e0760963896c8974e05855573"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_facility_booking(uuid, uuid, jsonb)",
+      "fingerprint": "ac68fd7b66bc3af2b10a49d3c2a76508"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_ga_facility(uuid, uuid, jsonb)",
+      "fingerprint": "62baa3c98a4fcbe35e5207dbdf31a637"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_ga_inventory_item(uuid, uuid, jsonb)",
+      "fingerprint": "2a4393ba56a33f1daacd416d0ee52065"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_ga_inventory_item_with_legacy_code(uuid, uuid, jsonb)",
+      "fingerprint": "ee4943421d4861475163c478328b6cd6"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_healthcare_record(uuid, uuid, jsonb)",
+      "fingerprint": "f6ee6d2843a754689226d7f76b0f7274"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_lms_catalog(uuid, uuid, text, jsonb)",
+      "fingerprint": "964eba9329b013b702efe3336b4ebe25"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_marketplace_product(uuid, uuid, jsonb)",
+      "fingerprint": "dbbf50d11c822d561ea3c7596340e5ad"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_marketplace_product_with_legacy_sku(uuid, uuid, jsonb)",
+      "fingerprint": "987347a6c72a2728a4a0b8c3a3b43f08"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_tenant_crm_contact(uuid, uuid, text, uuid, uuid, text, jsonb)",
+      "fingerprint": "7ad84815b45a4b4242b5d9ba7ffe4da1"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_tenant_enterprise_unit(uuid, uuid, text, text, uuid, jsonb, uuid)",
+      "fingerprint": "0a8158b1993f65013d486e945c19debc"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_tenant_finance_budget(uuid, uuid, text, text, uuid, jsonb, uuid)",
+      "fingerprint": "1f0fde1c56eb74d08e0ebcb7ef9c14c4"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_waqf_asset(uuid, uuid, jsonb)",
+      "fingerprint": "37e3387926b95c2a1a1b4e0e2c0343f6"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.manage_waqf_asset_with_legacy_code(uuid, uuid, jsonb)",
+      "fingerprint": "7fd99a3a258594cafadc8db304abc079"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.moderate_tenant_tahfidz_peer_review(uuid, uuid, text, uuid, text, text)",
+      "fingerprint": "cad744eb2785134fe257063313d58fec"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.mutate_tenant_tahfidz_session(uuid, uuid, text, uuid, text, uuid, uuid, uuid, text, smallint, smallint, timestamp with time zone, smallint, text, text, numeric, text, text, uuid)",
+      "fingerprint": "143e1ea85efe8874c1a460f52d6c08a7"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.next_available_santri_nis(uuid, text, uuid)",
+      "fingerprint": "28db8b4f0afe0362125d8a7ab7ff8ab1"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.normalize_legacy_lms_category_description()",
+      "fingerprint": "a8f75c28788082499ce0c0c1334a8d1f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.onboard_accepted_ppdb_candidate(uuid, uuid, text, text, text, text, text, text)",
+      "fingerprint": "f837f69bc7d2c142fee2188619afdfeb"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.onboard_accepted_ppdb_candidate_for_admin(uuid, uuid, uuid, text, text, text, text, text, text, uuid)",
+      "fingerprint": "cd380f381a5572c3782069e92bfaae6a"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.onboard_accepted_ppdb_candidate_with_room_history_actor(uuid, uuid, uuid, text, text, text, text, text, text, uuid)",
+      "fingerprint": "a7351bcac3b20f904bb11cde5e638ca6"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.prevent_cooperative_history_mutation()",
+      "fingerprint": "05b3600944ac3a2accaa4cca665fb871"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.prevent_master_data_unit_reassignment()",
+      "fingerprint": "89557ef6140d4e3f68125f4b24a73708"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.protect_ga_business_codes()",
+      "fingerprint": "feda871fb40fd39ac1798f948666da15"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.record_donation(uuid, uuid, jsonb)",
+      "fingerprint": "152a42e0618af3d1b0fb5bc17f0c6912"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.record_hris_attendance(uuid, uuid, uuid, date, text, timestamp with time zone, timestamp with time zone, uuid)",
+      "fingerprint": "74754b1cb0400ea96757786a54b546aa"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.record_search_feedback(text, uuid, uuid, smallint)",
+      "fingerprint": "0a1cd2e6c42ea9510345d6a6a4345d98"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.record_tahfidz_daily_target(uuid, uuid, date, date, numeric, numeric, text, text, uuid, text, uuid)",
+      "fingerprint": "11524a08d1d6fac276e4a95cd65dde76"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.record_tahfidz_setoran(uuid, uuid, uuid, text, text, integer, integer, text, text, text, timestamp with time zone, uuid, text, text, uuid)",
+      "fingerprint": "d859d104664e59e8b518e8be2e63a57f"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.record_tenant_crm_interaction(uuid, uuid, text, uuid, uuid, jsonb)",
+      "fingerprint": "564a5d4d1b1027167f9623022122ec31"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.register_tenant_document(uuid, uuid, text, uuid, uuid, text, text, text, text, text, date, text)",
+      "fingerprint": "dc73e0067f3c7dfd6d3c8ae338b49fba"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.register_tenant_finance_payment_proof(uuid, uuid, text, uuid, text, text, text, text, uuid)",
+      "fingerprint": "c088d5dd107d6652797aa63c49602874"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.reject_cooperative_supplier_request_mutation()",
+      "fingerprint": "096691f17ec07ba13c96b66bb9aa788a"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.reject_crm_immutable_mutation()",
+      "fingerprint": "ff34d52c2248f4832b7903df5a64daaf"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.reject_master_data_audit_event_mutation()",
+      "fingerprint": "774a2d38bcac839e2726ffd392e62983"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.request_boarding_permit(uuid, uuid, text, text, date, date, uuid, text, uuid)",
+      "fingerprint": "ba9a1b96e9cddcde9fe36111e2190877"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.request_hris_leave(uuid, uuid, uuid, text, date, date, text, uuid)",
+      "fingerprint": "068591aa97832856beba3783a84718b2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.reserve_tenant_document_attachment_upload(uuid, uuid, text, uuid, uuid, uuid, text, bigint, text)",
+      "fingerprint": "4af536b70bd60a87b4a5f9e8c5d0a998"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.reserve_tenant_library_digital_asset_upload(uuid, uuid, text, uuid, uuid, text, text, text, text, bigint, text)",
+      "fingerprint": "297b06af634926f107509df520fdb6b3"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.resolve_boarding_discipline_incident(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "27ba2c48975c7d962e52066bcce015fb"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.resolve_boarding_facility_ticket(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "d38ec22ae016bc15f241d7aae80be3ec"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.return_tenant_library_book(uuid, uuid, date, uuid, text, uuid)",
+      "fingerprint": "58d59dae2f6c31ebdccd759277732478"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.review_hris_leave(uuid, uuid, uuid, text, text, uuid)",
+      "fingerprint": "6d152bf0cc3538e620b4b1fb2086f04e"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.review_tenant_finance_bill(uuid, uuid, text, uuid, text, text, uuid)",
+      "fingerprint": "04dcc5f6141d9985a1c1f1ab1d037b4e"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.review_tenant_finance_expense(uuid, uuid, text, uuid, text, text, uuid)",
+      "fingerprint": "ee00decd3e1bfa50eff5e8e93bbcc084"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_academic_record(uuid, uuid, text, uuid, uuid, jsonb)",
+      "fingerprint": "714186a50aa27ab1cbb3e1e173742c9d"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_cbt_attempt_answers(uuid, uuid, uuid, jsonb)",
+      "fingerprint": "c6a1e7bb40746c54396781e4fa326f36"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_lms_progress(uuid, uuid, uuid, integer, boolean)",
+      "fingerprint": "449d284e344929543f858a1b0a8b7ad2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tahfidz_halaqah(uuid, uuid, text, uuid, text, text, numeric, text, uuid, text, uuid)",
+      "fingerprint": "b4da16c9d3930eba6bb99c0cc1652605"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tenant_additional_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "2017774ebd13b87bbabdb592db07e7e4"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tenant_core_extended_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "92625c1a1198dbff44ff8fff4b3e555a"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tenant_extended_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "28ca67ea2740e6aa7a40f277906bd89e"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tenant_laundry_settings(uuid, uuid, numeric, bigint, uuid)",
+      "fingerprint": "de363e7f5bd1be1b0d4984c637b964db"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tenant_laundry_settings_pre_payload_guard(uuid, uuid, numeric, bigint, uuid)",
+      "fingerprint": "5f27ffd69283afeac977c749bff30235"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tenant_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "9853b2ca3b120925074a01a86bb81b96"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tenant_structure_naming_series(uuid, uuid, text, text, smallint, text, bigint, boolean, uuid)",
+      "fingerprint": "c8fbfb98a74592fca59cf30836970729"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.save_tenant_system_settings(uuid, uuid, timestamp with time zone, jsonb)",
+      "fingerprint": "14cc5dc1e8a993494c4b945028d0ed8b"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.seed_tenant_extended_naming_series_defaults()",
+      "fingerprint": "52cbc10aa865df9b3c031b9fd472c0bc"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.seed_tenant_naming_series_defaults()",
+      "fingerprint": "a779f0e5dac5ea84a0e399f9d206ab1e"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.seed_tenant_reference_defaults_for_admin()",
+      "fingerprint": "3150cbf3b243cd6610e4c3e94c5b6819"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.seed_tenant_structure_naming_series_defaults()",
+      "fingerprint": "5ced8424a48b5efd21cc24322dfc8474"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.set_boarding_attendance_status(uuid, uuid, date, text, uuid, text, uuid)",
+      "fingerprint": "58fedd9fe766453d80e7b27cdefdc674"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.set_cooperative_wallet_policy(uuid, uuid, uuid, numeric, text, uuid)",
+      "fingerprint": "950a9099ee0ae6b4b5c2bc96dd926bc1"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.set_imported_room_occupancy(uuid, text, integer)",
+      "fingerprint": "ea140e61937f2d66d3420b2226349705"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.set_tenant_finance_lock(uuid, uuid, text, boolean, uuid)",
+      "fingerprint": "5921ae499c0d540f0ee5cca6d8fe8538"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.set_updated_at()",
+      "fingerprint": "2856c68a71ae20df9b8ff35a5337a4b5"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.start_cbt_attempt(uuid, uuid, uuid)",
+      "fingerprint": "b51ceddd39872ed4ddf201e119cd2f24"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.submit_cbt_attempt(uuid, uuid, uuid)",
+      "fingerprint": "f3bd6001a39014f9e64775eb53f1c27b"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.submit_lms_assignment(uuid, uuid, uuid, text, text)",
+      "fingerprint": "0b0324d330da0ea64b01470a5eebac04"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.submit_public_ppdb(uuid, uuid, smallint, jsonb, jsonb)",
+      "fingerprint": "543cdd7344dbd00004de2499ce787b84"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.submit_tenant_tahfidz_peer_review(uuid, uuid, text, uuid, text, uuid)",
+      "fingerprint": "52bd3c1678a6cc2aeecd5f7935c5468b"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.sync_candidate_organization_unit_to_student()",
+      "fingerprint": "e5981b535c74e391c4361a4fa36546b8"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.sync_master_data_unit_to_finance_bills()",
+      "fingerprint": "70726ba1cfc1ab2b7981e783ebb630ce"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.sync_user_profile_to_tenant_profile()",
+      "fingerprint": "a542b840e95e3dba6fa56e96c4c8bdfc"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.top_up_cooperative_wallet(uuid, uuid, uuid, numeric, text, uuid)",
+      "fingerprint": "40068261e6524c98803b56162d836090"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.transition_boarding_permit(uuid, uuid, text, uuid, text, uuid)",
+      "fingerprint": "2d5f59b4b2fdd901c33c5746ec4f2d3d"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.transition_communication_direct_message(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "87ece0e0395f0e01bbeb87fc4e6ede61"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.transition_communication_ticket(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "ab92864155d3395fc66b300901a3cd39"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.transition_marketplace_order(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "62d5a742d4dbecf71d59084b874efb29"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.transition_tenant_document(uuid, uuid, text, uuid, text, text)",
+      "fingerprint": "cd1f9bf00e0d2a68d009f612fb7a30f7"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.transition_tenant_laundry_order(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "df4ba027c40e0376ee2ea5fb55bd5565"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.transition_tenant_laundry_order_pre_payload_guard(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "7a07c5dd4c52ab16beefd0130bfcff59"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.update_ppdb_candidate(uuid, uuid, jsonb, jsonb, jsonb)",
+      "fingerprint": "fdf79850cf29679a40bacb5131a610a3"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.update_ppdb_candidate_guarded(uuid, uuid, uuid, jsonb, jsonb, jsonb)",
+      "fingerprint": "983c0e1df4f75f9bc8058ccc16e170e2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.update_ppdb_candidate_guarded_base(uuid, uuid, uuid, jsonb, jsonb, jsonb)",
+      "fingerprint": "05f52cb90c9fff72a1242ce2e8bb27d4"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.update_ppdb_candidates_batch(uuid, jsonb)",
+      "fingerprint": "c3a123645b013fb229d8d6b9c034f4f9"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_cbt_question(uuid, uuid, uuid, uuid, jsonb)",
+      "fingerprint": "61887c3fd3f9eeba7eb90aba4f24d895"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_communication_template(uuid, uuid, uuid, text, text, text, uuid)",
+      "fingerprint": "f66716515616bfbdc2489d3a6e079aa8"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_hris_employee(uuid, uuid, uuid, text, text, text, text, text, text, date, text, uuid)",
+      "fingerprint": "d59aadc242cd2bd1b04840260c2b199d"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_hris_employee_with_unit(uuid, uuid, uuid, text, text, text, uuid, text, text, date, text, uuid)",
+      "fingerprint": "e22e48c648a1e19e4063d69c336c1843"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_master_data_structure(uuid, text, text, jsonb)",
+      "fingerprint": "ea3032fd0b0e5df5248c699ad0ef5cca"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_master_data_structure_auto_with_actor(uuid, text, text, jsonb, uuid)",
+      "fingerprint": "89870b6c96745d0c7721f74a3c69ebf3"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_master_data_structure_with_actor(uuid, text, text, jsonb, uuid)",
+      "fingerprint": "1b78775a8203721c111e89f3cae86ec2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_master_data_student(uuid, uuid, text, jsonb, text, text, text, text)",
+      "fingerprint": "6734d32bacf534fc11ea3a82a6b298c2"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_master_data_student_auto_nis_with_actor(uuid, uuid, text, jsonb, text, text, text, text, uuid)",
+      "fingerprint": "b95dd6297f912627c9fa173a687176f0"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_master_data_student_with_actor(uuid, uuid, text, jsonb, text, text, text, text, uuid)",
+      "fingerprint": "0a2eeb8229db3222d365502660fb1082"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_tenant_library_book(uuid, uuid, text, text, text, text, integer, text, uuid, text, uuid)",
+      "fingerprint": "908e6cca90adad1b41a2249eefe64657"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.upsert_tenant_library_book_with_reference(uuid, uuid, text, text, text, uuid, text, integer, text, uuid, text, uuid)",
+      "fingerprint": "a3586632c610d265f208043bc7d6f3ab"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.validate_finance_cooperative_wallet_source()",
+      "fingerprint": "07b68dab7f7fd18c11d5ce1a619f3ca4"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.validate_master_data_audit_actor(uuid, uuid)",
+      "fingerprint": "5ce2a4f987b3af5bb470b95644ca5998"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.validate_master_data_record()",
+      "fingerprint": "4b93dd72822d21094e7f34b12ac36054"
+    },
+    {
+      "kind": "function_definition",
+      "name": "public.void_donation(uuid, uuid, uuid, text, uuid)",
+      "fingerprint": "82fc5c9b702099efbcf43fbf36ad377f"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.academic_class_unit_assignment_requests",
+      "fingerprint": "cf18dd7c740908e00ea9f1eb2c7c10b4"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.academic_homeroom_assignments",
+      "fingerprint": "2becd477957a68c31bd2dc9973b67f82"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.academic_import_runs",
+      "fingerprint": "7323a14e394c75ab31d50f24fb4eab74"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.academic_records",
+      "fingerprint": "ea6777ed02fadabcd3a9ff7305958926"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.academic_report_actions",
+      "fingerprint": "79a11bf05873524e202f0489b9c091d8"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.academic_report_cards",
+      "fingerprint": "e8b4e32b82faa444d5b3b6fa9a5be038"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.academic_settings",
+      "fingerprint": "702c1b56cd7936541482ad252bab8274"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.academic_terms",
+      "fingerprint": "05ada30a570a1cac85402cf22fd8abb3"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.alumni_graduation_requests",
+      "fingerprint": "2ae6397bd82fd7d070092885fafd827a"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.alumni_profiles",
+      "fingerprint": "b98bb04752ae666b86e86ec3a3084074"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_attendance_events",
+      "fingerprint": "b96da85822fd2b376a360db8a81f2341"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_attendance_import_batches",
+      "fingerprint": "6c0f188052c7b5b0fa8169705156157e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_attendance_records",
+      "fingerprint": "89a548c8ef2a21e1561f7203de7a3acd"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_attendance_sessions",
+      "fingerprint": "225ca0bb710960bb7e3fecb4a4f7785e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_cleanliness_audit_events",
+      "fingerprint": "6b6a8cc18c6c55d2682a74ee81bd6d2e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_cleanliness_audits",
+      "fingerprint": "fb5d6e4da7297d16c1511dd93ecc4021"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_discipline_events",
+      "fingerprint": "211d618ad7f8afa5fe9f2c0b7326b9c8"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_discipline_import_batches",
+      "fingerprint": "c6124305e960252e06d2b1463bc2196e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_discipline_incidents",
+      "fingerprint": "9c0146a51051b8bd1b12bd511d1ae878"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_facility_ticket_events",
+      "fingerprint": "3b723b367f77817c74c225e9bf44986e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_facility_tickets",
+      "fingerprint": "aad3d546d71e07e05eaa784b417716d9"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_location_unit_assignment_requests",
+      "fingerprint": "90e64b64f62156c6e1d8fb497c4ab7e4"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_permit_events",
+      "fingerprint": "05d7fbb363370f09b31ee7edbed2b99d"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_permit_import_batches",
+      "fingerprint": "c6124305e960252e06d2b1463bc2196e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_permits",
+      "fingerprint": "ac723d194615de95ec16ec1b446d05cd"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_staff_assignment_events",
+      "fingerprint": "53648af01e8caba32aecf9711b321e82"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.boarding_staff_assignments",
+      "fingerprint": "2c68c2b99316bc97ea2467a1410d966f"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.candidate_documents",
+      "fingerprint": "10301f582e96d44b2a3454f985a92d1c"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.candidates",
+      "fingerprint": "da9fa4c21588cca98befab2d01245c57"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cbt_attempts",
+      "fingerprint": "66049b59c4d9c0b09a8da6aa2c590f98"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cbt_exam_assignments",
+      "fingerprint": "cf09214dab320502eb4c4ca762f9ffa7"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cbt_exam_questions",
+      "fingerprint": "7274700b8060beda30fa3396467edf23"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cbt_exams",
+      "fingerprint": "4971c19971eed1176737d99d07411156"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cbt_legacy_import_batches",
+      "fingerprint": "e224b37a4baeef2f531c7de975a363ec"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cbt_questions",
+      "fingerprint": "397e22de7dc3f17787c44e8a83950a28"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cbt_tenant_settings",
+      "fingerprint": "bb5614914e0dbb39780d0b00403adc7b"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.communication_announcement_import_state",
+      "fingerprint": "3a2bc38510da34617f13e6dfea553e38"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.communication_announcement_reads",
+      "fingerprint": "872e21d0a083f0feefa0077175298bd0"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.communication_announcements",
+      "fingerprint": "fd9363fa64394402f2d34a397e230f4e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.communication_direct_message_events",
+      "fingerprint": "0ad343c6bf451d0d7cf3bc741bf6275c"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.communication_direct_messages",
+      "fingerprint": "d15393382351f6bf04b7cc010ef26372"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.communication_templates",
+      "fingerprint": "0e0c8504d7ace8e3156e45119684bc22"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.communication_ticket_events",
+      "fingerprint": "0d30735388162326495d69b928b60ea7"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.communication_tickets",
+      "fingerprint": "3dd6fe22dcffc523faa3d36796bf1031"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_products",
+      "fingerprint": "56a7eeec5517ae1bd7dbf32db7d482b7"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_sale_items",
+      "fingerprint": "50e480806ef81be5f556822e6ca33046"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_sales",
+      "fingerprint": "9bc5b6288afab847d324ab3bfc1e4d70"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_stock_movements",
+      "fingerprint": "05c4996b41cbdc89c2d370de5df9e020"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_supplier_mutation_requests",
+      "fingerprint": "3e1aeee0ecbdace8863db29fb665a786"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_suppliers",
+      "fingerprint": "0ef281bc4d44767056aaddd6c10cffd0"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_wallet_ledger",
+      "fingerprint": "96f73c33c86ab5fd01e91d76f68ff1ca"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_wallet_policy_events",
+      "fingerprint": "da5805712a2df1bb5f3ece0c0f0ee42c"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.cooperative_wallets",
+      "fingerprint": "dafab9bd44773c468c9a1db24efad79f"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.crm_contact_audit_events",
+      "fingerprint": "fd1481f67a8d7c42e63098861512d029"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.crm_contacts",
+      "fingerprint": "4b23ea4b5b45411337c4f6c8f9814137"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.crm_interactions",
+      "fingerprint": "690f1ebbf5580376fa1bfeb3a7e014d6"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.crm_mutation_requests",
+      "fingerprint": "efa02e8d1b44860f1a5e8bde00bad9d2"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.document_attachment_upload_requests",
+      "fingerprint": "cb5eb3061ae71434b17926f8cae51ba0"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.document_attachments",
+      "fingerprint": "74d3aa9c1022365deeab1e594db8752c"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.document_records",
+      "fingerprint": "16b2e24aa97aa0702da494df01524d77"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.document_workflow_events",
+      "fingerprint": "1e2083e91b7c7806dd06700b7d842616"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.donation_audit_events",
+      "fingerprint": "c7eee2b60cf19f69cf96d007064f35b8"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.donation_campaigns",
+      "fingerprint": "3d19b08f6bd0de3d5bfd4537756e5f9b"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.donation_donors",
+      "fingerprint": "0b15340bd8805d0e83de5f87de0441e5"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.donation_receipt_counters",
+      "fingerprint": "9386bfc4267cd9991ff00ece066f72fa"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.donations",
+      "fingerprint": "50197fc49e5a03f04d6184026964e14e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.facility_booking_events",
+      "fingerprint": "cf8a42f2e5c1784795c3f24cd1c17b93"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.facility_booking_import_batches",
+      "fingerprint": "4f483f96f09f88a6b4957a24b73be376"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.facility_bookings",
+      "fingerprint": "b91854b52fef9d00248a96c4ba4b2143"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.finance_bills",
+      "fingerprint": "68c7d8444b60c9bef5fe57bf6ae819ce"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.finance_budget_lines",
+      "fingerprint": "6a9c30e3daba432505289bccd207322f"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.finance_budget_mutation_requests",
+      "fingerprint": "79a11bf05873524e202f0489b9c091d8"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.finance_budget_plans",
+      "fingerprint": "b2aa9f9a96a9bc410bb1ee3d91f185ef"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.finance_controls",
+      "fingerprint": "67e4cd8a7b1ad1baba47cbbaed3983b4"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.finance_expenses",
+      "fingerprint": "c90ca591e5e59b92c996b0480fee758c"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.finance_ledger",
+      "fingerprint": "8a6b3232c2b04ca668f4f80089e8820d"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.finance_write_requests",
+      "fingerprint": "79a11bf05873524e202f0489b9c091d8"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ga_facilities",
+      "fingerprint": "9cd74d00d00dc158b30d91de2e859c97"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ga_facility_events",
+      "fingerprint": "1806355cfef66c8cfec7915d5503aa85"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ga_inventory_item_events",
+      "fingerprint": "722e749f5ed63897a83d1c010b2ea2ba"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ga_inventory_items",
+      "fingerprint": "752bf368e95333fc6fe9b60b115d83f2"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ga_inventory_movements",
+      "fingerprint": "f77c1ededb306e24c95ebef20c118b38"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ga_legacy_import_batches",
+      "fingerprint": "e224b37a4baeef2f531c7de975a363ec"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.guardian_account_invitations",
+      "fingerprint": "eb85ea73be5b620e929a57d82635963f"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.guardian_students",
+      "fingerprint": "37f7b2ad44a83d5fc8f4e081b3dd05a8"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.guardian_user_accounts",
+      "fingerprint": "76b794a2eece3793c66af3d93735417d"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.guardians",
+      "fingerprint": "6c1f2744ede43822ef074f0ac1f98f42"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.healthcare_legacy_import_batches",
+      "fingerprint": "e224b37a4baeef2f531c7de975a363ec"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.healthcare_medicines",
+      "fingerprint": "1a8c668ed543712fd5e8fc3f07976ae8"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.healthcare_record_events",
+      "fingerprint": "3b19e7fa78514738707b8272ce3638b8"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.healthcare_records",
+      "fingerprint": "7a9331b9cabef8a9c2b447699cb34cca"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.healthcare_stock_movements",
+      "fingerprint": "206f32210565102faff3949c08c36f8d"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.healthcare_visits",
+      "fingerprint": "cdf0a4942a76f9749a628d092efd8312"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.hris_attendance",
+      "fingerprint": "1eb422199ae98fa8c58b499cc7fe1f32"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.hris_attendance_events",
+      "fingerprint": "2ee1889e84e79c0886e6e9c44cbeff42"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.hris_employee_events",
+      "fingerprint": "7c4e7899892cc0b784e3c760748bcbba"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.hris_employees",
+      "fingerprint": "18f6dab50955c7141e33446455feccbc"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.hris_leave_events",
+      "fingerprint": "d0cd36b7e9e7645ce91c6a02b4dcbc1b"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.hris_leave_requests",
+      "fingerprint": "a5e82325ef546a91b4be60ac20e37d32"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.identity_claims",
+      "fingerprint": "92cbcf40e36b085148b4d2ab66d8dc3d"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.laundry_events",
+      "fingerprint": "1f5e04cbb676d8f7cb4e9a8a428c50ee"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.laundry_mutation_requests",
+      "fingerprint": "3e1aeee0ecbdace8863db29fb665a786"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.laundry_orders",
+      "fingerprint": "7f7fd4ebb5e60b40de368ab3a56267e1"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.laundry_settings",
+      "fingerprint": "2e66c5cdb39ac3a656e2092c71a1c69b"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.library_books",
+      "fingerprint": "db59b997937679eb886eae7d7f734be5"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.library_circulations",
+      "fingerprint": "642d6b2a65ce559573b8a3f954af4238"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.library_digital_asset_upload_requests",
+      "fingerprint": "53d3ee923076718310a0058339da38ce"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.library_digital_assets",
+      "fingerprint": "a460d106a0bef0cebdc1be0ef348fba2"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.library_write_requests",
+      "fingerprint": "887a27ad00a5ba277a7c0f303bc56133"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_assignments",
+      "fingerprint": "014fc1620fb75b895c02b47abd286d62"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_categories",
+      "fingerprint": "fb7f03b610f2b5cba4b71b6b5253c773"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_course_modules",
+      "fingerprint": "95234b04d4242de265588f190dd2222f"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_courses",
+      "fingerprint": "82bdddd7a9fe1888a1297e854e4fe5b2"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_enrollments",
+      "fingerprint": "b619896566c7faded98927298e327f00"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_legacy_import_batches",
+      "fingerprint": "e224b37a4baeef2f531c7de975a363ec"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_material_comments",
+      "fingerprint": "9e1f8f07066b914e53ebf9f4b8c9a622"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_material_progress",
+      "fingerprint": "a8ee25506bed189de90a3727b8b61bbb"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_materials",
+      "fingerprint": "306d69a5ee00ec29aa15c1b7f073deda"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_student_notes",
+      "fingerprint": "0de85f3b6f59fa0abed3962c6e1cf9cb"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.lms_submissions",
+      "fingerprint": "3954a707d24e7bc10c5dee853b2bdecc"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.marketplace_legacy_import_batches",
+      "fingerprint": "2865bda1d03640a1409c7bef7b23f2f0"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.marketplace_order_events",
+      "fingerprint": "c14f9ba07b54be442dc842465c72abf6"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.marketplace_order_items",
+      "fingerprint": "3ab97e50eb57513884a84d0dd811769d"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.marketplace_orders",
+      "fingerprint": "137abf625897892face4b596bef7a8dc"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.marketplace_products",
+      "fingerprint": "0ae70597d4e394b15858a3788ca2d644"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.marketplace_stock_movements",
+      "fingerprint": "ff0ed73b435bbf4e7250009356d7be93"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.master_data_audit_events",
+      "fingerprint": "9dee4ebf3ea115d365a240afc3dff893"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.master_data_records",
+      "fingerprint": "8bac64a683a38497365579096b202e25"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.master_data_unit_assignment_requests",
+      "fingerprint": "46ab1d9c7df4842958e93217fbe5e013"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.nis_reservations",
+      "fingerprint": "d05b5caa3164902caefd518e8ab84921"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.organization_unit_events",
+      "fingerprint": "85c70b5d8ac94048c078289e7fdd01d0"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.organization_unit_mutation_requests",
+      "fingerprint": "c53264abdf14c5a9933eff982a0fa7ce"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.organization_units",
+      "fingerprint": "0239e9fae76a1f60c00bce972ba36536"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ppdb_candidate_admin_events",
+      "fingerprint": "d8ba20c80564a0e4348a2503b61fc956"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ppdb_candidate_creation_requests",
+      "fingerprint": "4259d6e7af2a80719620fa8d5f00c83a"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ppdb_legacy_import_batches",
+      "fingerprint": "156362961139f1b9d29a714c87c7209e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.ppdb_onboarding_events",
+      "fingerprint": "96366bd4b1e174a062cc181c0280a040"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.profiles",
+      "fingerprint": "a6c8cc3626cb8a46c5efb6eb1b81cef4"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.public_rate_limits",
+      "fingerprint": "16d88ff05cd3cd6606437017ce7aff07"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.registration_counters",
+      "fingerprint": "4e614f2b6ceffa78bdfb273f0604af91"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.search_feedback",
+      "fingerprint": "cc9328f1c5d53b3a770893608ff753ed"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.student_room_assignment_history",
+      "fingerprint": "e6f490d5fc031dbca52490209c850a75"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.students",
+      "fingerprint": "4d24c6a484c84591bdf0de35a7b74597"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_halaqah_write_requests",
+      "fingerprint": "05182f72dd46d656bc6c9843812e882c"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_halaqahs",
+      "fingerprint": "1829b9e947b64bfa63ac6318431ef73c"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_membership_write_requests",
+      "fingerprint": "75038d47d27262708d7985a517aa631e"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_memberships",
+      "fingerprint": "b606c3672e6c629fc3fb87868b99db8b"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_peer_reviews",
+      "fingerprint": "55e28349acf87e6779d0152a5be2bdde"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_records",
+      "fingerprint": "7ed0388b96dafe408c6b4ff03eb7c93a"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_session_write_requests",
+      "fingerprint": "887a27ad00a5ba277a7c0f303bc56133"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_sessions",
+      "fingerprint": "9ac7e31e504e3a558eb0e8a053bf2375"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_target_write_requests",
+      "fingerprint": "53589c29d6cfccca8fd031168543008d"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tahfidz_targets",
+      "fingerprint": "fbaa21bccc996c1a6c8878eae3f7add7"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tenant_naming_series",
+      "fingerprint": "e0eab051f289e00a284ebde1e5cfa023"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tenant_naming_series_allocations",
+      "fingerprint": "726506efa6b8e3bca121e4cf19296a27"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tenant_naming_series_counters",
+      "fingerprint": "0d34bb93b849b0cc518d3846c188ce45"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tenant_naming_series_events",
+      "fingerprint": "4c0b007a9be36c8dc0ad6cd3030b52ce"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tenant_reference_items",
+      "fingerprint": "3c85787ec9ee03bd1fa0b32d02c6cacf"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tenant_settings",
+      "fingerprint": "b7d0f879299a26aa3c1f8f27a19616eb"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.tenants",
+      "fingerprint": "87a6963947ab5196d514874aa279e314"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.user_profiles",
+      "fingerprint": "eb4d555b32472cd3284636406dc93e89"
+    },
+    {
+      "kind": "table_column_positions",
+      "name": "public.waqf_assets",
+      "fingerprint": "336683c63475be4e34a9d9a75c34d4ca"
+    }
+  ]
+}
