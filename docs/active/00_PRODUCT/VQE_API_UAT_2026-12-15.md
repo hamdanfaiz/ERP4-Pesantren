@@ -54,3 +54,7 @@ Pengujian ini memerlukan konfigurasi VQE privat, `ERP4_SUPABASE_TEST_TARGET=stag
 `scripts/test-academic-alumni-communication-uat-http.mjs` lulus pada VQE dengan dua tenant sintetis. Akademik memeriksa jadwal dan pengulangan, referensi lintas tenant yang ditolak, pembatasan Ustadz, jurnal, penilaian, serta relasi data tersimpan. Alumni memeriksa kelulusan, pengulangan, tracer, dan status kegiatan. Komunikasi memeriksa tiket, transisi, pengumuman sesuai relasi wali-santri, penolakan penerima yang tidak berhak, serta konfirmasi baca berulang.
 
 Pengujian mengisolasi tenant dan akun setelah selesai. Riwayat audit yang tidak dapat diubah tetap disimpan. Pengujian ini menggunakan API lokal terhadap VQE, sehingga hasilnya belum membuktikan deployment hosting atau seluruh variasi UI.
+
+## UAT unit organisasi, anggaran, aset, fasilitas, dan CRM
+
+`scripts/test-unit-budget-assets-crm-uat-http.mjs` memeriksa unit organisasi dan pengulangan, alokasi anggaran pada unit dan kategori tenant, persetujuan dan penutupan, pencatatan aset serta stok, pembatalan dan konflik pemesanan fasilitas, dan riwayat interaksi CRM. Akses lintas tenant serta tindakan tanpa izin ditolak. Pengujian hanya memakai API lokal terhadap VQE, tanpa pengiriman pesan atau perubahan Production. Tenant serta akun sintetis diisolasi sesudah uji.

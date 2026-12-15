@@ -61,3 +61,8 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - [UAT Akademik, Alumni, Komunikasi](../../../scripts/test-academic-alumni-communication-uat-http.mjs) lulus di VQE dengan dua tenant sintetis. Penjadwalan, jurnal, penilaian, kelulusan, tracer, kegiatan, tiket, dan konfirmasi pengumuman diperiksa melalui API. Izin penerima dan isolasi tenant diperiksa.
 - UAT peran operasional lulus ulang setelah perbaikan Koperasi, termasuk pengulangan transaksi dan posting `finance_ledger` satu kali. Fixture disuspensi dan akun uji diblokir setelah pengujian. Catatan audit tetap ada.
 - Estimasi source/runtime **87%** dan keseluruhan **68%** tetap dipakai sementara. Cakupan UAT bertambah, tetapi bukti pemulihan Production, rekonsiliasi migrasi, dan uji hosting menyeluruh masih menjadi gerbang. PR belum digabung dan Production belum dipromosikan.
+
+## Pembaruan unit, anggaran, aset, dan CRM
+
+- [UAT VQE](../../../scripts/test-unit-budget-assets-crm-uat-http.mjs) lulus untuk pembuatan unit, siklus rencana anggaran, aset dan mutasi stok, pemesanan fasilitas, serta kontak dan interaksi CRM. Pengulangan, konflik jadwal, penolakan referensi lintas tenant, dan pembacaan kembali diperiksa.
+- Pengujian memakai dua tenant sintetis dan menonaktifkan aksesnya sesudah selesai. Tidak ada pengiriman pesan eksternal atau perubahan Production.
