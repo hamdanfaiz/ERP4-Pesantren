@@ -152,3 +152,7 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - Konfigurasi publik di staging menunjuk VQE dan konfigurasi publik situs Production menunjuk PTSAS. Pembacaan ini tidak membuktikan versi server, flag server, atau UAT setelah login.
 - Riwayat [kesiapan komersial](COMMERCIAL_READINESS.md) dipulihkan dari main dan catatan tambahan cabang dipertahankan. Pemeriksaan awal seluruh 241 berkas berubah dan ditambahkan menemukan satu dokumen yang terpotong.
 - Production tidak diubah. Bukti pemulihan cadangan aktual, dampak seed Pendidikan, dan urutan migrasi aman masih terbuka. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
+
+## Uji beban dan perlindungan permintaan
+
+[Uji beban dan kapasitas](LOAD_TEST_AND_CAPACITY_2026-12-15.md) mencatat pengujian loopback sampai 1.000 pengguna virtual dengan batas 40 permintaan bersamaan, puncak RSS sekitar 302 MiB, serta uji baca VQE berkecepatan rendah. Pembatas baca berat per proses mengembalikan 503 dan Retry-After ketika penuh. Kapasitas hosting, beban tulis, dan beban basis data pada skala produksi tetap memerlukan pengukuran tersendiri.

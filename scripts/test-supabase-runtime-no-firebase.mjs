@@ -511,13 +511,13 @@ assert.doesNotMatch(serverSource, /SUPABASE_[A-Z0-9_]*IMPORT[A-Z0-9_]*_ENABLED/,
   'Archive import feature flags must not be able to reopen a retired server endpoint.');
 assert.match(serverSource, /const financeBudgetRuntimeEnabled\s*=\s*String\(process\.env\.SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED\s*\|\|\s*["']{2}\)\.trim\(\)\.toLowerCase\(\)\s*===\s*["']true["']/,
   'RKAT runtime must remain disabled unless its explicit server-side flag is true.');
-assert.match(serverSource, /app\.get\(["']\/api\/erp\/budget\/snapshot["'],\s*requireAuth,[\s\S]*?if\s*\(!financeRuntimeEnabled\s*\|\|\s*!financeBudgetRuntimeEnabled\)/,
+assert.match(serverSource, /app\.get\(["']\/api\/erp\/budget\/snapshot["'],\s*limitExpensiveRead,\s*requireAuth,[\s\S]*?if\s*\(!financeRuntimeEnabled\s*\|\|\s*!financeBudgetRuntimeEnabled\)/,
   'RKAT reads must require authentication and both Finance and budget runtime flags.');
 assert.match(serverSource, /app\.post\(["']\/api\/erp\/budget\/mutations["'],\s*requireAuth,[\s\S]*?if\s*\(!financeRuntimeEnabled\s*\|\|\s*!financeBudgetRuntimeEnabled\)/,
   'RKAT writes must require authentication and both Finance and budget runtime flags.');
 assert.match(serverSource, /const enterpriseUnitsRuntimeEnabled\s*=\s*String\(process\.env\.SUPABASE_ENTERPRISE_UNITS_RUNTIME_ENABLED\s*\|\|\s*["']{2}\)\.trim\(\)\.toLowerCase\(\)\s*===\s*["']true["']/,
   'Enterprise units runtime must remain disabled unless its explicit server-side flag is true.');
-assert.match(serverSource, /app\.get\(["']\/api\/enterprise\/units\/snapshot["'],\s*requireAuth,[\s\S]*?if\s*\(!enterpriseUnitsRuntimeEnabled\)/,
+assert.match(serverSource, /app\.get\(["']\/api\/enterprise\/units\/snapshot["'],\s*limitExpensiveRead,\s*requireAuth,[\s\S]*?if\s*\(!enterpriseUnitsRuntimeEnabled\)/,
   'Enterprise unit reads must require authentication and the runtime gate.');
 assert.match(serverSource, /app\.post\(["']\/api\/enterprise\/units\/mutations["'],\s*requireAuth,[\s\S]*?if\s*\(!enterpriseUnitsRuntimeEnabled\)/,
   'Enterprise unit writes must require authentication and the runtime gate.');

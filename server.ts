@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS } from "./src/publicRuntimeConfigKeys";
 import { createHash, randomUUID } from "node:crypto";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
+import { createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
@@ -586,6 +587,7 @@ function detectPaymentProofMime(bytes: Buffer): string | null {
 
 async function startServer() {
   const app = express();
+  const limitExpensiveRead = createReadConcurrencyLimiter(resolveReadConcurrencyLimit(process.env.ERP4_READ_CONCURRENCY_LIMIT));
   const configuredPort = Number.parseInt(process.env.PORT || "3000", 10);
   const PORT = Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535
     ? configuredPort
@@ -1702,7 +1704,7 @@ async function startServer() {
     } catch (error) { return academicRouteError(res, error); }
   });
 
-  app.get("/api/academic/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/academic/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -1961,7 +1963,7 @@ async function startServer() {
     } catch (error) { return cbtRouteError(res, error); }
   });
 
-  app.get("/api/cbt/admin/summary", requireAuth, async (req, res) => {
+  app.get("/api/cbt/admin/summary", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!cbtRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -2169,7 +2171,7 @@ async function startServer() {
     } catch (error) { return cbtRouteError(res, error); }
   });
 
-  app.get("/api/healthcare/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/healthcare/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!healthcareRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -2242,7 +2244,7 @@ async function startServer() {
     });
   });
 
-  app.get("/api/ga/assets-snapshot", requireAuth, async (req, res) => {
+  app.get("/api/ga/assets-snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -2312,7 +2314,7 @@ async function startServer() {
     });
   });
 
-  app.get("/api/cooperative/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/cooperative/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!cooperativeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -2424,7 +2426,7 @@ async function startServer() {
     } catch (error) { return cooperativeRouteError(res, error); }
   });
 
-  app.get("/api/marketplace/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/marketplace/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -2516,7 +2518,7 @@ async function startServer() {
     });
   });
 
-  app.get("/api/donation/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/donation/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!donationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -2595,7 +2597,7 @@ async function startServer() {
     } catch (error) { return donationRouteError(res, error); }
   });
 
-  app.get("/api/lms/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/lms/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!lmsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -2811,7 +2813,7 @@ async function startServer() {
     };
   };
 
-  app.get("/api/dashboard/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/dashboard/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!dashboardRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -2930,7 +2932,7 @@ async function startServer() {
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
 
-  app.get("/api/library/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/library/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!libraryRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -3268,7 +3270,7 @@ async function startServer() {
     });
   });
 
-  app.get("/api/laundry/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/laundry/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!laundryRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -3322,7 +3324,7 @@ async function startServer() {
     } catch (error) { return laundryRouteError(res, error); }
   });
 
-  app.get("/api/finance/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/finance/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -3342,7 +3344,7 @@ async function startServer() {
     } catch (error) { return financeRouteError(res, error); }
   });
 
-  app.get("/api/erp/budget/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/erp/budget/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!financeRuntimeEnabled || !financeBudgetRuntimeEnabled) {
       return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -3383,7 +3385,7 @@ async function startServer() {
     } catch (error) { return financeBudgetRouteError(res, error); }
   });
 
-  app.get("/api/enterprise/units/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/enterprise/units/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!enterpriseUnitsRuntimeEnabled) {
       return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -3470,7 +3472,7 @@ async function startServer() {
     } catch (error) { return enterpriseUnitsRouteError(res, error); }
   });
 
-  app.get("/api/enterprise/finance/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/enterprise/finance/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!enterpriseUnitsRuntimeEnabled || !financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -3581,7 +3583,7 @@ async function startServer() {
     } catch (error) { return masterDataRouteError(res, error); }
   });
 
-  app.get("/api/master-data/structures", requireAuth, async (req, res) => {
+  app.get("/api/master-data/structures", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!masterDataRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -3993,7 +3995,7 @@ async function startServer() {
       error: "Impor arsip lama telah dihentikan. Buat data awal langsung melalui modul ERP.",
     });
   });
-  app.get("/api/boarding/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/boarding/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!boardingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -4248,7 +4250,7 @@ async function startServer() {
     });
   });
 
-  app.get("/api/tahfidz/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/tahfidz/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -4274,7 +4276,7 @@ async function startServer() {
     }
   });
 
-  app.get("/api/tahfidz/roster", requireAuth, async (req, res) => {
+  app.get("/api/tahfidz/roster", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -4986,7 +4988,7 @@ async function startServer() {
   // --------------------------------------------------------------------------
 
   // HRIS core runtime: employee directory and attendance are tenant scoped.
-  app.get("/api/hris/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/hris/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!hrisRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
@@ -5015,7 +5017,7 @@ async function startServer() {
     } catch (error) { return hrisRouteError(res, error); }
   });
 
-  app.get("/api/hris/shifts/snapshot", requireAuth, async (req, res) => {
+  app.get("/api/hris/shifts/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!hrisRuntimeEnabled || !hrisShiftSchedulingRuntimeEnabled) {
       return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });

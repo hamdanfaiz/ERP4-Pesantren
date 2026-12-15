@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { parseLoadOptions, percentile } from './load-test-erp4.mjs';
+
+assert.equal(percentile([3, 1, 2, 4], .5), 2);
+assert.equal(percentile([], .95), null);
+assert.deepEqual(parseLoadOptions(['--target', 'vqe-hosted']).users, [1, 3, 5]);
+assert.equal(parseLoadOptions(['--target', 'vqe-hosted']).rps, 1);
+assert.equal(parseLoadOptions(['--target', 'mock', '--users', '10,50,1000']).users[2], 1000);
+for (const args of [
+  ['--target', 'production'], ['--target', '__proto__'], ['--target', 'vqe-hosted', '--rps', '3'],
+  ['--target', 'vqe-local', '--users', '101'], ['--users', '10,10'], ['--users', '5,1'],
+  ['--inflight', '201'], ['--seconds', '0'], ['--backend-delay-ms', '-1'],
+]) assert.throws(() => parseLoadOptions(args), JSON.stringify(args));
+console.log('Load harness safeguards passed.');
