@@ -4325,12 +4325,24 @@ async function startServer() {
       if (limitValue !== undefined && ![5, 20].includes(limitValue)) {
         return res.status(400).json({ error: "Jumlah peringkat Tahfidz tidak valid." });
       }
+      if (req.query.surface !== undefined && req.query.surface !== "intelligence") {
+        return res.status(400).json({ error: "Sumber peringkat Tahfidz tidak valid." });
+      }
+      if (req.query.surface === "intelligence") {
+        const intelligenceActor = await loadDashboardActor(uid, "intelligence", "tahfidz-ai");
+        if (!intelligenceActor.access.tahfidzLeaderboard) {
+          throw new SupabaseTahfidzError(403, "Izin peringkat Tahfidz analitik tidak diberikan kepada akun ini.");
+        }
+      }
       const actor = await loadTahfidzActor(uid);
       requireTahfidzRolePermission(actor, "tahfidz.tab.dashboard");
       return res.json(await listSupabaseTahfidzLeaderboard(
         actor.tenantId, actor.uid, actor.role, limitValue,
       ));
-    } catch (error) { return tahfidzRouteError(res, error); }
+    } catch (error) {
+      if (error instanceof SupabaseDashboardError) return dashboardRouteError(res, error);
+      return tahfidzRouteError(res, error);
+    }
   });
 
   app.get("/api/tahfidz/records", requireAuth, async (req, res) => {

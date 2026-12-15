@@ -83,7 +83,7 @@ async function loadDashboard(period: DashboardPeriod, surface: "dashboard" | "in
 async function loadTahfidzLeaderboard(limit: 5 | 20, signal?: AbortSignal): Promise<TahfidzLeaderboard> {
   const token = await getAccessToken();
   if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
-  const response = await fetch(`/api/tahfidz/leaderboard?limit=${limit}`, {
+  const response = await fetch(`/api/tahfidz/leaderboard?limit=${limit}&surface=intelligence`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     cache: "no-store",
     signal,
@@ -118,7 +118,8 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
   const permission = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const canViewDashboard = permission("dashboard.tab.overview");
   const intelligenceTabs = useMemo(() => INTELLIGENCE_TABS.filter((tab) => permission(`intelligence.tab.${tab.id}`)), [role, user?.modulePermissions]);
-  const canViewTahfidz = permission("intelligence.tab.tahfidz-ai")
+  const canViewTahfidz = permission("tahfidz.tab.dashboard")
+    && permission("intelligence.tab.tahfidz-ai")
     && permission("intelligence.field.tahfidz-leaderboard")
     && user?.modulePermissions?.tahfidz !== false;
   const canSearchDocuments = permission("intelligence.tab.knowledge")

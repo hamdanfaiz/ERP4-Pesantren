@@ -61,4 +61,8 @@ Pengujian mengisolasi tenant dan akun setelah selesai. Riwayat audit yang tidak 
 
 ## UAT Data Induk, penomoran, dan akses pengguna
 
-`scripts/test-master-data-user-access-uat-http.mjs` memeriksa pembuatan referensi jenjang serta struktur, dua NIS otomatis yang berbeda, pembacaan santri dan struktur, penyimpanan seri NIS, serta pemberian dan pencabutan akses tab Pegawai. Akses santri dan pengguna lintas tenant ditolak. Seluruh akun dan tenant uji diisolasi setelah pengujian.
+`scripts/test-master-data-user-access-uat-http.mjs` memeriksa pembuatan referensi jenjang serta struktur, dua NIS otomatis yang berbeda, pembacaan santri dan struktur, penyimpanan seri NIS, serta pemberian dan pencabutan akses tab Pegawai. Akses Pegawai tanpa izin dan akses lintas tenant ditolak. Seluruh akun dan tenant uji diisolasi setelah pengujian.
+
+## UAT izin Analitik Cerdas
+
+`scripts/test-intelligence-rbac-uat-http.mjs` memeriksa peringkat Tahfidz melalui jalur Analitik Cerdas. Admin dengan izin memperoleh hasil, sedangkan tab atau kolom yang ditolak dan akun Ustadz ditolak pada jalur analitik. Izin Tahfidz biasa tetap berlaku melalui jalur modulnya. Uji memakai server lokal dan akun sintetis VQE yang diisolasi sesudah selesai. Production tidak diubah.
