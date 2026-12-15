@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { compareCatalogFingerprints } from './lib/compare-catalog-fingerprints.mjs';
 
 const db = process.env.ERP4_DIAGNOSTIC_DB_URL || '';
 if (process.env.ERP4_DIAGNOSTIC_LOCAL_ONLY !== 'true'
@@ -21,12 +22,10 @@ if (mode === 'capture') {
   console.log('Captured local synthetic catalog fingerprints.');
 } else {
   const replayed = JSON.parse(readFileSync(snapshotPath, 'utf8'));
-  const changed = Object.keys(catalog).filter((key) => key in replayed && catalog[key] !== replayed[key]);
-  const onlyCanonical = Object.keys(catalog).filter((key) => !(key in replayed));
-  const onlyReplayed = Object.keys(replayed).filter((key) => !(key in catalog));
+  const { changed, onlyCanonical, onlyReplayed, byKind, blocking } = compareCatalogFingerprints(catalog, replayed);
   const report = {
     scope: 'public catalog after synthetic bridge versus clean source replay',
-    changed: changed.length, onlyCanonical: onlyCanonical.length, onlyReplayed: onlyReplayed.length,
+    changed: changed.length, onlyCanonical: onlyCanonical.length, onlyReplayed: onlyReplayed.length, byKind, blocking,
     examples: { changed: changed.slice(0, 40), onlyCanonical: onlyCanonical.slice(0, 40), onlyReplayed: onlyReplayed.slice(0, 40) },
   };
   writeFileSync(reportPath, JSON.stringify(report, null, 2));
@@ -34,4 +33,5 @@ if (mode === 'capture') {
   if (changed.length || onlyCanonical.length || onlyReplayed.length) {
     console.log('::warning::Synthetic replay catalog differs from a clean source replay.');
   }
+  if (blocking) process.exitCode = 1;
 }

@@ -2,7 +2,7 @@
 
 ## Status dan batas bukti
 
-- [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. Head yang diuji adalah `bc96a8cf325c6f7ae3f59ee83f8cf00655540857`.
+- [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. Head yang diuji sebelum pembaruan ini adalah `75f06326d61408e40fa5db0f247c4bf742bfd480`.
 - Estimasi kerja source dan runtime sekitar **87%**. Kesiapan keseluruhan termasuk UAT, rekonsiliasi dan promosi sekitar **68%**. Angka merupakan estimasi berbasis gerbang pekerjaan, belum merupakan sertifikasi rilis.
 - Pengujian API membuat data sintetis di VQE. Tenant dan profil uji disuspensi serta akun Auth diblokir setelah uji. Referensi audit tetap tersimpan. Production PTSAS tidak diubah.
 - Halaman publik staging dapat dibuka. UAT antarmuka dengan sesi terautentikasi pada head terbaru belum terbukti.
@@ -12,6 +12,7 @@
 - PPDB memiliki papan tahap dan perubahan tahap massal melalui endpoint kandidat yang sudah dijaga. Perubahan memerlukan konfirmasi, dibatasi 100 kandidat dan empat permintaan bersamaan. Permintaan yang belum terkonfirmasi tidak diulang otomatis.
 - Tes lokal TypeScript, build, RBAC, ekspor CSV PPDB, perubahan tahap, pemeriksaan runtime tanpa Firebase, dan pemeriksaan kebijakan autentikasi route lulus. Pemeriksaan API dengan database lokal memerlukan CLI Supabase yang tidak tersedia di lingkungan lokal ini.
 - [CI head bc96a8c](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49449394234) lulus 3 dari 3 job, termasuk build, pemeriksaan Firebase, migrasi, API, dan pgTAP.
+- [CI head 75f0632](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49459620985) telah lulus pemeriksaan build dan pemasangan. Pengujian database masih berjalan saat checkpoint ditulis. [Simulasi ledger](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49459620914) menjalankan 77 versi setelah pemulihan rantai fungsi lokal. Katalog sintetis menyisakan 17 perbedaan posisi kolom dan tidak menemukan perbedaan definisi, objek hilang, atau objek tambahan dalam cakupan pemeriksaan.
 - [UAT API VQE](VQE_API_UAT_2026-12-15.md) lulus 38 pemeriksaan baca dan alur simpan-baca terpilih pada PPDB, Tahfidz, Dokumen Digital, Perpustakaan, dan Keuangan. Bukti ini belum mencakup seluruh aksi serta tampilan hosting.
 - [Audit katalog](../06_DATABASE/PTSAS_VQE_CATALOG_COMPARISON_2026-12-15.md) mencatat 177 versi VQE dan 100 versi PTSAS. Dari 77 versi source yang belum tercatat di PTSAS, 49 berada sebelum atau pada batas versi tertinggi Production.
 - [Audit kontrak RPC](../06_DATABASE/PTSAS_RPC_CONTRACT_AUDIT_2026-12-15.md) menemukan 39 lokasi panggilan dengan nama fungsi yang belum tersedia dan tiga ketidakcocokan argumen LMS di PTSAS. Pada VQE, nama dan bentuk argumen statis cocok. Empat penerus dinamis masih perlu ditinjau.

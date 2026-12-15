@@ -29,3 +29,11 @@ Laporan mencatat versi kegagalan pertama bila basis sintetis atau migrasi tertun
 Simulasi awal berhasil membangun 100 versi dan menjalankan 73 dari 77 versi tertunda. Migrasi `20270412000000` berhenti karena fragmen penjaga `manage_ga_inventory_item` tidak ditemukan. Versi lama `20261222000000` yang belum tercatat dapat menimpa pembungkus penomoran yang sudah dipasang oleh `20270222000000`. Eksperimen lokal memulihkan fungsi legacy dan pembungkus dari source sebelum mencoba kembali. Eksperimen ini hanya untuk diagnosis dan memerlukan pembuktian pada salinan PTSAS sebelum dipakai sebagai rencana pemulihan.
 
 Eksperimen lanjutan memulihkan rantai fungsi Marketplace yang juga tertimpa. Setelah dua pemulihan lokal tersebut, 77 versi dapat dijalankan. Workflow membandingkan sidik katalog hasil eksperimen dengan replay source bersih untuk menemukan perbedaan fungsi, izin, tabel, indeks, kebijakan, dan objek lain. Data serta konfigurasi PTSAS aktual tetap belum diuji melalui pemulihan.
+
+### Hasil perbandingan katalog
+
+Pada [workflow 49459620914](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49459620914), eksperimen juga memulihkan rantai fungsi pemasok koperasi, aset wakaf, dan donasi. Setelah itu seluruh 77 versi berhasil dijalankan pada basis sintetis. Perbandingan katalog `public` dengan replay source bersih menemukan 17 perbedaan posisi kolom dan tidak menemukan objek tambahan atau hilang. Sidik definisi kolom, fungsi, izin fungsi dan relasi, indeks, batasan, kebijakan, pemicu, tampilan, serta enum yang diperiksa cocok.
+
+Perbedaan posisi terdapat pada `candidates`, `hris_employees`, dan `library_books`. Urutan kolom dapat memengaruhi pembacaan posisi dan penggunaan `SELECT *`. Pencarian statis pada migrasi tidak menemukan penyisipan ke ketiga tabel tanpa daftar kolom, `SELECT *` langsung dari tabel tersebut, atau pengembalian `SETOF` tabel tersebut. Pemeriksaan ini belum mencakup seluruh konsumen eksternal. Uji kompatibilitas konsumen tetap diperlukan pada salinan PTSAS.
+
+Pemulihan rantai fungsi adalah eksperimen lokal. Urutan tanpa pemulihan masih gagal dan tidak boleh dijalankan di Production. Perbandingan sidik katalog tidak membuktikan isi data, konfigurasi layanan, efektivitas izin, atau kemampuan memulihkan cadangan.

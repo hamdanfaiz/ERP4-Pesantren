@@ -189,4 +189,4 @@ if (process.env.ERP4_DIAGNOSTIC_TEST_GA_BRIDGE === 'true'
 const output = JSON.stringify(report, null, 2);
 console.log(output);
 if (process.env.ERP4_DIAGNOSTIC_REPORT) writeFileSync(process.env.ERP4_DIAGNOSTIC_REPORT, output + '\n');
-if (report.status !== 'replayed') console.log('::warning::Synthetic replay could not complete. This is not a Production restore.');
+if (report.status !== 'replayed') console.log('::warning::Unassisted synthetic replay failed. Inspect bridgeExperiment. This is not a Production restore.');

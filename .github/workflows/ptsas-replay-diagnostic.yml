@@ -7,6 +7,8 @@ on:
       - 'scripts/fixtures/ptsas-ledger-versions-2026-12-15.json'
       - 'scripts/diagnose-ptsas-migration-replay.mjs'
       - 'scripts/compare-replay-catalog.mjs'
+      - 'scripts/lib/compare-catalog-fingerprints.mjs'
+      - 'scripts/test-catalog-fingerprint-comparison.mjs'
       - 'scripts/fixtures/public-catalog-fingerprint.sql'
       - '.github/workflows/ptsas-replay-diagnostic.yml'
   workflow_dispatch:
@@ -29,6 +31,8 @@ jobs:
           version: 2.84.2
       - name: Validate source and recorded ledger
         run: node scripts/diagnose-ptsas-migration-replay.mjs --plan
+      - name: Verify catalog comparison rules
+        run: node scripts/test-catalog-fingerprint-comparison.mjs
       - name: Start isolated Supabase
         run: supabase start
       - name: Reset local database to the first migration
@@ -47,7 +51,7 @@ jobs:
             ERP4_DIAGNOSTIC_DB_URL="$db_url" \
             ERP4_DIAGNOSTIC_REPORT="$RUNNER_TEMP/ptsas-replay-report.json" \
             node scripts/diagnose-ptsas-migration-replay.mjs
-          node -e "const r=require(process.env.RUNNER_TEMP+'/ptsas-replay-report.json');console.log('bridge_ok='+String(r.bridgeExperiment?.status==='replayed_with_local_bridge'))" >> "$GITHUB_OUTPUT"
+          node -e "const r=require(process.env.RUNNER_TEMP+'/ptsas-replay-report.json');console.log('bridge_ok='+String(r.status==='replayed'||r.bridgeExperiment?.status==='replayed_with_local_bridge'))" >> "$GITHUB_OUTPUT"
       - name: Compare bridged catalog with clean source replay
         if: steps.replay.outputs.bridge_ok == 'true'
         shell: bash
@@ -61,6 +65,9 @@ jobs:
           node scripts/compare-replay-catalog.mjs capture "$RUNNER_TEMP/bridged-catalog.json"
           supabase db reset --local --no-seed
           node scripts/compare-replay-catalog.mjs compare "$RUNNER_TEMP/bridged-catalog.json" "$RUNNER_TEMP/ptsas-catalog-diff.json"
+      - name: Require a completed synthetic replay
+        if: steps.replay.outputs.bridge_ok != 'true'
+        run: echo 'Synthetic replay did not complete, even with the diagnostic bridge.' >&2; exit 1
       - name: Summarize diagnostic result
         if: always()
         shell: bash
