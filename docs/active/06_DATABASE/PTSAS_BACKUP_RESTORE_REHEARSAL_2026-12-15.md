@@ -37,3 +37,5 @@ Pada [workflow 49459620914](https://github.com/hamdanfaiz/ERP4-Pesantren/actions
 Perbedaan posisi terdapat pada `candidates`, `hris_employees`, dan `library_books`. Urutan kolom dapat memengaruhi pembacaan posisi dan penggunaan `SELECT *`. Pencarian statis pada migrasi tidak menemukan penyisipan ke ketiga tabel tanpa daftar kolom, `SELECT *` langsung dari tabel tersebut, atau pengembalian `SETOF` tabel tersebut. Pemeriksaan ini belum mencakup seluruh konsumen eksternal. Uji kompatibilitas konsumen tetap diperlukan pada salinan PTSAS.
 
 Pemulihan rantai fungsi adalah eksperimen lokal. Urutan tanpa pemulihan masih gagal dan tidak boleh dijalankan di Production. Perbandingan sidik katalog tidak membuktikan isi data, konfigurasi layanan, efektivitas izin, atau kemampuan memulihkan cadangan.
+
+[Perbandingan rantai fungsi PTSAS](PTSAS_FUNCTION_CHAIN_COMPARISON_2026-12-15.md) mencatat perbedaan definisi aktual terhadap replay bersih. Gunakan temuan tersebut untuk meninjau urutan pada salinan hasil pemulihan.

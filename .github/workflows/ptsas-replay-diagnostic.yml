@@ -11,6 +11,7 @@ on:
       - 'scripts/test-catalog-fingerprint-comparison.mjs'
       - 'scripts/fixtures/public-catalog-fingerprint.sql'
       - 'scripts/fixtures/operational-function-chain-fingerprints.sql'
+      - 'scripts/compare-operational-function-fingerprints.mjs'
       - '.github/workflows/ptsas-replay-diagnostic.yml'
   workflow_dispatch:
 
@@ -34,6 +35,8 @@ jobs:
         run: node scripts/diagnose-ptsas-migration-replay.mjs --plan
       - name: Verify catalog comparison rules
         run: node scripts/test-catalog-fingerprint-comparison.mjs
+      - name: Verify function fingerprint comparison
+        run: node scripts/compare-operational-function-fingerprints.mjs --self-test
       - name: Start isolated Supabase
         run: supabase start
       - name: Reset local database to the first migration
