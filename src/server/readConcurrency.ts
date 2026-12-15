@@ -35,3 +35,13 @@ export function createReadConcurrencyLimiter(limit: number): RequestHandler {
     next();
   };
 }
+
+export function createApiReadConcurrencyLimiter(limit: number): RequestHandler {
+  const gate = createReadConcurrencyLimiter(limit);
+  return (req, res, next) => {
+    const pathname = req.path.toLowerCase();
+    const api = pathname === "/api" || pathname.startsWith("/api/");
+    if (api && (req.method === "GET" || req.method === "HEAD")) return gate(req, res, next);
+    next();
+  };
+}

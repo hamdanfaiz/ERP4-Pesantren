@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "../src/server/readConcurrency";
+import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "../src/server/readConcurrency";
 
 assert.equal(resolveReadConcurrencyLimit(undefined), 48);
 assert.equal(resolveReadConcurrencyLimit(" 12 "), 12);
@@ -34,4 +34,15 @@ assert.equal(request().passed, false, "finish and close must release only once")
 second.response.emit("close");
 assert.equal(request().passed, true, "closed connections release their slot");
 third.response.emit("finish");
+const globalGate = createApiReadConcurrencyLimiter(1);
+const globalResponse = new EventEmitter() as any;
+let admitted = false;
+globalGate({ method: "GET", path: "/API/auth/profile" } as any, globalResponse, () => { admitted = true; });
+assert.equal(admitted, true);
+for (const [method, path] of [["POST", "/api/finance"], ["GET", "/health/live"], ["GET", "/apiculture"]]) {
+  admitted = false;
+  globalGate({ method, path } as any, new EventEmitter() as any, () => { admitted = true; });
+  assert.equal(admitted, true, method + " " + path);
+}
+globalResponse.emit("close");
 console.log("Read concurrency limiter passed.");

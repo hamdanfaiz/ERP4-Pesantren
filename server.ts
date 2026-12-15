@@ -4,7 +4,7 @@ import dotenv from "dotenv";
 import { PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS } from "./src/publicRuntimeConfigKeys";
 import { createHash, randomUUID } from "node:crypto";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
-import { createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
+import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
@@ -587,7 +587,9 @@ function detectPaymentProofMime(bytes: Buffer): string | null {
 
 async function startServer() {
   const app = express();
-  const limitExpensiveRead = createReadConcurrencyLimiter(resolveReadConcurrencyLimit(process.env.ERP4_READ_CONCURRENCY_LIMIT));
+  const readConcurrencyLimit = resolveReadConcurrencyLimit(process.env.ERP4_READ_CONCURRENCY_LIMIT);
+  const limitExpensiveRead = createReadConcurrencyLimiter(readConcurrencyLimit);
+  const limitAllReads = createApiReadConcurrencyLimiter(Math.min(256, readConcurrencyLimit * 2));
   const configuredPort = Number.parseInt(process.env.PORT || "3000", 10);
   const PORT = Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535
     ? configuredPort
@@ -615,6 +617,7 @@ async function startServer() {
     next();
   });
   app.use(express.json({ limit: "5mb" }));
+  app.use(limitAllReads);
 
   app.get("/runtime-config.json", (_req, res) => {
     const config = Object.fromEntries(

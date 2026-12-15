@@ -2,7 +2,7 @@
 
 ## Pembaruan uji beban
 
-Build staging VQE dengan sidik sumber f4acb880 terverifikasi. Uji lokal sintetis mencapai 1.000 pengguna virtual dengan maksimum 40 permintaan bersamaan dan puncak RSS sekitar 302 MiB. Uji lokal dengan lima akun VQE menyelesaikan 120 permintaan dan mencapai 4 permintaan bersamaan. Uji hosting dengan tiga akun menyelesaikan 48 permintaan. Seluruh fixture baru diisolasi. Batas pembacaan berat per proses telah diuji. [Hasil dan batas pengukuran](LOAD_TEST_AND_CAPACITY_2026-12-15.md).
+Build staging VQE dengan sidik sumber f4acb880 terverifikasi. Uji lokal sintetis mencapai 1.000 pengguna virtual dengan maksimum 40 permintaan bersamaan dan puncak RSS sekitar 314 MiB. Uji lokal dengan lima akun VQE menyelesaikan 120 permintaan dan mencapai 6 permintaan bersamaan. Uji hosting dengan tiga akun menyelesaikan 48 permintaan. Seluruh fixture baru diisolasi. Batas baca API umum dan rute berat per proses telah diuji. [Hasil dan batas pengukuran](LOAD_TEST_AND_CAPACITY_2026-12-15.md).
 
 
 
