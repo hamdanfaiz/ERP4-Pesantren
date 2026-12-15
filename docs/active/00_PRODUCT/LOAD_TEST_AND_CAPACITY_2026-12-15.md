@@ -67,3 +67,12 @@ Uji mock terbaru dengan 1.000 pengguna virtual dan maksimal 40 HTTP bersamaan me
 Preview [VQE](https://lightgreen-jay-425688.hostingersite.com/) terverifikasi sehat dan melayani sidik 91efa829905cf79abb439f53e2f406f84da6cad4d08cc6b0ebea087f5f0b6e7e. Uji baca hosting menyelesaikan 24 permintaan pada maksimum dua HTTP bersamaan tanpa gagal. Uji simpan-baca hosting dengan dua akun sintetis memverifikasi empat Gedung dan dua pembacaan. Permintaan dimulai dengan jarak sedikitnya 550 ms dan maksimum dua berjalan bersamaan. Tenant dan profil uji disuspensi, akun Auth diblokir.
 
 Untuk menjalankan smoke test, gunakan lingkungan VQE staging berizin dan jalankan node -r dotenv/config scripts/test-vqe-hosted-write-smoke.mjs. Target hosting ditetapkan pada preview VQE. Pemeriksaan target dan sidik build dilakukan sebelum membuat fixture. Tidak ada pengujian beban pada Production.
+
+
+### Konfigurasi basis data PTSAS 16 Desember 2026
+
+[SQL metadata koneksi](../06_DATABASE/PTSAS_CONNECTION_CAPACITY_READ_ONLY.sql) mencatat ukuran basis data 29,74 MiB, batas max_connections 60, shared_buffers 224 MiB, work_mem 2,13 MiB, dan maintenance_work_mem 32 MiB. Saat pembacaan terdapat satu koneksi klien aktif dan lima idle. Ini satu cuplikan waktu, mencakup layanan lain yang memakai koneksi. Batas koneksi bukan jumlah pengguna aplikasi yang didukung.
+
+work_mem berlaku per operasi kueri dan dapat dipakai beberapa kali dalam satu kueri. shared_buffers dan effective_cache_size tidak menunjukkan total RAM mesin. Ukuran Storage di luar basis data belum tercakup.
+
+Sebagai ilustrasi dari uji tiruan terbaru, 294,4 MiB × 1,5 menghasilkan sekitar 442 MiB untuk proses Node yang diukur. Rencana awal dapat memakai 1 GiB per proses aplikasi untuk pilot, dengan RAM OS dan layanan lain dihitung terpisah. Ukur ulang pada hosting dengan volume representatif sebelum memilih ukuran final. Jangan memuat Production dengan uji beban tanpa rencana dan izin terpisah. Pantau p95, 503, antrean, RSS, koneksi, dan latensi basis data pada lingkungan uji.
