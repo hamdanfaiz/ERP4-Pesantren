@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, loadEnv, type Plugin} from 'vite';
 import {PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS} from './src/publicRuntimeConfigKeys';
-import { computeSourceFingerprint, fingerprintScope } from './scripts/build-source-fingerprint.mjs';
+import { computeSourceFingerprint, computeSourceParts, fingerprintScope } from './scripts/build-source-fingerprint.mjs';
 
 function erp4BuildFingerprint(): Plugin {
   let root = process.cwd();
@@ -13,7 +13,7 @@ function erp4BuildFingerprint(): Plugin {
     configResolved(config) { root = config.root; },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify({
-        scope: fingerprintScope, sourceSha256: computeSourceFingerprint(root),
+        scope: fingerprintScope, sourceSha256: computeSourceFingerprint(root), parts: computeSourceParts(root),
       }) });
     },
   };

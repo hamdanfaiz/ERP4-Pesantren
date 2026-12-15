@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { fingerprintScope } from './build-source-fingerprint.mjs';
 import { validateBuildInfo, validatePublicConfig, verifyDeployment } from './verify-deployment-target.mjs';
 
 const expected = 'https://vqemuyzveuirlkvdggjd.supabase.co';
@@ -38,7 +39,7 @@ await assert.rejects(() => verifyDeployment({
 console.log('Pemeriksaan target deployment, kesiapan, dan kerahasiaan konfigurasi publik lulus.');
 
 const sha = 'a'.repeat(64);
-const buildInfo = { scope: 'erp4-runtime-v1', sourceSha256: sha };
+const buildInfo = { scope: fingerprintScope, sourceSha256: sha };
 validateBuildInfo(buildInfo, sha);
 assert.throws(() => validateBuildInfo(buildInfo, 'b'.repeat(64)), /berbeda/);
 assert.throws(() => validateBuildInfo(buildInfo, 'invalid'), /SHA-256/);

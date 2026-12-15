@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { computeSourceFingerprint } from './build-source-fingerprint.mjs';
+import { computeSourceFingerprint, computeSourceParts } from './build-source-fingerprint.mjs';
 
 const root = mkdtempSync(path.join(tmpdir(), 'erp4-fingerprint-test-'));
 try {
@@ -14,6 +14,10 @@ try {
   for (const name of ['server.ts', 'vite.config.ts', 'tsconfig.json', 'index.html', 'package.json',
     'scripts/build-source-fingerprint.mjs', 'scripts/start-production.mjs', 'src/main.tsx', 'supabase/migrations/001.sql']) write(name, 'a\nb\n');
   const baseline = computeSourceFingerprint(root);
+  const initialParts = computeSourceParts(root);
+  write('package-lock.json', '{"version":1}');
+  assert.equal(computeSourceFingerprint(root), baseline, 'Host package-lock rewrites do not change source identity.');
+  assert.notEqual(computeSourceParts(root).locks, initialParts.locks, 'Lockfile changes remain visible separately.');
   assert.match(baseline, /^[a-f0-9]{64}$/);
   write('src/main.tsx', 'a\r\nb\r\n');
   write('.env', 'secret');
