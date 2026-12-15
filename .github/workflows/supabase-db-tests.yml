@@ -56,6 +56,9 @@ jobs:
       - name: Ensure all package test scripts run in CI
         run: npm run test:ci-coverage
 
+      - name: Verify deployment target guard
+        run: npm run test:deployment-target
+
       - name: Typecheck
         run: bun run lint
 

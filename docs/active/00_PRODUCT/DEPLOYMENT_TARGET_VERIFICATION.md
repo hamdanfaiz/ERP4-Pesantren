@@ -1,0 +1,15 @@
+# Verifikasi target deployment
+
+Gunakan pemeriksaan baca-saja setelah layanan tersedia. Ganti origin aplikasi dan Supabase sesuai lingkungan yang hendak diperiksa.
+
+```sh
+node scripts/verify-deployment-target.mjs \
+  --base-url https://app.example.org \
+  --expected-supabase-url https://PROJECT_REF.supabase.co
+```
+
+Untuk pengembangan lokal, origin HTTP hanya diizinkan pada loopback. Skrip tidak menerima URL dengan kredensial, parameter, atau fragmen dan tidak mencetak nilai konfigurasi. Pemeriksaan membaca `/health/live`, `/health/ready`, dan `/runtime-config.json`. Hasil gagal jika layanan belum siap, target Supabase pada konfigurasi klien berbeda, atau konfigurasi publik memuat indikasi kunci rahasia. Status keluar 0 berarti ketiga pemeriksaan lulus.
+
+Pemeriksaan ini belum membuktikan target koneksi server identik dengan target klien, seluruh izin dan alur simpan-baca benar, atau migrasi dan pemulihan telah lulus. Verifikasi target server secara terpisah melalui konfigurasi lingkungan yang berwenang, jalankan UAT sintetis dan pemeriksaan ledger/katalog, serta ikuti [rencana pemulihan PTSAS](../06_DATABASE/PTSAS_BACKUP_RESTORE_REHEARSAL_2026-12-15.md) sebelum promosi.
+
+Uji penjaga tanpa jaringan dengan `npm run test:deployment-target`.
