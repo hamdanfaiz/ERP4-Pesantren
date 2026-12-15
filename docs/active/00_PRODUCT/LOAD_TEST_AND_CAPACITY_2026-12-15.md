@@ -101,3 +101,8 @@ Runtime kandidat lokal memakai database VQE dan 10 akun sintetis. Beban baca ter
 | 100 | 92 | 6 | 562,4 ms | 93,6 MiB |
 
 Tidak ada kegagalan. Satu tenant dan sepuluh profil sintetis disuspensi, serta akun Auth uji diblokir setelah pengujian. Pengguna virtual berbagi identitas uji. Hasil ini tidak menetapkan batas kapasitas hosting atau Production.
+### Uji ulang hosting staging 16 Desember
+
+Build hosting cocok dengan sidik sumber lokal sebelum pengujian. Lima identitas sintetis dipakai bersama oleh 3, 10, dan 20 pengguna virtual. Batas dua permintaan per detik dan lima HTTP bersamaan. Sebanyak 60/60 permintaan berhasil. Puncak HTTP bersamaan teramati masing-masing 2, 3, dan 3. p95 masing-masing 892,5 ms, 970,3 ms, dan 1.588,1 ms. RSS hosting tidak tersedia. Pengguna uji diisolasi sesudah pengujian.
+
+Latensi pada tingkat terakhir perlu diperiksa pada pengujian lebih panjang dengan variasi data. Pengujian singkat ini tidak menetapkan kapasitas hosting pada beban besar.
