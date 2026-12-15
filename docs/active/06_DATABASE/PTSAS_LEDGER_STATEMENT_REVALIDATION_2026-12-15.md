@@ -18,3 +18,11 @@ Pemeriksaan baca-saja membaca metadata `version, name, statements` dari `supabas
 5. Jalankan preflight baca-saja kembali terhadap target yang tepat setelah rekonsiliasi. Tahan promosi apabila masih ada versi di luar urutan, metadata tanpa bukti, atau perbedaan SQL yang belum dijelaskan.
 
 Snapshot ini merekam metadata saat pemeriksaan. Perubahan ledger berikutnya memerlukan pembacaan ulang.
+
+## Pemeriksaan katalog tambahan
+
+Pada PTSAS, default ACL `postgres` untuk fungsi global dan objek public sesuai hasil yang diharapkan dari pengerasan source. Empat fungsi pemicu yang disebut migrasi `20261205000000` tidak dapat dieksekusi oleh anon, authenticated, atau service_role. Ini membuktikan sebagian keadaan saat ini, tanpa membuktikan asal migrasinya.
+
+Untuk `20261206000000` dan `20270118000000`, lima tabel `ppdb_legacy_import_batches`, `crm_contacts`, `crm_interactions`, `crm_contact_audit_events`, dan `crm_mutation_requests` ada di PTSAS dan VQE dengan RLS aktif serta dipaksa. Sidik kolom, constraint, indeks, dan pemicu kelima tabel cocok antara kedua proyek. Enam fungsi impor/CRM yang diperiksa juga cocok setelah normalisasi akhir baris. Perbandingan ini memakai VQE sebagai pembanding dan belum membuktikan efek data atau asal ledger.
+
+[Diagnostik seed Pendidikan](PTSAS_EDUCATION_SEED_RESTORE_READ_ONLY.sql) memeriksa jumlah relasi yang perlu ditinjau pada database pemulihan terisolasi. Jalankan hanya pada database dengan nama `erp4_isolated_restore_...` yang telah dipulihkan, memakai `psql -v erp4_isolated_restore=1`. Skrip menolak nama database lain dan membuka transaksi baca-saja. Jumlah nol dapat berarti seed tidak ada. Hasilnya memerlukan penilaian pada salinan aktual.

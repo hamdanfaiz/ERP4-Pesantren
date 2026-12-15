@@ -68,4 +68,7 @@ if [[ -z "$before" || "$before" != "$after" ]]; then
   echo 'Restored fixture or catalog fingerprint differs.' >&2
   exit 1
 fi
+# Validate the isolated restore diagnostic against the restored local database.
+docker exec -i "$container" psql -X -q -v ON_ERROR_STOP=1 -v erp4_isolated_restore=1 \
+  -U postgres -d "$restore_db" < docs/active/06_DATABASE/PTSAS_EDUCATION_SEED_RESTORE_READ_ONLY.sql
 echo 'Synthetic local backup and restore passed for tenant relationships, migration ledger, RLS and policies.'

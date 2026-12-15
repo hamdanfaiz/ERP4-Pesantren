@@ -131,3 +131,9 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - [CI head 7c4c3d2](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49512112445) lulus 3 dari 3 job, termasuk sembilan rangkaian UAT dan pemulihan sintetis dengan cakupan aplikasi pada CI rutin. [Diagnostik](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49512112444) juga lulus dengan batasan bridge yang dicatat.
 - [Rekonsiliasi isi ledger](../06_DATABASE/PTSAS_LEDGER_STATEMENT_REVALIDATION_2026-12-15.md) menemukan 96 dari 100 versi PTSAS cocok nama dan SQL, tiga tanpa metadata, satu berbeda substantif pada seed Pendidikan. [Snapshot sidik](../../../scripts/fixtures/ptsas-ledger-statement-review-2026-12-15.json) dan uji CI mengunci source historis yang diperiksa.
 - Perbedaan seed dan metadata kosong memerlukan pemeriksaan pada salinan aktual. PTSAS tidak diubah. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
+
+## Pemeriksaan katalog dan seed Pendidikan
+
+- [CI head fc986d2](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49515403194) lulus 3 dari 3 job. [Diagnostik](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49515402618) lulus dengan batasan replay yang terdokumentasi.
+- Pemeriksaan tambahan menemukan lima tabel dan enam fungsi terkait dua entri ledger tanpa metadata cocok antara PTSAS dan VQE setelah normalisasi yang diperlukan. Default ACL dan izin empat fungsi pemicu juga cocok dengan hasil pengerasan yang diharapkan. Asal ledger dan efek data tetap belum terbukti.
+- Diagnostik baca-saja untuk hubungan seed Pendidikan ditambahkan pada [laporan ledger](../06_DATABASE/PTSAS_LEDGER_STATEMENT_REVALIDATION_2026-12-15.md). CI menjalankannya pada salinan sintetis lokal. Production tidak diubah. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
