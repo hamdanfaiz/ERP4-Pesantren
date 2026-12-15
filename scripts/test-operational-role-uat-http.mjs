@@ -243,24 +243,55 @@ async function verifyLaundryOrder(admin, tenantId, user, origin, studentId) {
     const conflict = await post('/api/laundry/orders', { ...input, weightKg: 3 });
     assert.equal(conflict.status, 409, 'Laundry changed retry rejected');
     await conflict.body?.cancel();
-    const transition = await post('/api/laundry/orders/' + orderId + '/status', {
-      status: 'washing', clientRequestId: randomUUID(),
-    });
+    const transitionPath = '/api/laundry/orders/' + orderId + '/status';
+    const washing = { status: 'washing', clientRequestId: randomUUID() };
+    const transition = await post(transitionPath, washing);
     assert.equal(transition.status, 200, 'Laundry transition saved');
-    await transition.body?.cancel();
+    assert.equal((await transition.json()).replayed, false, 'Laundry first transition is new');
+    const transitionRetry = await post(transitionPath, washing);
+    assert.equal(transitionRetry.status, 200, 'Laundry transition retry');
+    assert.equal((await transitionRetry.json()).replayed, true, 'Laundry transition replayed');
+    const activeRead = await fetch(origin + '/api/laundry/snapshot', { headers, redirect: 'error' });
+    assert.equal(activeRead.status, 200, 'Laundry active order readback');
+    assert.ok((await activeRead.json()).orders.some(row => row.id === orderId && row.status === 'washing'),
+      'Laundry active order is visible');
+    const changedRetry = await post(transitionPath, { ...washing, status: 'ready' });
+    assert.equal(changedRetry.status, 409, 'Laundry changed transition retry rejected');
+    await changedRetry.body?.cancel();
     const invalid = await post('/api/laundry/orders/' + orderId + '/status', {
       status: 'collected', clientRequestId: randomUUID(),
     });
     assert.equal(invalid.status, 409, 'Laundry invalid transition rejected');
     await invalid.body?.cancel();
+    const cancel = await post(transitionPath, { status: 'cancelled', clientRequestId: randomUUID() });
+    assert.equal(cancel.status, 403, 'Laundry staff cannot cancel orders');
+    await cancel.body?.cancel();
+    const settings = await post('/api/laundry/settings', {
+      monthlyQuotaKg: 10, excessRatePerKg: 12000, clientRequestId: randomUUID(),
+    });
+    assert.equal(settings.status, 403, 'Laundry staff cannot change settings');
+    await settings.body?.cancel();
+    for (const status of ['ready', 'collected']) {
+      const next = await post(transitionPath, { status, clientRequestId: randomUUID() });
+      assert.equal(next.status, 200, 'Laundry transition to ' + status);
+      assert.equal((await next.json()).status, status, 'Laundry transition result ' + status);
+    }
+    const terminal = await post(transitionPath, { status: 'washing', clientRequestId: randomUUID() });
+    assert.equal(terminal.status, 409, 'Laundry completed order cannot return to washing');
+    await terminal.body?.cancel();
     const read = await fetch(origin + '/api/laundry/snapshot', { headers, redirect: 'error' });
     assert.equal(read.status, 200, 'Laundry readback');
     const snapshot = await read.json();
-    assert.ok(snapshot.orders.some((row) => row.id === orderId && row.status === 'washing'), 'Laundry persisted status');
-    const stored = await admin.from('laundry_orders').select('id,student_id,status,created_by')
+    assert.ok(snapshot.orders.every((row) => row.id !== orderId), 'Laundry history remains hidden without permission');
+    const stored = await admin.from('laundry_orders').select('id,student_id,status,created_by,collected_at')
       .eq('tenant_id', tenantId).eq('id', orderId).single();
     assert.ok(!stored.error && stored.data?.student_id === studentId && stored.data?.created_by === user.uid
-      && stored.data?.status === 'washing', 'Laundry persisted actor and student');
+      && stored.data?.status === 'collected' && Boolean(stored.data?.collected_at), 'Laundry persisted actor and student');
+    const events = await admin.from('laundry_events').select('event_type,details')
+      .eq('tenant_id', tenantId).eq('order_id', orderId);
+    assert.ok(!events.error && events.data?.length === 4 &&
+      events.data.filter(event => event.event_type === 'status_changed').length === 3,
+    'Laundry audit events recorded once per transition');
   } finally {
     const restored = await admin.from('profiles').update({ module_permissions: user.modulePermissions })
       .eq('tenant_id', tenantId).eq('user_id', user.uid);

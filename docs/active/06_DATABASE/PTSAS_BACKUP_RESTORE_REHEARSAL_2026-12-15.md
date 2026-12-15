@@ -43,3 +43,7 @@ Pemulihan rantai fungsi adalah eksperimen lokal. Urutan tanpa pemulihan masih ga
 ## Simulasi skema aktual tambahan
 
 [Simulasi skema publik aktual](PTSAS_SCHEMA_ONLY_REHEARSAL_2026-12-15.md) berhasil memulihkan DDL publik ke PostgreSQL lokal tanpa baris aplikasi. Setelah bridge diagnostik, 77 SQL berjalan dan sidik katalog cocok dengan VQE setelah normalisasi akhir baris, kecuali 65 posisi kolom. Bukti pemulihan data dan kompatibilitas layanan tetap diperlukan.
+
+### Pemeriksaan pemulihan lokal lanjutan
+
+Workflow mencadangkan basis Supabase sintetis pada runner Linux yang terisolasi. Percobaan pemulihan dengan role postgres gagal karena pembatasan parameter PostgreSQL. Pengujian berikutnya memakai administrator klaster lokal yang diverifikasi, mempertahankan pemilik dan izin objek. Sidik relasi, ledger, RLS, kebijakan, pemilik dan grant tabel dibandingkan sesudah pemulihan. Ini hanya pengujian mekanisme lokal. Bukti backup dan restore data PTSAS aktual tetap diperlukan sebelum promosi.

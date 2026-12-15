@@ -32,12 +32,15 @@ docker exec "$container" pg_dump -U postgres -Fc --no-subscriptions --no-publica
 test -s "$archive"
 docker exec "$container" createdb -U postgres --template=template0 "$restore_db"
 created=true
-# A new template0 database already contains public, which pg_dump assumes exists.
-# pg_dump emits a session-only setting requiring superuser rights on hosted PostgreSQL.
-# Keep all restored objects and ACLs while omitting that setting for the postgres role.
-docker exec -i "$container" pg_restore --no-owner --file=- < "$archive" \
-  | sed '/^SET log_min_messages = [a-z_]*;$/d' \
-  | docker exec -i "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_db"
+# The local Supabase cluster contains managed schemas and restricted session settings.
+# Restore with its verified cluster administrator so owners and grants are preserved.
+admin_superuser="$(docker exec "$container" psql -X -qAt -U supabase_admin -d postgres \
+  -c "SELECT rolsuper FROM pg_roles WHERE rolname=current_user")"
+if [[ "$admin_superuser" != t ]]; then
+  echo 'The isolated cluster administrator is unavailable.' >&2
+  exit 2
+fi
+docker exec -i "$container" pg_restore -U supabase_admin --exit-on-error -d "$restore_db" < "$archive"
 after="$(docker exec -i "$container" psql -X -qAt -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d "$restore_db" < scripts/fixtures/synthetic-backup-verify.sql)"
 if [[ -z "$before" || "$before" != "$after" ]]; then
   echo 'Restored fixture or catalog fingerprint differs.' >&2

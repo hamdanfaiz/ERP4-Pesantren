@@ -28,6 +28,11 @@ SELECT jsonb_build_object(
   'ledger', (SELECT md5(string_agg(version, ',' ORDER BY version)) FROM supabase_migrations.schema_migrations),
   'rls', (SELECT md5(string_agg(c.relname || ':' || c.relrowsecurity::text || ':' || c.relforcerowsecurity::text, ',' ORDER BY c.relname))
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r','p')),
-  'policies', (SELECT md5(string_agg(schemaname || ':' || tablename || ':' || policyname || ':' || cmd || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), ',' ORDER BY schemaname, tablename, policyname))
+  'owners', (SELECT md5(string_agg(c.relname || ':' || pg_get_userbyid(c.relowner), ',' ORDER BY c.relname))
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r','p')),
+  'grants', (SELECT md5(string_agg(c.relname || ':' || a.grantor::text || ':' || a.grantee::text || ':' || a.privilege_type || ':' || a.is_grantable::text, ',' ORDER BY c.relname, a.grantor, a.grantee, a.privilege_type))
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    CROSS JOIN LATERAL aclexplode(coalesce(c.relacl, acldefault('r',c.relowner))) a WHERE n.nspname = 'public' AND c.relkind IN ('r','p')),
+  'policies', (SELECT md5(string_agg(schemaname || ':' || tablename || ':' || policyname || ':' || permissive || ':' || roles::text || ':' || cmd || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), ',' ORDER BY schemaname, tablename, policyname))
     FROM pg_policies WHERE schemaname = 'public')
 )::text;

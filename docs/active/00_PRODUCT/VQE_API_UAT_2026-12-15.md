@@ -84,3 +84,7 @@ UAT browser lokal juga memeriksa tampilan Ringkasan dan peringkat Tahfidz di Pus
 ## UAT alur SDM dan Asrama
 
 `scripts/test-hris-boarding-workflows-uat-http.mjs` memeriksa data pegawai, pola dan penugasan shift, benturan, pembatalan, serta persetujuan cuti. Untuk Asrama, pengujian mencakup kedisiplinan, audit kebersihan, tiket fasilitas Santri, penyelesaian oleh Admin, pengulangan, dan isolasi tenant. UAT lulus melalui API lokal dengan data sintetis VQE yang kemudian diisolasi.
+
+## UAT siklus Laundry tambahan
+
+Skrip [UAT peran operasional](../../../scripts/test-operational-role-uat-http.mjs) lulus pada VQE untuk siklus diterima, dicuci, siap, dan diambil. Pengulangan transisi tidak menambah peristiwa, penggunaan ulang identitas permintaan dengan status berbeda ditolak, dan pesanan selesai tidak terlihat pada akun yang tidak memiliki akses riwayat. Pegawai tidak dapat membatalkan pesanan atau mengubah pengaturan. Status akhir dan empat peristiwa diperiksa di basis data. Tenant dan akun sintetis diisolasi setelah pengujian.

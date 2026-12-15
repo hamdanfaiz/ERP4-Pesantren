@@ -84,3 +84,11 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - [CI head 29a59db](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49490876824) lulus 3 dari 3 job dan [diagnostik replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49490876933) lulus. UAT browser lokal tambahan memverifikasi Ringkasan dan peringkat Tahfidz di Pusat Data Analitik dengan data sintetis VQE. Hosting terbaru tetap belum terbukti.
 - UAT VQE tambahan untuk sirkulasi Perpustakaan dan transaksi Keuangan lulus, termasuk peminjaman, pengembalian, tagihan, pelunasan, persetujuan pengeluaran, ledger, dan penutupan buku. Catatan ada di [UAT API](VQE_API_UAT_2026-12-15.md).
 - UAT SDM dan Asrama lulus untuk shift, cuti, kedisiplinan, audit kebersihan, dan tiket fasilitas melalui API lokal pada VQE.
+
+## Pembaruan uji alur Laundry dan pencadangan sintetis
+
+- UAT VQE memeriksa seluruh urutan diterima, dicuci, siap, diambil. Pengulangan permintaan, perubahan payload, status akhir, penolakan pengaturan dan pembatalan oleh Pegawai, serta pembatasan riwayat diperiksa. Akun dan tenant sintetis diisolasi sesudah uji.
+- [CI database pada head 7594ea1](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49495497126) lulus 3 dari 3 job. Simulasi dengan data sintetis berhasil memverifikasi relasi setelah replay. Uji pemulihan lokal masih diperbaiki setelah kegagalan izin PostgreSQL pada [percobaan sebelumnya](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49497014979).
+- Pembacaan HTTP publik pada dua alamat hosting mengembalikan 200. Versi commit dan fungsi setelah login belum dapat dibuktikan dari respons publik.
+- Ledger terakhir yang dibaca menunjukkan 178 versi VQE, 100 PTSAS, dan 78 versi source belum tercatat di PTSAS. Sebanyak 49 berada pada atau sebelum batas tertinggi ledger PTSAS. Catatan 177 dan 77 di bagian sebelumnya adalah hasil pemeriksaan terdahulu.
+- Estimasi tetap sekitar **87%** untuk source/runtime dan **68%** keseluruhan. Pemulihan data aktual PTSAS, rekonsiliasi migrasi pada salinan, dan UAT deployment terbaru masih terbuka. Production tidak diubah.
