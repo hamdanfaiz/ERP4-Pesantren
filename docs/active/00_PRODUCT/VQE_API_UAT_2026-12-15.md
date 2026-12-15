@@ -38,3 +38,7 @@ Akun Santri dan Wali sintetis juga diuji. Santri melihat Penilaian Antar-Santri 
 Pengujian membuat halaqah dan setoran sintetis melalui API. Pada Riwayat Setoran, Ustadz dengan izin bawaan dapat melihat identitas pencatat. Setelah izin `tahfidz.field.recorded-by` dinonaktifkan, nama hilang dari tabel dan nilai API dikosongkan. Izin dipulihkan sebelum isolasi tenant uji.
 
 Pengujian ini memerlukan konfigurasi VQE privat, `ERP4_SUPABASE_TEST_TARGET=staging`, `ERP4_ALLOW_STAGING_MUTATIONS=true`, serta Chrome atau `CHROME_BIN`. Tenant dan profil uji disuspensi dan akun Auth diblokir sesudah pengujian. Pemeriksaan mencakup antarmuka lokal, belum membuktikan deployment hosting, semua izin kolom, atau seluruh peran.
+
+## UAT inventaris dan Marketplace VQE
+
+`scripts/test-inventory-marketplace-uat-http.mjs` membuat dua tenant sintetis. Inventaris memeriksa relasi kategori dan satuan, pengulangan idempoten, konflik 409 untuk isi berbeda, penyesuaian stok, penolakan stok negatif, dan isolasi tenant. Marketplace memeriksa produk, konflik 409, pesanan, reservasi stok, pembatalan, pengembalian stok, dan isolasi tenant. Tenant serta akun uji diisolasi sesudah pengujian. Pemeriksaan memerlukan opt-in VQE yang sama dengan UAT browser.
