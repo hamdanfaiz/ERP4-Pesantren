@@ -104,7 +104,8 @@ async function connectPage(debugPort, origin, { email, password }) {
     throw new Error('Tahfidz navigation failed: ' + JSON.stringify(state));
   }
   await waitFor(() => hasButton('Riwayat Setoran'), 'Tahfidz tabs did not load.');
-  return { hasButton, click, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`), focus: async () => {
+  return { hasButton, click, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`),
+    hasTableText: (value) => evaluate(`Array.from(document.querySelectorAll('td')).some(td => td.textContent.includes(${JSON.stringify(value)}))`), focus: async () => {
     await command('Page.bringToFront');
     await waitFor(() => evaluate('document.visibilityState === "visible"'), 'Browser tab did not become visible.');
     await evaluate('window.dispatchEvent(new Event("focus"))');
@@ -200,6 +201,58 @@ async function verifyLearnerScope(account, studentId, otherStudentId, origin) {
   }
 }
 
+async function createTahfidzRecord(teacher, studentId, origin) {
+  const administrator = await createAccount('admin');
+  const sessions = [];
+  const login = async (account) => {
+    const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const result = await auth.auth.signInWithPassword({ email: account.email, password: account.password });
+    if (result.error || !result.data.session) throw new Error('Synthetic record setup login failed.');
+    sessions.push(auth);
+    return { Authorization: `Bearer ${result.data.session.access_token}`, 'Content-Type': 'application/json' };
+  };
+  const post = async (route, headers, body) => {
+    const response = await fetch(new URL(route, origin), { method: 'POST', headers, body: JSON.stringify(body) });
+    assert.equal(response.status, 201, `Synthetic ${route} creation failed.`);
+    return response.json();
+  };
+  try {
+    const adminHeaders = await login(administrator);
+    const teacherHeaders = await login(teacher);
+    const halaqah = await post('/api/tahfidz/halaqahs', adminHeaders, { halaqah: {
+      name: 'Halaqah UAT Browser', ustadzUserId: teacher.uid, schedule: 'Senin 08.00', room: 'Ruang UAT',
+      dailyTargetPages: 1, status: 'active', clientRequestId: randomUUID(),
+    } });
+    await post('/api/tahfidz/memberships', adminHeaders, { membership: { studentId,
+      halaqahId: halaqah.halaqahId, startsOn: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+      clientRequestId: randomUUID(),
+    } });
+    await post('/api/tahfidz/records', teacherHeaders, { record: { studentId, halaqahId: halaqah.halaqahId,
+      activityType: 'Ziyadah', surahName: 'Al-Baqarah', ayahRange: '1-5', fluencyGrade: 'A', tajweedGrade: 'A',
+      notes: 'Catatan sintetis browser', performedAt: new Date().toISOString(), clientRequestId: randomUUID(),
+    } });
+  } finally {
+    await Promise.all(sessions.map((auth) => auth.auth.signOut({ scope: 'local' })));
+  }
+}
+
+async function verifyRecorderProjection(teacher, studentId, expectedName, origin) {
+  const auth = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const session = await auth.auth.signInWithPassword({ email: teacher.email, password: teacher.password });
+  if (session.error || !session.data.session) throw new Error('Synthetic projection login failed.');
+  try {
+    const response = await fetch(new URL('/api/tahfidz/snapshot', origin), {
+      headers: { Authorization: `Bearer ${session.data.session.access_token}` },
+    });
+    assert.equal(response.status, 200, 'Teacher snapshot is readable.');
+    const record = (await response.json()).records.find((row) => row.studentId === studentId);
+    assert.ok(record, 'Synthetic record is present.');
+    assert.equal(record.recordedByName, expectedName, 'Recorder projection follows field permission.');
+  } finally {
+    await auth.auth.signOut({ scope: 'local' });
+  }
+}
+
 try {
   const tenant = await admin.from('tenants').insert({ id: tenantId,
     slug: `rbac-browser-${tenantId.slice(0, 12)}`, name: 'UAT Browser RBAC Sintetis', status: 'active' });
@@ -253,6 +306,21 @@ try {
     'The open session did not refresh restored permissions.');
   await baseline.close();
   const { learner, guardian, studentId, otherStudentId } = await createLearnerAndGuardian();
+  await createTahfidzRecord(teacher, studentId, origin);
+  const recorderName = 'UAT ustadz Browser';
+  await verifyRecorderProjection(teacher, studentId, recorderName, origin);
+  const teacherRecords = await connectPage(debugPort, origin, teacher);
+  await teacherRecords.click('Riwayat Setoran');
+  await waitFor(() => teacherRecords.hasTableText(recorderName), 'Recorder name did not appear in the table.');
+  await teacherRecords.close();
+  await savePermissions({ 'tahfidz.field.recorded-by': false });
+  await verifyRecorderProjection(teacher, studentId, '', origin);
+  const redactedRecords = await connectPage(debugPort, origin, teacher);
+  await redactedRecords.click('Riwayat Setoran');
+  await waitFor(() => redactedRecords.hasTableText('Santri UAT Browser'), 'Restricted table did not load the record.');
+  assert.equal(await redactedRecords.hasTableText(recorderName), false, 'Recorder name must be hidden in the table.');
+  await redactedRecords.close();
+  await savePermissions({});
   const learnerPage = await connectPage(debugPort, origin, learner);
   assert.equal(await learnerPage.hasButton('Input Setoran'), false, 'Santri cannot record staff submissions.');
   assert.equal(await learnerPage.hasButton('Portal Wali Santri'), false, 'Santri cannot access the guardian tab.');
@@ -268,7 +336,7 @@ try {
   await guardianPage.close();
   await verifyLearnerScope(learner, studentId, otherStudentId, origin);
   await verifyLearnerScope(guardian, studentId, otherStudentId, origin);
-  console.log('VQE browser RBAC UAT passed: Ustadz overrides and focus refresh, Santri and Wali UI, linked roster and write denial.');
+  console.log('VQE browser RBAC UAT passed: tab, action and field permissions, focus refresh, linked roster and write denial.');
 } finally {
   for (const socket of sockets) socket.close();
   browser?.kill();

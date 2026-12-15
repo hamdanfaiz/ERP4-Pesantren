@@ -35,4 +35,6 @@ Hasil baca API memakai tenant uji dan tidak membuktikan semua aksi tulis, semua 
 
 Akun Santri dan Wali sintetis juga diuji. Santri melihat Penilaian Antar-Santri dan tidak melihat Portal Wali Santri. Wali melihat portal dan tidak melihat penilaian antar-santri. Portal Wali menampilkan santri tertaut. API untuk keduanya hanya mengembalikan santri tertaut dan menolak pencatatan setoran staf. Santri pembanding pada tenant yang sama tidak terlihat.
 
+Pengujian membuat halaqah dan setoran sintetis melalui API. Pada Riwayat Setoran, Ustadz dengan izin bawaan dapat melihat identitas pencatat. Setelah izin `tahfidz.field.recorded-by` dinonaktifkan, nama hilang dari tabel dan nilai API dikosongkan. Izin dipulihkan sebelum isolasi tenant uji.
+
 Pengujian ini memerlukan konfigurasi VQE privat, `ERP4_SUPABASE_TEST_TARGET=staging`, `ERP4_ALLOW_STAGING_MUTATIONS=true`, serta Chrome atau `CHROME_BIN`. Tenant dan profil uji disuspensi dan akun Auth diblokir sesudah pengujian. Pemeriksaan mencakup antarmuka lokal, belum membuktikan deployment hosting, semua izin kolom, atau seluruh peran.
