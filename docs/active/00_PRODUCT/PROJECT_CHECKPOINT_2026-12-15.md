@@ -71,3 +71,12 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 
 - [UAT Data Induk dan akses pengguna](../../../scripts/test-master-data-user-access-uat-http.mjs) lulus pada VQE dengan dua tenant sintetis. Pengujian mencakup referensi jenjang, pembuatan gedung, kamar dan kelas, NIS otomatis yang unik, pembacaan santri, seri penomoran, dan perubahan izin tab Pegawai.
 - Izin tanpa tindakan ditolak pada API, perubahan pengguna lintas tenant ditolak, dan pencabutan akses diperiksa. Tenant dan akun uji diisolasi setelah selesai.
+
+## Pembaruan audit modul dan izin
+
+- [Matriks 26 modul](MODULE_UAT_MATRIX_2026-12-15.md) merinci bukti terpilih dan batas yang tersisa. Pemeriksaan baca dan beberapa alur tulis telah dijalankan pada API VQE. Cakupan seluruh tab, semua kombinasi izin dan tampilan hosting tetap memerlukan verifikasi.
+- UAT sintetis tambahan mencakup Data Induk dan izin pengguna, Akademik, Alumni, Komunikasi, unit, anggaran, aset, fasilitas, CRM, LMS, UKS, Asrama, Analitik Cerdas serta Ringkasan. [Catatan hasil](VQE_API_UAT_2026-12-15.md) mencantumkan skrip dan batasnya.
+- Jalur peringkat Analitik Cerdas kini memeriksa izin analitik di server. Ringkasan memproyeksikan sinyal operasional tanpa membuka rincian ringkasan yang tidak diizinkan.
+- UAT browser RBAC lokal lulus menggunakan profil Chrome sementara. Head hosting terbaru belum diverifikasi secara visual.
+- [CI head 8f822f9](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49489658894) memeriksa instalasi, build dan database. [Simulasi ledger](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49489658913) lulus. Periksa CI head berikutnya setelah pembaruan dokumentasi.
+- Estimasi sumber dan runtime tetap sekitar **87%**, estimasi keseluruhan termasuk gerbang Production sekitar **68%**. Keduanya perkiraan. Backup dan pemulihan PTSAS yang sebenarnya, rekonsiliasi data pada salinan, serta verifikasi deployment masih terbuka. Production tidak diubah.

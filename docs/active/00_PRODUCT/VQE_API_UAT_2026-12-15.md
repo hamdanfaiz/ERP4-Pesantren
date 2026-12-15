@@ -68,3 +68,9 @@ Pengujian mengisolasi tenant dan akun setelah selesai. Riwayat audit yang tidak 
 `scripts/test-intelligence-rbac-uat-http.mjs` memeriksa peringkat Tahfidz melalui jalur Analitik Cerdas. Admin dengan izin memperoleh hasil, sedangkan tab atau kolom yang ditolak dan akun Ustadz ditolak pada jalur analitik. Izin Tahfidz biasa tetap berlaku melalui jalur modulnya. Uji memakai server lokal dan akun sintetis VQE yang diisolasi sesudah selesai. Production tidak diubah.
 
 Pemeriksaan tambahan pada skrip yang sama mencakup lima tampilan Analitik Cerdas, penolakan akses tanpa izin, proyeksi sinyal operasional tanpa rincian ringkasan yang dicabut, dan penolakan perubahan pengaturan oleh Admin biasa. Tes proyeksi dengan data terisi juga tersedia dalam `scripts/test-rbac-permissions.ts`.
+
+## UAT LMS, UKS, dan Asrama
+
+`scripts/test-education-health-boarding-uat-http.mjs` lulus pada VQE. LMS memeriksa kursus, modul, materi, pendaftaran, progres, pengumpulan dan penilaian, termasuk pengulangan serta penolakan lintas tenant. UKS memeriksa rekam medis, kunjungan, obat, stok dan konflik. Asrama memeriksa permohonan izin bertahap dan kehadiran. Tenant serta akun sintetis diisolasi sesudah uji.
+
+UAT browser RBAC pada checkout lokal lulus untuk tab, tindakan, kolom, penyegaran fokus, dan roster Tahfidz. Pengujian ini memakai profil Chrome sementara dan tidak membuktikan deployment hosting terbaru.
