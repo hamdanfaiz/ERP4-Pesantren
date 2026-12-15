@@ -76,3 +76,16 @@ Untuk menjalankan smoke test, gunakan lingkungan VQE staging berizin dan jalanka
 work_mem berlaku per operasi kueri dan dapat dipakai beberapa kali dalam satu kueri. shared_buffers dan effective_cache_size tidak menunjukkan total RAM mesin. Ukuran Storage di luar basis data belum tercakup.
 
 Sebagai ilustrasi dari uji tiruan terbaru, 294,4 MiB × 1,5 menghasilkan sekitar 442 MiB untuk proses Node yang diukur. Rencana awal dapat memakai 1 GiB per proses aplikasi untuk pilot, dengan RAM OS dan layanan lain dihitung terpisah. Ukur ulang pada hosting dengan volume representatif sebelum memilih ukuran final. Jangan memuat Production dengan uji beban tanpa rencana dan izin terpisah. Pantau p95, 503, antrean, RSS, koneksi, dan latensi basis data pada lingkungan uji.
+
+
+### Simulasi lokal tambahan 16 Desember 2026
+
+Uji mock memakai 500 catatan sintetis, latensi backend 80 ms, batas 700 permintaan per detik dan maksimum 80 HTTP bersamaan. Komposisi 75% profil dan 25% struktur Data Induk. Setiap tingkat berlangsung sekitar delapan detik.
+
+| Pengguna virtual | Puncak HTTP bersamaan | Permintaan berhasil | p95 | Puncak RSS Node |
+| --- | --- | --- | --- | --- |
+| 50 | 50 | 1.169 | 378,5 ms | 203,1 MiB |
+| 500 | 80 | 2.428 | 398,2 ms | 257,6 MiB |
+| 2.000 | 80 | 2.472 | 406,3 ms | 265,4 MiB |
+
+Tidak ada kegagalan dalam tiga tingkat ini. Laju teramati sekitar 138–291 permintaan per detik. Pengguna virtual berbagi identitas sintetis. CPU generator dan memori layanan tiruan tidak masuk RSS Node yang dilaporkan. Hasil singkat ini belum membuktikan kapasitas 2.000 pengguna nyata atau 2.000 permintaan serentak. Uji VQE dan hosting tetap menggunakan batas aman tersendiri.
