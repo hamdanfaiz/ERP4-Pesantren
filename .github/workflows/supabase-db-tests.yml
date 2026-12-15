@@ -88,6 +88,9 @@ jobs:
         run: node scripts/test-encrypted-archive.mjs
       - name: Verify PTSAS bridge candidates
         run: node scripts/test-ptsas-bridge-candidates.mjs
+      - name: Verify PTSAS security catalog audit
+        run: node scripts/test-ptsas-security-catalog.mjs
+
       - name: Verify PTSAS migration risk inventory
         run: node scripts/test-ptsas-migration-risk.mjs
       - name: Verify PTSAS cutover rehearsal manifest
