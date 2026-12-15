@@ -106,13 +106,9 @@ jobs:
           ERP4_DIAGNOSTIC_REPORT="$RUNNER_TEMP/ptsas-function-drift-report.json" \
             node scripts/diagnose-ptsas-migration-replay.mjs
           node -e "const r=require(process.env.RUNNER_TEMP+'/ptsas-function-drift-report.json'); if (!r.functionDriftSimulation?.verified) process.exit(1); console.log(JSON.stringify({status:r.status,version:r.version,bridge:r.bridgeExperiment?.status}))"
-      - name: Verify Laundry, facilities and naming after drift rehearsal
+      - name: Verify database suite after recorded drift rehearsal
         if: steps.replay.outputs.bridge_ok == 'true'
-        run: |
-          supabase test db --local \
-            supabase/tests/laundry_mutation_idempotency.test.sql \
-            supabase/tests/ga_inventory_event_idempotency.test.sql \
-            supabase/tests/tenant_naming_series.test.sql
+        run: supabase test db --local
       - name: Require a completed synthetic replay
         if: steps.replay.outputs.bridge_ok != 'true'
         run: echo 'Synthetic replay did not complete, even with the diagnostic bridge.' >&2; exit 1
