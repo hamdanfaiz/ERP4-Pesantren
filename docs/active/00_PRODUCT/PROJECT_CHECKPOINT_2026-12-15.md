@@ -125,3 +125,9 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - Replay tanpa bantuan tetap gagal. Bridge lokal memeriksa 78 migrasi dan data sintetis dengan 17 perbedaan posisi kolom. Hasil ini belum membuktikan pemulihan dan migrasi data PTSAS aktual.
 - [CI head 6cc4c6d](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49510038905) lulus 3 dari 3 job, termasuk pgTAP keamanan dan UAT lokal. Uji regresi Advisor ditambahkan ke pgTAP. PTSAS tidak diubah. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
 - Pemulihan sintetis dengan cakupan aplikasi kini ditambahkan ke CI rutin. [Revalidasi PR #1–#11](../05_ARCHITECTURE/PR01_11_PARITY_REVALIDATION_2026-12-15.md) mencatat status GitHub, padanan source dan batas bukti.
+
+## Rekonsiliasi isi ledger Production
+
+- [CI head 7c4c3d2](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49512112445) lulus 3 dari 3 job, termasuk sembilan rangkaian UAT dan pemulihan sintetis dengan cakupan aplikasi pada CI rutin. [Diagnostik](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49512112444) juga lulus dengan batasan bridge yang dicatat.
+- [Rekonsiliasi isi ledger](../06_DATABASE/PTSAS_LEDGER_STATEMENT_REVALIDATION_2026-12-15.md) menemukan 96 dari 100 versi PTSAS cocok nama dan SQL, tiga tanpa metadata, satu berbeda substantif pada seed Pendidikan. [Snapshot sidik](../../../scripts/fixtures/ptsas-ledger-statement-review-2026-12-15.json) dan uji CI mengunci source historis yang diperiksa.
+- Perbedaan seed dan metadata kosong memerlukan pemeriksaan pada salinan aktual. PTSAS tidak diubah. Estimasi sumber/runtime **87%**, keseluruhan **68%**.

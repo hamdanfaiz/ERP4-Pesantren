@@ -64,6 +64,8 @@ jobs:
 
       - name: Verify read-only Supabase migration preflight
         run: npm run test:migration-preflight
+      - name: Verify pinned PTSAS ledger statement review
+        run: node scripts/test-ptsas-ledger-review.mjs
 
       - name: Verify strict shared RBAC permissions
         run: npm run test:rbac-permissions

@@ -1,0 +1,1008 @@
+{
+  "project_ref": "ptsasgdvgrbdtgyqieie",
+  "observed_date": "2026-12-15",
+  "source_commit": "7c4c3d2ea4634cf862759df5fe2fd2aa0484abcd",
+  "method": "Canonical SQL statements using scripts/preflight-supabase-migrations.mjs; SHA-256 of JSON array. Metadata only.",
+  "rows": [
+    {
+      "version": "20260603000000",
+      "ledger_name": "initial_schema",
+      "source_name": "initial_schema",
+      "ledger_statement_count": 17,
+      "source_statement_count": 17,
+      "source_sha256": "7ecba17f79ab1644376d82c37b7fe0e0d9f3d50f15958cadde6a1aa4deacda59",
+      "ledger_sha256": "7ecba17f79ab1644376d82c37b7fe0e0d9f3d50f15958cadde6a1aa4deacda59",
+      "status": "match"
+    },
+    {
+      "version": "20261022000000",
+      "ledger_name": "user_profiles",
+      "source_name": "user_profiles",
+      "ledger_statement_count": 8,
+      "source_statement_count": 8,
+      "source_sha256": "00885416e27ee9e5464b5db1044e48b8e79b0a8b72dda89cec5d54a569416a08",
+      "ledger_sha256": "00885416e27ee9e5464b5db1044e48b8e79b0a8b72dda89cec5d54a569416a08",
+      "status": "match"
+    },
+    {
+      "version": "20261023000000",
+      "ledger_name": "tenant_profile_foundation",
+      "source_name": "tenant_profile_foundation",
+      "ledger_statement_count": 63,
+      "source_statement_count": 63,
+      "source_sha256": "848b24365a966a766b57c474670b75faab4f6a2cb455649fee0c9813633ca5c7",
+      "ledger_sha256": "848b24365a966a766b57c474670b75faab4f6a2cb455649fee0c9813633ca5c7",
+      "status": "match"
+    },
+    {
+      "version": "20261024000000",
+      "ledger_name": "communication_announcements",
+      "source_name": "communication_announcements",
+      "ledger_statement_count": 26,
+      "source_statement_count": 26,
+      "source_sha256": "ccaad8e99b99165614d60cef7ccb70855d19a3d7c9802881711e18be5f9e8778",
+      "ledger_sha256": "ccaad8e99b99165614d60cef7ccb70855d19a3d7c9802881711e18be5f9e8778",
+      "status": "match"
+    },
+    {
+      "version": "20261025000000",
+      "ledger_name": "tenant_system_settings",
+      "source_name": "tenant_system_settings",
+      "ledger_statement_count": 16,
+      "source_statement_count": 16,
+      "source_sha256": "87c5eeae123866754d651fa4294cf45e43db7e0be6fe9aa1ae9bd87459f2836f",
+      "ledger_sha256": "87c5eeae123866754d651fa4294cf45e43db7e0be6fe9aa1ae9bd87459f2836f",
+      "status": "match"
+    },
+    {
+      "version": "20261026000000",
+      "ledger_name": "search_feedback",
+      "source_name": "search_feedback",
+      "ledger_statement_count": 12,
+      "source_statement_count": 12,
+      "source_sha256": "51f7c5d368278b7d7f1667cc98361f3e0b92151468c7564cf29cf38185c64749",
+      "ledger_sha256": "51f7c5d368278b7d7f1667cc98361f3e0b92151468c7564cf29cf38185c64749",
+      "status": "match"
+    },
+    {
+      "version": "20261027000000",
+      "ledger_name": "private_finance_proof_storage",
+      "source_name": "private_finance_proof_storage",
+      "ledger_statement_count": 3,
+      "source_statement_count": 3,
+      "source_sha256": "3ff20e8f46f41e893b9a7dce1686fc04b630f3b696c7b1d8a5a5a844a1868d05",
+      "ledger_sha256": "3ff20e8f46f41e893b9a7dce1686fc04b630f3b696c7b1d8a5a5a844a1868d05",
+      "status": "match"
+    },
+    {
+      "version": "20261028000000",
+      "ledger_name": "public_ppdb_runtime",
+      "source_name": "public_ppdb_runtime",
+      "ledger_statement_count": 26,
+      "source_statement_count": 26,
+      "source_sha256": "7adcb2b6050e356a287206bc52331d8f0c5f293b8c907fbcd01bd3aeb6e6d0b5",
+      "ledger_sha256": "7adcb2b6050e356a287206bc52331d8f0c5f293b8c907fbcd01bd3aeb6e6d0b5",
+      "status": "match"
+    },
+    {
+      "version": "20261029000000",
+      "ledger_name": "ppdb_admin_workflows",
+      "source_name": "ppdb_admin_workflows",
+      "ledger_statement_count": 15,
+      "source_statement_count": 15,
+      "source_sha256": "2e478a4efedb1cb97ff0604f000bc2529d948a1121cd540f2848202e83086877",
+      "ledger_sha256": "2e478a4efedb1cb97ff0604f000bc2529d948a1121cd540f2848202e83086877",
+      "status": "match"
+    },
+    {
+      "version": "20261030000000",
+      "ledger_name": "master_data_onboarding",
+      "source_name": "master_data_onboarding",
+      "ledger_statement_count": 40,
+      "source_statement_count": 40,
+      "source_sha256": "74798182210b695dd8f25877b216fc85db68afb64555c7b684f6407c27eb0ebc",
+      "ledger_sha256": "74798182210b695dd8f25877b216fc85db68afb64555c7b684f6407c27eb0ebc",
+      "status": "match"
+    },
+    {
+      "version": "20261031000000",
+      "ledger_name": "legacy_master_data_import",
+      "source_name": "legacy_master_data_import",
+      "ledger_statement_count": 14,
+      "source_statement_count": 14,
+      "source_sha256": "4c2b402d1a5aefe6456c679f5390ce564a49a46bf7fabb97c5994fd84c966971",
+      "ledger_sha256": "4c2b402d1a5aefe6456c679f5390ce564a49a46bf7fabb97c5994fd84c966971",
+      "status": "match"
+    },
+    {
+      "version": "20261031104213",
+      "ledger_name": "master_data_import_create_only",
+      "source_name": "master_data_import_create_only",
+      "ledger_statement_count": 5,
+      "source_statement_count": 5,
+      "source_sha256": "32deb91c4fe2ef08edc2607cb9943ca685dbc7775b158719494641ee161b4fa3",
+      "ledger_sha256": "32deb91c4fe2ef08edc2607cb9943ca685dbc7775b158719494641ee161b4fa3",
+      "status": "match"
+    },
+    {
+      "version": "20261031225438",
+      "ledger_name": "master_data_audit_feed",
+      "source_name": "master_data_audit_feed",
+      "ledger_statement_count": 36,
+      "source_statement_count": 36,
+      "source_sha256": "d795a0b1c9c248ae9e9bc486ad62416124c13e51aacc5cffe11b42750d9e3327",
+      "ledger_sha256": "d795a0b1c9c248ae9e9bc486ad62416124c13e51aacc5cffe11b42750d9e3327",
+      "status": "match"
+    },
+    {
+      "version": "20261101000000",
+      "ledger_name": "student_room_assignment",
+      "source_name": "student_room_assignment",
+      "ledger_statement_count": 5,
+      "source_statement_count": 5,
+      "source_sha256": "ac724cd18af0d375a30f6dc400c9e3aa6e839fcc6396b3ed04368a5cfa3ee7e5",
+      "ledger_sha256": "ac724cd18af0d375a30f6dc400c9e3aa6e839fcc6396b3ed04368a5cfa3ee7e5",
+      "status": "match"
+    },
+    {
+      "version": "20261102000000",
+      "ledger_name": "master_data_student_runtime",
+      "source_name": "master_data_student_runtime",
+      "ledger_statement_count": 10,
+      "source_statement_count": 10,
+      "source_sha256": "01faccf87c8ec98ea357be8062d15e5238c034d2c5c0884e6c48a8af10b0c0da",
+      "ledger_sha256": "01faccf87c8ec98ea357be8062d15e5238c034d2c5c0884e6c48a8af10b0c0da",
+      "status": "match"
+    },
+    {
+      "version": "20261103000000",
+      "ledger_name": "tahfidz_tenant_runtime",
+      "source_name": "tahfidz_tenant_runtime",
+      "ledger_statement_count": 37,
+      "source_statement_count": 37,
+      "source_sha256": "569a6840314b61335e0c73a13f6977cbee12d484dec6d379637ffa0d074e0292",
+      "ledger_sha256": "569a6840314b61335e0c73a13f6977cbee12d484dec6d379637ffa0d074e0292",
+      "status": "match"
+    },
+    {
+      "version": "20261104000000",
+      "ledger_name": "tahfidz_legacy_import",
+      "source_name": "tahfidz_legacy_import",
+      "ledger_statement_count": 12,
+      "source_statement_count": 12,
+      "source_sha256": "a20c2f00d5ea8e5afdaa8f8495b26b03f10d4bc11c3e3c19289ad71a2fc5a081",
+      "ledger_sha256": "a20c2f00d5ea8e5afdaa8f8495b26b03f10d4bc11c3e3c19289ad71a2fc5a081",
+      "status": "match"
+    },
+    {
+      "version": "20261105000000",
+      "ledger_name": "tahfidz_recorder_assignment_guard",
+      "source_name": "tahfidz_recorder_assignment_guard",
+      "ledger_statement_count": 6,
+      "source_statement_count": 6,
+      "source_sha256": "ba3ee2c034b81d7aff5c9c9d2129d230c961bf1172604a15aca1928aa599a242",
+      "ledger_sha256": "ba3ee2c034b81d7aff5c9c9d2129d230c961bf1172604a15aca1928aa599a242",
+      "status": "match"
+    },
+    {
+      "version": "20261106000000",
+      "ledger_name": "tahfidz_target_write_api",
+      "source_name": "tahfidz_target_write_api",
+      "ledger_statement_count": 11,
+      "source_statement_count": 11,
+      "source_sha256": "00e8524731ed9f3c1780e8327f2b9d68ecfb6c33f61cc61dfb81a76687577148",
+      "ledger_sha256": "00e8524731ed9f3c1780e8327f2b9d68ecfb6c33f61cc61dfb81a76687577148",
+      "status": "match"
+    },
+    {
+      "version": "20261107000000",
+      "ledger_name": "tahfidz_halaqah_membership_write_api",
+      "source_name": "tahfidz_halaqah_membership_write_api",
+      "ledger_statement_count": 18,
+      "source_statement_count": 18,
+      "source_sha256": "5199964e257c838989cf11c12698e7769d81bee06d6c6021975168d0c06e7f75",
+      "ledger_sha256": "5199964e257c838989cf11c12698e7769d81bee06d6c6021975168d0c06e7f75",
+      "status": "match"
+    },
+    {
+      "version": "20261108000000",
+      "ledger_name": "boarding_permits_runtime",
+      "source_name": "boarding_permits_runtime",
+      "ledger_statement_count": 30,
+      "source_statement_count": 30,
+      "source_sha256": "dbc7054efe04811bb915b9be9b48598fc3b6597d5b32f7f764eb28105f655414",
+      "ledger_sha256": "dbc7054efe04811bb915b9be9b48598fc3b6597d5b32f7f764eb28105f655414",
+      "status": "match"
+    },
+    {
+      "version": "20261109000000",
+      "ledger_name": "boarding_discipline_runtime",
+      "source_name": "boarding_discipline_runtime",
+      "ledger_statement_count": 27,
+      "source_statement_count": 27,
+      "source_sha256": "af36119a4f42adf6b8e54d01fa12ac64d3ee64aec279ded9226c9970f23e6891",
+      "ledger_sha256": "af36119a4f42adf6b8e54d01fa12ac64d3ee64aec279ded9226c9970f23e6891",
+      "status": "match"
+    },
+    {
+      "version": "20261110000000",
+      "ledger_name": "boarding_attendance_runtime",
+      "source_name": "boarding_attendance_runtime",
+      "ledger_statement_count": 26,
+      "source_statement_count": 26,
+      "source_sha256": "ab9397c95a84fd4f46216ba732d3504f585b9d2b16937b538a64ebc47f4c3f8b",
+      "ledger_sha256": "ab9397c95a84fd4f46216ba732d3504f585b9d2b16937b538a64ebc47f4c3f8b",
+      "status": "match"
+    },
+    {
+      "version": "20261111000000",
+      "ledger_name": "boarding_staff_assignments",
+      "source_name": "boarding_staff_assignments",
+      "ledger_statement_count": 22,
+      "source_statement_count": 22,
+      "source_sha256": "11a39887a252e28e52ee5a565910582dbdf1aec0f7a9df1d09ec535d06237700",
+      "ledger_sha256": "11a39887a252e28e52ee5a565910582dbdf1aec0f7a9df1d09ec535d06237700",
+      "status": "match"
+    },
+    {
+      "version": "20261112000000",
+      "ledger_name": "boarding_facility_ops_runtime",
+      "source_name": "boarding_facility_ops_runtime",
+      "ledger_statement_count": 36,
+      "source_statement_count": 36,
+      "source_sha256": "65e1b246a414019d99c7c1c46a1dfda3c5d0aaff7073ec0f3d73bf20676cfd94",
+      "ledger_sha256": "65e1b246a414019d99c7c1c46a1dfda3c5d0aaff7073ec0f3d73bf20676cfd94",
+      "status": "match"
+    },
+    {
+      "version": "20261113000000",
+      "ledger_name": "boarding_facility_ops_legacy_import",
+      "source_name": "boarding_facility_ops_legacy_import",
+      "ledger_statement_count": 13,
+      "source_statement_count": 13,
+      "source_sha256": "d90b1f89384ccb7ade6e1f3f95193b91cdc6f8ad4b0fb63706d18be0901a52af",
+      "ledger_sha256": "d90b1f89384ccb7ade6e1f3f95193b91cdc6f8ad4b0fb63706d18be0901a52af",
+      "status": "match"
+    },
+    {
+      "version": "20261114000000",
+      "ledger_name": "alumni_runtime",
+      "source_name": "alumni_runtime",
+      "ledger_statement_count": 17,
+      "source_statement_count": 17,
+      "source_sha256": "2057ed9808a1c7179724b1f53a07570eb4a9a230e14b2d284cbdf180a32371d3",
+      "ledger_sha256": "2057ed9808a1c7179724b1f53a07570eb4a9a230e14b2d284cbdf180a32371d3",
+      "status": "match"
+    },
+    {
+      "version": "20261115000000",
+      "ledger_name": "library_runtime",
+      "source_name": "library_runtime",
+      "ledger_statement_count": 34,
+      "source_statement_count": 34,
+      "source_sha256": "ea05f720a0a5cebbc2a0474d955cfbaa006550cff58ab5f94ca92d4869b82250",
+      "ledger_sha256": "ea05f720a0a5cebbc2a0474d955cfbaa006550cff58ab5f94ca92d4869b82250",
+      "status": "match"
+    },
+    {
+      "version": "20261116000000",
+      "ledger_name": "tahfidz_sessions_runtime",
+      "source_name": "tahfidz_sessions_runtime",
+      "ledger_statement_count": 20,
+      "source_statement_count": 20,
+      "source_sha256": "fd75a4c418782a94639b8377345942ec71471f9cea72cb1fad1b690a13bf3559",
+      "ledger_sha256": "fd75a4c418782a94639b8377345942ec71471f9cea72cb1fad1b690a13bf3559",
+      "status": "match"
+    },
+    {
+      "version": "20261117000000",
+      "ledger_name": "finance_runtime",
+      "source_name": "finance_runtime",
+      "ledger_statement_count": 55,
+      "source_statement_count": 55,
+      "source_sha256": "5a55ed1ec739606ce21fcf5e64af505813885b198d363c23c3a87a7c2f85be23",
+      "ledger_sha256": "5a55ed1ec739606ce21fcf5e64af505813885b198d363c23c3a87a7c2f85be23",
+      "status": "match"
+    },
+    {
+      "version": "20261118000000",
+      "ledger_name": "dashboard_snapshot",
+      "source_name": "dashboard_snapshot",
+      "ledger_statement_count": 6,
+      "source_statement_count": 6,
+      "source_sha256": "6b0b52386a65fd41cc6f2f89bcc92118d443ea00307b8dba90ea8cad4afe2e32",
+      "ledger_sha256": "6b0b52386a65fd41cc6f2f89bcc92118d443ea00307b8dba90ea8cad4afe2e32",
+      "status": "match"
+    },
+    {
+      "version": "20261119000000",
+      "ledger_name": "ppdb_guarded_admin_workflows",
+      "source_name": "ppdb_guarded_admin_workflows",
+      "ledger_statement_count": 13,
+      "source_statement_count": 13,
+      "source_sha256": "a65fb9bcf6b7334c83bfbdbc3169bca4fa44ba65f371b90fe97a4307b3806891",
+      "ledger_sha256": "a65fb9bcf6b7334c83bfbdbc3169bca4fa44ba65f371b90fe97a4307b3806891",
+      "status": "match"
+    },
+    {
+      "version": "20261120000000",
+      "ledger_name": "academic_runtime",
+      "source_name": "academic_runtime",
+      "ledger_statement_count": 23,
+      "source_statement_count": 23,
+      "source_sha256": "73f37af6b3759a4ba03f23a9c6f3117d52d3ff3c1582081919a06177f17a67a9",
+      "ledger_sha256": "73f37af6b3759a4ba03f23a9c6f3117d52d3ff3c1582081919a06177f17a67a9",
+      "status": "match"
+    },
+    {
+      "version": "20261121000000",
+      "ledger_name": "cbt_runtime",
+      "source_name": "cbt_runtime",
+      "ledger_statement_count": 33,
+      "source_statement_count": 33,
+      "source_sha256": "0d24b5dbeb0039d8afeb12b1a16f149c776252f3fb043ea872602934d8772762",
+      "ledger_sha256": "0d24b5dbeb0039d8afeb12b1a16f149c776252f3fb043ea872602934d8772762",
+      "status": "match"
+    },
+    {
+      "version": "20261122000000",
+      "ledger_name": "lms_runtime",
+      "source_name": "lms_runtime",
+      "ledger_statement_count": 43,
+      "source_statement_count": 43,
+      "source_sha256": "ab38018faa4fcfb68e872ed0fdc3ae1a0e55caabfec0cc81ab558ed0b569b4e9",
+      "ledger_sha256": "ab38018faa4fcfb68e872ed0fdc3ae1a0e55caabfec0cc81ab558ed0b569b4e9",
+      "status": "match"
+    },
+    {
+      "version": "20261123000000",
+      "ledger_name": "healthcare_runtime",
+      "source_name": "healthcare_runtime",
+      "ledger_statement_count": 33,
+      "source_statement_count": 33,
+      "source_sha256": "16d4935731ceaec7702deb0c7aefcbbeac290cb560f3b9cd91509fadd8d3621e",
+      "ledger_sha256": "16d4935731ceaec7702deb0c7aefcbbeac290cb560f3b9cd91509fadd8d3621e",
+      "status": "match"
+    },
+    {
+      "version": "20261124000000",
+      "ledger_name": "general_affairs_assets_runtime",
+      "source_name": "general_affairs_assets_runtime",
+      "ledger_statement_count": 31,
+      "source_statement_count": 31,
+      "source_sha256": "0dc72da6a05c4088d0f466c67a8880006a106b7b1e148e7ebb14f58032957d56",
+      "ledger_sha256": "0dc72da6a05c4088d0f466c67a8880006a106b7b1e148e7ebb14f58032957d56",
+      "status": "match"
+    },
+    {
+      "version": "20261125000000",
+      "ledger_name": "marketplace_runtime",
+      "source_name": "marketplace_runtime",
+      "ledger_statement_count": 33,
+      "source_statement_count": 33,
+      "source_sha256": "0c7b2591aa203ba8feff5f3c84e435d66fc70a578e388a21dc5f7d1c5ac2384c",
+      "ledger_sha256": "0c7b2591aa203ba8feff5f3c84e435d66fc70a578e388a21dc5f7d1c5ac2384c",
+      "status": "match"
+    },
+    {
+      "version": "20261126000000",
+      "ledger_name": "donation_waqf_runtime",
+      "source_name": "donation_waqf_runtime",
+      "ledger_statement_count": 33,
+      "source_statement_count": 33,
+      "source_sha256": "1ab3c8b8fdd09f37c081a4e2c4e70d2d5d3ccbf91efb9dc729928561c094d646",
+      "ledger_sha256": "1ab3c8b8fdd09f37c081a4e2c4e70d2d5d3ccbf91efb9dc729928561c094d646",
+      "status": "match"
+    },
+    {
+      "version": "20261127000000",
+      "ledger_name": "facility_bookings_runtime",
+      "source_name": "facility_bookings_runtime",
+      "ledger_statement_count": 17,
+      "source_statement_count": 17,
+      "source_sha256": "8602a21603ee4a302f28270cc0fa546864b971187ba3327d17cafd0016a609c9",
+      "ledger_sha256": "8602a21603ee4a302f28270cc0fa546864b971187ba3327d17cafd0016a609c9",
+      "status": "match"
+    },
+    {
+      "version": "20261128000000",
+      "ledger_name": "ppdb_onboarding_actor_audit",
+      "source_name": "ppdb_onboarding_actor_audit",
+      "ledger_statement_count": 12,
+      "source_statement_count": 12,
+      "source_sha256": "bfc5f249a026689fd0609ef268d6e28978c7e996f944790a6953c3ffac58651e",
+      "ledger_sha256": "bfc5f249a026689fd0609ef268d6e28978c7e996f944790a6953c3ffac58651e",
+      "status": "match"
+    },
+    {
+      "version": "20261129000000",
+      "ledger_name": "hris_core_runtime",
+      "source_name": "hris_core_runtime",
+      "ledger_statement_count": 47,
+      "source_statement_count": 47,
+      "source_sha256": "5978bd25851436834df991d283d51131de352cb5230739c79e3be221e918740a",
+      "ledger_sha256": "5978bd25851436834df991d283d51131de352cb5230739c79e3be221e918740a",
+      "status": "match"
+    },
+    {
+      "version": "20261130000000",
+      "ledger_name": "ppdb_religious_assessment",
+      "source_name": "ppdb_religious_assessment",
+      "ledger_statement_count": 9,
+      "source_statement_count": 9,
+      "source_sha256": "a0a59391cde4abe4b328dc6d4dd057996f064512481f2124aca25eebcebc4e63",
+      "ledger_sha256": "a0a59391cde4abe4b328dc6d4dd057996f064512481f2124aca25eebcebc4e63",
+      "status": "match"
+    },
+    {
+      "version": "20261201000000",
+      "ledger_name": "tahfidz_target_tenant_fk",
+      "source_name": "tahfidz_target_tenant_fk",
+      "ledger_statement_count": 6,
+      "source_statement_count": 6,
+      "source_sha256": "e0b3b1bd129ace110e65a92de98f4c6d6b66678d83ab6cbbe6fad4be146f1fa6",
+      "ledger_sha256": "e0b3b1bd129ace110e65a92de98f4c6d6b66678d83ab6cbbe6fad4be146f1fa6",
+      "status": "match"
+    },
+    {
+      "version": "20261202000000",
+      "ledger_name": "cooperative_runtime",
+      "source_name": "cooperative_runtime",
+      "ledger_statement_count": 52,
+      "source_statement_count": 52,
+      "source_sha256": "1d931fac23f6e3edcad7ee63479935a3294bc0d17abf9214c6fc9fd23f8d1cbd",
+      "ledger_sha256": "1d931fac23f6e3edcad7ee63479935a3294bc0d17abf9214c6fc9fd23f8d1cbd",
+      "status": "match"
+    },
+    {
+      "version": "20261203000000",
+      "ledger_name": "cooperative_finance_posting",
+      "source_name": "cooperative_finance_posting",
+      "ledger_statement_count": 16,
+      "source_statement_count": 16,
+      "source_sha256": "3f505849b86834d9f01e585db8f50b49e10773c58a5a1a3a5ae47f80604201e6",
+      "ledger_sha256": "3f505849b86834d9f01e585db8f50b49e10773c58a5a1a3a5ae47f80604201e6",
+      "status": "match"
+    },
+    {
+      "version": "20261204000000",
+      "ledger_name": "laundry_runtime",
+      "source_name": "laundry_runtime",
+      "ledger_statement_count": 21,
+      "source_statement_count": 21,
+      "source_sha256": "518232551c892e2f963f96fa1eea697839b32fc70beba04c4757ed51ddf59dda",
+      "ledger_sha256": "518232551c892e2f963f96fa1eea697839b32fc70beba04c4757ed51ddf59dda",
+      "status": "match"
+    },
+    {
+      "version": "20261205000000",
+      "ledger_name": null,
+      "source_name": "data_api_default_privilege_hardening",
+      "ledger_statement_count": null,
+      "source_statement_count": 10,
+      "source_sha256": "7590de48cf08c1a4397240e1aebe82dc5357ec098a1cc077d8aa642568e490ea",
+      "ledger_sha256": null,
+      "status": "missing_metadata"
+    },
+    {
+      "version": "20261206000000",
+      "ledger_name": null,
+      "source_name": "ppdb_legacy_candidate_import",
+      "ledger_statement_count": null,
+      "source_statement_count": 14,
+      "source_sha256": "0a6d08f94ca7aa012aa7b71669692f911dbd8c945ce4db2dafbaeb104a5c8d2c",
+      "ledger_sha256": null,
+      "status": "missing_metadata"
+    },
+    {
+      "version": "20261209000000",
+      "ledger_name": "cooperative_tenant_business_day",
+      "source_name": "cooperative_tenant_business_day",
+      "ledger_statement_count": 6,
+      "source_statement_count": 6,
+      "source_sha256": "2db02cc55289913c7c7fd59f49a91400c3d4890b26774a9edb8419acccedd532",
+      "ledger_sha256": "2db02cc55289913c7c7fd59f49a91400c3d4890b26774a9edb8419acccedd532",
+      "status": "match"
+    },
+    {
+      "version": "20261212000000",
+      "ledger_name": "cooperative_sale_idempotency_wallet",
+      "source_name": "cooperative_sale_idempotency_wallet",
+      "ledger_statement_count": 8,
+      "source_statement_count": 8,
+      "source_sha256": "b04472544dbf79087b7f9b9f38180858e3badc2d1014d2a8d6412d753c7dc049",
+      "ledger_sha256": "b04472544dbf79087b7f9b9f38180858e3badc2d1014d2a8d6412d753c7dc049",
+      "status": "match"
+    },
+    {
+      "version": "20261215000000",
+      "ledger_name": "laundry_mutation_payload_guard",
+      "source_name": "laundry_mutation_payload_guard",
+      "ledger_statement_count": 28,
+      "source_statement_count": 28,
+      "source_sha256": "2705e2cdc150fd5899de7157f796399e2bfabf67111877578600d8774518fbcd",
+      "ledger_sha256": "2705e2cdc150fd5899de7157f796399e2bfabf67111877578600d8774518fbcd",
+      "status": "match"
+    },
+    {
+      "version": "20261219000000",
+      "ledger_name": "academic_request_idempotency_guard",
+      "source_name": "academic_request_idempotency_guard",
+      "ledger_statement_count": 4,
+      "source_statement_count": 4,
+      "source_sha256": "96129083994421d9c6571781daef971ac8a58badf581a405c27664fd7eb97f9d",
+      "ledger_sha256": "96129083994421d9c6571781daef971ac8a58badf581a405c27664fd7eb97f9d",
+      "status": "match"
+    },
+    {
+      "version": "20261221000000",
+      "ledger_name": "healthcare_request_idempotency_guard",
+      "source_name": "healthcare_request_idempotency_guard",
+      "ledger_statement_count": 6,
+      "source_statement_count": 6,
+      "source_sha256": "bab1d741de0bcae9eb8e4e027beb6d0dc53c6b6eb4a59ed9ceb4f9601f14d465",
+      "ledger_sha256": "bab1d741de0bcae9eb8e4e027beb6d0dc53c6b6eb4a59ed9ceb4f9601f14d465",
+      "status": "match"
+    },
+    {
+      "version": "20261231000000",
+      "ledger_name": "cooperative_supplier_payload_idempotency",
+      "source_name": "cooperative_supplier_payload_idempotency",
+      "ledger_statement_count": 16,
+      "source_statement_count": 16,
+      "source_sha256": "852c1969ccebf595b676ee233a76aea9516e486650c1d2e862db8b1d93230b29",
+      "ledger_sha256": "852c1969ccebf595b676ee233a76aea9516e486650c1d2e862db8b1d93230b29",
+      "status": "match"
+    },
+    {
+      "version": "20270102000000",
+      "ledger_name": "guardian_accounts_and_invitations",
+      "source_name": "guardian_accounts_and_invitations",
+      "ledger_statement_count": 25,
+      "source_statement_count": 25,
+      "source_sha256": "cce649a80c0a2a046f3c37699e0fb8a93dce84d69e7537f0e5552255f1a4a45f",
+      "ledger_sha256": "cce649a80c0a2a046f3c37699e0fb8a93dce84d69e7537f0e5552255f1a4a45f",
+      "status": "match"
+    },
+    {
+      "version": "20270103000000",
+      "ledger_name": "guardian_finance_access",
+      "source_name": "guardian_finance_access",
+      "ledger_statement_count": 5,
+      "source_statement_count": 5,
+      "source_sha256": "c7bdfcc834a5a48ecaf2fe3a3222436e6d442ed74209d45f9c0218417652a6f1",
+      "ledger_sha256": "c7bdfcc834a5a48ecaf2fe3a3222436e6d442ed74209d45f9c0218417652a6f1",
+      "status": "match"
+    },
+    {
+      "version": "20270105000000",
+      "ledger_name": "communication_guardian_audience",
+      "source_name": "communication_guardian_audience",
+      "ledger_statement_count": 6,
+      "source_statement_count": 6,
+      "source_sha256": "36023d888464aa866d0446c4fe91b7c4d8460c404faa9bfe0e134cd1bd5aca8c",
+      "ledger_sha256": "36023d888464aa866d0446c4fe91b7c4d8460c404faa9bfe0e134cd1bd5aca8c",
+      "status": "match"
+    },
+    {
+      "version": "20270106000000",
+      "ledger_name": "boarding_room_assignment_history",
+      "source_name": "boarding_room_assignment_history",
+      "ledger_statement_count": 26,
+      "source_statement_count": 26,
+      "source_sha256": "d39bb554acbe5b1d47bfa3f751afd6befbb76d16eaf1cd0f05ee832a9a790c61",
+      "ledger_sha256": "d39bb554acbe5b1d47bfa3f751afd6befbb76d16eaf1cd0f05ee832a9a790c61",
+      "status": "match"
+    },
+    {
+      "version": "20270107000000",
+      "ledger_name": "tahfidz_roster_keyset_pagination",
+      "source_name": "tahfidz_roster_keyset_pagination",
+      "ledger_statement_count": 10,
+      "source_statement_count": 10,
+      "source_sha256": "b8bc9bc3ce0d9117c861acec1a69a83521b07dc999e2b2b3544b063a7d489398",
+      "ledger_sha256": "b8bc9bc3ce0d9117c861acec1a69a83521b07dc999e2b2b3544b063a7d489398",
+      "status": "match"
+    },
+    {
+      "version": "20270108000000",
+      "ledger_name": "tahfidz_dashboard_follow_up_summary",
+      "source_name": "tahfidz_dashboard_follow_up_summary",
+      "ledger_statement_count": 6,
+      "source_statement_count": 6,
+      "source_sha256": "b9de1677894d736ac42ccbf140e66b0dd03ef649072196de587da8ce64be1094",
+      "ledger_sha256": "b9de1677894d736ac42ccbf140e66b0dd03ef649072196de587da8ce64be1094",
+      "status": "match"
+    },
+    {
+      "version": "20270110000000",
+      "ledger_name": "ppdb_candidate_finance_bills",
+      "source_name": "ppdb_candidate_finance_bills",
+      "ledger_statement_count": 14,
+      "source_statement_count": 14,
+      "source_sha256": "1c94a0da07bac8c9f536d0680f41281a5f5a6f8d820354fd0b3742e632b275fc",
+      "ledger_sha256": "1c94a0da07bac8c9f536d0680f41281a5f5a6f8d820354fd0b3742e632b275fc",
+      "status": "match"
+    },
+    {
+      "version": "20270112000000",
+      "ledger_name": "admin_ppdb_candidate_create",
+      "source_name": "admin_ppdb_candidate_create",
+      "ledger_statement_count": 14,
+      "source_statement_count": 14,
+      "source_sha256": "7117ec8947c5992e5a8b75b4f5dd0b55875bb75bf973f96c63578de7d1c95660",
+      "ledger_sha256": "7117ec8947c5992e5a8b75b4f5dd0b55875bb75bf973f96c63578de7d1c95660",
+      "status": "match"
+    },
+    {
+      "version": "20270114000000",
+      "ledger_name": "cbt_tenant_settings_import",
+      "source_name": "cbt_tenant_settings_import",
+      "ledger_statement_count": 12,
+      "source_statement_count": 12,
+      "source_sha256": "8260fd1b6c2c708ef78649c3600c3726c9c9bb2cd644309eabb40b2cd9e3361b",
+      "ledger_sha256": "8260fd1b6c2c708ef78649c3600c3726c9c9bb2cd644309eabb40b2cd9e3361b",
+      "status": "match"
+    },
+    {
+      "version": "20270115000000",
+      "ledger_name": "ppdb_admin_search_keyset",
+      "source_name": "ppdb_admin_search_keyset",
+      "ledger_statement_count": 7,
+      "source_statement_count": 7,
+      "source_sha256": "c1279f41b2e3aa44f3b54202324ef62505256419afffae92557fb78c6c0da57b",
+      "ledger_sha256": "c1279f41b2e3aa44f3b54202324ef62505256419afffae92557fb78c6c0da57b",
+      "status": "match"
+    },
+    {
+      "version": "20270116000000",
+      "ledger_name": "private_library_digital_assets",
+      "source_name": "private_library_digital_assets",
+      "ledger_statement_count": 22,
+      "source_statement_count": 22,
+      "source_sha256": "49dde122630de46f87388d56fce17562c22443b407ef36b15824b0fca4835939",
+      "ledger_sha256": "49dde122630de46f87388d56fce17562c22443b407ef36b15824b0fca4835939",
+      "status": "match"
+    },
+    {
+      "version": "20270117000000",
+      "ledger_name": "document_center_core",
+      "source_name": "document_center_core",
+      "ledger_statement_count": 47,
+      "source_statement_count": 47,
+      "source_sha256": "d43c2a9ebc43f894b9dca018ab31940c76c1ade716b7afb2412e200c20eda3f7",
+      "ledger_sha256": "d43c2a9ebc43f894b9dca018ab31940c76c1ade716b7afb2412e200c20eda3f7",
+      "status": "match"
+    },
+    {
+      "version": "20270118000000",
+      "ledger_name": null,
+      "source_name": "crm_contact_management",
+      "ledger_statement_count": null,
+      "source_statement_count": 54,
+      "source_sha256": "aebdd9b0986d45404861729a38990d2879d7cbfa3724c12da892df9e32219636",
+      "ledger_sha256": null,
+      "status": "missing_metadata"
+    },
+    {
+      "version": "20270124000000",
+      "ledger_name": "finance_proof_upload_rate_limit",
+      "source_name": "finance_proof_upload_rate_limit",
+      "ledger_statement_count": 11,
+      "source_statement_count": 11,
+      "source_sha256": "f718683b2b0e00cc0571c3dbb71faf16ecfd33d4729218a2eac729e4fdcefa8d",
+      "ledger_sha256": "f718683b2b0e00cc0571c3dbb71faf16ecfd33d4729218a2eac729e4fdcefa8d",
+      "status": "match"
+    },
+    {
+      "version": "20270125000000",
+      "ledger_name": "finance_budget_plans",
+      "source_name": "finance_budget_plans",
+      "ledger_statement_count": 27,
+      "source_statement_count": 27,
+      "source_sha256": "de71fed67ce433ffd7c18887fff94492c024d2fab84d1380a6258ac4968cc4f9",
+      "ledger_sha256": "de71fed67ce433ffd7c18887fff94492c024d2fab84d1380a6258ac4968cc4f9",
+      "status": "match"
+    },
+    {
+      "version": "20270126000000",
+      "ledger_name": "tenant_enterprise_units",
+      "source_name": "tenant_enterprise_units",
+      "ledger_statement_count": 27,
+      "source_statement_count": 27,
+      "source_sha256": "a10fd17fc8bcad276091007b68adc94316634ed7650f80a4c020dcbb70d9e792",
+      "ledger_sha256": "a10fd17fc8bcad276091007b68adc94316634ed7650f80a4c020dcbb70d9e792",
+      "status": "match"
+    },
+    {
+      "version": "20270128000000",
+      "ledger_name": "finance_expense_unit_scope",
+      "source_name": "finance_expense_unit_scope",
+      "ledger_statement_count": 20,
+      "source_statement_count": 20,
+      "source_sha256": "81afa90f48ce933b7b4e917d0f0c82ff610842bd083f6c202894647ff9271bc6",
+      "ledger_sha256": "81afa90f48ce933b7b4e917d0f0c82ff610842bd083f6c202894647ff9271bc6",
+      "status": "match"
+    },
+    {
+      "version": "20270129000000",
+      "ledger_name": "finance_budget_unit_scope",
+      "source_name": "finance_budget_unit_scope",
+      "ledger_statement_count": 18,
+      "source_statement_count": 18,
+      "source_sha256": "ff1157c76d3b34b614b2c6bea35c7f644a8d3655ebbac6a00f802180d548a171",
+      "ledger_sha256": "ff1157c76d3b34b614b2c6bea35c7f644a8d3655ebbac6a00f802180d548a171",
+      "status": "match"
+    },
+    {
+      "version": "20270130000000",
+      "ledger_name": "master_data_unit_assignment",
+      "source_name": "master_data_unit_assignment",
+      "ledger_statement_count": 43,
+      "source_statement_count": 43,
+      "source_sha256": "ddce63300317fd36fe24b02369a40ee615a50a919b25bf7263d0f324bcabb792",
+      "ledger_sha256": "ddce63300317fd36fe24b02369a40ee615a50a919b25bf7263d0f324bcabb792",
+      "status": "match"
+    },
+    {
+      "version": "20270201000000",
+      "ledger_name": "academic_unit_scope",
+      "source_name": "academic_unit_scope",
+      "ledger_statement_count": 13,
+      "source_statement_count": 13,
+      "source_sha256": "52d5b942d507d02b35e633e9e77b07a0118ceec62243ee4b626dcd70f4bb3afe",
+      "ledger_sha256": "52d5b942d507d02b35e633e9e77b07a0118ceec62243ee4b626dcd70f4bb3afe",
+      "status": "match"
+    },
+    {
+      "version": "20270202000000",
+      "ledger_name": "academic_class_unit_mapping",
+      "source_name": "academic_class_unit_mapping",
+      "ledger_statement_count": 19,
+      "source_statement_count": 19,
+      "source_sha256": "c3f83570854d7d7db1be0aa33b80ae415d0d515be8a2d753959aa05cb56de9c7",
+      "ledger_sha256": "c3f83570854d7d7db1be0aa33b80ae415d0d515be8a2d753959aa05cb56de9c7",
+      "status": "match"
+    },
+    {
+      "version": "20270203000000",
+      "ledger_name": "boarding_unit_scope",
+      "source_name": "boarding_unit_scope",
+      "ledger_statement_count": 24,
+      "source_statement_count": 24,
+      "source_sha256": "3ee90c976030ab39d6203441587ab6a774afedd090c0b7868dc540e8ca418a4e",
+      "ledger_sha256": "3ee90c976030ab39d6203441587ab6a774afedd090c0b7868dc540e8ca418a4e",
+      "status": "match"
+    },
+    {
+      "version": "20270204000000",
+      "ledger_name": "tahfidz_achievement_summary",
+      "source_name": "tahfidz_achievement_summary",
+      "ledger_statement_count": 6,
+      "source_statement_count": 6,
+      "source_sha256": "7346ed823d4cbca3b4618e3dc82979752de537e56a3295d4dc4f45990fddb710",
+      "ledger_sha256": "7346ed823d4cbca3b4618e3dc82979752de537e56a3295d4dc4f45990fddb710",
+      "status": "match"
+    },
+    {
+      "version": "20270206000000",
+      "ledger_name": "tahfidz_peer_review_moderation",
+      "source_name": "tahfidz_peer_review_moderation",
+      "ledger_statement_count": 22,
+      "source_statement_count": 22,
+      "source_sha256": "146aceec1e44915963c2e2de679feff601cc2585eaf3bfef2b49d66f5c0d3672",
+      "ledger_sha256": "146aceec1e44915963c2e2de679feff601cc2585eaf3bfef2b49d66f5c0d3672",
+      "status": "match"
+    },
+    {
+      "version": "20270214120000",
+      "ledger_name": "tenant_reference_relationships",
+      "source_name": "tenant_reference_relationships",
+      "ledger_statement_count": 90,
+      "source_statement_count": 90,
+      "source_sha256": "ec66bae041d2e1c20a5f37fdfbd1b37bb0ab4798f8367be776916aa24f969d3f",
+      "ledger_sha256": "ec66bae041d2e1c20a5f37fdfbd1b37bb0ab4798f8367be776916aa24f969d3f",
+      "status": "match"
+    },
+    {
+      "version": "20270215500000",
+      "ledger_name": "sample_class_grade_labels",
+      "source_name": "sample_class_grade_labels",
+      "ledger_statement_count": 3,
+      "source_statement_count": 3,
+      "source_sha256": "4e2a01611490d3bacf5b665128bb84d66891358ea5f996ffbd55302731de01b2",
+      "ledger_sha256": "4e2a01611490d3bacf5b665128bb84d66891358ea5f996ffbd55302731de01b2",
+      "status": "match"
+    },
+    {
+      "version": "20270216000000",
+      "ledger_name": "tenant_operational_choice_relationships",
+      "source_name": "tenant_operational_choice_relationships",
+      "ledger_statement_count": 82,
+      "source_statement_count": 82,
+      "source_sha256": "7720763b67e22fcadca1ade15ee8ebf1deb8d95917343ed250e378013a7cd3c4",
+      "ledger_sha256": "7720763b67e22fcadca1ade15ee8ebf1deb8d95917343ed250e378013a7cd3c4",
+      "status": "match"
+    },
+    {
+      "version": "20270218000000",
+      "ledger_name": "operational_relationships_and_naming_series",
+      "source_name": "operational_relationships_and_naming_series",
+      "ledger_statement_count": 62,
+      "source_statement_count": 62,
+      "source_sha256": "c2accf1a17e2d549774f895692cbc9914b84411641abfb3144efc0d017fe62c8",
+      "ledger_sha256": "c2accf1a17e2d549774f895692cbc9914b84411641abfb3144efc0d017fe62c8",
+      "status": "match"
+    },
+    {
+      "version": "20270219000000",
+      "ledger_name": "naming_series_master_data_ids",
+      "source_name": "naming_series_master_data_ids",
+      "ledger_statement_count": 32,
+      "source_statement_count": 32,
+      "source_sha256": "9f6805fbcf36517920ff92d29056b08a629325ff577f9bc805ddd2fedd2f680a",
+      "ledger_sha256": "9f6805fbcf36517920ff92d29056b08a629325ff577f9bc805ddd2fedd2f680a",
+      "status": "match"
+    },
+    {
+      "version": "20270222000000",
+      "ledger_name": "extend_naming_series_business_identifiers",
+      "source_name": "extend_naming_series_business_identifiers",
+      "ledger_statement_count": 43,
+      "source_statement_count": 43,
+      "source_sha256": "06a02a131cbb5aff4c57a833b91d46d42dea252eff66b0bd18c614f812c08c44",
+      "ledger_sha256": "06a02a131cbb5aff4c57a833b91d46d42dea252eff66b0bd18c614f812c08c44",
+      "status": "match"
+    },
+    {
+      "version": "20270223000000",
+      "ledger_name": "additional_operational_naming_series",
+      "source_name": "additional_operational_naming_series",
+      "ledger_statement_count": 53,
+      "source_statement_count": 53,
+      "source_sha256": "9a85ec0b7aff96efd884fd92ffa73cbfa23e3ae1455490089ebc059eee484b26",
+      "ledger_sha256": "9a85ec0b7aff96efd884fd92ffa73cbfa23e3ae1455490089ebc059eee484b26",
+      "status": "match"
+    },
+    {
+      "version": "20270228000000",
+      "ledger_name": "academic_record_cursor_indexes",
+      "source_name": "academic_record_cursor_indexes",
+      "ledger_statement_count": 3,
+      "source_statement_count": 3,
+      "source_sha256": "476d548bd7fe2281e1c99d0fad3ca99484e8f47df94f8d3abf2e074e674be7e3",
+      "ledger_sha256": "476d548bd7fe2281e1c99d0fad3ca99484e8f47df94f8d3abf2e074e674be7e3",
+      "status": "match"
+    },
+    {
+      "version": "20270301000000",
+      "ledger_name": "academic_student_roster_pagination",
+      "source_name": "academic_student_roster_pagination",
+      "ledger_statement_count": 13,
+      "source_statement_count": 13,
+      "source_sha256": "ad09a2547a300656cd4e79e92739e5143a31e83a84337ea053ea7cd5d67535ea",
+      "ledger_sha256": "ad09a2547a300656cd4e79e92739e5143a31e83a84337ea053ea7cd5d67535ea",
+      "status": "match"
+    },
+    {
+      "version": "20270302000000",
+      "ledger_name": "academic_class_reference_pagination",
+      "source_name": "academic_class_reference_pagination",
+      "ledger_statement_count": 10,
+      "source_statement_count": 10,
+      "source_sha256": "1a8e02c3d38d84c579162afe4c233a7492ee9f09461ff6d29538c433c882473b",
+      "ledger_sha256": "1a8e02c3d38d84c579162afe4c233a7492ee9f09461ff6d29538c433c882473b",
+      "status": "match"
+    },
+    {
+      "version": "20270305000000",
+      "ledger_name": "academic_schedule_idempotency_retry",
+      "source_name": "academic_schedule_idempotency_retry",
+      "ledger_statement_count": 4,
+      "source_statement_count": 4,
+      "source_sha256": "39de10e9f35f57cf30b33dd156c057dd1c157aeee7827c9df8dfda3708bab2d0",
+      "ledger_sha256": "39de10e9f35f57cf30b33dd156c057dd1c157aeee7827c9df8dfda3708bab2d0",
+      "status": "match"
+    },
+    {
+      "version": "20270306000000",
+      "ledger_name": "library_book_category_reference_writes",
+      "source_name": "library_book_category_reference_writes",
+      "ledger_statement_count": 8,
+      "source_statement_count": 8,
+      "source_sha256": "1ba5602db7f8a81827ae4c12ad3790b099e35d6ff573591877c8cc3886192aaf",
+      "ledger_sha256": "1ba5602db7f8a81827ae4c12ad3790b099e35d6ff573591877c8cc3886192aaf",
+      "status": "match"
+    },
+    {
+      "version": "20270308000000",
+      "ledger_name": "academic_class_unit_admin_role_baseline",
+      "source_name": "academic_class_unit_admin_role_baseline",
+      "ledger_statement_count": 11,
+      "source_statement_count": 11,
+      "source_sha256": "cf636476a1a589430e51afb92ea744cd90d26a8cdea441d1e8aad60e5242ec56",
+      "ledger_sha256": "cf636476a1a589430e51afb92ea744cd90d26a8cdea441d1e8aad60e5242ec56",
+      "status": "match"
+    },
+    {
+      "version": "20270309000000",
+      "ledger_name": "academic_report_card",
+      "source_name": "academic_report_card",
+      "ledger_statement_count": 59,
+      "source_statement_count": 59,
+      "source_sha256": "4918fd26a7f6c8af2dde23a0d41baea7a293bb942b25d8f647f229279829fa9d",
+      "ledger_sha256": "4918fd26a7f6c8af2dde23a0d41baea7a293bb942b25d8f647f229279829fa9d",
+      "status": "match"
+    },
+    {
+      "version": "20270310000000",
+      "ledger_name": "academic_sample_catalog",
+      "source_name": "academic_sample_catalog",
+      "ledger_statement_count": 3,
+      "source_statement_count": 3,
+      "source_sha256": "ff03b11c75543413c45e8ba03e918a7e0c595a61450d0d44c1b4db654a1b84e3",
+      "ledger_sha256": "ff03b11c75543413c45e8ba03e918a7e0c595a61450d0d44c1b4db654a1b84e3",
+      "status": "match"
+    },
+    {
+      "version": "20270311000000",
+      "ledger_name": "academic_sample_term",
+      "source_name": "academic_sample_term",
+      "ledger_statement_count": 4,
+      "source_statement_count": 4,
+      "source_sha256": "57af6c20203f3b3e78e94be193b9edb495d91884fc18668eecd749dbafbe7b6b",
+      "ledger_sha256": "57af6c20203f3b3e78e94be193b9edb495d91884fc18668eecd749dbafbe7b6b",
+      "status": "match"
+    },
+    {
+      "version": "20270312000000",
+      "ledger_name": "sample_nis_grade_codes",
+      "source_name": "sample_nis_grade_codes",
+      "ledger_statement_count": 3,
+      "source_statement_count": 3,
+      "source_sha256": "cf650d068ce16fe94b5a8dfdf27468a627a5eb64a9d719815e234232fececab9",
+      "ledger_sha256": "cf650d068ce16fe94b5a8dfdf27468a627a5eb64a9d719815e234232fececab9",
+      "status": "match"
+    },
+    {
+      "version": "20270313000000",
+      "ledger_name": "education_boarding_operational_seed",
+      "source_name": "education_boarding_operational_seed",
+      "ledger_statement_count": 26,
+      "source_statement_count": 26,
+      "source_sha256": "c17b9181aca99dde62182679d0b9ed38d234ba5580e3feb1886c18a9f20b2d59",
+      "ledger_sha256": "29aee3921ec24bb7af36a8fe80cfbdcc97482774795e5e592801d07b8577e61a",
+      "status": "different"
+    },
+    {
+      "version": "20270314000000",
+      "ledger_name": "education_boarding_operational_fill",
+      "source_name": "education_boarding_operational_fill",
+      "ledger_statement_count": 12,
+      "source_statement_count": 12,
+      "source_sha256": "002acfc9593730a30962ce44fc95e8343e01ae45e3b83f46af0d3c8eba3b14ee",
+      "ledger_sha256": "002acfc9593730a30962ce44fc95e8343e01ae45e3b83f46af0d3c8eba3b14ee",
+      "status": "match"
+    },
+    {
+      "version": "20270315000000",
+      "ledger_name": "lms_dashboard_operational_fill",
+      "source_name": "lms_dashboard_operational_fill",
+      "ledger_statement_count": 4,
+      "source_statement_count": 4,
+      "source_sha256": "abd40fbf6059e6900c8663ff7ea15664191004b960a7952ab9fe19159eac6271",
+      "ledger_sha256": "abd40fbf6059e6900c8663ff7ea15664191004b960a7952ab9fe19159eac6271",
+      "status": "match"
+    },
+    {
+      "version": "20270316000000",
+      "ledger_name": "communication_ops_runtime",
+      "source_name": "communication_ops_runtime",
+      "ledger_statement_count": 32,
+      "source_statement_count": 32,
+      "source_sha256": "6d3d71d7b79d72dc08f179134cfc24df12a0169c862f22d98341fd0c75b9af71",
+      "ledger_sha256": "6d3d71d7b79d72dc08f179134cfc24df12a0169c862f22d98341fd0c75b9af71",
+      "status": "match"
+    }
+  ]
+}
