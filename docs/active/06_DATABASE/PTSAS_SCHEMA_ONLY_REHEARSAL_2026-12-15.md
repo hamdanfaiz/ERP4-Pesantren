@@ -16,6 +16,8 @@ Skema `public` aktual PTSAS dipulihkan ke PostgreSQL 17 lokal yang terisolasi me
 
 Pemulihan rantai tambahan untuk Laundry, Koperasi, Wakaf, dan Donasi dilakukan pada salinan lokal sesudah SQL tertunda berjalan. Bridge mengambil definisi dari migration sumber. Seluruh fungsi dan izin dalam sidik katalog akhir cocok dengan VQE setelah normalisasi akhir baris. Sidik mentah 39 fungsi berbeda karena akhir baris. Hasil ini belum membuktikan kesetaraan perilaku setiap fungsi.
 
+[Rincian posisi kolom dan jumlah objek](PTSAS_SCHEMA_ONLY_REHEARSAL_DIFF_2026-12-15.json) tersedia tanpa DDL mentah.
+
 ## Cara mengulang dengan aman
 
 1. Gunakan salinan skema publik yang diperoleh melalui prosedur pencadangan berizin dan disimpan pada lokasi terbatas. Jangan menyimpan DDL mentah, URL koneksi, atau kredensial di Git. Catat waktu pengambilan dan ledger. Pengambilan terpisah belum menjamin snapshot atomik.

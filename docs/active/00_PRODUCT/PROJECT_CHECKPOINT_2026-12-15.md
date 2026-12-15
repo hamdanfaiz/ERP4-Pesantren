@@ -37,7 +37,7 @@
 
 - [Simulasi skema publik PTSAS](../06_DATABASE/PTSAS_SCHEMA_ONLY_REHEARSAL_2026-12-15.md) memulihkan DDL aktual tanpa data aplikasi ke PostgreSQL lokal. Dari 77 SQL tertunda, 73 berjalan sebelum penjaga migrasi berhenti. Bridge lokal memungkinkan 77 berjalan.
 - Setelah pemulihan rantai fungsi tambahan, katalog cocok dengan VQE setelah normalisasi akhir baris, kecuali 65 posisi kolom pada tiga tabel. Bukti pemulihan data Production masih diperlukan.
-- UAT API UKS dan LMS serta pemeriksaan CI pada head 6b888fd selesai. Perubahan diagnostik berikutnya menunggu hasil CI pada head baru.
+- UAT API UKS, LMS, dan CBT selesai pada VQE. CBT mencakup relasi soal, penugasan, penyimpanan jawaban, penilaian, dan isolasi peserta. [CI diagnostik skema](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49478991089) lulus pada head e998418.
 
 ## Gerbang sebelum promosi
 

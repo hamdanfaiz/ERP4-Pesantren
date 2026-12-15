@@ -17,6 +17,8 @@ Pengujian memakai server lokal dari kode PR #320 dan Supabase staging VQE. Kode 
 
 - [UAT LMS](../../../scripts/test-lms-uat-http.mjs) memeriksa alur Admin, Ustadz, dan Santri dari katalog serta pendaftaran sampai progres, catatan, pengumpulan, dan penilaian. Permintaan yang berubah dengan ID sama dan akses lintas tenant ditolak.
 
+- [UAT CBT](../../../scripts/test-cbt-uat-http.mjs) menguji relasi referensi soal, pembuatan soal dan ujian secara idempoten, penugasan Santri, mulai dan lanjutkan pengerjaan, penyimpanan jawaban, penolakan jawaban tidak valid, penilaian, pembacaan hasil, dan isolasi peserta. Pengujian dilakukan dengan akun sintetis di VQE.
+
 ## Data dan pemulihan
 
 Pengujian membuat tenant dan akun sintetis khusus VQE. Sesudah uji, tenant dan profil disuspensi, serta akun Auth diblokir. Referensi audit yang bersifat append-only tetap tersimpan. Skrip penyimpanan membersihkan objek uji yang dibuatnya. Tidak ada undangan email atau perubahan Production.
