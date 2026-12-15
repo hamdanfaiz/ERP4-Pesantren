@@ -10,5 +10,9 @@
     md5(string_agg(format('%I:%s',a.attname,a.attnum),E'\n' order by a.attname collate "C"))
   from rels r join pg_attribute a on a.attrelid=r.oid
   where r.relkind in ('r','p','v','m') and a.attnum>0 and not a.attisdropped group by r.nspname,r.relname
+  union all
+  select 'candidate_column_position',format('%I.%I.%I',r.nspname,r.relname,a.attname),md5(a.attnum::text)
+  from rels r join pg_attribute a on a.attrelid=r.oid
+  where r.nspname='public' and r.relname='candidates' and a.attnum>0 and not a.attisdropped
 )
 select coalesce(jsonb_agg(jsonb_build_object('kind',kind,'name',name,'fingerprint',fingerprint) order by kind collate "C",name collate "C"),'[]'::jsonb) from details

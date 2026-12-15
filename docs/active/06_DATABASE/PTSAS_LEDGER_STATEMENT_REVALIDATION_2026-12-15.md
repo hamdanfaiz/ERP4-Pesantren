@@ -34,3 +34,13 @@ Untuk `20261206000000` dan `20270118000000`, lima tabel `ppdb_legacy_import_batc
 Diagnostik membandingkan snapshot tersebut dengan rekonstruksi lokal tepat setelah versi ledger yang tercatat diterapkan. Perbedaan dilaporkan per kategori. Perbedaan versi PostgreSQL, pemilik, hak akses, urutan kolom, atau riwayat DDL dapat memengaruhi hasil. Kesamaan sidik agregat tetap memerlukan pemeriksaan pada salinan Production yang dipulihkan, termasuk data dan konfigurasi layanan.
 
 Perincian baca-saja [sidik objek](../../../scripts/fixtures/ptsas-catalog-details-2026-12-15.json) membedakan definisi fungsi, hak eksekusi dan pemilik fungsi, serta posisi kolom per tabel. Laporan CI menampilkan jumlah dan contoh objek yang berbeda. Sidik fungsi tidak memuat isi definisi.
+
+## Temuan rekonstruksi pada ledger PTSAS
+
+[Diagnostik katalog](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49530481474) membandingkan metadata Production dengan rekonstruksi lokal pada 100 versi ledger. Sepuluh dari 12 kategori sidik agregat cocok. Jumlah objek dan hak fungsi cocok pada perincian 244 fungsi. Tiga isi fungsi berbeda dan posisi kolom berbeda hanya pada `public.candidates`. Definisi kolom logis cocok pada sidik agregat. Posisi fisik diperiksa lebih rinci pada run berikutnya.
+
+Perbandingan sidik isi fungsi tanpa mengekspor isinya menunjukkan bahwa `create_tenant_laundry_order` cocok dengan badan fungsi di `20261215000000_laundry_mutation_payload_guard.sql`, sedangkan `create_tenant_laundry_order_pre_payload_guard` cocok dengan badan fungsi `create_tenant_laundry_order` di `20270223000000_additional_operational_naming_series.sql`. Rekonstruksi sesuai urutan ledger menghasilkan susunan berbeda. `protect_ga_business_codes` cocok dengan badan fungsi di `20270224000000_ga_business_identifier_update_guard.sql`, yang belum tercatat di ledger snapshot. Ini menunjukkan ketidaksesuaian keadaan katalog dan ledger. Asal serta urutan perubahan masih perlu dibuktikan pada salinan pemulihan aktual.
+
+Tinjau perilaku idempotensi dan penomoran Laundry serta pelindung kode GA pada salinan tersebut sebelum menerapkan migrasi tertunda. Jangan mengubah ledger atau menjalankan ulang migrasi hanya berdasarkan kecocokan sidik badan fungsi. Sidik tidak membuktikan hasil transaksi maupun keadaan data.
+
+CI juga merekonstruksi tiga variasi fungsi tersebut pada database lokal terisolasi dari source migrasi yang cocok dengan sidik badan dan konfigurasi yang tercatat. Hasil replay dalam kondisi ini disimpan terpisah sebagai `ptsas-function-drift-report.json`. Simulasi tidak menyalin data Production dan tidak merekonstruksi seluruh riwayat DDL.

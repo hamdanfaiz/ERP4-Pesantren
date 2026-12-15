@@ -3252,6 +3252,337 @@
       "kind": "table_column_positions",
       "name": "public.waqf_assets",
       "fingerprint": "336683c63475be4e34a9d9a75c34d4ca"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.id",
+      "fingerprint": "c4ca4238a0b923820dcc509a6f75849b"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.tenant_id",
+      "fingerprint": "c81e728d9d4c2f636f067f89cc14862c"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.registration_id",
+      "fingerprint": "eccbc87e4b5ce2fe28308fd9f2a7baf3"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.name",
+      "fingerprint": "a87ff679a2f3e71d9181a67b7542122c"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.previous_school",
+      "fingerprint": "e4da3b7fbbce2345d7772b0674a318d5"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.grade",
+      "fingerprint": "1679091c5a880faf6fb5e6087eb1b2dc"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.phone",
+      "fingerprint": "8f14e45fceea167a5a36dedd4bea2543"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.pob",
+      "fingerprint": "d3d9446802a44259755d38e6d163e820"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.dob",
+      "fingerprint": "6512bd43d9caa6e02c990b0a82652dca"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.email",
+      "fingerprint": "c20ad4d76fe97759aa27a0c99bff6710"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.address",
+      "fingerprint": "c51ce410c124a10e0db5e4b97fc2af39"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.gender",
+      "fingerprint": "aab3238922bcc25a6f606eb525ffdc56"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.father_name",
+      "fingerprint": "9bf31c7ff062936a96d3c8bd1f8f2ff3"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.mother_name",
+      "fingerprint": "c74d97b01eae257e44aa9d5bade97baf"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.father_job",
+      "fingerprint": "70efdf2ec9b086079795c442636b55fb"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.mother_job",
+      "fingerprint": "6f4922f45568161a8cdf4ad2299f6d23"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.whatsapp_phone",
+      "fingerprint": "1f0e3dad99908345f7439f8ffabdffc4"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.stage",
+      "fingerprint": "98f13708210194c475687be6106a3b84"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.score",
+      "fingerprint": "3c59dc048e8850243be8079a5c74d079"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.date_applied",
+      "fingerprint": "b6d767d2f8ed5d21a44b0e5886680cb9"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.exam_slot",
+      "fingerprint": "37693cfc748049e45d87b8c7d8b9aacd"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.interviewer",
+      "fingerprint": "1ff1de774005f8da13f42943881c655f"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.interview_slot",
+      "fingerprint": "8e296a067a37563370ded05f5a3bf3ec"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.interview_notified",
+      "fingerprint": "4e732ced3463d06de0ca9a15b6153677"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.notes",
+      "fingerprint": "02e74f10e0327ad868d138f2b4fdd6f0"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.created_at",
+      "fingerprint": "33e75ff09dd601bbe69f351039152189"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.updated_at",
+      "fingerprint": "6ea9ab1baa0efb9e19094440c317e21b"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.nik_ciphertext",
+      "fingerprint": "34173cb38f07f89ddbebc2ac9128303f"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.nik_fingerprint",
+      "fingerprint": "c16a5320fa475530d9583c34fd356ef5"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.nisn_ciphertext",
+      "fingerprint": "6364d3f0f495b6ab9dcf8d3b5c6e0b01"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.nisn_fingerprint",
+      "fingerprint": "182be0c5cdcd5072bb1864cdee4d3d6e"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.province",
+      "fingerprint": "e369853df766fa44e1ed0ff613f563bd"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.regency",
+      "fingerprint": "1c383cd30b7c298ab50293adfecb7b18"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.district",
+      "fingerprint": "19ca14e7ea6328a42e0eb13d585e4c22"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.village",
+      "fingerprint": "a5bfc9e07964f8dddeb95fc584cd965d"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.father_education",
+      "fingerprint": "a5771bce93e200c36f7cd9dfd0e5deaa"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.mother_education",
+      "fingerprint": "d67d8ab4f4c10bf22aa353e27879133c"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.family_income",
+      "fingerprint": "d645920e395fedad7bbbed0eca3fe2e0"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.onboarding_status",
+      "fingerprint": "3416a75f4cea9109507cacd8e2f2aefc"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.sync_to_master_data",
+      "fingerprint": "a1d0c6e83f027327d8461063f4ac58a6"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.workflow_data",
+      "fingerprint": "17e62166fc8586dfa4d1bc0e1742c08b"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.nis",
+      "fingerprint": "f7177163c833dff4b38fc8d2872f1ec6"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.class_id",
+      "fingerprint": "6c8349cc7260ae62e3b1396831a8398f"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.class_name",
+      "fingerprint": "d9d4f495e875a2e075a1a4a6e1b9770f"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.dormitory_id",
+      "fingerprint": "67c6a1e7ce56d3d6fa748ab6d9af3fd7"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.dormitory",
+      "fingerprint": "642e92efb79421734881b53e1e1b18b6"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.room_id",
+      "fingerprint": "f457c545a9ded88f18ecee47145a72c0"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.room",
+      "fingerprint": "c0c7c76d30bd3dcaefc96f40275bdc0a"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.master_student_id",
+      "fingerprint": "2838023a778dfaecdc212708f721b788"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.master_guardian_id",
+      "fingerprint": "9a1158154dfa42caddbd0694a4e9bdc8"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.onboarded_at",
+      "fingerprint": "d82c8d1619ad8176d665453cfb2e55f0"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.source_system",
+      "fingerprint": "a684eceee76fc522773286a895bc8436"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.source_record_id",
+      "fingerprint": "b53b3a3d6ab90ce0268229151c9bde11"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.source_fingerprint",
+      "fingerprint": "9f61408e3afb633e50cdf1b20de6f466"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.organization_unit_id",
+      "fingerprint": "72b32a1f754ba1c09b3695e0cb6cde7f"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.created_by_user_id",
+      "fingerprint": "66f041e16a60928b05a7e228a89c3799"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.grade_level_reference_domain",
+      "fingerprint": "093f65e080a295f8076b1c5722a46aa2"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.grade_level_reference_id",
+      "fingerprint": "072b030ba126b2f4b2374f342be9ed44"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.class_category",
+      "fingerprint": "7f39f8317fbdb1988ef4c628eba02591"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.dormitory_category",
+      "fingerprint": "44f683a84163b3523afe57c2e008bc8c"
+    },
+    {
+      "kind": "candidate_column_position",
+      "name": "public.candidates.room_category",
+      "fingerprint": "03afdbd66e7929b125f8597834fa83a4"
+    }
+  ],
+  "function_metadata": [
+    {
+      "name": "create_tenant_laundry_order",
+      "body_hash": "f03bd157278c7b6368238b3ca45bbfac",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog, public, extensions, pg_temp"
+      ]
+    },
+    {
+      "name": "create_tenant_laundry_order_pre_payload_guard",
+      "body_hash": "54e7331bf7fb2376ae4939ca06d66ad3",
+      "security_definer": true,
+      "config": [
+        "search_path=pg_catalog, public, pg_temp"
+      ]
+    },
+    {
+      "name": "protect_ga_business_codes",
+      "body_hash": "b3ada5892cd22c4ea20fce6404ba0721",
+      "security_definer": false,
+      "config": [
+        "search_path=pg_catalog, public"
+      ]
     }
   ]
 }

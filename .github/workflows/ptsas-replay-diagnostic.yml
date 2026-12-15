@@ -89,6 +89,23 @@ jobs:
       - name: Verify logical backup and restore on synthetic local data
         if: steps.replay.outputs.bridge_ok == 'true'
         run: bash scripts/test-synthetic-backup-restore.sh
+      - name: Rehearse with recorded Production function drift on isolated database
+        if: steps.replay.outputs.bridge_ok == 'true'
+        shell: bash
+        run: |
+          db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
+          if [[ ! "$db_url" =~ ^postgresql://postgres:postgres@127\.0\.0\.1:[0-9]+/postgres$ ]]; then
+            echo "Refusing to use anything except the isolated local Supabase database." >&2
+            exit 1
+          fi
+          supabase db reset --local --version 20260603000000 --no-seed
+          ERP4_DIAGNOSTIC_LOCAL_ONLY=true \
+          ERP4_DIAGNOSTIC_SIMULATE_RECORDED_FUNCTION_DRIFT=true \
+          ERP4_DIAGNOSTIC_TEST_GA_BRIDGE=true \
+          ERP4_DIAGNOSTIC_DB_URL="$db_url" \
+          ERP4_DIAGNOSTIC_REPORT="$RUNNER_TEMP/ptsas-function-drift-report.json" \
+            node scripts/diagnose-ptsas-migration-replay.mjs
+          node -e "const r=require(process.env.RUNNER_TEMP+'/ptsas-function-drift-report.json'); if (!r.functionDriftSimulation?.verified) process.exit(1); console.log(JSON.stringify({status:r.status,version:r.version,bridge:r.bridgeExperiment?.status}))"
       - name: Require a completed synthetic replay
         if: steps.replay.outputs.bridge_ok != 'true'
         run: echo 'Synthetic replay did not complete, even with the diagnostic bridge.' >&2; exit 1
@@ -113,6 +130,7 @@ jobs:
           name: ptsas-synthetic-replay-report
           path: |
             ${{ runner.temp }}/ptsas-replay-report.json
+            ${{ runner.temp }}/ptsas-function-drift-report.json
             ${{ runner.temp }}/ptsas-catalog-diff.json
             ${{ runner.temp }}/source-function-fingerprints.json
           if-no-files-found: warn

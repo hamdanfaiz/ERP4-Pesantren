@@ -190,6 +190,42 @@ function compareProductionCatalog() {
     localContext: JSON.parse(context.stdout.trim()), productionContext: recorded.context, ...comparison, detailComparison };
 }
 
+// Reproduce only the three recorded function bodies in the isolated database.
+// This experiment does not reproduce Production data or the full DDL history.
+function simulateRecordedFunctionDrift() {
+  const definitions = [
+    sourceFunction('20270223000000_additional_operational_naming_series.sql',
+      'CREATE OR REPLACE FUNCTION public.create_tenant_laundry_order(',
+      'CREATE OR REPLACE FUNCTION public.create_tenant_laundry_order_pre_payload_guard('),
+    sourceFunction('20261215000000_laundry_mutation_payload_guard.sql',
+      'CREATE FUNCTION public.create_tenant_laundry_order(',
+      'CREATE OR REPLACE FUNCTION public.create_tenant_laundry_order('),
+    sourceFunction('20270224000000_ga_business_identifier_update_guard.sql',
+      'CREATE OR REPLACE FUNCTION public.protect_ga_business_codes(',
+      'CREATE OR REPLACE FUNCTION public.protect_ga_business_codes('),
+  ];
+  const install = psql(['-c', 'BEGIN;\n' + definitions.join('\n') + '\nCOMMIT;']);
+  if (install.status !== 0) throw new Error('Local function drift simulation failed: ' + sqlError(install));
+  const inspect = psql(['-At', '-c', `
+    select coalesce(jsonb_agg(jsonb_build_object('name',p.proname,
+      'body_hash',md5(replace(p.prosrc,chr(13)||chr(10),chr(10))),
+      'security_definer',p.prosecdef,'config',p.proconfig) order by p.proname),'[]'::jsonb)
+    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prokind='f' and p.proname in (
+      'create_tenant_laundry_order','create_tenant_laundry_order_pre_payload_guard','protect_ga_business_codes')
+  `]);
+  if (inspect.status !== 0) throw new Error('Local function drift verification failed.');
+  const actual = JSON.parse(inspect.stdout.trim());
+  const expected = JSON.parse(readFileSync('scripts/fixtures/ptsas-catalog-details-2026-12-15.json','utf8')).function_metadata;
+  const verified = actual.length === expected.length && expected.every((row) => {
+    const match = actual.find((item) => item.name === row.name);
+    return match && match.body_hash === row.body_hash && match.security_definer === row.security_definer
+      && JSON.stringify(match.config) === JSON.stringify(row.config);
+  });
+  if (!verified) throw new Error('Local simulated function metadata differs from the recorded snapshot.');
+  return { verified: true, functions: actual.map((row) => row.name) };
+}
+
 for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pending]]) {
   for (const version of versions) {
     const error = apply(version);
@@ -202,6 +238,9 @@ for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pe
   }
   if (report.status !== 'replayed') break;
   if (phase === 'baseline') report.productionCatalogComparison = compareProductionCatalog();
+  if (phase === 'baseline' && process.env.ERP4_DIAGNOSTIC_SIMULATE_RECORDED_FUNCTION_DRIFT === 'true') {
+    report.functionDriftSimulation = simulateRecordedFunctionDrift();
+  }
   if (phase === 'baseline' && process.env.ERP4_DIAGNOSTIC_SYNTHETIC_FIXTURE === 'true') {
     const seed = psql(['-v', 'erp4_synthetic_guard=1', '-f', 'scripts/fixtures/synthetic-backup-seed.sql']);
     if (seed.status !== 0) throw new Error('Synthetic baseline fixture failed: ' + sqlError(seed));
