@@ -76,3 +76,7 @@ Pemeriksaan tambahan pada skrip yang sama mencakup lima tampilan Analitik Cerdas
 UAT browser RBAC pada checkout lokal lulus untuk tab, tindakan, kolom, penyegaran fokus, dan roster Tahfidz. Pengujian ini memakai profil Chrome sementara dan tidak membuktikan deployment hosting terbaru.
 
 UAT browser lokal juga memeriksa tampilan Ringkasan dan peringkat Tahfidz di Pusat Data Analitik dengan santri sintetis yang memiliki setoran. Pemeriksaan menggunakan source terbaru melalui overlay lokal. Deployment hosting tidak diuji.
+
+## UAT sirkulasi dan transaksi keuangan
+
+`scripts/test-library-finance-uat-http.mjs` memeriksa katalog, peminjaman, batas eksemplar, pengembalian, pengulangan permintaan, dan isolasi tenant. Uji Keuangan mencakup penerbitan serta pelunasan tagihan, persetujuan pengeluaran oleh akun lain, penolakan persetujuan sendiri, pencatatan ledger satu kali, dan penguncian serta pembukaan buku. Pengujian lulus pada API lokal dengan tenant sintetis VQE yang kemudian diisolasi. Alur akuntansi berpasangan belum dinyatakan lengkap.

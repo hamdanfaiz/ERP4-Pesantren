@@ -82,3 +82,4 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - Estimasi sumber dan runtime tetap sekitar **87%**, estimasi keseluruhan termasuk gerbang Production sekitar **68%**. Keduanya perkiraan. Backup dan pemulihan PTSAS yang sebenarnya, rekonsiliasi data pada salinan, serta verifikasi deployment masih terbuka. Production tidak diubah.
 
 - [CI head 29a59db](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49490876824) lulus 3 dari 3 job dan [diagnostik replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49490876933) lulus. UAT browser lokal tambahan memverifikasi Ringkasan dan peringkat Tahfidz di Pusat Data Analitik dengan data sintetis VQE. Hosting terbaru tetap belum terbukti.
+- UAT VQE tambahan untuk sirkulasi Perpustakaan dan transaksi Keuangan lulus, termasuk peminjaman, pengembalian, tagihan, pelunasan, persetujuan pengeluaran, ledger, dan penutupan buku. Catatan ada di [UAT API](VQE_API_UAT_2026-12-15.md).
