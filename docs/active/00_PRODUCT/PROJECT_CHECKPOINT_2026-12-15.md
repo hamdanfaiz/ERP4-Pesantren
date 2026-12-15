@@ -118,3 +118,10 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 
 - [Diagnostik 7b3ea65](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49508448687) mencapai pemulihan arsip tetapi terhenti pada default ACL milik supabase_admin. Skrip berikutnya mempertahankan default ACL postgres dan mengecualikan milik peran terkelola. Grant objek serta default ACL aplikasi diperiksa. Verifikasi CI berikutnya diperlukan.
 - [Tinjauan keamanan](../06_DATABASE/PTSAS_SECURITY_ADVISOR_REVIEW_2026-12-15.md) mencatat pula dua kebijakan yang dievaluasi per baris dan indeks dokumen redundan di PTSAS. Migrasi perbaikannya tersedia di source dan memerlukan rekonsiliasi sebelum promosi.
+
+## Pemulihan sintetis dengan cakupan aplikasi lulus
+
+- [Diagnostik head 6cc4c6d](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49510038837) lulus. Arsip sintetis memulihkan relasi dua tenant, ledger, RLS, kebijakan, pemilik dan grant aplikasi, definisi fungsi serta default ACL postgres. Enam default ACL peran terkelola dilewati dan memerlukan verifikasi terpisah.
+- Replay tanpa bantuan tetap gagal. Bridge lokal memeriksa 78 migrasi dan data sintetis dengan 17 perbedaan posisi kolom. Hasil ini belum membuktikan pemulihan dan migrasi data PTSAS aktual.
+- [CI head 6cc4c6d](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49510038905) lulus 3 dari 3 job, termasuk pgTAP keamanan dan UAT lokal. Uji regresi Advisor ditambahkan ke pgTAP. PTSAS tidak diubah. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
+- Pemulihan sintetis dengan cakupan aplikasi kini ditambahkan ke CI rutin. [Revalidasi PR #1–#11](../05_ARCHITECTURE/PR01_11_PARITY_REVALIDATION_2026-12-15.md) mencatat status GitHub, padanan source dan batas bukti.

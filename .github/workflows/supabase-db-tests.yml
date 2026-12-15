@@ -561,6 +561,8 @@ jobs:
 
       - name: Verify local database backup and restore
         run: npm run test:db:backup-restore
+      - name: Verify scoped application backup and restore on synthetic local data
+        run: bash scripts/test-synthetic-backup-restore.sh
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
