@@ -13,6 +13,8 @@ Pengujian memakai server lokal dari kode PR #320 dan Supabase staging VQE. Kode 
 - Dengan izin sementara pada akun sintetis, transaksi penjualan Koperasi memeriksa pengurangan stok, saldo dompet, dan pencatatan `finance_ledger` satu kali. Laundry memeriksa penyimpanan pesanan dan penolakan perubahan status yang tidak sah. Donasi memeriksa pencatatan, penolakan identitas tanpa izin, serta penyamaran identitas. SDM memeriksa presensi sendiri, penolakan pegawai lain, dan pembacaan kembali.
 - Keempat alur memeriksa idempotensi dan pemulihan izin. Pengulangan dengan isi berbeda ditolak pada Koperasi, Laundry, dan Donasi. Pengujian SDM memeriksa pengulangan dengan isi yang sama.
 
+- [UAT UKS](../../../scripts/test-healthcare-uat-http.mjs) memeriksa simpan dan perbarui rekam sintetis, kunjungan, pemilihan kategori dan satuan obat, mutasi stok, pengulangan permintaan, penolakan konflik, izin modul, serta isolasi tenant.
+
 ## Data dan pemulihan
 
 Pengujian membuat tenant dan akun sintetis khusus VQE. Sesudah uji, tenant dan profil disuspensi, serta akun Auth diblokir. Referensi audit yang bersifat append-only tetap tersimpan. Skrip penyimpanan membersihkan objek uji yang dibuatnya. Tidak ada undangan email atau perubahan Production.

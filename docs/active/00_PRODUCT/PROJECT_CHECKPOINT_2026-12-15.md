@@ -29,6 +29,8 @@
 - Verifikasi ulang melalui koneksi PostgreSQL TLS baca-saja pada PTSAS dan VQE mengonfirmasi seluruh kategori sidik katalog sebelumnya tanpa perubahan hasil. Ledger tetap 100/177 di PTSAS dan 177/177 di VQE.
 - [Pemeriksaan akses fungsi](../06_DATABASE/PTSAS_VQE_CATALOG_COMPARISON_2026-12-15.md#verifikasi-langsung-tambahan) menemukan empat helper SECURITY DEFINER yang dapat dieksekusi role authenticated pada masing-masing lingkungan. Posisi schema berbeda dan tidak ada akses anon pada hasil pemeriksaan.
 
+- [UAT UKS VQE](../../../scripts/test-healthcare-uat-http.mjs) lulus simpan dan perbarui rekam sintetis, kunjungan, katalog obat, mutasi stok, penolakan perubahan permintaan yang sama, pembatasan izin, dan isolasi tenant.
+
 ## Gerbang sebelum promosi
 
 1. Pastikan seluruh CI head terbaru lulus, termasuk migrasi pada database sintetis, API, dan pgTAP.
