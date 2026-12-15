@@ -51,6 +51,13 @@ function apply(version) {
   const ledger = psql(['-c', "INSERT INTO supabase_migrations.schema_migrations(version,name) VALUES ('" + version + "','" + name + "')"]);
   return ledger.status === 0 ? null : sqlError(ledger);
 }
+function sourceFunction(file, declaration, replacement) {
+  const sql = readFileSync(join('supabase/migrations', file), 'utf8');
+  const start = sql.indexOf(declaration);
+  const end = sql.indexOf('$$;', start);
+  if (start < 0 || end < 0) throw new Error('Cannot locate source function for local bridge experiment.');
+  return sql.slice(start, end + 3).replace(declaration, replacement);
+}
 function testGaBridge() {
   const check = psql(['-At', '-c', `
     SELECT CASE WHEN
@@ -60,20 +67,38 @@ function testGaBridge() {
     THEN 'expected-drift' ELSE 'unexpected' END
   `]);
   if (check.status !== 0 || check.stdout.trim() !== 'expected-drift') return false;
-  const extract = (file, declaration) => {
-    const sql = readFileSync(join('supabase/migrations', file), 'utf8');
-    const start = sql.indexOf(declaration);
-    const end = sql.indexOf('$$;', start);
-    if (start < 0 || end < 0) throw new Error('Cannot locate source function for local bridge experiment.');
-    return sql.slice(start, end + 3);
-  };
-  const legacy = extract('20261222000000_ga_inventory_event_payload_guard.sql',
-    'CREATE OR REPLACE FUNCTION public.manage_ga_inventory_item(')
-    .replace('public.manage_ga_inventory_item(', 'public.manage_ga_inventory_item_with_legacy_code(');
-  const wrapper = extract('20270222000000_extend_naming_series_business_identifiers.sql',
-    'CREATE FUNCTION public.manage_ga_inventory_item(')
-    .replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION');
+  const legacy = sourceFunction('20261222000000_ga_inventory_event_payload_guard.sql',
+    'CREATE OR REPLACE FUNCTION public.manage_ga_inventory_item(',
+    'CREATE OR REPLACE FUNCTION public.manage_ga_inventory_item_with_legacy_code(');
+  const wrapper = sourceFunction('20270222000000_extend_naming_series_business_identifiers.sql',
+    'CREATE FUNCTION public.manage_ga_inventory_item(', 'CREATE OR REPLACE FUNCTION public.manage_ga_inventory_item(');
   const repair = psql(['-c', 'BEGIN;\n' + legacy + '\n' + wrapper + '\nCOMMIT;']);
+  return repair.status === 0;
+}
+function testMarketplaceBridge() {
+  const check = psql(['-At', '-c', `
+    SELECT CASE WHEN
+      to_regprocedure('public.manage_marketplace_product_with_legacy_sku(uuid,uuid,jsonb)') IS NOT NULL
+      AND strpos(pg_get_functiondef(to_regprocedure('public.manage_marketplace_product_pre_payload_guard(uuid,uuid,jsonb)')), 'allocate_tenant_extended_naming_series') > 0
+      AND strpos(pg_get_functiondef(to_regprocedure('public.manage_marketplace_product(uuid,uuid,jsonb)')), 'marketplace_mutation_requests') > 0
+    THEN 'expected-drift' ELSE 'unexpected' END
+  `]);
+  if (check.status !== 0 || check.stdout.trim() !== 'expected-drift') return false;
+  const original = sourceFunction('20261125000000_marketplace_runtime.sql',
+    'CREATE OR REPLACE FUNCTION public.manage_marketplace_product(',
+    'CREATE OR REPLACE FUNCTION public.manage_marketplace_product_pre_payload_guard(');
+  const guarded = sourceFunction('20261213000000_marketplace_mutation_payload_guard.sql',
+    'CREATE FUNCTION public.manage_marketplace_product(',
+    'CREATE OR REPLACE FUNCTION public.manage_marketplace_product_with_legacy_sku(');
+  const wrapper = sourceFunction('20270223000000_additional_operational_naming_series.sql',
+    'CREATE FUNCTION public.manage_marketplace_product(', 'CREATE OR REPLACE FUNCTION public.manage_marketplace_product(');
+  const acl = `
+    REVOKE ALL ON FUNCTION public.manage_marketplace_product_pre_payload_guard(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+    REVOKE ALL ON FUNCTION public.manage_marketplace_product_with_legacy_sku(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+    REVOKE ALL ON FUNCTION public.manage_marketplace_product(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+    GRANT EXECUTE ON FUNCTION public.manage_marketplace_product(uuid,uuid,jsonb) TO service_role;
+  `;
+  const repair = psql(['-c', 'BEGIN;\n' + original + '\n' + guarded + '\n' + wrapper + '\n' + acl + '\nCOMMIT;']);
   return repair.status === 0;
 }
 for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pending]]) {
@@ -94,9 +119,15 @@ if (process.env.ERP4_DIAGNOSTIC_TEST_GA_BRIDGE === 'true'
   const experiment = { status: 'bridge_not_applied', pendingApplied: report.pendingApplied };
   report.bridgeExperiment = experiment;
   if (testGaBridge()) {
+    experiment.gaBridgeApplied = true;
     experiment.status = 'replayed_with_local_bridge';
     for (const version of pending.slice(report.pendingApplied)) {
-      const error = apply(version);
+      let error = apply(version);
+      if (error && version === '20270412000000'
+        && error.includes('manage_marketplace_product_pre_payload_guard(') && testMarketplaceBridge()) {
+        experiment.marketplaceBridgeApplied = true;
+        error = apply(version);
+      }
       if (error) {
         Object.assign(experiment, { status: 'replay_failed_after_local_bridge', version, error });
         break;
