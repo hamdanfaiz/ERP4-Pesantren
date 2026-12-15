@@ -70,6 +70,7 @@
     "test:ppdb-csv-import": "tsx scripts/test-ppdb-csv-import.ts",
     "test:ppdb-csv-export": "tsx scripts/test-ppdb-csv-export.ts",
     "test:ppdb-bulk-stage": "tsx scripts/test-ppdb-bulk-stage.ts",
+    "test:ppdb-board-browser": "node scripts/test-ppdb-board-browser.mjs",
     "test:ppdb-onboarding-rooms": "tsx scripts/test-ppdb-onboarding-rooms.ts",
     "test:library-circulation-import": "tsx scripts/test-library-circulation-import.ts",
     "test:library-assets": "tsx scripts/test-library-assets.ts",
