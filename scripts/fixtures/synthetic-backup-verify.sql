@@ -33,6 +33,9 @@ SELECT jsonb_build_object(
   'grants', (SELECT md5(string_agg(c.relname || ':' || a.grantor::text || ':' || a.grantee::text || ':' || a.privilege_type || ':' || a.is_grantable::text, ',' ORDER BY c.relname, a.grantor, a.grantee, a.privilege_type))
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     CROSS JOIN LATERAL aclexplode(coalesce(c.relacl, acldefault('r',c.relowner))) a WHERE n.nspname = 'public' AND c.relkind IN ('r','p')),
+  'application_default_acls', (SELECT md5(string_agg(n.nspname || ':' || d.defaclobjtype::text || ':' || d.defaclacl::text, ',' ORDER BY n.nspname, d.defaclobjtype))
+    FROM pg_default_acl d JOIN pg_namespace n ON n.oid = d.defaclnamespace
+    WHERE n.nspname IN ('public','private') AND d.defaclrole = 'postgres'::regrole),
   'functions', (SELECT md5(string_agg(n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || '):' ||
       pg_get_userbyid(p.proowner) || ':' || pg_get_functiondef(p.oid), ',' ORDER BY n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)))
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace

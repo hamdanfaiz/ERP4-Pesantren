@@ -113,3 +113,8 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - [CI head ebe7b71](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49506403992) lulus 3 dari 3 job, termasuk sembilan rangkaian UAT lokal dan uji cadangan satu tabel sintetis. [Diagnostik terkait](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49506404018) masih gagal pada pembuatan nama berkas sementara di kontainer. Skrip telah disesuaikan dan perlu CI berikutnya.
 - [Tinjauan Security Advisor](../06_DATABASE/PTSAS_SECURITY_ADVISOR_REVIEW_2026-12-15.md) mencatat peringatan proteksi kata sandi, helper otorisasi publik dan search_path trigger di PTSAS. Source memiliki migrasi pengerasan terkait. Urutan penerapannya masih perlu dibuktikan pada salinan.
 - PTSAS tidak diubah. Estimasi sumber/runtime **87%** dan keseluruhan **68%**. Pemulihan PTSAS aktual, rekonsiliasi data pada salinan dan UAT hosting terbaru masih terbuka.
+
+## Tindak lanjut pemulihan dan keamanan
+
+- [Diagnostik 7b3ea65](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49508448687) mencapai pemulihan arsip tetapi terhenti pada default ACL milik supabase_admin. Skrip berikutnya mempertahankan default ACL postgres dan mengecualikan milik peran terkelola. Grant objek serta default ACL aplikasi diperiksa. Verifikasi CI berikutnya diperlukan.
+- [Tinjauan keamanan](../06_DATABASE/PTSAS_SECURITY_ADVISOR_REVIEW_2026-12-15.md) mencatat pula dua kebijakan yang dievaluasi per baris dan indeks dokumen redundan di PTSAS. Migrasi perbaikannya tersedia di source dan memerlukan rekonsiliasi sebelum promosi.

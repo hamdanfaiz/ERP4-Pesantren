@@ -48,11 +48,13 @@ docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_
   'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;'
 # Managed realtime functions require superuser-only settings. The scoped archive
 # restores application, Auth and ledger objects with their grants into this isolated database.
-# Supabase-managed Auth default ACLs belong to supabase_auth_admin and cannot be
-# changed by postgres. Omit only those default ACL entries, retaining existing
-# table/function grants for comparison.
+# Supabase-managed roles own default ACLs in auth and public. The local
+# postgres role cannot restore their defaults. Preserve postgres-owned default
+# ACLs and existing object grants; managed defaults require separate validation.
 docker exec -i "$container" pg_restore --list < "$archive" \
-  | sed -E '/^[0-9]+; [0-9]+ [0-9]+ DEFAULT ACL (auth |.*supabase_auth_admin)/d' > "$toc"
+  | awk '/^[0-9]+; [0-9]+ [0-9]+ DEFAULT ACL / && $NF != "postgres" { skipped++; next }
+         { print }
+         END { if (skipped) print "Skipped " skipped " managed default ACL entries." > "/dev/stderr" }' > "$toc"
 container_toc="$(docker exec "$container" mktemp /tmp/erp4-restore-XXXXXX)"
 if [[ ! "$container_toc" =~ ^/tmp/erp4-restore-[A-Za-z0-9]{6}$ ]]; then
   echo 'Unexpected temporary list path.' >&2
