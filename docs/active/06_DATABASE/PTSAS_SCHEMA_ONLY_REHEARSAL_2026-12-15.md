@@ -74,3 +74,21 @@ identitas proyek yang dinyatakan tidak valid. Identitas proyek harus diperiksa
 di konektor karena SQL tidak membuktikan identitas proyek. Perbedaan versi
 PostgreSQL atau search_path juga menahan hasil. Pemeriksaan ini tidak membaca
 baris aplikasi, Auth, atau objek Storage dan tidak membuktikan pemulihan data.
+
+## Paket tinjauan urutan SQL, 16 Desember
+
+Dari root repository, node scripts/plan-ptsas-review-bundle.mjs --plan
+menampilkan jumlah langkah. Gunakan --write <direktori-baru> untuk membuat
+salinan SQL dan manifest urut, serta --verify <direktori> untuk memeriksa
+kembali isi, urutan, dan sidik setiap berkas terhadap sumber yang dipatok.
+
+Paket berisi 78 migrasi dan tiga bridge diagnostik. Setiap migrasi mencantumkan
+versi dan nama ledger yang diharapkan. Bridge tidak memiliki entri ledger.
+Skrip tidak memiliki koneksi database dan tidak menjalankan SQL atau mengubah
+ledger. Direktori yang sudah ada tidak ditimpa.
+
+Paket ini adalah bahan peninjauan. Sebelum promosi, cocokkan katalog dan ledger
+live, buktikan pemulihan data, uji paket pada hasil restore terisolasi, dan
+tinjau transaksi, izin, durasi lock, serta prosedur pemulihan. Persetujuan dan
+pencatatan ledger harus mengikuti hasil penerapan nyata. Jangan menjalankan
+seluruh berkas secara otomatis atau menandai migrasi selesai sebelum berhasil.

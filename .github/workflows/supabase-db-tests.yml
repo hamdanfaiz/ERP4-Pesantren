@@ -94,6 +94,9 @@ jobs:
         run: node scripts/test-ptsas-strict-rehearsal-sequence.mjs
       - name: Verify PTSAS bridge candidates
         run: node scripts/test-ptsas-bridge-candidates.mjs
+      - name: Verify PTSAS review bundle integrity
+        run: node scripts/test-ptsas-review-bundle.mjs
+
       - name: Verify PTSAS catalog drift safeguards
         run: node scripts/test-ptsas-catalog-drift.mjs
 
