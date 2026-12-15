@@ -35,6 +35,7 @@
     "test:api:library-storage": "node scripts/test-library-storage-http.mjs",
     "test:api:document-center": "node scripts/test-document-center-http.mjs",
     "test:db:backup-restore": "node scripts/test-database-backup-restore.mjs",
+    "test:ptsas-data-migrations": "node scripts/test-ptsas-data-migrations.mjs",
     "test:supabase-test-environment": "node scripts/test-supabase-test-environment.mjs",
     "test:synthetic-tenant-fixture": "node scripts/test-synthetic-tenant-fixture.mjs",
     "test:cbt-settings-import": "tsx scripts/test-cbt-settings-import.ts",

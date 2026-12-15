@@ -499,6 +499,15 @@ jobs:
 
       - name: Run database tests
         run: npm run test:db
+      - name: Verify data-dependent PTSAS migrations on synthetic records
+        shell: bash
+        run: |
+          db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
+          if [[ ! "$db_url" =~ ^postgresql://postgres:postgres@127\.0\.0\.1:[0-9]+/postgres$ ]]; then
+            echo "Refusing a non-local database." >&2
+            exit 1
+          fi
+          ERP4_SYNTHETIC_MIGRATIONS_LOCAL_ONLY=true ERP4_SYNTHETIC_MIGRATION_DB_URL="$db_url" npm run test:ptsas-data-migrations
 
       - name: Verify concurrent NIS reservation
         run: npm run test:db:nis-race

@@ -101,3 +101,22 @@ Uji CI terbaru menjalankan arsip sintetis terenkripsi dan pemulihan lokal teriso
 Skrip `scripts/test-windows-postgres-restore.mjs` telah lulus pada PostgreSQL 17.12 Windows. Skrip membuat klaster sementara di loopback, memasukkan data sintetis, membuat arsip terenkripsi, memverifikasi dan memulihkannya ke database terpisah. Jumlah baris, relasi, RLS, dan policy dibandingkan. Kunci uji hanya berada di memori. Klaster dihentikan dan folder sementara dibersihkan setelah uji.
 
 Untuk mengulang, arahkan `ERP4_SYNTH_PG_BIN` ke direktori bin PostgreSQL 17 tepercaya dan jalankan `node scripts/test-windows-postgres-restore.mjs`. Biner Windows yang digunakan berasal dari [EDB](https://www.enterprisedb.com/download-postgresql-binaries), dengan SHA-256 arsip `a8cc32b7b87f849fe02f53a07a08f5f3fea1941bd607d347f1454e0502806a08` sesuai checksum penerbit. Latihan ini memakai data sintetis saja dan belum membuktikan pemulihan PTSAS aktual.
+
+## Uji migrasi dengan data sintetis
+
+`scripts/test-ptsas-data-migrations.mjs` menjalankan SQL sumber penempatan kamar
+dan katalog Surah pada database lokal baru yang dibuat khusus untuk pengujian.
+Fixture mencakup dua tenant dengan kode kamar yang sama, penempatan tanpa kamar,
+riwayat yang sudah ada, serta nama Surah lama yang cocok dan tidak cocok.
+Pengujian memeriksa idempotensi snapshot, pemisahan nama antar-tenant, katalog
+114 Surah, pembatasan akses, normalisasi, dan penolakan rentang atau referensi
+yang tidak valid. Baris lama dengan rentang tidak valid tetap memerlukan
+pemeriksaan agregat sebelum promosi.
+
+CI menjalankannya terhadap Supabase lokal setelah memeriksa alamat loopback.
+Untuk menjalankan secara lokal, gunakan `ERP4_SYNTHETIC_MIGRATIONS_LOCAL_ONLY=true`
+dan `ERP4_SYNTHETIC_MIGRATION_DB_URL` dari Supabase CLI lokal, lalu jalankan
+`npm run test:ptsas-data-migrations`. `psql` harus tersedia pada PATH atau melalui
+`ERP4_SYNTH_PG_BIN`. Skrip membuat dan menghapus hanya database uji acak.
+Skema fixture diperkecil sehingga hasil ini belum membuktikan kompatibilitas
+seluruh data dan layanan PTSAS.
