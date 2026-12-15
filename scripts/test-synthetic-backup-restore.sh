@@ -25,7 +25,7 @@ cleanup() {
   if [[ "$created" == true ]]; then
     docker exec "$container" dropdb -U postgres --if-exists "$restore_db" >/dev/null || echo "Temporary database cleanup failed." >&2
   fi
-  if [[ "$container_toc" == /tmp/erp4-restore-*.list ]]; then
+  if [[ "$container_toc" =~ ^/tmp/erp4-restore-[A-Za-z0-9]{6}$ ]]; then
     docker exec "$container" rm -f -- "$container_toc" || echo "Temporary list cleanup failed." >&2
   fi
   rm -f -- "$archive" "$toc"
@@ -53,8 +53,8 @@ docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_
 # table/function grants for comparison.
 docker exec -i "$container" pg_restore --list < "$archive" \
   | sed -E '/^[0-9]+; [0-9]+ [0-9]+ DEFAULT ACL (auth |.*supabase_auth_admin)/d' > "$toc"
-container_toc="$(docker exec "$container" mktemp /tmp/erp4-restore-XXXXXX.list)"
-if [[ "$container_toc" != /tmp/erp4-restore-*.list ]]; then
+container_toc="$(docker exec "$container" mktemp /tmp/erp4-restore-XXXXXX)"
+if [[ ! "$container_toc" =~ ^/tmp/erp4-restore-[A-Za-z0-9]{6}$ ]]; then
   echo 'Unexpected temporary list path.' >&2
   exit 2
 fi

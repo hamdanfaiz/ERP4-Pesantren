@@ -107,3 +107,9 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - [Diagnostik head 4cedf8e](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49504230113) menemukan batasan PostgreSQL saat memulihkan default ACL Auth terkelola. Skrip pemulihan telah disesuaikan untuk melewati hanya default ACL Auth terkelola. Hasil CI berikutnya perlu diperiksa. Arsip sintetis mencakup public, private, auth dan supabase_migrations, dengan pemeriksaan relasi, ledger, RLS, kebijakan dan izin aplikasi.
 - Perbandingan aktual tetap menunjukkan 78 migrasi belum tercatat di PTSAS, termasuk 49 versi pada atau sebelum batas ledger tertinggi. Simulasi dengan bridge bersifat diagnostik dan berbeda pada 17 posisi kolom. Replay langsung belum aman. Cadangan dan pemulihan PTSAS aktual serta validasi data pada salinan terisolasi belum terbukti.
 - Production tidak diubah. Estimasi sumber/runtime **87%** dan keseluruhan termasuk gerbang Production **68%**. Status hosting setelah login dan commit yang dilayani masih perlu diverifikasi.
+
+## Hasil CI dan tinjauan keamanan terbaru
+
+- [CI head ebe7b71](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49506403992) lulus 3 dari 3 job, termasuk sembilan rangkaian UAT lokal dan uji cadangan satu tabel sintetis. [Diagnostik terkait](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49506404018) masih gagal pada pembuatan nama berkas sementara di kontainer. Skrip telah disesuaikan dan perlu CI berikutnya.
+- [Tinjauan Security Advisor](../06_DATABASE/PTSAS_SECURITY_ADVISOR_REVIEW_2026-12-15.md) mencatat peringatan proteksi kata sandi, helper otorisasi publik dan search_path trigger di PTSAS. Source memiliki migrasi pengerasan terkait. Urutan penerapannya masih perlu dibuktikan pada salinan.
+- PTSAS tidak diubah. Estimasi sumber/runtime **87%** dan keseluruhan **68%**. Pemulihan PTSAS aktual, rekonsiliasi data pada salinan dan UAT hosting terbaru masih terbuka.

@@ -51,3 +51,5 @@ Workflow mencadangkan basis Supabase sintetis pada runner Linux yang terisolasi.
 ### Cakupan pemulihan sintetis terbaru
 
 Skrip `scripts/test-synthetic-backup-restore.sh` mengarsipkan schema public, private, auth dan supabase_migrations di runner Linux lokal yang terisolasi. Default ACL Auth yang dikelola Supabase dilewati saat pemulihan karena tidak dapat diubah oleh role postgres. Grant objek aplikasi tetap dipulihkan dan dibandingkan, bersama pemilik objek, definisi fungsi, RLS, kebijakan, ledger dan relasi sintetis. Storage dan layanan terkelola lain memerlukan verifikasi terpisah. Hasil uji berikutnya diperlukan untuk membuktikan perubahan skrip ini. Prosedur ini tidak memulihkan Production.
+
+[CI head ebe7b71](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49506403992) meluluskan uji pemulihan satu tabel sintetis. Diagnostik arsip dengan cakupan aplikasi belum lulus karena format nama berkas sementara pada kontainer. Format tersebut telah diperbaiki dan menunggu pemeriksaan CI.
