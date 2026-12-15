@@ -331,6 +331,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
 
+      - name: Install Node.js 22 for browser navigation UAT
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - name: Install pinned Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -560,6 +565,9 @@ jobs:
 
       - name: Verify local synthetic UAT peran operasional dan siklus Laundry
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-operational-role-uat-http.mjs
+
+      - name: Verify all module navigation and standard tabs in isolated Chrome
+        run: node scripts/test-module-navigation-browser-uat.mjs
 
       - name: Verify local database backup and restore
         run: npm run test:db:backup-restore
