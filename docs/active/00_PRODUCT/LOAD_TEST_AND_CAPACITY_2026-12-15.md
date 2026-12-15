@@ -38,3 +38,10 @@ Pembatas pada `src/server/readConcurrency.ts` membatasi GET dan HEAD API per pro
 
 Untuk perencanaan produksi, ukur RSS per instans dalam durasi panjang dengan data dan identitas yang representatif. Sediakan ruang untuk OS, proses lain, dan lonjakan. Tambahkan instans sesuai hasil pengukuran dan batas koneksi basis data. Pantau RSS, heap, CPU, jeda event loop, p95/p99, respons 503/5xx, serta koneksi dan latensi basis data. Atur batas koneksi dan laju pada proxy, terapkan batas waktu upstream, serta gunakan pengulangan bertahap pada operasi baca yang aman. Uji tulis, variasi tenant, dan lonjakan nyata masih diperlukan di lingkungan terisolasi. Angka di atas belum menetapkan kapasitas pengguna Production.
 Sebagai ilustrasi lokal, puncak 314 MiB dengan cadangan 50% membutuhkan sekitar 471 MiB untuk proses Node pada beban sintetis ini. Tambahkan kebutuhan OS dan proses lain. Angka tersebut belum dapat digunakan untuk menentukan ukuran server produksi.
+
+
+## Metadata kapasitas PTSAS
+
+Pembacaan katalog PTSAS pada 15 Desember 2026 mencatat ukuran basis data 31.184.563 byte (29,74 MiB). Sebanyak 162 tabel pada schema public dan private memakai sekitar 11,63 MiB termasuk indeks dan TOAST. Tabel terbesar dalam sampel adalah candidates, sekitar 552 KiB. Angka baris dari pg_stat_user_tables merupakan perkiraan statistik.
+
+[SQL baca-saja](../06_DATABASE/PTSAS_CAPACITY_METADATA_READ_ONLY.sql) mengambil ukuran katalog tanpa membaca isi baris aplikasi. Ukuran ini tidak mencakup objek Storage di luar basis data, kapasitas RAM, atau proyeksi beban serentak. Data PTSAS saat ini belum mewakili pesantren besar. Perencanaan kapasitas memerlukan pengujian dengan volume representatif, pemantauan hosting dan basis data, serta pengukuran latensi tulis dan koneksi.
