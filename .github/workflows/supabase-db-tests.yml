@@ -569,6 +569,9 @@ jobs:
       - name: Verify all module navigation and standard tabs in isolated Chrome
         run: node scripts/test-module-navigation-browser-uat.mjs
 
+      - name: Verify role, field and tab permissions in isolated Chrome
+        run: ERP4_SUPABASE_TEST_TARGET=local ERP4_RBAC_BROWSER_LOCAL_UAT=true node scripts/test-rbac-browser-uat.mjs
+
       - name: Verify local database backup and restore
         run: npm run test:db:backup-restore
       - name: Verify scoped application backup and restore on synthetic local data

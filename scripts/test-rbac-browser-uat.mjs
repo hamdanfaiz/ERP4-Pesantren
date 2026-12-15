@@ -9,15 +9,23 @@ import { createClient } from '@supabase/supabase-js';
 import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
-// Opt-in, synthetic VQE-only end-to-end test. No browser profile or user session is reused.
+// Synthetic browser UAT. Local CI requires explicit opt-in. VQE requires its existing staging opt-in. No user session is reused.
 const chrome = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/chromium',
   ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)
     .map((dir) => path.join(dir, 'Google', 'Chrome', 'Application', 'chrome.exe')),
 ].find((candidate) => candidate && existsSync(candidate));
 assert.ok(chrome, 'Install Chrome or set CHROME_BIN.');
 assert.equal(typeof WebSocket, 'function', 'Node.js 22 or newer is required.');
+const requestedTarget = process.env.ERP4_SUPABASE_TEST_TARGET || 'local';
+assert.ok(requestedTarget === 'staging' || (requestedTarget === 'local' && process.env.ERP4_RBAC_BROWSER_LOCAL_UAT === 'true'),
+  'Browser UAT requires explicit local or staging opt-in.');
+if (requestedTarget === 'local') {
+  for (const file of ['.env', '.env.local', '.env.development', '.env.development.local']) {
+    assert.ok(!existsSync(file), 'Use an isolated checkout without local environment files.');
+  }
+}
 const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
-assert.equal(target, 'staging', 'This test requires explicitly enabled VQE staging.');
+assert.equal(target, requestedTarget, 'Browser UAT target changed unexpectedly.');
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const tenantId = randomUUID();
@@ -262,12 +270,15 @@ try {
 
   const appPort = await port();
   const origin = `http://127.0.0.1:${appPort}/`;
+  const childEnv = target === 'local' ? Object.fromEntries(Object.entries(process.env)
+    .filter(([key]) => !/^(?:VITE_)?SUPABASE_|^PII_/.test(key))) : process.env;
   server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
-    cwd: process.cwd(), windowsHide: true, stdio: 'ignore', env: { ...process.env,
+    cwd: process.cwd(), windowsHide: true, stdio: 'ignore', env: { ...childEnv,
       HOST: '127.0.0.1', PORT: String(appPort), NODE_ENV: 'development',
       SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
       VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
       SUPABASE_TAHFIDZ_RUNTIME_ENABLED: 'true', VITE_SUPABASE_TAHFIDZ_RUNTIME_ENABLED: 'true',
+      SUPABASE_DASHBOARD_RUNTIME_ENABLED: 'true',
     },
   });
   await waitFor(async () => server.exitCode === null && (await fetch(origin)).ok, 'Local app did not start.');
@@ -345,7 +356,7 @@ try {
   await guardianPage.close();
   await verifyLearnerScope(learner, studentId, otherStudentId, origin);
   await verifyLearnerScope(guardian, studentId, otherStudentId, origin);
-  console.log('VQE browser UAT passed: dashboard, analytics leaderboard, RBAC, focus refresh, linked roster and write denial.');
+  console.log(`Browser UAT passed (${target}): dashboard, analytics leaderboard, RBAC, focus refresh, linked roster and write denial.`);
 } finally {
   for (const socket of sockets) socket.close();
   browser?.kill();

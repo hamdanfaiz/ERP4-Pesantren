@@ -137,3 +137,10 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - [CI head fc986d2](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49515403194) lulus 3 dari 3 job. [Diagnostik](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49515402618) lulus dengan batasan replay yang terdokumentasi.
 - Pemeriksaan tambahan menemukan lima tabel dan enam fungsi terkait dua entri ledger tanpa metadata cocok antara PTSAS dan VQE setelah normalisasi yang diperlukan. Default ACL dan izin empat fungsi pemicu juga cocok dengan hasil pengerasan yang diharapkan. Asal ledger dan efek data tetap belum terbukti.
 - Diagnostik baca-saja untuk hubungan seed Pendidikan ditambahkan pada [laporan ledger](../06_DATABASE/PTSAS_LEDGER_STATEMENT_REVALIDATION_2026-12-15.md). CI menjalankannya pada salinan sintetis lokal. Production tidak diubah. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
+
+## Navigasi antarmuka dan RBAC
+
+- [CI head 4bcdeaf](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49521198867) lulus 3 dari 3 job. UAT Chrome pada Supabase lokal terisolasi membuka 26 modul dan 125 tab standar yang terlihat. Pengaturan platform diuji sebagai SuperAdmin.
+- [Diagnostik replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49521198874) lulus dengan batasan bridge yang telah dicatat. Ini tetap simulasi dari source.
+- Uji browser RBAC dengan akun sintetis, perubahan izin tab dan tindakan, penyembunyian kolom, pemuatan ulang izin, cakupan wali, dan leaderboard ditambahkan ke CI lokal. Hasil CI berikutnya perlu diperiksa.
+- Production tidak diubah. Pemulihan cadangan aktual, dampak data seed Pendidikan, dan urutan migrasi Production masih memerlukan bukti dari salinan terisolasi. Estimasi sumber/runtime **87%**, keseluruhan **68%**.
