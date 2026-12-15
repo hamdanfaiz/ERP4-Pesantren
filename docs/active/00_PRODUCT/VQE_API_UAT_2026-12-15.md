@@ -66,3 +66,5 @@ Pengujian mengisolasi tenant dan akun setelah selesai. Riwayat audit yang tidak 
 ## UAT izin Analitik Cerdas
 
 `scripts/test-intelligence-rbac-uat-http.mjs` memeriksa peringkat Tahfidz melalui jalur Analitik Cerdas. Admin dengan izin memperoleh hasil, sedangkan tab atau kolom yang ditolak dan akun Ustadz ditolak pada jalur analitik. Izin Tahfidz biasa tetap berlaku melalui jalur modulnya. Uji memakai server lokal dan akun sintetis VQE yang diisolasi sesudah selesai. Production tidak diubah.
+
+Pemeriksaan tambahan pada skrip yang sama mencakup lima tampilan Analitik Cerdas, penolakan akses tanpa izin, proyeksi sinyal operasional tanpa rincian ringkasan yang dicabut, dan penolakan perubahan pengaturan oleh Admin biasa. Tes proyeksi dengan data terisi juga tersedia dalam `scripts/test-rbac-permissions.ts`.

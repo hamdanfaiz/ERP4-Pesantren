@@ -1352,6 +1352,22 @@ assert.equal(projectedDashboard.finance.outstandingAmount, 500);
 assert.equal(projectedDashboard.finance.monthlyTrend[0].internalNote, undefined, "finance projection forwards only aggregate fields");
 assert.equal(projectedDashboard.unexpected, undefined);
 
+const signalsOnly = getDashboardReadAccess("Admin", {
+  "dashboard.field.admissions-summary": false,
+  "dashboard.field.student-summary": false,
+  "dashboard.field.finance-summary": false,
+  "dashboard.field.operational-signals": true,
+}, "dashboard");
+const signalProjection = projectDashboardSnapshot({
+  ppdb: { enabled: true, pending: 3, candidateNames: ["private"] },
+  finance: { enabled: true, verificationCount: 2, openBillCount: 4, outstandingAmount: 500, periodIncome: 20, periodExpense: 40 },
+}, signalsOnly);
+assert.deepEqual(signalProjection.operationalSignals, ["pending-admissions", "payment-verification", "open-bills", "negative-cashflow"]);
+assert.deepEqual(signalProjection.ppdb, { enabled: false }, "signal permission does not expose admissions aggregates");
+assert.deepEqual(signalProjection.finance, { enabled: false }, "signal permission does not expose financial amounts");
+assert.deepEqual(projectDashboardSnapshot({ ppdb: { enabled: false, pending: 3 }, finance: { enabled: false, openBillCount: 4 } }, signalsOnly).operationalSignals, [], "disabled source modules do not generate signals");
+assert.deepEqual(projectedDashboard.operationalSignals, [], "disabled signal permission hides all indicators");
+
 const enterpriseAccess = getEnterpriseReadAccess("Admin", {
   "enterprise.tab.registry": true, "enterprise.tab.transfers": true, "enterprise.tab.billing": true, "enterprise.tab.analytics": true,
   "enterprise.field.unit-directory": true, "enterprise.field.unit-location": false, "enterprise.field.audit-history": true,

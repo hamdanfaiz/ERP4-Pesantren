@@ -2804,9 +2804,9 @@ async function startServer() {
       tenantId,
       access,
       permissions: {
-        ppdb: modulePermissions.ppdb === true && access.admissionsSummary,
+        ppdb: modulePermissions.ppdb === true && (access.admissionsSummary || access.operationalSignals),
         "master-data": modulePermissions["master-data"] === true && access.studentSummary,
-        finance: modulePermissions.finance === true && access.financeSummary,
+        finance: modulePermissions.finance === true && (access.financeSummary || access.operationalSignals),
       },
     };
   };

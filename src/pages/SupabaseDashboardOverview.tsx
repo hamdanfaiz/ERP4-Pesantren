@@ -23,6 +23,7 @@ const INTELLIGENCE_TABS: Array<{ id: IntelligenceTab; label: string }> = [
 type DashboardSnapshot = {
   ppdb: { enabled: boolean; total?: number; accepted?: number; pending?: number; stages?: Array<{ stage: string; count: number }> };
   masterData: { enabled: boolean; activeStudents?: number; maleStudents?: number; femaleStudents?: number };
+  operationalSignals?: Array<"pending-admissions" | "payment-verification" | "open-bills" | "negative-cashflow">;
   finance: { enabled: boolean; openBillCount?: number; outstandingAmount?: number; unpaidCount?: number; partialCount?: number; verificationCount?: number; periodIncome?: number; periodExpense?: number; periodWalletDeposits?: number; periodWalletRedemptions?: number; walletLiability?: number; monthlyTrend?: Array<{ month: string; income: number; expense: number; walletDeposits?: number; walletRedemptions?: number }> };
 };
 type TahfidzLeaderboard = {
@@ -251,38 +252,30 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     jumlah: Number(entry.count || 0),
   })), [snapshot.ppdb.stages]);
   const operationalSignals = useMemo(() => {
+    const kinds = new Set(snapshot.operationalSignals || []);
     const signals: Array<{ title: string; detail: string; tone: "amber" | "rose" | "blue" }> = [];
-    if (snapshot.ppdb.enabled && Number(snapshot.ppdb.pending || 0) > 0) {
-      signals.push({
-        title: "Tindak lanjut pendaftar",
-        detail: `${Number(snapshot.ppdb.pending)} calon santri masih berada dalam proses seleksi.`,
-        tone: "blue",
-      });
-    }
-    if (finance.enabled && Number(finance.verificationCount || 0) > 0) {
-      signals.push({
-        title: "Verifikasi pembayaran",
-        detail: `${Number(finance.verificationCount)} pembayaran menunggu pemeriksaan petugas.`,
-        tone: "amber",
-      });
-    }
-    const openBills = Number(finance.openBillCount || 0);
-    if (finance.enabled && openBills > 0) {
-      signals.push({
-        title: "Tagihan belum berstatus lunas",
-        detail: `${openBills} tagihan masih terbuka dengan sisa tercatat ${rupiah(finance.outstandingAmount || 0)}.`,
-        tone: "amber",
-      });
-    }
-    if (finance.enabled && netCashflow < 0) {
-      signals.push({
-        title: "Arus kas bersih negatif",
-        detail: `Arus kas bersih tercatat negatif sebesar ${rupiah(Math.abs(netCashflow))} pada rentang yang dipilih.`,
-        tone: "rose",
-      });
-    }
+    if (kinds.has("pending-admissions")) signals.push({
+      title: "Tindak lanjut pendaftar",
+      detail: snapshot.ppdb.enabled ? `${Number(snapshot.ppdb.pending || 0)} calon santri masih berada dalam proses seleksi.` : "Ada calon santri yang masih berada dalam proses seleksi.",
+      tone: "blue",
+    });
+    if (kinds.has("payment-verification")) signals.push({
+      title: "Verifikasi pembayaran",
+      detail: finance.enabled ? `${Number(finance.verificationCount || 0)} pembayaran menunggu pemeriksaan petugas.` : "Ada pembayaran yang menunggu pemeriksaan petugas.",
+      tone: "amber",
+    });
+    if (kinds.has("open-bills")) signals.push({
+      title: "Tagihan belum berstatus lunas",
+      detail: finance.enabled ? `${Number(finance.openBillCount || 0)} tagihan masih terbuka dengan sisa tercatat ${rupiah(finance.outstandingAmount || 0)}.` : "Ada tagihan yang masih terbuka.",
+      tone: "amber",
+    });
+    if (kinds.has("negative-cashflow")) signals.push({
+      title: "Arus kas bersih negatif",
+      detail: finance.enabled ? `Arus kas bersih tercatat negatif sebesar ${rupiah(Math.abs(netCashflow))} pada rentang yang dipilih.` : "Arus kas bersih tercatat negatif pada rentang yang dipilih.",
+      tone: "rose",
+    });
     return signals;
-  }, [finance, netCashflow, snapshot.ppdb.enabled, snapshot.ppdb.pending]);
+  }, [snapshot, finance, netCashflow]);
 
   if (!(["Admin", "SuperAdmin"].includes(role || ""))) {
     return <main className="mx-auto max-w-4xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100">

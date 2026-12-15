@@ -49,7 +49,11 @@ async function main() {
     }
     const tenant = await createTenant();
     const allowed = await createActor(tenant, 'admin');
-    const noField = await createActor(tenant, 'admin', { 'intelligence.field.tahfidz-leaderboard': false });
+    const noField = await createActor(tenant, 'admin', { 'intelligence.field.tahfidz-leaderboard': false, 'dashboard.field.operational-signals': false });
+    const signalsOnly = await createActor(tenant, 'admin', {
+      'dashboard.field.admissions-summary': false, 'dashboard.field.student-summary': false,
+      'dashboard.field.finance-summary': false, 'dashboard.field.operational-signals': true,
+    });
     const noTab = await createActor(tenant, 'admin', { 'intelligence.tab.tahfidz-ai': false });
     const teacher = await createActor(tenant, 'ustadz');
     const port = await portNumber();
@@ -58,7 +62,8 @@ async function main() {
       cwd: process.env.ERP4_CHECKOUT || process.cwd(),
       env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production',
         SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
-        SUPABASE_TAHFIDZ_RUNTIME_ENABLED: 'true' },
+        SUPABASE_TAHFIDZ_RUNTIME_ENABLED: 'true', SUPABASE_DASHBOARD_RUNTIME_ENABLED: 'true',
+        SUPABASE_SYSTEM_SETTINGS_RUNTIME_ENABLED: 'true' },
       stdio: ['ignore', 'ignore', 'ignore'],
     });
     let ready = false;
@@ -88,7 +93,31 @@ async function main() {
     await check(teacher, 'limit=5&surface=intelligence', 403);
     await check(noField, 'limit=5', 200);
     await check(allowed, 'limit=5&surface=unknown', 400);
-    console.log('Intelligence leaderboard permission UAT passed.');
+    async function request(actor, path, status, method = 'GET', body) {
+      const response = await fetch(origin + path, { method, redirect: 'error',
+        headers: { Authorization: 'Bearer ' + actor.token, 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const data = await response.json().catch(() => ({}));
+      if (response.status !== status) throw new Error(path.split('?')[0] + ' expected ' + status + ' got ' + response.status
+        + ' (' + String(data.error || '').replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 90) + ').');
+      return data;
+    }
+    for (const view of ['executive', 'predictive', 'tahfidz-ai', 'warehouse', 'knowledge']) {
+      const snapshot = await request(allowed, '/api/dashboard/snapshot?surface=intelligence&view=' + view, 200);
+      assert.ok(snapshot.ppdb && snapshot.finance && Array.isArray(snapshot.operationalSignals));
+    }
+    await request(teacher, '/api/dashboard/snapshot?surface=intelligence', 403);
+    await request(noTab, '/api/dashboard/snapshot?surface=intelligence&view=tahfidz-ai', 403);
+    const limited = await request(signalsOnly, '/api/dashboard/snapshot', 200);
+    assert.deepEqual(limited.ppdb, { enabled: false });
+    assert.deepEqual(limited.finance, { enabled: false });
+    assert.ok(Array.isArray(limited.operationalSignals));
+    const noIndicators = await request(noField, '/api/dashboard/snapshot', 200);
+    assert.deepEqual(noIndicators.operationalSignals, []);
+    const settings = await request(allowed, '/api/system/settings', 200);
+    assert.ok(!settings.settings || (!('integrations' in settings.settings) && !('permissions' in settings.settings)));
+    await request(allowed, '/api/system/settings', 403, 'PUT', {});
+    console.log('Intelligence, dashboard and settings permission UAT passed.');
   } catch (error) { failure = error; }
   finally {
     if (server && server.exitCode === null) {
