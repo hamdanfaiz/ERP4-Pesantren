@@ -80,3 +80,5 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - UAT browser RBAC lokal lulus menggunakan profil Chrome sementara. Head hosting terbaru belum diverifikasi secara visual.
 - [CI head 8f822f9](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49489658894) memeriksa instalasi, build dan database. [Simulasi ledger](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49489658913) lulus. Periksa CI head berikutnya setelah pembaruan dokumentasi.
 - Estimasi sumber dan runtime tetap sekitar **87%**, estimasi keseluruhan termasuk gerbang Production sekitar **68%**. Keduanya perkiraan. Backup dan pemulihan PTSAS yang sebenarnya, rekonsiliasi data pada salinan, serta verifikasi deployment masih terbuka. Production tidak diubah.
+
+- [CI head 29a59db](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49490876824) lulus 3 dari 3 job dan [diagnostik replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49490876933) lulus. UAT browser lokal tambahan memverifikasi Ringkasan dan peringkat Tahfidz di Pusat Data Analitik dengan data sintetis VQE. Hosting terbaru tetap belum terbukti.

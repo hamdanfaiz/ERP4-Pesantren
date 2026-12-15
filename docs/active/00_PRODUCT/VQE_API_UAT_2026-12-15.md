@@ -74,3 +74,5 @@ Pemeriksaan tambahan pada skrip yang sama mencakup lima tampilan Analitik Cerdas
 `scripts/test-education-health-boarding-uat-http.mjs` lulus pada VQE. LMS memeriksa kursus, modul, materi, pendaftaran, progres, pengumpulan dan penilaian, termasuk pengulangan serta penolakan lintas tenant. UKS memeriksa rekam medis, kunjungan, obat, stok dan konflik. Asrama memeriksa permohonan izin bertahap dan kehadiran. Tenant serta akun sintetis diisolasi sesudah uji.
 
 UAT browser RBAC pada checkout lokal lulus untuk tab, tindakan, kolom, penyegaran fokus, dan roster Tahfidz. Pengujian ini memakai profil Chrome sementara dan tidak membuktikan deployment hosting terbaru.
+
+UAT browser lokal juga memeriksa tampilan Ringkasan dan peringkat Tahfidz di Pusat Data Analitik dengan santri sintetis yang memiliki setoran. Pemeriksaan menggunakan source terbaru melalui overlay lokal. Deployment hosting tidak diuji.

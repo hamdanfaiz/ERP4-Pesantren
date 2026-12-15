@@ -39,3 +39,5 @@ Pemeriksaan menggunakan kode PR #320 dan API VQE. Matriks mencatat contoh alur y
 - [UAT browser RBAC](../../../scripts/test-rbac-browser-uat.mjs) lulus pada checkout lokal PR untuk tab, tindakan, kolom, penyegaran fokus, dan roster Tahfidz. Browser memakai profil sementara.
 - [Riwayat UAT berbasis peran](ROLE_BASED_UAT_COVERAGE_2026-11-30.md) memuat hasil antarmuka terdahulu. Uji ulang pada build hosting yang tepat sebelum promosi.
 - Production PTSAS tidak diubah dalam rangkaian ini.
+
+- UAT browser lokal pada source terbaru memverifikasi Ringkasan dan tabel peringkat Tahfidz di Pusat Data Analitik dengan data sintetis VQE. Deployment hosting belum diverifikasi.

@@ -234,6 +234,7 @@ async function createTahfidzRecord(teacher, studentId, origin) {
   } finally {
     await Promise.all(sessions.map((auth) => auth.auth.signOut({ scope: 'local' })));
   }
+  return administrator;
 }
 
 async function verifyRecorderProjection(teacher, studentId, expectedName, origin) {
@@ -306,8 +307,16 @@ try {
     'The open session did not refresh restored permissions.');
   await baseline.close();
   const { learner, guardian, studentId, otherStudentId } = await createLearnerAndGuardian();
-  await createTahfidzRecord(teacher, studentId, origin);
+  const dashboardAdmin = await createTahfidzRecord(teacher, studentId, origin);
   const recorderName = 'UAT ustadz Browser';
+  const dashboardPage = await connectPage(debugPort, origin, dashboardAdmin);
+  await dashboardPage.click('Ringkasan');
+  await waitFor(() => dashboardPage.hasText('Ringkasan eksekutif pesantren'), 'Dashboard did not render.');
+  await dashboardPage.click('Pusat Data Analitik');
+  await dashboardPage.click('Capaian Tahfidz');
+  await waitFor(() => dashboardPage.hasText('Peringkat capaian hafalan'), 'Analytics leaderboard did not render.');
+  await waitFor(() => dashboardPage.hasTableText('Santri UAT Browser'), 'Analytics leaderboard did not show the synthetic student.');
+  await dashboardPage.close();
   await verifyRecorderProjection(teacher, studentId, recorderName, origin);
   const teacherRecords = await connectPage(debugPort, origin, teacher);
   await teacherRecords.click('Riwayat Setoran');
@@ -336,7 +345,7 @@ try {
   await guardianPage.close();
   await verifyLearnerScope(learner, studentId, otherStudentId, origin);
   await verifyLearnerScope(guardian, studentId, otherStudentId, origin);
-  console.log('VQE browser RBAC UAT passed: tab, action and field permissions, focus refresh, linked roster and write denial.');
+  console.log('VQE browser UAT passed: dashboard, analytics leaderboard, RBAC, focus refresh, linked roster and write denial.');
 } finally {
   for (const socket of sockets) socket.close();
   browser?.kill();
