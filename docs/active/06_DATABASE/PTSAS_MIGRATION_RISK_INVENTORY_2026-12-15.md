@@ -27,6 +27,12 @@ Enam indeks unik dan perubahan batasan perlu diperiksa terhadap duplikasi atau n
 
 Pemeriksaan ini belum mencakup seluruh efek migrasi, termasuk validasi katalog dan proyeksi Tahfidz setelah prasyarat tersedia, data seed Pendidikan, dan dampak penguncian. Jalankan dengan transaksi baca-saja dan batas waktu singkat pada target yang telah dikonfirmasi.
 
+### Pemeriksaan Tahfidz sebelum migrasi
+
+Generator [SELECT Tahfidz](../../../scripts/preflight-ptsas-tahfidz.mjs) memakai katalog 114 Surah dari migrasi sumber. Jalankan node scripts/preflight-ptsas-tahfidz.mjs --emit untuk menghasilkan kueri, lalu tinjau target dan gunakan transaksi baca-saja dengan batas waktu singkat.
+
+Pembacaan agregat PTSAS pada 15 Desember menemukan 17 setoran Ziyadah, tanpa nama Surah yang tidak cocok, rentang tidak valid, referensi tenant yang hilang, atau waktu kosong. Batas atas proyeksi 119 baris. Angka ini merupakan perkiraan sebelum deduplikasi dan perlu diperbarui sebelum perubahan. Pengujian pada salinan tetap diperlukan untuk membuktikan perilaku migrasi.
+
 ## Batas keputusan
 
 Inventaris dihasilkan tanpa koneksi basis data. Penerapan Production memerlukan ledger terbaru, cadangan yang terbukti dapat dipulihkan, pemeriksaan data pada salinan, dan peninjauan bridge yang dijelaskan di [rencana pemulihan](PTSAS_BACKUP_RESTORE_REHEARSAL_2026-12-15.md).
