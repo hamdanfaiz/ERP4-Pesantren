@@ -47,3 +47,7 @@ Pemulihan rantai fungsi adalah eksperimen lokal. Urutan tanpa pemulihan masih ga
 ### Pemeriksaan pemulihan lokal lanjutan
 
 Workflow mencadangkan basis Supabase sintetis pada runner Linux yang terisolasi. Percobaan pemulihan dengan role postgres gagal karena pembatasan parameter PostgreSQL. Pengujian berikutnya membatasi arsip pada schema aplikasi `public`, `auth`, dan `supabase_migrations`. Schema layanan terkelola seperti realtime dan Storage memerlukan prosedur terpisah. Sidik relasi, ledger, RLS, kebijakan, pemilik dan grant tabel publik dibandingkan sesudah pemulihan tanpa memulihkan kepemilikan objek Auth. Ini hanya pengujian mekanisme lokal. Bukti backup dan restore data PTSAS aktual tetap diperlukan sebelum promosi.
+
+### Cakupan pemulihan sintetis terbaru
+
+Skrip `scripts/test-synthetic-backup-restore.sh` mengarsipkan schema public, private, auth dan supabase_migrations di runner Linux lokal yang terisolasi. Default ACL Auth yang dikelola Supabase dilewati saat pemulihan karena tidak dapat diubah oleh role postgres. Grant objek aplikasi tetap dipulihkan dan dibandingkan, bersama pemilik objek, definisi fungsi, RLS, kebijakan, ledger dan relasi sintetis. Storage dan layanan terkelola lain memerlukan verifikasi terpisah. Hasil uji berikutnya diperlukan untuk membuktikan perubahan skrip ini. Prosedur ini tidak memulihkan Production.

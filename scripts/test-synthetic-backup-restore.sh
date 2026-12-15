@@ -18,12 +18,17 @@ if [[ "$(docker inspect -f '{{.State.Running}}' "$container")" != true ]]; then
 fi
 archive="$(mktemp "$RUNNER_TEMP/erp4-synthetic-XXXXXX.dump")"
 restore_db='erp4_synthetic_restore'
+toc="$(mktemp "$RUNNER_TEMP/erp4-synthetic-XXXXXX.list")"
+container_toc=''
 created=false
 cleanup() {
   if [[ "$created" == true ]]; then
     docker exec "$container" dropdb -U postgres --if-exists "$restore_db" >/dev/null || echo "Temporary database cleanup failed." >&2
   fi
-  rm -f -- "$archive"
+  if [[ "$container_toc" == /tmp/erp4-restore-*.list ]]; then
+    docker exec "$container" rm -f -- "$container_toc" || echo "Temporary list cleanup failed." >&2
+  fi
+  rm -f -- "$archive" "$toc"
 }
 trap cleanup EXIT
 docker exec -i "$container" psql -X -q -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d postgres < scripts/fixtures/synthetic-backup-seed.sql
@@ -43,7 +48,19 @@ docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_
   'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;'
 # Managed realtime functions require superuser-only settings. The scoped archive
 # restores application, Auth and ledger objects with their grants into this isolated database.
-docker exec -i "$container" pg_restore -U postgres --exit-on-error --no-owner -d "$restore_db" < "$archive"
+# Supabase-managed Auth default ACLs belong to supabase_auth_admin and cannot be
+# changed by postgres. Omit only those default ACL entries, retaining existing
+# table/function grants for comparison.
+docker exec -i "$container" pg_restore --list < "$archive" \
+  | sed -E '/^[0-9]+; [0-9]+ [0-9]+ DEFAULT ACL (auth |.*supabase_auth_admin)/d' > "$toc"
+container_toc="$(docker exec "$container" mktemp /tmp/erp4-restore-XXXXXX.list)"
+if [[ "$container_toc" != /tmp/erp4-restore-*.list ]]; then
+  echo 'Unexpected temporary list path.' >&2
+  exit 2
+fi
+docker cp "$toc" "$container:$container_toc"
+docker exec -i "$container" pg_restore -U postgres --exit-on-error --no-owner \
+  --use-list "$container_toc" -d "$restore_db" < "$archive"
 after="$(docker exec -i "$container" psql -X -qAt -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d "$restore_db" < scripts/fixtures/synthetic-backup-verify.sql)"
 if [[ -z "$before" || "$before" != "$after" ]]; then
   echo 'Restored fixture or catalog fingerprint differs.' >&2
