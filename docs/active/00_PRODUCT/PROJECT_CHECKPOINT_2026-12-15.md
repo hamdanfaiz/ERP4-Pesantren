@@ -1,5 +1,11 @@
 # Checkpoint ERP4-Pesantren — 15 Desember 2026
 
+## Pembaruan uji beban
+
+Build staging VQE dengan sidik sumber f4acb880 terverifikasi. Uji lokal sintetis mencapai 1.000 pengguna virtual dengan maksimum 40 permintaan bersamaan dan puncak RSS sekitar 302 MiB. Uji lokal dengan backend VQE menyelesaikan 120 permintaan dan mencapai 6 permintaan bersamaan. Uji hosting VQE menyelesaikan 15 permintaan. Seluruh fixture baru diisolasi. Batas pembacaan berat per proses telah diuji. [Hasil dan batas pengukuran](LOAD_TEST_AND_CAPACITY_2026-12-15.md).
+
+
+
 ## Status dan batas bukti
 
 - [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. Head [6b888fd](https://github.com/hamdanfaiz/ERP4-Pesantren/commit/6b888fdec8ea228a90a8e370ac7c1dea3e06d3c7) lulus CI database dan diagnostik replay.

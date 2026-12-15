@@ -18,7 +18,9 @@ Setiap tingkat berlangsung delapan detik dengan waktu pikir 100 ms dan batas laj
 
 Uji lokal dengan backend VQE memakai tingkat 1, 5, dan 10 pengguna virtual, maksimum dua permintaan/detik dan tiga permintaan bersamaan. Sebanyak 25 permintaan berhasil. RSS proses server lokal mencapai sekitar 80 MiB. Ini uji singkat dengan data sintetis terbatas. Kapasitas RAM server hosting dan Supabase tidak diukur dengan metode ini.
 
-Untuk uji hosting, target dibatasi ke domain staging utama dan sidik sumber serta target Supabase diverifikasi terlebih dahulu. Hasil hosting terdahulu pada build sebelum pembatas ini mencakup 15 permintaan berhasil pada tingkat 1, 3, dan 5 pengguna virtual, maksimum satu permintaan/detik. RAM hosting belum diukur. Catat hasil baru setelah build staging yang memuat pembatas terverifikasi.
+Uji bertahap VQE melalui server lokal memakai 10, 25, dan 50 pengguna virtual, maksimum lima permintaan/detik dan delapan permintaan bersamaan. Masing-masing tingkat menyelesaikan 40 permintaan tanpa gagal. Puncak permintaan bersamaan teramati 6, 4, dan 3. Puncak RSS server lokal 91,6 MiB. p95 berturut-turut 854,5 ms, 626,6 ms, dan 596,2 ms.
+
+Untuk uji hosting, target dibatasi ke domain staging utama dan sidik sumber serta target Supabase diverifikasi terlebih dahulu. Build sumber f4acb880 cocok dengan hosting VQE. Uji 1, 3, dan 5 pengguna virtual pada maksimum satu permintaan/detik menyelesaikan 15 permintaan tanpa gagal. Puncak permintaan bersamaan teramati paling tinggi 2. p95 tiap tingkat 820,9 ms, 1.241,6 ms, dan 1.037,6 ms. RAM hosting belum diukur. Hasil tersebut merupakan pemeriksaan singkat dengan identitas sintetis bersama.
 
 ## Menjalankan ulang
 
@@ -35,3 +37,4 @@ Untuk VQE, gunakan kredensial server staging melalui berkas lingkungan yang diab
 Pembatas pada `src/server/readConcurrency.ts` membatasi permintaan GET berat yang dipilih di satu proses Node. Nilai awal 48 dapat diatur melalui `ERP4_READ_CONCURRENCY_LIMIT` dalam rentang 1–256. Ketika penuh, server mengembalikan 503 dengan `Retry-After: 1`. Slot dilepas ketika respons selesai atau koneksi ditutup. Operasi tulis dan pemeriksaan kesehatan tidak dibatasi oleh mekanisme ini. Permintaan yang sudah terputus dapat meninggalkan pekerjaan upstream yang masih berjalan.
 
 Untuk perencanaan produksi, ukur RSS per instans dalam durasi panjang dengan data dan identitas yang representatif. Sediakan ruang untuk OS, proses lain, dan lonjakan. Tambahkan instans sesuai hasil pengukuran dan batas koneksi basis data. Pantau RSS, heap, CPU, jeda event loop, p95/p99, respons 503/5xx, serta koneksi dan latensi basis data. Atur batas koneksi dan laju pada proxy, terapkan batas waktu upstream, serta gunakan pengulangan bertahap pada operasi baca yang aman. Uji tulis, variasi tenant, dan lonjakan nyata masih diperlukan di lingkungan terisolasi. Angka di atas belum menetapkan kapasitas pengguna Production.
+Sebagai ilustrasi lokal, puncak 302 MiB dengan cadangan 50% membutuhkan sekitar 453 MiB untuk proses Node pada beban sintetis ini. Tambahkan kebutuhan OS dan proses lain. Angka tersebut belum dapat digunakan untuk menentukan ukuran server produksi.
