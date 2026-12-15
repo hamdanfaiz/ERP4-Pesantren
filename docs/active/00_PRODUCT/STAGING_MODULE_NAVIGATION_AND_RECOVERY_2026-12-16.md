@@ -2,7 +2,7 @@
 
 ## Temuan staging
 
-- Pada sesi Admin UAT VQE, setelah memuat ulang halaman, 25 menu utama termasuk Ringkasan dapat dibuka. Pemeriksaan navigasi ini tidak membuktikan seluruh aksi simpan, semua tab bersarang, atau semua peran.
+- Pada sesi Admin UAT VQE, setelah memuat ulang halaman, 25 menu utama termasuk Ringkasan dapat dibuka. Sebanyak 143 pilihan tab yang terdeteksi dapat dipilih, termasuk tab pada panel referensi yang dibuka. Tidak ditemukan pesan modul tidak tersedia selama navigasi ini. Beberapa layar seperti Penerimaan Santri dan Manajemen Pengguna menggunakan kontrol selain tab yang diperiksa. Pemeriksaan ini belum membuktikan seluruh aksi simpan atau semua peran.
 - Tab browser yang telah memuat versi lama mengalami kegagalan impor modul Asrama. Permintaan berkas lama memperoleh HTML aplikasi dengan status 200. Setelah halaman dimuat ulang, Asrama terbuka pada versi terkini.
 - Sebagian tab referensi bersarang baru terlihat setelah tab induknya dipilih. Pemeriksaan hanya menghitung tab yang benar-benar tersedia pada layar terkait.
 
