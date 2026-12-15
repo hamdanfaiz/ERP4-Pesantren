@@ -8,6 +8,9 @@ on:
       - 'scripts/diagnose-ptsas-migration-replay.mjs'
       - 'scripts/compare-replay-catalog.mjs'
       - 'scripts/compare-schema-rehearsal-catalog.mjs'
+      - 'scripts/lib/compare-catalog-summary.mjs'
+      - 'scripts/test-catalog-summary-comparison.mjs'
+      - 'scripts/fixtures/ptsas-catalog-summary-2026-12-15.json'
       - 'docs/active/06_DATABASE/SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql'
       - 'scripts/lib/compare-catalog-fingerprints.mjs'
       - 'scripts/test-catalog-fingerprint-comparison.mjs'
@@ -37,6 +40,8 @@ jobs:
           version: 2.84.2
       - name: Validate source and recorded ledger
         run: node scripts/diagnose-ptsas-migration-replay.mjs --plan
+      - name: Verify Production catalog summary comparison
+        run: node scripts/test-catalog-summary-comparison.mjs
       - name: Verify catalog comparison rules
         run: node scripts/test-catalog-fingerprint-comparison.mjs
       - name: Verify schema rehearsal comparison rules

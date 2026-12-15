@@ -1,0 +1,72 @@
+{
+  "project_ref": "ptsasgdvgrbdtgyqieie",
+  "captured_on": "2026-12-15",
+  "scope": "public and private non-extension catalog metadata, aggregate fingerprints only",
+  "source": "docs/active/06_DATABASE/SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql",
+  "context": {
+    "server_version_num": "170011",
+    "search_path": "\"$user\", public, extensions"
+  },
+  "summary": [
+    {
+      "kind": "column",
+      "object_count": 1896,
+      "fingerprint": "29b9a2a91e912fdcee1f41ff729b74db"
+    },
+    {
+      "kind": "column_position",
+      "object_count": 1896,
+      "fingerprint": "07e84eb15d6a262309573c45e4409152"
+    },
+    {
+      "kind": "constraint",
+      "object_count": 1554,
+      "fingerprint": "f9245f44c7cb1cc531704c2045210e15"
+    },
+    {
+      "kind": "enum",
+      "object_count": 2,
+      "fingerprint": "0ab45e4af2b0e4f0e78f1867062dc923"
+    },
+    {
+      "kind": "function",
+      "object_count": 244,
+      "fingerprint": "cab2678f8a6e91d00390b711ecf9fda9"
+    },
+    {
+      "kind": "index",
+      "object_count": 611,
+      "fingerprint": "b1867771eec7f2fadf29fe695c186c6c"
+    },
+    {
+      "kind": "policy",
+      "object_count": 5,
+      "fingerprint": "8e1c0d3000b17dc07be63c0cc5e2d410"
+    },
+    {
+      "kind": "relation",
+      "object_count": 164,
+      "fingerprint": "87767e58187a88722548635bd24ff1f0"
+    },
+    {
+      "kind": "relation_privileges",
+      "object_count": 162,
+      "fingerprint": "e4299ff90804aed51d9856995bbd3314"
+    },
+    {
+      "kind": "schema",
+      "object_count": 1,
+      "fingerprint": "cc01ce7f379a3d373e77f641486dc4d7"
+    },
+    {
+      "kind": "sequence",
+      "object_count": 2,
+      "fingerprint": "13f6e7b2e76d2f56fcb5ef05e8096a6b"
+    },
+    {
+      "kind": "trigger",
+      "object_count": 83,
+      "fingerprint": "4ce169f6302b8ec7a72f7725f4a84aed"
+    }
+  ]
+}

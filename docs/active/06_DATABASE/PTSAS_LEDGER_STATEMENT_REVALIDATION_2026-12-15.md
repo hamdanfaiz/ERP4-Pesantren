@@ -26,3 +26,9 @@ Pada PTSAS, default ACL `postgres` untuk fungsi global dan objek public sesuai h
 Untuk `20261206000000` dan `20270118000000`, lima tabel `ppdb_legacy_import_batches`, `crm_contacts`, `crm_interactions`, `crm_contact_audit_events`, dan `crm_mutation_requests` ada di PTSAS dan VQE dengan RLS aktif serta dipaksa. Sidik kolom, constraint, indeks, dan pemicu kelima tabel cocok antara kedua proyek. Enam fungsi impor/CRM yang diperiksa juga cocok setelah normalisasi akhir baris. Perbandingan ini memakai VQE sebagai pembanding dan belum membuktikan efek data atau asal ledger.
 
 [Diagnostik seed Pendidikan](PTSAS_EDUCATION_SEED_RESTORE_READ_ONLY.sql) memeriksa jumlah relasi yang perlu ditinjau pada database pemulihan terisolasi. Jalankan hanya pada database dengan nama `erp4_isolated_restore_...` yang telah dipulihkan, memakai `psql -v erp4_isolated_restore=1`. Skrip menolak nama database lain dan membuka transaksi baca-saja. Jumlah nol dapat berarti seed tidak ada. Hasilnya memerlukan penilaian pada salinan aktual.
+
+## Sidik katalog Production
+
+[Snapshot agregat](../../../scripts/fixtures/ptsas-catalog-summary-2026-12-15.json) memuat jumlah dan sidik per kategori dari katalog PTSAS pada 15 Desember 2026. Kueri hanya membaca metadata objek di `public` dan `private`, dengan pengecualian objek milik ekstensi. Tidak ada baris data aplikasi dalam snapshot.
+
+Diagnostik membandingkan snapshot tersebut dengan rekonstruksi lokal tepat setelah versi ledger yang tercatat diterapkan. Perbedaan dilaporkan per kategori. Perbedaan versi PostgreSQL, pemilik, hak akses, urutan kolom, atau riwayat DDL dapat memengaruhi hasil. Kesamaan sidik agregat tetap memerlukan pemeriksaan pada salinan Production yang dipulihkan, termasuk data dan konfigurasi layanan.

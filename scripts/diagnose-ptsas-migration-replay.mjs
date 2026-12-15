@@ -1,3 +1,4 @@
+import { compareCatalogSummary } from './lib/compare-catalog-summary.mjs';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -157,6 +158,33 @@ function testRemainingFunctionChains() {
   const repair = psql(['-c', 'BEGIN;\n' + [...definitions, ...acl].join('\n') + '\nCOMMIT;']);
   return repair.status === 0;
 }
+// Compare catalog metadata only with the recorded Production snapshot. This local
+// comparison is advisory and does not establish a restorable Production backup.
+function compareProductionCatalog() {
+  const catalogSql = readFileSync('docs/active/06_DATABASE/SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql', 'utf8');
+  const marker = '\nselect jsonb_object_agg(kind, fingerprints';
+  const offset = catalogSql.lastIndexOf(marker);
+  if (offset < 0) throw new Error('Catalog SQL marker not found.');
+  const query = catalogSql.slice(0, offset) + `
+    select coalesce(jsonb_agg(jsonb_build_object(
+      'kind', kind, 'object_count', object_count, 'fingerprint', fingerprint
+    ) order by kind collate "C"), '[]'::jsonb)
+    from (
+      select kind, count(*)::integer as object_count,
+        md5(string_agg(object_name || ':' || fingerprint, E'\\n' order by object_name collate "C")) as fingerprint
+      from objects group by kind
+    ) summary
+  `;
+  const result = psql(['-At', '-c', query]);
+  if (result.status !== 0) throw new Error('Local catalog query failed: ' + sqlError(result));
+  const context = psql(['-At', '-c', "select jsonb_build_object('server_version_num', current_setting('server_version_num'), 'search_path', current_setting('search_path'))"]);
+  if (context.status !== 0) throw new Error('Local catalog context query failed.');
+  const recorded = JSON.parse(readFileSync('scripts/fixtures/ptsas-catalog-summary-2026-12-15.json', 'utf8'));
+  const comparison = compareCatalogSummary(recorded.summary, JSON.parse(result.stdout.trim()));
+  return { scope: 'recorded Production versus local reconstruction at recorded ledger',
+    localContext: JSON.parse(context.stdout.trim()), productionContext: recorded.context, ...comparison };
+}
+
 for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pending]]) {
   for (const version of versions) {
     const error = apply(version);
@@ -168,6 +196,7 @@ for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pe
     else report.pendingApplied++;
   }
   if (report.status !== 'replayed') break;
+  if (phase === 'baseline') report.productionCatalogComparison = compareProductionCatalog();
   if (phase === 'baseline' && process.env.ERP4_DIAGNOSTIC_SYNTHETIC_FIXTURE === 'true') {
     const seed = psql(['-v', 'erp4_synthetic_guard=1', '-f', 'scripts/fixtures/synthetic-backup-seed.sql']);
     if (seed.status !== 0) throw new Error('Synthetic baseline fixture failed: ' + sqlError(seed));
