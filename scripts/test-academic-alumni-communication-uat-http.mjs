@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { createClient } from '@supabase/supabase-js';
+import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const safeCode = error => String(error?.code || error?.name || 'unknown').replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 60);
+async function portNumber() {
+  const server = createServer();
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const port = server.address().port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+async function insert(admin, table, rows) {
+  const result = await admin.from(table).insert(rows);
+  if (result.error) throw new Error('Fixture ' + table + ' failed (' + safeCode(result.error) + ').');
+}
+async function main() {
+  const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
+  if (target !== 'staging') throw new Error('This UAT requires the explicitly enabled VQE staging target.');
+  const options = { auth: { persistSession: false, autoRefreshToken: false } };
+  const admin = createClient(url, serviceKey, options);
+  const tenantIds = [], userIds = [];
+  let server, failure;
+  try {
+    async function createTenant() {
+      const id = randomUUID();
+      await insert(admin, 'tenants', { id, slug: 'domain-uat-' + id.slice(0, 12), name: 'UAT domain sintetis', status: 'active' });
+      tenantIds.push(id);
+      return id;
+    }
+    async function createActor(tenantId, role) {
+      const email = 'domain-uat-' + randomUUID() + '@example.test';
+      const password = 'Uat-' + randomUUID() + '-Aa1!';
+      const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (created.error || !created.data.user) throw new Error('Auth fixture failed (' + safeCode(created.error) + ').');
+      const uid = created.data.user.id;
+      userIds.push(uid);
+      await insert(admin, 'profiles', { user_id: uid, tenant_id: tenantId, email, display_name: 'UAT ' + role,
+        role, status: 'active', module_permissions: {} });
+      const auth = createClient(url, anonKey, options);
+      const signed = await auth.auth.signInWithPassword({ email, password });
+      if (signed.error || !signed.data.session?.access_token) throw new Error('Fixture sign-in failed.');
+      return { uid, token: signed.data.session.access_token };
+    }
+    const tenant = await createTenant();
+    const foreignTenant = await createTenant();
+    const manager = await createActor(tenant, 'admin');
+    const teacher = await createActor(tenant, 'ustadz');
+    const wali = await createActor(tenant, 'wali_santri');
+    const foreign = await createActor(foreignTenant, 'admin');
+    const gradeId = randomUUID(), classId = 'KLS-' + randomUUID().slice(0, 12);
+    const candidateId = randomUUID(), studentId = randomUUID();
+    const subjectId = randomUUID(), curriculumId = randomUUID(), assessmentId = randomUUID(), foreignSubject = randomUUID();
+    await insert(admin, 'tenant_reference_items', [
+      ...[
+        [gradeId, 'academic_grade_level', 'UAT-GRADE', 'VII'],
+        [subjectId, 'academic_subject', 'UAT-SUBJECT', 'Fiqih Uji'],
+        [curriculumId, 'academic_curriculum', 'UAT-CURRICULUM', 'Kurikulum Uji'],
+        [assessmentId, 'academic_assessment_type', 'UAT-ASSESSMENT', 'Ulangan Uji'],
+      ].map(([id, domain, code, name]) => ({ id, tenant_id: tenant, domain, code, name, description: 'Referensi pengujian domain sintetis', status: 'active',
+        ...(id === gradeId ? { nis_grade_code: '07' } : {}), created_by_user_id: manager.uid, updated_by_user_id: manager.uid })),
+      { id: foreignSubject, tenant_id: foreignTenant, domain: 'academic_subject', code: 'FOREIGN', name: 'Referensi asing', description: 'Referensi tenant pembanding sintetis',
+        status: 'active', created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid },
+    ]);
+    await insert(admin, 'master_data_records', { tenant_id: tenant, category: 'Kelas', id: classId,
+      name: 'Kelas Uji', grade: 'VII', grade_level_reference_id: gradeId, occupied: 0, status: 'Active' });
+    const opaque = length => String.fromCharCode(92) + 'x' + randomBytes(length).toString('hex');
+    await insert(admin, 'candidates', { id: candidateId, tenant_id: tenant, registration_id: 'UAT-' + randomUUID(),
+      name: 'Calon Santri Uji', grade: 'VII', grade_level_reference_id: gradeId,
+      nik_ciphertext: opaque(44), nik_fingerprint: opaque(32) });
+    await insert(admin, 'students', { id: studentId, tenant_id: tenant, source_candidate_id: candidateId,
+      nis: String(randomInt(9000000000, 10000000000)), name: 'Santri Uji Domain', gender: 'L', grade: 'VII',
+      grade_level_reference_id: gradeId, nik_ciphertext: opaque(44), nik_fingerprint: opaque(32),
+      class_id: classId, status: 'Active' });
+    const guardianId = randomUUID();
+    await insert(admin, 'guardians', { id: guardianId, tenant_id: tenant, source_candidate_id: candidateId, name: 'Wali Uji', phone: '080000000000', status: 'active' });
+    await insert(admin, 'guardian_students', { tenant_id: tenant, guardian_id: guardianId, student_id: studentId, relationship: 'Wali' });
+    await insert(admin, 'guardian_user_accounts', { tenant_id: tenant, guardian_id: guardianId, user_id: wali.uid, status: 'active' });
+
+    const port = await portNumber();
+    const origin = 'http://127.0.0.1:' + port;
+    server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
+      cwd: process.env.ERP4_CHECKOUT || process.cwd(),
+      env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production',
+        SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
+        SUPABASE_ACADEMIC_RUNTIME_ENABLED: 'true', SUPABASE_ENTERPRISE_UNITS_RUNTIME_ENABLED: 'false',
+        SUPABASE_ALUMNI_RUNTIME_ENABLED: 'true', SUPABASE_ALUMNI_EVENTS_RUNTIME_ENABLED: 'true',
+        SUPABASE_ALUMNI_TRACER_RUNTIME_ENABLED: 'true', SUPABASE_COMMUNICATION_RUNTIME_ENABLED: 'true' },
+      stdio: ['ignore', 'ignore', 'ignore'],
+    });
+    let ready = false;
+    const deadline = Date.now() + 45000;
+    while (Date.now() < deadline && server.exitCode === null) {
+      try {
+        const response = await fetch(origin + '/api/academic/snapshot');
+        ready = response.status === 401;
+        await response.body?.cancel();
+        if (ready) break;
+      } catch {}
+      await sleep(250);
+    }
+    if (!ready) throw new Error('Local UAT API did not start.');
+    async function call(actor, path, body, status) {
+      const response = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST',
+        headers: { Authorization: 'Bearer ' + actor.token, 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'error' });
+      const data = await response.json().catch(() => ({}));
+      if (response.status !== status) throw new Error(path.split('?')[0] + ' expected ' + status + ' got ' + response.status
+        + ' (' + String(data.code || data.error || '').replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 90) + ').');
+      return data;
+    }
+    const requestId = randomUUID();
+    const schedule = { record: { clientRequestId: requestId, day: 'Senin', time: '08:00 - 09:00',
+      teacherUserId: teacher.uid, classReferenceId: classId, subjectReferenceId: subjectId,
+      curriculumReferenceId: curriculumId } };
+    const created = await call(manager, '/api/academic/schedule', schedule, 201);
+    const replay = await call(manager, '/api/academic/schedule', schedule, 200);
+    assert.equal(replay.id, created.id, 'Schedule replay');
+    await call(manager, '/api/academic/schedule', { record: { ...schedule.record, clientRequestId: randomUUID(),
+      subjectReferenceId: foreignSubject } }, 400);
+    await call(teacher, '/api/academic/schedule', schedule, 403);
+    const journal = await call(manager, '/api/academic/journal', { record: { clientRequestId: randomUUID(),
+      date: '2026-11-20', teacherUserId: teacher.uid, classReferenceId: classId, subjectReferenceId: subjectId,
+      topic: 'Materi Uji', attendancePresent: 1, attendanceAbsent: 0, attendanceExcused: 0 } }, 201);
+    const assessment = await call(manager, '/api/academic/assessment', { record: { clientRequestId: randomUUID(),
+      studentId, teacherUserId: teacher.uid, subjectReferenceId: subjectId, assessmentTypeReferenceId: assessmentId,
+      category: 'Formative', score: 85 } }, 201);
+    const stored = await admin.from('academic_records').select('id,kind,student_id,teacher_user_id')
+      .eq('tenant_id', tenant).in('id', [created.id, journal.id, assessment.id]);
+    assert.ok(!stored.error && stored.data?.length === 3 && stored.data.some(row =>
+      row.id === assessment.id && row.student_id === studentId && row.teacher_user_id === teacher.uid), 'Academic persisted relations');
+    const foreignSnapshot = await call(foreign, '/api/academic/snapshot', undefined, 200);
+    assert.ok(!JSON.stringify(foreignSnapshot).includes(created.id), 'Academic tenant isolation');
+
+    const announcement = await call(manager, '/api/communication/announcements', { title: 'Pengumuman Uji',
+      content: 'Isi sintetis', target: 'Semua Wali Santri', isUrgent: false }, 201);
+    const waliAnnouncements = await call(wali, '/api/communication/announcements', undefined, 200);
+    assert.ok(waliAnnouncements.announcements.some(row => row.id === announcement.announcement.id), 'Targeted announcement');
+    const ack = '/api/communication/announcements/' + announcement.announcement.id + '/acknowledge';
+    await call(teacher, ack, {}, 403);
+    await call(wali, ack, {}, 200);
+    assert.equal((await call(wali, ack, {}, 200)).alreadyRead, true, 'Acknowledgement replay');
+    const foreignAnnouncements = await call(foreign, '/api/communication/announcements', undefined, 200);
+    assert.ok(!foreignAnnouncements.announcements.some(row => row.id === announcement.announcement.id), 'Announcement tenant isolation');
+    const graduation = { studentId, clientRequestId: randomUUID(), graduationYear: 2026, graduatedAt: '2026-11-20' };
+    const graduate = await call(manager, '/api/alumni/graduations', graduation, 201);
+    const graduateReplay = await call(manager, '/api/alumni/graduations', graduation, 200);
+    assert.equal(graduateReplay.alumniId, graduate.alumniId, 'Graduation replay');
+    await call(teacher, '/api/alumni/graduations', graduation, 403);
+    const alumni = await call(manager, '/api/alumni', undefined, 200);
+    assert.ok(alumni.alumni.some(row => row.studentId === studentId), 'Graduation readback');
+    const tracer = { clientRequestId: randomUUID(), alumniProfileId: graduate.alumniId, surveyYear: 2026,
+      activityStatus: 'studying', educationLevel: 'bachelor', employmentSector: 'not_applicable', consentConfirmed: true };
+    const response = await call(manager, '/api/alumni/tracer', tracer, 201);
+    const responseReplay = await call(manager, '/api/alumni/tracer', tracer, 200);
+    assert.equal(responseReplay.responseId, response.responseId, 'Tracer replay');
+    const event = await call(manager, '/api/alumni/events', { clientRequestId: randomUUID(), title: 'Reuni Uji',
+      eventType: 'reunion', startsAt: '2026-12-10T09:00:00+07:00', location: 'Aula Uji' }, 201);
+    await call(manager, '/api/alumni/events/' + event.eventId + '/status', { status: 'completed' }, 200);
+    const events = await call(manager, '/api/alumni/events', undefined, 200);
+    assert.ok(events.events.some(row => row.id === event.eventId && row.status === 'completed'), 'Alumni event readback');
+
+    const ticket = { clientRequestId: randomUUID(), subject: 'Tiket Uji', category: 'Akademik', description: 'Uji sintetis' };
+    const ticketCreated = await call(manager, '/api/communication/tickets', ticket, 201);
+    const ticketReplay = await call(manager, '/api/communication/tickets', ticket, 200);
+    assert.equal(ticketCreated.id, ticketReplay.id, 'Ticket replay');
+    await call(manager, '/api/communication/tickets/' + ticketCreated.id + '/status',
+      { status: 'in_progress', clientRequestId: randomUUID() }, 200);
+    const ops = await call(manager, '/api/communication/ops', undefined, 200);
+    assert.ok(ops.tickets.some(row => row.id === ticketCreated.id && row.status === 'in_progress'), 'Ticket readback');
+    console.log('Academic, Alumni and Communication UAT passed with isolated synthetic tenants.');
+  } catch (error) { failure = error; }
+  finally {
+    if (server && server.exitCode === null) {
+      server.kill('SIGTERM');
+      await Promise.race([new Promise(resolve => server.once('exit', resolve)), sleep(3000)]);
+      if (server.exitCode === null) server.kill('SIGKILL');
+    }
+    if (tenantIds.length || userIds.length) {
+      try { await isolateSyntheticTenantFixture(admin, { tenantIds, userIds }); }
+      catch (error) { failure ||= error; }
+    }
+  }
+  if (failure) throw failure;
+}
+main().catch(error => {
+  console.error('Domain UAT failed: ' + String(error?.message || 'unknown').replace(/sb_(?:secret|publishable)_[A-Za-z0-9_-]+/gi, '[redacted-key]')
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]').slice(0, 240));
+  process.exitCode = 1;
+});

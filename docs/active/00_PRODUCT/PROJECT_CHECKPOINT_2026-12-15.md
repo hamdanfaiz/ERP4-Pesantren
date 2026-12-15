@@ -52,3 +52,12 @@
 ## Catatan worktree
 
 Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan reset, clean, atau mengikutkan seluruh perubahan itu ke commit. Perubahan PR dikirim secara terpilih ke branch dengan pemeriksaan head. Tidak ada secret dalam checkpoint ini.
+
+## Pembaruan verifikasi Koperasi dan alur lintas modul
+
+- Perbaikan idempotensi Koperasi menutup pencocokan baris penjualan lain pada pemeriksaan ulang. Migrasi maju `20270416000000_cooperative_sale_replay_guard.sql` mempertahankan penjagaan dompet dan hak eksekusi fungsi internal.
+- VQE menerima hanya migrasi tersebut setelah pemeriksaan dry-run. Ledger VQE kini 178 versi. PTSAS tetap 100 versi dan tidak diubah. Perbandingan versi terbaru menyisakan 78 migrasi source di PTSAS, termasuk 49 versi pada atau sebelum batas ledger Production. Angka 77 dalam laporan sebelumnya adalah hasil sebelum migrasi tambahan.
+- [CI database dan frontend](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49483855815) dan [diagnostik replay sintetis](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49483855824) lulus pada head `ee04456`. Simulasi tidak membuktikan pemulihan data Production.
+- [UAT Akademik, Alumni, Komunikasi](../../../scripts/test-academic-alumni-communication-uat-http.mjs) lulus di VQE dengan dua tenant sintetis. Penjadwalan, jurnal, penilaian, kelulusan, tracer, kegiatan, tiket, dan konfirmasi pengumuman diperiksa melalui API. Izin penerima dan isolasi tenant diperiksa.
+- UAT peran operasional lulus ulang setelah perbaikan Koperasi, termasuk pengulangan transaksi dan posting `finance_ledger` satu kali. Fixture disuspensi dan akun uji diblokir setelah pengujian. Catatan audit tetap ada.
+- Estimasi source/runtime **87%** dan keseluruhan **68%** tetap dipakai sementara. Cakupan UAT bertambah, tetapi bukti pemulihan Production, rekonsiliasi migrasi, dan uji hosting menyeluruh masih menjadi gerbang. PR belum digabung dan Production belum dipromosikan.

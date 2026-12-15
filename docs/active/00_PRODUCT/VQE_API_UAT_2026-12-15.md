@@ -48,3 +48,9 @@ Pengujian ini memerlukan konfigurasi VQE privat, `ERP4_SUPABASE_TEST_TARGET=stag
 ## UAT inventaris dan Marketplace VQE
 
 `scripts/test-inventory-marketplace-uat-http.mjs` membuat dua tenant sintetis. Inventaris memeriksa relasi kategori dan satuan, pengulangan idempoten, konflik 409 untuk isi berbeda, penyesuaian stok, penolakan stok negatif, dan isolasi tenant. Marketplace memeriksa produk, konflik 409, pesanan, reservasi stok, pembatalan, pengembalian stok, dan isolasi tenant. Tenant serta akun uji diisolasi sesudah pengujian. Pemeriksaan memerlukan opt-in VQE yang sama dengan UAT browser.
+
+## UAT Akademik, Alumni, dan Komunikasi VQE
+
+`scripts/test-academic-alumni-communication-uat-http.mjs` lulus pada VQE dengan dua tenant sintetis. Akademik memeriksa jadwal dan pengulangan, referensi lintas tenant yang ditolak, pembatasan Ustadz, jurnal, penilaian, serta relasi data tersimpan. Alumni memeriksa kelulusan, pengulangan, tracer, dan status kegiatan. Komunikasi memeriksa tiket, transisi, pengumuman sesuai relasi wali-santri, penolakan penerima yang tidak berhak, serta konfirmasi baca berulang.
+
+Pengujian mengisolasi tenant dan akun setelah selesai. Riwayat audit yang tidak dapat diubah tetap disimpan. Pengujian ini menggunakan API lokal terhadap VQE, sehingga hasilnya belum membuktikan deployment hosting atau seluruh variasi UI.
