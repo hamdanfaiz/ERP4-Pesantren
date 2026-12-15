@@ -1,0 +1,33 @@
+-- Compare only synthetic fixture relationships and catalog metadata.
+\if :{?erp4_synthetic_guard}
+\else
+  \echo 'Synthetic CI guard required.'
+  \set ON_ERROR_STOP on
+  SELECT 1 / 0;
+\endif
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM public.tenant_reference_items r
+      JOIN public.organization_units o ON (o.tenant_id, o.id) = (r.tenant_id, r.organization_unit_id)
+      JOIN public.profiles p ON (p.tenant_id, p.user_id) = (r.tenant_id, r.created_by_user_id)
+      JOIN auth.users u ON u.id = p.user_id
+      JOIN public.tenants t ON t.id = r.tenant_id
+      WHERE r.id IN ('40000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000002')
+        AND r.domain = 'finance_fee_type' AND p.role = 'admin' AND t.status = 'active') <> 2 THEN
+    RAISE EXCEPTION 'Synthetic tenant relationships were not restored.';
+  END IF;
+END $$;
+SELECT jsonb_build_object(
+  'fixture', (SELECT jsonb_agg(jsonb_build_array(t.id, t.slug, t.status, p.user_id, p.role, u.id, o.id, o.code, r.id, r.domain, r.code) ORDER BY t.id)
+    FROM public.tenant_reference_items r
+    JOIN public.organization_units o ON (o.tenant_id, o.id) = (r.tenant_id, r.organization_unit_id)
+    JOIN public.profiles p ON (p.tenant_id, p.user_id) = (r.tenant_id, r.created_by_user_id)
+    JOIN auth.users u ON u.id = p.user_id
+    JOIN public.tenants t ON t.id = r.tenant_id
+    WHERE r.id IN ('40000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000002')),
+  'ledger', (SELECT md5(string_agg(version, ',' ORDER BY version)) FROM supabase_migrations.schema_migrations),
+  'rls', (SELECT md5(string_agg(c.relname || ':' || c.relrowsecurity::text || ':' || c.relforcerowsecurity::text, ',' ORDER BY c.relname))
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r','p')),
+  'policies', (SELECT md5(string_agg(schemaname || ':' || tablename || ':' || policyname || ':' || cmd || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), ',' ORDER BY schemaname, tablename, policyname))
+    FROM pg_policies WHERE schemaname = 'public')
+)::text;

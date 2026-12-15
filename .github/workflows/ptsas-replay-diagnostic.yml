@@ -12,6 +12,8 @@ on:
       - 'scripts/lib/compare-catalog-fingerprints.mjs'
       - 'scripts/test-catalog-fingerprint-comparison.mjs'
       - 'scripts/fixtures/public-catalog-fingerprint.sql'
+      - 'scripts/fixtures/synthetic-backup-*.sql'
+      - 'scripts/test-synthetic-backup-restore.sh'
       - 'scripts/fixtures/operational-function-chain-fingerprints.sql'
       - 'scripts/compare-operational-function-fingerprints.mjs'
       - '.github/workflows/ptsas-replay-diagnostic.yml'
@@ -76,6 +78,9 @@ jobs:
           psql "$db_url" -X -qAt -v ON_ERROR_STOP=1 -f scripts/fixtures/operational-function-chain-fingerprints.sql > "$RUNNER_TEMP/source-function-fingerprints.json"
           echo "Source function fingerprints for read-only comparison"
           cat "$RUNNER_TEMP/source-function-fingerprints.json"
+      - name: Verify logical backup and restore on synthetic local data
+        if: steps.replay.outputs.bridge_ok == 'true'
+        run: bash scripts/test-synthetic-backup-restore.sh
       - name: Require a completed synthetic replay
         if: steps.replay.outputs.bridge_ok != 'true'
         run: echo 'Synthetic replay did not complete, even with the diagnostic bridge.' >&2; exit 1
