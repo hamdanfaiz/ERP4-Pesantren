@@ -25,6 +25,10 @@
 - Tinjauan definisi lanjutan mengidentifikasi perbedaan status pemasok, izin SuperAdmin, dan pemeriksaan pengulangan mutasi pada GA, Marketplace, Wakaf, serta Donasi. Sidik VQE untuk 13 signature cocok dengan replay source. Rincian dependensi dan batas bukti dicatat pada laporan yang sama.
 - [Preflight agregat](../06_DATABASE/RESTORED_PTSAS_BACKFILL_PREFLIGHT_READ_ONLY.sql) telah diperiksa pada VQE. Hasilnya belum mewakili data PTSAS. Jalankan pada salinan PTSAS yang dipulihkan setelah prasyarat tersedia.
 
+- [CI head 7d72f68](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49469701092) lulus 3 dari 3 job. [Diagnostik replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49469701096) juga lulus.
+- Verifikasi ulang melalui koneksi PostgreSQL TLS baca-saja pada PTSAS dan VQE mengonfirmasi seluruh kategori sidik katalog sebelumnya tanpa perubahan hasil. Ledger tetap 100/177 di PTSAS dan 177/177 di VQE.
+- [Pemeriksaan akses fungsi](../06_DATABASE/PTSAS_VQE_CATALOG_COMPARISON_2026-12-15.md#verifikasi-langsung-tambahan) menemukan empat helper SECURITY DEFINER yang dapat dieksekusi role authenticated pada masing-masing lingkungan. Posisi schema berbeda dan tidak ada akses anon pada hasil pemeriksaan.
+
 ## Gerbang sebelum promosi
 
 1. Pastikan seluruh CI head terbaru lulus, termasuk migrasi pada database sintetis, API, dan pgTAP.

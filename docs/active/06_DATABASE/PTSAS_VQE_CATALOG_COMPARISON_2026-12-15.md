@@ -47,3 +47,15 @@ Run [CI 49179651543](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/4
 - Pemeriksaan negatif dengan katalog sintetis yang menghapus satu fungsi dan menambah satu argumen wajib menghasilkan dua temuan serta exit code 1. Pemeriksaan ini belum membuktikan tipe nilai, perilaku fungsi, pemilihan overload oleh PostgREST, atau izin pengguna akhir.
 - Seluruh 114 entri Surah VQE sama dengan seed source untuk nomor, nama, dan jumlah ayat. Totalnya 6.236 ayat. Seluruh 191 tabel public VQE mengaktifkan RLS dan FORCE RLS.
 - Untuk mengulang audit RPC, simpan nilai JSON `contracts` dari hasil SQL sebagai berkas lokal, lalu jalankan `node scripts/audit-supabase-rpc-contracts.mjs <contracts.json>` dari root repository. Berkas tersebut hanya memerlukan metadata katalog.
+
+## Verifikasi langsung tambahan
+
+Pada 15 Desember, hasil katalog dibandingkan ulang melalui transaksi PostgreSQL `READ ONLY` dengan TLS dan verifikasi CA. Semua kategori dan sidik yang tercatat dalam laporan ini cocok dengan hasil pembacaan ulang. Ledger langsung menunjukkan 100 versi PTSAS, 77 belum tercatat, tiga nama kosong, dan tidak ada versi atau nama nonkosong yang bertentangan dengan source. VQE tetap cocok 177/177.
+
+Pemeriksaan metadata `pg_proc`, `pg_namespace`, dan `has_function_privilege` menemukan empat helper `SECURITY DEFINER` dengan akses efektif `authenticated` dan `USAGE` schema di masing-masing lingkungan. Tidak ada akses `anon` dalam hasil ini.
+
+- PTSAS memakai `public.current_app_role()`, `public.current_tenant_id()`, `public.has_module_access(text)`, dan `public.is_tenant_admin()`.
+- VQE memakai keempat helper yang sama pada schema `private`.
+- Seluruhnya melaporkan `search_path=pg_catalog, public`. Akses EXECUTE saja belum membuktikan suatu fungsi aman atau terbuka melalui Data API. Uji konteks tenant dan kebijakan RLS tetap diperlukan.
+
+SQL yang dapat dijalankan ulang tersedia di [pemeriksaan akses fungsi](SECURITY_DEFINER_EXECUTE_READ_ONLY.sql). Tidak ada fungsi aplikasi yang dieksekusi dan tidak ada baris aplikasi yang dibaca dalam pemeriksaan ini.
