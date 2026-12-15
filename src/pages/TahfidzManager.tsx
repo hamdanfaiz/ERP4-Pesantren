@@ -2042,9 +2042,6 @@ export function TahfidzManager() {
         : null;
     return (
       <div className="space-y-6">
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 dark:border-blue-500/20 dark:bg-blue-950/20 dark:text-blue-200">
-          Ringkasan daftar santri dan cakupan target dihitung sesuai akses akun Anda. Daftar dimuat bertahap; grafik menunjukkan jumlah setoran.
-        </div>
         {rosterHasMore && <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/20 dark:bg-amber-950/20 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between">
           <span>Menampilkan {santriList.length} dari {totalStudents} santri pada daftar santri. Ringkasan tindak lanjut dihitung terpisah untuk seluruh cakupan akun Anda.</span>
           <button type="button" onClick={() => void loadMoreTahfidzRoster()} disabled={rosterLoadingMore} className="shrink-0 font-semibold underline underline-offset-2 disabled:opacity-50">{rosterLoadingMore ? "Memuat…" : "Muat santri berikutnya"}</button>

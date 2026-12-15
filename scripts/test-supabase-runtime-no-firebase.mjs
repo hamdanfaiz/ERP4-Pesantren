@@ -338,6 +338,10 @@ assert.match(quickEntrySource.slice(surahControlStart, surahControlEnd), /surahL
 assert.doesNotMatch(quickEntrySource, /placeholder="Misal: Al-Baqarah"|placeholder="Misal: 1-10"|<input[^>]+aria-label="Surah setoran cepat"/,
   'Quick-entry Surah and Ayah fields must not accept free text.');
 const boardingSource = fs.readFileSync(path.join(root, 'src', 'pages', 'SupabaseBoardingManager.tsx'), 'utf8');
+assert.doesNotMatch(boardingSource, /Belum aktif|item\.enabled \? "Aktif"/,
+  'Asrama tabs must not expose runtime activation badges.');
+assert.doesNotMatch(tahfidzSource, /Daftar dimuat bertahap; grafik menunjukkan jumlah setoran/,
+  'Tahfidz summary must not show internal loading details as a permanent banner.');
 assert.doesNotMatch(boardingSource, /supabaseRuntimeEnabled\(/,
   'Asrama feature availability must follow explicit browser runtime flags, not the Supabase-only data-source mode.');
 for (const [constant, flag] of [

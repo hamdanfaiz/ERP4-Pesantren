@@ -39,10 +39,7 @@ export function SupabaseBoardingManager() {
   useEffect(() => {
     if (selected && selected.id !== section) setSection(selected.id);
   }, [selected?.id, section]);
-  const tabs = visibleSections.map((item) => ({
-    ...item,
-    label: <span className="inline-flex items-center gap-2">{item.label}<span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${item.enabled ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-400/10 dark:text-amber-200"}`}>{item.enabled ? "Aktif" : "Belum aktif"}</span></span>,
-  }));
+  const tabs = visibleSections;
   if (!selected) return <section role="status" className="erp-boarding-theme rounded-xl border border-slate-200 p-6 text-sm text-slate-600 dark:border-white/10 dark:text-slate-300">Tidak ada bagian Asrama yang tersedia untuk akun ini.</section>;
   return <div className="erp-boarding-theme space-y-5">
     <ERPTabs tabs={tabs} value={selected.id} onChange={(id) => setSection(id as Section)} ariaLabel="Navigasi modul Asrama" />
