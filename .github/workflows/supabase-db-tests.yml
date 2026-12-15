@@ -105,6 +105,9 @@ jobs:
       - name: Verify PPDB board interactions in headless Chrome
         run: npm run test:ppdb-board-browser
 
+      - name: Verify module read smoke runner
+        run: node scripts/smoke-module-reads.mjs --self-test
+
       - name: Verify guardian invitation before password activation
         run: npm run test:guardian-invitation-verification
 

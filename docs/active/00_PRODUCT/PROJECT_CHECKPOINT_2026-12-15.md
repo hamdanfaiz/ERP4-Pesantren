@@ -2,16 +2,17 @@
 
 ## Status dan batas bukti
 
-- [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. Branch `codex/rbac-screen-field-20261128` berada pada `511beac1a3b53ac84e0233c5a5f84d2918a5dccb` sebelum checkpoint ini.
+- [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. Head yang diuji adalah `bc96a8cf325c6f7ae3f59ee83f8cf00655540857`.
 - Estimasi kerja source dan runtime sekitar **87%**. Kesiapan keseluruhan termasuk UAT, rekonsiliasi dan promosi sekitar **68%**. Angka merupakan estimasi berbasis gerbang pekerjaan, belum merupakan sertifikasi rilis.
-- Tidak ada perubahan data, konfigurasi, Auth, Storage, flag, atau migrasi pada VQE maupun PTSAS selama pekerjaan checkpoint ini.
+- Pengujian API membuat data sintetis di VQE. Tenant dan profil uji disuspensi serta akun Auth diblokir setelah uji. Referensi audit tetap tersimpan. Production PTSAS tidak diubah.
 - Halaman publik staging dapat dibuka. UAT antarmuka dengan sesi terautentikasi pada head terbaru belum terbukti.
 
 ## Perubahan dan pemeriksaan
 
 - PPDB memiliki papan tahap dan perubahan tahap massal melalui endpoint kandidat yang sudah dijaga. Perubahan memerlukan konfirmasi, dibatasi 100 kandidat dan empat permintaan bersamaan. Permintaan yang belum terkonfirmasi tidak diulang otomatis.
 - Tes lokal TypeScript, build, RBAC, ekspor CSV PPDB, perubahan tahap, pemeriksaan runtime tanpa Firebase, dan pemeriksaan kebijakan autentikasi route lulus. Pemeriksaan API dengan database lokal memerlukan CLI Supabase yang tidak tersedia di lingkungan lokal ini.
-- [CI pada head sebelum checkpoint](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49447285519) sedang berjalan saat dokumen ini ditulis. Build dan instalasi NPM lulus. Periksa hasil akhir job migrasi, API, dan pgTAP pada run tersebut serta run commit checkpoint.
+- [CI head bc96a8c](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49449394234) lulus 3 dari 3 job, termasuk build, pemeriksaan Firebase, migrasi, API, dan pgTAP.
+- [UAT API VQE](VQE_API_UAT_2026-12-15.md) lulus 38 pemeriksaan baca dan alur simpan-baca terpilih pada PPDB, Tahfidz, Dokumen Digital, Perpustakaan, dan Keuangan. Bukti ini belum mencakup seluruh aksi serta tampilan hosting.
 - [Audit katalog](../06_DATABASE/PTSAS_VQE_CATALOG_COMPARISON_2026-12-15.md) mencatat 177 versi VQE dan 100 versi PTSAS. Dari 77 versi source yang belum tercatat di PTSAS, 49 berada sebelum atau pada batas versi tertinggi Production.
 - [Audit kontrak RPC](../06_DATABASE/PTSAS_RPC_CONTRACT_AUDIT_2026-12-15.md) menemukan 39 lokasi panggilan dengan nama fungsi yang belum tersedia dan tiga ketidakcocokan argumen LMS di PTSAS. Pada VQE, nama dan bentuk argumen statis cocok. Empat penerus dinamis masih perlu ditinjau.
 - [Preflight agregat](../06_DATABASE/RESTORED_PTSAS_BACKFILL_PREFLIGHT_READ_ONLY.sql) telah diperiksa pada VQE. Hasilnya belum mewakili data PTSAS. Jalankan pada salinan PTSAS yang dipulihkan setelah prasyarat tersedia.
