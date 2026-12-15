@@ -89,3 +89,15 @@ Uji mock memakai 500 catatan sintetis, latensi backend 80 ms, batas 700 perminta
 | 2.000 | 80 | 2.472 | 406,3 ms | 265,4 MiB |
 
 Tidak ada kegagalan dalam tiga tingkat ini. Laju teramati sekitar 138–291 permintaan per detik. Pengguna virtual berbagi identitas sintetis. CPU generator dan memori layanan tiruan tidak masuk RSS Node yang dilaporkan. Hasil singkat ini belum membuktikan kapasitas 2.000 pengguna nyata atau 2.000 permintaan serentak. Uji VQE dan hosting tetap menggunakan batas aman tersendiri.
+
+### Uji ulang VQE 16 Desember
+
+Runtime kandidat lokal memakai database VQE dan 10 akun sintetis. Beban baca terdiri dari 75% profil dan 25% struktur Data Induk. Batas 10 permintaan/detik, maksimum 20 HTTP bersamaan, dan 10 detik per tingkat.
+
+| Pengguna virtual | Permintaan berhasil | Puncak HTTP bersamaan | p95 | Puncak RSS Node |
+| --- | --- | --- | --- | --- |
+| 10 | 92 | 5 | 566,0 ms | 91,7 MiB |
+| 50 | 92 | 6 | 583,4 ms | 105,6 MiB |
+| 100 | 92 | 6 | 562,4 ms | 93,6 MiB |
+
+Tidak ada kegagalan. Satu tenant dan sepuluh profil sintetis disuspensi, serta akun Auth uji diblokir setelah pengujian. Pengguna virtual berbagi identitas uji. Hasil ini tidak menetapkan batas kapasitas hosting atau Production.
