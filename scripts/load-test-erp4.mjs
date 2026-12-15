@@ -21,7 +21,7 @@ export function percentile(values, fraction) {
 export function parseLoadOptions(args) {
   const { values } = parseArgs({ args, options: {
     target: { type: 'string', default: 'mock' },
-    users: { type: 'string' },
+    users: { type: 'string' }, identities: { type: 'string', default: '1' },
     rps: { type: 'string' }, inflight: { type: 'string' },
     seconds: { type: 'string', default: '10' }, 'think-ms': { type: 'string', default: '500' },
     records: { type: 'string', default: '250' }, 'backend-delay-ms': { type: 'string', default: '5' },
@@ -45,8 +45,9 @@ export function parseLoadOptions(args) {
   if (users.length > 8 || users.some((n, i) => i && n <= users[i - 1])) {
     throw new Error('Maksimal delapan tingkat users yang meningkat.');
   }
+  const identities = integer(values.identities, 'identities', 1, target === 'mock' ? 1 : target === 'vqe-hosted' ? 5 : 10);
   return {
-    target, users, rps: integer(values.rps ?? limits.defaultRps, 'rps', 1, limits.rps),
+    target, users, identities, rps: integer(values.rps ?? limits.defaultRps, 'rps', 1, limits.rps),
     inflight: integer(values.inflight ?? limits.defaultInflight, 'inflight', 1, limits.inflight),
     seconds: integer(values.seconds, 'seconds', 2, 60),
     thinkMs: integer(values['think-ms'], 'think-ms', 0, 10000),
@@ -102,7 +103,7 @@ async function startMock(options) {
     token: mockToken };
 }
 
-async function createVqeFixture() {
+async function createVqeFixture(identities) {
   const { getSupabaseTestEnvironment } = await import('./supabase-test-environment.mjs');
   const { createClient } = await import('@supabase/supabase-js');
   const { isolateSyntheticTenantFixture } = await import('./synthetic-tenant-fixture.mjs');
@@ -119,18 +120,22 @@ async function createVqeFixture() {
     });
     if (createdTenant.error) throw new Error('Pembuatan tenant sintetis gagal.');
     tenantIds.push(id);
-    const email = 'load-uat-' + randomUUID() + '@example.test';
-    const password = 'Load-' + randomUUID() + '-Aa1!';
-    const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
-    if (created.error || !created.data.user) throw new Error('Pembuatan akun sintetis gagal.');
-    const uid = created.data.user.id;
-    userIds.push(uid);
-    const profile = await admin.from('profiles').insert({ user_id: uid, tenant_id: id, email,
-      display_name: 'Admin Uji Beban', role: 'admin', status: 'active', module_permissions: {} });
-    if (profile.error) throw new Error('Pembuatan profil sintetis gagal.');
-    const signed = await createClient(url, anonKey, authOptions).auth.signInWithPassword({ email, password });
-    if (signed.error || !signed.data.session?.access_token) throw new Error('Login sintetis gagal.');
-    return { url, key: serviceKey, anonKey, token: signed.data.session.access_token, cleanup };
+    const tokens = [];
+    for (let index = 0; index < identities; index++) {
+      const email = 'load-uat-' + randomUUID() + '@example.test';
+      const password = 'Load-' + randomUUID() + '-Aa1!';
+      const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+      if (created.error || !created.data.user) throw new Error('Pembuatan akun sintetis gagal.');
+      const uid = created.data.user.id;
+      userIds.push(uid);
+      const profile = await admin.from('profiles').insert({ user_id: uid, tenant_id: id, email,
+        display_name: 'Admin Uji Beban ' + (index + 1), role: 'admin', status: 'active', module_permissions: {} });
+      if (profile.error) throw new Error('Pembuatan profil sintetis gagal.');
+      const signed = await createClient(url, anonKey, authOptions).auth.signInWithPassword({ email, password });
+      if (signed.error || !signed.data.session?.access_token) throw new Error('Login sintetis gagal.');
+      tokens.push(signed.data.session.access_token);
+    }
+    return { url, key: serviceKey, anonKey, tokens, cleanup };
   } catch (error) {
     await cleanup();
     throw error;
@@ -184,7 +189,7 @@ async function stopApp(child) {
   if (child.exitCode === null) child.kill('SIGKILL');
 }
 
-async function runLevel(options, users, origin, token, app) {
+async function runLevel(options, users, origin, tokens, app) {
   const started = Date.now(), deadline = started + options.seconds * 1000;
   const baseline = app ? await app.sample() : null;
   const sampleOffset = app?.samples.length ?? 0;
@@ -203,7 +208,7 @@ async function runLevel(options, users, origin, token, app) {
       const requestStart = performance.now();
       try {
         const response = await fetch(origin + route, {
-          headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: AbortSignal.timeout(10000),
+          headers: { Authorization: 'Bearer ' + tokens[index % tokens.length] }, redirect: 'error', signal: AbortSignal.timeout(10000),
         });
         await response.arrayBuffer();
         statuses[response.status] = (statuses[response.status] || 0) + 1;
@@ -242,7 +247,7 @@ async function main() {
   let backend, app;
   try {
     if (options.target === 'mock') backend = await startMock(options);
-    else backend = await createVqeFixture();
+    else backend = await createVqeFixture(options.identities);
     let origin;
     if (options.target === 'vqe-hosted') {
       const { computeSourceFingerprint } = await import('./build-source-fingerprint.mjs');
@@ -253,23 +258,24 @@ async function main() {
     } else {
       app = await startApp(backend); origin = app.origin;
     }
+    const tokens = backend.tokens ?? [backend.token];
     for (const route of ['/api/auth/profile', '/api/master-data/structures']) {
-      const response = await fetch(origin + route, { headers: { Authorization: 'Bearer ' + backend.token },
+      const response = await fetch(origin + route, { headers: { Authorization: 'Bearer ' + tokens[0] },
         redirect: 'error', signal: AbortSignal.timeout(10000) });
       await response.body?.cancel();
       if (response.status !== 200) throw new Error('Pemeriksaan awal ' + route + ' menghasilkan HTTP ' + response.status + '.');
     }
     const results = [];
     for (const users of options.users) {
-      const result = await runLevel(options, users, origin, backend.token, app);
+      const result = await runLevel(options, users, origin, tokens, app);
       results.push(result);
       if (result.stoppedEarly || result.failures) break;
     }
     console.log(JSON.stringify({ target: options.target, limits: {
-      rps: options.rps, maxInflight: options.inflight, secondsPerLevel: options.seconds,
+      identities: options.identities, rps: options.rps, maxInflight: options.inflight, secondsPerLevel: options.seconds,
       thinkMs: options.thinkMs, mockRecords: options.target === 'mock' ? options.records : null,
       mockBackendDelayMs: options.target === 'mock' ? options.backendDelayMs : null,
-    }, workload: '75% profile, 25% master-data structures; one shared synthetic identity', results }, null, 2));
+    }, workload: '75% profile, 25% master-data structures; synthetic identities shared across virtual users', results }, null, 2));
     if (results.some(result => result.stoppedEarly || result.failures)) process.exitCode = 1;
   } finally {
     await stopApp(app?.child);

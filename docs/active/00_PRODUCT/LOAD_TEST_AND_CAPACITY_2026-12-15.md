@@ -2,7 +2,7 @@
 
 ## Cakupan dan batas
 
-Uji memakai server Node hasil build, autentikasi sintetis, 75% pembacaan profil dan 25% struktur Data Induk. Satu identitas sintetis dipakai bersama oleh seluruh pengguna virtual. Tingkat pengguna menunjukkan jumlah klien virtual. Jumlah permintaan yang benar-benar bersamaan dilaporkan terpisah. Uji loopback memakai layanan Supabase tiruan dengan 1.000 struktur dan penundaan 20 ms. Uji VQE hanya membaca melalui API aplikasi dengan satu tenant uji sementara. Tenant dan profil disuspensi dan akun Auth diblokir sesudah uji. Riwayat audit tetap ada. Tidak ada uji beban Production.
+Uji memakai server Node hasil build, autentikasi sintetis, 75% pembacaan profil dan 25% struktur Data Induk. Akun sintetis dibagi di antara pengguna virtual. Uji mock memakai satu identitas, sedangkan uji VQE terbaru memakai lima identitas lokal dan tiga identitas hosting. Tingkat pengguna menunjukkan jumlah klien virtual. Jumlah permintaan yang benar-benar bersamaan dilaporkan terpisah. Uji loopback memakai layanan Supabase tiruan dengan 1.000 struktur dan penundaan 20 ms. Uji VQE hanya membaca melalui API aplikasi dengan satu tenant uji sementara. Tenant dan profil disuspensi dan akun Auth diblokir sesudah uji. Riwayat audit tetap ada. Tidak ada uji beban Production.
 
 ## Hasil lokal sintetis
 
@@ -18,9 +18,9 @@ Setiap tingkat berlangsung delapan detik dengan waktu pikir 100 ms dan batas laj
 
 Uji lokal dengan backend VQE memakai tingkat 1, 5, dan 10 pengguna virtual, maksimum dua permintaan/detik dan tiga permintaan bersamaan. Sebanyak 25 permintaan berhasil. RSS proses server lokal mencapai sekitar 80 MiB. Ini uji singkat dengan data sintetis terbatas. Kapasitas RAM server hosting dan Supabase tidak diukur dengan metode ini.
 
-Uji bertahap VQE melalui server lokal memakai 10, 25, dan 50 pengguna virtual, maksimum lima permintaan/detik dan delapan permintaan bersamaan. Masing-masing tingkat menyelesaikan 40 permintaan tanpa gagal. Puncak permintaan bersamaan teramati 6, 4, dan 3. Puncak RSS server lokal 91,6 MiB. p95 berturut-turut 854,5 ms, 626,6 ms, dan 596,2 ms.
+Uji VQE melalui server lokal memakai lima akun sintetis, tingkat 10, 25, dan 50 pengguna virtual, maksimum lima permintaan/detik dan delapan permintaan bersamaan. Masing-masing tingkat menyelesaikan 40 permintaan tanpa gagal. Puncak permintaan bersamaan teramati 4, 3, dan 4. Puncak RSS server lokal 91,8 MiB. p95 berturut-turut 727,3 ms, 603,0 ms, dan 656,1 ms.
 
-Untuk uji hosting, target dibatasi ke domain staging utama dan sidik sumber serta target Supabase diverifikasi terlebih dahulu. Build sumber f4acb880 cocok dengan hosting VQE. Uji 1, 3, dan 5 pengguna virtual pada maksimum satu permintaan/detik menyelesaikan 15 permintaan tanpa gagal. Puncak permintaan bersamaan teramati paling tinggi 2. p95 tiap tingkat 820,9 ms, 1.241,6 ms, dan 1.037,6 ms. RAM hosting belum diukur. Hasil tersebut merupakan pemeriksaan singkat dengan identitas sintetis bersama.
+Untuk uji hosting, target dibatasi ke domain staging utama dan sidik sumber serta target Supabase diverifikasi terlebih dahulu. Build sumber f4acb880 cocok dengan hosting VQE. Uji tiga akun sintetis pada tingkat 3, 5, dan 10 pengguna virtual, maksimum dua permintaan/detik, menyelesaikan 48 permintaan tanpa gagal. Puncak permintaan bersamaan teramati 2. p95 tiap tingkat 921,6 ms, 868,5 ms, dan 1.011,4 ms. RAM hosting belum diukur. Hasil tersebut merupakan pemeriksaan singkat dengan identitas sintetis bersama.
 
 ## Menjalankan ulang
 
@@ -30,7 +30,7 @@ Bangun dengan `npm run build`. Contoh lokal tanpa akses jaringan eksternal
 npm run load:erp4 -- --target mock --users 50,250,1000 --seconds 8 --rps 500 --inflight 40 --think-ms 100 --records 1000 --backend-delay-ms 20
 ```
 
-Untuk VQE, gunakan kredensial server staging melalui berkas lingkungan yang diabaikan Git. Set `ERP4_SUPABASE_TEST_TARGET=staging` dan `ERP4_ALLOW_STAGING_MUTATIONS=true`, lalu jalankan melalui pemuat lingkungan yang disetujui. Skrip membuat dan mengisolasi tenant serta akun sintetis. Target `vqe-local` dibatasi 10 permintaan/detik, `vqe-hosted` dua permintaan/detik. Jangan gunakan kunci Production. Jangan kirim nilai secret dalam laporan.
+Untuk VQE, gunakan kredensial server staging melalui berkas lingkungan yang diabaikan Git. Set `ERP4_SUPABASE_TEST_TARGET=staging` dan `ERP4_ALLOW_STAGING_MUTATIONS=true`, lalu jalankan melalui pemuat lingkungan yang disetujui. Skrip membuat dan mengisolasi tenant serta akun sintetis. Gunakan `--identities 5` untuk lima akun lokal. Target `vqe-local` dibatasi 10 permintaan/detik dan 10 akun, `vqe-hosted` dua permintaan/detik dan lima akun. Jangan gunakan kunci Production. Jangan kirim nilai secret dalam laporan.
 
 ## Perlindungan dan kapasitas
 
