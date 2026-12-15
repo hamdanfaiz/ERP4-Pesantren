@@ -33,7 +33,11 @@ test -s "$archive"
 docker exec "$container" createdb -U postgres --template=template0 "$restore_db"
 created=true
 # A new template0 database already contains public, which pg_dump assumes exists.
-docker exec -i "$container" pg_restore -U postgres --exit-on-error --no-owner -d "$restore_db" < "$archive"
+# pg_dump emits a session-only setting requiring superuser rights on hosted PostgreSQL.
+# Keep all restored objects and ACLs while omitting that setting for the postgres role.
+docker exec -i "$container" pg_restore --no-owner --file=- < "$archive" \
+  | sed '/^SET log_min_messages = [a-z_]*;$/d' \
+  | docker exec -i "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_db"
 after="$(docker exec -i "$container" psql -X -qAt -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d "$restore_db" < scripts/fixtures/synthetic-backup-verify.sql)"
 if [[ -z "$before" || "$before" != "$after" ]]; then
   echo 'Restored fixture or catalog fingerprint differs.' >&2
