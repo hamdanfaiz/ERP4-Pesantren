@@ -13,6 +13,8 @@ on:
       - 'docs/active/06_DATABASE/RESTORED_PTSAS_BACKFILL_PREFLIGHT_READ_ONLY.sql'
       - 'scripts/fixtures/ptsas-ledger-versions-2026-12-15.json'
       - 'scripts/diagnose-ptsas-migration-replay.mjs'
+      - 'scripts/lib/ptsas-bridge-candidates.mjs'
+      - 'scripts/test-ptsas-bridge-candidates.mjs'
       - 'scripts/compare-replay-catalog.mjs'
       - 'scripts/compare-schema-rehearsal-catalog.mjs'
       - 'scripts/lib/compare-catalog-summary.mjs'

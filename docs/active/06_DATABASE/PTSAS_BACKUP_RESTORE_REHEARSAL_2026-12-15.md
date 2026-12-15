@@ -70,3 +70,13 @@ Manifest [latihan cutover](../../../scripts/fixtures/ptsas-cutover-rehearsal-202
 `node scripts/test-ptsas-cutover-rehearsal.mjs`
 
 Jika sumber berubah, pemeriksaan akan gagal sampai perubahan ditinjau dan manifest dibuat ulang secara sengaja. Perintah `--emit` hanya menulis manifest ke keluaran standar. Manifest tidak menjalankan migrasi dan tidak memberikan izin promosi. Latihan SQL memakai bridge diagnostik khusus lokal. Pemulihan cadangan data, pemeriksaan data yang bergantung pada isi, peninjauan bridge, dan persetujuan perubahan Production masih diperlukan.
+
+## Kandidat SQL bridge diagnostik
+
+Generator [kandidat bridge](../../../scripts/lib/ptsas-bridge-candidates.mjs) menghasilkan SQL yang sama dengan eksperimen replay sebelumnya. Uji lokal membandingkan ketiga hasil SQL dengan source diagnostik sebelum pemisahan.
+
+Jalankan dari akar repo untuk meninjau satu kandidat, misalnya node scripts/lib/ptsas-bridge-candidates.mjs --emit ga. Pilihan lainnya marketplace dan remaining. Generator hanya mencetak SQL dan tidak membuka koneksi basis data.
+
+Urutan eksperimen lokal memulihkan GA setelah kegagalan yang diharapkan pada 20270412000000. Marketplace dipulihkan jika percobaan ulang menemukan ketidaksesuaian yang diharapkan. Rantai sisanya diperiksa setelah semua versi tertunda berhasil. Pemeriksaan kondisi ada di [diagnostik replay](../../../scripts/diagnose-ptsas-migration-replay.mjs).
+
+Kandidat memerlukan peninjauan definisi, hak akses, kondisi awal, dan uji pada salinan aktual. SQL ini belum disetujui sebagai skrip deployment Production. Jangan menjalankannya langsung pada PTSAS.

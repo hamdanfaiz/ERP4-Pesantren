@@ -501,11 +501,15 @@
   "rehearsal_inputs": [
     {
       "file": "scripts/plan-ptsas-cutover-rehearsal.mjs",
-      "sha256": "867c2f78f4260c1afd02f445c830f3eeba131f8f8316f8ec095c41aa17699444"
+      "sha256": "d3e67e8756f79cacf9c78836bdb7e474dc2cdb9a418a8a5ef25a57ff3baf37bd"
     },
     {
       "file": "scripts/diagnose-ptsas-migration-replay.mjs",
-      "sha256": "96c9b8d26c7c9abae12fcca429773e26760e003377ee2b9b012f203ee2514e8d"
+      "sha256": "2c9fce3a34d7ecf1cbcd59de1a0767a759c382852399b65b464ce24ce71dd268"
+    },
+    {
+      "file": "scripts/lib/ptsas-bridge-candidates.mjs",
+      "sha256": "855a3f105dee4c5d4385ec9e32e54f31842eba0867f20e5de9c1db22831ef2cb"
     },
     {
       "file": "scripts/preflight-supabase-migrations.mjs",

@@ -10,6 +10,7 @@ const reviewPath = 'scripts/fixtures/ptsas-ledger-statement-review-2026-12-15.js
 const inputs = [
   'scripts/plan-ptsas-cutover-rehearsal.mjs',
   'scripts/diagnose-ptsas-migration-replay.mjs',
+  'scripts/lib/ptsas-bridge-candidates.mjs',
   'scripts/preflight-supabase-migrations.mjs',
   'scripts/test-ptsas-ledger-review.mjs',
   'scripts/compare-replay-catalog.mjs',
