@@ -17,7 +17,7 @@ Pemetaan ini bukan UAT visual dan bukan bukti bahwa setiap alur berhasil pada te
 | Impor CSV | Already Implemented | Templat, parsing, pratinjau konflik, dan penyimpanan batch tersedia. Tes parsing CSV dan kelayakan onboarding lulus pada pemeriksaan lokal hari ini. |
 | Onboarding calon diterima menjadi santri | Already Implemented / Needs Validation | Alur menghubungkan kandidat, kelas, kamar, wali, dan nomor induk melalui endpoint transaksi. UAT dengan tenant/role pada build head masih diperlukan. |
 | Tagihan pendaftaran terhubung ke Finance | Needs Integration / Already Implemented behind flags | Komponen kandidat dapat menerbitkan tagihan ke Finance bila flag dan izin terkait aktif. Penerbitan belum diverifikasi pada preview head. |
-| Kanban/seret-tahap, perubahan massal, ekspor CSV massal | Needs Extension | Ada pada `PPDBManagerLegacy.tsx`, tetapi tidak ada pada runtime Supabase. Impor CSV tidak sama dengan ekspor atau perubahan massal. |
+| Papan tahap, perubahan massal, ekspor CSV | Implemented / Needs UI UAT | Runtime menyediakan papan dengan seret atau pilihan tahap, konfirmasi perubahan, dan ekspor CSV sesuai izin. Perubahan massal memakai endpoint kandidat yang sudah dijaga, maksimal 100 per tindakan. |
 | Promosi otomatis berdasarkan nilai, penjadwalan otomatis, pengaturan kuota | Needs Extension / Requires Product Validation | Terdapat pada panel pintar layar lama, tetapi belum dipetakan ke aturan seleksi dan kapasitas Supabase yang dapat diaudit. Jangan menyalin algoritme lama tanpa memvalidasi aturan pesantren. |
 | Sinkronisasi cepat PPDB → CBT | Needs Integration | Tombol lama merujuk ke integrasi CBT, tetapi runtime PPDB Supabase belum memiliki aksi sinkronisasi tersebut. Perlu menetapkan sumber kebenaran dan aturan kelayakan CBT sebelum membangun alur. |
 | Kartu ujian, surat hasil, kuitansi/undangan WhatsApp | Needs Extension / Requires Product Validation | Aksi cetak/PDF/WhatsApp ada di prototipe lama; jalur Supabase aktif belum menyediakan padanannya. Format dan sumber nomor/hasil perlu ditentukan sebelum implementasi. |
@@ -43,7 +43,7 @@ Pemetaan ini bukan UAT visual dan bukan bukti bahwa setiap alur berhasil pada te
 ## Rekomendasi perubahan minimal
 
 1. Tutup UAT Supabase PPDB yang sudah ada lebih dulu: pencarian dan paginasi, penilaian, unggah/unduh dokumen privat, jadwal wawancara, impor CSV, onboarding, serta tagihan dengan izin role berbeda.
-2. Buat spesifikasi singkat untuk enam kemampuan PPDB yang belum memiliki padanan runtime: Kanban/perubahan massal, ekspor CSV, promosi otomatis, kuota/jadwal otomatis, sinkronisasi CBT, dan dokumen/notifikasi cetak/WhatsApp. Terapkan hanya setelah aturan proses dan audit trail jelas.
+2. Validasi kebutuhan PPDB yang masih belum memiliki padanan runtime, termasuk promosi otomatis, kuota/jadwal otomatis, sinkronisasi CBT, serta dokumen/notifikasi cetak dan WhatsApp. Terapkan hanya setelah aturan proses dan audit trail jelas.
 3. Pertahankan laporan pada modul Keuangan & Anggaran. Tambahkan analisis arus kas multi-periode dari sumber transaksi yang ada bila sudah ada kontrak periode, satuan unit, dan definisi saldo yang konsisten.
 4. Putuskan apakah Wali/Santri perlu melihat saldo dan transaksi dompetnya sendiri. Bila ya, buat permission self-service dengan pembatasan relasi wali-santri dan endpoint server; jangan membuka daftar dompet seluruh pesantren.
 5. Jangan menambah migration untuk memperbaiki perbedaan tampilan ini. Minta perubahan skema hanya jika spesifikasi mengungkap data/relasi yang memang belum tersedia.
@@ -59,3 +59,10 @@ Pemetaan ini bukan UAT visual dan bukan bukti bahwa setiap alur berhasil pada te
 ## Gerbang yang tidak berubah
 
 PR #320 tetap Draft sampai UAT preview head selesai. Production PTSAS tidak disentuh: ledger Production memiliki 100 versi dibanding 177 source/VQE, termasuk gap sebelum high-water; urutan 77 versi belum direkonsiliasi dan restore backup Production belum dibuktikan. Dokumen ini bukan rencana migrasi dan tidak mengizinkan penerapan ke Production.
+
+## Pembaruan 15 Desember 2026
+
+- Papan tahap mengelompokkan data yang sudah dimuat dan menampilkan kartu bertahap. Pemindahan memerlukan izin perubahan tahap dan konfirmasi.
+- Perubahan massal memakai PATCH kandidat yang sama dengan formulir individual. Aturan kesiapan dan riwayat audit tetap dijalankan di database. Setiap kandidat disimpan terpisah, sehingga hasil dapat sebagian berhasil. Permintaan yang belum terkonfirmasi tidak dicoba ulang otomatis.
+- Build lokal, TypeScript, RBAC, dan pemeriksaan runtime tanpa Firebase lulus. Tes pengelompokan, batas jumlah dan konkurensi, penanganan kegagalan, serta tampilan papan baca-saja dan dapat diedit tersedia di `scripts/test-ppdb-bulk-stage.ts`. UAT interaksi pada tenant staging masih diperlukan.
+- Integrasi CBT, promosi otomatis, kuota, penjadwalan otomatis, dan keluaran surat tetap memerlukan validasi kebutuhan. Tidak ada migrasi atau perubahan database Production dalam perubahan ini.

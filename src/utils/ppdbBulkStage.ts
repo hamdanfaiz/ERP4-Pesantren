@@ -5,6 +5,16 @@ export const PPDB_BULK_STAGE_LIMIT = 100;
 type CandidateStage = { id: string; stage: PpdbStage };
 export type PpdbBulkStageResult = { id: string; outcome: "saved" | "unchanged" | "unconfirmed" };
 
+export function groupPpdbCandidatesByStage<T extends { stage: PpdbStage }>(candidates: readonly T[]): Record<PpdbStage, T[]> {
+  const groups: Record<PpdbStage, T[]> = {
+    Registered: [], "Document Review": [], "Entry Exam": [], Interview: [], Accepted: [], Rejected: [],
+  };
+  for (const candidate of candidates) {
+    if (PPDB_STAGES.includes(candidate.stage)) groups[candidate.stage].push(candidate);
+  }
+  return groups;
+}
+
 // Each write uses the existing guarded, tenant-scoped candidate endpoint.
 // A rejected or interrupted request may have reached the server, so never retry it automatically.
 export async function applyPpdbBulkStage(

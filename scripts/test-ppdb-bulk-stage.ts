@@ -1,5 +1,31 @@
 import assert from "node:assert/strict";
-import { applyPpdbBulkStage, PPDB_BULK_STAGE_LIMIT, type PpdbStage } from "../src/utils/ppdbBulkStage";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PpdbStageBoard } from "../src/components/PpdbStageBoard";
+import { applyPpdbBulkStage, groupPpdbCandidatesByStage, PPDB_BULK_STAGE_LIMIT, PPDB_STAGES, type PpdbStage } from "../src/utils/ppdbBulkStage";
+
+const board = groupPpdbCandidatesByStage([
+  { id: "a", stage: "Registered" as const },
+  { id: "b", stage: "Interview" as const },
+  { id: "c", stage: "Registered" as const },
+]);
+assert.deepEqual(Object.keys(board), [...PPDB_STAGES]);
+assert.deepEqual(board.Registered.map((candidate) => candidate.id), ["a", "c"]);
+assert.deepEqual(board.Interview.map((candidate) => candidate.id), ["b"]);
+assert.equal(board.Accepted.length, 0);
+
+const labels = Object.fromEntries(PPDB_STAGES.map((stage) => [stage, stage])) as Record<PpdbStage, string>;
+const cards = Array.from({ length: 26 }, (_, index) => ({
+  id: String(index), registrationId: `PPDB-${index}`, name: `Calon ${index}`, stage: "Registered" as const,
+}));
+const renderBoard = (canMove: boolean) => renderToStaticMarkup(React.createElement(PpdbStageBoard, {
+  candidates: cards, labels, canMove, onMove: () => {},
+}));
+assert.doesNotMatch(renderBoard(false), /<select|draggable="true"/, "read-only boards cannot move candidates");
+const editableBoard = renderBoard(true);
+assert.match(editableBoard, /<select/, "keyboard-accessible moves are available to authorized users");
+assert.match(editableBoard, /Tampilkan 25 berikutnya/);
+assert.doesNotMatch(editableBoard, /PPDB-25<\/div>/, "large columns render incrementally");
 
 const calls: Array<[string, PpdbStage]> = [];
 let active = 0;

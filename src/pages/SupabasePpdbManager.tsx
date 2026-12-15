@@ -10,6 +10,7 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { getEligibleSupabaseOnboardingRooms, isActiveOnboardingStructure } from "../utils/ppdbOnboardingRooms";
 import { isRolePermissionAllowed } from "../rbac";
 import { applyPpdbBulkStage, PPDB_BULK_STAGE_LIMIT, PPDB_STAGES, type PpdbStage } from "../utils/ppdbBulkStage";
+import { PpdbStageBoard } from "../components/PpdbStageBoard";
 
 type Stage = PpdbStage;
 type CandidateBill = { id: string; feeType: string; period: string; amount: number; paidAmount: number; status: string };
@@ -364,6 +365,7 @@ export function SupabasePpdbManager() {
   const [loadedQueryKey, setLoadedQueryKey] = useState("");
   const [savingId, setSavingId] = useState("");
   const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
+  const [boardView, setBoardView] = useState(false);
   const [bulkStage, setBulkStage] = useState<Stage | "">("");
   const [bulkConfirm, setBulkConfirm] = useState(false);
   const [bulkSaving, setBulkSaving] = useState(false);
@@ -392,6 +394,7 @@ export function SupabasePpdbManager() {
   const searchTerm = search.trim();
   const serverSearch = canReadCandidateDirectory && searchTerm.length >= 3 ? searchTerm : "";
   const queryKey = JSON.stringify([serverSearch, stageFilter === "All" ? null : stageFilter]);
+  const showBoard = boardView && canReadCandidateDirectory && canReadSelectionStatus;
   const onboardingClasses = onboardingStructures.filter((item) => item.category === "Kelas" && isActiveOnboardingStructure(item));
   const onboardingRooms = getEligibleSupabaseOnboardingRooms(onboardingStructures, onboardingCandidate?.gender);
 
@@ -481,6 +484,18 @@ export function SupabasePpdbManager() {
 
   const updateDraft = (candidate: Candidate, patch: Partial<CandidateDraft>) => {
     setDrafts((current) => ({ ...current, [candidate.id]: { ...draftFor(candidate), ...patch } }));
+  };
+
+  const changeCandidateView = (board: boolean) => {
+    if (bulkRunning.current) return;
+    setBoardView(board); setBulkSelected(new Set()); setBulkStage(""); setBulkConfirm(false);
+    if (board) setStageFilter("All");
+  };
+
+  const requestBoardMove = (id: string, stage: Stage) => {
+    if (!canUpdateStage || bulkRunning.current || queryLoading || Object.keys(drafts).length) return;
+    if (!candidates.some((candidate) => candidate.id === id && candidate.stage !== stage)) return;
+    setBulkSelected(new Set([id])); setBulkStage(stage); setBulkConfirm(true);
   };
 
   const toggleBulkCandidate = (id: string) => {
@@ -747,10 +762,18 @@ export function SupabasePpdbManager() {
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={canReadCandidateDirectory ? "Cari nama, nomor pendaftaran, sekolah, telepon" : "Pencarian identitas tidak diizinkan"} disabled={!canReadCandidateDirectory} className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>{searchTerm.length > 0 && searchTerm.length < 3 && <p role="note" className="mt-1 text-xs text-slate-500">Pencarian seluruh pesantren memerlukan minimal 3 karakter.</p>}</div>
-          <select aria-label="Filter tahap PPDB" value={stageFilter} disabled={!canReadSelectionStatus} onChange={(event) => setStageFilter(event.target.value as "All" | Stage)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-950 dark:text-white"><option value="All">{canReadSelectionStatus ? "Semua tahap" : "Filter tahap tidak diizinkan"}</option>{canReadSelectionStatus && STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>
+          <select aria-label="Filter tahap PPDB" value={stageFilter} disabled={!canReadSelectionStatus || showBoard} onChange={(event) => setStageFilter(event.target.value as "All" | Stage)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-950 dark:text-white"><option value="All">{canReadSelectionStatus ? "Semua tahap" : "Filter tahap tidak diizinkan"}</option>{canReadSelectionStatus && STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>
         </div>
         {canExportCandidates && <p className="-mt-2 mb-4 text-xs text-slate-500">Ekspor mengikuti pencarian dan tahap yang dipilih. Kolom yang tidak diizinkan tidak ikut disertakan; maksimal 10.000 calon per berkas.</p>}
-        {canUpdateStage && <div className="mb-4 space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
+        {canReadCandidateDirectory && canReadSelectionStatus && <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-slate-500">Tampilan</span>
+          {[false, true].map((board) => <button key={String(board)} type="button" aria-pressed={showBoard === board}
+            disabled={bulkSaving} onClick={() => changeCandidateView(board)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${showBoard === board ? "bg-emerald-600 text-white" : "border border-slate-300 dark:border-white/15"}`}>
+            {board ? "Papan tahap" : "Daftar"}
+          </button>)}
+        </div>}
+        {canUpdateStage && !showBoard && <div className="mb-4 space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Perubahan tahap massal</span>
             <button type="button" disabled={queryLoading || bulkSaving || candidates.length === 0} onClick={() => {
@@ -766,8 +789,10 @@ export function SupabasePpdbManager() {
             <button type="button" disabled={!bulkStage || !bulkSelected.size || queryLoading || bulkSaving || Object.keys(drafts).length > 0} onClick={() => setBulkConfirm(true)} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Tinjau perubahan</button>
           </div>
           {Object.keys(drafts).length > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">Simpan atau muat ulang perubahan formulir individual sebelum mengubah tahap secara massal.</p>}
-          {bulkUnconfirmed.length > 0 && <div role="alert" className="text-xs text-amber-700 dark:text-amber-300">Periksa kembali tahap untuk nomor pendaftaran berikut sebelum mencoba lagi. {bulkUnconfirmed.join(", ")}</div>}
         </div>}
+        {canUpdateStage && bulkUnconfirmed.length > 0 && <div role="alert" className="mb-4 text-xs text-amber-700 dark:text-amber-300">Periksa kembali tahap untuk nomor pendaftaran berikut sebelum mencoba lagi. {bulkUnconfirmed.join(", ")}</div>}
+        {showBoard && canUpdateStage && Object.keys(drafts).length > 0 && <p className="mb-3 text-xs text-amber-700 dark:text-amber-300">Simpan atau muat ulang perubahan formulir individual sebelum memindahkan tahap.</p>}
+        {showBoard && <p className="mb-3 text-xs text-slate-500">Jumlah pada papan mengikuti data yang sudah dimuat. Gunakan tombol muat berikutnya untuk menampilkan data tambahan.</p>}
         {bulkConfirm && bulkStage && canUpdateStage && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
           <section role="dialog" aria-modal="true" aria-labelledby="ppdb-bulk-title" className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-white/10 dark:bg-slate-900">
             <h2 id="ppdb-bulk-title" className="text-lg font-semibold text-slate-900 dark:text-white">Konfirmasi perubahan tahap</h2>
@@ -780,6 +805,7 @@ export function SupabasePpdbManager() {
         </div>}
         {queryLoading ? <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat daftar PPDB pesantren…</div>
           : candidates.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-white/10">{searchTerm.length > 0 && searchTerm.length < 3 ? "Masukkan minimal 3 karakter untuk mencari semua pendaftar pesantren." : serverSearch || stageFilter !== "All" ? "Tidak ada calon santri yang cocok dengan filter." : "Belum ada calon santri untuk pesantren ini."}</div>
+          : showBoard ? <PpdbStageBoard candidates={candidates} labels={STAGE_LABELS} canMove={canUpdateStage && !bulkSaving && !queryLoading && Object.keys(drafts).length === 0} onMove={requestBoardMove} />
           : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500 dark:border-white/10"><th className="px-3 py-3">Pendaftar</th><th className="px-3 py-3">Sekolah / jenjang</th><th className="px-3 py-3">Tanggal</th><th className="px-3 py-3">Tahap</th><th className="px-3 py-3"></th></tr></thead><tbody>{candidates.map((candidate) => {
             const draft = draftFor(candidate);
             const expanded = expandedId === candidate.id;
