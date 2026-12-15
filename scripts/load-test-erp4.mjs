@@ -103,7 +103,7 @@ async function startMock(options) {
     token: mockToken };
 }
 
-async function createVqeFixture(identities) {
+export async function createVqeFixture(identities) {
   const { getSupabaseTestEnvironment } = await import('./supabase-test-environment.mjs');
   const { createClient } = await import('@supabase/supabase-js');
   const { isolateSyntheticTenantFixture } = await import('./synthetic-tenant-fixture.mjs');
@@ -142,7 +142,10 @@ async function createVqeFixture(identities) {
   }
 }
 
-async function startApp(backend) {
+export async function startApp(backend, { writeConcurrencyLimit } = {}) {
+  if (writeConcurrencyLimit !== undefined && (!Number.isSafeInteger(writeConcurrencyLimit) || writeConcurrencyLimit < 1 || writeConcurrencyLimit > 128)) {
+    throw new Error("Batas tulis pengujian tidak valid.");
+  }
   const reservation = createServer();
   const port = await listen(reservation);
   await close(reservation);
@@ -151,7 +154,8 @@ async function startApp(backend) {
   Object.assign(env, { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port),
     SUPABASE_URL: backend.url, SUPABASE_SECRET_KEY: backend.key,
     VITE_SUPABASE_URL: backend.url, VITE_SUPABASE_PUBLISHABLE_KEY: backend.anonKey,
-    SUPABASE_MASTER_DATA_RUNTIME_ENABLED: 'true' });
+    SUPABASE_MASTER_DATA_RUNTIME_ENABLED: 'true',
+    ...(writeConcurrencyLimit === undefined ? {} : { ERP4_WRITE_CONCURRENCY_LIMIT: String(writeConcurrencyLimit) }) });
   const child = fork(path.join(root, 'dist', 'server.cjs'), [], {
     cwd: root, env, execArgv: ['--require', path.join(root, 'scripts', 'load-test-memory-probe.cjs')],
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true,
@@ -182,7 +186,7 @@ async function startApp(backend) {
   } catch (error) { child.kill(); throw error; }
 }
 
-async function stopApp(child) {
+export async function stopApp(child) {
   if (!child || child.exitCode !== null) return;
   child.kill('SIGTERM');
   await Promise.race([new Promise(resolve => child.once('exit', resolve)), sleep(3000)]);

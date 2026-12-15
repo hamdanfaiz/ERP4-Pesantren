@@ -5,6 +5,7 @@ import { PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS } from "./src/publicRuntimeConfigKeys
 import { createHash, randomUUID } from "node:crypto";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
 import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
+import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
@@ -590,6 +591,7 @@ async function startServer() {
   const readConcurrencyLimit = resolveReadConcurrencyLimit(process.env.ERP4_READ_CONCURRENCY_LIMIT);
   const limitExpensiveRead = createReadConcurrencyLimiter(readConcurrencyLimit);
   const limitAllReads = createApiReadConcurrencyLimiter(Math.min(256, readConcurrencyLimit * 2));
+  const limitAllWrites = createApiWriteConcurrencyLimiter(resolveWriteConcurrencyLimit(process.env.ERP4_WRITE_CONCURRENCY_LIMIT));
   const configuredPort = Number.parseInt(process.env.PORT || "3000", 10);
   const PORT = Number.isInteger(configuredPort) && configuredPort > 0 && configuredPort <= 65535
     ? configuredPort
@@ -616,8 +618,9 @@ async function startServer() {
     }) as typeof res.json;
     next();
   });
-  app.use(express.json({ limit: "5mb" }));
   app.use(limitAllReads);
+  app.use(limitAllWrites);
+  app.use(express.json({ limit: "5mb" }));
 
   app.get("/runtime-config.json", (_req, res) => {
     const config = Object.fromEntries(

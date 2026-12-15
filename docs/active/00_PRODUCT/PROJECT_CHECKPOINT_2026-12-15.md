@@ -162,3 +162,7 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 ## Uji beban dan perlindungan permintaan
 
 [Uji beban dan kapasitas](LOAD_TEST_AND_CAPACITY_2026-12-15.md) mencatat pengujian loopback sampai 1.000 pengguna virtual dengan batas 40 permintaan bersamaan, puncak RSS sekitar 302 MiB, serta uji baca VQE berkecepatan rendah. Pembatas baca berat per proses mengembalikan 503 dan Retry-After ketika penuh. Kapasitas hosting, beban tulis, dan beban basis data pada skala produksi tetap memerlukan pengukuran tersendiri.
+
+## Uji tulis dan perlindungan overload
+
+[Uji kapasitas terbaru](LOAD_TEST_AND_CAPACITY_2026-12-15.md) memverifikasi 28 tulis-baca VQE, hingga 8 tulis dan 8 baca bersamaan. Pembatas tulis API berlaku sebelum penguraian JSON. Uji batas satu tulis menerima satu dari delapan permintaan. UAT VQE 19/19 lulus pada runtime baru. Production belum diubah. Pemulihan data aktual dan peninjauan migrasi tetap diperlukan. Estimasi keseluruhan sekitar 70%.

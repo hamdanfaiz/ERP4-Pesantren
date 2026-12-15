@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { createRequestConcurrencyLimiter } from "./requestConcurrency";
 
 // Shared by the selected expensive read routes in one Node.js process.
 export function resolveReadConcurrencyLimit(value: string | undefined): number {
@@ -11,30 +12,7 @@ export function resolveReadConcurrencyLimit(value: string | undefined): number {
   return limit;
 }
 
-export function createReadConcurrencyLimiter(limit: number): RequestHandler {
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 256) throw new Error("Batas pembacaan tidak valid.");
-  let active = 0;
-  return (_req, res, next) => {
-    if (active >= limit) {
-      res.setHeader("Retry-After", "1");
-      res.setHeader("Cache-Control", "no-store");
-      res.status(503).json({ code: "SERVER_BUSY", error: "Layanan sedang sibuk. Silakan coba kembali." });
-      return;
-    }
-    active++;
-    let released = false;
-    const release = () => {
-      if (released) return;
-      released = true;
-      active--;
-      res.off("finish", release);
-      res.off("close", release);
-    };
-    res.once("finish", release);
-    res.once("close", release);
-    next();
-  };
-}
+export const createReadConcurrencyLimiter = createRequestConcurrencyLimiter;
 
 export function createApiReadConcurrencyLimiter(limit: number): RequestHandler {
   const gate = createReadConcurrencyLimiter(limit);

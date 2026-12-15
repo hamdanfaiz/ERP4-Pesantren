@@ -56,8 +56,12 @@ jobs:
       - name: Ensure all package test scripts run in CI
         run: npm run test:ci-coverage
 
+      - name: Verify VQE write-load safeguards
+        run: node scripts/test-vqe-write-load-guard.mjs
       - name: Verify load harness safeguards
         run: npm run test:load-harness
+      - name: Verify write concurrency protection
+        run: npm run test:write-concurrency
       - name: Verify read concurrency protection
         run: npm run test:read-concurrency
 

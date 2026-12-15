@@ -34,7 +34,7 @@ Untuk VQE, gunakan kredensial server staging melalui berkas lingkungan yang diab
 
 ## Perlindungan dan kapasitas
 
-Pembatas pada `src/server/readConcurrency.ts` membatasi GET dan HEAD API per proses Node. Batas umum adalah dua kali `ERP4_READ_CONCURRENCY_LIMIT`, paling banyak 256. Rute baca berat yang dipilih memiliki batas tersendiri, dengan nilai awal 48 dan rentang konfigurasi 1–256. Ketika penuh, server mengembalikan 503 dengan `Retry-After: 1`. Slot dilepas ketika respons selesai atau koneksi ditutup. Operasi tulis dan pemeriksaan kesehatan tidak dibatasi oleh mekanisme ini. Permintaan yang sudah terputus dapat meninggalkan pekerjaan upstream yang masih berjalan.
+Pembatas pada `src/server/readConcurrency.ts` membatasi GET dan HEAD API per proses Node. Batas umum adalah dua kali `ERP4_READ_CONCURRENCY_LIMIT`, paling banyak 256. Rute baca berat yang dipilih memiliki batas tersendiri, dengan nilai awal 48 dan rentang konfigurasi 1–256. Ketika penuh, server mengembalikan 503 dengan `Retry-After: 1`. Slot dilepas ketika respons selesai atau koneksi ditutup. Operasi tulis memiliki pembatas terpisah. Pemeriksaan kesehatan tidak dibatasi oleh mekanisme baca. Permintaan yang sudah terputus dapat meninggalkan pekerjaan upstream yang masih berjalan.
 
 Untuk perencanaan produksi, ukur RSS per instans dalam durasi panjang dengan data dan identitas yang representatif. Sediakan ruang untuk OS, proses lain, dan lonjakan. Tambahkan instans sesuai hasil pengukuran dan batas koneksi basis data. Pantau RSS, heap, CPU, jeda event loop, p95/p99, respons 503/5xx, serta koneksi dan latensi basis data. Atur batas koneksi dan laju pada proxy, terapkan batas waktu upstream, serta gunakan pengulangan bertahap pada operasi baca yang aman. Uji tulis, variasi tenant, dan lonjakan nyata masih diperlukan di lingkungan terisolasi. Angka di atas belum menetapkan kapasitas pengguna Production.
 Sebagai ilustrasi lokal, puncak 314 MiB dengan cadangan 50% membutuhkan sekitar 471 MiB untuk proses Node pada beban sintetis ini. Tambahkan kebutuhan OS dan proses lain. Angka tersebut belum dapat digunakan untuk menentukan ukuran server produksi.
@@ -45,3 +45,19 @@ Sebagai ilustrasi lokal, puncak 314 MiB dengan cadangan 50% membutuhkan sekitar 
 Pembacaan katalog PTSAS pada 15 Desember 2026 mencatat ukuran basis data 31.184.563 byte (29,74 MiB). Sebanyak 162 tabel pada schema public dan private memakai sekitar 11,63 MiB termasuk indeks dan TOAST. Tabel terbesar dalam sampel adalah candidates, sekitar 552 KiB. Angka baris dari pg_stat_user_tables merupakan perkiraan statistik.
 
 [SQL baca-saja](../06_DATABASE/PTSAS_CAPACITY_METADATA_READ_ONLY.sql) mengambil ukuran katalog tanpa membaca isi baris aplikasi. Ukuran ini tidak mencakup objek Storage di luar basis data, kapasitas RAM, atau proyeksi beban serentak. Data PTSAS saat ini belum mewakili pesantren besar. Perencanaan kapasitas memerlukan pengujian dengan volume representatif, pemantauan hosting dan basis data, serta pengukuran latensi tulis dan koneksi.
+
+## Uji tulis dan pembatas terbaru
+
+Runtime dengan sidik 91efa829905cf79abb439f53e2f406f84da6cad4d08cc6b0ebea087f5f0b6e7e diuji pada 15 Desember 2026. Empat akun sintetis VQE menjalankan dua gelombang di tiap tingkat. Uji mencatat 28 penyimpanan Gedung dan 28 pembacaan bersamaan, lalu memverifikasi semua ID unik dan membaca ulang 28 data.
+
+| Tulis bersamaan | Puncak HTTP baca dan tulis | p95 tulis | p95 baca | Gagal |
+| --- | --- | --- | --- | --- |
+| 2 | 4 | 2.198,1 ms | 1.564,5 ms | 0 |
+| 4 | 8 | 1.202,5 ms | 959,9 ms | 0 |
+| 8 | 16 | 1.505,1 ms | 1.478,4 ms | 0 |
+
+Puncak RSS server Node lokal 92,9 MiB dari dasar 72,1 MiB. Uji tambahan dengan batas satu tulis menerima satu dari delapan permintaan bersamaan dan menolak tujuh dengan 503 dan Retry-After. Baca ulang memastikan permintaan yang ditolak tidak membuat data. Tenant dan profil uji disuspensi, akun Auth diblokir. Jejak audit tetap tersimpan.
+
+Pembatas POST, PUT, PATCH, dan DELETE API berlaku per proses sebelum penguraian JSON. Nilai awal ERP4_WRITE_CONCURRENCY_LIMIT adalah 32 dengan rentang 1–128. Respons SERVER_BUSY berarti permintaan ditolak sebelum masuk ke handler. Untuk kegagalan jaringan atau batas waktu, periksa hasil transaksi sebelum mengulang. Koneksi yang ditutup dapat meninggalkan pekerjaan upstream yang masih berlangsung. Ukur beban lintas proses, durasi tulis, kapasitas basis data, dan pola transaksi lain sebelum menetapkan batas produksi.
+
+Uji mock terbaru dengan 1.000 pengguna virtual dan maksimal 40 HTTP bersamaan mencatat puncak RSS 294,4 MiB dan p95 218,1 ms. Uji jenuh terpisah menolak 53 dari 151 permintaan dengan 503 dan berhenti sesuai ambang. Pengujian ini menggunakan layanan Supabase tiruan. RAM hosting dan basis data belum diukur.
