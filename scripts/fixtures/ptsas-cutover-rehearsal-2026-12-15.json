@@ -501,7 +501,7 @@
   "rehearsal_inputs": [
     {
       "file": "scripts/plan-ptsas-cutover-rehearsal.mjs",
-      "sha256": "d3e67e8756f79cacf9c78836bdb7e474dc2cdb9a418a8a5ef25a57ff3baf37bd"
+      "sha256": "b2e98264f7e518414275286ce25668268b25aa71d7f6a3954a2ebb1e06d638c2"
     },
     {
       "file": "scripts/diagnose-ptsas-migration-replay.mjs",
@@ -576,8 +576,16 @@
       "sha256": "e9daef5bd8b754792066683c01e7d618e2fdd440811481517f20077afc91a561"
     },
     {
+      "file": "scripts/encrypted-archive.mjs",
+      "sha256": "f5b1bcd474e746b6fdb18c09f5fefeef5825bdedb85897c5eb76e069b5deb524"
+    },
+    {
+      "file": "scripts/test-encrypted-archive.mjs",
+      "sha256": "9ab4986c66c8fd2f17fd08b18f8734b10474b981a36dd113e7b5580534ba0252"
+    },
+    {
       "file": "scripts/test-synthetic-backup-restore.sh",
-      "sha256": "dae73adccf70d9edfc192b82b62fb84f1b16d93b5a4ec07ac0561d2f05b8b5c8"
+      "sha256": "6be9530971a6196b8f8d7de90aa973de44e2d8cc36db3d20e65a9b0ceca9b80b"
     }
   ],
   "production_gates": [

@@ -27,6 +27,8 @@ const inputs = [
   'docs/active/06_DATABASE/SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql',
   'docs/active/06_DATABASE/PTSAS_EDUCATION_SEED_RESTORE_READ_ONLY.sql',
   'docs/active/06_DATABASE/RESTORED_PTSAS_BACKFILL_PREFLIGHT_READ_ONLY.sql',
+  'scripts/encrypted-archive.mjs',
+  'scripts/test-encrypted-archive.mjs',
   'scripts/test-synthetic-backup-restore.sh',
 ];
 const digest = (value) => createHash('sha256').update(value).digest('hex');

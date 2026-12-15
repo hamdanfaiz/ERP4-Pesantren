@@ -27,6 +27,8 @@ on:
       - 'scripts/test-catalog-fingerprint-comparison.mjs'
       - 'scripts/fixtures/public-catalog-fingerprint.sql'
       - 'scripts/fixtures/synthetic-backup-*.sql'
+      - 'scripts/encrypted-archive.mjs'
+      - 'scripts/test-encrypted-archive.mjs'
       - 'scripts/test-synthetic-backup-restore.sh'
       - 'scripts/fixtures/operational-function-chain-fingerprints.sql'
       - 'scripts/compare-operational-function-fingerprints.mjs'

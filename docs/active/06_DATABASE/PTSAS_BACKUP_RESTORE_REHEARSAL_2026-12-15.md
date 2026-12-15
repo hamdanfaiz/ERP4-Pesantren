@@ -80,3 +80,9 @@ Jalankan dari akar repo untuk meninjau satu kandidat, misalnya node scripts/lib/
 Urutan eksperimen lokal memulihkan GA setelah kegagalan yang diharapkan pada 20270412000000. Marketplace dipulihkan jika percobaan ulang menemukan ketidaksesuaian yang diharapkan. Rantai sisanya diperiksa setelah semua versi tertunda berhasil. Pemeriksaan kondisi ada di [diagnostik replay](../../../scripts/diagnose-ptsas-migration-replay.mjs).
 
 Kandidat memerlukan peninjauan definisi, hak akses, kondisi awal, dan uji pada salinan aktual. SQL ini belum disetujui sebagai skrip deployment Production. Jangan menjalankannya langsung pada PTSAS.
+
+### Arsip sintetis terenkripsi
+
+Uji CI membuat kunci acak sementara untuk data sintetis, mengenkripsi keluaran pg_dump dengan AES-256-GCM, memverifikasi integritas sebelum dekripsi, lalu memulihkan ke basis lokal terisolasi. [Uji arsip](../../../scripts/test-encrypted-archive.mjs) juga memeriksa penolakan kunci salah, arsip rusak, dan penimpaan berkas.
+
+Format dan penyimpanan kunci sementara ini khusus uji sintetis. Pemulihan data aktual memerlukan izin, pengelolaan kunci terpisah yang disetujui, koneksi pencadangan yang aman, serta prosedur Auth dan Storage. Tidak ada cadangan data PTSAS yang dibuat oleh uji ini.

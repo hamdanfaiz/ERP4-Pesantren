@@ -84,6 +84,8 @@ jobs:
         run: npm run test:migration-preflight
       - name: Verify PTSAS Tahfidz preflight generator
         run: node scripts/test-ptsas-tahfidz-preflight.mjs
+      - name: Verify encrypted archive safeguards
+        run: node scripts/test-encrypted-archive.mjs
       - name: Verify PTSAS bridge candidates
         run: node scripts/test-ptsas-bridge-candidates.mjs
       - name: Verify PTSAS migration risk inventory
