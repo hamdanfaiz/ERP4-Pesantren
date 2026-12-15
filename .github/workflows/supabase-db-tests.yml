@@ -491,6 +491,9 @@ jobs:
       - name: Verify legacy PPDB import preview logic
         run: npm run test:ppdb-legacy-import
 
+      - name: Verify guarded PPDB bulk stage updates
+        run: npm run test:ppdb-bulk-stage
+
       - name: Verify API auth and tenant isolation
         run: npm run test:api:auth-tenant
 
