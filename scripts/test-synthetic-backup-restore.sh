@@ -40,7 +40,7 @@ created=true
 docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_db" -c 'DROP SCHEMA public;'
 # Prepare the extension schema used by the application's SQL functions.
 docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_db" -c \
-  'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;'
+  'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;'
 # Managed realtime functions require superuser-only settings. The scoped archive
 # restores application, Auth and ledger objects with their grants into this isolated database.
 docker exec -i "$container" pg_restore -U postgres --exit-on-error --no-owner -d "$restore_db" < "$archive"

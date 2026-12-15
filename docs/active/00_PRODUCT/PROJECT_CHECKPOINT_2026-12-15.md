@@ -92,3 +92,11 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 - Pembacaan HTTP publik pada dua alamat hosting mengembalikan 200. Versi commit dan fungsi setelah login belum dapat dibuktikan dari respons publik.
 - Ledger terakhir yang dibaca menunjukkan 178 versi VQE, 100 PTSAS, dan 78 versi source belum tercatat di PTSAS. Sebanyak 49 berada pada atau sebelum batas tertinggi ledger PTSAS. Catatan 177 dan 77 di bagian sebelumnya adalah hasil pemeriksaan terdahulu.
 - Estimasi tetap sekitar **87%** untuk source/runtime dan **68%** keseluruhan. Pemulihan data aktual PTSAS, rekonsiliasi migrasi pada salinan, dan UAT deployment terbaru masih terbuka. Production tidak diubah.
+
+## Pembaruan CI dan katalog terakhir
+
+- [CI head cefbfc4](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49500971813) lulus 3 dari 3 job. Sembilan rangkaian UAT modul sintetis serta penjaga target lokal/VQE lulus pada Supabase lokal CI. UAT VQE Laundry juga lulus.
+- Pemeriksaan katalog baca-saja PTSAS menemukan 162 dari 162 tabel publik dengan RLS aktif dan dipaksa, 5 kebijakan, serta 4 fungsi SECURITY DEFINER yang dapat dieksekusi authenticated. VQE memiliki 191 dari 191 tabel, 6 kebijakan, dan empat helper setara di schema private. Tidak ada tabel yang dapat dibaca anon pada kedua proyek. Ini belum membuktikan seluruh perilaku otorisasi.
+- Kedua alamat hosting merespons `/health/live` dan `/health/ready` dengan HTTP 200. Status ini mencakup kesiapan penyimpanan identitas, tanpa membuktikan commit yang dilayani atau UAT setelah login.
+- Simulasi replay dengan bridge memeriksa 78 migrasi tertunda dan data sintetis. Perbandingan katalog melaporkan 17 sidik posisi kolom berbeda tanpa objek tambahan atau hilang. Replay tanpa bridge tetap gagal. [Diagnostik head cefbfc4](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49500971814) gagal pada uji pemulihan karena ekstensi indeks trigram belum disiapkan di basis pemulihan. Bootstrap ekstensi telah diperbaiki untuk pengujian berikutnya.
+- Promosi PTSAS tetap tertahan sampai urutan migrasi dan pemulihan data aktual dibuktikan pada salinan terisolasi. Tidak ada perubahan Production. Estimasi source/runtime sekitar **87%** dan keseluruhan sekitar **68%** masih bersifat perkiraan.
