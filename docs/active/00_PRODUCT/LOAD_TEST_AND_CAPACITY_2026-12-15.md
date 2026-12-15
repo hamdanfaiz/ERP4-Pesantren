@@ -106,3 +106,27 @@ Tidak ada kegagalan. Satu tenant dan sepuluh profil sintetis disuspensi, serta a
 Build hosting cocok dengan sidik sumber lokal sebelum pengujian. Lima identitas sintetis dipakai bersama oleh 3, 10, dan 20 pengguna virtual. Batas dua permintaan per detik dan lima HTTP bersamaan. Sebanyak 60/60 permintaan berhasil. Puncak HTTP bersamaan teramati masing-masing 2, 3, dan 3. p95 masing-masing 892,5 ms, 970,3 ms, dan 1.588,1 ms. RSS hosting tidak tersedia. Pengguna uji diisolasi sesudah pengujian.
 
 Latensi pada tingkat terakhir perlu diperiksa pada pengujian lebih panjang dengan variasi data. Pengujian singkat ini tidak menetapkan kapasitas hosting pada beban besar.
+
+### Gelombang baca dengan sesi berbeda — 16 Desember 2026
+
+Runtime lokal terhubung ke VQE dengan 10 akun sintetis berbeda. Setiap gelombang
+mengirim satu permintaan per akun secara serentak dari klien, tiga gelombang per
+tingkat. Beban mencampur profil dan struktur Data Induk.
+
+| Sesi | Puncak HTTP klien | Berhasil | p95 | p99 |
+| --- | --- | --- | --- | --- |
+| 2 | 2 | 6/6 | 959,5 ms | 959,5 ms |
+| 5 | 5 | 15/15 | 757,5 ms | 757,5 ms |
+| 10 | 10 | 30/30 | 784,1 ms | 839,2 ms |
+
+RSS Node lokal naik dari 73,3 menjadi puncak teramati 90,3 MiB, dengan heap
+puncak 22,4 MiB. Sampel diambil berkala sehingga lonjakan sangat singkat dapat
+terlewat. Puncak klien mencakup waktu jaringan dan tidak membuktikan semua
+handler berjalan bersamaan. Pengukuran tidak mencakup RAM Supabase atau hosting.
+
+Dengan batas baca berat satu, gelombang sepuluh permintaan menerima satu respons
+200 dan sembilan respons 503 dengan Retry-After. Pembacaan berikutnya kembali 200.
+Satu tenant dan sepuluh akun sintetis diisolasi setelah uji. Ulangi melalui
+`scripts/load-test-vqe-read-bursts.mjs` memakai konfigurasi VQE yang diabaikan Git,
+`ERP4_SUPABASE_TEST_TARGET=staging`, dan `ERP4_ALLOW_STAGING_MUTATIONS=true`.
+Build harus cocok dengan sumber. Pengujian ini tidak menerima target Production.

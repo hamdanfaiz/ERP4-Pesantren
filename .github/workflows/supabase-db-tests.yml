@@ -60,6 +60,8 @@ jobs:
         run: node scripts/test-vqe-write-load-guard.mjs
       - name: Verify load harness safeguards
         run: npm run test:load-harness
+      - name: Verify distinct-session read burst safeguards
+        run: node scripts/test-vqe-read-bursts.mjs
       - name: Verify write concurrency protection
         run: npm run test:write-concurrency
       - name: Verify read concurrency protection

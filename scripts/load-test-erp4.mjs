@@ -142,7 +142,10 @@ export async function createVqeFixture(identities) {
   }
 }
 
-export async function startApp(backend, { writeConcurrencyLimit } = {}) {
+export async function startApp(backend, { writeConcurrencyLimit, readConcurrencyLimit } = {}) {
+  if (readConcurrencyLimit !== undefined && (!Number.isSafeInteger(readConcurrencyLimit) || readConcurrencyLimit < 1 || readConcurrencyLimit > 256)) {
+    throw new Error("Batas baca pengujian tidak valid.");
+  }
   if (writeConcurrencyLimit !== undefined && (!Number.isSafeInteger(writeConcurrencyLimit) || writeConcurrencyLimit < 1 || writeConcurrencyLimit > 128)) {
     throw new Error("Batas tulis pengujian tidak valid.");
   }
@@ -155,7 +158,8 @@ export async function startApp(backend, { writeConcurrencyLimit } = {}) {
     SUPABASE_URL: backend.url, SUPABASE_SECRET_KEY: backend.key,
     VITE_SUPABASE_URL: backend.url, VITE_SUPABASE_PUBLISHABLE_KEY: backend.anonKey,
     SUPABASE_MASTER_DATA_RUNTIME_ENABLED: 'true',
-    ...(writeConcurrencyLimit === undefined ? {} : { ERP4_WRITE_CONCURRENCY_LIMIT: String(writeConcurrencyLimit) }) });
+    ...(writeConcurrencyLimit === undefined ? {} : { ERP4_WRITE_CONCURRENCY_LIMIT: String(writeConcurrencyLimit) }),
+    ...(readConcurrencyLimit === undefined ? {} : { ERP4_READ_CONCURRENCY_LIMIT: String(readConcurrencyLimit) }) });
   const child = fork(path.join(root, 'dist', 'server.cjs'), [], {
     cwd: root, env, execArgv: ['--require', path.join(root, 'scripts', 'load-test-memory-probe.cjs')],
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true,
