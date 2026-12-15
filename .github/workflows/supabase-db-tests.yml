@@ -526,6 +526,33 @@ jobs:
       - name: Verify Document Center API, tenant relationships, and private Storage
         run: npm run test:api:document-center
 
+      - name: Verify local synthetic UAT Data Induk dan akses pengguna
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-master-data-user-access-uat-http.mjs
+
+      - name: Verify local synthetic UAT Akademik, Alumni dan Komunikasi
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-academic-alumni-communication-uat-http.mjs
+
+      - name: Verify local synthetic UAT pendidikan, UKS dan Asrama
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-education-health-boarding-uat-http.mjs
+
+      - name: Verify local synthetic UAT alur SDM dan Asrama
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-hris-boarding-workflows-uat-http.mjs
+
+      - name: Verify local synthetic UAT sirkulasi dan transaksi Keuangan
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-library-finance-uat-http.mjs
+
+      - name: Verify local synthetic UAT unit, anggaran, aset dan relasi
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-unit-budget-assets-crm-uat-http.mjs
+
+      - name: Verify local synthetic UAT inventaris dan Marketplace
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-inventory-marketplace-uat-http.mjs
+
+      - name: Verify local synthetic UAT Analitik dan batas izin
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-intelligence-rbac-uat-http.mjs
+
+      - name: Verify local synthetic UAT peran operasional dan siklus Laundry
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-operational-role-uat-http.mjs
+
       - name: Verify local database backup and restore
         run: npm run test:db:backup-restore
       - name: Stop local Supabase
