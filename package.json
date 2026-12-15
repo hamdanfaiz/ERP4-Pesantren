@@ -84,6 +84,7 @@
     "test:ppdb-onboarding-rooms": "tsx scripts/test-ppdb-onboarding-rooms.ts",
     "test:library-circulation-import": "tsx scripts/test-library-circulation-import.ts",
     "test:library-assets": "tsx scripts/test-library-assets.ts",
+    "test:header-notifications": "tsx scripts/test-header-notifications.ts",
     "test:master-data-pagination": "tsx scripts/test-master-data-pagination.ts",
     "test:naming-series-catalog": "node scripts/test-naming-series-catalog.mjs",
     "test:master-data-transfer-csv": "tsx scripts/test-master-data-transfer-csv.ts",

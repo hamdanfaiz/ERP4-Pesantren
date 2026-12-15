@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
-  Bell,
   Search,
   User,
   Sparkles,
@@ -16,6 +15,7 @@ import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
 import { getAccessToken } from "../authSession";
 import { toERPUserMessage } from "../utils/userMessages";
+import { HeaderNotifications } from "./HeaderNotifications";
 
 const HeaderSearchInsight = React.lazy(() => import("./HeaderSearchInsight").then((module) => ({ default: module.HeaderSearchInsight })));
 
@@ -28,6 +28,7 @@ function createFeedbackRequestId() {
 }
 
 interface HeaderProps {
+  onOpenCommunication: () => void;
   currentTenant: Tenant;
   branding?: {
     logoUrl?: string;
@@ -35,7 +36,7 @@ interface HeaderProps {
   };
 }
 
-export function Header({ currentTenant, branding }: HeaderProps) {
+export function Header({ currentTenant, branding, onOpenCommunication }: HeaderProps) {
   const { user, role } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -332,15 +333,8 @@ export function Header({ currentTenant, branding }: HeaderProps) {
               )}
           </div>
 
-          <button
-            type="button"
-            disabled
-            aria-label="Notifikasi belum tersedia"
-            title="Notifikasi belum tersedia"
-            className="relative cursor-not-allowed rounded-full p-2 text-slate-400 opacity-50"
-          >
-            <Bell className="w-5 h-5" />
-          </button>
+          <HeaderNotifications key={JSON.stringify([user?.uid, user?.tenantId, role, user?.modulePermissions])}
+            onOpenCommunication={onOpenCommunication} />
 
           <div className="h-8 w-px bg-slate-200 dark:bg-white/10 mx-2"></div>
 

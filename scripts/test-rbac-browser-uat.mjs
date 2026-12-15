@@ -112,7 +112,13 @@ async function connectPage(debugPort, origin, { email, password }) {
     throw new Error('Tahfidz navigation failed: ' + JSON.stringify(state));
   }
   await waitFor(() => hasButton('Riwayat Setoran'), 'Tahfidz tabs did not load.');
-  return { hasButton, click, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`),
+  const notificationButton = 'document.querySelector(\'button[aria-label="Notifikasi"]\')';
+  const hasNotifications = () => evaluate(`Boolean(${notificationButton})`);
+  const clickNotifications = async () => {
+    await waitFor(hasNotifications, 'Notification control was not available.');
+    await evaluate(`${notificationButton}.click()`);
+  };
+  return { hasButton, click, hasNotifications, clickNotifications, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`),
     hasTableText: (value) => evaluate(`Array.from(document.querySelectorAll('td')).some(td => td.textContent.includes(${JSON.stringify(value)}))`), focus: async () => {
     await command('Page.bringToFront');
     await waitFor(() => evaluate('document.visibilityState === "visible"'), 'Browser tab did not become visible.');
@@ -278,7 +284,7 @@ try {
       SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
       VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
       SUPABASE_TAHFIDZ_RUNTIME_ENABLED: 'true', VITE_SUPABASE_TAHFIDZ_RUNTIME_ENABLED: 'true',
-      SUPABASE_DASHBOARD_RUNTIME_ENABLED: 'true',
+      SUPABASE_DASHBOARD_RUNTIME_ENABLED: 'true', SUPABASE_COMMUNICATION_RUNTIME_ENABLED: 'true',
     },
   });
   await waitFor(async () => server.exitCode === null && (await fetch(origin)).ok, 'Local app did not start.');
@@ -329,7 +335,17 @@ try {
   await waitFor(() => dashboardPage.hasTableText('Santri UAT Browser'), 'Analytics leaderboard did not show the synthetic student.');
   await dashboardPage.close();
   await verifyRecorderProjection(teacher, studentId, recorderName, origin);
+  const messages = await admin.from('communication_direct_messages').insert([
+    { tenant_id: tenantId, from_user_id: dashboardAdmin.uid, from_name: 'Admin UAT',
+      to_user_id: teacher.uid, to_name: 'Ustadz UAT', body: 'Pesan masuk UAT Notifikasi', status: 'sent' },
+    { tenant_id: tenantId, from_user_id: teacher.uid, from_name: 'Ustadz UAT',
+      to_user_id: dashboardAdmin.uid, to_name: 'Admin UAT', body: 'Pesan keluar UAT Notifikasi', status: 'sent' },
+  ]);
+  assert.ok(!messages.error, 'Synthetic notification fixture could not be created.');
   const teacherRecords = await connectPage(debugPort, origin, teacher);
+  await teacherRecords.clickNotifications();
+  await waitFor(() => teacherRecords.hasText('Pesan masuk UAT Notifikasi'), 'Incoming notification did not render.');
+  assert.equal(await teacherRecords.hasText('Pesan keluar UAT Notifikasi'), false, 'Outgoing messages are not incoming notifications.');
   await teacherRecords.click('Riwayat Setoran');
   await waitFor(() => teacherRecords.hasTableText(recorderName), 'Recorder name did not appear in the table.');
   await teacherRecords.close();
@@ -342,6 +358,7 @@ try {
   await redactedRecords.close();
   await savePermissions({});
   const learnerPage = await connectPage(debugPort, origin, learner);
+  assert.equal(await learnerPage.hasNotifications(), false, 'Learners without communication access cannot open notifications.');
   assert.equal(await learnerPage.hasButton('Input Setoran'), false, 'Santri cannot record staff submissions.');
   assert.equal(await learnerPage.hasButton('Portal Wali Santri'), false, 'Santri cannot access the guardian tab.');
   assert.equal(await learnerPage.hasButton('Penilaian Antar-Santri'), true, 'Santri can access peer review.');

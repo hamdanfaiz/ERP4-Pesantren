@@ -258,6 +258,9 @@ jobs:
       - name: Verify closed-month finance trend calculations
         run: npm run test:dashboard-finance-trend
 
+      - name: Verify header notification projection
+        run: npm run test:header-notifications
+
       - name: Verify Master Data pagination and nested PII minimization
         run: npm run test:master-data-pagination
 
