@@ -58,3 +58,7 @@ Pengujian mengisolasi tenant dan akun setelah selesai. Riwayat audit yang tidak 
 ## UAT unit organisasi, anggaran, aset, fasilitas, dan CRM
 
 `scripts/test-unit-budget-assets-crm-uat-http.mjs` memeriksa unit organisasi dan pengulangan, alokasi anggaran pada unit dan kategori tenant, persetujuan dan penutupan, pencatatan aset serta stok, pembatalan dan konflik pemesanan fasilitas, dan riwayat interaksi CRM. Akses lintas tenant serta tindakan tanpa izin ditolak. Pengujian hanya memakai API lokal terhadap VQE, tanpa pengiriman pesan atau perubahan Production. Tenant serta akun sintetis diisolasi sesudah uji.
+
+## UAT Data Induk, penomoran, dan akses pengguna
+
+`scripts/test-master-data-user-access-uat-http.mjs` memeriksa pembuatan referensi jenjang serta struktur, dua NIS otomatis yang berbeda, pembacaan santri dan struktur, penyimpanan seri NIS, serta pemberian dan pencabutan akses tab Pegawai. Akses santri dan pengguna lintas tenant ditolak. Seluruh akun dan tenant uji diisolasi setelah pengujian.

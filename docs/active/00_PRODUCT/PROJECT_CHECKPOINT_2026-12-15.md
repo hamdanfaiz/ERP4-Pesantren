@@ -66,3 +66,8 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 
 - [UAT VQE](../../../scripts/test-unit-budget-assets-crm-uat-http.mjs) lulus untuk pembuatan unit, siklus rencana anggaran, aset dan mutasi stok, pemesanan fasilitas, serta kontak dan interaksi CRM. Pengulangan, konflik jadwal, penolakan referensi lintas tenant, dan pembacaan kembali diperiksa.
 - Pengujian memakai dua tenant sintetis dan menonaktifkan aksesnya sesudah selesai. Tidak ada pengiriman pesan eksternal atau perubahan Production.
+
+## Pembaruan Data Induk dan izin pengguna
+
+- [UAT Data Induk dan akses pengguna](../../../scripts/test-master-data-user-access-uat-http.mjs) lulus pada VQE dengan dua tenant sintetis. Pengujian mencakup referensi jenjang, pembuatan gedung, kamar dan kelas, NIS otomatis yang unik, pembacaan santri, seri penomoran, dan perubahan izin tab Pegawai.
+- Izin tanpa tindakan ditolak pada API, perubahan pengguna lintas tenant ditolak, dan pencabutan akses diperiksa. Tenant dan akun uji diisolasi setelah selesai.
