@@ -21,6 +21,12 @@ Inventaris mencatat 9 pernyataan penulisan data, 1 pemanggilan kueri, 11 blok di
 
 Enam indeks unik dan perubahan batasan perlu diperiksa terhadap duplikasi atau nilai lama. Blok DO dapat menjalankan DDL dinamis dan validasi. Tinjau setiap lokasi pada inventaris, hak akses, pemicu, dan efek fungsi sebelum menyetujui urutan. Indeks biasa serta perubahan tabel juga dapat menunggu atau menahan penguncian. Ukur durasi dan siapkan batas waktu pada salinan.
 
+## Pemeriksaan agregat PTSAS 15 Desember
+
+[SQL agregat baca-saja](PTSAS_AGGREGATE_PREFLIGHT_READ_ONLY.sql) memeriksa kunci Marketplace dan Donasi, calon pengisian email Wali, riwayat Kamar, serta ISBN Perpustakaan. Hasil baca langsung menemukan 16 calon riwayat Kamar. Kelompok pemeriksaan lainnya pada kueri ini menghasilkan nol. Hasil berlaku pada waktu pembacaan dan perlu diperbarui sebelum perubahan. Kueri mengembalikan jumlah tanpa identitas atau isi baris aplikasi.
+
+Pemeriksaan ini belum mencakup seluruh efek migrasi, termasuk validasi katalog dan proyeksi Tahfidz setelah prasyarat tersedia, data seed Pendidikan, dan dampak penguncian. Jalankan dengan transaksi baca-saja dan batas waktu singkat pada target yang telah dikonfirmasi.
+
 ## Batas keputusan
 
 Inventaris dihasilkan tanpa koneksi basis data. Penerapan Production memerlukan ledger terbaru, cadangan yang terbukti dapat dipulihkan, pemeriksaan data pada salinan, dan peninjauan bridge yang dijelaskan di [rencana pemulihan](PTSAS_BACKUP_RESTORE_REHEARSAL_2026-12-15.md).
