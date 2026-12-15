@@ -68,3 +68,9 @@ Kolom migrasi menunjuk definisi source terbaru yang ditemukan untuk nama tersebu
 3. Uji izin role, batas tenant, dan transaksi dengan data sintetis pada lingkungan terisolasi. Kecocokan nama dan argumen saja belum membuktikan alur berjalan.
 
 Untuk mengulang, ekspor nilai JSON `contracts` dari query katalog, lalu jalankan `node scripts/audit-supabase-rpc-contracts.mjs <contracts.json>`. Exit code 1 menandakan temuan yang perlu ditinjau.
+
+## Pemeriksaan data pada salinan terisolasi
+
+[Preflight agregat](RESTORED_PTSAS_BACKFILL_PREFLIGHT_READ_ONLY.sql) memeriksa potensi kunci permintaan ganda, profil pencatat yang hilang, kandidat pengisian email wali, serta rentang dan relasi setoran Ziyadah. Jalankan hanya pada salinan PTSAS yang dipulihkan setelah prasyarat tersedia, termasuk katalog Surah dari `20270320`, sebelum migrasi proyeksi `20270403`. Query dapat memindai tabel besar dan hanya mengembalikan jumlah.
+
+Sintaks dan hasil agregat diuji baca-saja pada VQE. Hasil VQE tidak membuktikan kondisi data PTSAS. Hasil jumlah proyeksi merupakan batas atas sebelum deduplikasi, dan pemeriksaan ini tidak menggantikan restore, pengujian migrasi, atau peninjauan konflik per rekaman.
