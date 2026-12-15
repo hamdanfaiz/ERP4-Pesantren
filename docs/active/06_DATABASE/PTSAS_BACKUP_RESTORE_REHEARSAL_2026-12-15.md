@@ -86,3 +86,12 @@ Kandidat memerlukan peninjauan definisi, hak akses, kondisi awal, dan uji pada s
 Uji CI membuat kunci acak sementara untuk data sintetis, mengenkripsi keluaran pg_dump dengan AES-256-GCM, memverifikasi integritas sebelum dekripsi, lalu memulihkan ke basis lokal terisolasi. [Uji arsip](../../../scripts/test-encrypted-archive.mjs) juga memeriksa penolakan kunci salah, arsip rusak, dan penimpaan berkas.
 
 Format dan penyimpanan kunci sementara ini khusus uji sintetis. Pemulihan data aktual memerlukan izin, pengelolaan kunci terpisah yang disetujui, koneksi pencadangan yang aman, serta prosedur Auth dan Storage. Tidak ada cadangan data PTSAS yang dibuat oleh uji ini.
+
+
+## Pemeriksaan dashboard ulang 16 Desember 2026
+
+Dashboard PTSAS menampilkan Free Plan does not include project backups. Tidak ada cadangan terjadwal yang dapat dibuktikan dari tampilan ini. Cadangan eksternal yang mungkin dimiliki tim belum diperiksa. Tidak ada perubahan paket, pemulihan, atau perubahan Production.
+
+Uji CI terbaru menjalankan arsip sintetis terenkripsi dan pemulihan lokal terisolasi. Hasilnya membuktikan mekanisme uji pada data sintetis. Untuk data PTSAS aktual masih diperlukan otorisasi pencadangan data sensitif, koneksi baca yang aman, pengelolaan kunci terpisah, dan tempat pemulihan terisolasi yang disetujui. Cakupan Storage dan konfigurasi layanan memerlukan prosedur tersendiri.
+
+[Audit katalog keamanan](PTSAS_SECURITY_ADVISORS_2026-12-16.md) mencatat pemeriksaan ulang fungsi, RLS, dan indeks. Peringatan keamanan dan urutan migrasi harus dinilai kembali sebelum perubahan Production.
