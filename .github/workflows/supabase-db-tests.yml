@@ -82,6 +82,8 @@ jobs:
 
       - name: Verify read-only Supabase migration preflight
         run: npm run test:migration-preflight
+      - name: Verify PTSAS migration risk inventory
+        run: node scripts/test-ptsas-migration-risk.mjs
       - name: Verify PTSAS cutover rehearsal manifest
         run: node scripts/test-ptsas-cutover-rehearsal.mjs
       - name: Verify pinned PTSAS ledger statement review

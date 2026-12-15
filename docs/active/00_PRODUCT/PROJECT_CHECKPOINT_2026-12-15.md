@@ -168,3 +168,5 @@ Worktree lokal memiliki perubahan lama yang belum dikomit. Jangan menjalankan re
 [Uji kapasitas terbaru](LOAD_TEST_AND_CAPACITY_2026-12-15.md) memverifikasi 28 tulis-baca VQE, hingga 8 tulis dan 8 baca bersamaan. Pembatas tulis API berlaku sebelum penguraian JSON. Uji batas satu tulis menerima satu dari delapan permintaan. UAT VQE 19/19 lulus pada runtime baru. Production belum diubah. Pemulihan data aktual dan peninjauan migrasi tetap diperlukan. Estimasi keseluruhan sekitar 70%.
 
 Uji hosting staging pada sidik runtime yang sama menyelesaikan 24 baca dan empat simpan-baca Gedung tanpa kegagalan. Uji hosting dibatasi dua permintaan bersamaan dan jeda mulai 550 ms. Fixture diisolasi setelah uji. Lihat [laporan kapasitas](LOAD_TEST_AND_CAPACITY_2026-12-15.md).
+
+[Inventaris risiko migrasi](../06_DATABASE/PTSAS_MIGRATION_RISK_INVENTORY_2026-12-15.md) meninjau 78 migrasi tertunda secara statis. Pemeriksaan CI mencatat 9 penulisan data tingkat atas, 11 blok dinamis, 6 indeks unik, dan satu penguncian tabel eksplisit. Dampak data aktual masih memerlukan pemulihan terisolasi.
