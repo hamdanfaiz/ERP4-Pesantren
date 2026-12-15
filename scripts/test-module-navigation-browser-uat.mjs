@@ -109,17 +109,18 @@ try {
   const pending = new Map();
   const exceptions = [];
   const failures = [];
-  const apiRequests = new Set();
+  const apiRequests = new Map();
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
     if (message.method === 'Runtime.exceptionThrown') exceptions.push('uncaught browser exception');
     if (message.method === 'Network.requestWillBeSent') {
       const requestUrl = new URL(message.params.request.url);
       if (requestUrl.origin === new URL(origin).origin && requestUrl.pathname.startsWith('/api/')) {
-        apiRequests.add(message.params.requestId);
+        apiRequests.set(message.params.requestId, requestUrl.pathname);
       }
     }
-    if (message.method === 'Network.loadingFinished' || message.method === 'Network.loadingFailed') {
+    if (message.method === 'Network.responseReceived' || message.method === 'Network.loadingFinished'
+      || message.method === 'Network.loadingFailed') {
       apiRequests.delete(message.params.requestId);
     }
     if (message.method === 'Network.responseReceived' && message.params.response.status >= 400) {
@@ -155,7 +156,11 @@ try {
   };
   const assertRendered = async (label) => {
     await delay(400);
-    await waitFor(() => apiRequests.size === 0, `API requests did not settle for ${label}.`, 20000);
+    try {
+      await waitFor(() => apiRequests.size === 0, `API requests did not settle for ${label}.`, 20000);
+    } catch {
+      throw new Error(`API response headers did not arrive for ${label}: ${[...apiRequests.values()].join(', ')}`);
+    }
     const text = await evaluate('document.querySelector("main").innerText');
     assert.ok(!/Fitur ini belum tersedia saat ini\.|Akses Modul Dibatasi|Akses Platform SuperAdmin|Modul .+ belum dapat ditampilkan/.test(text),
       `${label} rendered a placeholder or access denial.`);
