@@ -28,10 +28,10 @@ cleanup() {
 trap cleanup EXIT
 docker exec -i "$container" psql -X -q -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d postgres < scripts/fixtures/synthetic-backup-seed.sql
 before="$(docker exec -i "$container" psql -X -qAt -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d postgres < scripts/fixtures/synthetic-backup-verify.sql)"
-# The application backup includes public data, Auth identities and the migration ledger.
+# The application backup includes public/private objects, Auth identities and the migration ledger.
 # Supabase-managed realtime/storage services are outside this local application restore test.
 docker exec "$container" pg_dump -U postgres -Fc --no-subscriptions --no-publications \
-  --schema=public --schema=auth --schema=supabase_migrations -d postgres > "$archive"
+  --schema=public --schema=private --schema=auth --schema=supabase_migrations -d postgres > "$archive"
 test -s "$archive"
 docker exec "$container" createdb -U postgres --template=template0 "$restore_db"
 created=true

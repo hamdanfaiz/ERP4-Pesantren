@@ -529,6 +529,9 @@ jobs:
       - name: Verify synthetic UAT target restrictions
         run: node scripts/test-supabase-uat-target.mjs
 
+      - name: Verify local SuperAdmin settings write, concurrency and isolation
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-settings-uat.mjs
+
       - name: Verify local synthetic UAT Data Induk dan akses pengguna
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-master-data-user-access-uat-http.mjs
 
