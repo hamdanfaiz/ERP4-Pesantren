@@ -2,10 +2,10 @@
 
 ## Status dan batas bukti
 
-- [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. [Head cd5b5f6](https://github.com/hamdanfaiz/ERP4-Pesantren/commit/cd5b5f676afff59ac05d9d323fcdd57b43234c2a) lulus CI.
+- [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. [Head 0669891](https://github.com/hamdanfaiz/ERP4-Pesantren/commit/06698917cef61955ea454010ede120e560e67ef4) lulus CI.
 - Estimasi kerja source dan runtime sekitar **87%**. Kesiapan keseluruhan termasuk UAT, rekonsiliasi dan promosi sekitar **68%**. Angka merupakan estimasi berbasis gerbang pekerjaan, belum merupakan sertifikasi rilis.
 - Pengujian API membuat data sintetis di VQE. Tenant dan profil uji disuspensi serta akun Auth diblokir setelah uji. Referensi audit tetap tersimpan. Production PTSAS tidak diubah.
-- Halaman publik staging dapat dibuka. UAT antarmuka dengan sesi terautentikasi pada head terbaru belum terbukti.
+- UAT browser lokal pada head 0669891 lulus untuk login dan pembatasan tab serta tindakan Tahfidz pada akun Ustadz sintetis VQE. Deployment hosting terbaru dan seluruh variasi izin antarmuka belum terbukti.
 
 ## Perubahan dan pemeriksaan
 
@@ -15,6 +15,7 @@
 - [CI head cd5b5f6](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49460786929) lulus 3 dari 3 job. [Simulasi ledger](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49460787174) menjalankan 77 versi setelah pemulihan rantai fungsi lokal. Katalog sintetis menyisakan 17 perbedaan posisi kolom dan tidak menemukan perbedaan definisi, objek hilang, atau objek tambahan dalam cakupan pemeriksaan. Perbedaan nonposisi kini menggagalkan workflow diagnostik.
 - [UAT API VQE](VQE_API_UAT_2026-12-15.md) lulus 38 pemeriksaan baca dan alur simpan-baca terpilih pada PPDB, Tahfidz, Dokumen Digital, Perpustakaan, dan Keuangan. Bukti ini belum mencakup seluruh aksi serta tampilan hosting.
 - UAT empat akun Pegawai sintetis di VQE lulus 20 pemeriksaan API dan transaksi terpilih pada SDM, Donasi, Laundry, serta Koperasi, termasuk pembacaan kembali, penolakan izin, idempotensi, dan posting ledger Koperasi. Izin sementara dipulihkan dan tenant serta akun uji diisolasi.
+- [UAT API dan browser VQE](VQE_API_UAT_2026-12-15.md) mencatat pengujian browser lokal dengan override tab dan tindakan Ustadz yang disimpan, lalu diperiksa setelah login baru. Tenant dan akun sintetis diisolasi.
 - [Audit katalog](../06_DATABASE/PTSAS_VQE_CATALOG_COMPARISON_2026-12-15.md) mencatat 177 versi VQE dan 100 versi PTSAS. Dari 77 versi source yang belum tercatat di PTSAS, 49 berada sebelum atau pada batas versi tertinggi Production.
 - [Audit kontrak RPC](../06_DATABASE/PTSAS_RPC_CONTRACT_AUDIT_2026-12-15.md) menemukan 39 lokasi panggilan dengan nama fungsi yang belum tersedia dan tiga ketidakcocokan argumen LMS di PTSAS. Pada VQE, nama dan bentuk argumen statis cocok. Empat penerus dinamis masih perlu ditinjau.
 - [Perbandingan rantai fungsi](../06_DATABASE/PTSAS_FUNCTION_CHAIN_COMPARISON_2026-12-15.md) menemukan dua definisi cocok, tujuh berbeda, dan empat belum ada di PTSAS dari 13 signature yang diperiksa. Perbandingan memakai metadata baca-saja.

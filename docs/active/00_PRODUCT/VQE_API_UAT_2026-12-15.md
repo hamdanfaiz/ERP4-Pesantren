@@ -27,4 +27,10 @@ UAT peran operasional mempertahankan transaksi sintetis dalam tenant yang disusp
 - `scripts/test-finance-storage-http.mjs`
 - `scripts/smoke-module-reads.mjs` menyediakan pemeriksaan baca dengan token sesi pada origin loopback. Token tidak dicetak. Opsi `--self-test` menggunakan server tiruan.
 
-Hasil baca API memakai tenant uji dan tidak membuktikan semua aksi tulis, semua variasi izin per role, atau tampilan pada deployment hosting terbaru. UAT antarmuka dan rehearsal migrasi Production masih diperlukan.
+Hasil baca API memakai tenant uji dan tidak membuktikan semua aksi tulis, semua variasi izin per role, atau tampilan pada deployment hosting terbaru. UAT antarmuka pada hosting dan simulasi pemulihan Production masih diperlukan.
+
+## UAT browser RBAC lokal dengan VQE
+
+`scripts/test-rbac-browser-uat.mjs` menjalankan aplikasi dari checkout lokal dan Chrome headless dengan profil sementara. Akun Ustadz sintetis berhasil masuk. Izin bawaan menampilkan tab Pencapaian Tahfidz dan tombol Input Setoran. Setelah dua override disimpan dan akun masuk kembali di sesi browser baru, tab dan tombol tersebut hilang, sementara Riwayat Setoran tetap tersedia.
+
+Pengujian ini memerlukan konfigurasi VQE privat, `ERP4_SUPABASE_TEST_TARGET=staging`, `ERP4_ALLOW_STAGING_MUTATIONS=true`, serta Chrome atau `CHROME_BIN`. Tenant dan profil uji disuspensi dan akun Auth diblokir sesudah pengujian. Pemeriksaan mencakup antarmuka lokal, belum membuktikan deployment hosting, semua izin kolom, atau seluruh peran.
