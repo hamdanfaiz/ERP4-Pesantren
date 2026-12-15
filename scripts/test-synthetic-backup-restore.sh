@@ -28,19 +28,19 @@ cleanup() {
 trap cleanup EXIT
 docker exec -i "$container" psql -X -q -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d postgres < scripts/fixtures/synthetic-backup-seed.sql
 before="$(docker exec -i "$container" psql -X -qAt -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d postgres < scripts/fixtures/synthetic-backup-verify.sql)"
-docker exec "$container" pg_dump -U postgres -Fc --no-subscriptions --no-publications -d postgres > "$archive"
+# The application backup includes public data, Auth identities and the migration ledger.
+# Supabase-managed realtime/storage services are outside this local application restore test.
+docker exec "$container" pg_dump -U postgres -Fc --no-subscriptions --no-publications \
+  --schema=public --schema=auth --schema=supabase_migrations -d postgres > "$archive"
 test -s "$archive"
 docker exec "$container" createdb -U postgres --template=template0 "$restore_db"
 created=true
-# The local Supabase cluster contains managed schemas and restricted session settings.
-# Restore with its verified cluster administrator so owners and grants are preserved.
-admin_superuser="$(docker exec "$container" psql -X -qAt -U supabase_admin -d postgres \
-  -c "SELECT rolsuper FROM pg_roles WHERE rolname=current_user")"
-if [[ "$admin_superuser" != t ]]; then
-  echo 'The isolated cluster administrator is unavailable.' >&2
-  exit 2
-fi
-docker exec -i "$container" pg_restore -U supabase_admin --exit-on-error -d "$restore_db" < "$archive"
+# Prepare the extension schema used by the application's SQL functions.
+docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_db" -c \
+  'CREATE SCHEMA IF NOT EXISTS extensions; CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions; CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;'
+# Managed realtime functions require superuser-only settings. The scoped archive
+# restores application, Auth and ledger objects with their grants into this isolated database.
+docker exec -i "$container" pg_restore -U postgres --exit-on-error --no-owner -d "$restore_db" < "$archive"
 after="$(docker exec -i "$container" psql -X -qAt -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d "$restore_db" < scripts/fixtures/synthetic-backup-verify.sql)"
 if [[ -z "$before" || "$before" != "$after" ]]; then
   echo 'Restored fixture or catalog fingerprint differs.' >&2
