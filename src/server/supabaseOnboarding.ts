@@ -127,7 +127,7 @@ export async function listSupabaseMasterDataStructures(tenantIdentifier: string)
       select: "tenant_id,category,id,name,status,parent_id,grade,grade_level_reference_id,capacity,occupied,gender_code,location,attributes,organization_unit_id",
       tenant_id: "eq." + tenantId,
       category: "in.(Gedung,Kamar,Kelas)",
-      order: "category.asc,name.asc",
+      order: "category.asc,name.asc,id.asc",
       limit: String(Math.min(pageSize, remaining)),
       offset: String(offset),
     });

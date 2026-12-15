@@ -154,3 +154,27 @@ Auth. Jejak audit tetap tersimpan.
 Uji ulang tersedia melalui scripts/load-test-vqe-multitenant.mjs dengan
 konfigurasi VQE lokal yang diabaikan Git, ERP4_SUPABASE_TEST_TARGET=staging,
 dan ERP4_ALLOW_STAGING_MUTATIONS=true. Build harus cocok dengan sumber.
+
+
+### Uji volume struktur 10.000 catatan — 16 Desember 2026
+
+Uji lokal memakai backend tiruan dengan 10.000 struktur sintetis, latensi
+backend 20 ms, batas 20 permintaan/detik dan maksimum 10 HTTP bersamaan.
+Profil menyumbang sekitar 75% permintaan dan struktur Data Induk 25%.
+Masing-masing tingkat berlangsung sekitar lima detik. Identitas sintetis
+dibagi oleh pengguna virtual.
+
+| Pengguna virtual | Berhasil | Puncak HTTP | p95 | Puncak RSS Node |
+| --- | --- | --- | --- | --- |
+| 50 | 82/82 | 6 | 521,0 ms | 174,9 MiB |
+| 200 | 84/84 | 6 | 556,4 ms | 259,1 MiB |
+
+Puncak RSS mencakup proses Node lokal saja dan dapat dipengaruhi pemakaian
+memori dari tingkat sebelumnya. Laju aktual 14,6–16,3 permintaan/detik.
+Hasil ini belum mengukur RAM Supabase atau kapasitas pengguna nyata.
+
+Pembacaan struktur dibatasi 10.000 catatan per permintaan dan mengembalikan
+HTTP 413 jika batas terlampaui. Pengujian unit memeriksa batas 0, 1.000,
+10.000, dan 10.001 catatan. Urutan tambahan berdasarkan ID menjaga urutan
+tetap konsisten untuk nama yang sama saat mengambil halaman. Perubahan data
+di tengah pembacaan dengan offset masih dapat memengaruhi hasil.
