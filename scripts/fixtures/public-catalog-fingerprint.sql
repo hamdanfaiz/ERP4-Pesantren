@@ -6,13 +6,17 @@ WITH objects(kind, object_key, definition) AS (
   WHERE n.nspname = 'public' AND c.relkind IN ('r','p','v','m','S')
   UNION ALL
   SELECT 'column', format('%I.%I.%I', n.nspname, c.relname, a.attname),
-    jsonb_build_array(a.attnum, format_type(a.atttypid,a.atttypmod), a.attnotnull,
+    jsonb_build_array(format_type(a.atttypid,a.atttypmod), a.attnotnull,
       a.attidentity, a.attgenerated, pg_get_expr(d.adbin,d.adrelid))::text
   FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
   JOIN pg_namespace n ON n.oid = c.relnamespace
   LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
   WHERE n.nspname = 'public' AND c.relkind IN ('r','p','v','m')
     AND a.attnum > 0 AND NOT a.attisdropped
+  UNION ALL
+  SELECT 'column_position', format('%I.%I.%I', n.nspname, c.relname, a.attname), a.attnum::text
+  FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+  WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m') AND a.attnum>0 AND NOT a.attisdropped
   UNION ALL
   SELECT 'constraint', format('%I.%I.%I', n.nspname, c.relname, con.conname),
     pg_get_constraintdef(con.oid, true)

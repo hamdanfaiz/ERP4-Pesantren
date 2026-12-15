@@ -101,6 +101,52 @@ function testMarketplaceBridge() {
   const repair = psql(['-c', 'BEGIN;\n' + original + '\n' + guarded + '\n' + wrapper + '\n' + acl + '\nCOMMIT;']);
   return repair.status === 0;
 }
+function testRemainingFunctionChains() {
+  const check = psql(['-At', '-c', `
+    SELECT count(*) FROM unnest(ARRAY[
+      'public.manage_cooperative_supplier(uuid,uuid,jsonb)',
+      'public.manage_cooperative_supplier_pre_payload_guard(uuid,uuid,jsonb)',
+      'public.manage_waqf_asset(uuid,uuid,jsonb)',
+      'public.manage_waqf_asset_pre_payload_guard(uuid,uuid,jsonb)',
+      'public.manage_waqf_asset_with_legacy_code(uuid,uuid,jsonb)',
+      'public.record_donation(uuid,uuid,jsonb)',
+      'public.record_donation_pre_payload_guard(uuid,uuid,jsonb)',
+      'public.record_donation_with_naming_series(uuid,uuid,jsonb)'
+    ]) AS signature WHERE to_regprocedure(signature) IS NOT NULL
+  `]);
+  if (check.status !== 0 || check.stdout.trim() !== '8') return false;
+  const definitions = [
+    sourceFunction('20261210000000_cooperative_supplier_import_status.sql',
+      'CREATE OR REPLACE FUNCTION public.manage_cooperative_supplier(',
+      'CREATE OR REPLACE FUNCTION public.manage_cooperative_supplier_pre_payload_guard('),
+    sourceFunction('20261231000000_cooperative_supplier_payload_idempotency.sql',
+      'CREATE FUNCTION public.manage_cooperative_supplier(', 'CREATE OR REPLACE FUNCTION public.manage_cooperative_supplier('),
+    sourceFunction('20261126000000_donation_waqf_runtime.sql',
+      'CREATE OR REPLACE FUNCTION public.manage_waqf_asset(',
+      'CREATE OR REPLACE FUNCTION public.manage_waqf_asset_pre_payload_guard('),
+    sourceFunction('20261214000000_donation_mutation_payload_guard.sql',
+      'CREATE FUNCTION public.manage_waqf_asset(', 'CREATE OR REPLACE FUNCTION public.manage_waqf_asset_with_legacy_code('),
+    sourceFunction('20270223000000_additional_operational_naming_series.sql',
+      'CREATE FUNCTION public.manage_waqf_asset(', 'CREATE OR REPLACE FUNCTION public.manage_waqf_asset('),
+    sourceFunction('20261126000000_donation_waqf_runtime.sql',
+      'CREATE OR REPLACE FUNCTION public.record_donation(',
+      'CREATE OR REPLACE FUNCTION public.record_donation_pre_payload_guard('),
+    sourceFunction('20270223000000_additional_operational_naming_series.sql',
+      'CREATE OR REPLACE FUNCTION public.record_donation(',
+      'CREATE OR REPLACE FUNCTION public.record_donation_with_naming_series('),
+    sourceFunction('20270225000000_restore_idempotency_for_generated_identifiers.sql',
+      'CREATE FUNCTION public.record_donation(', 'CREATE OR REPLACE FUNCTION public.record_donation('),
+  ];
+  const privateFunctions = ['manage_cooperative_supplier_pre_payload_guard', 'manage_waqf_asset_pre_payload_guard',
+    'manage_waqf_asset_with_legacy_code', 'record_donation_pre_payload_guard', 'record_donation_with_naming_series'];
+  const publicFunctions = ['manage_cooperative_supplier', 'manage_waqf_asset', 'record_donation'];
+  const acl = [
+    ...privateFunctions.map((name) => 'REVOKE ALL ON FUNCTION public.' + name + '(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;'),
+    ...publicFunctions.map((name) => 'REVOKE ALL ON FUNCTION public.' + name + '(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.' + name + '(uuid,uuid,jsonb) TO service_role;'),
+  ];
+  const repair = psql(['-c', 'BEGIN;\n' + [...definitions, ...acl].join('\n') + '\nCOMMIT;']);
+  return repair.status === 0;
+}
 for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pending]]) {
   for (const version of versions) {
     const error = apply(version);
@@ -133,6 +179,10 @@ if (process.env.ERP4_DIAGNOSTIC_TEST_GA_BRIDGE === 'true'
         break;
       }
       experiment.pendingApplied++;
+    }
+    if (experiment.status === 'replayed_with_local_bridge') {
+      experiment.remainingChainsApplied = testRemainingFunctionChains();
+      if (!experiment.remainingChainsApplied) experiment.status = 'additional_chain_experiment_failed';
     }
   }
 }
