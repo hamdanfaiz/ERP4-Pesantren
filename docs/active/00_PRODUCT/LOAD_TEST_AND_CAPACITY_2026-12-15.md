@@ -61,3 +61,9 @@ Puncak RSS server Node lokal 92,9 MiB dari dasar 72,1 MiB. Uji tambahan dengan b
 Pembatas POST, PUT, PATCH, dan DELETE API berlaku per proses sebelum penguraian JSON. Nilai awal ERP4_WRITE_CONCURRENCY_LIMIT adalah 32 dengan rentang 1–128. Respons SERVER_BUSY berarti permintaan ditolak sebelum masuk ke handler. Untuk kegagalan jaringan atau batas waktu, periksa hasil transaksi sebelum mengulang. Koneksi yang ditutup dapat meninggalkan pekerjaan upstream yang masih berlangsung. Ukur beban lintas proses, durasi tulis, kapasitas basis data, dan pola transaksi lain sebelum menetapkan batas produksi.
 
 Uji mock terbaru dengan 1.000 pengguna virtual dan maksimal 40 HTTP bersamaan mencatat puncak RSS 294,4 MiB dan p95 218,1 ms. Uji jenuh terpisah menolak 53 dari 151 permintaan dengan 503 dan berhenti sesuai ambang. Pengujian ini menggunakan layanan Supabase tiruan. RAM hosting dan basis data belum diukur.
+
+### Hosting staging runtime terbaru
+
+Preview [VQE](https://lightgreen-jay-425688.hostingersite.com/) terverifikasi sehat dan melayani sidik 91efa829905cf79abb439f53e2f406f84da6cad4d08cc6b0ebea087f5f0b6e7e. Uji baca hosting menyelesaikan 24 permintaan pada maksimum dua HTTP bersamaan tanpa gagal. Uji simpan-baca hosting dengan dua akun sintetis memverifikasi empat Gedung dan dua pembacaan. Permintaan dimulai dengan jarak sedikitnya 550 ms dan maksimum dua berjalan bersamaan. Tenant dan profil uji disuspensi, akun Auth diblokir.
+
+Untuk menjalankan smoke test, gunakan lingkungan VQE staging berizin dan jalankan node -r dotenv/config scripts/test-vqe-hosted-write-smoke.mjs. Target hosting ditetapkan pada preview VQE. Pemeriksaan target dan sidik build dilakukan sebelum membuat fixture. Tidak ada pengujian beban pada Production.

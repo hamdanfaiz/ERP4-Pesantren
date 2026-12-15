@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { runHostedWriteSmoke, hostedVqeOrigin } from './test-vqe-hosted-write-smoke.mjs';
 import { assertWriteLoadTarget, assertBuildMatches, runWriteLevels, runWriteOverload, writeLevels, wavesPerLevel } from './load-test-vqe-writes.mjs';
 
 const env = { ERP4_SUPABASE_TEST_TARGET: 'staging', ERP4_ALLOW_STAGING_MUTATIONS: 'true',
@@ -53,4 +54,17 @@ const overloadFetch = async (_url, options = {}) => {
 assert.deepEqual(await runWriteOverload('http://127.0.0.1', 'test', overloadFetch),
   { limit: 1, attempted: 8, accepted: 1, rejected: 7 });
 await assert.rejects(() => runWriteOverload('http://127.0.0.1', 'test', async () => ({ status: 500, headers: new Headers(), json: async () => ({}) })));
+
+const hostedRecords = [];
+const hostedFetch = async (_url, options) => {
+  if (options.method === 'POST') {
+    const record = { ...JSON.parse(options.body).record, id: String(hostedRecords.length + 1) };
+    hostedRecords.push(record);
+    return { status: 201, json: async () => ({ record }) };
+  }
+  return { status: 200, json: async () => ({ records: [...hostedRecords] }) };
+};
+assert.equal((await runHostedWriteSmoke(hostedVqeOrigin, ['a', 'b'], hostedFetch, async () => {})).writesVerified, 4);
+await assert.rejects(() => runHostedWriteSmoke('https://erp4-pesantren.tlusur.com', ['a', 'b'], hostedFetch));
+await assert.rejects(() => runHostedWriteSmoke(hostedVqeOrigin, ['a'], hostedFetch));
 console.log('VQE write-load safeguards and synthetic workload passed.');
