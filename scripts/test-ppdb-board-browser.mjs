@@ -59,11 +59,11 @@ let socket;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 try {
   const activePort = path.join(profile, 'DevToolsActivePort');
-  for (let i = 0; i < 150 && !existsSync(activePort); i++) {
+  for (let i = 0; i < 600 && !existsSync(activePort); i++) {
     if (browser.exitCode !== null || browserError.includes('spawn ')) throw new Error(`Chrome exited before the test started (${browser.exitCode}): ${browserError}`);
     await delay(100);
   }
-  assert.ok(existsSync(activePort), 'Chrome debugging endpoint did not start.');
+  assert.ok(existsSync(activePort), `Chrome debugging endpoint did not start within 60s. ${browserError.trim() || "No Chrome diagnostics available."}`);
   const port = readFileSync(activePort, 'utf8').split(/\r?\n/)[0];
   const pageUrl = `http://127.0.0.1:${server.address().port}/`;
   const target = await (await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(pageUrl)}`, { method: 'PUT' })).json();
