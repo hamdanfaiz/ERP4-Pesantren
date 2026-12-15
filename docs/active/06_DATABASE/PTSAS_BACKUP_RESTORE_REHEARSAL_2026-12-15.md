@@ -61,7 +61,7 @@ Percobaan berikutnya juga menemukan default ACL supabase_admin pada schema publi
 
 ## Pemeriksaan ulang dan manifest latihan
 
-Pembacaan metadata PTSAS pada 15 Desember 2026 kembali menemukan 100 versi ledger dengan nama yang sama seperti snapshot. Sidik 12 kelompok katalog juga cocok dengan snapshot. Pemeriksaan ini tidak membaca baris data aplikasi.
+Pembacaan metadata PTSAS pada 15 Desember 2026 kembali menemukan 100 versi ledger dengan nama dan sidik SQL kanonis yang sama seperti snapshot. Dari 100 versi itu, 96 cocok dengan source, tiga tanpa metadata lengkap, dan satu memiliki SQL berbeda sesuai catatan sebelumnya. Sidik 12 kelompok katalog juga cocok dengan snapshot. Pemeriksaan ini tidak membaca baris data aplikasi.
 
 Manifest [latihan cutover](../../../scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json) mengikat 178 berkas migrasi, urutan 78 versi tertunda, 49 versi pada atau sebelum batas ledger, empat pengecualian metadata SQL historis, serta input diagnostik dan preflight. Jalankan pemeriksaan lokal dari akar repo.
 
