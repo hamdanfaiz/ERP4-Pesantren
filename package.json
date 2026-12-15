@@ -13,6 +13,7 @@
     "load:erp4": "node scripts/load-test-erp4.mjs",
     "test:load-harness": "node scripts/test-load-harness.mjs",
     "test:read-concurrency": "tsx scripts/test-read-concurrency.ts",
+    "test:static-module-recovery": "tsx scripts/test-static-module-recovery.ts",
     "test:write-concurrency": "tsx scripts/test-write-concurrency.ts",
     "test:deployment-target": "node scripts/test-deployment-target.mjs",
     "test:build-source-fingerprint": "node scripts/test-build-source-fingerprint.mjs",

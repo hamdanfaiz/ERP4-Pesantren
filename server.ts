@@ -1,4 +1,5 @@
 import express from "express";
+import { mountStaticApplication } from "./src/server/staticApplication";
 import path from "path";
 import dotenv from "dotenv";
 import { PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS } from "./src/publicRuntimeConfigKeys";
@@ -5924,10 +5925,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), "dist");
-    app.use(express.static(distPath));
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
-    });
+    mountStaticApplication(app, distPath);
   }
 
   app.listen(PORT, HOST, () => {

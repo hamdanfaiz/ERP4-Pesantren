@@ -64,6 +64,8 @@ jobs:
         run: npm run test:write-concurrency
       - name: Verify read concurrency protection
         run: npm run test:read-concurrency
+      - name: Verify static application and module recovery
+        run: npm run test:static-module-recovery
 
       - name: Verify deployment target guard
         run: npm run test:deployment-target
