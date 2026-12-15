@@ -32,7 +32,7 @@ docker exec "$container" pg_dump -U postgres -Fc --no-subscriptions --no-publica
 test -s "$archive"
 docker exec "$container" createdb -U postgres --template=template0 "$restore_db"
 created=true
-docker exec "$container" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$restore_db" -c 'DROP SCHEMA IF EXISTS public CASCADE' >/dev/null
+# A new template0 database already contains public, which pg_dump assumes exists.
 docker exec -i "$container" pg_restore -U postgres --exit-on-error --no-owner -d "$restore_db" < "$archive"
 after="$(docker exec -i "$container" psql -X -qAt -v ON_ERROR_STOP=1 -v erp4_synthetic_guard=1 -U postgres -d "$restore_db" < scripts/fixtures/synthetic-backup-verify.sql)"
 if [[ -z "$before" || "$before" != "$after" ]]; then

@@ -168,6 +168,11 @@ for (const [phase, versions] of [['baseline', baseline.slice(1)], ['pending', pe
     else report.pendingApplied++;
   }
   if (report.status !== 'replayed') break;
+  if (phase === 'baseline' && process.env.ERP4_DIAGNOSTIC_SYNTHETIC_FIXTURE === 'true') {
+    const seed = psql(['-v', 'erp4_synthetic_guard=1', '-f', 'scripts/fixtures/synthetic-backup-seed.sql']);
+    if (seed.status !== 0) throw new Error('Synthetic baseline fixture failed: ' + sqlError(seed));
+    report.syntheticFixtureSeeded = true;
+  }
 }
 if (process.env.ERP4_DIAGNOSTIC_TEST_GA_BRIDGE === 'true'
   && report.status === 'pending_replay_failed' && report.version === '20270412000000'
@@ -194,6 +199,15 @@ if (process.env.ERP4_DIAGNOSTIC_TEST_GA_BRIDGE === 'true'
       experiment.remainingChainsApplied = testRemainingFunctionChains();
       if (!experiment.remainingChainsApplied) experiment.status = 'additional_chain_experiment_failed';
     }
+  }
+}
+if (report.syntheticFixtureSeeded &&
+  (report.status === 'replayed' || report.bridgeExperiment?.status === 'replayed_with_local_bridge')) {
+  const verify = psql(['-At', '-v', 'erp4_synthetic_guard=1', '-f', 'scripts/fixtures/synthetic-backup-verify.sql']);
+  report.syntheticFixtureVerified = verify.status === 0;
+  if (!report.syntheticFixtureVerified) {
+    report.syntheticFixtureError = sqlError(verify);
+    process.exitCode = 1;
   }
 }
 const output = JSON.stringify(report, null, 2);
