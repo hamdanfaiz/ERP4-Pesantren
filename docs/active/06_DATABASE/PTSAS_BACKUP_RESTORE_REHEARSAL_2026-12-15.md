@@ -1,0 +1,21 @@
+# Rencana pencadangan dan uji pemulihan PTSAS
+
+## Temuan 15 Desember 2026
+
+Dashboard PTSAS menampilkan paket Free dan pemberitahuan bahwa pencadangan terjadwal tidak tersedia. Belum ada bukti cadangan manual yang dapat dipulihkan. Daftar cabang PTSAS hanya memuat cabang utama. Tidak ada pemulihan, perubahan skema, atau peningkatan paket yang dilakukan.
+
+Menurut [dokumentasi pencadangan Supabase](https://supabase.com/docs/guides/platform/backups), objek Storage memerlukan pencadangan terpisah. [Panduan pemulihan melalui CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore) menjelaskan pemindahan skema, data, riwayat migrasi, dan konfigurasi yang perlu disiapkan kembali.
+
+## Urutan untuk lingkungan terisolasi
+
+1. Catat persetujuan lokasi pemulihan, biaya, pemilik akses, waktu pemulihan, serta target kehilangan data yang dapat diterima. Jangan membuat cabang atau proyek berbayar tanpa persetujuan.
+2. Gunakan prosedur pencadangan logis resmi Supabase dengan koneksi PTSAS yang berizin baca. Simpan skema, data, peran yang diperlukan, dan riwayat `supabase_migrations` di penyimpanan terenkripsi dengan akses terbatas. Jangan masukkan berkas, URL koneksi, atau kunci ke Git dan log. Pastikan objek Storage dan konfigurasi Auth, kunci, fungsi, serta pengaturan layanan dicadangkan melalui prosedur terpisah yang sesuai.
+3. Catat waktu pencadangan, versi PostgreSQL dan CLI, ukuran, checksum, serta hasil pemeriksaan berkas. Checksum membuktikan integritas berkas. Bukti pemulihan memerlukan proses restore yang berhasil.
+4. Pulihkan ke proyek terisolasi yang telah disetujui. Tinjau trigger, webhook, cron, pengiriman email, dan koneksi eksternal sebelum mengaktifkannya agar salinan tidak menjalankan efek samping ke layanan nyata. Ikuti prosedur resmi untuk skema terkelola dan kunci enkripsi bila digunakan.
+5. Bandingkan katalog, kebijakan RLS, fungsi dan tanda tangannya, ledger migrasi, jumlah baris agregat, serta relasi penting dengan sumber. Uji login, akses lintas tenant, simpan-baca, dan akses objek privat pada salinan.
+6. Jalankan [preflight agregat](RESTORED_PTSAS_BACKFILL_PREFLIGHT_READ_ONLY.sql) setelah prasyaratnya tersedia. Tinjau [triase migrasi](PTSAS_PRODUCTION_PENDING_MIGRATION_TRIAGE_2026-12-14.md) dan [perbandingan katalog](PTSAS_VQE_CATALOG_COMPARISON_2026-12-15.md). Uji urutan migrasi pada salinan, termasuk 49 versi yang berada di bawah batas ledger.
+7. Catat hasil pemulihan dan migrasi, durasi, selisih katalog, kegagalan, serta prosedur pemulihan kembali. Promosi Production menunggu bukti uji salinan dan hasil UAT staging. Terapkan hanya rencana yang telah ditinjau.
+
+## Status
+
+Pemeriksaan dashboard telah dilakukan. Pencadangan dan uji pemulihan belum dilakukan karena belum ada lingkungan pemulihan yang disetujui dan bukti akses koneksi pencadangan yang tervalidasi. Tidak ada perubahan pada PTSAS dalam pemeriksaan ini.
