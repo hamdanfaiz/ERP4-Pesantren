@@ -4,6 +4,13 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/**'
+      - 'scripts/plan-ptsas-cutover-rehearsal.mjs'
+      - 'scripts/test-ptsas-cutover-rehearsal.mjs'
+      - 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json'
+      - 'scripts/fixtures/ptsas-ledger-statement-review-2026-12-15.json'
+      - 'scripts/preflight-supabase-migrations.mjs'
+      - 'docs/active/06_DATABASE/PTSAS_EDUCATION_SEED_RESTORE_READ_ONLY.sql'
+      - 'docs/active/06_DATABASE/RESTORED_PTSAS_BACKFILL_PREFLIGHT_READ_ONLY.sql'
       - 'scripts/fixtures/ptsas-ledger-versions-2026-12-15.json'
       - 'scripts/diagnose-ptsas-migration-replay.mjs'
       - 'scripts/compare-replay-catalog.mjs'
@@ -40,6 +47,8 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 2.84.2
+      - name: Verify pinned cutover rehearsal manifest
+        run: node scripts/test-ptsas-cutover-rehearsal.mjs
       - name: Validate source and recorded ledger
         run: node scripts/diagnose-ptsas-migration-replay.mjs --plan
       - name: Verify Production catalog summary comparison

@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
+
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
+const actual = buildRehearsalManifest();
+assertManifestMatches(actual, pinned);
+assert.equal(actual.baseline_count, 100);
+assert.equal(actual.pending_count, 78);
+assert.equal(actual.pending_at_or_before_high_water, 49);
+assert.equal(actual.historical_statement_exceptions.length, 4);
+assert.deepEqual(actual.pending_in_source_order.map((m) => m.version),
+  [...actual.pending_in_source_order.map((m) => m.version)].sort());
+
+for (const mutate of [
+  (m) => m.pending_in_source_order.reverse(),
+  (m) => m.pending_in_source_order.pop(),
+  (m) => { m.pending_in_source_order[0].sha256 = '0'.repeat(64); },
+  (m) => { m.historical_statement_exceptions = []; },
+  (m) => { m.rehearsal_inputs[0].sha256 = '0'.repeat(64); },
+  (m) => { m.project_ref = 'vqemuyzveuirlkvdggjd'; },
+]) {
+  const changed = structuredClone(pinned);
+  mutate(changed);
+  assert.throws(() => assertManifestMatches(actual, changed), /manifest differs/);
+}
+
+const files = ['20260101000000_base.sql', '20260102000000_next.sql'];
+const ledger = { project_ref: 'ptsasgdvgrbdtgyqieie', versions: ['20260101000000'] };
+const review = { project_ref: ledger.project_ref, rows: [
+  { version: '20260101000000', source_name: 'base', status: 'match' },
+] };
+assert.equal(classifyVersions(files, ledger, review).pending[0].name, 'next');
+assert.throws(() => classifyVersions([...files, files[0]], ledger, review), /duplicate/);
+assert.throws(() => classifyVersions(files.slice(1), ledger, review), /Unreconciled/);
+assert.throws(() => classifyVersions(files, { ...ledger, versions: [...ledger.versions, ...ledger.versions] }, review), /coverage/);
+assert.throws(() => classifyVersions(files, ledger, { ...review, rows: [] }), /coverage/);
+assert.throws(() => classifyVersions(files, ledger, { ...review, project_ref: 'other' }), /project reference/);
+console.log('PTSAS cutover rehearsal manifest and tamper checks passed.');

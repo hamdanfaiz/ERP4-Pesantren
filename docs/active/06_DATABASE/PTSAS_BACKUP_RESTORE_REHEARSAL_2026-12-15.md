@@ -57,3 +57,16 @@ Skrip `scripts/test-synthetic-backup-restore.sh` mengarsipkan schema public, pri
 Percobaan berikutnya juga menemukan default ACL supabase_admin pada schema public. Skrip kini mengecualikan default ACL peran terkelola ketika memulihkan arsip lokal. Default ACL postgres pada schema aplikasi dan grant objek dibandingkan. Pemulihan default ACL terkelola dan konfigurasi layanan tetap memerlukan verifikasi tersendiri pada proses pemulihan penuh.
 
 [Diagnostik head 6cc4c6d](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/49510038837) meluluskan pemulihan arsip sintetis dengan cakupan aplikasi. Enam default ACL peran terkelola dilewati karena batas izin. Grant objek, default ACL postgres pada schema aplikasi, relasi sintetis, ledger, RLS, kebijakan, pemilik tabel dan definisi fungsi dibandingkan. Skema layanan terkelola dan cadangan Production aktual tetap memerlukan pengujian terpisah.
+
+
+## Pemeriksaan ulang dan manifest latihan
+
+Pembacaan metadata PTSAS pada 15 Desember 2026 kembali menemukan 100 versi ledger dengan nama yang sama seperti snapshot. Sidik 12 kelompok katalog juga cocok dengan snapshot. Pemeriksaan ini tidak membaca baris data aplikasi.
+
+Manifest [latihan cutover](../../../scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json) mengikat 178 berkas migrasi, urutan 78 versi tertunda, 49 versi pada atau sebelum batas ledger, empat pengecualian metadata SQL historis, serta input diagnostik dan preflight. Jalankan pemeriksaan lokal dari akar repo.
+
+`node scripts/plan-ptsas-cutover-rehearsal.mjs --check`
+
+`node scripts/test-ptsas-cutover-rehearsal.mjs`
+
+Jika sumber berubah, pemeriksaan akan gagal sampai perubahan ditinjau dan manifest dibuat ulang secara sengaja. Perintah `--emit` hanya menulis manifest ke keluaran standar. Manifest tidak menjalankan migrasi dan tidak memberikan izin promosi. Latihan SQL memakai bridge diagnostik khusus lokal. Pemulihan cadangan data, pemeriksaan data yang bergantung pada isi, peninjauan bridge, dan persetujuan perubahan Production masih diperlukan.
