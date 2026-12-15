@@ -39,3 +39,7 @@ Perbedaan posisi terdapat pada `candidates`, `hris_employees`, dan `library_book
 Pemulihan rantai fungsi adalah eksperimen lokal. Urutan tanpa pemulihan masih gagal dan tidak boleh dijalankan di Production. Perbandingan sidik katalog tidak membuktikan isi data, konfigurasi layanan, efektivitas izin, atau kemampuan memulihkan cadangan.
 
 [Perbandingan rantai fungsi PTSAS](PTSAS_FUNCTION_CHAIN_COMPARISON_2026-12-15.md) mencatat perbedaan definisi aktual terhadap replay bersih. Gunakan temuan tersebut untuk meninjau urutan pada salinan hasil pemulihan.
+
+## Simulasi skema aktual tambahan
+
+[Simulasi skema publik aktual](PTSAS_SCHEMA_ONLY_REHEARSAL_2026-12-15.md) berhasil memulihkan DDL publik ke PostgreSQL lokal tanpa baris aplikasi. Setelah bridge diagnostik, 77 SQL berjalan dan sidik katalog cocok dengan VQE setelah normalisasi akhir baris, kecuali 65 posisi kolom. Bukti pemulihan data dan kompatibilitas layanan tetap diperlukan.

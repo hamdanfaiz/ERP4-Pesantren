@@ -2,7 +2,7 @@
 
 ## Status dan batas bukti
 
-- [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. [Head 0669891](https://github.com/hamdanfaiz/ERP4-Pesantren/commit/06698917cef61955ea454010ede120e560e67ef4) lulus CI.
+- [PR #320](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/320) masih terbuka sebagai Draft, belum digabung ke `main`. Head [6b888fd](https://github.com/hamdanfaiz/ERP4-Pesantren/commit/6b888fdec8ea228a90a8e370ac7c1dea3e06d3c7) lulus CI database dan diagnostik replay.
 - Estimasi kerja source dan runtime sekitar **87%**. Kesiapan keseluruhan termasuk UAT, rekonsiliasi dan promosi sekitar **68%**. Angka merupakan estimasi berbasis gerbang pekerjaan, belum merupakan sertifikasi rilis.
 - Pengujian API membuat data sintetis di VQE. Tenant dan profil uji disuspensi serta akun Auth diblokir setelah uji. Referensi audit tetap tersimpan. Production PTSAS tidak diubah.
 - UAT browser lokal pada head 0669891 lulus untuk login dan pembatasan tab serta tindakan Tahfidz pada akun Ustadz sintetis VQE. Deployment hosting terbaru dan seluruh variasi izin antarmuka belum terbukti.
@@ -32,6 +32,12 @@
 - [UAT UKS VQE](../../../scripts/test-healthcare-uat-http.mjs) lulus simpan dan perbarui rekam sintetis, kunjungan, katalog obat, mutasi stok, penolakan perubahan permintaan yang sama, pembatasan izin, dan isolasi tenant.
 
 - [UAT LMS VQE](../../../scripts/test-lms-uat-http.mjs) lulus katalog, pendaftaran kursus, progres, catatan, pengumpulan dan penilaian tugas, pengulangan permintaan, serta isolasi tenant. Ustadz tanpa izin pengelolaan pendaftaran ditolak.
+
+## Simulasi skema aktual
+
+- [Simulasi skema publik PTSAS](../06_DATABASE/PTSAS_SCHEMA_ONLY_REHEARSAL_2026-12-15.md) memulihkan DDL aktual tanpa data aplikasi ke PostgreSQL lokal. Dari 77 SQL tertunda, 73 berjalan sebelum penjaga migrasi berhenti. Bridge lokal memungkinkan 77 berjalan.
+- Setelah pemulihan rantai fungsi tambahan, katalog cocok dengan VQE setelah normalisasi akhir baris, kecuali 65 posisi kolom pada tiga tabel. Bukti pemulihan data Production masih diperlukan.
+- UAT API UKS dan LMS serta pemeriksaan CI pada head 6b888fd selesai. Perubahan diagnostik berikutnya menunggu hasil CI pada head baru.
 
 ## Gerbang sebelum promosi
 

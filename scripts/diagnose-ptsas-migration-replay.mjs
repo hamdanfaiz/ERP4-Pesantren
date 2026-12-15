@@ -111,11 +111,19 @@ function testRemainingFunctionChains() {
       'public.manage_waqf_asset_with_legacy_code(uuid,uuid,jsonb)',
       'public.record_donation(uuid,uuid,jsonb)',
       'public.record_donation_pre_payload_guard(uuid,uuid,jsonb)',
-      'public.record_donation_with_naming_series(uuid,uuid,jsonb)'
+      'public.record_donation_with_naming_series(uuid,uuid,jsonb)',
+      'public.create_tenant_laundry_order_pre_payload_guard(uuid,uuid,uuid,numeric,integer,uuid)',
+      'public.create_tenant_laundry_order_with_naming_series(uuid,uuid,uuid,numeric,integer,uuid)'
     ]) AS signature WHERE to_regprocedure(signature) IS NOT NULL
   `]);
-  if (check.status !== 0 || check.stdout.trim() !== '8') return false;
+  if (check.status !== 0 || check.stdout.trim() !== '10') return false;
   const definitions = [
+    sourceFunction('20261204000000_laundry_runtime.sql',
+      'CREATE OR REPLACE FUNCTION public.create_tenant_laundry_order(',
+      'CREATE OR REPLACE FUNCTION public.create_tenant_laundry_order_pre_payload_guard('),
+    sourceFunction('20270223000000_additional_operational_naming_series.sql',
+      'CREATE OR REPLACE FUNCTION public.create_tenant_laundry_order(',
+      'CREATE OR REPLACE FUNCTION public.create_tenant_laundry_order_with_naming_series('),
     sourceFunction('20261210000000_cooperative_supplier_import_status.sql',
       'CREATE OR REPLACE FUNCTION public.manage_cooperative_supplier(',
       'CREATE OR REPLACE FUNCTION public.manage_cooperative_supplier_pre_payload_guard('),
@@ -141,6 +149,8 @@ function testRemainingFunctionChains() {
     'manage_waqf_asset_with_legacy_code', 'record_donation_pre_payload_guard', 'record_donation_with_naming_series'];
   const publicFunctions = ['manage_cooperative_supplier', 'manage_waqf_asset', 'record_donation'];
   const acl = [
+    'REVOKE ALL ON FUNCTION public.create_tenant_laundry_order_pre_payload_guard(uuid,uuid,uuid,numeric,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;',
+    'REVOKE ALL ON FUNCTION public.create_tenant_laundry_order_with_naming_series(uuid,uuid,uuid,numeric,integer,uuid) FROM PUBLIC,anon,authenticated,service_role;',
     ...privateFunctions.map((name) => 'REVOKE ALL ON FUNCTION public.' + name + '(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;'),
     ...publicFunctions.map((name) => 'REVOKE ALL ON FUNCTION public.' + name + '(uuid,uuid,jsonb) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.' + name + '(uuid,uuid,jsonb) TO service_role;'),
   ];
