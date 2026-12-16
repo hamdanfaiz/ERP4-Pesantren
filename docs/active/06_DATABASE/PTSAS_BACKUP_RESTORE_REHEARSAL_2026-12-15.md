@@ -134,3 +134,29 @@ Dashboard PTSAS tetap menampilkan Free Plan does not include project
 backups. Banner juga menampilkan jadwal pemeliharaan 16 Desember pukul
 03.00–07.00 menurut tampilan dashboard. Cadangan eksternal aktual dan
 uji pemulihannya belum dibuktikan. Tidak ada perubahan database Production.
+
+## Hasil pemulihan snapshot PTSAS aktual, 16 Desember 2026
+
+Dengan persetujuan pengguna, snapshot logis skema aplikasi, Auth, Storage,
+dan ledger migrasi dienkripsi dan disimpan di lokasi lokal dengan akses terbatas.
+Kunci dilindungi secara terpisah oleh Windows DPAPI. Tidak ada arsip, kunci,
+atau data baris yang disimpan di repo. Storage memiliki empat bucket dan nol
+objek pada waktu pemeriksaan. Konfigurasi layanan, rahasia platform, dan Vault
+memerlukan prosedur pemulihan tersendiri.
+
+Pemulihan ke PostgreSQL lokal terisolasi membuktikan kesamaan hash data
+200 tabel serta definisi kolom, relasi, fungsi, kebijakan, indeks, pemicu,
+dan grant. Dump logis mengubah posisi fisik 69 kolom tanpa mengubah definisinya.
+Peran lokal dibuat tanpa login. Pengaturan ACL skema dan default yang tidak
+ikut dump dipulihkan dari katalog sumber pada salinan lokal.
+
+Latihan 78 migrasi dan tiga bridge lulus pada salinan tersebut. Ledger hasil
+berisi 178 versi. Seluruh 191 tabel public menggunakan RLS dan FORCE RLS.
+Definisi katalog hasil cocok dengan VQE selain posisi fisik kolom. Tiga
+constraint anggaran yang ditambahkan sebagai NOT VALID berhasil divalidasi
+pada salinan. Uji transaksi atomik juga berhasil di salinan lokal.
+Tidak ada penulisan ke Production selama latihan.
+
+Sebelum promosi, periksa kembali perubahan data dan katalog sejak snapshot,
+kesehatan layanan, kompatibilitas aplikasi yang sedang berjalan, serta
+prosedur pemulihan. Hentikan promosi bila prasyarat berubah.

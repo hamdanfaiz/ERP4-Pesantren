@@ -1,0 +1,54 @@
+-- Only for the disposable local database in test-ptsas-data-migrations.mjs.
+ALTER TABLE public.students ADD COLUMN name text, ADD COLUMN grade text, ADD COLUMN status text;
+UPDATE public.students SET name = 'Santri ' || right(id::text, 3), grade = 'UAT', status = 'active';
+CREATE TABLE public.tenants (id uuid PRIMARY KEY, status text NOT NULL, time_zone text NOT NULL);
+INSERT INTO public.tenants VALUES
+ ('00000000-0000-0000-0000-000000000001','active','Asia/Jakarta'),
+ ('00000000-0000-0000-0000-000000000002','active','Asia/Jakarta');
+CREATE TABLE public.tahfidz_halaqahs (
+  tenant_id uuid NOT NULL, id uuid NOT NULL, name text, status text, ustadz_user_id uuid,
+  PRIMARY KEY (tenant_id, id)
+);
+CREATE TABLE public.tahfidz_memberships (
+  id uuid PRIMARY KEY, tenant_id uuid NOT NULL, student_id uuid NOT NULL,
+  halaqah_id uuid NOT NULL, status text, starts_on date, ends_on date
+);
+INSERT INTO public.tahfidz_halaqahs VALUES
+ ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000201','Halaqah A','active','00000000-0000-0000-0000-000000000902'),
+ ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000202','Halaqah B','active','00000000-0000-0000-0000-000000000904'),
+ ('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000203','Halaqah C','active','00000000-0000-0000-0000-000000000905');
+INSERT INTO public.tahfidz_memberships VALUES
+ ('00000000-0000-0000-0000-000000000301','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-000000000201','active','2026-01-01',NULL),
+ ('00000000-0000-0000-0000-000000000302','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000103','00000000-0000-0000-0000-000000000202','active','2026-01-01',NULL),
+ ('00000000-0000-0000-0000-000000000303','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000102','00000000-0000-0000-0000-000000000203','active','2026-01-01',NULL);
+ALTER TABLE public.tahfidz_records
+  ADD COLUMN tenant_id uuid, ADD COLUMN student_id uuid, ADD COLUMN halaqah_id uuid,
+  ADD COLUMN activity_type text, ADD COLUMN performed_at timestamptz;
+UPDATE public.tahfidz_records SET
+  tenant_id='00000000-0000-0000-0000-000000000001',
+  student_id='00000000-0000-0000-0000-000000000101',
+  halaqah_id='00000000-0000-0000-0000-000000000201',
+  activity_type='Murajaah', performed_at='2026-01-01 00:00:00+07';
+-- The canonical authorization guard is tested separately. This stub constrains
+-- actors so the leaderboard test can check tenant and halaqah filtering.
+CREATE FUNCTION public.list_tahfidz_roster_page(uuid,uuid,text,date,uuid,text,integer,boolean)
+RETURNS jsonb LANGUAGE plpgsql AS $$
+BEGIN
+  IF ($1='00000000-0000-0000-0000-000000000001' AND
+      (($2='00000000-0000-0000-0000-000000000901' AND $3='admin')
+       OR ($2='00000000-0000-0000-0000-000000000902' AND $3='ustadz')))
+     OR ($1='00000000-0000-0000-0000-000000000002'
+       AND $2='00000000-0000-0000-0000-000000000903' AND $3='admin') THEN
+    RETURN '{}'::jsonb;
+  END IF;
+  RAISE EXCEPTION 'Synthetic actor outside tenant' USING ERRCODE='42501';
+END;
+$$;
+INSERT INTO public.tahfidz_records
+ (id,surah_name,ayah_start,ayah_end,tenant_id,student_id,halaqah_id,activity_type,performed_at) VALUES
+ (10,'Al-Fatihah',1,5,'00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-000000000201','Ziyadah','2026-01-01 12:00:00+07'),
+ (11,'Al-Fatihah',3,7,'00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-000000000201','Ziyadah','2026-01-01 17:30:00+00'),
+ (12,'Al-Fatihah',1,3,'00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000101','00000000-0000-0000-0000-000000000202','Ziyadah','2026-01-02 12:00:00+07'),
+ (13,'Al-Fatihah',1,4,'00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000103','00000000-0000-0000-0000-000000000202','Ziyadah','2026-01-02 12:00:00+07'),
+ (14,'Al-Fatihah',1,7,'00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000102','00000000-0000-0000-0000-000000000203','Ziyadah','2026-01-02 12:00:00+07'),
+ (15,'Al-Fatihah',5,7,'00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000103','00000000-0000-0000-0000-000000000202','Ziyadah','2026-01-02 17:30:00+00');
