@@ -9,3 +9,8 @@ Uji pada hosting VQE sebelum perbaikan menemukan permintaan daftar santri berula
 Jalankan pengujian lokal terisolasi dengan `node scripts/test-module-navigation-browser-uat.mjs`. Untuk VQE, gunakan konfigurasi rahasia lokal yang sudah disetujui, Chrome, `ERP4_SUPABASE_TEST_TARGET=staging`, dan `ERP4_ALLOW_STAGING_MUTATIONS=true`. Penjaga target menolak proyek selain VQE. Jangan gunakan konfigurasi Production.
 
 Untuk menguji hosting VQE, tambahkan `ERP4_NAVIGATION_HOSTED=true`. Skrip memeriksa sidik build dan target VQE sebelum membuat fixture. Pengujian hosting tidak mengubah konfigurasi flag.
+
+
+## Perluasan pemeriksaan peran
+
+Uji browser kini memeriksa menu yang terlihat saat login untuk tujuh lingkup sintetis, yaitu Ustadz, Santri, Wali Santri, serta Pegawai dengan akses terbatas ke SDM, Koperasi, Laundry, dan Donasi. Hasil lulus pada runtime lokal dengan VQE dan pada hosting staging VQE. Profil dan tenant uji disuspensi serta akun Auth diblokir setelah uji. Pemeriksaan menu ini melengkapi pengujian izin rinci yang terpisah dan belum membuktikan setiap tindakan di setiap modul.

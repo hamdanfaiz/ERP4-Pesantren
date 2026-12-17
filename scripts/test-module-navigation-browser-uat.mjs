@@ -69,6 +69,8 @@ const password = `Uat-${randomUUID()}-Aa1!`;
 let tenantCreated = false;
 let userId;
 let profileCreated = false;
+const roleAuthIds = [];
+const roleProfileIds = [];
 let server;
 let browser;
 let profileDir;
@@ -232,6 +234,44 @@ try {
     await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
     await assertRendered('Pengaturan');
   }
+  // Exercise actual sign-in and sidebar boundaries for each role and assigned staff scope.
+  // Each account belongs only to this synthetic tenant and is isolated in finally.
+  const roleCases = [
+    { role: 'ustadz', menus: ['Ringkasan', 'Akademik Formal', 'Tahfidz', 'Asrama', 'Keuangan & Tagihan', 'LMS Pembelajaran', 'Pusat Komunikasi', 'Perpustakaan'] },
+    { role: 'santri', menus: ['Ringkasan', 'Akademik Formal', 'Tahfidz', 'Asrama', 'LMS Pembelajaran', 'Ujian Berbasis Komputer (CBT)', 'Perpustakaan'] },
+    { role: 'wali_santri', menus: ['Ringkasan', 'Akademik Formal', 'Tahfidz', 'Asrama', 'Keuangan & Tagihan', 'Pusat Komunikasi'] },
+    { role: 'pegawai', scope: 'hris', menus: ['Sumber Daya Manusia (HCM)'], permissions: { hris: true, 'hris.tab.employees': true } },
+    { role: 'pegawai', scope: 'cooperative', menus: ['Koperasi & Kantin'], permissions: { cooperative: true, 'cooperative.tab.pos': true } },
+    { role: 'pegawai', scope: 'laundry', menus: ['Laundry'], permissions: { laundry: true, 'laundry.tab.orders': true } },
+    { role: 'pegawai', scope: 'donation', menus: ['Donasi & Wakaf'], permissions: { donation: true, 'donation.tab.transactions': true } },
+  ];
+  for (const [index, roleCase] of roleCases.entries()) {
+    const roleEmail = 'navigation-' + roleCase.role + '-' + index + '-' + tenantId + '@example.test';
+    const rolePassword = 'Uat-' + randomUUID() + '-Aa1!';
+    const created = await admin.auth.admin.createUser({ email: roleEmail, password: rolePassword, email_confirm: true });
+    if (created.error || !created.data.user) throw new Error('Synthetic role account creation failed.');
+    const roleId = created.data.user.id;
+    roleAuthIds.push(roleId);
+    const inserted = await admin.from('profiles').insert({ user_id: roleId, tenant_id: tenantId, email: roleEmail,
+      display_name: 'UAT Navigasi ' + roleCase.role, role: roleCase.role, status: 'active',
+      module_permissions: roleCase.permissions || {} });
+    if (inserted.error) throw new Error('Synthetic role profile creation failed.');
+    roleProfileIds.push(roleId);
+    // Clear only the isolated Chrome profile created by this test.
+    await command('Storage.clearDataForOrigin', { origin: new URL(origin).origin, storageTypes: 'all' });
+    await command('Page.navigate', { url: origin + '?uatRole=' + index });
+    await click('Masuk ke Sistem');
+    await waitFor(() => evaluate('Boolean(document.querySelector("#login-email"))'), 'Role login form missing.');
+    for (const [selector, value] of [['#login-email', roleEmail], ['#login-password', rolePassword]]) {
+      await evaluate('document.querySelector(' + JSON.stringify(selector) + ').focus()');
+      await command('Input.insertText', { text: value });
+    }
+    await click('Masuk');
+    await waitFor(() => evaluate('Boolean(document.querySelector(".erp-shell-sidebar"))'), 'Role dashboard missing: ' + roleCase.role);
+    const actual = await evaluate('Array.from(document.querySelectorAll(".erp-shell-sidebar button")).map(b => b.textContent.trim()).filter(Boolean).sort()');
+    assert.deepEqual(actual, [...roleCase.menus].sort(), 'Sidebar boundary mismatch for ' + roleCase.role + '/' + (roleCase.scope || 'baseline'));
+  }
+  console.log('Role sidebar UAT passed for ' + roleCases.length + ' synthetic role scopes.');
   console.log(`Browser navigation UAT passed (${target}) for ${labels.length + (target === 'local' ? 1 : 0)} modules and ${tabsChecked} visible standard tabs.`);
 } finally {
   socket?.close();
@@ -239,9 +279,13 @@ try {
   server?.kill();
   try {
     if (tenantCreated || profileCreated) await isolateSyntheticTenantFixture(admin, {
-      tenantIds: tenantCreated ? [tenantId] : [], userIds: profileCreated ? [userId] : [],
+      tenantIds: tenantCreated ? [tenantId] : [], userIds: [...(profileCreated ? [userId] : []), ...roleProfileIds],
     });
   } finally {
+    for (const id of roleAuthIds.filter((id) => !roleProfileIds.includes(id))) {
+      const result = await admin.auth.admin.updateUserById(id, { ban_duration: '876600h' });
+      if (result.error) throw new Error('Synthetic role Auth isolation failed.');
+    }
     if (userId && !profileCreated) {
       const result = await admin.auth.admin.updateUserById(userId, { ban_duration: '876600h' });
       if (result.error) throw new Error('Synthetic Auth isolation failed.');
