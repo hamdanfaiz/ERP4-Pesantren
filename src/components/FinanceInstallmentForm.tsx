@@ -41,7 +41,7 @@ export function FinanceInstallmentForm({ students, fees, saving, onClose, onSubm
         }}>{Array.from({ length: 11 }, (_, i) => i + 2).map(n => <option key={n} value={n}>{n}</option>)}</select></label>
       </div>
       <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={tuition} onChange={e => setTuition(e.target.checked)} />
-        Catat sebagai SPP untuk rekonsiliasi piutang</label>
+        Tandai sebagai SPP pada laporan piutang</label>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{dates.map((date, i) => <label key={i} className="text-sm">Jatuh tempo {i + 1}
         <input required type="date" className={field} value={date} onChange={e => setDates(current => current.map((d, j) => j === i ? e.target.value : d))} /></label>)}</div>
       <div className="mt-4"><BulkBillStudents students={students} selected={selected} onChange={setSelected} /></div>
