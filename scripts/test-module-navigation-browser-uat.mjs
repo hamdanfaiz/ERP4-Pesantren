@@ -9,14 +9,17 @@ import { createClient } from '@supabase/supabase-js';
 import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
-// Local Supabase only. Never reuse a browser profile or a live user session.
-assert.equal(process.env.ERP4_SUPABASE_TEST_TARGET || 'local', 'local');
-for (const file of ['.env', '.env.local', '.env.development', '.env.development.local']) {
-  assert.ok(!existsSync(file), `Remove ${file} from the isolated test checkout before running.`);
+// Never reuse a browser profile or a live user session.
+const requestedTarget = process.env.ERP4_SUPABASE_TEST_TARGET || 'local';
+assert.ok(['local', 'staging'].includes(requestedTarget));
+if (requestedTarget === 'local') {
+  for (const file of ['.env', '.env.local', '.env.development', '.env.development.local']) {
+    assert.ok(!existsSync(file), `Remove ${file} from the isolated test checkout before running.`);
+  }
 }
-const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment();
-assert.equal(target, 'local');
-assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
+const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
+assert.equal(target, requestedTarget);
+if (target === 'local') assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
 const chrome = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable',
   '/usr/bin/chromium', '/usr/bin/chromium-browser',
   ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)
@@ -83,7 +86,7 @@ try {
   flags.VITE_SUPABASE_COMMUNICATION_ANNOUNCEMENTS = 'true';
   flags.VITE_SUPABASE_SYSTEM_SETTINGS = 'true';
   server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
-    windowsHide: true, stdio: 'ignore', env: { ...cleanEnv, ...flags, HOST: '127.0.0.1',
+    windowsHide: true, stdio: 'ignore', env: { ...cleanEnv, ...flags, PUBLIC_PPDB_ENABLED: 'false', HOST: '127.0.0.1',
       PORT: String(appPort), NODE_ENV: 'development', SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey,
       VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
       PII_ENCRYPTION_KEY: randomBytes(32).toString('hex'), PII_FINGERPRINT_KEY: randomBytes(32).toString('hex') },
@@ -199,14 +202,16 @@ try {
       tabsChecked++;
     }
   }
-  const promote = await admin.from('profiles').update({ role: 'super_admin' })
-    .eq('tenant_id', tenantId).eq('user_id', userId).select('role').single();
-  assert.ok(!promote.error && promote.data.role === 'super_admin', 'Synthetic platform role update failed.');
-  await command('Page.reload');
-  await click('Pengaturan', true);
-  await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
-  await assertRendered('Pengaturan');
-  console.log(`Local browser navigation UAT passed for ${labels.length + 1} modules and ${tabsChecked} visible standard tabs.`);
+  if (target === 'local') {
+    const promote = await admin.from('profiles').update({ role: 'super_admin' })
+      .eq('tenant_id', tenantId).eq('user_id', userId).select('role').single();
+    assert.ok(!promote.error && promote.data.role === 'super_admin', 'Synthetic platform role update failed.');
+    await command('Page.reload');
+    await click('Pengaturan', true);
+    await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
+    await assertRendered('Pengaturan');
+  }
+  console.log(`Browser navigation UAT passed (${target}) for ${labels.length + (target === 'local' ? 1 : 0)} modules and ${tabsChecked} visible standard tabs.`);
 } finally {
   socket?.close();
   browser?.kill();
