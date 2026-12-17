@@ -225,6 +225,15 @@ try {
       tabsChecked++;
     }
   }
+  if (target === 'local') {
+    const promote = await admin.from('profiles').update({ role: 'super_admin' })
+      .eq('tenant_id', tenantId).eq('user_id', userId).select('role').single();
+    assert.ok(!promote.error && promote.data.role === 'super_admin', 'Synthetic platform role update failed.');
+    await command('Page.reload');
+    await click('Pengaturan', true);
+    await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
+    await assertRendered('Pengaturan');
+  }
   // Exercise actual sign-in and sidebar boundaries for each role and assigned staff scope.
   // Each account belongs only to this synthetic tenant and is isolated in finally.
   const roleCases = [
@@ -263,15 +272,6 @@ try {
     assert.deepEqual(actual, [...roleCase.menus].sort(), 'Sidebar boundary mismatch for ' + roleCase.role + '/' + (roleCase.scope || 'baseline'));
   }
   console.log('Role sidebar UAT passed for ' + roleCases.length + ' synthetic role scopes.');
-  if (target === 'local') {
-    const promote = await admin.from('profiles').update({ role: 'super_admin' })
-      .eq('tenant_id', tenantId).eq('user_id', userId).select('role').single();
-    assert.ok(!promote.error && promote.data.role === 'super_admin', 'Synthetic platform role update failed.');
-    await command('Page.reload');
-    await click('Pengaturan', true);
-    await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
-    await assertRendered('Pengaturan');
-  }
   console.log(`Browser navigation UAT passed (${target}) for ${labels.length + (target === 'local' ? 1 : 0)} modules and ${tabsChecked} visible standard tabs.`);
 } finally {
   socket?.close();
