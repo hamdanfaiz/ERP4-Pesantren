@@ -80,6 +80,7 @@ async function testServerReturnsBoundedTenantPage() {
       id: halaqah, name: "Halaqah Uji", ustadz_user_id: actor, ustadz_name: "Ustadz Uji", status: "active",
     }];
     else if (table === "tahfidz_sessions") body = sessionRows;
+    else if (table === "tahfidz_exam_assessments") body = [];
     else if (table === "students") body = [{ id: student, name: "Santri Uji", nis: "NIS-UJI", status: "active" }];
     else throw new Error(`Unexpected Supabase request: ${url.pathname}`);
     return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -98,6 +99,9 @@ async function testServerReturnsBoundedTenantPage() {
     assert.equal(sessionQuery?.searchParams.get("offset"), null, "paginasi tidak memindai data memakai offset");
     const studentQuery = requests.find((url) => url.pathname.endsWith("/students"));
     assert.equal(studentQuery?.searchParams.get("tenant_id"), `eq.${testTenant}`);
+    const assessmentQuery = requests.find((url) => url.pathname.endsWith("/tahfidz_exam_assessments"));
+    assert.equal(assessmentQuery?.searchParams.get("tenant_id"), `eq.${testTenant}`);
+    assert.ok(assessmentQuery?.searchParams.get("session_id")?.includes(sessionRows[0].id));
   } finally {
     globalThis.fetch = originalFetch;
     if (originalUrl === undefined) delete process.env.SUPABASE_URL;
