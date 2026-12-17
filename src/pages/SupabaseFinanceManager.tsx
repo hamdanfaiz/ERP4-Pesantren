@@ -5,6 +5,8 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
 import { BulkBillStudents } from "../components/BulkBillStudents";
+import { FinanceInstallmentForm } from "../components/FinanceInstallmentForm";
+import { buildFinanceInstallments } from "../lib/financeInstallments";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 import { pendingMutationIds } from "../utils/pendingMutationId";
@@ -85,6 +87,7 @@ export function SupabaseFinanceManager() {
   const [tab, setTab] = useState<Tab>(isAdmin || isParent ? "bills" : "expenses");
   const [financeUnitFilter, setFinanceUnitFilter] = useState(FINANCE_ALL_UNITS);
   const [createType, setCreateType] = useState<"bill" | "expense" | null>(null);
+  const [installmentOpen, setInstallmentOpen] = useState(false);
   const [billMode, setBillMode] = useState<"single" | "bulk">("single");
   const [billStudentIds, setBillStudentIds] = useState<string[]>([]);
   const [billForm, setBillForm] = useState({ studentId: "", feeTypeReferenceId: "", period: "", amount: "", dueDate: "", paymentType: "" });
@@ -175,6 +178,17 @@ export function SupabaseFinanceManager() {
       setCreateType(null); setBillStudentIds([]); setBillMode("single"); setBillForm({ studentId: "", feeTypeReferenceId: "", period: "", amount: "", dueDate: "", paymentType: "" }); await refreshAfterMutation("Tagihan diterbitkan: " + Number(result.created || 0) + ". Sudah ada: " + Number(result.skipped || 0) + ".");
     } catch (saveError: any) { setError(toERPUserMessage(saveError, "Tagihan belum dapat diterbitkan.")); }
     finally { setSaving(false); }
+  };
+
+  const submitInstallments = async (items: ReturnType<typeof buildFinanceInstallments>) => {
+    setSaving(true);
+    try {
+      const result = await runIdempotentFinanceMutation<{ created?: number; skipped?: number }>(
+        "create-installment-bills", user?.tenantId || "", user?.uid || "", items, (clientRequestId) =>
+          requestFinance("/api/finance/installments", { method: "POST", body: JSON.stringify({ batch: { items, clientRequestId } }) }));
+      setInstallmentOpen(false);
+      await refreshAfterMutation("Tagihan cicilan diterbitkan: " + Number(result.created || 0) + ". Sudah ada: " + Number(result.skipped || 0) + ".");
+    } finally { setSaving(false); }
   };
 
   const submitExpense = async (event: React.FormEvent) => {
@@ -315,6 +329,10 @@ export function SupabaseFinanceManager() {
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-3 dark:border-slate-800">
           <ERPTabs tabs={financeTabs} value={effectiveFinanceTab} onChange={(id) => setTab(id as Tab)} ariaLabel="Bagian modul Keuangan" />
+          {canIssueBill && effectiveFinanceTab === "bills" && !snapshot.financeLocked && <div className="flex justify-end">
+            <button type="button" onClick={() => setInstallmentOpen(true)} className="rounded-lg border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">Terbitkan cicilan</button>
+          </div>}
+          {installmentOpen && canIssueBill && <FinanceInstallmentForm students={snapshot.students} fees={snapshot.feeTypes} saving={saving} onClose={() => setInstallmentOpen(false)} onSubmit={submitInstallments} />}
           <div className="flex flex-wrap items-center gap-3">
             {isAdmin && <label className="flex items-center gap-2 text-xs font-medium text-slate-500">Tampilkan unit<select aria-label="Filter keuangan menurut unit" value={financeUnitFilter} onChange={(event) => setFinanceUnitFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{unitFilterOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>}
             <span className="text-xs text-slate-400">{isAdmin ? `Unit: ${selectedUnitLabel}` : "Sumber: pesantren"}</span>
