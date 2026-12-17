@@ -19,7 +19,7 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 | Area | Kemampuan ERP4 dan bukti | Hasil perbandingan |
 | --- | --- | --- |
 | Tagihan | `src/server/supabaseFinance.ts` menerbitkan tagihan dengan referensi jenis, periode, batas waktu, validasi tenant dan kunci permintaan. `src/pages/SupabaseFinanceManager.tsx` menangani bukti transfer, kasir dan penolakan. | Pemilihan banyak santri menurut kelas dan pencarian tersedia di `src/components/BulkBillStudents.tsx`. Penerbitan dibatasi 500 santri per permintaan. Pengingat otomatis dan pembebasan berbasis kebijakan memerlukan pemeriksaan lanjutan. |
-| Akuntansi | `src/server/supabaseAccounting.ts`, laporan dan pajak pada `docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md`, migrasi buku besar serta laporan 20270510–20270516. | Buku besar berpasangan, buku kas, anggaran, dana, rekonsiliasi, laporan ISAK 335, klasifikasi PSAK 118, dan register pajak telah diintegrasikan. Pemetaan pajak dan kebijakan pelaporan tetap memerlukan penetapan pengelola keuangan sesuai kondisi lembaga. |
+| Akuntansi | `src/server/supabaseAccounting.ts`, laporan dan pajak pada `docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md`, migrasi buku besar serta laporan 20270510–20270516 dan tabungan 20270521. | Buku besar berpasangan, buku kas, anggaran, dana, rekonsiliasi, laporan ISAK 335, klasifikasi PSAK 118, dan register pajak telah diintegrasikan. Tabungan santri memakai akun liabilitas dan kas/bank dengan persetujuan terpisah. Pemetaan pajak dan kebijakan pelaporan tetap memerlukan penetapan pengelola keuangan sesuai kondisi lembaga. |
 | Akademik | `src/server/supabaseAcademic.ts`, `src/pages/SupabaseAcademicManager.tsx`, `src/server/supabaseAcademicImport.ts`. | Jadwal, pemeriksaan bentrok, jurnal, penilaian, impor, penerbitan rapor dan portal tersedia. Uji kebijakan pelepasan rapor serta impor pada data lembaga sebelum penggunaan. |
 | Diniyah | `src/components/DiniyahRuleSettings.tsx`, `src/lib/diniyahScoring.ts`, `supabase/migrations/20270518000000_diniyah_assessment_rules.sql`. | Kelompok mata pelajaran, kurikulum/jenjang, ambang dan bobot pengetahuan, praktik serta sikap dapat dikonfigurasi per pasangan referensi. Nilai akhir dihitung server dan versi aturan disimpan. Rapor memakai ambang versi yang dipakai saat nilai dicatat. |
 | Tahfidz | `src/server/supabaseTahfidz.ts`, `src/pages/SupabaseTahfidzSessions.tsx`, `supabase/migrations/20270520000000_tahfidz_exam_rubrics.sql`. | Setoran, target, halaqah, peringkat hafalan unik, sesi dan penilaian antar-santri tersedia. Rubrik berversi menghitung nilai dan predikat dari tajwid, makhraj, dan kelancaran. Sertifikat cetak/PDF tersedia bagi hasil lulus dan akun berizin. Nomor sertifikat khusus dan penerbitan otomatis masih memerlukan pengembangan. |
@@ -32,6 +32,16 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 | PPDB | `src/server/supabasePpdb.ts`, `src/server/supabasePublicPpdb.ts`, `src/server/supabasePpdbLegacyImport.ts`. | Pendaftaran, dokumen privat, jadwal wawancara, penilaian, onboarding dan penerbitan tagihan tersedia sesuai izin dan konfigurasi. Jalankan uji menyeluruh untuk setiap jalur penerimaan. |
 
 ## Panduan penggunaan perubahan
+
+### Tabungan santri
+
+1. Buka Keuangan dan Anggaran → Akuntansi → Tabungan Santri, lalu pilih badan hukum.
+2. Buat program dengan akun kas/bank dan akun liabilitas tabungan yang aktif. Tentukan saldo minimum serta bulan penarikan jika diperlukan.
+3. Minta Admin lain yang berizin menyetujui program. Konfigurasi yang telah dibuat tidak dapat diubah.
+4. Cari santri aktif, pilih program dan jenis transaksi, lalu isi nominal serta referensi. Pemeriksa lain menyetujui atau menolak pengajuan.
+5. Setoran dan penarikan yang disetujui menghasilkan jurnal berpasangan pada periode terbuka. Penarikan diperiksa terhadap saldo dan jadwal. Pengajuan tidak memindahkan dana secara otomatis.
+
+Saldo awal historis dan koreksi jurnal lama memerlukan rekonsiliasi tersendiri. Jangan memasukkan setoran baru untuk kas yang sudah tercatat dalam buku besar tanpa rencana pembukaan yang disetujui.
 
 ### Tagihan banyak santri
 
@@ -66,5 +76,5 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 
 - Seluruh pilihan menggunakan data tenant aktif. Pembatasan akses tetap diterapkan pada API atau fungsi database yang relevan. Uji akun lintas unit dan peran sebelum membuka akses.
 - Aturan Diniyah disimpan secara berversi. Riwayat nilai dan transaksi lama dipertahankan. Pengumuman kelas baru memakai identitas referensi kelas dan relasi Wali–Santri yang aktif.
-- Migrasi 20270517–20270520 diuji di VQE. Uji API penjadwalan memakai tenant sintetis yang telah dibersihkan. Rubrik Tahfidz berlaku saat ujian diselesaikan dan menyimpan versi yang dipakai. Jadwal historis hasil impor tidak otomatis diterbitkan. Pengujian produksi, rekonsiliasi ledger migrasi, serta bukti pemulihan cadangan tetap menjadi bagian prosedur penerapan Production.
+- Migrasi 20270517–20270521 diuji di VQE. Uji transaksi tabungan menggunakan data sintetis dalam transaksi yang dibatalkan. Uji API penjadwalan memakai tenant sintetis yang telah dibersihkan. Rubrik Tahfidz berlaku saat ujian diselesaikan dan menyimpan versi yang dipakai. Jadwal historis hasil impor tidak otomatis diterbitkan. Pengujian produksi, rekonsiliasi ledger migrasi, serta bukti pemulihan cadangan tetap menjadi bagian prosedur penerapan Production.
 - Pengembangan lanjutan yang teridentifikasi di matriks memerlukan penetapan kebutuhan dan pengujian. Ketersediaan menu di sumber saja belum membuktikan aktivasi di setiap hosting.

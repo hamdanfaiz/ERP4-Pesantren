@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPTabs } from "./ERPDesignSystem";
+import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
@@ -185,6 +186,7 @@ export function AccountingWorkspace() {
         ...(inventoryAccess ? [{ id: "inventory", label: "Persediaan Sarana" }] : []),
         ...(cooperativeAccess ? [{ id: "cooperative", label: "Jurnal Koperasi" }] : []),
         ...(sppAccess ? [{ id: "spp", label: "Pratinjau SPP" }] : []),
+        ...(sppAccess ? [{ id: "savings", label: "Tabungan Santri" }] : []),
         ...(donationAccess ? [{ id: "donations", label: "Jurnal Donasi" }] : [])]} />
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
@@ -303,6 +305,7 @@ export function AccountingWorkspace() {
     {tab === "reports" && amounts && <FinancialReports key={entity} entity={entity} period={period}
       accounts={postingAccounts} funds={data.funds} periods={data.periods} units={data.units} />}
     {tab === "bank" && amounts && <BankReconciliation key={entity} entity={entity} accounts={postingAccounts} />}
+    {tab === "savings" && sppAccess && <StudentSavingsWorkspace key={entity} entity={entity} accounts={postingAccounts} />}
     {tab === "payables" && amounts && <Payables key={entity} entity={entity} accounts={postingAccounts}
       units={data.units.filter((u) => u.entityId === entity)} funds={data.funds} onChanged={reload} />}
     {tab === "assets" && assetAccess && <FixedAssets key={entity} entity={entity} accounts={postingAccounts} onChanged={reload} />}
