@@ -33,6 +33,8 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 
 ## Panduan penggunaan perubahan
 
+E-Rapor Akademik yang sudah terbit dapat diunduh sebagai PDF atau Excel dari kartu santri. Ekspor memakai nilai dan catatan yang tersedia pada rapor terbit sesuai akses pengguna.
+
 ### Simulasi zakat mal
 
 1. Buka Donasi & Wakaf → Ringkasan. Pilih jenis harta dan masukkan nilai harta yang diperhitungkan serta harga emas per gram pada tanggal penilaian.

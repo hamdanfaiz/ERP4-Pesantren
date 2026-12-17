@@ -4,6 +4,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { FinanceReceivableAging } from "../src/components/FinanceReceivableAging";
 import { FinanceCollectionReport } from "../src/components/FinanceCollectionReport";
 import { TahfidzRankingExport } from "../src/components/TahfidzRankingExport";
+import { academicReportCardTable } from "../src/lib/academicReportExport";
+
+const card = { studentName: "Santri Uji", nis: "123", className: "VII", status: "published", comment: "Baik",
+  lines: [{ subject: "Fikih", assessmentType: "Ujian", category: "Pengetahuan", score: 85, remedialStatus: "None" }] };
+const cardTable = academicReportCardTable(card, "Semester 1");
+assert.equal(cardTable.rows[0][3].text, "85");
+assert.equal(cardTable.rows[0][4].text, "Tuntas");
+assert.throws(() => academicReportCardTable({ ...card, status: "validated" }, "Semester 1"));
 
 const bill = { id: "b", santriName: "Santri Uji", type: "SPP", period: "Desember", amount: 100, paidAmount: 20, dueDate: "2026-12-01" };
 const aging = renderToStaticMarkup(<FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" />);
