@@ -5,6 +5,16 @@ import { FinanceReceivableAging } from "../src/components/FinanceReceivableAging
 import { FinanceCollectionReport } from "../src/components/FinanceCollectionReport";
 import { TahfidzRankingExport } from "../src/components/TahfidzRankingExport";
 import { academicReportCardTable } from "../src/lib/academicReportExport";
+import { boardingAttendanceReport } from "../src/lib/boardingAttendanceReport";
+
+const boarding = boardingAttendanceReport([
+  { studentId: "s1", studentName: "Rahasia A", nis: "111", roomId: "r1", room: "Kamar A", status: "Hadir", markedAt: null },
+  { studentId: "s2", studentName: "Rahasia B", nis: "222", roomId: "r1", room: "Kamar A", status: "Ghaib", markedAt: null },
+  { studentId: "s3", studentName: "Rahasia C", nis: "333", roomId: "r2", room: "Kamar B", status: null, markedAt: null },
+], "2026-12-18");
+assert.deepEqual(boarding.rows.map(row => row.map(cell => cell.text)), [["Kamar A", "1", "1", "0", "2"], ["Kamar B", "0", "0", "1", "1"]]);
+assert.doesNotMatch(JSON.stringify(boarding), /Rahasia|111|222|333/);
+assert.equal(boardingAttendanceReport([], "2026-12-18").rows.length, 0);
 
 const card = { studentName: "Santri Uji", nis: "123", className: "VII", status: "published", comment: "Baik",
   lines: [{ subject: "Fikih", assessmentType: "Ujian", category: "Pengetahuan", score: 85, remedialStatus: "None" }] };

@@ -2,6 +2,8 @@ import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle, RotateCcw, Users } from "lucide-react";
+import { boardingAttendanceReport } from "../lib/boardingAttendanceReport";
+import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
 import { ERPEmptyState, ERPErrorState, ERPLoadingState, ERPNotice } from "../components/ERPDesignSystem";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
@@ -58,6 +60,17 @@ export function SupabaseBoardingAttendanceManager() {
   const present = snapshot.records.filter((record) => record.status === "Hadir").length;
   const absent = snapshot.records.filter((record) => record.status === "Ghaib").length;
   const unmarked = snapshot.records.length - present - absent;
+
+  const exportRecap = async (format: "pdf" | "xlsx") => {
+    if (loading || listError || snapshot.attendanceDate !== date || !visibleRecords.length) return;
+    try {
+      setError("");
+      const table = boardingAttendanceReport(visibleRecords, date);
+      const filename = "rekap-kehadiran-asrama-" + date;
+      if (format === "pdf") await downloadAccountingPdf(table, filename + ".pdf");
+      else downloadAccountingWorkbook(table, filename + ".xlsx");
+    } catch { setError("Laporan belum dapat diunduh. Silakan coba kembali."); }
+  };
 
   const mark = async (studentId: string, status: "Hadir" | "Ghaib") => {
     const requestKey = `${date}:${studentId}:${status}`;
@@ -117,7 +130,10 @@ export function SupabaseBoardingAttendanceManager() {
 
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900"><div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
       <div><h2 className="font-semibold text-slate-900 dark:text-slate-100">Daftar kehadiran · {date}</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Klik status untuk menyimpan. Perubahan akan dicoba kembali jika koneksi terputus.</p></div>
-      <input aria-label="Cari santri" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={canReadStudentIdentifiers ? "Cari nama, NIS, kamar…" : "Cari nama atau kamar…"} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 sm:max-w-xs dark:border-white/15" /></div>
+      <div className="flex flex-wrap items-center gap-2"><input aria-label="Cari santri" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={canReadStudentIdentifiers ? "Cari nama, NIS, kamar…" : "Cari nama atau kamar…"} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 sm:max-w-xs dark:border-white/15" />
+        {(["pdf", "xlsx"] as const).map(format => <button key={format} type="button" onClick={() => void exportRecap(format)}
+          disabled={loading || Boolean(listError) || snapshot.attendanceDate !== date || !visibleRecords.length}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50 dark:border-white/15">Unduh {format === "pdf" ? "PDF" : "Excel"}</button>)}</div></div>
       {loading ? <div className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500 dark:text-slate-400"><LoaderCircle className="h-4 w-4 animate-spin" />Memuat daftar santri…</div>
         : visibleRecords.length === 0 ? <div className="p-12 text-center"><Users className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-medium text-slate-700 dark:text-slate-300">Tidak ada santri untuk ditampilkan</p><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Periksa data santri aktif di Master Data.</p></div>
           : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-400"><tr><th className="px-4 py-3 font-semibold">Santri</th><th className="px-4 py-3 font-semibold">Kamar</th><th className="px-4 py-3 font-semibold">Status</th><th className="px-4 py-3 text-right font-semibold">Tandai</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{visibleRecords.map((record) => <tr key={record.studentId} className="hover:bg-slate-50/70 dark:hover:bg-white/5">

@@ -21,12 +21,14 @@ const bundle = await build({
     import { StaffAttendanceRecap } from "./src/components/StaffAttendanceRecap";
     import { TahfidzRankingExport } from "./src/components/TahfidzRankingExport";
     import { academicReportCardTable } from "./src/lib/academicReportExport";
+    import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,dueDate:"2026-12-01"};
     const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
     const card=academicReportCardTable({studentName:"Santri Uji",nis:"123",className:"VII",status:"published",comment:"Baik",
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]},"Semester 1");
+    const boarding=boardingAttendanceReport([{studentId:"s",studentName:"Santri Uji",nis:"123",roomId:"r",room:"Kamar Uji",status:"Hadir",markedAt:null}],"2026-12-18");
     createRoot(document.getElementById("root")).render(<>
       <div id="aging"><FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" /></div>
       <div id="collection"><FinanceCollectionReport bills={[bill]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit"
@@ -34,6 +36,8 @@ const bundle = await build({
       <div id="attendance"><StaffAttendanceRecap employees={[{id:"e",employeeNumber:"1",fullName:"Pegawai Uji",organizationUnitId:null}]}
         records={[{employeeId:"e",workDate:"2026-12-18",status:"present"}]} units={[]} today="2026-12-18" /></div>
       <div id="ranking"><TahfidzRankingExport ranking={ranking} /></div>
+      <div id="boarding"><button onClick={()=>void downloadAccountingPdf(boarding,"rekap-kehadiran-asrama-2026-12-18.pdf")}>PDF</button>
+        <button onClick={()=>downloadAccountingWorkbook(boarding,"rekap-kehadiran-asrama-2026-12-18.xlsx")}>Excel</button></div>
       <div id="academic"><button onClick={()=>void downloadAccountingPdf(card,"rapor-akademik-test.pdf")}>PDF</button>
         <button onClick={()=>downloadAccountingWorkbook(card,"rapor-akademik-test.xlsx")}>Excel</button></div>
     </>);
@@ -91,7 +95,7 @@ try {
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
   for (const [section, stem] of [["aging", "umur-piutang-"], ["collection", "penerimaan-tagihan-"],
-    ["attendance", "rekap-kehadiran-pegawai-"], ["ranking", "peringkat-tahfidz-"], ["academic", "rapor-akademik-test"]]) {
+    ["attendance", "rekap-kehadiran-pegawai-"], ["ranking", "peringkat-tahfidz-"], ["academic", "rapor-akademik-test"], ["boarding", "rekap-kehadiran-asrama-"]]) {
     for (const format of ["pdf", "xlsx"]) {
       const label = format === "pdf" ? "PDF" : "Excel";
       await evaluate(`(() => {const root=document.querySelector("#${section}"); const detail=root.querySelector("details"); if(detail) detail.open=true;
@@ -105,7 +109,7 @@ try {
       else {
         assert.equal(bytes.subarray(0, 2).toString(), "PK");
         const sheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
-        assert.match(sheet, /Santri Uji|Pegawai Uji/);
+        assert.match(sheet, section === "boarding" ? /Kamar Uji/ : /Santri Uji|Pegawai Uji/);
       }
     }
   }
