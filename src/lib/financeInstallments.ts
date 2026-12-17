@@ -1,4 +1,4 @@
-export function buildFinanceInstallments(studentIds: string[], feeTypeReferenceId: string, period: string, total: number, dueDates: string[]) {
+export function buildFinanceInstallments(studentIds: string[], feeTypeReferenceId: string, period: string, total: number, dueDates: string[], paymentType?: "tuition") {
   const base = period.trim();
   const datesValid = dueDates.every((date, i) => /^\d{4}-\d{2}-\d{2}$/.test(date)
     && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date
@@ -10,5 +10,6 @@ export function buildFinanceInstallments(studentIds: string[], feeTypeReferenceI
   }
   const quotient = Math.floor(total / dueDates.length), remainder = total % dueDates.length;
   return studentIds.flatMap((studentId) => dueDates.map((dueDate, i) => ({ studentId, feeTypeReferenceId,
-    period: `${base} · Cicilan ${i + 1}/${dueDates.length}`, amount: quotient + (i < remainder ? 1 : 0), dueDate })));
+    period: `${base} · Cicilan ${i + 1}/${dueDates.length}`, amount: quotient + (i < remainder ? 1 : 0), dueDate,
+    ...(paymentType ? { paymentType } : {}) })));
 }
