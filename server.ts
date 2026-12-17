@@ -203,7 +203,8 @@ import {
   mutateSupabaseFinanceBudget,
   SupabaseFinanceBudgetError,
 } from "./src/server/supabaseFinanceBudget";
-import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
+import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
+import { accountingManagementMeasures, mutateAccountingManagementMeasure } from "./src/server/supabaseAccounting";
 import {
   assignSupabaseLegacyFinanceExpenseUnit,
   assignSupabaseMasterDataUnit,
@@ -3396,6 +3397,89 @@ async function startServer() {
       return res.json(await accountingDetail(actor, req.query.entity, req.query.id));
     } catch (error) { return accountingRouteError(res, error); }
   });
+  app.get("/api/erp/accounting/tax", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingTax(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/tax-lines", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingTaxLines(actor, req.query.entity, req.query.search));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/tax-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const action = req.body?.payload?.action;
+      if (!["create_rule", "approve_rule", "create_entry", "approve_entry", "settle", "request_void", "approve_void", "cancel_void"].includes(action)) {
+        return res.status(400).json({ error: "Tindakan tidak valid." });
+      }
+      accountingPermission(actor, ["approve_rule", "approve_entry", "approve_void"].includes(action) ? "erp.action.post-journal" : "erp.action.manage-accounting");
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await mutateAccountingTax(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/management-measures", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingManagementMeasures(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/management-measures", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const action = req.body?.payload?.action;
+      if (!["create", "approve"].includes(action)) return res.status(400).json({ error: "Tindakan tidak valid." });
+      accountingPermission(actor, action === "create" ? "erp.action.manage-accounting" : "erp.action.post-journal");
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await mutateAccountingManagementMeasure(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/presentation", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingPresentation(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/presentation-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const action = req.body?.payload?.action;
+      if (!["create", "approve"].includes(action)) return res.status(400).json({ error: "Tindakan tidak valid." });
+      accountingPermission(actor, action === "create" ? "erp.action.manage-accounting" : "erp.action.post-journal");
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await mutateAccountingPresentation(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/cashbook-report", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingCashbook(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/dimension-report", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingDimensions(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
   app.get("/api/erp/accounting/ledger", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {
@@ -3689,6 +3773,7 @@ async function startServer() {
         create_entity: "erp.action.manage-accounting", link_unit: "erp.action.manage-accounting",
         create_account: "erp.action.manage-accounting", set_account_active: "erp.action.manage-accounting",
         create_fund: "erp.action.manage-accounting", create_period: "erp.action.manage-accounting",
+        create_dimension: "erp.action.manage-accounting",
         close_period: "erp.action.close-period", reopen_period: "erp.action.reopen-period",
         create_journal: "erp.action.create-journal", reverse_journal: "erp.action.create-journal",
         discard_journal: "erp.action.create-journal", post_journal: "erp.action.post-journal",

@@ -59,7 +59,78 @@ export async function accountingLedger(actor: Actor, entity: unknown, account: u
   if (!isAccountingId(entity) || !isAccountingId(account) || !Number.isSafeInteger(n) || n < 0 || n > 2147483647) {
     throw new AccountingError(400, "Parameter buku besar tidak valid.");
   }
-  return rpc("accounting_account_ledger", { ...args(actor), p_entity: entity, p_account: account, p_period: optionalId(period), p_offset: n });
+  if (n > 2147483547) throw new AccountingError(400, "Halaman buku besar tidak valid.");
+  const auth = args(actor);
+  return rpc("accounting_ledger_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: entity, acct: account, per: optionalId(period), off: n });
+}
+export async function accountingDimensions(actor: Actor, query: Record<string, unknown>) {
+  const offset = Number(query.offset || 0);
+  if (!isAccountingId(query.entity) || !Number.isSafeInteger(offset) || offset < 0 || offset > 2147483547) {
+    throw new AccountingError(400, "Parameter laporan dimensi tidak valid.");
+  }
+  return rpc("accounting_dimension_report", { t: actor.tenantId, a: actor.uid, r: args(actor).p_role,
+    e: query.entity, p: optionalId(query.period), cc: optionalId(query.costCenter),
+    pr: optionalId(query.project), off: offset });
+}
+export async function accountingCashbook(actor: Actor, query: Record<string, unknown>) {
+  const offset = Number(query.offset || 0);
+  if (![query.entity, query.template, query.period, query.account].every(isAccountingId) ||
+    !Number.isSafeInteger(offset) || offset < 0 || offset > 2147483547) {
+    throw new AccountingError(400, "Parameter buku kas tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_cashbook_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, tmpl: query.template, per: query.period, acct: query.account,
+    unit: optionalId(query.unit), fund: optionalId(query.fund), off: offset });
+}
+export async function accountingPresentation(actor: Actor, query: Record<string, unknown>) {
+  if (!isAccountingId(query.entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
+  const auth = args(actor);
+  return rpc("accounting_presentation_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, pol: optionalId(query.policy), per: optionalId(query.period), prev: optionalId(query.previous) });
+}
+export async function mutateAccountingPresentation(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AccountingError(400, "Permintaan penyajian tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_presentation_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
+export async function accountingManagementMeasures(actor: Actor, entity: unknown) {
+  if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
+  const auth = args(actor);
+  return rpc("accounting_management_measures", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
+}
+export async function mutateAccountingManagementMeasure(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AccountingError(400, "Permintaan pengungkapan tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_management_measure_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
+export async function accountingTax(actor: Actor, query: Record<string, unknown>) {
+  const off = Number(query.offset || 0);
+  if (!isAccountingId(query.entity) || typeof query.starts !== "string" || typeof query.ends !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(query.starts) || !/^\d{4}-\d{2}-\d{2}$/.test(query.ends) ||
+    !Number.isSafeInteger(off) || off < 0 || off > 2147483547) throw new AccountingError(400, "Periode pajak tidak valid.");
+  const auth = args(actor);
+  return rpc("accounting_tax_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, starts: query.starts, ends: query.ends, off });
+}
+export async function accountingTaxLines(actor: Actor, entity: unknown, search: unknown) {
+  if (!isAccountingId(entity) || typeof search !== "string" || !search.trim() || search.length > 80) {
+    throw new AccountingError(400, "Pencarian jurnal tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_tax_journal_lines", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, search });
+}
+export async function mutateAccountingTax(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AccountingError(400, "Permintaan pajak tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_tax_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
 }
 export async function accountingSppPreview(actor: Actor, query: Record<string, unknown>) {
   if (!isAccountingId(query.entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");

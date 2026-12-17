@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
@@ -6,10 +6,11 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPTabs } from "./ERPDesignSystem";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
+import { nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
 
 type Row = Record<string, any>;
-type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[] };
-const empty: Snapshot = { entities: [], units: [], accounts: [], funds: [], periods: [], journals: [], trialBalance: [] };
+type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
+const empty: Snapshot = { entities: [], units: [], accounts: [], funds: [], periods: [], journals: [], trialBalance: [], dimensions: [] };
 const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 const button = "rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50";
 const panel = "space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900";
@@ -25,6 +26,11 @@ const money = (n: string | undefined) => {
   const fraction = (parts[3] || "").replace(/0+$/, "");
   return "Rp " + parts[1] + BigInt(parts[2]).toLocaleString("id-ID") + (fraction ? "," + fraction : "");
 };
+type Column = [label: string, key: string, numeric?: boolean];
+function tabularReport(title: string, subtitle: string, columns: Column[], rows: Row[]): ExportTable {
+  return { title, subtitle, headers: columns.map(c => c[0]), rows: rows.map(row => columns.map(([, key, numeric]) =>
+    ({ text: String(row[key] ?? ""), numeric }))) };
+}
 async function request(path: string, body?: unknown): Promise<Row> {
   const token = await getAccessToken();
   if (!token) throw new Error("Sesi berakhir. Silakan masuk kembali.");
@@ -72,16 +78,21 @@ export function AccountingWorkspace() {
   const [detail, setDetail] = useState<Row[]>([]);
   const [ledgerAccount, setLedgerAccount] = useState("");
   const [ledger, setLedger] = useState<Row[]>([]);
+  const [ledgerMeta, setLedgerMeta] = useState<Row | null>(null);
+  const [ledgerExporting, setLedgerExporting] = useState(false);
   const [offset, setOffset] = useState(0);
   const [selectedJournal, setSelectedJournal] = useState("");
+  const reloadSequence = useRef(0);
   const set = (key: string, value: string) => setForm((old) => ({ ...old, [key]: value }));
   const reload = useCallback(async () => {
+    const sequence = ++reloadSequence.current;
     const params = new URLSearchParams();
     if (entity) params.set("entity", entity);
     if (period) params.set("period", period);
     const result = await request("snapshot?" + params);
+    if (sequence !== reloadSequence.current) return;
     setData(result as Snapshot);
-    if (!entity && result.entities?.length) setEntity(result.entities[0].id);
+    if (!entity && result.entities?.length) setEntity(current => current || result.entities[0].id);
   }, [entity, period]);
   useEffect(() => {
     let active = true;
@@ -89,7 +100,7 @@ export function AccountingWorkspace() {
     reload().catch((e) => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [reload, user?.uid, user?.tenantId]);
-  useEffect(() => { setDetail([]); setSelectedJournal(""); setLedger([]); setOffset(0); }, [entity, period]);
+  useEffect(() => { setDetail([]); setSelectedJournal(""); setLedger([]); setLedgerMeta(null); setOffset(0); }, [entity, period]);
   async function mutate(payload: Row) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -114,8 +125,32 @@ export function AccountingWorkspace() {
     try {
       const params = new URLSearchParams({ entity, account: ledgerAccount, offset: String(start) });
       if (period) params.set("period", period);
-      const result = await request("ledger?" + params); setLedger(result.rows || []); setOffset(start);
+      const result = await request("ledger?" + params); setLedger(result.rows || []); setLedgerMeta(result); setOffset(start);
     } catch (e) { setError((e as Error).message); }
+  }
+  async function exportLedger(format: "pdf" | "xlsx") {
+    if (!ledgerMeta || !ledgerAccount) return;
+    setLedgerExporting(true); setError("");
+    try {
+      if (ledgerMeta.count > 10000) throw new Error("Pilih periode dengan maksimal 10.000 baris.");
+      const rows: Row[] = [];
+      for (let n = 0; n < ledgerMeta.count; n += 100) {
+        const params = new URLSearchParams({ entity, account: ledgerAccount, offset: String(n) });
+        if (period) params.set("period", period);
+        const page = await request("ledger?" + params);
+        if (page.revision !== ledgerMeta.revision || page.count !== ledgerMeta.count) throw new Error("Buku besar berubah. Muat ulang sebelum ekspor.");
+        rows.push(...(page.rows || []));
+      }
+      if (rows.length !== ledgerMeta.count) throw new Error("Buku besar berubah. Muat ulang sebelum ekspor.");
+      const account = data.accounts.find(a => a.id === ledgerAccount);
+      const table = tabularReport("Buku besar", [account?.code, account?.name,
+        data.periods.find(p => p.id === period)?.name || "Semua periode"].filter(Boolean).join(" · "),
+      [["Tanggal", "journal_date"], ["Nomor", "number"], ["Uraian", "description"], ["Debit", "debit", true],
+        ["Kredit", "credit", true], ["Saldo debit bersih", "balance", true]], rows);
+      table.summary = ["Saldo awal debit bersih " + money(ledgerMeta.opening), "Saldo akhir debit bersih " + money(ledgerMeta.closing)];
+      if (format === "pdf") await downloadAccountingPdf(table, "buku-besar.pdf");
+      else downloadAccountingWorkbook(table, "buku-besar.xlsx");
+    } catch (e) { setError((e as Error).message); } finally { setLedgerExporting(false); }
   }
   const input = (key: string, label: string, type = "text") => <label className="grid gap-1 text-sm">{label}
     <input className={field} type={type} value={form[key] || ""} onChange={(e) => set(key, e.target.value)} /></label>;
@@ -139,6 +174,9 @@ export function AccountingWorkspace() {
     <ERPTabs ariaLabel="Bagian Akuntansi" value={tab} onChange={(v) => { setTab(v); setForm({}); setNotice(""); setError(""); }}
       tabs={[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
         ...(amounts ? [{ id: "balance", label: "Neraca Saldo" }, { id: "ledger", label: "Buku Besar" }, { id: "reports", label: "Laporan Keuangan" }, { id: "bank", label: "Pencocokan Bank" }] : []),
+        ...(amounts ? [{ id: "dimensions", label: "Pusat Biaya & Proyek" }] : []),
+        ...(amounts ? [{ id: "presentation", label: "Penyajian PSAK 118" }] : []),
+        ...(amounts ? [{ id: "tax", label: "Perpajakan" }] : []),
         ...(amounts ? [{ id: "payables", label: "Utang Pemasok" }] : []),
         ...(amounts ? [{ id: "funds", label: "Penggunaan Dana" }] : []),
         ...(assetAccess ? [{ id: "assets", label: "Aset Tetap" }] : []),
@@ -185,6 +223,14 @@ export function AccountingWorkspace() {
             items={[{ id: "unrestricted", name: "Tanpa pembatasan" }, { id: "external", name: "Pembatasan eksternal" }, { id: "unclassified", name: "Belum ditetapkan" }]} placeholder="Pilih pembatasan" /></label>
           {input("terms", "Ketentuan dana")}{submit("create_fund")}</div>}
       </div>
+      <div className={panel}><h3 className="font-semibold">Pusat biaya dan proyek</h3>
+        {(data.dimensions || []).map(d => <p key={d.id}>{d.kind === "cost_center" ? "Pusat biaya" : "Proyek"} · {d.code} · {d.name}</p>)}
+        {manage && entity && <div className="flex flex-wrap items-end gap-3">
+          <label className="grid gap-1">Jenis<Select value={form.dimensionKind || ""} onChange={v => set("dimensionKind", v)}
+            items={[{ id: "cost_center", name: "Pusat biaya" }, { id: "project", name: "Proyek" }]} placeholder="Pilih jenis" /></label>
+          {input("code", "Kode")}{input("name", "Nama")}{submit("create_dimension")}
+        </div>}
+      </div>
       {manage && entity && <div className={panel}><h3 className="font-semibold">Hubungkan unit organisasi</h3>
         <Select value={form.unitId || ""} onChange={(v) => set("unitId", v)} items={data.units.filter((u) => !u.entityId)} placeholder="Pilih unit" /> {submit("link_unit")}</div>}
     </div>}
@@ -198,6 +244,10 @@ export function AccountingWorkspace() {
           <Select value={l.accountId} onChange={(v) => updateLine(i, "accountId", v)} items={postingAccounts} placeholder="Akun" />
           <Select value={l.unitId || ""} onChange={(v) => updateLine(i, "unitId", v)} items={data.units.filter((u) => u.entityId === entity)} placeholder="Unit (opsional)" />
           <Select value={l.fundId || ""} onChange={(v) => updateLine(i, "fundId", v)} items={data.funds} placeholder="Dana (opsional)" />
+          <Select value={l.costCenterId || ""} onChange={v => updateLine(i, "costCenterId", v)}
+            items={(data.dimensions || []).filter(d => d.kind === "cost_center")} placeholder="Pusat biaya (opsional)" />
+          <Select value={l.projectId || ""} onChange={v => updateLine(i, "projectId", v)}
+            items={(data.dimensions || []).filter(d => d.kind === "project")} placeholder="Proyek (opsional)" />
           {["debit", "credit"].map((k) => <input key={k} className={field + " w-32"} inputMode="numeric" placeholder={k === "debit" ? "Debit" : "Kredit"} value={l[k] || ""} onChange={(e) => updateLine(i, k, e.target.value)} />)}
           {lines.length > 2 && <button className={field} onClick={() => setLines((old) => old.filter((_, n) => n !== i))}>Hapus</button>}
         </div>)}
@@ -217,18 +267,34 @@ export function AccountingWorkspace() {
           <button className={button} disabled={busy} onClick={() => mutate({ action: "reverse_journal", id: form.reverseId, date: form.date, description: form.description })}>Simpan pembalik</button>
           <button className={field} onClick={() => setForm({})}>Batal</button></div>}
         {selectedJournal && detail.map((l) => <p key={l.lineNo} className="text-sm">{l.code} · {l.name} · Debit {money(l.debit)} · Kredit {money(l.credit)}</p>)}
+        {selectedJournal && !!detail.length && <ReportDownloads filename="rincian-jurnal" table={tabularReport(
+          "Rincian jurnal", data.journals.find(j => j.id === selectedJournal)?.number || "Jurnal terpilih",
+          [["Kode", "code"], ["Akun", "name"], ["Debit", "debit", true], ["Kredit", "credit", true]], detail)} />}
       </div>
     </div>}
     {tab === "balance" && amounts && <div className={panel}><h3 className="font-semibold">Neraca saldo</h3>
       {data.trialBalance.map((a) => <p key={a.accountId}>{a.code} · {a.name} · Debit {money(a.debit)} · Kredit {money(a.credit)}</p>)}
+      {!!data.trialBalance.length && <ReportDownloads filename="neraca-saldo" table={tabularReport("Neraca saldo", "Jurnal terposting",
+        [["Kode", "code"], ["Akun", "name"], ["Debit", "debit", true], ["Kredit", "credit", true]], data.trialBalance)} />}
       {!data.trialBalance.length && <p>Belum ada jurnal terposting pada periode ini.</p>}</div>}
     {tab === "ledger" && amounts && <div className={panel}><h3 className="font-semibold">Buku besar</h3>
-      <Select value={ledgerAccount} onChange={(v) => { setLedgerAccount(v); setLedger([]); setOffset(0); }} items={data.accounts} placeholder="Pilih akun" />{" "}
+      <Select value={ledgerAccount} onChange={(v) => { setLedgerAccount(v); setLedger([]); setLedgerMeta(null); setOffset(0); }} items={data.accounts} placeholder="Pilih akun" />{" "}
       <button className={button} disabled={!ledgerAccount} onClick={() => loadLedger(0)}>Tampilkan</button>
       {ledger.map((l) => <p key={l.journal_id + ":" + l.line_no}>{l.journal_date} · {l.number} · {l.description} · Debit {money(l.debit)} · Kredit {money(l.credit)}</p>)}
+      {!!ledgerMeta && <div className="flex flex-wrap gap-2">
+        <span>{ledgerMeta.count} baris · Saldo akhir debit bersih {money(ledgerMeta.closing)}</span>
+        <button className={field} disabled={ledgerExporting} onClick={() => void exportLedger("xlsx")}>Ekspor buku besar Excel</button>
+        <button className={field} disabled={ledgerExporting} onClick={() => void exportLedger("pdf")}>Ekspor buku besar PDF</button>
+      </div>}
       {offset > 0 && <button className={field} onClick={() => loadLedger(Math.max(0, offset - 100))}>Sebelumnya</button>}{" "}
       {ledger.length === 100 && <button className={field} onClick={() => loadLedger(offset + 100)}>Berikutnya</button>}
     </div>}
+    {tab === "dimensions" && amounts && <DimensionReport key={entity + ":" + period} entity={entity} period={period}
+      dimensions={data.dimensions || []} />}
+    {tab === "presentation" && amounts && <PresentationReport key={entity} entity={entity} period={period}
+      periods={data.periods} accounts={postingAccounts} />}
+    {tab === "tax" && amounts && <TaxRegister key={entity + ":" + period} entity={entity}
+      period={data.periods.find(p => p.id === period)} />}
     {tab === "spp" && sppAccess && <div className="space-y-4">
       <SppPreview key={"preview-" + entity} entity={entity} accounts={postingAccounts} />
       <SppPosting key={"posting-" + entity} entity={entity} accounts={postingAccounts} onChanged={reload} />
@@ -250,6 +316,486 @@ export function AccountingWorkspace() {
       units={data.units.filter(u => u.entityId === entity)} onChanged={reload} />}
     {tab === "donations" && donationAccess && <DonationPosting key={entity} entity={entity} accounts={postingAccounts} funds={data.funds} />}
   </section>;
+}
+
+function ReportDownloads({ table, filename }: { table: ExportTable; filename: string }) {
+  const [error, setError] = useState("");
+  async function download(format: "pdf" | "xlsx") {
+    setError("");
+    try {
+      if (format === "pdf") await downloadAccountingPdf(table, filename + ".pdf");
+      else downloadAccountingWorkbook(table, filename + ".xlsx");
+    } catch { setError("Laporan belum dapat diunduh."); }
+  }
+  return <div className="flex flex-wrap items-center gap-2">
+    <button className={field} onClick={() => void download("pdf")}>Unduh PDF</button>
+    <button className={field} onClick={() => void download("xlsx")}>Unduh Excel</button>
+    {error && <span role="alert">{error}</span>}
+  </div>;
+}
+
+const presentationCategories: Row[] = [
+  { id: "operating", name: "Operasi" }, { id: "investing", name: "Investasi" }, { id: "financing", name: "Pendanaan" },
+  { id: "income_tax", name: "Pajak penghasilan" }, { id: "discontinued", name: "Operasi dihentikan" },
+  { id: "oci_reclassifiable", name: "Penghasilan komprehensif lain · dapat direklasifikasi" },
+  { id: "oci_nonreclassifiable", name: "Penghasilan komprehensif lain · tidak direklasifikasi" },
+];
+const taxTypes: Row[] = [
+  { id: "pph21", name: "PPh 21" }, { id: "pph23", name: "PPh 23" }, { id: "pph_final", name: "PPh final / 4(2)" },
+  { id: "pph_other", name: "PPh lainnya" }, { id: "ppn_input", name: "PPN masukan" },
+  { id: "ppn_output", name: "PPN keluaran" }, { id: "other", name: "Pajak lainnya" },
+];
+function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
+  const { role, user } = useAuth();
+  const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const year = new Date(Date.now() + 7 * 3600000).getUTCFullYear();
+  const [starts, setStarts] = useState(period?.starts_on || year + "-01-01");
+  const [ends, setEnds] = useState(period?.ends_on || year + "-12-31");
+  const [data, setData] = useState<Row | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+  const [lines, setLines] = useState<Row[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
+  const page = (n: number) => request("tax?" + new URLSearchParams({ entity, starts, ends, offset: String(n) }));
+  async function load(n: number) {
+    setBusy(true); setError("");
+    try { setData(await page(n)); setOffset(n); }
+    catch (e) { setError((e as Error).message); setData(null); } finally { setBusy(false); }
+  }
+  useEffect(() => { if (entity) void load(0); }, [entity]);
+  async function mutate(payload: Row) {
+    setBusy(true); setError("");
+    try {
+      const full = { ...payload, entityId: entity };
+      const lease = await pendingMutationIds.acquire("erp:accounting:tax:" + payload.action,
+        { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
+      await request("tax-mutations", { requestId: lease.requestId, payload: full });
+      lease.clear(); setForm({}); setLines([]); setSearch("");
+      await load(0);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function findLines() {
+    setBusy(true); setError(""); setLines([]); set("line", "");
+    try { setLines((await request("tax-lines?" + new URLSearchParams({ entity, search }))).lines || []); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function exportRegister(format: "pdf" | "xlsx") {
+    if (!data) return;
+    setBusy(true); setError("");
+    try {
+      if (data.count > 10000) throw new Error("Persempit periode hingga maksimal 10.000 catatan.");
+      const entries: Row[] = [];
+      for (let n = 0; n < data.count; n += 100) {
+        const p = await page(n);
+        if (p.revision !== data.revision || p.count !== data.count) throw new Error("Data berubah. Muat ulang laporan.");
+        entries.push(...(p.entries || []));
+      }
+      if (entries.length !== data.count) throw new Error("Data berubah. Muat ulang laporan.");
+      const rows: Row[] = entries.map(r => ({ ...r, type: taxTypes.find(t => t.id === r.tax_type)?.name || r.tax_type,
+        directionName: r.direction === "payable" ? "Utang" : "Piutang", status: r.voided ? "Dikoreksi" : r.approved_at ? "Disetujui" : "Rancangan" }));
+      const table = tabularReport("Register pajak", starts + " – " + ends,
+        [["Tanggal", "tax_date"], ["Jenis", "type"], ["Arah", "directionName"], ["Dasar", "base_amount", true],
+          ["Pajak", "tax_amount", true], ["Dilunasi", "settled", true], ["Sisa", "outstanding", true],
+          ["Status", "status"], ["Bukti", "evidence"]], rows);
+      const groups = taxTypes.flatMap(t => ["payable", "receivable"].map(direction => {
+        const group = rows.filter(r => r.tax_type === t.id && r.direction === direction && r.approved_at && !r.voided);
+        const sum = (key: string) => group.reduce((n, r) => n + BigInt(r[key]), 0n).toString();
+        return { type: t.name, directionName: direction === "payable" ? "Utang" : "Piutang",
+          tax: sum("tax_amount"), settled: sum("settled"), outstanding: sum("outstanding") };
+      }).filter(r => r.tax !== "0"));
+      table.sections = [{ title: "Ringkasan catatan disetujui", headers: ["Jenis", "Arah", "Pajak", "Dilunasi", "Sisa"],
+        rows: groups.map(r => [{ text: r.type }, { text: r.directionName }, ...[r.tax, r.settled, r.outstanding].map(text => ({ text, numeric: true }))]) }];
+      table.summary = ["Register internal untuk pencocokan. Verifikasi dengan dokumen dan pelaporan pajak resmi."];
+      table.separateSheets = true;
+      if (format === "pdf") await downloadAccountingPdf(table, "register-pajak.pdf");
+      else downloadAccountingWorkbook(table, "register-pajak.xlsx");
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const input = (key: string, label: string, type = "text") => <label className="grid gap-1 text-sm">{label}
+    <input className={field} type={type} value={form[key] || ""} onChange={e => set(key, e.target.value)} /></label>;
+  const submit = (action: string, keys: string[]) => <button className={button} disabled={busy || keys.some(k => !form[k])}
+    onClick={() => void mutate({ action, ...form, ...(form.line ? { journalId: form.line.split(":")[0], lineNo: Number(form.line.split(":")[1]) } : {}) })}>
+    Simpan</button>;
+  const rules = (data?.rules || []) as Row[];
+  const entries = (data?.entries || []) as Row[];
+  return <div className="space-y-4"><div className={panel}><h3 className="font-semibold">Register perpajakan</h3>
+    <p className="text-sm text-slate-500">Catatan pajak ditautkan ke jurnal terposting. Dasar dan perlakuan pajak ditinjau sesuai status badan hukum dan ketentuan yang berlaku.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="grid gap-1">Mulai<input className={field} type="date" value={starts} onChange={e => { setStarts(e.target.value); setData(null); }} /></label>
+      <label className="grid gap-1">Sampai<input className={field} type="date" value={ends} onChange={e => { setEnds(e.target.value); setData(null); }} /></label>
+      <button className={button} disabled={busy || !entity || !starts || !ends} onClick={() => void load(0)}>Tampilkan</button>
+    </div>
+    {data && <><div className="flex flex-wrap gap-2">
+      <button className={field} disabled={busy || !offset} onClick={() => void load(Math.max(0, offset - 100))}>Sebelumnya</button>
+      <button className={field} disabled={busy || offset + 100 >= data.count} onClick={() => void load(offset + 100)}>Berikutnya</button>
+      <button className={field} disabled={busy} onClick={() => void exportRegister("pdf")}>Unduh PDF</button>
+      <button className={field} disabled={busy} onClick={() => void exportRegister("xlsx")}>Unduh Excel</button>
+    </div>
+    {entries.map(e => <div key={e.id} className="flex flex-wrap items-center gap-2 text-sm">
+      <span>{e.tax_date} · {taxTypes.find(t => t.id === e.tax_type)?.name} · {e.direction === "payable" ? "Utang" : "Piutang"}
+        {" · "}{money(e.tax_amount)} · Sisa {money(e.outstanding)} · {e.voided ? "Dikoreksi" : e.approved_at ? "Disetujui" : "Rancangan"}</span>
+      {!e.approved_at && e.created_by !== user?.uid && can("erp.action.post-journal") &&
+        <button className={button} disabled={busy} onClick={() => void mutate({ action: "approve_entry", id: e.id })}>Setujui</button>}
+      {e.approved_at && !e.void_id && BigInt(e.outstanding) > 0n && can("erp.action.manage-accounting") &&
+        <button className={field} onClick={() => { setForm({ entryId: e.id }); setLines([]); }}>Catat pelunasan</button>}
+      {e.approved_at && !e.void_id && e.settled === "0" && can("erp.action.manage-accounting") &&
+        <button className={field} onClick={() => { setForm({ voidEntryId: e.id }); setLines([]); }}>Ajukan koreksi</button>}
+      {e.void_id && !e.void_approved && <>
+        <span>Koreksi menunggu persetujuan</span>
+        {e.void_by !== user?.uid && can("erp.action.post-journal") &&
+          <button className={button} disabled={busy} onClick={() => void mutate({ action: "approve_void", id: e.void_id })}>Setujui koreksi</button>}
+        {e.void_by === user?.uid && can("erp.action.manage-accounting") &&
+          <button className={field} disabled={busy} onClick={() => void mutate({ action: "cancel_void", id: e.void_id })}>Batalkan koreksi</button>}
+      </>}
+    </div>)}</>}
+    {error && <p role="alert">{error}</p>}
+  </div>
+  <div className={panel}><h3 className="font-semibold">Kebijakan pajak</h3>
+    {rules.map(r => <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm"><span>{r.name} · {r.starts_on} ·
+      {r.approved_at ? " Disetujui" : " Rancangan"}</span>
+      {!r.approved_at && r.created_by !== user?.uid && can("erp.action.post-journal") &&
+        <button className={button} disabled={busy} onClick={() => void mutate({ action: "approve_rule", id: r.id })}>Setujui</button>}
+    </div>)}
+    {can("erp.action.manage-accounting") && <details><summary className="cursor-pointer">Buat kebijakan pajak</summary>
+      <div className="flex flex-wrap items-end gap-2">
+        <Select value={form.taxType || ""} onChange={v => set("taxType", v)} items={taxTypes} placeholder="Jenis pajak" />
+        <Select value={form.direction || ""} onChange={v => set("direction", v)}
+          items={[{ id: "payable", name: "Utang pajak" }, { id: "receivable", name: "Piutang pajak" }]} placeholder="Arah" />
+        {input("name", "Nama")}{input("legalBasis", "Dasar hukum / kebijakan")}{input("startsOn", "Berlaku mulai", "date")}
+        {input("endsOn", "Berakhir (opsional)", "date")}{submit("create_rule", ["taxType", "direction", "name", "legalBasis", "startsOn"])}
+      </div></details>}
+  </div>
+  {can("erp.action.manage-accounting") && <div className={panel}><h3 className="font-semibold">Catat pajak atau pelunasan</h3>
+    <div className="flex flex-wrap gap-2"><input className={field} placeholder="Nomor atau uraian jurnal" value={search} onChange={e => setSearch(e.target.value)} />
+      <button className={field} disabled={busy || !search.trim()} onClick={() => void findLines()}>Cari jurnal terposting</button>
+      <Select value={form.line || ""} onChange={v => set("line", v)} items={lines.map(l => ({ id: l.journal_id + ":" + l.line_no,
+        name: l.number + " · " + l.account + " · D " + money(l.debit) + " / K " + money(l.credit) }))} placeholder="Pilih baris akun pajak" />
+    </div>
+    <div className="flex flex-wrap items-end gap-2">
+      <Select value={form.ruleId || ""} onChange={v => set("ruleId", v)} items={rules.filter(r => r.approved_at)} placeholder="Kebijakan disetujui" />
+      {input("date", "Tanggal pajak", "date")}{input("baseAmount", "Dasar pengenaan (Rp)")}{input("taxAmount", "Pajak aktual (Rp)")}
+      {input("evidence", "Referensi bukti")}{submit("create_entry", ["line", "ruleId", "date", "baseAmount", "taxAmount", "evidence"])}
+    </div>
+    {form.entryId && <div className="flex flex-wrap items-end gap-2"><span>Pelunasan catatan terpilih</span>
+      <button className={button} disabled={busy || !form.line || !form.evidence} onClick={() => void mutate({
+        action: "settle", id: form.entryId, journalId: form.line.split(":")[0], lineNo: Number(form.line.split(":")[1]), evidence: form.evidence,
+      })}>Simpan pelunasan</button><button className={field} onClick={() => setForm({})}>Batal</button>
+    </div>}
+    {form.voidEntryId && <div className="flex flex-wrap items-end gap-2">
+      <span>Koreksi memerlukan baris jurnal pembalik terposting.</span>{input("reason", "Alasan koreksi")}
+      <button className={button} disabled={busy || !form.line || !form.reason}
+        onClick={() => void mutate({ action: "request_void", id: form.voidEntryId, journalId: form.line.split(":")[0],
+          lineNo: Number(form.line.split(":")[1]), reason: form.reason })}>Ajukan koreksi</button>
+      <button className={field} onClick={() => setForm({})}>Batal</button>
+    </div>}
+  </div>}
+  </div>;
+}
+function PresentationReport({ entity, period, periods, accounts }: {
+  entity: string; period: string; periods: Row[]; accounts: Row[];
+}) {
+  const { role, user } = useAuth();
+  const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const [policies, setPolicies] = useState<Row[]>([]);
+  const [policy, setPolicy] = useState("");
+  const [previous, setPrevious] = useState("");
+  const [name, setName] = useState("");
+  const [rationale, setRationale] = useState("");
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [report, setReport] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    if (entity) setPolicies((await request("presentation?" + new URLSearchParams({ entity }))).policies || []);
+  }, [entity]);
+  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { setReport(null); }, [policy, period, previous]);
+  async function mutate(payload: Row) {
+    setBusy(true); setError("");
+    try {
+      const full = { ...payload, entityId: entity };
+      const lease = await pendingMutationIds.acquire("erp:accounting:presentation:" + payload.action,
+        { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
+      await request("presentation-mutations", { requestId: lease.requestId, payload: full });
+      lease.clear(); setName(""); setRationale(""); setMapping({}); await refresh();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function show() {
+    setBusy(true); setError(""); setReport(null);
+    try { setReport(await request("presentation?" + new URLSearchParams({ entity, policy, period, previous }))); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const rows: Row[] = report?.rows || [];
+  const categoryName = (id: string) => presentationCategories.find(c => c.id === id)?.name || "Belum dipetakan";
+  const display: Row[] = [];
+  const total = (ids: string[], label: string) => {
+    const group = rows.filter(r => ids.includes(r.category));
+    display.push({ code: "", name: label, categoryName: "",
+      current_amount: group.reduce((n, r) => n + BigInt(r.current_amount), 0n).toString(),
+      previous_amount: group.reduce((n, r) => n + BigInt(r.previous_amount), 0n).toString() });
+  };
+  for (const category of presentationCategories) {
+    display.push(...rows.filter(r => r.category === category.id).map(r => ({ ...r, categoryName: category.name })));
+    total([category.id], "Total · " + category.name);
+    if (category.id === "operating") total(["operating"], "Surplus / defisit operasi");
+    if (category.id === "investing") total(["operating", "investing"], "Sebelum pendanaan dan pajak penghasilan");
+  }
+  display.push(...rows.filter(r => !r.category).map(r => ({ ...r, categoryName: "Belum dipetakan" })));
+  total(["operating", "investing", "financing", "income_tax", "discontinued"], "Total surplus / defisit");
+  total(["operating", "investing", "financing", "income_tax", "discontinued", "oci_reclassifiable", "oci_nonreclassifiable"],
+    "Total penghasilan komprehensif");
+  const table = report ? tabularReport("Penyajian PSAK 118", [report.period, report.previous].filter(Boolean).join(" · "),
+    [["Kode", "code"], ["Akun", "name"], ["Kategori", "categoryName"], ["Periode", "current_amount", true],
+      ...(previous ? [["Pembanding", "previous_amount", true] as Column] : [])], display) : null;
+  if (table && report) {
+    table.notes = report.policy?.rationale;
+    table.summary = ["Kebijakan versi " + report.policy?.version,
+      ...(report.unmapped ? ["Draf: terdapat akun yang belum dipetakan."] : []),
+      "Pengungkapan material dan ukuran kinerja tetapan manajemen perlu ditinjau akuntan."];
+  }
+  return <div className="space-y-4">
+    <div className={panel}><h3 className="font-semibold">Penyajian PSAK 118</h3>
+      <p className="text-sm text-slate-500">Kategori ditetapkan berdasarkan kebijakan badan hukum. Tinjau kegiatan utama, penghasilan komprehensif lain, dan pengungkapan sebelum menerbitkan laporan.</p>
+      {can("erp.action.manage-accounting") && <details><summary className="cursor-pointer">Buat kebijakan versi baru</summary>
+        <div className="space-y-2">
+          <input className={field} placeholder="Nama kebijakan" value={name} onChange={e => setName(e.target.value)} />
+          <textarea className={field} placeholder="Dasar klasifikasi dan pengungkapan" value={rationale} onChange={e => setRationale(e.target.value)} />
+          {accounts.filter(a => ["income", "expense"].includes(a.kind)).map(a => <div key={a.id} className="flex flex-wrap items-center gap-2">
+            <span>{a.code} · {a.name}</span><Select value={mapping[a.id] || ""} onChange={v => setMapping(old => ({ ...old, [a.id]: v }))}
+              items={presentationCategories} placeholder="Belum dipetakan" /></div>)}
+          <button className={button} disabled={busy || name.trim().length < 3 || rationale.trim().length < 3 || !Object.values(mapping).some(Boolean)}
+            onClick={() => void mutate({ action: "create", name, rationale, mappings: Object.entries(mapping).filter(([, v]) => v)
+              .map(([accountId, category]) => ({ accountId, category })) })}>Simpan rancangan</button>
+        </div></details>}
+      {policies.map(p => <div key={p.id} className="flex flex-wrap items-center gap-2">
+        <span>{p.name} · Versi {p.version} · {p.approved_at ? "Disetujui" : "Rancangan"}</span>
+        {!p.approved_at && p.created_by !== user?.uid && can("erp.action.post-journal") &&
+          <button className={button} disabled={busy} onClick={() => void mutate({ action: "approve", id: p.id })}>Setujui</button>}
+      </div>)}
+      <Select value={policy} onChange={setPolicy} items={policies.filter(p => p.approved_at).map(p => ({ id: p.id, name: p.name + " · " + p.version }))}
+        placeholder="Kebijakan disetujui" />
+      <Select value={previous} onChange={setPrevious} items={periods.filter(p => p.id !== period &&
+        (!period || p.ends_on < (periods.find(x => x.id === period)?.starts_on || "")))} placeholder="Tanpa pembanding" />
+      <button className={button} disabled={busy || !policy || !period} onClick={() => void show()}>Tampilkan penyajian</button>
+    </div>
+    {table && <div className={panel}><h3 className="font-semibold">Kinerja keuangan</h3>
+      {!!report?.unmapped && <p role="status">Draf · {report.unmapped} akun belum dipetakan.</p>}
+      {display.map((r, i) => <p key={i} className="text-sm">{r.code} {r.name} · {r.categoryName} · {money(r.current_amount)}
+        {previous && <> · Pembanding {money(r.previous_amount)}</>}</p>)}
+      <ReportDownloads table={table} filename="penyajian-psak-118" />
+    </div>}
+    <ManagementMeasures key={entity} entity={entity} period={period} periods={periods} policies={policies} />
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+const measureBases: Row[] = [
+  { id: "operating", name: "Surplus / defisit operasi" },
+  { id: "before_financing_tax", name: "Sebelum pendanaan dan pajak penghasilan" },
+  { id: "total", name: "Total surplus / defisit" },
+];
+function ManagementMeasures({ entity, period, periods, policies }: {
+  entity: string; period: string; periods: Row[]; policies: Row[];
+}) {
+  const { role, user } = useAuth();
+  const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const [measures, setMeasures] = useState<Row[]>([]);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [items, setItems] = useState<Row[]>([{}]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [selected, setSelected] = useState("");
+  const refresh = useCallback(async () => {
+    setMeasures((await request("management-measures?" + new URLSearchParams({ entity }))).measures || []);
+  }, [entity]);
+  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
+  const update = (i: number, key: string, value: string) => setItems(old => old.map((x, n) => n === i ? { ...x, [key]: value } : x));
+  async function mutate(payload: Row) {
+    setBusy(true); setError("");
+    try {
+      const full = { ...payload, entityId: entity };
+      const lease = await pendingMutationIds.acquire("erp:accounting:management:" + payload.action,
+        { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
+      await request("management-measures", { requestId: lease.requestId, payload: full });
+      lease.clear(); setForm({}); setItems([{}]); await refresh();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const chosen = measures.find(m => m.id === selected);
+  const snapshot = chosen?.snapshot;
+  const table: ExportTable | null = chosen && snapshot ? {
+    title: "Pengungkapan ukuran kinerja tetapan manajemen · " + chosen.name,
+    subtitle: snapshot.source.period + " · Kebijakan versi " + snapshot.source.policyVersion,
+    summary: [chosen.approved_at ? "Disetujui" : "Rancangan", "Subtotal: " + (measureBases.find(b => b.id === snapshot.source.base)?.name || "")],
+    notes: chosen.explanation, headers: ["Unsur", "Pos laporan", "Alasan", "Penyesuaian", "Dampak pajak", "Dampak KNP"],
+    rows: (snapshot.items || []).map((x: Row) => [x.label, x.line, x.reason, x.amount, x.tax, x.nci]
+      .map((v, i) => ({ text: String(v), numeric: i >= 3 }))),
+    sections: [{ title: "Rincian penyesuaian", headers: ["Uraian", "Nilai"], rows: [
+      [{ text: "Subtotal terbandingkan" }, { text: snapshot.source.baseAmount, numeric: true }],
+      [{ text: "Ukuran kinerja manajemen" }, { text: snapshot.measureAmount, numeric: true }],
+    ] }],
+  } : null;
+  const validItems = items.every(x => ["label", "line", "reason"].every(k => String(x[k] || "").trim().length >= 3) &&
+    ["amount", "tax", "nci"].every(k => /^-?\d{1,18}$/.test(String(x[k] ?? ""))));
+  const selectedPeriod = form.periodId || (periods.some(p => p.id === period && p.status === "closed") ? period : "");
+  return <div className={panel}><h3 className="font-semibold">Ukuran kinerja tetapan manajemen</h3>
+    <p className="text-sm text-slate-500">Siapkan rincian penyesuaian ukuran yang digunakan dalam komunikasi publik bila berlaku. Isi dampak pajak dan kepentingan nonpengendali untuk setiap unsur, termasuk nol bila tidak ada.</p>
+    {can("erp.action.manage-accounting") && <details><summary className="cursor-pointer">Buat pengungkapan</summary>
+      <div className="space-y-2">
+        <input className={field} placeholder="Nama ukuran" value={form.name || ""} onChange={e => set("name", e.target.value)} />
+        <textarea className={field} placeholder="Cara perhitungan dan manfaat bagi pengguna laporan" value={form.explanation || ""}
+          onChange={e => set("explanation", e.target.value)} />
+        <div className="flex flex-wrap gap-2">
+          <Select value={selectedPeriod} onChange={v => set("periodId", v)} items={periods.filter(p => p.status === "closed")} placeholder="Periode tertutup" />
+          <Select value={form.policyId || ""} onChange={v => set("policyId", v)} items={policies.filter(p => p.approved_at)} placeholder="Kebijakan disetujui" />
+          <Select value={form.base || ""} onChange={v => set("base", v)} items={measureBases} placeholder="Subtotal terbandingkan" />
+        </div>
+        {items.map((x, i) => <div key={i} className="flex flex-wrap gap-2">
+          {([["label", "Unsur penyesuaian"], ["line", "Pos laporan"], ["reason", "Alasan penyesuaian"],
+            ["amount", "Nilai bertanda"], ["tax", "Dampak pajak"], ["nci", "Dampak KNP"]] as Column[]).map(([k, label]) =>
+            <input key={k} className={field} placeholder={label} value={x[k] || ""} onChange={e => update(i, k, e.target.value)} />)}
+          {items.length > 1 && <button className={field} onClick={() => setItems(old => old.filter((_, n) => n !== i))}>Hapus</button>}
+        </div>)}
+        <button className={field} disabled={items.length >= 100} onClick={() => setItems(old => [...old, {}])}>Tambah unsur</button>{" "}
+        <button className={button} disabled={busy || !validItems || !form.policyId || !form.base || !selectedPeriod ||
+          (form.name || "").trim().length < 3 || (form.explanation || "").trim().length < 3}
+          onClick={() => void mutate({ action: "create", ...form, periodId: selectedPeriod, items })}>Simpan rancangan</button>
+      </div></details>}
+    {measures.map(m => <div key={m.id} className="flex flex-wrap gap-2">
+      <span>{m.name} · {periods.find(p => p.id === m.period_id)?.name} · {m.approved_at ? "Disetujui" : "Rancangan"}</span>
+      <button className={field} onClick={() => setSelected(m.id)}>Lihat</button>
+      {!m.approved_at && m.created_by !== user?.uid && can("erp.action.post-journal") &&
+        <button className={button} disabled={busy} onClick={() => void mutate({ action: "approve", id: m.id })}>Setujui</button>}
+    </div>)}
+    {table && <ReportDownloads table={table} filename="pengungkapan-uktm" />}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+function CashBook({ entity, template, period, unit, fund, accounts }: {
+  entity: string; template: string; period: string; unit: string; fund: string; accounts: Row[];
+}) {
+  const [account, setAccount] = useState("");
+  const [result, setResult] = useState<Row | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const page = (start: number) => request("cashbook-report?" + new URLSearchParams({
+    entity, template, period, account, unit, fund, offset: String(start),
+  }));
+  async function load(start: number) {
+    setBusy(true); setError(""); setResult(null);
+    try { setResult(await page(start)); setOffset(start); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function exportBook(format: "pdf" | "xlsx") {
+    if (!result) return;
+    setBusy(true); setError("");
+    try {
+      if (result.count > 10000) throw new Error("Persempit periode atau unit laporan hingga maksimal 10.000 baris.");
+      const rows: Row[] = [];
+      for (let n = 0; n < result.count; n += 100) {
+        const part = await page(n);
+        if (part.revision !== result.revision || part.count !== result.count) throw new Error("Data berubah. Muat ulang laporan.");
+        rows.push(...(part.rows || []));
+      }
+      if (rows.length !== result.count) throw new Error("Data berubah. Muat ulang laporan.");
+      const table = tabularReport("Buku kas dan bank", (accounts.find(a => a.id === account)?.name || "") +
+        " · " + result.startsOn + " – " + result.endsOn,
+        [["Tanggal", "journal_date"], ["Jurnal", "number"], ["Uraian", "description"], ["Penerimaan", "debit", true],
+          ["Pengeluaran", "credit", true], ["Saldo", "balance", true]], rows);
+      table.summary = ["Saldo awal " + money(result.opening), "Saldo akhir " + money(result.closing)];
+      if (format === "pdf") await downloadAccountingPdf(table, "buku-kas-bank.pdf");
+      else downloadAccountingWorkbook(table, "buku-kas-bank.xlsx");
+    } catch (e) { setError((e as Error).message || "Laporan belum dapat diunduh."); }
+    finally { setBusy(false); }
+  }
+  return <div className={panel}><h4 className="font-semibold">Buku kas dan bank</h4>
+    <div className="flex flex-wrap gap-2"><Select value={account} onChange={v => { setAccount(v); setResult(null); }}
+      items={accounts} placeholder="Akun kas atau bank" />
+      <button className={button} disabled={!account || busy} onClick={() => void load(0)}>Tampilkan buku</button></div>
+    {result && <>
+      <p>Saldo awal {money(result.opening)} · Saldo akhir {money(result.closing)}</p>
+      {(result.rows || []).map((r: Row) => <p key={r.journal_id + ":" + r.line_no} className="text-sm">
+        {r.journal_date} · {r.number} · {r.description} · Masuk {money(r.debit)} · Keluar {money(r.credit)} · Saldo {money(r.balance)}</p>)}
+      <div className="flex flex-wrap gap-2">
+        <button className={field} disabled={busy || !offset} onClick={() => void load(Math.max(0, offset - 100))}>Sebelumnya</button>
+        <button className={field} disabled={busy || offset + 100 >= result.count} onClick={() => void load(offset + 100)}>Berikutnya</button>
+        <button className={field} disabled={busy} onClick={() => void exportBook("pdf")}>Unduh PDF</button>
+        <button className={field} disabled={busy} onClick={() => void exportBook("xlsx")}>Unduh Excel</button>
+      </div>
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+function DimensionReport({ entity, period, dimensions }: { entity: string; period: string; dimensions: Row[] }) {
+  const [costCenter, setCostCenter] = useState("");
+  const [project, setProject] = useState("");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [count, setCount] = useState(0);
+  const [revision, setRevision] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function page(start: number) {
+    return request("dimension-report?" + new URLSearchParams({ entity, period, costCenter, project, offset: String(start) }));
+  }
+  async function load(start: number) {
+    setBusy(true); setError(""); setLoaded(false);
+    try {
+      const result = await page(start);
+      setRows(result.rows || []); setCount(Number(result.count)); setRevision(result.revision); setOffset(start); setLoaded(true);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  function reset() { setLoaded(false); setRows([]); setOffset(0); setError(""); }
+  async function exportAll(format: "pdf" | "xlsx") {
+    setBusy(true); setError("");
+    try {
+      if (count > 10000) throw new Error("Persempit pilihan laporan hingga maksimal 10.000 baris.");
+      const all: Row[] = [];
+      for (let n = 0; n < count; n += 100) {
+        const result = await page(n);
+        if (Number(result.count) !== count || result.revision !== revision) throw new Error("Data berubah. Muat ulang laporan.");
+        all.push(...(result.rows || []));
+      }
+      if (all.length !== count) throw new Error("Data berubah. Muat ulang laporan.");
+      const cell = (value: unknown, numeric = false) => ({ text: String(value ?? ""), numeric });
+      const table: ExportTable = { title: "Buku besar menurut pusat biaya dan proyek",
+        subtitle: (dimensions.find(d => d.id === costCenter)?.name || "Semua pusat biaya") + " · " +
+          (dimensions.find(d => d.id === project)?.name || "Semua proyek"),
+        headers: ["Kode akun", "Akun", "Pusat biaya", "Proyek", "Debit", "Kredit"],
+        rows: all.map(r => [cell(r.account_code), cell(r.account_name), cell(r.cost_center_name || "Tanpa pusat biaya"),
+          cell(r.project_name || "Tanpa proyek"), cell(r.debit, true), cell(r.credit, true)]) };
+      if (format === "pdf") await downloadAccountingPdf(table, "buku-besar-dimensi.pdf");
+      else downloadAccountingWorkbook(table, "buku-besar-dimensi.xlsx");
+    } catch (e) { setError((e as Error).message || "Laporan belum dapat diunduh."); }
+    finally { setBusy(false); }
+  }
+  return <div className={panel}><h3 className="font-semibold">Buku besar menurut pusat biaya dan proyek</h3>
+    <div className="flex flex-wrap gap-2">
+      <Select value={costCenter} onChange={v => { setCostCenter(v); reset(); }}
+        items={dimensions.filter(d => d.kind === "cost_center")} placeholder="Semua pusat biaya" />
+      <Select value={project} onChange={v => { setProject(v); reset(); }}
+        items={dimensions.filter(d => d.kind === "project")} placeholder="Semua proyek" />
+      <button className={button} disabled={!entity || busy} onClick={() => void load(0)}>Tampilkan</button>
+    </div>
+    {loaded && <>
+      {rows.map((r, i) => <p key={i}>{r.account_code} · {r.account_name} · {r.cost_center_name || "Tanpa pusat biaya"} · {r.project_name || "Tanpa proyek"} · Debit {money(r.debit)} · Kredit {money(r.credit)}</p>)}
+      <div className="flex flex-wrap gap-2">
+        <button className={field} disabled={busy || !offset} onClick={() => void load(Math.max(0, offset - 100))}>Sebelumnya</button>
+        <button className={field} disabled={busy || offset + 100 >= count} onClick={() => void load(offset + 100)}>Berikutnya</button>
+        <button className={field} disabled={busy} onClick={() => void exportAll("pdf")}>Unduh PDF</button>
+        <button className={field} disabled={busy} onClick={() => void exportAll("xlsx")}>Unduh Excel</button>
+      </div>
+    </>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }
 
 function InventoryPosting({ entity, accounts, units, funds, onChanged }: {
@@ -468,6 +1014,8 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
     {error && <p role="alert">{error}</p>}
     <div className={panel}><h3 className="font-semibold">Penggunaan dana</h3>
       <p className="text-sm text-slate-500">Penghasilan dan beban dihitung dari jurnal terposting. Nilai ini tidak menunjukkan saldo kas.</p>
+      {!!data.funds.length && <ReportDownloads filename="penggunaan-dana" table={tabularReport("Penggunaan dana", "Jurnal terposting",
+        [["Kode", "code"], ["Dana", "name"], ["Pembatasan", "restriction"], ["Penghasilan", "income", true], ["Beban", "expense", true]], data.funds)} />}
       {data.funds.map((f: Row) => <div key={f.id} className="border-t border-slate-300 pt-2 dark:border-slate-700">
         <p className="font-semibold">{f.code} · {f.name}</p>
         <p className="text-sm">{{ unrestricted: "Tanpa pembatasan", external: "Pembatasan eksternal", unclassified: "Belum diklasifikasikan" }[f.restriction as string]}
@@ -527,6 +1075,8 @@ function BudgetComparison({ entity, accounts }: { entity: string; accounts: Row[
     <div className={panel}><h3 className="font-semibold">Realisasi RKAT dari buku besar</h3>
       <p className="text-sm text-slate-500">Realisasi dihitung dari beban terposting pada unit dan rentang tanggal RKAT. Satu akun dipetakan ke satu alokasi per rencana.</p>
       <Select value={plan} onChange={v => { setPlan(v); setLines([]); setError(""); }} items={plans} placeholder="Pilih RKAT disetujui" />
+      {!!lines.length && <ReportDownloads filename="realisasi-rkat" table={tabularReport("Realisasi RKAT", "RKAT terpilih",
+        [["Kategori", "category"], ["Alokasi", "allocated", true], ["Realisasi", "actual", true]], lines)} />}
     </div>
     {lines.map((l: Row) => <div key={l.id} className={panel}>
       <h4 className="font-semibold">{l.category}</h4><p className="text-sm">Alokasi {money(l.allocated)} · Realisasi {money(l.actual)}
@@ -597,6 +1147,9 @@ function FixedAssets({ entity, accounts, onChanged }: { entity: string; accounts
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <div className={panel}><h3 className="font-semibold">Register aset tetap</h3>
+      {!!data.assets.length && <ReportDownloads filename="register-aset-tetap" table={tabularReport("Register aset tetap", "Badan hukum terpilih",
+        [["Kode", "code"], ["Aset", "name"], ["Perolehan", "cost", true], ["Residu", "residual", true],
+          ["Masa manfaat (bulan)", "remaining_months", true], ["Status", "status"]], data.assets)} />}
       <p className="text-sm text-slate-500">Hubungkan aset operasional dengan jurnal perolehan terposting. Tetapkan masa manfaat dan nilai residu sesuai kebijakan yang disetujui.</p>
       {can("erp.action.manage-accounting") && <div className="flex flex-wrap items-end gap-2">
         {select("facilityId", "Aset operasional", available)}
@@ -703,6 +1256,8 @@ function Payables({ entity, accounts, units, funds, onChanged }: {
         <div key={key} className="rounded-lg border border-slate-300 p-3 dark:border-slate-700">
           <p className="text-xs text-slate-500">{label}</p><p className="font-semibold">{money(data.aging?.[key] || "0")}</p>
         </div>)}</div>
+      {data.aging && <ReportDownloads filename="umur-utang-pemasok" table={tabularReport("Umur utang pemasok", "Tanggal batas " + cutoff,
+        [["Kelompok", "label"], ["Saldo", "amount", true]], agingLabels.map(([key, label]) => ({ label, amount: data.aging[key] || "0" })))} />}
     </div>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {can("erp.action.manage-accounting") && <div className={panel}>
@@ -783,6 +1338,9 @@ function SppReconciliation({ entity }: { entity: string }) {
       {result.aging && <div className="space-y-2">
         <h4 className="font-semibold">Umur piutang SPP</h4>
         <p className="text-sm text-slate-500">Dihitung dari jatuh tempo hingga tanggal batas. Tagihan tanpa jatuh tempo dikelompokkan terpisah. Saldo kredit ditampilkan terpisah.</p>
+        <ReportDownloads filename="umur-piutang-spp" table={tabularReport("Umur piutang SPP", "Tanggal batas " + cutoff,
+          [["Kelompok", "label"], ["Operasional", "operational", true], ["Buku besar", "linkedGl", true]],
+          [...(result.aging.buckets || []), { label: "Saldo kredit", operational: result.aging.operationalCredits, linkedGl: result.aging.linkedGlCredits }])} />
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
           {["Umur", "Operasional", "Buku besar"].map(h => <th key={h} className="p-2">{h}</th>)}
         </tr></thead><tbody>{(result.aging.buckets || []).map((b: Row) => <tr key={b.label} className="border-t border-slate-300 dark:border-slate-700">
@@ -1064,6 +1622,9 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
         placeholder="Pilih pencocokan" />
       {detail && <>
         <p>{detail.reference} · Saldo awal {money(detail.opening)} · Saldo akhir {money(detail.closing)}</p>
+        <ReportDownloads filename="pencocokan-bank" table={tabularReport("Pencocokan kas dan bank", String(detail.reference),
+          [["Tanggal", "line_date"], ["Uraian", "description"], ["Nominal", "amount", true], ["Jurnal", "matchStatus"]],
+          (detail.lines || []).map((l: Row) => ({ ...l, matchStatus: l.journal_id ? "Terhubung" : "Belum terhubung" })))} />
         {(detail.lines || []).map((line: Row) => {
           const choices = (detail.unmatchedGl || []).map((g: Row) => ({ id: g.journal_id + ":" + g.line_no,
             name: g.journal_date + " · " + g.number + " · " + money(g.amount), ...g }));
@@ -1129,6 +1690,50 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
 const reportSectionLabels: Record<string, string> = Object.fromEntries(
   Object.values(reportSections).flat().map((s) => [s.id, s.name]),
 );
+function NonprofitExports({ snapshot, notes, onNotes, archived, scope }: {
+  snapshot: NonprofitSnapshot; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string;
+}) {
+  const [report, setReport] = useState<NonprofitReport>("bundle");
+  const [error, setError] = useState("");
+  const sections = nonprofitSections(snapshot, notes);
+  const visible = report === "bundle" ? Object.values(sections) : [sections[report]];
+  async function exportReport(format: "pdf" | "xlsx") {
+    setError("");
+    try {
+      const table = nonprofitReportTable(snapshot, notes, report, scope);
+      const filename = "laporan-nonlaba-" + report + "." + format;
+      if (format === "pdf") await downloadAccountingPdf(table, filename);
+      else downloadAccountingWorkbook(table, filename);
+    } catch { setError("Laporan belum dapat diunduh."); }
+  }
+  return <div className={panel}>
+    <h4 className="font-semibold">Laporan nonlaba · ISAK 335 (sebelumnya ISAK 35)</h4>
+    <p className="text-sm text-slate-500">Penyajian menggunakan jurnal terposting dan pemetaan templat. Kebijakan dan pengungkapan perlu ditinjau oleh akuntan.</p>
+    <label className="grid gap-1 text-sm">Jenis laporan
+      <select className={field} value={report} onChange={e => setReport(e.target.value as NonprofitReport)}>
+        {nonprofitReports.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select>
+    </label>
+    {!archived && <label className="grid gap-1 text-sm">Catatan atas laporan keuangan
+      <textarea className={field} value={notes} onChange={e => onNotes(e.target.value)}
+        placeholder="Kebijakan akuntansi, rincian dan pengungkapan yang telah ditinjau" />
+    </label>}
+    {visible.map(section => <div key={section.title} className="overflow-x-auto">
+      <table className="w-full text-left text-sm"><caption className="text-left font-semibold">{section.title}</caption>
+        <thead><tr>{section.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+        <tbody>{section.rows.map((row, i) => <tr key={i} className="border-t border-slate-300 dark:border-slate-700">
+          {row.map((cell, j) => <td key={j} className="p-2 whitespace-pre-wrap">{cell.numeric ? money(cell.text) : cell.text}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>)}
+    <div className="flex flex-wrap gap-2">
+      <button className={field} onClick={() => void exportReport("xlsx")}>Unduh laporan Excel</button>
+      <button className={field} onClick={() => void exportReport("pdf")}>Unduh laporan PDF</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
 function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   entity: string; period: string; accounts: Row[]; funds: Row[]; periods: Row[]; units: Row[];
 }) {
@@ -1265,7 +1870,14 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         <Select value={fund} onChange={setFund} items={funds} placeholder="Semua dana" />
         <button className={button} disabled={!entity || !template || !period} onClick={preview}>Tampilkan laporan</button>
       </div>
+      {entity && template && period && cashAccounts.length > 0 && <CashBook
+        key={[entity, template, period, unit, fund].join(":")} entity={entity} template={template} period={period}
+        unit={unit} fund={fund} accounts={cashAccounts} />}
       {result && <>
+        <NonprofitExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+          onNotes={setNotes} archived={archived} scope={
+            (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit") + " · " +
+            (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />
         <p className="font-semibold">{archived ? "Laporan tersimpan" : "Pratinjau"} · {result.startsOn} – {result.endsOn}</p>
         <p>Aset {money(result.assets)} · Liabilitas {money(result.liabilities)} · Aset neto {money(result.netAssetsIncludingResult)}</p>
         <p>Penghasilan {money(result.periodIncome)} · Beban {money(result.periodExpense)}</p>

@@ -1,9 +1,9 @@
-import { strToU8, zipSync } from "fflate";
+import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import type { compareAccountingReports } from "./accountingReportComparison";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
-export type ExportTable = { title: string; subtitle: string; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[] };
+export type ExportTable = { title: string; subtitle: string; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
 
@@ -82,6 +82,30 @@ function column(index: number): string {
 }
 
 export function accountingWorkbook(table: ExportTable): Uint8Array {
+  if (table.separateSheets) {
+    const sheets: ExportTable[] = [
+      { ...table, separateSheets: false, sections: [] },
+      ...(table.sections || []).map(section => ({
+        title: section.title, subtitle: table.subtitle, headers: section.headers, rows: section.rows,
+      })),
+    ];
+    const base = unzipSync(accountingWorkbook(sheets[0]));
+    const decode = (name: string) => strFromU8(base[name]);
+    const encode = (value: string) => strToU8(value);
+    const names = sheets.map((sheet, i) => (String(i + 1) + " " + sheet.title)
+      .replace(/[\\/?*\[\]:]/g, " ").slice(0, 31));
+    const decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    base["xl/workbook.xml"] = encode(decl + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
+      + names.map((name, i) => '<sheet name="' + xml(name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join("") + '</sheets></workbook>');
+    base["xl/_rels/workbook.xml.rels"] = encode(decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + sheets.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join("") + '</Relationships>');
+    base["[Content_Types].xml"] = encode(decode("[Content_Types].xml").replace("</Types>",
+      sheets.slice(1).map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 2) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") + "</Types>"));
+    sheets.slice(1).forEach((sheet, i) => {
+      base["xl/worksheets/sheet" + (i + 2) + ".xml"] = unzipSync(accountingWorkbook(sheet))["xl/worksheets/sheet1.xml"];
+    });
+    return zipSync(base);
+  }
   const text = (value: string): ExportCell => ({ text: value });
   const rows = [[text(table.title)], [text(table.subtitle)], ...(table.summary || []).map(s => [text(s)]), ...(table.notes ? [[text(table.notes)]] : []),
     table.headers.map(text), ...table.rows, ...(table.sections || []).flatMap(section => [[], [text(section.title)],

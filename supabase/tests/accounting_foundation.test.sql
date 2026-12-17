@@ -35,6 +35,7 @@ DECLARE
   checker uuid := 'a1000000-0000-4000-8000-000000000012';
   other_actor uuid := 'b1000000-0000-4000-8000-000000000011';
   ent uuid; cash uuid; revenue uuid; period uuid; journal uuid; reverse_id uuid; rule_id uuid; template_id uuid; report_id uuid; bank_id uuid;
+  dim_j uuid; dim_rev uuid;
   fund_id uuid; campaign_id uuid := gen_random_uuid(); donation_id uuid := gen_random_uuid(); donation_rule uuid; donation_journal uuid; req uuid := gen_random_uuid();
   payload jsonb; result jsonb; snapshot jsonb;
   supplier_id uuid; payable_id uuid; invoice_journal uuid; payment_journal uuid; reversal_journal uuid;
@@ -90,6 +91,34 @@ BEGIN
   result := public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','reverse_journal','entityId',ent,'id',journal,'date','2026-11-02','description','Koreksi uji'));
   reverse_id := (result->>'id')::uuid;
   PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',reverse_id));
+  -- Analytical dimensions survive posting and reversal and cannot cross entities.
+  DECLARE cc uuid; pr uuid; foreign_ent uuid;
+  BEGIN
+    cc := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','create_dimension','entityId',ent,'dimensionKind','cost_center','code','CC','name','Pusat biaya'))->>'id')::uuid;
+    pr := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','create_dimension','entityId',ent,'dimensionKind','project','code','PR','name','Proyek'))->>'id')::uuid;
+    payload := jsonb_build_object('action','create_journal','entityId',ent,'date','2026-11-03','description','Dimensi uji',
+      'lines',jsonb_build_array(jsonb_build_object('accountId',cash,'debit','100','credit','0','costCenterId',cc,'projectId',pr),
+        jsonb_build_object('accountId',revenue,'debit','0','credit','100','costCenterId',cc,'projectId',pr)));
+    dim_j := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),payload)->>'id')::uuid;
+    PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',dim_j));
+    result := public.accounting_dimension_report(t,maker,'admin',ent,period,cc,pr,0);
+    IF (result->>'count')::integer <> 2 OR result->>'revision' IS NULL THEN RAISE EXCEPTION 'Dimension report incomplete'; END IF;
+    dim_rev := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','reverse_journal','entityId',ent,'id',dim_j,'date','2026-11-04','description','Pembalik dimensi'))->>'id')::uuid;
+    IF EXISTS (SELECT 1 FROM public.accounting_journal_lines WHERE journal_id=dim_rev AND
+      (cost_center_id IS DISTINCT FROM cc OR project_id IS DISTINCT FROM pr)) THEN RAISE EXCEPTION 'Reversal lost dimensions'; END IF;
+    PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',dim_rev));
+    foreign_ent := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','create_entity','code','DIM-OTHER','name','Entitas lain'))->>'id')::uuid;
+    PERFORM pg_temp.expect_error('22023',format('SELECT public.accounting_dimension_report(%L,%L,%L,%L,NULL,%L,NULL,0)',t,maker,'admin',foreign_ent,cc));
+    PERFORM pg_temp.expect_error('23503',format('SELECT public.accounting_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,maker,'admin',
+      jsonb_set(payload,'{lines,0,projectId}',to_jsonb(gen_random_uuid()::text),true)));
+    IF has_table_privilege('authenticated','public.accounting_cost_centers','SELECT')
+      OR has_function_privilege('authenticated','public.accounting_dimension_report(uuid,uuid,text,uuid,uuid,uuid,uuid,integer)','EXECUTE') THEN
+      RAISE EXCEPTION 'Direct dimension access must be denied'; END IF;
+  END;
   fund_id := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create_fund','entityId',ent,
     'code','D','name','Dana uji','restriction','external','terms','Tujuan uji'))->>'id')::uuid;
   INSERT INTO public.donation_campaigns(id,tenant_id,title,fund_type,target_amount,client_request_id,created_by,updated_by)
@@ -139,23 +168,33 @@ BEGIN
   PERFORM public.accounting_report_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','approve_template','entityId',ent,'id',template_id));
   PERFORM pg_temp.expect_error('55000',format('UPDATE public.accounting_report_mappings SET label=%L WHERE template_id=%L','Diubah',template_id));
   snapshot := public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
-  IF (snapshot->>'untaggedCash')::integer <> 2 THEN RAISE EXCEPTION 'Cash classification required'; END IF;
+  IF (snapshot->>'untaggedCash')::integer <> 4 THEN RAISE EXCEPTION 'Cash classification required'; END IF;
   PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','tag_cashflow','entityId',ent,
     'journalId',journal,'lineNo',1,'category','operating','reason','Penerimaan uji'));
   PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','tag_cashflow','entityId',ent,
     'journalId',reverse_id,'lineNo',1,'category','operating','reason','Koreksi uji'));
+  PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','tag_cashflow','entityId',ent,
+    'journalId',dim_j,'lineNo',1,'category','operating','reason','Dimensi uji'));
+  PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','tag_cashflow','entityId',ent,
+    'journalId',dim_rev,'lineNo',1,'category','operating','reason','Pembalik dimensi uji'));
   snapshot := public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
   IF NOT (snapshot->>'balanced')::boolean OR NOT (snapshot->>'cashReconciled')::boolean OR (snapshot->>'untaggedCash')::integer<>0 THEN
     RAISE EXCEPTION 'Report reconciliation invalid: %',snapshot; END IF;
   result := public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create','entityId',ent,
     'accountId',cash,'reference','Rekening uji','startsOn','2026-11-01','endsOn','2026-11-30','opening','0','closing','0',
     'lines',jsonb_build_array(jsonb_build_object('date','2026-11-01','description','Masuk','amount','1500000'),
-      jsonb_build_object('date','2026-11-02','description','Koreksi','amount','-1500000'))));
+      jsonb_build_object('date','2026-11-02','description','Koreksi','amount','-1500000'),
+      jsonb_build_object('date','2026-11-03','description','Dimensi','amount','100'),
+      jsonb_build_object('date','2026-11-04','description','Pembalik dimensi','amount','-100'))));
   bank_id := (result->>'id')::uuid;
   PERFORM public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','match','entityId',ent,
     'id',bank_id,'lineNo',1,'journalId',journal,'journalLine',1));
   PERFORM public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','match','entityId',ent,
     'id',bank_id,'lineNo',2,'journalId',reverse_id,'journalLine',1));
+  PERFORM public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','match','entityId',ent,
+    'id',bank_id,'lineNo',3,'journalId',dim_j,'journalLine',1));
+  PERFORM public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','match','entityId',ent,
+    'id',bank_id,'lineNo',4,'journalId',dim_rev,'journalLine',1));
   PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_bank_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,checker,'admin',
     jsonb_build_object('action','approve','entityId',ent,'id',bank_id)));
   PERFORM public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','close_period','entityId',ent,'id',period,'reason','Tutup uji'));
