@@ -183,12 +183,18 @@ BEGIN
   result := public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create','entityId',ent,
     'accountId',cash,'reference','Rekening uji','startsOn','2026-11-01','endsOn','2026-11-30','opening','0','closing','0',
     'lines',jsonb_build_array(jsonb_build_object('date','2026-11-01','description','Masuk','amount','1500000'),
-      jsonb_build_object('date','2026-11-02','description','Koreksi','amount','-1500000'))));
+      jsonb_build_object('date','2026-11-02','description','Koreksi','amount','-1500000'),
+      jsonb_build_object('date','2026-11-03','description','Dimensi','amount','100'),
+      jsonb_build_object('date','2026-11-04','description','Pembalik dimensi','amount','-100'))));
   bank_id := (result->>'id')::uuid;
   PERFORM public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','match','entityId',ent,
     'id',bank_id,'lineNo',1,'journalId',journal,'journalLine',1));
   PERFORM public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','match','entityId',ent,
     'id',bank_id,'lineNo',2,'journalId',reverse_id,'journalLine',1));
+  PERFORM public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','match','entityId',ent,
+    'id',bank_id,'lineNo',3,'journalId',dim_j,'journalLine',1));
+  PERFORM public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','match','entityId',ent,
+    'id',bank_id,'lineNo',4,'journalId',dim_rev,'journalLine',1));
   PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_bank_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,checker,'admin',
     jsonb_build_object('action','approve','entityId',ent,'id',bank_id)));
   PERFORM public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','close_period','entityId',ent,'id',period,'reason','Tutup uji'));
