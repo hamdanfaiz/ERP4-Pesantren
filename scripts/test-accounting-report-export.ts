@@ -3,11 +3,22 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
-import { accountingWorkbook } from "../src/utils/accountingReportExport";
+import { accountingWorkbook, cashFlowSection } from "../src/utils/accountingReportExport";
+
+const cash = cashFlowSection([
+  { category: "operating", receipt: "9007199254740993", payment: "3" },
+  { category: "operating", receipt: "2", payment: "0" },
+  { category: "internal", receipt: "500", payment: "0" },
+  { category: "investing", receipt: "0", payment: "25" },
+]);
+assert.deepEqual(cash.rows.map(row => row.map(cell => cell.text)), [
+  ["Operasi", "9007199254740995", "3", "9007199254740992"],
+  ["Investasi", "0", "25", "-25"], ["Pendanaan", "0", "0", "0"],
+]);
 
 const workbook = unzipSync(accountingWorkbook({
   title: "Laporan & <uji>", subtitle: "Periode 2027", notes: "Catatan",
-  headers: ["Akun", "Nilai"],
+  headers: ["Akun", "Nilai"], sections: [cash],
   rows: [
     [{ text: '=HYPERLINK("x")' }, { text: "12345", numeric: true }],
     [{ text: "00100" }, { text: "9007199254740993", numeric: true }],
@@ -25,6 +36,7 @@ assert.match(sheet, /t="inlineStr"><is><t xml:space="preserve">9007199254740993/
 assert.match(sheet, /t="inlineStr"><is><t xml:space="preserve">00100/);
 assert.match(sheet, /<c r="B7"><v>-25<\/v><\/c>/);
 assert.doesNotMatch(sheet, /<f>|\u0001/);
+assert.match(sheet, /Arus kas langsung/);
 const font = readFileSync("src/assets/fonts/Amiri-Regular.ttf");
 assert.equal(createHash("sha256").update(font).digest("hex"), "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7");
 const pdf = new jsPDF();

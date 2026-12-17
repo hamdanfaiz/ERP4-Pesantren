@@ -1,7 +1,20 @@
 import { strToU8, zipSync } from "fflate";
 
 export type ExportCell = { text: string; numeric?: boolean };
-export type ExportTable = { title: string; subtitle: string; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][] };
+export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
+export type ExportTable = { title: string; subtitle: string; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[] };
+
+export function cashFlowSection(flows: { category: string; receipt: string; payment: string }[]): ExportSection {
+  const categories = [ ["operating", "Operasi"], ["investing", "Investasi"], ["financing", "Pendanaan"] ];
+  const rows = categories.map(([key, label]) => {
+    let receipts = 0n, payments = 0n;
+    for (const flow of flows) if (flow.category === key) {
+      receipts += BigInt(flow.receipt); payments += BigInt(flow.payment);
+    }
+    return [{ text: label }, ...[receipts, payments, receipts - payments].map(n => ({ text: n.toString(), numeric: true }))];
+  });
+  return { title: "Arus kas langsung", headers: ["Aktivitas", "Penerimaan", "Pembayaran", "Neto"], rows };
+}
 
 const xml = (value: string) => value
   .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
@@ -22,7 +35,8 @@ function column(index: number): string {
 export function accountingWorkbook(table: ExportTable): Uint8Array {
   const text = (value: string): ExportCell => ({ text: value });
   const rows = [[text(table.title)], [text(table.subtitle)], ...(table.summary || []).map(s => [text(s)]), ...(table.notes ? [[text(table.notes)]] : []),
-    table.headers.map(text), ...table.rows];
+    table.headers.map(text), ...table.rows, ...(table.sections || []).flatMap(section => [[], [text(section.title)],
+      section.headers.map(text), ...section.rows])];
   const sheet = rows.map((row, i) => `<row r="${i + 1}">${row.map((cell, j) => {
     const ref = column(j) + (i + 1);
     return cell.numeric && excelNumber(cell.text)
@@ -69,6 +83,8 @@ export async function downloadAccountingPdf(table: ExportTable) {
   const styles = { font: "Amiri", fontStyle: "normal" as const, overflow: "linebreak" as const };
   autoTable(doc, { startY: 26 + subtitle.length * 4, head: [table.headers], body: table.rows.map(row => row.map(cell => cell.text)),
     theme: "striped", styles: { ...styles, fontSize: 8 }, headStyles: { ...styles, fillColor: [4, 120, 87] } });
+  for (const section of table.sections || []) autoTable(doc, { head: [[{ content: section.title, colSpan: section.headers.length }], section.headers],
+    body: section.rows.map(row => row.map(cell => cell.text)), styles: { ...styles, fontSize: 9 }, headStyles: styles });
   if (table.summary?.length) autoTable(doc, { head: [["Ringkasan"]], body: table.summary.map(s => [s]),
     styles: { ...styles, fontSize: 9 }, headStyles: styles });
   if (table.notes) autoTable(doc, { head: [["Catatan atas laporan"]], body: [[table.notes]],
