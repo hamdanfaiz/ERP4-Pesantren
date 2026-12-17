@@ -223,6 +223,7 @@ export function MasterDataManager() {
   const visibleSubTabs = (SUB_TABS[activeTab] || []).filter((subTab) => !SUPABASE_MASTER_DATA_RUNTIME
     || canPermission(MASTER_DATA_SUBTAB_PERMISSIONS[activeTab]?.[subTab] || `master-data.tab.${activeTab}`));
   const activeSubTab = visibleSubTabs.includes(selectedSubTab) ? selectedSubTab : (visibleSubTabs[0] || "");
+  const isActiveSubTabVisible = visibleSubTabs.includes(activeSubTab);
   const canManageStudents = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.manage-students");
   const canImportStudents = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.import-students");
   const canExportStudents = !SUPABASE_MASTER_DATA_RUNTIME || canPermission("master-data.action.export-students");
@@ -505,7 +506,7 @@ export function MasterDataManager() {
   useEffect(() => {
     let cancelled = false;
     const loadSupabase = async () => {
-      if (SUPABASE_MASTER_DATA_RUNTIME && (!visibleTabs.length || !visibleSubTabs.includes(activeSubTab))) {
+      if (SUPABASE_MASTER_DATA_RUNTIME && (!visibleTabs.length || !isActiveSubTabVisible)) {
         setStructureLoadBusy(false);
         setStructureLoadError("");
         setServerStudentHasMore(false);
@@ -576,7 +577,7 @@ export function MasterDataManager() {
 
     void loadSupabase();
     return () => { cancelled = true; };
-  }, [activeTab, activeSubTab, visibleTabs.length, visibleSubTabs, user?.tenantId, user?.uid, currentPage, searchQuery, statusFilter, genderFilter, gradeFilter, dormitoryFilter, completenessFilter, legacyMigrationRefreshKey, structureLoadRetryKey]);
+  }, [activeTab, activeSubTab, visibleTabs.length, isActiveSubTabVisible, user?.tenantId, user?.uid, user?.role, user?.modulePermissions, currentPage, searchQuery, statusFilter, genderFilter, gradeFilter, dormitoryFilter, completenessFilter, legacyMigrationRefreshKey, structureLoadRetryKey]);
 
   useEffect(() => {
     const shouldLoadStudentStructures = SUPABASE_MASTER_DATA_RUNTIME
