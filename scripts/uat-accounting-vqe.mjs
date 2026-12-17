@@ -264,6 +264,14 @@ try {
   await mutate('mutations', checker, base({ action: 'post_journal', id: reverseApplication }));
   const corrected = (await api('spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-01-04' }), maker)).rows.find(x => x.id === sppBillId);
   assert.equal(corrected.linked_gl_balance, '100'); assert.ok(corrected.reversal_review > 0);
+  const agingQuery = 'spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-05-01' });
+  const sppAging = (await api(agingQuery, maker)).aging;
+  assert.equal(sppAging.basis, 'bill_date');
+  assert.equal(sppAging.buckets.length, 4);
+  assert.equal(sppAging.buckets[3].linkedGl, '100');
+  assert.equal(sppAging.buckets[3].operational, '0');
+  assert.deepEqual((await api(agingQuery + '&offset=100', maker)).aging, sppAging);
+  await api(agingQuery, outsider, null, 400);
   await mutate('mutations', checker, base({ action: 'post_journal', id: reverseAdvance }));
   const budgetCategory = await admin.from('tenant_reference_items').select('name').eq('tenant_id', t)
     .eq('domain', 'finance_expense_category').eq('status', 'active').limit(1).single();

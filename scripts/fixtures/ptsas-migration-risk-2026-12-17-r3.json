@@ -1,0 +1,5306 @@
+{
+  "format": 1,
+  "scope": "Static review of top-level SQL statements only; function bodies and runtime effects require separate review.",
+  "counts": {
+    "other-ddl-or-setting": 329,
+    "schema-change": 10,
+    "schema-change-review": 46,
+    "unique-index": 14,
+    "access-control": 350,
+    "function-code": 179,
+    "index-build": 150,
+    "data-write": 9,
+    "trigger": 42,
+    "dynamic-block": 19,
+    "query-review": 1,
+    "table-lock": 1
+  },
+  "migrations": [
+    {
+      "version": "20261207000000",
+      "file": "20261207000000_library_legacy_catalog_import.sql",
+      "sha256": "79110bfd8b7af751c11d4586981e58acb3da6e037e997aa2c341ed316f6f87a2",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change"
+        },
+        {
+          "line": 8,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 18,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 19,
+          "category": "unique-index"
+        },
+        {
+          "line": 26,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 40,
+          "category": "access-control"
+        },
+        {
+          "line": 41,
+          "category": "access-control"
+        },
+        {
+          "line": 42,
+          "category": "access-control"
+        },
+        {
+          "line": 43,
+          "category": "access-control"
+        },
+        {
+          "line": 45,
+          "category": "function-code"
+        },
+        {
+          "line": 172,
+          "category": "access-control"
+        },
+        {
+          "line": 174,
+          "category": "access-control"
+        },
+        {
+          "line": 177,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 180,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261208000000",
+      "file": "20261208000000_hris_legacy_employees_import.sql",
+      "sha256": "59707e5ebd04d2d504ca602b3000cbe64c3d0e0f016525c120609a2081904a33",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 21,
+          "category": "unique-index"
+        },
+        {
+          "line": 25,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 39,
+          "category": "access-control"
+        },
+        {
+          "line": 40,
+          "category": "access-control"
+        },
+        {
+          "line": 41,
+          "category": "access-control"
+        },
+        {
+          "line": 42,
+          "category": "access-control"
+        },
+        {
+          "line": 44,
+          "category": "function-code"
+        },
+        {
+          "line": 188,
+          "category": "access-control"
+        },
+        {
+          "line": 190,
+          "category": "access-control"
+        },
+        {
+          "line": 193,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 195,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 198,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261210000000",
+      "file": "20261210000000_cooperative_supplier_import_status.sql",
+      "sha256": "148afa14cc59bdde879b87eb41196ec6aac82a3ed6d565c2f2c0c5784e9a9fc9",
+      "findings": [
+        {
+          "line": 2,
+          "category": "function-code"
+        }
+      ]
+    },
+    {
+      "version": "20261211000000",
+      "file": "20261211000000_library_circulation_legacy_import.sql",
+      "sha256": "b03f75fe04cad096c34e00ce976e5b4a33aaa40a2ea28048aff3054a0e6694b5",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change"
+        },
+        {
+          "line": 8,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 16,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 30,
+          "category": "access-control"
+        },
+        {
+          "line": 31,
+          "category": "access-control"
+        },
+        {
+          "line": 32,
+          "category": "access-control"
+        },
+        {
+          "line": 33,
+          "category": "access-control"
+        },
+        {
+          "line": 35,
+          "category": "function-code"
+        },
+        {
+          "line": 203,
+          "category": "access-control"
+        },
+        {
+          "line": 205,
+          "category": "access-control"
+        },
+        {
+          "line": 208,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 211,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261213000000",
+      "file": "20261213000000_marketplace_mutation_payload_guard.sql",
+      "sha256": "f3816b69880e332090845d89115030dbf990358f100c0ec2fdfdb04f205f384e",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 8,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 19,
+          "category": "access-control"
+        },
+        {
+          "line": 20,
+          "category": "access-control"
+        },
+        {
+          "line": 21,
+          "category": "access-control"
+        },
+        {
+          "line": 22,
+          "category": "access-control"
+        },
+        {
+          "line": 23,
+          "category": "index-build"
+        },
+        {
+          "line": 26,
+          "category": "function-code"
+        },
+        {
+          "line": 31,
+          "category": "access-control"
+        },
+        {
+          "line": 33,
+          "category": "function-code"
+        },
+        {
+          "line": 46,
+          "category": "access-control"
+        },
+        {
+          "line": 50,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 52,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 54,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 56,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 59,
+          "category": "access-control"
+        },
+        {
+          "line": 60,
+          "category": "access-control"
+        },
+        {
+          "line": 61,
+          "category": "access-control"
+        },
+        {
+          "line": 62,
+          "category": "access-control"
+        },
+        {
+          "line": 64,
+          "category": "function-code"
+        },
+        {
+          "line": 93,
+          "category": "function-code"
+        },
+        {
+          "line": 121,
+          "category": "function-code"
+        },
+        {
+          "line": 150,
+          "category": "function-code"
+        },
+        {
+          "line": 179,
+          "category": "data-write"
+        },
+        {
+          "line": 195,
+          "category": "data-write"
+        },
+        {
+          "line": 206,
+          "category": "data-write"
+        },
+        {
+          "line": 222,
+          "category": "data-write"
+        },
+        {
+          "line": 232,
+          "category": "access-control"
+        },
+        {
+          "line": 233,
+          "category": "access-control"
+        },
+        {
+          "line": 234,
+          "category": "access-control"
+        },
+        {
+          "line": 235,
+          "category": "access-control"
+        },
+        {
+          "line": 236,
+          "category": "access-control"
+        },
+        {
+          "line": 237,
+          "category": "access-control"
+        },
+        {
+          "line": 238,
+          "category": "access-control"
+        },
+        {
+          "line": 239,
+          "category": "access-control"
+        },
+        {
+          "line": 241,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 244,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261214000000",
+      "file": "20261214000000_donation_mutation_payload_guard.sql",
+      "sha256": "8b490801a4ca08c8866e82c53e11eb72a7b06018ddec46b3f43d6b3328f15c9b",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 8,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 19,
+          "category": "access-control"
+        },
+        {
+          "line": 20,
+          "category": "access-control"
+        },
+        {
+          "line": 21,
+          "category": "access-control"
+        },
+        {
+          "line": 22,
+          "category": "access-control"
+        },
+        {
+          "line": 23,
+          "category": "index-build"
+        },
+        {
+          "line": 26,
+          "category": "function-code"
+        },
+        {
+          "line": 31,
+          "category": "access-control"
+        },
+        {
+          "line": 36,
+          "category": "data-write"
+        },
+        {
+          "line": 57,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 59,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 61,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 63,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 65,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 68,
+          "category": "access-control"
+        },
+        {
+          "line": 69,
+          "category": "access-control"
+        },
+        {
+          "line": 70,
+          "category": "access-control"
+        },
+        {
+          "line": 71,
+          "category": "access-control"
+        },
+        {
+          "line": 72,
+          "category": "access-control"
+        },
+        {
+          "line": 74,
+          "category": "function-code"
+        },
+        {
+          "line": 98,
+          "category": "function-code"
+        },
+        {
+          "line": 122,
+          "category": "function-code"
+        },
+        {
+          "line": 146,
+          "category": "function-code"
+        },
+        {
+          "line": 170,
+          "category": "function-code"
+        },
+        {
+          "line": 192,
+          "category": "access-control"
+        },
+        {
+          "line": 193,
+          "category": "access-control"
+        },
+        {
+          "line": 194,
+          "category": "access-control"
+        },
+        {
+          "line": 195,
+          "category": "access-control"
+        },
+        {
+          "line": 196,
+          "category": "access-control"
+        },
+        {
+          "line": 197,
+          "category": "access-control"
+        },
+        {
+          "line": 198,
+          "category": "access-control"
+        },
+        {
+          "line": 199,
+          "category": "access-control"
+        },
+        {
+          "line": 200,
+          "category": "access-control"
+        },
+        {
+          "line": 201,
+          "category": "access-control"
+        },
+        {
+          "line": 203,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 205,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261216000000",
+      "file": "20261216000000_tahfidz_session_result_integrity.sql",
+      "sha256": "978f246dece0d9051861d3a8af3cf8e86318ab9bced2d74b1ddc1002e756276f",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 18,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 21,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 25,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261217000000",
+      "file": "20261217000000_tahfidz_target_tenant_business_date.sql",
+      "sha256": "7461dec6d58837beda1af8d7661f6cd8be172d5041a8f991b72a68985f7cfbd9",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 197,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 202,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261218000000",
+      "file": "20261218000000_cbt_server_authoritative_deadline.sql",
+      "sha256": "00f150dd29569f7402670abdfe5c92add8ca84e27637567740fa8ec9d6af10d2",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 65,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 68,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261220000000",
+      "file": "20261220000000_inventory_adjustment_payload_guard.sql",
+      "sha256": "473783e96656232a128e2326bedaac89fa40f8178577f1db29b146f299848a4f",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 32,
+          "category": "function-code"
+        },
+        {
+          "line": 62,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 64,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 67,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261222000000",
+      "file": "20261222000000_ga_inventory_event_payload_guard.sql",
+      "sha256": "5c0c42acace182a64994d4752476729c341472728a2bd7f6d77d69399ba57066",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 79,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 82,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261223000000",
+      "file": "20261223000000_cbt_request_payload_guard.sql",
+      "sha256": "c738aa40560e6204577cd874306fcaa7016f666e96e8cfa2a1604a52a7734dba",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 120,
+          "category": "function-code"
+        },
+        {
+          "line": 251,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261224000000",
+      "file": "20261224000000_lms_request_payload_guard.sql",
+      "sha256": "ee9a4a2e3193561180e1d57e069e773a834dee389c4cb2ac764478e20a637edf",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "function-code"
+        },
+        {
+          "line": 175,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261225000000",
+      "file": "20261225000000_lms_submission_grade_integrity.sql",
+      "sha256": "cd205a45245995d47bfa61e9c7794c2abc728926e1c908c6af55da3d295228aa",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 20,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 37,
+          "category": "index-build"
+        },
+        {
+          "line": 40,
+          "category": "access-control"
+        },
+        {
+          "line": 41,
+          "category": "access-control"
+        },
+        {
+          "line": 42,
+          "category": "access-control"
+        },
+        {
+          "line": 43,
+          "category": "access-control"
+        },
+        {
+          "line": 45,
+          "category": "access-control"
+        },
+        {
+          "line": 46,
+          "category": "access-control"
+        },
+        {
+          "line": 47,
+          "category": "access-control"
+        },
+        {
+          "line": 48,
+          "category": "access-control"
+        },
+        {
+          "line": 50,
+          "category": "function-code"
+        },
+        {
+          "line": 60,
+          "category": "access-control"
+        },
+        {
+          "line": 62,
+          "category": "trigger"
+        },
+        {
+          "line": 65,
+          "category": "trigger"
+        },
+        {
+          "line": 69,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 70,
+          "category": "function-code"
+        },
+        {
+          "line": 180,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 181,
+          "category": "function-code"
+        },
+        {
+          "line": 266,
+          "category": "access-control"
+        },
+        {
+          "line": 267,
+          "category": "access-control"
+        },
+        {
+          "line": 268,
+          "category": "access-control"
+        },
+        {
+          "line": 269,
+          "category": "access-control"
+        },
+        {
+          "line": 271,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261226000000",
+      "file": "20261226000000_lms_learning_record_integrity.sql",
+      "sha256": "5803b5f6c5e6819631f44cd3cbb0764fa324f3662296f1df419b5519224f1423",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 26,
+          "category": "index-build"
+        },
+        {
+          "line": 29,
+          "category": "access-control"
+        },
+        {
+          "line": 30,
+          "category": "access-control"
+        },
+        {
+          "line": 31,
+          "category": "access-control"
+        },
+        {
+          "line": 32,
+          "category": "access-control"
+        },
+        {
+          "line": 33,
+          "category": "trigger"
+        },
+        {
+          "line": 37,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 38,
+          "category": "function-code"
+        },
+        {
+          "line": 169,
+          "category": "access-control"
+        },
+        {
+          "line": 170,
+          "category": "access-control"
+        },
+        {
+          "line": 172,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 174,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261227000000",
+      "file": "20261227000000_lms_progress_integrity.sql",
+      "sha256": "91f14012939bb5bd1a6eb917526089246df3987caf4342020987df8418d3754e",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 85,
+          "category": "access-control"
+        },
+        {
+          "line": 86,
+          "category": "access-control"
+        },
+        {
+          "line": 88,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 90,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261228000000",
+      "file": "20261228000000_boarding_attendance_active_students.sql",
+      "sha256": "0f4e87338f7e449f2f0e289e669fc9240a8736fa4c0c8d89bf24217e8086c709",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 124,
+          "category": "access-control"
+        },
+        {
+          "line": 126,
+          "category": "access-control"
+        },
+        {
+          "line": 129,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 131,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261229000000",
+      "file": "20261229000000_boarding_attendance_retry_after_status_change.sql",
+      "sha256": "704767aa75e2d6e7b79c033e4bb66e0bdac167fe5f1850db934464d7df0ff69b",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 126,
+          "category": "access-control"
+        },
+        {
+          "line": 128,
+          "category": "access-control"
+        },
+        {
+          "line": 131,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 133,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20261230000000",
+      "file": "20261230000000_cooperative_financial_legacy_import.sql",
+      "sha256": "4a0f9c30a0a6031903392bd01993650e37cb9844870beb1cd3887d0a5019605d",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 12,
+          "category": "schema-change"
+        },
+        {
+          "line": 14,
+          "category": "unique-index"
+        },
+        {
+          "line": 16,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 28,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 42,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 58,
+          "category": "access-control"
+        },
+        {
+          "line": 59,
+          "category": "access-control"
+        },
+        {
+          "line": 60,
+          "category": "access-control"
+        },
+        {
+          "line": 61,
+          "category": "access-control"
+        },
+        {
+          "line": 62,
+          "category": "access-control"
+        },
+        {
+          "line": 63,
+          "category": "access-control"
+        },
+        {
+          "line": 64,
+          "category": "access-control"
+        },
+        {
+          "line": 65,
+          "category": "access-control"
+        },
+        {
+          "line": 66,
+          "category": "trigger"
+        },
+        {
+          "line": 69,
+          "category": "trigger"
+        },
+        {
+          "line": 73,
+          "category": "function-code"
+        },
+        {
+          "line": 107,
+          "category": "access-control"
+        },
+        {
+          "line": 109,
+          "category": "function-code"
+        },
+        {
+          "line": 473,
+          "category": "access-control"
+        },
+        {
+          "line": 475,
+          "category": "access-control"
+        },
+        {
+          "line": 478,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 481,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270101000000",
+      "file": "20270101000000_profiles_user_directory_indexes.sql",
+      "sha256": "3fc57f5dc8804dbe43e12b701d99cd9179f220995e4a122b79b306a04f6a1606",
+      "findings": [
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "index-build"
+        },
+        {
+          "line": 9,
+          "category": "dynamic-block"
+        }
+      ]
+    },
+    {
+      "version": "20270104000000",
+      "file": "20270104000000_guardian_boarding_access.sql",
+      "sha256": "88d833951c7429c0575dd75c63ad2b9f6224a9a16b551f19f5641ada077760e0",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 115,
+          "category": "function-code"
+        },
+        {
+          "line": 198,
+          "category": "access-control"
+        },
+        {
+          "line": 200,
+          "category": "access-control"
+        },
+        {
+          "line": 202,
+          "category": "access-control"
+        },
+        {
+          "line": 204,
+          "category": "access-control"
+        },
+        {
+          "line": 207,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270109000000",
+      "file": "20270109000000_boarding_room_history_baseline.sql",
+      "sha256": "f0fbaff8dc297c83836d97506c3a481e356fa73a61987d4af3bd967b72717fee",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 11,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 17,
+          "category": "unique-index"
+        },
+        {
+          "line": 21,
+          "category": "function-code"
+        },
+        {
+          "line": 68,
+          "category": "access-control"
+        },
+        {
+          "line": 70,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 73,
+          "category": "query-review"
+        },
+        {
+          "line": 75,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270111000000",
+      "file": "20270111000000_ppdb_document_access_audit.sql",
+      "sha256": "349f2c8c0d1a737820e510ca4793a45aa004fd7f14ae99484ddb6ea0febeb405",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 16,
+          "category": "index-build"
+        },
+        {
+          "line": 18,
+          "category": "index-build"
+        },
+        {
+          "line": 21,
+          "category": "access-control"
+        },
+        {
+          "line": 22,
+          "category": "access-control"
+        },
+        {
+          "line": 23,
+          "category": "access-control"
+        },
+        {
+          "line": 24,
+          "category": "access-control"
+        },
+        {
+          "line": 26,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 29,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270113000000",
+      "file": "20270113000000_admin_ppdb_document_upload.sql",
+      "sha256": "6fc184aa3eeac87ed081776fc0f12aeac8a44fd0a0cc16e2e5451ab812c41414",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 19,
+          "category": "access-control"
+        },
+        {
+          "line": 20,
+          "category": "access-control"
+        },
+        {
+          "line": 21,
+          "category": "access-control"
+        },
+        {
+          "line": 22,
+          "category": "access-control"
+        },
+        {
+          "line": 24,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 27,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 43,
+          "category": "index-build"
+        },
+        {
+          "line": 45,
+          "category": "index-build"
+        },
+        {
+          "line": 48,
+          "category": "access-control"
+        },
+        {
+          "line": 49,
+          "category": "access-control"
+        },
+        {
+          "line": 50,
+          "category": "access-control"
+        },
+        {
+          "line": 51,
+          "category": "access-control"
+        },
+        {
+          "line": 53,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 56,
+          "category": "function-code"
+        },
+        {
+          "line": 224,
+          "category": "access-control"
+        },
+        {
+          "line": 226,
+          "category": "access-control"
+        },
+        {
+          "line": 229,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270119000000",
+      "file": "20270119000000_master_data_student_search_indexes.sql",
+      "sha256": "1062e223bffa5956bc83ffbd2f962b1b5ac76738ec716e1a1ac56e4f87235c0e",
+      "findings": [
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 10,
+          "category": "index-build"
+        },
+        {
+          "line": 13,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 15,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 48,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270120000000",
+      "file": "20270120000000_communication_import_canonical_audience.sql",
+      "sha256": "bca05da4b6c743e0a6f48d171de2fa4c84a51b43cc1764b15a2cf98b22dcae11",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 129,
+          "category": "access-control"
+        },
+        {
+          "line": 131,
+          "category": "access-control"
+        },
+        {
+          "line": 133,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 136,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270121000000",
+      "file": "20270121000000_tenant_admin_bootstrap.sql",
+      "sha256": "695e39ce548eb620197783c22be818ce63508f2cee28f44ddef2f20a3a570898",
+      "findings": [
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 155,
+          "category": "access-control"
+        },
+        {
+          "line": 158,
+          "category": "access-control"
+        },
+        {
+          "line": 162,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270122000000",
+      "file": "20270122000000_lms_learning_record_tenant_fk.sql",
+      "sha256": "f45036ed3612d7f2e58883f008a9f2527c49fbfae2a72645051b21bad65e5fb4",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 7,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 32,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 35,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 38,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 51,
+          "category": "index-build"
+        },
+        {
+          "line": 53,
+          "category": "index-build"
+        },
+        {
+          "line": 55,
+          "category": "index-build"
+        },
+        {
+          "line": 58,
+          "category": "index-build"
+        },
+        {
+          "line": 62,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270123000000",
+      "file": "20270123000000_public_ppdb_idempotency.sql",
+      "sha256": "a274bf425ccf4cda7c2cc793c6c89c0ea11c56503e7623f0a1ba57df8aa935d5",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 10,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 13,
+          "category": "function-code"
+        },
+        {
+          "line": 151,
+          "category": "access-control"
+        },
+        {
+          "line": 153,
+          "category": "access-control"
+        },
+        {
+          "line": 156,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270127000000",
+      "file": "20270127000000_fix_cbt_answer_object_limit.sql",
+      "sha256": "2b4caf2abc67f1750082ae6fe9877c8ae0fe54b97f6df3cd4ebd6a482ef55143",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 61,
+          "category": "access-control"
+        },
+        {
+          "line": 62,
+          "category": "access-control"
+        },
+        {
+          "line": 63,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270131000000",
+      "file": "20270131000000_finance_legacy_unit_assignment.sql",
+      "sha256": "87c1a15563a8533a35d9195de2001d4c90e0798c29a714385f3810ac658fe887",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "index-build"
+        },
+        {
+          "line": 9,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 27,
+          "category": "access-control"
+        },
+        {
+          "line": 28,
+          "category": "access-control"
+        },
+        {
+          "line": 29,
+          "category": "access-control"
+        },
+        {
+          "line": 30,
+          "category": "access-control"
+        },
+        {
+          "line": 31,
+          "category": "index-build"
+        },
+        {
+          "line": 34,
+          "category": "function-code"
+        },
+        {
+          "line": 47,
+          "category": "trigger"
+        },
+        {
+          "line": 50,
+          "category": "trigger"
+        },
+        {
+          "line": 54,
+          "category": "access-control"
+        },
+        {
+          "line": 56,
+          "category": "function-code"
+        },
+        {
+          "line": 136,
+          "category": "function-code"
+        },
+        {
+          "line": 257,
+          "category": "access-control"
+        },
+        {
+          "line": 259,
+          "category": "access-control"
+        },
+        {
+          "line": 261,
+          "category": "access-control"
+        },
+        {
+          "line": 263,
+          "category": "access-control"
+        },
+        {
+          "line": 266,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 268,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 270,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 273,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270205000000",
+      "file": "20270205000000_guardian_self_registration.sql",
+      "sha256": "baccb1ffc4caa6fe9255ad2fb7ff88fd2f70a36c458eb6dfc7910b0505a5d121",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 7,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 10,
+          "category": "function-code"
+        },
+        {
+          "line": 37,
+          "category": "trigger"
+        },
+        {
+          "line": 44,
+          "category": "data-write"
+        },
+        {
+          "line": 55,
+          "category": "function-code"
+        },
+        {
+          "line": 135,
+          "category": "function-code"
+        },
+        {
+          "line": 241,
+          "category": "access-control"
+        },
+        {
+          "line": 243,
+          "category": "access-control"
+        },
+        {
+          "line": 246,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 249,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270207000000",
+      "file": "20270207000000_public_schema_migration_ownership.sql",
+      "sha256": "c885c04c0523965d3053d9939bcf351a243dc643d3fb1bb747e7cca9d4d0473d",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270208000000",
+      "file": "20270208000000_guardian_pre_onboarding_candidate_finance.sql",
+      "sha256": "3955492eb788326309fa503297d826f106dcb43dd66f6797af7aacae2f278165",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 19,
+          "category": "index-build"
+        },
+        {
+          "line": 22,
+          "category": "access-control"
+        },
+        {
+          "line": 23,
+          "category": "access-control"
+        },
+        {
+          "line": 24,
+          "category": "access-control"
+        },
+        {
+          "line": 25,
+          "category": "access-control"
+        },
+        {
+          "line": 26,
+          "category": "trigger"
+        },
+        {
+          "line": 30,
+          "category": "function-code"
+        },
+        {
+          "line": 71,
+          "category": "access-control"
+        },
+        {
+          "line": 73,
+          "category": "access-control"
+        },
+        {
+          "line": 76,
+          "category": "function-code"
+        },
+        {
+          "line": 256,
+          "category": "access-control"
+        },
+        {
+          "line": 258,
+          "category": "access-control"
+        },
+        {
+          "line": 261,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 263,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 265,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 268,
+          "category": "function-code"
+        },
+        {
+          "line": 329,
+          "category": "access-control"
+        },
+        {
+          "line": 331,
+          "category": "trigger"
+        },
+        {
+          "line": 337,
+          "category": "function-code"
+        },
+        {
+          "line": 455,
+          "category": "access-control"
+        },
+        {
+          "line": 457,
+          "category": "access-control"
+        },
+        {
+          "line": 460,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270209000000",
+      "file": "20270209000000_harden_ppdb_trigger_search_path.sql",
+      "sha256": "934ce4ab69d7c4637d6682a3812528fbd7978516e545222e431c05e552765e36",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change"
+        },
+        {
+          "line": 8,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270210000000",
+      "file": "20270210000000_internalize_tenant_rls_helpers.sql",
+      "sha256": "c4997c9b9278d56213e75d83c6308ea89bfb04945f18dea335c16fde675b4c22",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "access-control"
+        },
+        {
+          "line": 7,
+          "category": "access-control"
+        },
+        {
+          "line": 11,
+          "category": "schema-change"
+        },
+        {
+          "line": 12,
+          "category": "schema-change"
+        },
+        {
+          "line": 13,
+          "category": "schema-change"
+        },
+        {
+          "line": 14,
+          "category": "schema-change"
+        },
+        {
+          "line": 18,
+          "category": "function-code"
+        },
+        {
+          "line": 29,
+          "category": "access-control"
+        },
+        {
+          "line": 30,
+          "category": "access-control"
+        },
+        {
+          "line": 31,
+          "category": "access-control"
+        },
+        {
+          "line": 32,
+          "category": "access-control"
+        },
+        {
+          "line": 33,
+          "category": "access-control"
+        },
+        {
+          "line": 34,
+          "category": "access-control"
+        },
+        {
+          "line": 35,
+          "category": "access-control"
+        },
+        {
+          "line": 36,
+          "category": "access-control"
+        },
+        {
+          "line": 38,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 40,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 42,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 44,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 46,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 49,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270211000000",
+      "file": "20270211000000_optimize_profile_rls_initplans.sql",
+      "sha256": "4d777bf83af43da1ac157ea28d13f259d6e22b28a382824eeb5fca9fb4b9c58c",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "access-control"
+        },
+        {
+          "line": 8,
+          "category": "access-control"
+        },
+        {
+          "line": 11,
+          "category": "access-control"
+        },
+        {
+          "line": 21,
+          "category": "access-control"
+        },
+        {
+          "line": 28,
+          "category": "access-control"
+        },
+        {
+          "line": 35,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270212000000",
+      "file": "20270212000000_optimize_core_tenant_query_indexes.sql",
+      "sha256": "06586c40a01c25e77661eb85ae8e24871c67d4460a48963c6bbc2e23885b7956",
+      "findings": [
+        {
+          "line": 3,
+          "category": "index-build"
+        },
+        {
+          "line": 6,
+          "category": "index-build"
+        },
+        {
+          "line": 9,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 12,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270215000000",
+      "file": "20270215000000_harden_reference_relationship_contract.sql",
+      "sha256": "a7bb9275af7a0f7ff8fe3e43cc280fa29696ea4142f8b3887b4ff9ac7c47fa37",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 11,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 14,
+          "category": "function-code"
+        },
+        {
+          "line": 75,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 76,
+          "category": "trigger"
+        },
+        {
+          "line": 81,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 83,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 86,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270217000000",
+      "file": "20270217000000_index_tenant_choice_foreign_keys.sql",
+      "sha256": "21139a9cb11d72b94d96e97ba7db02be2eb67157b71b8b0a13dee4ac013a6590",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "index-build"
+        },
+        {
+          "line": 7,
+          "category": "index-build"
+        },
+        {
+          "line": 9,
+          "category": "index-build"
+        },
+        {
+          "line": 11,
+          "category": "index-build"
+        },
+        {
+          "line": 14,
+          "category": "index-build"
+        },
+        {
+          "line": 16,
+          "category": "index-build"
+        },
+        {
+          "line": 18,
+          "category": "index-build"
+        },
+        {
+          "line": 21,
+          "category": "index-build"
+        },
+        {
+          "line": 23,
+          "category": "index-build"
+        },
+        {
+          "line": 25,
+          "category": "index-build"
+        },
+        {
+          "line": 27,
+          "category": "index-build"
+        },
+        {
+          "line": 29,
+          "category": "index-build"
+        },
+        {
+          "line": 31,
+          "category": "index-build"
+        },
+        {
+          "line": 33,
+          "category": "index-build"
+        },
+        {
+          "line": 36,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270220000000",
+      "file": "20270220000000_student_nis_source_idempotency.sql",
+      "sha256": "527ed5bf59968d47c7b7d636049fa8efcc07c80b4a2ab57c9f57bd440f142aa0",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 94,
+          "category": "access-control"
+        },
+        {
+          "line": 96,
+          "category": "access-control"
+        },
+        {
+          "line": 99,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270221000000",
+      "file": "20270221000000_enforce_auto_business_identifiers.sql",
+      "sha256": "2519386ca86af8116dc90f8be2cd5715e84ee440b416357828c21bcca60e64e6",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 98,
+          "category": "function-code"
+        },
+        {
+          "line": 204,
+          "category": "access-control"
+        },
+        {
+          "line": 206,
+          "category": "access-control"
+        },
+        {
+          "line": 208,
+          "category": "access-control"
+        },
+        {
+          "line": 210,
+          "category": "access-control"
+        },
+        {
+          "line": 213,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270224000000",
+      "file": "20270224000000_ga_business_identifier_update_guard.sql",
+      "sha256": "f2ed1434cc4eaa7d4f5b0821ed5bcf1c28fa9102028e33d15dc79bb6eca09a29",
+      "findings": [
+        {
+          "line": 3,
+          "category": "function-code"
+        }
+      ]
+    },
+    {
+      "version": "20270225000000",
+      "file": "20270225000000_restore_idempotency_for_generated_identifiers.sql",
+      "sha256": "8242b1269209811860103e446e82336b5046d40411f00305e12aea0612173d52",
+      "findings": [
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 8,
+          "category": "access-control"
+        },
+        {
+          "line": 11,
+          "category": "function-code"
+        },
+        {
+          "line": 56,
+          "category": "access-control"
+        },
+        {
+          "line": 57,
+          "category": "access-control"
+        },
+        {
+          "line": 59,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 61,
+          "category": "access-control"
+        },
+        {
+          "line": 64,
+          "category": "function-code"
+        },
+        {
+          "line": 115,
+          "category": "access-control"
+        },
+        {
+          "line": 117,
+          "category": "access-control"
+        },
+        {
+          "line": 123,
+          "category": "access-control"
+        },
+        {
+          "line": 125,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270226000000",
+      "file": "20270226000000_ppdb_onboarding_uses_tenant_nis_grade_code.sql",
+      "sha256": "de799459b372b904f48f31c5ad672d66045256ba302f09576b30d4092531d25c",
+      "findings": [
+        {
+          "line": 3,
+          "category": "function-code"
+        }
+      ]
+    },
+    {
+      "version": "20270227000000",
+      "file": "20270227000000_remove_redundant_document_number_index.sql",
+      "sha256": "c7a3eadaf0e9755919ada933f86c5320318639e560e7fad8c67f5870766b5a1e",
+      "findings": [
+        {
+          "line": 3,
+          "category": "schema-change-review"
+        }
+      ]
+    },
+    {
+      "version": "20270303000000",
+      "file": "20270303000000_master_data_student_import_relationships.sql",
+      "sha256": "2c18eda515c5678a1d21a7664fab0f096e27487e2c36d3230506b768ab661308",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 167,
+          "category": "function-code"
+        },
+        {
+          "line": 242,
+          "category": "access-control"
+        },
+        {
+          "line": 244,
+          "category": "access-control"
+        },
+        {
+          "line": 246,
+          "category": "access-control"
+        },
+        {
+          "line": 249,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 251,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 254,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270304000000",
+      "file": "20270304000000_student_room_assignment_reference_locks.sql",
+      "sha256": "58dfe37de25869b86e50cba077459ed8a165061523f3414601aa12ef801a3cd8",
+      "findings": [
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "function-code"
+        },
+        {
+          "line": 203,
+          "category": "access-control"
+        },
+        {
+          "line": 205,
+          "category": "access-control"
+        },
+        {
+          "line": 210,
+          "category": "function-code"
+        },
+        {
+          "line": 483,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270307000000",
+      "file": "20270307000000_tenant_settings_conflict_http_409.sql",
+      "sha256": "e680ad2ac579ea77f197f07bb94d0cdc5a7664b156d8046b5c12c938db72dd13",
+      "findings": [
+        {
+          "line": 3,
+          "category": "function-code"
+        },
+        {
+          "line": 80,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270320000000",
+      "file": "20270320000000_tahfidz_quran_surah_catalog.sql",
+      "sha256": "8873397c27b963948d305d36665dcf1c3e4718fe7534f3cf02d8114e64a3ed6e",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 12,
+          "category": "data-write"
+        },
+        {
+          "line": 136,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 152,
+          "category": "schema-change"
+        },
+        {
+          "line": 155,
+          "category": "data-write"
+        },
+        {
+          "line": 160,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 174,
+          "category": "access-control"
+        },
+        {
+          "line": 175,
+          "category": "access-control"
+        },
+        {
+          "line": 176,
+          "category": "access-control"
+        },
+        {
+          "line": 177,
+          "category": "access-control"
+        },
+        {
+          "line": 178,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 181,
+          "category": "function-code"
+        },
+        {
+          "line": 212,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 213,
+          "category": "trigger"
+        },
+        {
+          "line": 217,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 218,
+          "category": "trigger"
+        },
+        {
+          "line": 223,
+          "category": "access-control"
+        },
+        {
+          "line": 224,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 227,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270321000000",
+      "file": "20270321000000_cbt_tenant_settings_write_api.sql",
+      "sha256": "3a5e9c9f59d7831a28a62004a225af0b18a09c5250304e4283ab561f48dd83bc",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 100,
+          "category": "access-control"
+        },
+        {
+          "line": 101,
+          "category": "access-control"
+        },
+        {
+          "line": 103,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 106,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270322000000",
+      "file": "20270322000000_cbt_admin_dashboard_summary.sql",
+      "sha256": "e7b10c55d23fac14641c4952d4483d4e4143180146de15fc169d67ceb343d471",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "index-build"
+        },
+        {
+          "line": 7,
+          "category": "index-build"
+        },
+        {
+          "line": 11,
+          "category": "function-code"
+        },
+        {
+          "line": 197,
+          "category": "access-control"
+        },
+        {
+          "line": 199,
+          "category": "access-control"
+        },
+        {
+          "line": 202,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270323000000",
+      "file": "20270323000000_cbt_admin_question_keyset_pages.sql",
+      "sha256": "624040fd1ef1dedace3a9e8e104669b124711a3709d0bab5a12c15bfce7bc9d4",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "index-build"
+        },
+        {
+          "line": 7,
+          "category": "index-build"
+        },
+        {
+          "line": 10,
+          "category": "index-build"
+        },
+        {
+          "line": 13,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 33,
+          "category": "function-code"
+        },
+        {
+          "line": 141,
+          "category": "function-code"
+        },
+        {
+          "line": 195,
+          "category": "access-control"
+        },
+        {
+          "line": 198,
+          "category": "access-control"
+        },
+        {
+          "line": 201,
+          "category": "access-control"
+        },
+        {
+          "line": 203,
+          "category": "access-control"
+        },
+        {
+          "line": 205,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270324000000",
+      "file": "20270324000000_cbt_admin_student_roster_pages.sql",
+      "sha256": "47769a9e96b10b0ebdeb4937360a699b2b8cd0c3eb62ad2a485f6b765ffe9d57",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 78,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 81,
+          "category": "access-control"
+        },
+        {
+          "line": 82,
+          "category": "access-control"
+        },
+        {
+          "line": 84,
+          "category": "function-code"
+        },
+        {
+          "line": 135,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 138,
+          "category": "access-control"
+        },
+        {
+          "line": 139,
+          "category": "access-control"
+        },
+        {
+          "line": 141,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270325000000",
+      "file": "20270325000000_cbt_admin_assignment_pages.sql",
+      "sha256": "e7ec1296be2adbe0fbd779debefd4c8e14d339cef35252064d66df96123595d8",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 7,
+          "category": "index-build"
+        },
+        {
+          "line": 10,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 38,
+          "category": "function-code"
+        },
+        {
+          "line": 69,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 72,
+          "category": "access-control"
+        },
+        {
+          "line": 73,
+          "category": "access-control"
+        },
+        {
+          "line": 75,
+          "category": "function-code"
+        },
+        {
+          "line": 186,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 189,
+          "category": "access-control"
+        },
+        {
+          "line": 190,
+          "category": "access-control"
+        },
+        {
+          "line": 192,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270326000000",
+      "file": "20270326000000_cbt_admin_exam_pages.sql",
+      "sha256": "aeba865a6cb5a1370bc242656f4db3f13221b1aa70639eba3f1b55d30645b5f8",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "index-build"
+        },
+        {
+          "line": 8,
+          "category": "function-code"
+        },
+        {
+          "line": 85,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 88,
+          "category": "access-control"
+        },
+        {
+          "line": 89,
+          "category": "access-control"
+        },
+        {
+          "line": 91,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270327000000",
+      "file": "20270327000000_tahfidz_persisted_leaderboard.sql",
+      "sha256": "96ff6dd7b434d62dcc397d0133d576411865fef6ad343a585d150cd52d469a1d",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 8,
+          "category": "index-build"
+        },
+        {
+          "line": 13,
+          "category": "function-code"
+        },
+        {
+          "line": 136,
+          "category": "access-control"
+        },
+        {
+          "line": 138,
+          "category": "access-control"
+        },
+        {
+          "line": 141,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 144,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270328000000",
+      "file": "20270328000000_tahfidz_bulk_daily_target_write_api.sql",
+      "sha256": "3c9522f3938d8394cddcb777bf36c1be2b7d464981e773a5f8d7739b1178cf2e",
+      "findings": [
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 31,
+          "category": "access-control"
+        },
+        {
+          "line": 32,
+          "category": "access-control"
+        },
+        {
+          "line": 33,
+          "category": "access-control"
+        },
+        {
+          "line": 34,
+          "category": "access-control"
+        },
+        {
+          "line": 36,
+          "category": "function-code"
+        },
+        {
+          "line": 171,
+          "category": "access-control"
+        },
+        {
+          "line": 174,
+          "category": "access-control"
+        },
+        {
+          "line": 178,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 182,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270329000000",
+      "file": "20270329000000_tahfidz_target_decimal_precision.sql",
+      "sha256": "7df4918fd230caf62c666f0e2fa7178f77bd88c9854a9cc9a90143e728fe3b9f",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 199,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 204,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270330000000",
+      "file": "20270330000000_add_core_composite_fk_indexes.sql",
+      "sha256": "f6366e368024a910eb176c6b58532194c4bd9dff6ded5917b4fb559ca9e9fa86",
+      "findings": [
+        {
+          "line": 7,
+          "category": "index-build"
+        },
+        {
+          "line": 10,
+          "category": "index-build"
+        },
+        {
+          "line": 13,
+          "category": "index-build"
+        },
+        {
+          "line": 16,
+          "category": "index-build"
+        },
+        {
+          "line": 19,
+          "category": "index-build"
+        },
+        {
+          "line": 22,
+          "category": "index-build"
+        },
+        {
+          "line": 25,
+          "category": "index-build"
+        },
+        {
+          "line": 28,
+          "category": "index-build"
+        },
+        {
+          "line": 31,
+          "category": "index-build"
+        },
+        {
+          "line": 34,
+          "category": "index-build"
+        },
+        {
+          "line": 37,
+          "category": "index-build"
+        },
+        {
+          "line": 40,
+          "category": "index-build"
+        },
+        {
+          "line": 43,
+          "category": "index-build"
+        }
+      ]
+    },
+    {
+      "version": "20270331000000",
+      "file": "20270331000000_tahfidz_active_days_leaderboard.sql",
+      "sha256": "108d6367de5c1f61b10cd4f655ae125e2ff311941d1d5830464d7c4853fc0f80",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 7,
+          "category": "function-code"
+        },
+        {
+          "line": 137,
+          "category": "access-control"
+        },
+        {
+          "line": 139,
+          "category": "access-control"
+        },
+        {
+          "line": 142,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 145,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270401000000",
+      "file": "20270401000000_tahfidz_monthly_leaderboard.sql",
+      "sha256": "7a950956b8b20ed88d0ad1426ba0f9a475ce94bc66acae9bf64f5f2e4689e5c7",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "index-build"
+        },
+        {
+          "line": 9,
+          "category": "function-code"
+        },
+        {
+          "line": 133,
+          "category": "access-control"
+        },
+        {
+          "line": 135,
+          "category": "access-control"
+        },
+        {
+          "line": 137,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 140,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270402000000",
+      "file": "20270402000000_tahfidz_bulk_target_precision_guard.sql",
+      "sha256": "5d65e60167cb4b23278b7a4a5a2bf81e0ba610662777a3b78d5aa271519ed8df",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 139,
+          "category": "access-control"
+        },
+        {
+          "line": 142,
+          "category": "access-control"
+        },
+        {
+          "line": 146,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 150,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270403000000",
+      "file": "20270403000000_tahfidz_unique_memorization_leaderboard.sql",
+      "sha256": "955b0afdc4321f6df98458a1719d63e86dd1f012ab192f4bf55f8cce33f4ee31",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "table-lock"
+        },
+        {
+          "line": 6,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 18,
+          "category": "index-build"
+        },
+        {
+          "line": 22,
+          "category": "access-control"
+        },
+        {
+          "line": 24,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 27,
+          "category": "function-code"
+        },
+        {
+          "line": 58,
+          "category": "access-control"
+        },
+        {
+          "line": 59,
+          "category": "trigger"
+        },
+        {
+          "line": 63,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 78,
+          "category": "data-write"
+        },
+        {
+          "line": 92,
+          "category": "access-control"
+        },
+        {
+          "line": 93,
+          "category": "access-control"
+        },
+        {
+          "line": 94,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 104,
+          "category": "function-code"
+        },
+        {
+          "line": 218,
+          "category": "access-control"
+        },
+        {
+          "line": 220,
+          "category": "access-control"
+        },
+        {
+          "line": 221,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 223,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270404000000",
+      "file": "20270404000000_tahfidz_unique_ayah_projection_indexes.sql",
+      "sha256": "9523acd3340085d0ecd2d44de98eb1551c2f2d9a3a353efdc5f8db456359d14a",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "index-build"
+        },
+        {
+          "line": 6,
+          "category": "index-build"
+        },
+        {
+          "line": 9,
+          "category": "access-control"
+        },
+        {
+          "line": 11,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 21,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270404010000",
+      "file": "20270404010000_crm_broadcast_idempotency.sql",
+      "sha256": "af94e2b89fb52aea792a9aa00a5299b2948a86722fe1866306f6bd1e23e47224",
+      "findings": [
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 23,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 53,
+          "category": "index-build"
+        },
+        {
+          "line": 55,
+          "category": "index-build"
+        },
+        {
+          "line": 58,
+          "category": "function-code"
+        },
+        {
+          "line": 79,
+          "category": "function-code"
+        },
+        {
+          "line": 122,
+          "category": "trigger"
+        },
+        {
+          "line": 125,
+          "category": "trigger"
+        },
+        {
+          "line": 129,
+          "category": "function-code"
+        },
+        {
+          "line": 194,
+          "category": "function-code"
+        },
+        {
+          "line": 239,
+          "category": "function-code"
+        },
+        {
+          "line": 291,
+          "category": "function-code"
+        },
+        {
+          "line": 333,
+          "category": "function-code"
+        },
+        {
+          "line": 375,
+          "category": "function-code"
+        },
+        {
+          "line": 431,
+          "category": "access-control"
+        },
+        {
+          "line": 432,
+          "category": "access-control"
+        },
+        {
+          "line": 433,
+          "category": "access-control"
+        },
+        {
+          "line": 434,
+          "category": "access-control"
+        },
+        {
+          "line": 435,
+          "category": "access-control"
+        },
+        {
+          "line": 437,
+          "category": "access-control"
+        },
+        {
+          "line": 439,
+          "category": "access-control"
+        },
+        {
+          "line": 440,
+          "category": "access-control"
+        },
+        {
+          "line": 441,
+          "category": "access-control"
+        },
+        {
+          "line": 442,
+          "category": "access-control"
+        },
+        {
+          "line": 443,
+          "category": "access-control"
+        },
+        {
+          "line": 444,
+          "category": "access-control"
+        },
+        {
+          "line": 445,
+          "category": "access-control"
+        },
+        {
+          "line": 446,
+          "category": "access-control"
+        },
+        {
+          "line": 447,
+          "category": "access-control"
+        },
+        {
+          "line": 448,
+          "category": "access-control"
+        },
+        {
+          "line": 449,
+          "category": "access-control"
+        },
+        {
+          "line": 450,
+          "category": "access-control"
+        },
+        {
+          "line": 452,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 454,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 457,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270405000000",
+      "file": "20270405000000_role_permission_fallback.sql",
+      "sha256": "7c4f7ce479ac3a7999ac4e3f8c2cebbe3ff1fb8e9e9c07547bb8ceeeab3e68fb",
+      "findings": [
+        {
+          "line": 1,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 133,
+          "category": "access-control"
+        },
+        {
+          "line": 135,
+          "category": "access-control"
+        },
+        {
+          "line": 137,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 140,
+          "category": "function-code"
+        },
+        {
+          "line": 228,
+          "category": "access-control"
+        },
+        {
+          "line": 230,
+          "category": "access-control"
+        },
+        {
+          "line": 233,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270406000000",
+      "file": "20270406000000_alumni_community_events.sql",
+      "sha256": "a9e51cefb647dd010181f1b4a4ef688161af52683a1726d08d3d99020d940075",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 24,
+          "category": "index-build"
+        },
+        {
+          "line": 27,
+          "category": "access-control"
+        },
+        {
+          "line": 28,
+          "category": "access-control"
+        },
+        {
+          "line": 29,
+          "category": "access-control"
+        },
+        {
+          "line": 30,
+          "category": "access-control"
+        },
+        {
+          "line": 32,
+          "category": "function-code"
+        },
+        {
+          "line": 101,
+          "category": "function-code"
+        },
+        {
+          "line": 155,
+          "category": "access-control"
+        },
+        {
+          "line": 157,
+          "category": "access-control"
+        },
+        {
+          "line": 159,
+          "category": "access-control"
+        },
+        {
+          "line": 161,
+          "category": "access-control"
+        },
+        {
+          "line": 164,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 166,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 168,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 171,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270407000000",
+      "file": "20270407000000_hris_shift_scheduling.sql",
+      "sha256": "bb0f5de2f3a904bbb97b6155ff0e33ab3a429175561350baef4cb4d80e7e069c",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 27,
+          "category": "unique-index"
+        },
+        {
+          "line": 29,
+          "category": "index-build"
+        },
+        {
+          "line": 32,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 54,
+          "category": "index-build"
+        },
+        {
+          "line": 56,
+          "category": "index-build"
+        },
+        {
+          "line": 60,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 78,
+          "category": "index-build"
+        },
+        {
+          "line": 81,
+          "category": "access-control"
+        },
+        {
+          "line": 82,
+          "category": "access-control"
+        },
+        {
+          "line": 83,
+          "category": "access-control"
+        },
+        {
+          "line": 84,
+          "category": "access-control"
+        },
+        {
+          "line": 85,
+          "category": "access-control"
+        },
+        {
+          "line": 86,
+          "category": "access-control"
+        },
+        {
+          "line": 87,
+          "category": "access-control"
+        },
+        {
+          "line": 89,
+          "category": "access-control"
+        },
+        {
+          "line": 90,
+          "category": "access-control"
+        },
+        {
+          "line": 92,
+          "category": "function-code"
+        },
+        {
+          "line": 163,
+          "category": "function-code"
+        },
+        {
+          "line": 212,
+          "category": "function-code"
+        },
+        {
+          "line": 325,
+          "category": "function-code"
+        },
+        {
+          "line": 374,
+          "category": "access-control"
+        },
+        {
+          "line": 376,
+          "category": "access-control"
+        },
+        {
+          "line": 378,
+          "category": "access-control"
+        },
+        {
+          "line": 380,
+          "category": "access-control"
+        },
+        {
+          "line": 382,
+          "category": "access-control"
+        },
+        {
+          "line": 384,
+          "category": "access-control"
+        },
+        {
+          "line": 386,
+          "category": "access-control"
+        },
+        {
+          "line": 388,
+          "category": "access-control"
+        },
+        {
+          "line": 391,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 393,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 395,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 397,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 399,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 401,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 404,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270408000000",
+      "file": "20270408000000_alumni_tracer_study.sql",
+      "sha256": "22eb15ff55b0bd3664b8acc6c86bfd0b367f2da3d02c0b186c0182c77091a244",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 6,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 8,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 47,
+          "category": "index-build"
+        },
+        {
+          "line": 50,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 64,
+          "category": "access-control"
+        },
+        {
+          "line": 65,
+          "category": "access-control"
+        },
+        {
+          "line": 66,
+          "category": "access-control"
+        },
+        {
+          "line": 67,
+          "category": "access-control"
+        },
+        {
+          "line": 68,
+          "category": "access-control"
+        },
+        {
+          "line": 70,
+          "category": "access-control"
+        },
+        {
+          "line": 71,
+          "category": "access-control"
+        },
+        {
+          "line": 73,
+          "category": "function-code"
+        },
+        {
+          "line": 199,
+          "category": "access-control"
+        },
+        {
+          "line": 201,
+          "category": "access-control"
+        },
+        {
+          "line": 204,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 206,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 208,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 211,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270409000000",
+      "file": "20270409000000_rbac_role_module_ceiling.sql",
+      "sha256": "1b16f6083fe07e00c630211e721380d3b58770ae88404842cff8ece868a54641",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 87,
+          "category": "access-control"
+        },
+        {
+          "line": 88,
+          "category": "access-control"
+        },
+        {
+          "line": 90,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 93,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270410000000",
+      "file": "20270410000000_pegawai_operational_rbac.sql",
+      "sha256": "c52ecb29a320b251311dbc72034757dac2ab566c47703a4051f49aa2e4a25b58",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 7,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 11,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 13,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 17,
+          "category": "function-code"
+        },
+        {
+          "line": 91,
+          "category": "function-code"
+        },
+        {
+          "line": 175,
+          "category": "access-control"
+        },
+        {
+          "line": 176,
+          "category": "access-control"
+        },
+        {
+          "line": 177,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 180,
+          "category": "function-code"
+        },
+        {
+          "line": 209,
+          "category": "function-code"
+        },
+        {
+          "line": 237,
+          "category": "function-code"
+        },
+        {
+          "line": 261,
+          "category": "function-code"
+        },
+        {
+          "line": 285,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270411000000",
+      "file": "20270411000000_align_operational_admin_module_guards.sql",
+      "sha256": "008fb97155e1802cfbd3678d1431b458b43ec25e84a79e7a33e0cfeaeea4a8b1",
+      "findings": [
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 7,
+          "category": "function-code"
+        },
+        {
+          "line": 48,
+          "category": "function-code"
+        },
+        {
+          "line": 86,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270412000000",
+      "file": "20270412000000_align_superadmin_operational_module_guards.sql",
+      "sha256": "283e32a1063a4c9406d6b05c2fcf29df7aceb9f5644d21d8d14747890bb7fd54",
+      "findings": [
+        {
+          "line": 6,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 8,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 147,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270413000000",
+      "file": "20270413000000_hris_employee_account_scope.sql",
+      "sha256": "8d04858d33ebc75cb57eea5d8bfacb9fca7366c66340b7aaf18ab203aca90196",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 19,
+          "category": "index-build"
+        },
+        {
+          "line": 22,
+          "category": "access-control"
+        },
+        {
+          "line": 23,
+          "category": "access-control"
+        },
+        {
+          "line": 24,
+          "category": "access-control"
+        },
+        {
+          "line": 26,
+          "category": "function-code"
+        },
+        {
+          "line": 152,
+          "category": "access-control"
+        },
+        {
+          "line": 154,
+          "category": "access-control"
+        },
+        {
+          "line": 157,
+          "category": "function-code"
+        },
+        {
+          "line": 276,
+          "category": "access-control"
+        },
+        {
+          "line": 278,
+          "category": "access-control"
+        },
+        {
+          "line": 281,
+          "category": "function-code"
+        },
+        {
+          "line": 306,
+          "category": "access-control"
+        },
+        {
+          "line": 309,
+          "category": "trigger"
+        },
+        {
+          "line": 314,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 317,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270414000000",
+      "file": "20270414000000_donation_guard_service_role_revoke.sql",
+      "sha256": "334002101260baf5f3f78a418f0b30c005c6f93e93405237a4e22ccf31caa2bb",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "access-control"
+        },
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270415000000",
+      "file": "20270415000000_ppdb_interview_schedule.sql",
+      "sha256": "130b23c9fef7ab7ce591fad73b13cbd25b66c54d1744365d559f47c8de7759d6",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 31,
+          "category": "unique-index"
+        },
+        {
+          "line": 34,
+          "category": "index-build"
+        },
+        {
+          "line": 36,
+          "category": "index-build"
+        },
+        {
+          "line": 39,
+          "category": "index-build"
+        },
+        {
+          "line": 43,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 68,
+          "category": "index-build"
+        },
+        {
+          "line": 71,
+          "category": "access-control"
+        },
+        {
+          "line": 72,
+          "category": "access-control"
+        },
+        {
+          "line": 73,
+          "category": "access-control"
+        },
+        {
+          "line": 74,
+          "category": "access-control"
+        },
+        {
+          "line": 75,
+          "category": "access-control"
+        },
+        {
+          "line": 76,
+          "category": "access-control"
+        },
+        {
+          "line": 77,
+          "category": "access-control"
+        },
+        {
+          "line": 78,
+          "category": "access-control"
+        },
+        {
+          "line": 80,
+          "category": "function-code"
+        },
+        {
+          "line": 254,
+          "category": "access-control"
+        },
+        {
+          "line": 256,
+          "category": "access-control"
+        },
+        {
+          "line": 259,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 261,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 263,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 266,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270416000000",
+      "file": "20270416000000_cooperative_sale_replay_guard.sql",
+      "sha256": "0e769e107a4c53ff20f9ae9a72df854d11b64d1cf55ee00c26fc04e38ef81422",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 5,
+          "category": "function-code"
+        },
+        {
+          "line": 156,
+          "category": "access-control"
+        },
+        {
+          "line": 159,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270417000000",
+      "file": "20270417000000_accounting_foundation.sql",
+      "sha256": "094aeb049901bb2c294282fb7fd6cc49655a402c91a4e3c634d1bac9edb17c84",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 12,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 19,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 31,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 41,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 50,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 68,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 79,
+          "category": "index-build"
+        },
+        {
+          "line": 80,
+          "category": "index-build"
+        },
+        {
+          "line": 81,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 89,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 98,
+          "category": "function-code"
+        },
+        {
+          "line": 112,
+          "category": "trigger"
+        },
+        {
+          "line": 115,
+          "category": "function-code"
+        },
+        {
+          "line": 144,
+          "category": "trigger"
+        },
+        {
+          "line": 147,
+          "category": "function-code"
+        },
+        {
+          "line": 157,
+          "category": "function-code"
+        },
+        {
+          "line": 263,
+          "category": "function-code"
+        },
+        {
+          "line": 289,
+          "category": "function-code"
+        },
+        {
+          "line": 310,
+          "category": "function-code"
+        },
+        {
+          "line": 350,
+          "category": "function-code"
+        },
+        {
+          "line": 364,
+          "category": "access-control"
+        },
+        {
+          "line": 369,
+          "category": "access-control"
+        },
+        {
+          "line": 373,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270418000000",
+      "file": "20270418000000_accounting_spp_posting_rules.sql",
+      "sha256": "6e724f9689d6361a6b0b4657a89a341550d09959bbab88deff97505c7482b80f",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 21,
+          "category": "unique-index"
+        },
+        {
+          "line": 23,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 31,
+          "category": "access-control"
+        },
+        {
+          "line": 32,
+          "category": "access-control"
+        },
+        {
+          "line": 33,
+          "category": "access-control"
+        },
+        {
+          "line": 34,
+          "category": "access-control"
+        },
+        {
+          "line": 35,
+          "category": "access-control"
+        },
+        {
+          "line": 37,
+          "category": "function-code"
+        },
+        {
+          "line": 44,
+          "category": "trigger"
+        },
+        {
+          "line": 47,
+          "category": "function-code"
+        },
+        {
+          "line": 62,
+          "category": "function-code"
+        },
+        {
+          "line": 87,
+          "category": "function-code"
+        },
+        {
+          "line": 160,
+          "category": "access-control"
+        },
+        {
+          "line": 163,
+          "category": "access-control"
+        },
+        {
+          "line": 165,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270419000000",
+      "file": "20270419000000_accounting_financial_reports.sql",
+      "sha256": "98024c8a885deab88a7e5bdbaf18b8b5dfcceeb74411553a19ba71c19e3068a9",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 16,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 26,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 35,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 49,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 56,
+          "category": "function-code"
+        },
+        {
+          "line": 131,
+          "category": "function-code"
+        },
+        {
+          "line": 145,
+          "category": "function-code"
+        },
+        {
+          "line": 155,
+          "category": "function-code"
+        },
+        {
+          "line": 236,
+          "category": "access-control"
+        },
+        {
+          "line": 239,
+          "category": "access-control"
+        },
+        {
+          "line": 241,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270420000000",
+      "file": "20270420000000_accounting_reconciliation_guards.sql",
+      "sha256": "ed52b57aae6689d689351fdbee24cd0a7193d946eb333f1be2e836627ade11f1",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "function-code"
+        },
+        {
+          "line": 25,
+          "category": "trigger"
+        },
+        {
+          "line": 27,
+          "category": "trigger"
+        },
+        {
+          "line": 29,
+          "category": "trigger"
+        },
+        {
+          "line": 31,
+          "category": "trigger"
+        },
+        {
+          "line": 36,
+          "category": "function-code"
+        },
+        {
+          "line": 82,
+          "category": "access-control"
+        },
+        {
+          "line": 84,
+          "category": "access-control"
+        },
+        {
+          "line": 85,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270421000000",
+      "file": "20270421000000_accounting_bank_reconciliation.sql",
+      "sha256": "184c81a02c44b5ea9dc0cc585c6898ec43352e1a37c32c710dbb56868cfe37fe",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 17,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 27,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 34,
+          "category": "function-code"
+        },
+        {
+          "line": 50,
+          "category": "trigger"
+        },
+        {
+          "line": 52,
+          "category": "trigger"
+        },
+        {
+          "line": 54,
+          "category": "function-code"
+        },
+        {
+          "line": 63,
+          "category": "trigger"
+        },
+        {
+          "line": 66,
+          "category": "function-code"
+        },
+        {
+          "line": 92,
+          "category": "function-code"
+        },
+        {
+          "line": 171,
+          "category": "access-control"
+        },
+        {
+          "line": 173,
+          "category": "access-control"
+        },
+        {
+          "line": 175,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270422000000",
+      "file": "20270422000000_accounting_donation_posting.sql",
+      "sha256": "6c985935190c4e65554146f824ff29aefe6b3b017f08a08d24eb3c98e23d5c38",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 22,
+          "category": "unique-index"
+        },
+        {
+          "line": 24,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 32,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 39,
+          "category": "function-code"
+        },
+        {
+          "line": 46,
+          "category": "trigger"
+        },
+        {
+          "line": 48,
+          "category": "function-code"
+        },
+        {
+          "line": 65,
+          "category": "function-code"
+        },
+        {
+          "line": 132,
+          "category": "access-control"
+        },
+        {
+          "line": 134,
+          "category": "access-control"
+        },
+        {
+          "line": 136,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270423000000",
+      "file": "20270423000000_accounting_source_post_guards.sql",
+      "sha256": "1cfb640b45895abc4f2c58d1caaa4e4bc781e5ca5d1f6ab488763eaab01e900a",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "function-code"
+        },
+        {
+          "line": 43,
+          "category": "trigger"
+        },
+        {
+          "line": 45,
+          "category": "access-control"
+        },
+        {
+          "line": 46,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270424000000",
+      "file": "20270424000000_accounting_payables.sql",
+      "sha256": "bc4db61df8f297cca82b4198cc49f3395b6acbd8cc0849ad827cda60e6470d14",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 12,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 25,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 35,
+          "category": "index-build"
+        },
+        {
+          "line": 36,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 45,
+          "category": "function-code"
+        },
+        {
+          "line": 55,
+          "category": "function-code"
+        },
+        {
+          "line": 110,
+          "category": "trigger"
+        },
+        {
+          "line": 113,
+          "category": "function-code"
+        },
+        {
+          "line": 153,
+          "category": "function-code"
+        },
+        {
+          "line": 233,
+          "category": "access-control"
+        },
+        {
+          "line": 236,
+          "category": "access-control"
+        },
+        {
+          "line": 238,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270425000000",
+      "file": "20270425000000_accounting_fixed_assets.sql",
+      "sha256": "9a2d7dd7a08dbb0b34b9d537c76849b9dadd919ea0924bd079b2754cd85522be",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 32,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 43,
+          "category": "index-build"
+        },
+        {
+          "line": 44,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 51,
+          "category": "function-code"
+        },
+        {
+          "line": 57,
+          "category": "trigger"
+        },
+        {
+          "line": 60,
+          "category": "function-code"
+        },
+        {
+          "line": 95,
+          "category": "function-code"
+        },
+        {
+          "line": 104,
+          "category": "function-code"
+        },
+        {
+          "line": 150,
+          "category": "trigger"
+        },
+        {
+          "line": 153,
+          "category": "function-code"
+        },
+        {
+          "line": 185,
+          "category": "function-code"
+        },
+        {
+          "line": 307,
+          "category": "access-control"
+        },
+        {
+          "line": 311,
+          "category": "access-control"
+        },
+        {
+          "line": 313,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270426000000",
+      "file": "20270426000000_accounting_budget_comparison.sql",
+      "sha256": "eaeac97997c17992001377499686b256a1c29056eac9ccdfa18221576f637e90",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 18,
+          "category": "access-control"
+        },
+        {
+          "line": 19,
+          "category": "access-control"
+        },
+        {
+          "line": 20,
+          "category": "access-control"
+        },
+        {
+          "line": 21,
+          "category": "function-code"
+        },
+        {
+          "line": 27,
+          "category": "trigger"
+        },
+        {
+          "line": 30,
+          "category": "function-code"
+        },
+        {
+          "line": 61,
+          "category": "function-code"
+        },
+        {
+          "line": 100,
+          "category": "access-control"
+        },
+        {
+          "line": 102,
+          "category": "access-control"
+        },
+        {
+          "line": 104,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270427000000",
+      "file": "20270427000000_accounting_fund_controls.sql",
+      "sha256": "97eee1ee91b33c8f62b248e4079f676f61124a3e5231ca0b554fb26753a802a4",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 16,
+          "category": "index-build"
+        },
+        {
+          "line": 17,
+          "category": "access-control"
+        },
+        {
+          "line": 18,
+          "category": "access-control"
+        },
+        {
+          "line": 19,
+          "category": "access-control"
+        },
+        {
+          "line": 20,
+          "category": "function-code"
+        },
+        {
+          "line": 25,
+          "category": "trigger"
+        },
+        {
+          "line": 28,
+          "category": "function-code"
+        },
+        {
+          "line": 61,
+          "category": "trigger"
+        },
+        {
+          "line": 64,
+          "category": "function-code"
+        },
+        {
+          "line": 85,
+          "category": "function-code"
+        },
+        {
+          "line": 126,
+          "category": "access-control"
+        },
+        {
+          "line": 129,
+          "category": "access-control"
+        },
+        {
+          "line": 131,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270428000000",
+      "file": "20270428000000_accounting_expense_posting.sql",
+      "sha256": "166db6bcabdaa291fe59f3e42677d725989507789d93302cea4bea67533eeac5",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 20,
+          "category": "unique-index"
+        },
+        {
+          "line": 22,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 29,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 36,
+          "category": "function-code"
+        },
+        {
+          "line": 41,
+          "category": "trigger"
+        },
+        {
+          "line": 43,
+          "category": "function-code"
+        },
+        {
+          "line": 52,
+          "category": "function-code"
+        },
+        {
+          "line": 75,
+          "category": "trigger"
+        },
+        {
+          "line": 78,
+          "category": "function-code"
+        },
+        {
+          "line": 98,
+          "category": "function-code"
+        },
+        {
+          "line": 157,
+          "category": "access-control"
+        },
+        {
+          "line": 160,
+          "category": "access-control"
+        },
+        {
+          "line": 162,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270429000000",
+      "file": "20270429000000_accounting_cooperative_posting.sql",
+      "sha256": "9571b34a9f1f10395edadb2bf7dbb6f9d70db70701c774b7c7c11980cb9f9918",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 22,
+          "category": "unique-index"
+        },
+        {
+          "line": 24,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 31,
+          "category": "dynamic-block"
+        },
+        {
+          "line": 38,
+          "category": "function-code"
+        },
+        {
+          "line": 59,
+          "category": "function-code"
+        },
+        {
+          "line": 74,
+          "category": "function-code"
+        },
+        {
+          "line": 79,
+          "category": "trigger"
+        },
+        {
+          "line": 81,
+          "category": "function-code"
+        },
+        {
+          "line": 101,
+          "category": "trigger"
+        },
+        {
+          "line": 103,
+          "category": "function-code"
+        },
+        {
+          "line": 117,
+          "category": "function-code"
+        },
+        {
+          "line": 179,
+          "category": "access-control"
+        },
+        {
+          "line": 183,
+          "category": "access-control"
+        },
+        {
+          "line": 185,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270430000000",
+      "file": "20270430000000_accounting_spp_advance_application.sql",
+      "sha256": "677e7fc13c54c3d0292cdb5ae4299b4292e2dd3d2ee3ee89226cfda0efab39e7",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 12,
+          "category": "index-build"
+        },
+        {
+          "line": 13,
+          "category": "access-control"
+        },
+        {
+          "line": 14,
+          "category": "access-control"
+        },
+        {
+          "line": 15,
+          "category": "access-control"
+        },
+        {
+          "line": 17,
+          "category": "function-code"
+        },
+        {
+          "line": 31,
+          "category": "trigger"
+        },
+        {
+          "line": 34,
+          "category": "function-code"
+        },
+        {
+          "line": 59,
+          "category": "function-code"
+        },
+        {
+          "line": 114,
+          "category": "function-code"
+        },
+        {
+          "line": 133,
+          "category": "trigger"
+        },
+        {
+          "line": 135,
+          "category": "access-control"
+        },
+        {
+          "line": 139,
+          "category": "access-control"
+        },
+        {
+          "line": 141,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270501000000",
+      "file": "20270501000000_accounting_spp_reconciliation_advances.sql",
+      "sha256": "39825597dadbcdf29e9e99c791706c5ef1e60d13a0bbcc67c06d20db26e129b7",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "function-code"
+        },
+        {
+          "line": 49,
+          "category": "access-control"
+        },
+        {
+          "line": 50,
+          "category": "access-control"
+        },
+        {
+          "line": 51,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270502000000",
+      "file": "20270502000000_accounting_inventory_valuation.sql",
+      "sha256": "73a1dd7393e8df7d0db83d4382521241e3bfe9498b5901a10971bc6a739f9046",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 19,
+          "category": "access-control"
+        },
+        {
+          "line": 20,
+          "category": "access-control"
+        },
+        {
+          "line": 21,
+          "category": "access-control"
+        },
+        {
+          "line": 23,
+          "category": "function-code"
+        },
+        {
+          "line": 33,
+          "category": "function-code"
+        },
+        {
+          "line": 53,
+          "category": "trigger"
+        },
+        {
+          "line": 56,
+          "category": "function-code"
+        },
+        {
+          "line": 72,
+          "category": "function-code"
+        },
+        {
+          "line": 108,
+          "category": "access-control"
+        },
+        {
+          "line": 111,
+          "category": "access-control"
+        },
+        {
+          "line": 113,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270503000000",
+      "file": "20270503000000_accounting_inventory_journal_reference.sql",
+      "sha256": "4e66dd847e45b625d298250d72f787432d61f00f143b2af753ed9a6af0e96015",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "function-code"
+        },
+        {
+          "line": 40,
+          "category": "access-control"
+        },
+        {
+          "line": 41,
+          "category": "access-control"
+        },
+        {
+          "line": 42,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270504000000",
+      "file": "20270504000000_accounting_catalog_indexes.sql",
+      "sha256": "bd6a16a67e703a9e6336a396f42671f66cd3df8a902765f438844c68045e80fe",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "schema-change"
+        },
+        {
+          "line": 5,
+          "category": "index-build"
+        },
+        {
+          "line": 6,
+          "category": "index-build"
+        },
+        {
+          "line": 7,
+          "category": "index-build"
+        },
+        {
+          "line": 8,
+          "category": "index-build"
+        },
+        {
+          "line": 9,
+          "category": "index-build"
+        },
+        {
+          "line": 10,
+          "category": "index-build"
+        },
+        {
+          "line": 11,
+          "category": "index-build"
+        },
+        {
+          "line": 12,
+          "category": "index-build"
+        },
+        {
+          "line": 13,
+          "category": "index-build"
+        },
+        {
+          "line": 14,
+          "category": "index-build"
+        },
+        {
+          "line": 15,
+          "category": "index-build"
+        },
+        {
+          "line": 16,
+          "category": "index-build"
+        },
+        {
+          "line": 17,
+          "category": "index-build"
+        },
+        {
+          "line": 18,
+          "category": "index-build"
+        },
+        {
+          "line": 19,
+          "category": "index-build"
+        },
+        {
+          "line": 20,
+          "category": "index-build"
+        },
+        {
+          "line": 21,
+          "category": "index-build"
+        },
+        {
+          "line": 22,
+          "category": "index-build"
+        },
+        {
+          "line": 23,
+          "category": "index-build"
+        },
+        {
+          "line": 24,
+          "category": "index-build"
+        },
+        {
+          "line": 25,
+          "category": "index-build"
+        },
+        {
+          "line": 26,
+          "category": "index-build"
+        },
+        {
+          "line": 27,
+          "category": "index-build"
+        },
+        {
+          "line": 28,
+          "category": "index-build"
+        },
+        {
+          "line": 29,
+          "category": "index-build"
+        },
+        {
+          "line": 30,
+          "category": "index-build"
+        },
+        {
+          "line": 31,
+          "category": "index-build"
+        },
+        {
+          "line": 32,
+          "category": "index-build"
+        },
+        {
+          "line": 33,
+          "category": "index-build"
+        },
+        {
+          "line": 34,
+          "category": "index-build"
+        },
+        {
+          "line": 35,
+          "category": "index-build"
+        },
+        {
+          "line": 36,
+          "category": "index-build"
+        },
+        {
+          "line": 37,
+          "category": "index-build"
+        },
+        {
+          "line": 38,
+          "category": "index-build"
+        },
+        {
+          "line": 39,
+          "category": "index-build"
+        },
+        {
+          "line": 40,
+          "category": "index-build"
+        },
+        {
+          "line": 41,
+          "category": "index-build"
+        },
+        {
+          "line": 42,
+          "category": "index-build"
+        },
+        {
+          "line": 43,
+          "category": "index-build"
+        },
+        {
+          "line": 44,
+          "category": "index-build"
+        },
+        {
+          "line": 45,
+          "category": "index-build"
+        },
+        {
+          "line": 46,
+          "category": "index-build"
+        },
+        {
+          "line": 47,
+          "category": "index-build"
+        },
+        {
+          "line": 48,
+          "category": "index-build"
+        },
+        {
+          "line": 49,
+          "category": "index-build"
+        },
+        {
+          "line": 50,
+          "category": "index-build"
+        },
+        {
+          "line": 51,
+          "category": "index-build"
+        },
+        {
+          "line": 52,
+          "category": "index-build"
+        },
+        {
+          "line": 53,
+          "category": "index-build"
+        },
+        {
+          "line": 54,
+          "category": "index-build"
+        },
+        {
+          "line": 55,
+          "category": "index-build"
+        },
+        {
+          "line": 56,
+          "category": "index-build"
+        },
+        {
+          "line": 57,
+          "category": "index-build"
+        },
+        {
+          "line": 58,
+          "category": "index-build"
+        },
+        {
+          "line": 59,
+          "category": "index-build"
+        },
+        {
+          "line": 60,
+          "category": "index-build"
+        },
+        {
+          "line": 61,
+          "category": "index-build"
+        },
+        {
+          "line": 62,
+          "category": "index-build"
+        },
+        {
+          "line": 63,
+          "category": "index-build"
+        },
+        {
+          "line": 64,
+          "category": "index-build"
+        },
+        {
+          "line": 65,
+          "category": "index-build"
+        },
+        {
+          "line": 66,
+          "category": "index-build"
+        },
+        {
+          "line": 67,
+          "category": "index-build"
+        },
+        {
+          "line": 68,
+          "category": "index-build"
+        },
+        {
+          "line": 69,
+          "category": "index-build"
+        },
+        {
+          "line": 70,
+          "category": "index-build"
+        },
+        {
+          "line": 71,
+          "category": "index-build"
+        },
+        {
+          "line": 72,
+          "category": "index-build"
+        },
+        {
+          "line": 73,
+          "category": "index-build"
+        },
+        {
+          "line": 74,
+          "category": "index-build"
+        },
+        {
+          "line": 75,
+          "category": "index-build"
+        },
+        {
+          "line": 76,
+          "category": "index-build"
+        },
+        {
+          "line": 77,
+          "category": "index-build"
+        },
+        {
+          "line": 78,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270505000000",
+      "file": "20270505000000_accounting_source_tenant_keys.sql",
+      "sha256": "2916fbff577b291388828febb5244ce782e22c2a6418a699c28a3e94142c3f95",
+      "findings": [
+        {
+          "line": 3,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 4,
+          "category": "unique-index"
+        },
+        {
+          "line": 5,
+          "category": "unique-index"
+        },
+        {
+          "line": 6,
+          "category": "unique-index"
+        },
+        {
+          "line": 7,
+          "category": "unique-index"
+        },
+        {
+          "line": 9,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 16,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 21,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 25,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 28,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 32,
+          "category": "schema-change-review"
+        },
+        {
+          "line": 35,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270506000000",
+      "file": "20270506000000_accounting_receivables_aging.sql",
+      "sha256": "6586e1954c25f9612c973bc81174e5c29f9859ce33f6422e01eb3f3b67866727",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "function-code"
+        },
+        {
+          "line": 60,
+          "category": "access-control"
+        },
+        {
+          "line": 61,
+          "category": "access-control"
+        },
+        {
+          "line": 62,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    }
+  ]
+}

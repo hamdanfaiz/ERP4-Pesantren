@@ -72,7 +72,7 @@ Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting 
 1. Tinjau perubahan sumber dan hasil uji lokal serta VQE. Jalankan ulang pemeriksaan CI dan UAT hosting dengan peran terkait.
 2. Cocokkan ledger migrasi, struktur tabel, fungsi, pemicu, indeks dan kebijakan akses PTSAS dengan sumber. Hentikan bila ada perbedaan yang belum dijelaskan.
 3. Buat cadangan terenkripsi sesuai cakupan yang disetujui. Buktikan pemulihan data aplikasi, Auth dan Storage pada lingkungan terisolasi. Catat waktu pemulihan serta hasil verifikasi tanpa menyimpan kredensial di Git.
-4. Tinjau urutan 19 migrasi, jalankan pratinjau perubahan terhadap target yang telah diverifikasi dan siapkan prosedur pemulihan. Jangan melakukan pemostingan ulang transaksi historis.
+4. Tinjau urutan 20 migrasi akuntansi, jalankan pratinjau perubahan terhadap target yang telah diverifikasi dan siapkan prosedur pemulihan. Jangan melakukan pemostingan ulang transaksi historis.
 5. Setelah persetujuan rilis, terapkan migrasi tambahan secara berurutan, verifikasi ledger dan akses, lalu aktifkan fitur sesuai cakupan yang disetujui. Jika pemeriksaan gagal, hentikan promosi dan gunakan prosedur pemulihan yang telah diuji.
 
 ## Pembaruan setelah penggabungan
@@ -82,3 +82,5 @@ PR #324 telah digabung ke `main` pada `46eaa651aeedb3b3c9b398d61a78189f8b0e5b4e`
 Ekspor laporan Excel dan PDF ditambahkan pada perubahan lanjutan ini. Ekspor memuat periode, cakupan unit dan dana, rincian akun, ringkasan, arus kas langsung per aktivitas, serta catatan laporan arsip. Perpindahan kas internal dikecualikan dari aktivitas arus kas. Font Amiri berlisensi OFL disertakan untuk teks Arab dan Latin. Ekspor tidak mengubah jurnal atau saldo. Pengujian buku kerja dan unduhan tersedia di `scripts/test-accounting-report-export.ts` dan `scripts/accounting-browser-uat.mjs`.
 
 PR #325 telah digabung pada `0f37fcbb305203da7d121783c566610917a11ec2` setelah UAT Hostinger/VQE dan CI lulus. Perubahan berikutnya memisahkan posisi keuangan dan perubahan aset neto berdasarkan klasifikasi templat yang disetujui, menggunakan nominal rupiah presisi integer dari snapshot. Ringkasan ini mengikuti pemetaan yang tersedia dan tetap memerlukan peninjauan akuntan.
+
+PR #326 telah digabung pada `18c2b7fc48bd0e752356c11cf61c83f88c1f21e8` setelah UAT Hostinger/VQE dan CI lulus. Migrasi `20270506000000_accounting_receivables_aging.sql` menambah ringkasan umur piutang SPP pada rekonsiliasi yang sama. Umur dihitung sejak tanggal tagihan karena sumber tidak memiliki tanggal jatuh tempo. Saldo kredit disajikan terpisah. Migrasi hanya diterapkan ke VQE setelah pratinjau perubahan. Manifest diagnostik PTSAS revisi 3 mencakup migrasi ini.
