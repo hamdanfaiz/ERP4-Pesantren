@@ -7,6 +7,7 @@ import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
 import { BulkBillStudents } from "../components/BulkBillStudents";
 import { FinanceInstallmentForm } from "../components/FinanceInstallmentForm";
 import { FinanceReceivableAging } from "../components/FinanceReceivableAging";
+import { FinanceCollectionReport } from "../components/FinanceCollectionReport";
 import { buildFinanceInstallments } from "../lib/financeInstallments";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
@@ -320,6 +321,9 @@ export function SupabaseFinanceManager() {
 
       {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "bills" && !loading && !error &&
         <FinanceReceivableAging bills={visibleBills} date={today(user?.tenantTimeZone)} unit={selectedUnitLabel} />}
+      {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "ledger" && !loading && !error &&
+        <FinanceCollectionReport ledger={visibleLedger} bills={snapshot.bills} date={today(user?.tenantTimeZone)}
+          timeZone={user?.tenantTimeZone} unit={selectedUnitLabel} />}
 
       {canReadAdminFinanceSummary && (loading
         ? <ERPLoadingSkeleton variant="metrics" label="Memuat ringkasan keuangan…" rows={4} />

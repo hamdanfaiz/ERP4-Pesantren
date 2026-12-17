@@ -64,6 +64,10 @@ Admin dengan izin ekspor keuangan dapat membuka Laporan umur piutang pada tab Ta
 
 Perhitungan ada di `src/lib/financeReceivableAging.ts` dan tampilan di `src/components/FinanceReceivableAging.tsx`. Laporan ini belum merekonstruksi saldo historis pada tanggal lampau. Snapshot keuangan memiliki batas pemindaian aman yang berlaku untuk tampilan dan ekspor.
 
+### Laporan penerimaan tagihan
+
+Pada tab Buku Besar, Admin yang memiliki izin membaca tagihan dan mengekspor buku besar dapat membuka Laporan penerimaan tagihan. Pilih rentang tanggal dan unit, lalu unduh PDF atau Excel. Laporan mengambil penerimaan tercatat dari buku kas, mengelompokkan menurut jenis tagihan, dan mengecualikan titipan koperasi. Catatan tanpa hubungan tagihan yang tersedia ditandai tidak terpetakan. Perhitungan berada di `src/lib/financeCollections.ts`.
+
 ### Tagihan cicilan
 
 Pada Keuangan dan Tagihan, pilih Terbitkan cicilan. Pilih jenis tagihan aktif, periode, total per santri, jumlah cicilan, tanggal jatuh tempo berurutan, dan santri. Pratinjau membagi rupiah utuh secara merata dan menempatkan sisa pembagian pada cicilan awal. Maksimal 500 tagihan per permintaan. Konflik dengan tagihan lama yang berbeda membatalkan seluruh penerbitan. Pembayaran tetap mengikuti alur tagihan biasa.
@@ -82,7 +86,7 @@ Implementasi menggunakan `src/lib/financeInstallments.ts`, `src/components/Finan
 1. Pada Pusat Komunikasi, buat pengumuman dan pilih kelas Wali Santri atau Santri. Periksa jumlah penerima sebelum menerbitkan.
 2. Penerima dapat membaca sesuai relasi aktif. Konfirmasi baca tersedia bagi akun yang memiliki izin.
 3. Pilih Jadwalkan penerbitan untuk menentukan waktu sesuai zona pesantren. Jadwal dapat dibatalkan sebelum diterbitkan. Server memeriksa jadwal setiap menit selama layanan berjalan. Jadwal yang lewat diproses setelah layanan kembali aktif.
-4. Pada SDM → Kehadiran, pilih rentang tanggal dan unit pada rekap. Ekspor CSV jika diperlukan. Rekap menghitung catatan kehadiran yang tersedia.
+4. Pada SDM → Kehadiran, pilih rentang tanggal dan unit pada rekap. Unduh PDF, Excel, atau CSV jika diperlukan. Rekap menghitung catatan kehadiran yang tersedia.
 
 ### Sertifikat Tahfidz
 

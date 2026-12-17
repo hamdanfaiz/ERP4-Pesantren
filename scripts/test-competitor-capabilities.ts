@@ -6,6 +6,17 @@ import { calculateExamResult, DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, validEx
 import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
 import { buildFinanceInstallments } from "../src/lib/financeInstallments";
 import { buildReceivableAging } from "../src/lib/financeReceivableAging";
+import { buildFinanceCollections } from "../src/lib/financeCollections";
+
+const collections = buildFinanceCollections([
+  { id: "1", type: "income", sourceType: "bill", sourceId: "b", amount: 100, date: "2026-12-17T20:00:00Z" },
+  { id: "2", type: "custodial_inflow", sourceType: "cooperative_wallet", sourceId: "w", amount: 900, date: "2026-12-18T00:00:00Z" },
+  { id: "3", type: "income", sourceType: "bill", sourceId: "other", amount: 40, date: "2026-12-16T00:00:00Z" },
+], [{ id: "b", santriName: "Santri", type: "SPP", period: "Desember" }], "2026-12-18", "2026-12-18",
+  d => new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 10));
+assert.equal(collections.total, 100);
+assert.deepEqual(collections.totals, [["SPP", 100]]);
+assert.throws(() => buildFinanceCollections([], [], "2026-02-30", "2026-03-01", () => ""));
 
 const agingBill = { id: "1", santriName: "Santri", type: "SPP", period: "A", amount: 100, paidAmount: 20 };
 const aging = buildReceivableAging([null, "2026-12-18", "2026-12-17", "2026-11-18", "2026-10-19", "2026-09-19", "2026-09-18"]
