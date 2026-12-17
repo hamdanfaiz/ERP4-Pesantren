@@ -5,7 +5,7 @@ import path from 'node:path';
 import { canonicalizeSqlStatement, splitSqlStatements } from './preflight-supabase-migrations.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const manifest = JSON.parse(readFileSync(path.join(root, 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-17-r5.json'), 'utf8'));
+const manifest = JSON.parse(readFileSync(path.join(root, 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-17-r6.json'), 'utf8'));
 
 export function classifyStatement(statement) {
   const sql = canonicalizeSqlStatement(statement);

@@ -6,7 +6,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(74);
+SELECT plan(83);
 
 INSERT INTO public.tenants (id, slug, name, status)
 VALUES
@@ -641,5 +641,53 @@ SELECT throws_ok(
 );
 
 RESET ROLE;
+
+-- Due-date and SPP classification remain additive for historical bills.
+UPDATE public.students SET organization_unit_id='e5000000-0000-4000-8000-000000000701'
+ WHERE tenant_id='e5000000-0000-4000-8000-000000000005' AND id='e5000000-0000-4000-8000-000000000201';
+INSERT INTO public.accounting_entities(id,tenant_id,code,name)
+ VALUES ('e5000000-0000-4000-8000-000000000801','e5000000-0000-4000-8000-000000000005','DUE-TEST','Entitas uji');
+INSERT INTO public.accounting_entity_units(tenant_id,entity_id,unit_id)
+ VALUES ('e5000000-0000-4000-8000-000000000005','e5000000-0000-4000-8000-000000000801','e5000000-0000-4000-8000-000000000701');
+CREATE FUNCTION pg_temp.due_item(d text, period text) RETURNS jsonb LANGUAGE sql AS $$
+ SELECT jsonb_build_array(jsonb_build_object('studentId','e5000000-0000-4000-8000-000000000201',
+   'feeType','SPP','period',period,'amount',1000,'dueDate',d,'paymentType','tuition'))
+$$;
+SELECT is((public.create_tenant_finance_bills('e5000000-0000-4000-8000-000000000005',
+ 'e5000000-0000-4000-8000-000000000011','admin',pg_temp.due_item((CURRENT_DATE+10)::text,'due-test'),
+ 'e5000000-0000-4000-8000-000000000801')->>'created'),'1','SPP bill created with due date');
+SELECT ok((SELECT due_date=CURRENT_DATE+10 AND payment_type='tuition' AND organization_unit_id='e5000000-0000-4000-8000-000000000701'
+ FROM public.finance_bills WHERE tenant_id='e5000000-0000-4000-8000-000000000005' AND period='due-test'),
+ 'due date, classification and student unit are persisted');
+SELECT is((public.create_tenant_finance_bills('e5000000-0000-4000-8000-000000000005',
+ 'e5000000-0000-4000-8000-000000000011','admin',pg_temp.due_item((CURRENT_DATE+10)::text,'due-test'),
+ 'e5000000-0000-4000-8000-000000000801')->>'created'),'1','same request returns original result');
+SELECT throws_ok($$SELECT public.create_tenant_finance_bills('e5000000-0000-4000-8000-000000000005',
+ 'e5000000-0000-4000-8000-000000000011','admin',pg_temp.due_item((CURRENT_DATE+11)::text,'due-test'),
+ 'e5000000-0000-4000-8000-000000000801')$$,'23505','Kunci permintaan telah dipakai untuk data berbeda','changed due date cannot reuse request key');
+SELECT throws_ok($$SELECT public.create_tenant_finance_bills('e5000000-0000-4000-8000-000000000005',
+ 'e5000000-0000-4000-8000-000000000011','admin',pg_temp.due_item('2027-02-31','invalid'),
+ 'e5000000-0000-4000-8000-000000000802')$$,'22023','Tanggal jatuh tempo tidak valid','invalid calendar date rejected');
+SELECT throws_ok($$SELECT public.create_tenant_finance_bills('e5000000-0000-4000-8000-000000000005',
+ 'e5000000-0000-4000-8000-000000000011','admin',pg_temp.due_item((CURRENT_DATE-1)::text,'past'),
+ 'e5000000-0000-4000-8000-000000000803')$$,'22023','Jatuh tempo tidak boleh sebelum tanggal tagihan','past due date rejected for new bill');
+SELECT is(public.accounting_spp_reconciliation('e5000000-0000-4000-8000-000000000005',
+ 'e5000000-0000-4000-8000-000000000011','admin','e5000000-0000-4000-8000-000000000801',
+ CURRENT_DATE+20,0)->'aging'->>'basis','due_date','aging uses due dates');
+SELECT is((SELECT (b->>'operational') FROM jsonb_array_elements(public.accounting_spp_reconciliation(
+ 'e5000000-0000-4000-8000-000000000005','e5000000-0000-4000-8000-000000000011','admin',
+ 'e5000000-0000-4000-8000-000000000801',CURRENT_DATE+20,0)->'aging'->'buckets') b WHERE b->>'label'='1–30 hari'),
+ '1000','overdue amount uses days after due date');
+CREATE TEMP TABLE due_unknown_before AS
+SELECT (b->>'operational')::numeric AS amount FROM jsonb_array_elements(public.accounting_spp_reconciliation(
+ 'e5000000-0000-4000-8000-000000000005','e5000000-0000-4000-8000-000000000011','admin',
+ 'e5000000-0000-4000-8000-000000000801',CURRENT_DATE+20,0)->'aging'->'buckets') b
+ WHERE b->>'label'='Jatuh tempo belum ditetapkan';
+UPDATE public.finance_bills SET due_date=NULL WHERE tenant_id='e5000000-0000-4000-8000-000000000005' AND period='due-test';
+SELECT is((SELECT (b->>'operational')::numeric - (SELECT amount FROM due_unknown_before) FROM jsonb_array_elements(public.accounting_spp_reconciliation(
+ 'e5000000-0000-4000-8000-000000000005','e5000000-0000-4000-8000-000000000011','admin',
+ 'e5000000-0000-4000-8000-000000000801',CURRENT_DATE+20,0)->'aging'->'buckets') b WHERE b->>'label'='Jatuh tempo belum ditetapkan'),
+ 1000::numeric,'unknown due date is separate from overdue');
+
 SELECT * FROM finish();
 ROLLBACK;

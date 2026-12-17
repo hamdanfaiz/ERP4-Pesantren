@@ -96,3 +96,7 @@ Pencocokan beberapa baris buku besar ke satu mutasi bank menggunakan tautan tamb
 PR #329 digabung ke `main` pada `1f232b9fd209e9b45925edf3a5048fb47f988dec` setelah CI dan UAT lokal serta Hostinger/VQE lulus. Pengujian lanjutan memeriksa dua permintaan berbeda yang bersaing untuk memosting jurnal dan mencocokkan mutasi yang sama. Tepat satu permintaan berhasil pada setiap kasus.
 
 PR #330 menambahkan pengujian konkurensi tersebut dan digabung pada `2717e8b420cd1e7dc905a5508b243d98b672da59`. Migrasi `20270508000000_accounting_period_serialization.sql` menyerialkan perubahan periode dan jurnal per badan hukum. Pemeriksaan tambahan mencegah periode tumpang tindih dan penutupan ketika jurnal rancangan masih ada. Migrasi diterapkan hanya pada VQE setelah dry-run. UAT API VQE untuk permintaan bersaing dan pemeriksaan manifest revisi 5 lulus. Production belum diubah.
+
+## Jatuh tempo SPP
+
+PR lanjutan menambahkan tanggal jatuh tempo opsional pada penerbitan tagihan dan klasifikasi eksplisit SPP. Unit diwarisi dari data santri. Tagihan SPP baru memerlukan unit santri yang sudah ditetapkan. Laporan umur piutang menghitung hari setelah jatuh tempo dan memisahkan tagihan yang belum memiliki tanggal. Data historis tidak diisi otomatis. Migrasi `20270509000000_finance_bill_due_dates.sql` diterapkan hanya ke VQE setelah pratinjau. UAT API VQE dan pengujian lokal lolos. Pengujian CI dan preview hosting masih menjadi gerbang penggabungan.
