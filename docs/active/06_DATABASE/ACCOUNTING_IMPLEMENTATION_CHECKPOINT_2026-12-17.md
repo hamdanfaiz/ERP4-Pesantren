@@ -2,7 +2,7 @@
 
 ## Status
 
-Cabang `codex/accounting-foundation-20261217` berbasis `e35988fe44d6000c2709808f9e8c86370eccf8a1`, dikirim melalui PR #324. Sembilan belas migrasi tambahan telah diterapkan berurutan ke VQE staging setelah dry-run. PTSAS Production tidak diubah. Flag akuntansi tetap nonaktif secara bawaan dan diaktifkan pada hosting staging. PR belum digabung. Validasi CI terbaru perlu diselesaikan sebelum promosi.
+Fondasi akuntansi dan pengembangan lanjut PR #324–#329 telah digabung ke `main`. Migrasi tambahan diterapkan berurutan ke VQE staging setelah dry-run. PTSAS Production tidak diubah. Flag akuntansi tetap nonaktif secara bawaan dan diaktifkan pada hosting staging. Gerbang promosi Production masih memerlukan pemeriksaan dan bukti pemulihan yang dijelaskan di bawah.
 
 Panduan revisi 1.1 dipakai sebagai spesifikasi kemampuan adaptif. `finance_ledger`, transaksi operasional, dan konsumennya dipertahankan. Jurnal historis tidak dibuat atau diposting otomatis.
 
@@ -46,7 +46,7 @@ Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting 
 ## Risiko dan cakupan yang belum selesai
 
 - Integrasi penggajian, penilaian persediaan otomatis, hibah bersyarat, wakaf dan BOS/BOSP masih memerlukan pemetaan sumber serta kebijakan yang disetujui. Penilaian persediaan sarana memerlukan unit, akun, biaya dan bukti yang dipilih petugas. Belum ada pemindahan saldo awal atau posting ulang sejarah.
-- Alokasi uang muka lintas tagihan, potongan, beasiswa, pengembalian, pelepasan pembatasan dana, dan pembatalan donasi memerlukan kebijakan dan skenario lanjutan. Rekonsiliasi bank belum mencakup transaksi dalam perjalanan atau pencocokan banyak-ke-satu.
+- Alokasi uang muka lintas tagihan, potongan, beasiswa, pengembalian, pelepasan pembatasan dana, dan pembatalan donasi memerlukan kebijakan dan skenario lanjutan. Rekonsiliasi bank telah mencakup pencocokan banyak-ke-satu. Perlakuan transaksi dalam perjalanan masih memerlukan kebijakan.
 - Profil ISAK 335 dan PSAK 118 sesuai kelayakan entitas, cakupan laporan komparatif dan ekspor yang lebih luas, dimensi proyek dan pihak lawan, serta konsolidasi belum lengkap. Penetapan standar dan penilaian kepatuhan memerlukan akuntan berwenang.
 - Uji beban dan konkurensi lintas transaksi berbeda, uji regresi seluruh alur terdampak, serta UAT akuntan masih perlu diselesaikan. Hasil sintetis tidak membuktikan saldo nyata.
 - Sebelum Production, lengkapi pemeriksaan DDL aktual terhadap sumber, verifikasi pencadangan serta pemulihan terisolasi, dan siapkan rencana pemulihan rilis. Bukti pemulihan data PTSAS aktual belum tersedia. Jangan menjalankan migrasi atau mengaktifkan flag sebelum gerbang tersebut terpenuhi.
@@ -72,7 +72,7 @@ Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting 
 1. Tinjau perubahan sumber dan hasil uji lokal serta VQE. Jalankan ulang pemeriksaan CI dan UAT hosting dengan peran terkait.
 2. Cocokkan ledger migrasi, struktur tabel, fungsi, pemicu, indeks dan kebijakan akses PTSAS dengan sumber. Hentikan bila ada perbedaan yang belum dijelaskan.
 3. Buat cadangan terenkripsi sesuai cakupan yang disetujui. Buktikan pemulihan data aplikasi, Auth dan Storage pada lingkungan terisolasi. Catat waktu pemulihan serta hasil verifikasi tanpa menyimpan kredensial di Git.
-4. Tinjau urutan 20 migrasi akuntansi, jalankan pratinjau perubahan terhadap target yang telah diverifikasi dan siapkan prosedur pemulihan. Jangan melakukan pemostingan ulang transaksi historis.
+4. Tinjau seluruh urutan migrasi akuntansi terhadap manifest terbaru, jalankan pratinjau perubahan terhadap target yang telah diverifikasi dan siapkan prosedur pemulihan. Jangan melakukan pemostingan ulang transaksi historis.
 5. Setelah persetujuan rilis, terapkan migrasi tambahan secara berurutan, verifikasi ledger dan akses, lalu aktifkan fitur sesuai cakupan yang disetujui. Jika pemeriksaan gagal, hentikan promosi dan gunakan prosedur pemulihan yang telah diuji.
 
 ## Pembaruan setelah penggabungan
@@ -92,3 +92,5 @@ Ekspor perbandingan dua laporan disetujui tersedia dalam Excel dan PDF melalui `
 PR #328 telah digabung ke `main` setelah CI dan UAT lokal serta Hostinger/VQE lulus. Ekspor perbandingan menggunakan snapshot laporan yang disetujui.
 
 Pencocokan beberapa baris buku besar ke satu mutasi bank menggunakan tautan tambahan yang terikat pada tenant dan badan hukum. Jumlah harus sama, tanda nominal harus searah, dan setiap baris buku besar hanya dapat dipakai sekali. Pencocokan lama tetap didukung. Persetujuan tetap memerlukan periode tertutup dan pengguna berbeda. Migrasi `20270507000000_accounting_bank_group_matching.sql` diterapkan hanya pada VQE setelah dry-run. Manifest diagnostik PTSAS revisi 4 mencakup migrasi ini.
+
+PR #329 digabung ke `main` pada `1f232b9fd209e9b45925edf3a5048fb47f988dec` setelah CI dan UAT lokal serta Hostinger/VQE lulus. Pengujian lanjutan memeriksa dua permintaan berbeda yang bersaing untuk memosting jurnal dan mencocokkan mutasi yang sama. Tepat satu permintaan berhasil pada setiap kasus.

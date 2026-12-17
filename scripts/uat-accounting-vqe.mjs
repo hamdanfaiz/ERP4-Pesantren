@@ -83,6 +83,17 @@ try {
   async function mutate(route, token, payload, expected = 200) {
     return api(route, token, { requestId: randomUUID(), payload }, expected);
   }
+  async function compete(route, token, payload) {
+    const results = await Promise.all([0, 1].map(async () => {
+      const response = await fetch(origin + '/api/erp/accounting/' + route, {
+        method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId: randomUUID(), payload }),
+      });
+      await response.body?.cancel();
+      return response.status;
+    }));
+    assert.deepEqual(results.sort((a, b) => a - b), [200, 409], 'Permintaan bersaing harus menghasilkan satu keberhasilan.');
+  }
   const base = payload => ({ ...payload, entityId: entity });
   await api('snapshot', null, null, 401);
   const entity = (await mutate('mutations', maker, { action: 'create_entity', code: 'UAT', name: 'Badan hukum uji' })).id;
@@ -126,7 +137,8 @@ try {
     const id = (await mutate('mutations', maker, groupBase({ action: 'create_journal', date: '2026-11-02',
       description: 'Penerimaan kelompok uji', lines: [{ accountId: groupCash, debit: amount, credit: '0' },
         { accountId: groupIncome, debit: '0', credit: amount }] }))).id;
-    await mutate('mutations', checker, groupBase({ action: 'post_journal', id }));
+    if (amount === '40') await compete('mutations', checker, groupBase({ action: 'post_journal', id }));
+    else await mutate('mutations', checker, groupBase({ action: 'post_journal', id }));
     groupJournals.push({ journalId: id, journalLine: 1 });
   }
   const groupBank = (await mutate('bank-mutations', maker, groupBase({ action: 'create', accountId: groupCash, reference: 'UAT-GRUP',
@@ -145,7 +157,8 @@ try {
   await api(groupQuery, outsider, null, 404);
   await mutate('bank-mutations', maker, groupBase({ action: 'unmatch', id: groupBank, lineNo: 1 }));
   assert.equal((await api(groupQuery, maker)).unmatchedGl.length, 2);
-  await mutate('bank-mutations', maker, groupPayload);
+  await compete('bank-mutations', maker, groupPayload);
+  assert.equal((await api(groupQuery, maker)).matchCounts['1'], 2);
   await mutate('mutations', maker, groupBase({ action: 'close_period', id: groupPeriod, reason: 'Penutupan kelompok uji' }));
   await mutate('mutations', maker, base({ action: 'close_period', id: period, reason: 'Penutupan uji' }));
   await mutate('bank-mutations', checker, base({ action: 'approve', id: bank }));
