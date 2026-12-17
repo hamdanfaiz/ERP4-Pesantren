@@ -3,7 +3,18 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
-import { accountingWorkbook, cashFlowSection } from "../src/utils/accountingReportExport";
+import { accountingWorkbook, cashFlowSection, financialStatementSections } from "../src/utils/accountingReportExport";
+
+const statementRows = [
+  ["asset", "0", "100", "100"], ["liability", "0", "20", "20"],
+  ["net_without", "40", "10", "50"], ["income_with", "0", "40", "40"],
+  ["expense_with", "0", "10", "10"],
+].map(([section, opening, movement, closing]) => ({ section, code: section, label: section, opening, movement, closing }));
+const [position, changes] = financialStatementSections(statementRows);
+assert.deepEqual(position.rows.slice(-3).map(row => row[3].text), ["100", "20", "80"]);
+assert.deepEqual(changes.rows.map(row => row.map(cell => cell.text)), [
+  ["Tanpa pembatasan", "40", "10", "50"], ["Dengan pembatasan", "0", "30", "30"], ["Total", "40", "40", "80"],
+]);
 
 const cash = cashFlowSection([
   { category: "operating", receipt: "9007199254740993", payment: "3" },

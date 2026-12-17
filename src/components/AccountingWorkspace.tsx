@@ -5,7 +5,7 @@ import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPTabs } from "./ERPDesignSystem";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
-import { cashFlowSection, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
+import { cashFlowSection, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[] };
@@ -1196,7 +1196,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
       rows: (result.rows || []).map((r: Row) => [cell(r.code), cell(r.label), cell(reportSectionLabels[r.section] || r.section),
         cell(r.fundId ? funds.find(f => f.id === r.fundId)?.name || r.fundId : "Tanpa dana"),
         cell(r.opening, true), cell(r.movement, true), cell(r.closing, true)]),
-      sections: [cashFlowSection(result.cashFlows || [])],
+      sections: [...financialStatementSections(result.rows || []), cashFlowSection(result.cashFlows || [])],
     };
   }
   async function exportPdf() {
@@ -1234,11 +1234,13 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         <p>Aset {money(result.assets)} · Liabilitas {money(result.liabilities)} · Aset neto {money(result.netAssetsIncludingResult)}</p>
         <p>Penghasilan {money(result.periodIncome)} · Beban {money(result.periodExpense)}</p>
         <p>Kas awal {money(result.openingCash)} · Arus kas terklasifikasi {money(result.classifiedCashFlow)} · Kas akhir {money(result.closingCash)}</p>
-        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="text-left font-semibold">Arus kas langsung</caption>
-          <thead><tr>{["Aktivitas", "Penerimaan", "Pembayaran", "Neto"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
-          <tbody>{cashFlowSection(result.cashFlows || []).rows.map(row => <tr key={row[0].text} className="border-t border-slate-300 dark:border-slate-700">
-            <td className="p-2">{row[0].text}</td>{row.slice(1).map((c, i) => <td key={i}>{money(c.text)}</td>)}
-          </tr>)}</tbody></table></div>
+        {[...financialStatementSections(result.rows || []), cashFlowSection(result.cashFlows || [])].map(section =>
+          <div key={section.title} className="overflow-x-auto"><table className="w-full text-left text-sm">
+            <caption className="text-left font-semibold">{section.title}</caption>
+            <thead><tr>{section.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+            <tbody>{section.rows.map((row, n) => <tr key={n} className="border-t border-slate-300 dark:border-slate-700">
+              {row.map((c, i) => <td key={i} className="p-2">{c.numeric ? money(c.text) : c.text}</td>)}
+            </tr>)}</tbody></table></div>)}
         <p role="status">{result.balanced && result.cashReconciled && !result.unmapped && !result.untaggedCash && !result.invalidInternal
         ? "Pencocokan seimbang." : "Periksa pemetaan akun dan klasifikasi arus kas sebelum menyimpan."}
           {" "}Akun belum dipetakan {result.unmapped} · Baris kas belum diklasifikasi {result.untaggedCash} · Perpindahan internal tidak seimbang {result.invalidInternal}</p>

@@ -99,6 +99,10 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
         }
         await click('Lihat laporan');
         await wait(() => evaluate(`Boolean(${find('Ekspor Excel')})`), 'Ekspor laporan tidak tersedia.');
+        for (const title of ['Posisi keuangan', 'Perubahan aset neto', 'Arus kas langsung']) {
+          await wait(() => evaluate(`Array.from(document.querySelectorAll('caption')).some(e => e.textContent.trim() === ${JSON.stringify(title)})`),
+            'Bagian laporan tidak tersedia: ' + title);
+        }
         for (const [label, filename, magic] of [
           ['Ekspor Excel', 'laporan-keuangan.xlsx', 'PK'],
           ['Ekspor PDF', 'laporan-keuangan.pdf', '%PDF'],
