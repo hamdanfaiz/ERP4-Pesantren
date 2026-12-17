@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import "./test-report-ui";
 import { calculateDiniyahScore } from "../src/lib/diniyahScoring";
 import { buildStaffAttendanceRecap, validAttendanceRange, type StaffAttendanceRecord } from "../src/lib/staffAttendanceRecap";
 import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
