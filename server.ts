@@ -210,7 +210,7 @@ import {
   SupabaseFinanceBudgetError,
 } from "./src/server/supabaseFinanceBudget";
 import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
-import { accountingManagementMeasures, mutateAccountingManagementMeasure } from "./src/server/supabaseAccounting";
+import { accountingManagementMeasures, mutateAccountingManagementMeasure, studentSavingsSnapshot, mutateStudentSavings } from "./src/server/supabaseAccounting";
 import {
   assignSupabaseLegacyFinanceExpenseUnit,
   assignSupabaseMasterDataUnit,
@@ -3415,6 +3415,41 @@ async function startServer() {
     }
     return res.status(503).json({ error: "Layanan akuntansi belum dapat diproses." });
   };
+  app.get("/api/erp/accounting/student-savings", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      accountingPermission(actor, "finance.tab.bills");
+      accountingPermission(actor, "finance.field.student-billing");
+      return res.json(await studentSavingsSnapshot(actor, req.query.entity, req.query.offset || 0, ""));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/student-savings/search", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      accountingPermission(actor, "finance.tab.bills");
+      accountingPermission(actor, "finance.field.student-billing");
+      return res.json(await studentSavingsSnapshot(actor, req.body.entity, 0, req.body.search));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/student-savings", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const action = req.body?.payload?.action;
+      if (!["create_program", "approve_program", "request", "approve", "reject"].includes(action)) {
+        return res.status(400).json({ error: "Tindakan tidak valid." });
+      }
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      accountingPermission(actor, "finance.tab.bills");
+      accountingPermission(actor, "finance.field.student-billing");
+      accountingPermission(actor, ["approve_program", "approve", "reject"].includes(action) ? "erp.action.post-journal" : "erp.action.manage-accounting");
+      return res.json(await mutateStudentSavings(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
   app.get("/api/erp/accounting/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {

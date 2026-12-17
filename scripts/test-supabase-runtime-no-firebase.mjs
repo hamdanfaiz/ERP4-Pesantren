@@ -400,7 +400,7 @@ assert.match(academicSource, /const canReadStudentRoster = isRolePermissionAllow
   'Academic assessment and report tabs must also respect per-user roster access.');
 assert.match(academicSource, /!\(\["assessment", "report-card"\]\s+as string\[\]\)\.includes\(tab\.id\)\s*\|\|\s*canReadStudentRoster/,
   'Academic tabs that expose students must remain hidden when roster access is denied.');
-assert.match(academicSource, /effectiveActiveTab === "teachers"\s*\?\s*<TeacherDirectory[\s\S]*?effectiveActiveTab === "subjects"\s*\?\s*<SubjectReferenceList[\s\S]*?effectiveActiveTab === "curricula"\s*\?\s*<CurriculumReferenceList/,
+assert.match(academicSource, /effectiveActiveTab === "teachers"\s*\?\s*<TeacherDirectory[\s\S]*?effectiveActiveTab === "subjects"\s*\?\s*<SubjectReferenceList[\s\S]*?effectiveActiveTab === "curricula"\s*\?\s*(?:<>\s*)?<CurriculumReferenceList/,
   'Moved academic reference tabs must render their tenant-backed views in the Academic module.');
 assert.match(academicSource, /effectiveActiveTab === "report-card"\s*\?\s*<SupabaseAcademicReportPanel\s+isAdmin=\{isAdmin\}\s*\/>/,
   'E-Rapor must render its tenant-backed report workspace.');

@@ -33,6 +33,20 @@ async function rpc(name: string, body: Row): Promise<Row> {
 }
 
 type Actor = { tenantId: string; uid: string; role: string };
+export async function studentSavingsSnapshot(actor: Actor, entity: unknown, offset: unknown, search: unknown) {
+  const off = Number(offset || 0);
+  if (!isAccountingId(entity) || !Number.isSafeInteger(off) || off < 0 || off > 2147483547 ||
+    typeof search !== "string" || search.length > 100) throw new AccountingError(400, "Parameter tabungan tidak valid.");
+  const auth = args(actor);
+  return rpc("student_savings_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, off, search });
+}
+export async function mutateStudentSavings(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AccountingError(400, "Permintaan tabungan tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("student_savings_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
 function args(actor: Actor) {
   const roles: Record<string, string> = { Admin: "admin", SuperAdmin: "super_admin" };
   if (!roles[actor.role] || !isAccountingId(actor.tenantId) || !isAccountingId(actor.uid)) {
