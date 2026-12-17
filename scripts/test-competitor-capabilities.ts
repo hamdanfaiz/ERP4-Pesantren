@@ -5,6 +5,27 @@ import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
 import { calculateExamResult, DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, validExamRubric } from "../src/lib/tahfidzExamRubric";
 import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
 import { buildFinanceInstallments } from "../src/lib/financeInstallments";
+import { buildReceivableAging } from "../src/lib/financeReceivableAging";
+import { buildFinanceCollections } from "../src/lib/financeCollections";
+
+const collections = buildFinanceCollections([
+  { id: "1", type: "income", sourceType: "bill", sourceId: "b", amount: 100, date: "2026-12-17T20:00:00Z" },
+  { id: "2", type: "custodial_inflow", sourceType: "cooperative_wallet", sourceId: "w", amount: 900, date: "2026-12-18T00:00:00Z" },
+  { id: "3", type: "income", sourceType: "bill", sourceId: "other", amount: 40, date: "2026-12-16T00:00:00Z" },
+], [{ id: "b", santriName: "Santri", type: "SPP", period: "Desember" }], "2026-12-18", "2026-12-18",
+  d => new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 10));
+assert.equal(collections.total, 100);
+assert.deepEqual(collections.totals, [["SPP", 100]]);
+assert.throws(() => buildFinanceCollections([], [], "2026-02-30", "2026-03-01", () => ""));
+
+const agingBill = { id: "1", santriName: "Santri", type: "SPP", period: "A", amount: 100, paidAmount: 20 };
+const aging = buildReceivableAging([null, "2026-12-18", "2026-12-17", "2026-11-18", "2026-10-19", "2026-09-19", "2026-09-18"]
+  .map((dueDate, i) => ({ ...agingBill, id: String(i), dueDate })), "2026-12-18");
+assert.deepEqual(aging.buckets, { undated: 80, current: 80, d1: 160, d31: 80, d61: 80, d91: 80 });
+assert.equal(aging.total, 560);
+assert.equal(buildReceivableAging([{ ...agingBill, paidAmount: 100 }], "2026-12-18").rows.length, 0);
+assert.throws(() => buildReceivableAging([{ ...agingBill, paidAmount: 101 }], "2026-12-18"));
+assert.throws(() => buildReceivableAging([{ ...agingBill, dueDate: "2026-02-30" }], "2026-12-18"));
 
 const installmentDates = ["2027-01-10", "2027-02-10", "2027-03-10"];
 const installmentItems = buildFinanceInstallments(["a", "b"], "fee", "Semester 1", 100, installmentDates);
