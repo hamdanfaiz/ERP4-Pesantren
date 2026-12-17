@@ -44,6 +44,7 @@
     "test:dashboard-finance-trend": "node scripts/test-dashboard-finance-trend.mjs",
     "test:supabase-finance-unit-scope": "tsx scripts/test-supabase-finance-unit-scope.ts",
     "test:finance-unit-filter": "tsx scripts/test-finance-unit-filter.ts",
+    "test:accounting-report-comparison": "tsx scripts/test-accounting-report-comparison.ts",
     "test:library-legacy-import": "tsx scripts/test-library-legacy-import.ts",
     "test:business-date": "tsx scripts/test-business-date.ts",
     "test:cbt-calendar": "tsx scripts/test-cbt-calendar.ts",

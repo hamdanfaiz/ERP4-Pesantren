@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest } from './plan-ptsas-cutover-rehearsal.mjs';
 import { buildStrictSequence, assertStrictSequence, verifyStrictSequence } from './lib/ptsas-strict-rehearsal.mjs';
 
 const manifest = buildRehearsalManifest();
 const sequence = verifyStrictSequence();
+const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-16.json', 'utf8'));
+const oldVersions = new Set(previous.steps.filter((step) => step.kind === 'migration').map((step) => step.version));
+assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge' || oldVersions.has(step.version)), previous.steps);
 assert.equal(sequence.steps.filter((step) => step.kind === 'migration').length, manifest.pending_count);
 assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge').map((step) => step.bridge),
   ['ga', 'marketplace', 'remaining']);

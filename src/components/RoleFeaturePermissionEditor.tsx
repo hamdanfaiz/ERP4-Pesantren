@@ -15,6 +15,13 @@ import { ALL_MODULE_LIST } from "../services/systemSettingsService";
 import type { ModuleId } from "../types";
 
 const PERMISSION_NAME_LABEL: Record<string, string> = {
+  accounting: "Akuntansi",
+  "manage-accounting": "Mengelola bagan akun dan data dasar akuntansi",
+  "create-journal": "Membuat dan membatalkan rancangan jurnal",
+  "post-journal": "Menyetujui dan memposting jurnal",
+  "close-period": "Menutup periode fiskal",
+  "reopen-period": "Membuka kembali periode fiskal",
+  "accounting-amounts": "Nominal jurnal dan laporan akuntansi",
   overview: "Ringkasan utama",
   executive: "Ringkasan eksekutif",
   predictive: "Analisis tren operasional",

@@ -12,6 +12,10 @@ import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
+import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mutateAccountingFixedAsset,
+  accountingBudget, mutateAccountingBudget, accountingFunds, mutateAccountingFund,
+  accountingExpenses, mutateAccountingExpense, accountingCooperative, mutateAccountingCooperative,
+  accountingInventory, mutateAccountingInventory } from "./src/server/supabaseAccounting";
 import {
   IdentityConflictError,
   IdentityUnavailableError,
@@ -199,6 +203,7 @@ import {
   mutateSupabaseFinanceBudget,
   SupabaseFinanceBudgetError,
 } from "./src/server/supabaseFinanceBudget";
+import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
 import {
   assignSupabaseLegacyFinanceExpenseUnit,
   assignSupabaseMasterDataUnit,
@@ -973,6 +978,7 @@ async function startServer() {
   const ppdbInterviewScheduleEnabled = String(process.env.SUPABASE_PPDB_INTERVIEW_SCHEDULE_ENABLED || "").trim().toLowerCase() === "true";
   const financeRuntimeEnabled = String(process.env.SUPABASE_FINANCE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const financeBudgetRuntimeEnabled = String(process.env.SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
+  const accountingRuntimeEnabled = String(process.env.SUPABASE_ACCOUNTING_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const enterpriseUnitsRuntimeEnabled = String(process.env.SUPABASE_ENTERPRISE_UNITS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const ppdbOnboardingRuntimeEnabled = String(process.env.SUPABASE_PPDB_ONBOARDING_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const academicRuntimeEnabled = String(process.env.SUPABASE_ACADEMIC_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
@@ -3349,6 +3355,352 @@ async function startServer() {
       const actor = await loadFinanceActor(uid);
       return res.json(await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role, actor.modulePermissions));
     } catch (error) { return financeRouteError(res, error); }
+  });
+
+  const loadAccountingActor = async (uid: string) => {
+    if (!accountingRuntimeEnabled || !financeRuntimeEnabled || !financeBudgetRuntimeEnabled) {
+      throw new AccountingError(503, FEATURE_UNAVAILABLE_MESSAGE);
+    }
+    const actor = await loadFinanceActor(uid);
+    const modules = resolveUserModulePermissions(actor.role, actor.modulePermissions);
+    if (!["Admin", "SuperAdmin"].includes(actor.role) || !modules.erp ||
+      !isRolePermissionAllowed(actor.role as UserRole, "erp.tab.accounting", actor.modulePermissions)) {
+      throw new AccountingError(403, "Akses akuntansi tidak diberikan kepada akun ini.");
+    }
+    return actor;
+  };
+  const accountingPermission = (actor: { role: string; modulePermissions?: Record<string, boolean> | null }, id: string) => {
+    if (!isRolePermissionAllowed(actor.role as UserRole, id, actor.modulePermissions)) {
+      throw new AccountingError(403, "Akun ini tidak memiliki izin untuk tindakan akuntansi tersebut.");
+    }
+  };
+  const accountingRouteError = (res: express.Response, error: unknown) => {
+    if (error instanceof AccountingError || error instanceof SupabaseFinanceError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    return res.status(503).json({ error: "Layanan akuntansi belum dapat diproses." });
+  };
+  app.get("/api/erp/accounting/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const amounts = isRolePermissionAllowed(actor.role as UserRole, "erp.field.accounting-amounts", actor.modulePermissions);
+      return res.json(await accountingSnapshot(actor, req.query.entity, req.query.period, amounts));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/journal", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingDetail(actor, req.query.entity, req.query.id));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/ledger", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingLedger(actor, req.query.entity, req.query.account, req.query.period, req.query.offset));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/spp-preview", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const permission of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) {
+        accountingPermission(actor, permission);
+      }
+      return res.json(await accountingSppPreview(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/spp-reconciliation", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) accountingPermission(actor, id);
+      return res.json(await accountingSppReconciliation(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/spp-rules", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const permission of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) {
+        accountingPermission(actor, permission);
+      }
+      return res.json(await accountingSppRules(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/spp-advances", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) accountingPermission(actor, id);
+      return res.json(await accountingSppAdvances(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/spp-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create_rule: "erp.action.manage-accounting",
+        approve_rule: "erp.action.post-journal", create_from_source: "erp.action.create-journal", apply_advance: "erp.action.create-journal" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan akuntansi tidak valid." });
+      for (const id of [permission, "erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) {
+        accountingPermission(actor, id);
+      }
+      return res.json(await mutateAccountingSpp(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/payables", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingPayables(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/payable-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create_supplier: "erp.action.manage-accounting",
+        create_invoice: "erp.action.create-journal", create_payment: "erp.action.create-journal",
+        reverse_event: "erp.action.create-journal", discard_draft: "erp.action.create-journal" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan utang tidak valid." });
+      for (const id of [permission, "erp.field.accounting-amounts"]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingPayable(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  const accountingAssetPermissions = ["erp.field.accounting-amounts", "ga.tab.facilities", "ga.field.asset-values"];
+  const accountingExpensePermissions = ["erp.field.accounting-amounts", "finance.tab.expenses", "finance.field.expense-requests",
+    "finance.field.expense-approval"];
+  const accountingCooperativePermissions = ["erp.field.accounting-amounts", "cooperative.tab.transactions",
+    "cooperative.field.transaction-costs", "cooperative.tab.wallets", "cooperative.field.wallet-ledger"];
+  const accountingInventoryPermissions = ["erp.field.accounting-amounts", "ga.tab.inventory", "ga.field.inventory-costs", "ga.field.inventory-movements"];
+  app.get("/api/erp/accounting/inventory", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of accountingInventoryPermissions) accountingPermission(actor, id);
+      return res.json(await accountingInventory(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/inventory-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      if (req.body?.payload?.action !== "create_journal") return res.status(400).json({ error: "Tindakan persediaan tidak valid." });
+      for (const id of [...accountingInventoryPermissions, "erp.action.create-journal"]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingInventory(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/cooperative", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of accountingCooperativePermissions) accountingPermission(actor, id);
+      return res.json(await accountingCooperative(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/cooperative-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create_rule: "erp.action.manage-accounting", approve_rule: "erp.action.post-journal",
+        discard_rule: "erp.action.manage-accounting", create_journal: "erp.action.create-journal" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan jurnal koperasi tidak valid." });
+      for (const id of [...accountingCooperativePermissions, permission]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingCooperative(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/expenses", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of accountingExpensePermissions) accountingPermission(actor, id);
+      return res.json(await accountingExpenses(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/expense-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create_rule: "erp.action.manage-accounting", approve_rule: "erp.action.post-journal",
+        discard_rule: "erp.action.manage-accounting", create_journal: "erp.action.create-journal" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan pengeluaran tidak valid." });
+      for (const id of [...accountingExpensePermissions, permission]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingExpense(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/funds", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingFunds(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/fund-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create_rule: "erp.action.manage-accounting",
+        approve_rule: "erp.action.post-journal", discard_rule: "erp.action.manage-accounting" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan dana tidak valid." });
+      for (const id of ["erp.field.accounting-amounts", permission]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingFund(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  const accountingBudgetPermissions = ["erp.tab.budget", "erp.field.budget-plans", "erp.field.budget-allocations",
+    "erp.field.budget-actuals", "erp.field.accounting-amounts"];
+  app.get("/api/erp/accounting/budget", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of accountingBudgetPermissions) accountingPermission(actor, id);
+      return res.json(await accountingBudget(actor, req.query.entity, req.query.plan));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/budget-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create_mapping: "erp.action.manage-accounting",
+        approve_mapping: "erp.action.post-journal", discard_mapping: "erp.action.manage-accounting" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan pemetaan tidak valid." });
+      for (const id of [...accountingBudgetPermissions, permission]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingBudget(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/fixed-assets", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of accountingAssetPermissions) accountingPermission(actor, id);
+      return res.json(await accountingFixedAssets(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/fixed-asset-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create_register: "erp.action.manage-accounting",
+        approve_register: "erp.action.post-journal", discard_register: "erp.action.manage-accounting",
+        depreciate: "erp.action.create-journal", dispose: "erp.action.create-journal",
+        reverse_event: "erp.action.create-journal", discard_draft: "erp.action.create-journal" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan aset tidak valid." });
+      for (const id of [...accountingAssetPermissions, permission]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingFixedAsset(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  const accountingDonationPermissions = ["donation.tab.transactions", "donation.field.donation-amounts", "donation.field.receipt-identifiers"];
+  app.get("/api/erp/accounting/donations", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of ["erp.field.accounting-amounts", ...accountingDonationPermissions]) accountingPermission(actor, id);
+      return res.json(await accountingDonations(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/donation-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create_rule: "erp.action.manage-accounting",
+        approve_rule: "erp.action.post-journal", create_journal: "erp.action.create-journal" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan donasi tidak valid." });
+      for (const id of [permission, "erp.field.accounting-amounts", ...accountingDonationPermissions]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingDonation(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/bank", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingBank(actor, req.query.entity, req.query.id));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/bank-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create: "erp.action.create-journal", match: "erp.action.create-journal",
+        unmatch: "erp.action.create-journal", approve: "erp.action.post-journal" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan rekonsiliasi tidak valid." });
+      for (const id of [permission, "erp.field.accounting-amounts"]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingBank(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/reports", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingReports(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/report-run", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingReportRun(actor, req.query.entity, req.query.id));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/report-preview", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingReportPreview(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/report-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = {
+        create_template: "erp.action.manage-accounting", approve_template: "erp.action.post-journal",
+        tag_cashflow: "erp.action.post-journal", save_report: "erp.action.create-journal", approve_report: "erp.action.post-journal",
+      };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan laporan tidak valid." });
+      for (const id of [permission, "erp.field.accounting-amounts"]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingReport(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const actionPermissions: Record<string, string> = {
+        create_entity: "erp.action.manage-accounting", link_unit: "erp.action.manage-accounting",
+        create_account: "erp.action.manage-accounting", set_account_active: "erp.action.manage-accounting",
+        create_fund: "erp.action.manage-accounting", create_period: "erp.action.manage-accounting",
+        close_period: "erp.action.close-period", reopen_period: "erp.action.reopen-period",
+        create_journal: "erp.action.create-journal", reverse_journal: "erp.action.create-journal",
+        discard_journal: "erp.action.create-journal", post_journal: "erp.action.post-journal",
+      };
+      const permission = actionPermissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan akuntansi tidak valid." });
+      accountingPermission(actor, permission);
+      if (["create_journal", "reverse_journal", "post_journal"].includes(req.body.payload.action)) {
+        accountingPermission(actor, "erp.field.accounting-amounts");
+      }
+      return res.json(await mutateAccounting(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
   });
 
   app.get("/api/erp/budget/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {

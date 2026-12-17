@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+// Only an isolated browser profile is used. Credentials remain in memory.
+export async function runAccountingBrowser(origin, { email, password }, { report, previousReport }) {
+  const chrome = process.env.CHROME_BIN || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe');
+  assert.ok(existsSync(chrome), 'Chrome tidak ditemukan.');
+  const profile = mkdtempSync(path.join(tmpdir(), 'erp4-accounting-browser-'));
+  let browser, socket;
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+  async function wait(check, message, timeout = 45000) {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) { try { if (await check()) return; } catch { /* retry */ } await pause(200); }
+    throw new Error(message);
+  }
+  try {
+    browser = spawn(chrome, ['--headless=new', ...(process.env.ERP4_CHROME_NO_SANDBOX === 'true' ? ['--no-sandbox', '--disable-gpu'] : []),
+      '--disable-background-networking', '--disable-extensions',
+      '--disable-sync', '--no-first-run', '--no-default-browser-check', '--remote-debugging-address=127.0.0.1',
+      '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+    const active = path.join(profile, 'DevToolsActivePort');
+    await wait(() => {
+      if (browser.exitCode !== null) throw new Error('Chrome berhenti.');
+      return existsSync(active);
+    }, 'Chrome tidak siap.');
+    const port = readFileSync(active, 'utf8').split(/\r?\n/)[0];
+    const tab = await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', { method: 'PUT' });
+    socket = new WebSocket((await tab.json()).webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve, { once: true }); socket.addEventListener('error', reject, { once: true });
+    });
+    let seq = 0;
+    const pending = new Map(), failures = [];
+    socket.addEventListener('message', event => {
+      const msg = JSON.parse(event.data);
+      if (msg.method === 'Runtime.exceptionThrown') failures.push('Kesalahan JavaScript');
+      if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400) {
+        const url = new URL(msg.params.response.url);
+        if (url.origin === origin && url.pathname.startsWith('/api/erp/accounting/')) failures.push(url.pathname);
+      }
+      const p = pending.get(msg.id);
+      if (!p) return;
+      pending.delete(msg.id); clearTimeout(p.timer);
+      if (msg.error) p.reject(new Error('Perintah Chrome gagal.')); else p.resolve(msg.result);
+    });
+    const command = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++seq, timer = setTimeout(() => { pending.delete(id); reject(new Error('Chrome timeout.')); }, 10000);
+      pending.set(id, { resolve, reject, timer }); socket.send(JSON.stringify({ id, method, params }));
+    });
+    const evaluate = async expression => {
+      const r = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw new Error('Evaluasi Chrome gagal.');
+      return r.result.value;
+    };
+    const find = label => `Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === ${JSON.stringify(label)} && b.getClientRects().length)`;
+    const click = async label => {
+      const element = find(label);
+      await wait(() => evaluate(`Boolean(${element} && !(${element}).disabled)`), 'Tombol tidak ditemukan: ' + label);
+      await evaluate(`(${element}).click()`);
+    };
+    await command('Runtime.enable'); await command('Network.enable'); await command('Page.enable');
+    await command('Page.navigate', { url: origin });
+    await click('Masuk ke Sistem');
+    await wait(() => evaluate('Boolean(document.querySelector("#login-email"))'), 'Form login tidak muncul.');
+    for (const [selector, value] of [['#login-email', email], ['#login-password', password]]) {
+      await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+      await command('Input.insertText', { text: value });
+    }
+    await click('Masuk');
+    await wait(() => evaluate('Boolean(document.querySelector(".erp-shell-sidebar"))'), 'Dashboard tidak terbuka.');
+    await click('Keuangan & Anggaran (ERP)'); await click('Akuntansi');
+    await wait(() => evaluate('Boolean(document.querySelector("main")?.innerText.includes("Bagan Akun"))'), 'Akuntansi tidak terbuka.');
+for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan', 'Pencocokan Bank', 'Utang Pemasok', 'Aset Tetap', 'RKAT vs Buku Besar', 'Penggunaan Dana', 'Jurnal Pengeluaran', 'Persediaan Sarana', 'Jurnal Koperasi', 'Pratinjau SPP', 'Jurnal Donasi']) {
+      const tab = `Array.from(document.querySelectorAll('[aria-label="Bagian Akuntansi"] button')).find(b => b.textContent.trim() === ${JSON.stringify(label)})`;
+      await wait(() => evaluate(`Boolean(${tab})`), 'Tab tidak ditemukan: ' + label);
+      await evaluate(`(${tab}).click()`);
+      await wait(() => evaluate(`(${tab})?.getAttribute('aria-pressed') === 'true'`), 'Tab tidak aktif: ' + label);
+      await pause(800);
+      await wait(() => evaluate(`Boolean(document.querySelector("main") && !document.querySelector("main").innerText.includes("Fitur ini belum tersedia"))`),
+        'Konten tab belum tersedia: ' + label);
+      if (label === 'Laporan Keuangan') {
+        const selectRun = async (id, placeholder) => {
+          const expression = `Array.from(document.querySelectorAll('select')).find(s => s.options[0]?.textContent === ${JSON.stringify(placeholder)} && Array.from(s.options).some(o => o.value === ${JSON.stringify(id)}))`;
+          await wait(() => evaluate(`Boolean(${expression})`), 'Laporan pembanding tidak tersedia.');
+          await evaluate(`(() => { const s = ${expression}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(id)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        };
+        await selectRun(report, 'Laporan utama'); await selectRun(previousReport, 'Laporan pembanding'); await click('Bandingkan');
+        try {
+          await wait(() => evaluate('document.querySelector("main").textContent.includes("Selisih saldo")'), 'Perbandingan laporan gagal.', 15000);
+        } catch {
+          const status = await evaluate(`(() => { const h = Array.from(document.querySelectorAll('h3')).find(e => e.textContent === 'Perbandingan laporan');
+            const p = h?.parentElement; return JSON.stringify({ text: p?.innerText, selects: Array.from(p?.querySelectorAll('select') || []).map(s => s.selectedIndex),
+              disabled: p?.querySelector('button')?.disabled, alerts: Array.from(document.querySelectorAll('main [role=alert]')).map(e => e.textContent) }); })()`);
+          throw new Error('Perbandingan laporan gagal. ' + status);
+        }
+      }
+    }
+    assert.deepEqual(failures, [], 'Kesalahan pada antarmuka akuntansi.');
+    console.log('UAT browser akuntansi lokal dengan VQE lulus.');
+  } finally {
+    socket?.close(); browser?.kill(); await pause(800);
+    const resolved = path.resolve(profile);
+    assert.equal(path.dirname(resolved), path.resolve(tmpdir()));
+    assert.ok(path.basename(resolved).startsWith('erp4-accounting-browser-'));
+    rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+}

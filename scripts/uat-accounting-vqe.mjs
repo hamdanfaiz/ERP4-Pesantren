@@ -1,0 +1,456 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID, randomBytes, randomInt } from 'node:crypto';
+import { createServer } from 'node:net';
+import { createClient } from '@supabase/supabase-js';
+import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
+
+// Explicit VQE-only opt-in. Audit records require suspending fixtures after the run.
+if (process.env.ERP4_SUPABASE_TEST_TARGET !== 'staging') throw new Error('Uji memerlukan staging VQE.');
+const { url, anonKey, serviceKey } = getSupabaseTestEnvironment({ allowStagingWrites: true });
+const options = { auth: { persistSession: false, autoRefreshToken: false } };
+const admin = createClient(url, serviceKey, options);
+const tenantIds = [], userIds = [];
+let server;
+let browserLogin;
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function portNumber() {
+  const listener = createServer();
+  await new Promise((resolve, reject) => listener.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const port = listener.address().port;
+  await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+async function tenant() {
+  const id = randomUUID();
+  const { error } = await admin.from('tenants').insert({
+    id, slug: 'acc-uat-' + id.slice(0, 12), name: 'UAT Akuntansi Sintetis', status: 'active',
+  });
+  if (error) throw new Error('Pembuatan tenant uji gagal.');
+  tenantIds.push(id);
+  return id;
+}
+async function account(tenantId) {
+  const id = randomUUID(), email = 'accounting-uat-' + id + '@example.test', password = 'Uat-' + randomUUID() + '-Aa1!';
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error || !created.data.user) throw new Error('Pembuatan akun uji gagal.');
+  const uid = created.data.user.id;
+  userIds.push(uid);
+  const profile = await admin.from('profiles').insert({ user_id: uid, tenant_id: tenantId, email,
+    display_name: 'UAT Akuntansi', role: 'admin', status: 'active', module_permissions: {} });
+  if (profile.error) throw new Error('Pembuatan profil uji gagal.');
+  const login = await createClient(url, anonKey, options).auth.signInWithPassword({ email, password });
+  if (login.error || !login.data.session) throw new Error('Login uji gagal.');
+  if (!browserLogin) browserLogin = { email, password, uid };
+  return login.data.session.access_token;
+}
+try {
+  const t = await tenant(), maker = await account(t), checker = await account(t);
+  const outsider = await account(await tenant());
+  const port = await portNumber(), origin = 'http://127.0.0.1:' + port;
+  server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
+    cwd: process.cwd(), windowsHide: true, stdio: 'ignore',
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'development',
+      SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
+      VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
+      SUPABASE_FINANCE_RUNTIME_ENABLED: 'true', SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED: 'true',
+      SUPABASE_ACCOUNTING_RUNTIME_ENABLED: 'true', VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED: 'true' },
+  });
+  const deadline = Date.now() + 90000;
+  let ready = false;
+  while (Date.now() < deadline && server.exitCode === null) {
+    try {
+      const response = await fetch(origin + '/api/erp/accounting/snapshot');
+      ready = response.status === 401;
+      await response.body?.cancel();
+      if (ready) break;
+    } catch { /* Wait for the isolated local server. */ }
+    await pause(250);
+  }
+  assert.ok(ready, 'Server uji lokal belum siap.');
+  async function api(path, token, payload, expected = 200) {
+    const response = await fetch(origin + '/api/erp/accounting/' + path, {
+      method: payload ? 'POST' : 'GET', redirect: 'error',
+      headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(payload ? { 'Content-Type': 'application/json' } : {}) },
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+    });
+    const body = await response.json().catch(() => ({}));
+    assert.equal(response.status, expected, path + ' HTTP ' + response.status + (body.error ? ': ' + body.error : ''));
+    return body;
+  }
+  async function mutate(route, token, payload, expected = 200) {
+    return api(route, token, { requestId: randomUUID(), payload }, expected);
+  }
+  const base = payload => ({ ...payload, entityId: entity });
+  await api('snapshot', null, null, 401);
+  const entity = (await mutate('mutations', maker, { action: 'create_entity', code: 'UAT', name: 'Badan hukum uji' })).id;
+  await api('snapshot?entity=' + entity, outsider, null, 404);
+  const cash = (await mutate('mutations', maker, base({ action: 'create_account', code: '1101', name: 'Kas',
+    kind: 'asset', normalSide: 'debit', postingAllowed: true }))).id;
+  const income = (await mutate('mutations', maker, base({ action: 'create_account', code: '4101', name: 'Pendapatan',
+    kind: 'income', normalSide: 'credit', postingAllowed: true }))).id;
+  const period = (await mutate('mutations', maker, base({ action: 'create_period', name: '2026',
+    startsOn: '2026-01-01', endsOn: '2026-12-31' }))).id;
+  const journalRequest = { requestId: randomUUID(), payload: base({ action: 'create_journal', date: '2026-11-01',
+    description: 'Jurnal uji', lines: [{ accountId: cash, debit: '100', credit: '0' },
+      { accountId: income, debit: '0', credit: '100' }] }) };
+  const journalRetries = await Promise.all([api('mutations', maker, journalRequest), api('mutations', maker, journalRequest)]);
+  assert.equal(journalRetries[0].id, journalRetries[1].id, 'Permintaan bersamaan membuat jurnal ganda.');
+  const journal = journalRetries[0].id;
+  await mutate('mutations', maker, base({ action: 'post_journal', id: journal }), 409);
+  const postRequest = { requestId: randomUUID(), payload: base({ action: 'post_journal', id: journal }) };
+  const postRetries = await Promise.all([api('mutations', checker, postRequest), api('mutations', checker, postRequest)]);
+  assert.equal(postRetries[0].id, postRetries[1].id, 'Posting bersamaan tidak idempoten.');
+  const template = (await mutate('report-mutations', maker, base({ action: 'create_template', name: 'Uji',
+    mappings: [{ accountId: cash, section: 'asset', label: 'Kas', isCash: true },
+      { accountId: income, section: 'income_without', label: 'Pendapatan' }] }))).id;
+  await mutate('report-mutations', checker, base({ action: 'approve_template', id: template }));
+  await mutate('report-mutations', maker, base({ action: 'tag_cashflow', journalId: journal, lineNo: 1,
+    category: 'operating', reason: 'Penerimaan uji' }));
+  const bank = (await mutate('bank-mutations', maker, base({ action: 'create', accountId: cash, reference: 'UAT',
+    startsOn: '2026-11-01', endsOn: '2026-11-30', opening: '0', closing: '100',
+    lines: [{ date: '2026-11-01', description: 'Penerimaan uji', amount: '100' }] }))).id;
+  await mutate('bank-mutations', maker, base({ action: 'match', id: bank, lineNo: 1, journalId: journal, journalLine: 1 }));
+  await mutate('mutations', maker, base({ action: 'close_period', id: period, reason: 'Penutupan uji' }));
+  await mutate('bank-mutations', checker, base({ action: 'approve', id: bank }));
+  const preview = await api('report-preview?' + new URLSearchParams({ entity, template, period }), maker);
+  assert.equal(preview.balanced, true); assert.equal(preview.cashReconciled, true);
+  const report = (await mutate('report-mutations', maker, base({ action: 'save_report', templateId: template,
+    periodId: period, notes: 'Catatan uji' }))).id;
+  await mutate('report-mutations', checker, base({ action: 'approve_report', id: report }));
+  const saved = await api('report-run?' + new URLSearchParams({ entity, id: report }), maker);
+  assert.ok(saved.approved_by);
+  const previousPeriod = (await mutate('mutations', maker, base({ action: 'create_period', name: '2025',
+    startsOn: '2025-01-01', endsOn: '2025-12-31' }))).id;
+  await mutate('mutations', maker, base({ action: 'close_period', id: previousPeriod, reason: 'Penutupan uji pembanding' }));
+  const previousReport = (await mutate('report-mutations', maker, base({ action: 'save_report', templateId: template,
+    periodId: previousPeriod, notes: 'Catatan pembanding uji' }))).id;
+  await mutate('report-mutations', checker, base({ action: 'approve_report', id: previousReport }));
+  // Exercise the operational donation source in the same synthetic tenant, after reporting.
+  const nextPeriod = (await mutate('mutations', maker, base({ action: 'create_period', name: '2027',
+    startsOn: '2027-01-01', endsOn: '2027-12-31' }))).id;
+  assert.ok(nextPeriod);
+  const fund = (await mutate('mutations', maker, base({ action: 'create_fund', code: 'UAT-D', name: 'Dana uji',
+    restriction: 'external', terms: 'Tujuan uji' }))).id;
+  const campaign = await admin.rpc('manage_donation_campaign', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
+    p_item: { action: 'create', title: 'Kampanye UAT Akuntansi', fundType: 'education', clientRequestId: randomUUID() } });
+  assert.ok(!campaign.error && campaign.data?.id, 'Kampanye uji gagal dibuat.');
+  const donation = await admin.rpc('record_donation', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
+    p_item: { campaignId: campaign.data.id, donorName: 'Donatur sintetis', amount: '125', paymentMethod: 'cash',
+      receivedAt: '2027-01-02T08:00:00+07:00', clientRequestId: randomUUID() } });
+  assert.ok(!donation.error && donation.data?.id, 'Donasi uji gagal dibuat.');
+  const rule = (await mutate('donation-mutations', maker, base({ action: 'create_rule', campaignId: campaign.data.id,
+    paymentMethod: 'cash', effectiveOn: '2027-01-01', debitAccountId: cash, creditAccountId: income,
+    fundId: fund, rationale: 'Kebijakan uji sintetis' }))).id;
+  await mutate('donation-mutations', maker, base({ action: 'approve_rule', id: rule }), 409);
+  await mutate('donation-mutations', checker, base({ action: 'approve_rule', id: rule }));
+  const donationJournal = (await mutate('donation-mutations', maker, base({ action: 'create_journal',
+    ruleId: rule, sourceId: donation.data.id }))).id;
+  await mutate('donation-mutations', maker, base({ action: 'create_journal', ruleId: rule, sourceId: donation.data.id }), 409);
+  await mutate('mutations', checker, base({ action: 'post_journal', id: donationJournal }));
+  const payableAccount = (await mutate('mutations', maker, base({ action: 'create_account', code: '2101',
+    name: 'Utang pemasok', kind: 'liability', normalSide: 'credit', postingAllowed: true }))).id;
+  const expense = (await mutate('mutations', maker, base({ action: 'create_account', code: '5101',
+    name: 'Beban uji', kind: 'expense', normalSide: 'debit', postingAllowed: true }))).id;
+  const supplier = (await mutate('payable-mutations', maker, base({ action: 'create_supplier', code: 'SUP-UAT', name: 'Pemasok uji' }))).id;
+  const invoicePayload = base({ action: 'create_invoice', supplierId: supplier, reference: 'INV-UAT',
+    date: '2027-01-03', dueDate: '2027-01-20', amount: '100', debitAccountId: expense, liabilityAccountId: payableAccount });
+  const payable = (await mutate('payable-mutations', maker, invoicePayload)).id;
+  await mutate('payable-mutations', maker, invoicePayload, 409);
+  const payableQuery = 'payables?' + new URLSearchParams({ entity, cutoff: '2027-02-01', offset: '0' });
+  await api(payableQuery, outsider, null, 400);
+  const invoice = (await api(payableQuery, maker)).payables.find(p => p.id === payable).journal_id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: invoice }));
+  const payment = (await mutate('payable-mutations', maker, base({ action: 'create_payment', payableId: payable,
+    date: '2027-01-10', amount: '60', cashAccountId: cash }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: payment }));
+  const aging = await api(payableQuery, maker);
+  assert.equal(aging.aging.days1to30, '40');
+  const reversal = (await mutate('payable-mutations', maker, base({ action: 'reverse_event',
+    journalId: payment, date: '2027-01-11', reason: 'Koreksi uji' }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: reversal }));
+  assert.equal((await api(payableQuery, maker)).aging.days1to30, '100');
+  const assetAccount = (await mutate('mutations', maker, base({ action: 'create_account', code: '1501',
+    name: 'Aset tetap', kind: 'asset', normalSide: 'debit', postingAllowed: true }))).id;
+  const accumulated = (await mutate('mutations', maker, base({ action: 'create_account', code: '1590',
+    name: 'Akumulasi penyusutan', kind: 'asset', normalSide: 'credit', postingAllowed: true }))).id;
+  const basis = (await mutate('mutations', maker, base({ action: 'create_journal', date: '2027-01-01', description: 'Perolehan uji',
+    lines: [{ accountId: assetAccount, debit: '1200', credit: '0' }, { accountId: cash, debit: '0', credit: '1200' }] }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: basis }));
+  const category = await admin.from('tenant_reference_items').select('name').eq('tenant_id', t)
+    .eq('domain', 'ga_asset_category').eq('status', 'active').limit(1).single();
+  assert.ok(!category.error && category.data?.name, 'Kategori aset sintetis belum tersedia.');
+  const facilityResult = await admin.rpc('manage_ga_facility', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
+    p_item: { action: 'create', assetCode: 'AST-UAT', name: 'Aset sintetis', category: category.data.name,
+      acquisitionValue: '1200', clientRequestId: randomUUID() } });
+  assert.ok(!facilityResult.error && facilityResult.data?.id, 'Aset operasional uji gagal dibuat: ' +
+    (facilityResult.error ? String(facilityResult.error.code) + ' ' + String(facilityResult.error.message).slice(0, 180) : 'respons tidak valid'));
+  const register = (await mutate('fixed-asset-mutations', maker, base({ action: 'create_register', facilityId: facilityResult.data.id,
+    basisJournalId: basis, basisLine: 1, assetAccountId: assetAccount, accumulatedAccountId: accumulated, expenseAccountId: expense,
+    residual: '0', openingAccumulated: '0', startsOn: '2027-02-01', remainingMonths: 12, evidence: 'Kebijakan uji' }))).id;
+  await mutate('fixed-asset-mutations', maker, base({ action: 'approve_register', assetId: register }), 409);
+  await mutate('fixed-asset-mutations', checker, base({ action: 'approve_register', assetId: register }));
+  const dep = (await mutate('fixed-asset-mutations', maker, base({ action: 'depreciate', assetId: register }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: dep }));
+  const assets = await api('fixed-assets?' + new URLSearchParams({ entity }), maker);
+  assert.equal(assets.assets.find(a => a.id === register).state.depreciation, '100');
+  await api('fixed-assets?' + new URLSearchParams({ entity }), outsider, null, 404);
+  const unit = randomUUID();
+  const unitResult = await admin.from('organization_units').insert({ id: unit, tenant_id: t, code: 'UAT-ACC',
+    name: 'Unit UAT Akuntansi', unit_type: 'pesantren', created_by_user_id: browserLogin.uid, updated_by_user_id: browserLogin.uid });
+  assert.ok(!unitResult.error, 'Unit uji gagal dibuat: ' + (unitResult.error?.code || '') + ' ' + (unitResult.error?.message || ''));
+  await mutate('mutations', maker, base({ action: 'link_unit', unitId: unit }));
+  // Synthetic candidate and paid bill exercise advance recognition without changing operational workflows.
+  let sppGrade = await admin.from('tenant_reference_items').select('id,name').eq('tenant_id', t)
+    .eq('domain', 'academic_grade_level').eq('status', 'active').limit(1).maybeSingle();
+  if (!sppGrade.error && !sppGrade.data) sppGrade = await admin.from('tenant_reference_items').insert({ tenant_id: t,
+    domain: 'academic_grade_level', code: 'UAT-' + randomUUID().slice(0, 8), name: 'Jenjang Uji Akuntansi',
+    description: 'Jenjang sintetis untuk pengujian.', nis_grade_code: '07', status: 'active',
+    created_by_user_id: browserLogin.uid, updated_by_user_id: browserLogin.uid }).select('id,name').single();
+  assert.ok(!sppGrade.error && sppGrade.data?.id, 'Jenjang uji belum tersedia.');
+  const sppCandidateId = randomUUID(), sppBillId = randomUUID(), sppLedgerId = randomUUID();
+  const sppCandidate = await admin.from('candidates').insert({ id: sppCandidateId, tenant_id: t, registration_id: 'UAT-SPP',
+    name: 'Calon Uji Akuntansi', grade: sppGrade.data.name, grade_level_reference_id: sppGrade.data.id,
+    nik_ciphertext: '\\x' + 'ab'.repeat(44), nik_fingerprint: '\\x' + 'cd'.repeat(32), organization_unit_id: unit });
+  assert.ok(!sppCandidate.error, 'Kandidat uji gagal dibuat: ' + (sppCandidate.error?.message || ''));
+  const sppFee = await admin.from('tenant_reference_items').select('name').eq('tenant_id', t)
+    .eq('domain', 'finance_fee_type').eq('code', 'SPP_BULANAN').eq('status', 'active').single();
+  assert.ok(!sppFee.error && sppFee.data?.name, 'Jenis SPP uji belum tersedia.');
+  const sppBill = await admin.from('finance_bills').insert({ id: sppBillId, tenant_id: t, candidate_id: sppCandidateId,
+    student_name: 'Calon Uji Akuntansi', grade: sppGrade.data.name, fee_type: sppFee.data.name, period: 'UAT', amount: 100,
+    paid_amount: 100, status: 'paid', payment_type: 'tuition', bill_date: '2027-01-02', paid_at: '2027-01-01',
+    receipt_no: 'UAT-ACCOUNTING', created_by_user_id: browserLogin.uid, organization_unit_id: unit });
+  assert.ok(!sppBill.error, 'Tagihan uji gagal dibuat: ' + (sppBill.error?.message || ''));
+  const sppLedger = await admin.from('finance_ledger').insert({ id: sppLedgerId, tenant_id: t, source_id: sppBillId,
+    source_type: 'bill', entry_type: 'income', amount: 100, posted_at: '2027-01-01T08:00:00+07:00',
+    unit_id: unit, description: 'Penerimaan uji', actor_user_id: browserLogin.uid });
+  assert.ok(!sppLedger.error, 'Penerimaan uji gagal dibuat: ' + (sppLedger.error?.message || ''));
+  const receivable = (await mutate('mutations', maker, base({ action: 'create_account', code: '1201', name: 'Piutang SPP',
+    kind: 'asset', normalSide: 'debit', postingAllowed: true }))).id;
+  const advanceAccount = (await mutate('mutations', maker, base({ action: 'create_account', code: '2201', name: 'SPP diterima di muka',
+    kind: 'liability', normalSide: 'credit', postingAllowed: true }))).id;
+  async function sppRule(event, debitAccountId, creditAccountId) {
+    const id = (await mutate('spp-mutations', maker, base({ action: 'create_rule', event, debitAccountId, creditAccountId,
+      effectiveOn: '2027-01-01', rationale: 'Kebijakan sintetis' }))).id;
+    await mutate('spp-mutations', checker, base({ action: 'approve_rule', id }));
+    return id;
+  }
+  const advanceRule = await sppRule('advance', cash, advanceAccount), accrualRule = await sppRule('accrual', receivable, income);
+  const advanceJournal = (await mutate('spp-mutations', maker, base({ action: 'create_from_source', ruleId: advanceRule,
+    sourceId: sppLedgerId, date: '2027-01-01', description: 'Penerimaan di muka uji' }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: advanceJournal }));
+  const accrualJournal = (await mutate('spp-mutations', maker, base({ action: 'create_from_source', ruleId: accrualRule,
+    sourceId: sppBillId, date: '2027-01-02', description: 'Akrual SPP uji' }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: accrualJournal }));
+  const advanceQuery = 'spp-advances?' + new URLSearchParams({ entity });
+  assert.ok((await api(advanceQuery, maker)).some(x => x.source_id === sppLedgerId));
+  await api(advanceQuery, outsider, null, 404);
+  const applyRequest = { requestId: randomUUID(), payload: base({ action: 'apply_advance', sourceId: sppLedgerId, date: '2027-01-03' }) };
+  const applied = await Promise.all([api('spp-mutations', maker, applyRequest), api('spp-mutations', maker, applyRequest)]);
+  assert.equal(applied[0].id, applied[1].id);
+  await mutate('spp-mutations', maker, applyRequest.payload, 409);
+  await mutate('mutations', checker, base({ action: 'post_journal', id: applied[0].id }));
+  assert.ok(!(await api(advanceQuery, maker)).some(x => x.source_id === sppLedgerId));
+  const sppReconcile = 'spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-01-03' });
+  const reconciled = (await api(sppReconcile, maker)).rows.find(x => x.id === sppBillId);
+  assert.equal(reconciled.linked_gl_balance, '0'); assert.equal(reconciled.operational_balance, '0');
+  const reverseAdvance = (await mutate('mutations', maker, base({ action: 'reverse_journal', id: advanceJournal,
+    date: '2027-01-04', description: 'Koreksi uji' }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: reverseAdvance }), 409);
+  const reverseApplication = (await mutate('mutations', maker, base({ action: 'reverse_journal', id: applied[0].id,
+    date: '2027-01-04', description: 'Koreksi penerapan uji' }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: reverseApplication }));
+  const corrected = (await api('spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-01-04' }), maker)).rows.find(x => x.id === sppBillId);
+  assert.equal(corrected.linked_gl_balance, '100'); assert.ok(corrected.reversal_review > 0);
+  await mutate('mutations', checker, base({ action: 'post_journal', id: reverseAdvance }));
+  const budgetCategory = await admin.from('tenant_reference_items').select('name').eq('tenant_id', t)
+    .eq('domain', 'finance_expense_category').eq('status', 'active').limit(1).single();
+  assert.ok(!budgetCategory.error && budgetCategory.data?.name, 'Kategori anggaran uji belum tersedia.');
+  const budgetRpc = (tokenUid, action, planId, payload) => admin.rpc('manage_tenant_finance_budget', {
+    p_tenant_id: t, p_actor_user_id: tokenUid, p_expected_role: 'admin', p_action: action,
+    p_plan_id: planId, p_payload: payload, p_client_request_id: randomUUID() });
+  const budgetDraft = await budgetRpc(browserLogin.uid, 'save_draft', null, { unitId: unit, periodLabel: 'RKAT UAT',
+    periodStart: '2027-01-01', periodEnd: '2027-12-31', notes: 'Uji sintetis',
+    lines: [{ department: 'Unit UAT Akuntansi', category: budgetCategory.data.name, allocatedAmount: 1000 }] });
+  assert.ok(!budgetDraft.error && budgetDraft.data?.planId, 'Rancangan RKAT uji gagal.');
+  const approvedBudget = await budgetRpc(browserLogin.uid, 'approve', budgetDraft.data.planId, {});
+  assert.ok(!approvedBudget.error, 'Persetujuan RKAT uji gagal.');
+  const budgetQuery = 'budget?' + new URLSearchParams({ entity, plan: budgetDraft.data.planId });
+  const budgetLines = (await api(budgetQuery, maker)).lines;
+  const mapping = (await mutate('budget-mutations', maker, base({ action: 'create_mapping', planId: budgetDraft.data.planId,
+    lineId: budgetLines[0].id, accountId: expense, rationale: 'Pemetaan uji' }))).id;
+  await mutate('budget-mutations', maker, base({ action: 'approve_mapping', id: mapping }), 409);
+  await mutate('budget-mutations', checker, base({ action: 'approve_mapping', id: mapping }));
+  const expenseJournal = (await mutate('mutations', maker, base({ action: 'create_journal', date: '2027-05-01',
+    description: 'Beban unit uji', lines: [{ accountId: expense, unitId: unit, debit: '200', credit: '0' },
+      { accountId: cash, unitId: unit, debit: '0', credit: '200' }] }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: expenseJournal }));
+  assert.equal((await api(budgetQuery, maker)).lines[0].actual, '200');
+  const restrictedJournal = (await mutate('mutations', maker, base({ action: 'create_journal', date: '2027-06-01',
+    description: 'Beban dana uji', lines: [{ accountId: expense, fundId: fund, debit: '200', credit: '0' },
+      { accountId: cash, debit: '0', credit: '200' }] }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: restrictedJournal }), 409);
+  const fundRule = (await mutate('fund-mutations', maker, base({ action: 'create_rule', fundId: fund, accountId: expense,
+    startsOn: '2027-01-01', endsOn: '2027-12-31', ceiling: '300', evidence: 'Kontrak uji' }))).id;
+  await mutate('fund-mutations', maker, base({ action: 'approve_rule', id: fundRule }), 409);
+  await mutate('fund-mutations', checker, base({ action: 'approve_rule', id: fundRule }));
+  await mutate('mutations', checker, base({ action: 'post_journal', id: restrictedJournal }));
+  const fundData = await api('funds?' + new URLSearchParams({ entity }), maker);
+  assert.equal(fundData.funds.find(f => f.id === fund).expense, '200');
+  const overLimit = (await mutate('mutations', maker, base({ action: 'create_journal', date: '2027-06-02',
+    description: 'Beban melebihi batas uji', lines: [{ accountId: expense, fundId: fund, debit: '200', credit: '0' },
+      { accountId: cash, debit: '0', credit: '200' }] }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: overLimit }), 409);
+  const createdExpense = await admin.rpc('create_tenant_finance_expense_for_unit', {
+    p_tenant_id: t, p_actor_user_id: browserLogin.uid, p_expected_role: 'admin', p_unit_id: unit,
+    p_category: budgetCategory.data.name, p_description: 'Pengeluaran sintetis', p_department: 'Unit UAT Akuntansi',
+    p_amount: 150, p_expense_date: '2027-07-01', p_requester_name: 'UAT Akuntansi', p_client_request_id: randomUUID() });
+  assert.ok(!createdExpense.error && createdExpense.data?.expenseId, 'Pengeluaran uji gagal dibuat.');
+  const checkerUser = await admin.auth.getUser(checker);
+  assert.ok(checkerUser.data.user, 'Pemeriksa uji tidak ditemukan.');
+  const approvedExpense = await admin.rpc('review_tenant_finance_expense', { p_tenant_id: t,
+    p_actor_user_id: checkerUser.data.user.id, p_expected_role: 'admin', p_expense_id: createdExpense.data.expenseId,
+    p_action: 'approve', p_rejection_reason: null, p_client_request_id: randomUUID() });
+  assert.ok(!approvedExpense.error, 'Persetujuan pengeluaran uji gagal.');
+  const expenseQuery = 'expenses?' + new URLSearchParams({ entity });
+  const expenseData = await api(expenseQuery, maker);
+  const source = expenseData.sources.find(s => s.expense_id === createdExpense.data.expenseId);
+  assert.ok(source, 'Sumber pengeluaran terposting tidak ditemukan.');
+  const expenseRule = (await mutate('expense-mutations', maker, base({ action: 'create_rule', unitId: unit,
+    categoryId: source.category_id, debitAccountId: expense, creditAccountId: cash,
+    startsOn: '2027-01-01', rationale: 'Kebijakan uji pengeluaran' }))).id;
+  await mutate('expense-mutations', checker, base({ action: 'approve_rule', id: expenseRule }));
+  const sourcedExpenseJournal = (await mutate('expense-mutations', maker, base({ action: 'create_journal',
+    ruleId: expenseRule, ledgerId: source.ledger_id }))).id;
+  await mutate('expense-mutations', maker, base({ action: 'create_journal', ruleId: expenseRule, ledgerId: source.ledger_id }), 409);
+  await mutate('mutations', checker, base({ action: 'post_journal', id: sourcedExpenseJournal }));
+  const stockAccount = (await mutate('mutations', maker, base({ action: 'create_account', code: '1301',
+    name: 'Persediaan sarana', kind: 'asset', normalSide: 'debit', postingAllowed: true }))).id;
+  const stockItem = await admin.rpc('manage_ga_inventory_item', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
+    p_item: { action: 'create', name: 'Persediaan UAT', category: 'Alat Tulis Kantor', unit: 'Pcs', initialQuantity: 0, clientRequestId: randomUUID() } });
+  assert.ok(!stockItem.error && stockItem.data?.id, 'Barang sarana uji gagal: ' + (stockItem.error?.code || '') + ' ' + (stockItem.error?.message || ''));
+  const movement = await admin.rpc('adjust_ga_inventory_stock', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
+    p_item_id: stockItem.data.id, p_delta: 2, p_reason: 'Penerimaan UAT', p_client_request_id: randomUUID() });
+  assert.ok(!movement.error && movement.data?.id, 'Mutasi sarana uji gagal.');
+  const stockQuery = 'inventory?' + new URLSearchParams({ entity });
+  assert.ok((await api(stockQuery, maker)).sources.some(s => s.id === movement.data.id));
+  await api(stockQuery, outsider, null, 404);
+  const stockPayload = base({ action: 'create_journal', movementId: movement.data.id, unitId: unit,
+    inventoryAccountId: stockAccount, counterpartAccountId: cash, unitCost: '1200.50', date: '2027-07-02', evidence: 'Bukti biaya UAT' });
+  const stockJournal = (await mutate('inventory-mutations', maker, stockPayload)).id;
+  await mutate('inventory-mutations', maker, stockPayload, 409);
+  await mutate('mutations', maker, base({ action: 'post_journal', id: stockJournal }), 409);
+  await mutate('mutations', checker, base({ action: 'post_journal', id: stockJournal }));
+  const stockDetail = await api('journal?' + new URLSearchParams({ entity, id: stockJournal }), maker);
+  assert.equal(stockDetail.lines[0].debit, '2401');
+  let grade = await admin.from('tenant_reference_items').select('id').eq('tenant_id', t)
+    .eq('domain', 'academic_grade_level').eq('status', 'active').limit(1).maybeSingle();
+  if (!grade.error && !grade.data) grade = await admin.from('tenant_reference_items').insert({ tenant_id: t, domain: 'academic_grade_level',
+    code: 'UAT-' + randomUUID().slice(0, 8), name: 'Jenjang Uji Akuntansi', description: 'Jenjang sintetis untuk pengujian.',
+    nis_grade_code: '07', status: 'active',
+    created_by_user_id: browserLogin.uid, updated_by_user_id: browserLogin.uid }).select('id').single();
+  assert.ok(!grade.error && grade.data?.id, 'Jenjang santri uji gagal: ' + (grade.error?.code || '') + ' ' + (grade.error?.message || ''));
+  const candidateId = randomUUID(), studentId = randomUUID();
+  const identity = () => ({ nik_ciphertext: '\\x' + randomBytes(44).toString('hex'),
+    nik_fingerprint: '\\x' + randomBytes(32).toString('hex') });
+  const candidate = await admin.from('candidates').insert({ id: candidateId, tenant_id: t,
+    registration_id: 'UAT-' + randomUUID().slice(0, 8), name: 'Santri UAT Akuntansi', grade: 'VII',
+    grade_level_reference_id: grade.data.id, ...identity() });
+  assert.ok(!candidate.error, 'Kandidat koperasi uji gagal.');
+  const student = await admin.from('students').insert({ id: studentId, tenant_id: t, source_candidate_id: candidateId,
+    nis: String(randomInt(1000000000, 2000000000)), name: 'Santri UAT Akuntansi', gender: 'L', grade: 'VII',
+    grade_level_reference_id: grade.data.id, status: 'Active', ...identity() });
+  assert.ok(!student.error, 'Santri koperasi uji gagal.');
+  const wallet = await admin.from('cooperative_wallets').select('id').eq('tenant_id', t).eq('student_id', studentId).single();
+  assert.ok(!wallet.error && wallet.data?.id, 'Dompet koperasi uji gagal.');
+  const coopCategory = await admin.from('tenant_reference_items').insert({ tenant_id: t, domain: 'cooperative_product_category',
+    code: 'UAT-' + randomUUID().slice(0, 8), name: 'Kategori Koperasi Uji', description: 'Kategori sintetis untuk pengujian.', status: 'active',
+    created_by_user_id: browserLogin.uid, updated_by_user_id: browserLogin.uid }).select('id').single();
+  assert.ok(!coopCategory.error && coopCategory.data?.id, 'Kategori koperasi uji gagal.');
+  const productId = randomUUID();
+  const product = await admin.from('cooperative_products').insert({ id: productId, tenant_id: t, sku: 'UAT-ACC',
+    name: 'Produk UAT Akuntansi', category: 'Kategori Koperasi Uji', category_reference_id: coopCategory.data.id,
+    stock_quantity: 10, cost_price: 40, unit_price: 100, client_request_id: randomUUID(),
+    created_by: browserLogin.uid, updated_by: browserLogin.uid });
+  assert.ok(!product.error, 'Produk koperasi uji gagal.');
+  const topup = await admin.rpc('top_up_cooperative_wallet', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
+    p_wallet_id: wallet.data.id, p_amount: 200, p_reference: 'Topup UAT', p_request_id: randomUUID() });
+  assert.ok(!topup.error, 'Isi saldo koperasi uji gagal.');
+  const sale = await admin.rpc('checkout_cooperative_wallet_sale', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
+    p_wallet_id: wallet.data.id, p_items: [{ product_id: productId, quantity: 1 }], p_request_id: randomUUID() });
+  assert.ok(!sale.error, 'Penjualan koperasi uji gagal.');
+  const coopEntity = (await mutate('mutations', maker, { action: 'create_entity', code: 'UAT-K', name: 'Badan hukum koperasi uji' })).id;
+  const coopBase = payload => ({ ...payload, entityId: coopEntity });
+  const coopAccount = async (code, name, kind, normalSide) => (await mutate('mutations', maker,
+    coopBase({ action: 'create_account', code, name, kind, normalSide, postingAllowed: true }))).id;
+  const coopCash = await coopAccount('1101', 'Kas koperasi', 'asset', 'debit');
+  const liability = await coopAccount('2102', 'Titipan santri', 'liability', 'credit');
+  const revenue = await coopAccount('4101', 'Penjualan koperasi', 'income', 'credit');
+  const cost = await coopAccount('5101', 'Beban pokok', 'expense', 'debit');
+  const inventory = await coopAccount('1201', 'Persediaan koperasi', 'asset', 'debit');
+  const coopUnit = randomUUID();
+  const coopUnitResult = await admin.from('organization_units').insert({ id: coopUnit, tenant_id: t, code: 'UAT-K',
+    name: 'Unit koperasi uji', unit_type: 'usaha', created_by_user_id: browserLogin.uid, updated_by_user_id: browserLogin.uid });
+  assert.ok(!coopUnitResult.error, 'Unit koperasi uji gagal.');
+  await mutate('mutations', maker, coopBase({ action: 'link_unit', unitId: coopUnit }));
+  const coopQuery = 'cooperative?' + new URLSearchParams({ entity: coopEntity });
+  const coopSources = (await api(coopQuery, maker)).sources;
+  assert.ok(coopSources.length >= 2, 'Sumber koperasi uji belum lengkap.');
+  const coopYear = coopSources[0].date.slice(0, 4);
+  await mutate('mutations', maker, coopBase({ action: 'create_period', name: coopYear,
+    startsOn: coopYear + '-01-01', endsOn: coopYear + '-12-31' }));
+  for (const event of ['topup', 'sale']) {
+    const source = coopSources.find(s => s.event === event);
+    assert.ok(source, 'Sumber koperasi tidak ditemukan: ' + event);
+    const rule = (await mutate('cooperative-mutations', maker, coopBase({ action: 'create_rule', event, unitId: coopUnit,
+      liabilityId: liability, ...(event === 'topup' ? { cashId: coopCash } :
+        { revenueId: revenue, expenseId: cost, inventoryId: inventory }),
+      startsOn: '2020-01-01', rationale: 'Kebijakan koperasi uji' }))).id;
+    await mutate('cooperative-mutations', maker, coopBase({ action: 'approve_rule', id: rule }), 409);
+    await mutate('cooperative-mutations', checker, coopBase({ action: 'approve_rule', id: rule }));
+    const j = (await mutate('cooperative-mutations', maker, coopBase({ action: 'create_journal', ruleId: rule, ledgerId: source.ledgerId }))).id;
+    await mutate('cooperative-mutations', maker, coopBase({ action: 'create_journal', ruleId: rule, ledgerId: source.ledgerId }), 409);
+    await mutate('mutations', checker, coopBase({ action: 'post_journal', id: j }));
+    const detail = await api('journal?' + new URLSearchParams({ entity: coopEntity, id: j }), maker);
+    assert.equal(detail.lines.length, event === 'topup' ? 2 : 4);
+    assert.equal(detail.lines[0].debit, event === 'topup' ? '200' : '100');
+  }
+  await api(coopQuery, outsider, null, 404);
+  if (process.env.ERP4_ACCOUNTING_BROWSER_UAT === 'true') {
+    const { runAccountingBrowser } = await import('./accounting-browser-uat.mjs');
+    await runAccountingBrowser(origin, browserLogin, { report, previousReport });
+    if (process.env.ERP4_ACCOUNTING_HOSTED_UAT_URL) {
+      const hosted = new URL(process.env.ERP4_ACCOUNTING_HOSTED_UAT_URL);
+      assert.equal(hosted.protocol, 'https:');
+      assert.match(hosted.hostname, /^[a-z0-9-]+\.hostingersite\.com$/);
+      assert.equal(hosted.href, hosted.origin + '/');
+      const readPublic = async path => {
+        const response = await fetch(hosted.origin + path, { redirect: 'error' });
+        assert.ok(response.ok, 'Preview hosting belum siap.');
+        return response.json();
+      };
+      const config = await readPublic('/runtime-config.json');
+      assert.equal(config.VITE_SUPABASE_URL, url, 'Preview harus menunjuk ke VQE.');
+      assert.equal(String(config.VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED), 'true', 'Akuntansi preview belum aktif.');
+      const build = await readPublic('/build-info.json');
+      const { computeSourceFingerprint, computeSourceParts, fingerprintScope } = await import('./build-source-fingerprint.mjs');
+      assert.equal(build.scope, fingerprintScope);
+      assert.equal(build.sourceSha256, computeSourceFingerprint(process.cwd()), 'Sumber preview berbeda dari checkout.');
+      const expectedParts = computeSourceParts(process.cwd());
+      for (const part of ['application', 'migrations', 'configuration']) {
+        assert.equal(build.parts?.[part], expectedParts[part], `Bagian ${part} preview berbeda dari checkout.`);
+      }
+      // Hosting can rewrite lockfile metadata during installation. CI verifies the committed lockfile.
+      if (build.parts?.locks !== expectedParts.locks) {
+        console.warn('Sidik lockfile hosting berbeda. Verifikasi instalasi dari lockfile dilakukan terpisah di CI.');
+      }
+      await runAccountingBrowser(hosted.origin, browserLogin, { report, previousReport });
+    }
+  }
+  console.log('UAT API akuntansi VQE lulus.');
+} finally {
+  server?.kill();
+  await isolateSyntheticTenantFixture(admin, { tenantIds, userIds });
+}

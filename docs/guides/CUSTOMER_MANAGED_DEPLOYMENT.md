@@ -39,6 +39,8 @@ SUPABASE_MASTER_DATA_RUNTIME_ENABLED=false
 VITE_SUPABASE_MASTER_DATA_RUNTIME_ENABLED=false
 SUPABASE_TAHFIDZ_RUNTIME_ENABLED=false
 VITE_SUPABASE_TAHFIDZ_RUNTIME_ENABLED=false
+VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED=false
+SUPABASE_ACCOUNTING_RUNTIME_ENABLED=false
 SUPABASE_FINANCE_RUNTIME_ENABLED=false
 SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED=false
 SUPABASE_ENTERPRISE_UNITS_RUNTIME_ENABLED=false
@@ -91,6 +93,8 @@ Compose meneruskan pengaturan ini hanya ke proses server. Nilai tenant harus ber
 Kunci PII dan sidik jari warisan hanya digunakan di server; jangan beri awalan `VITE_`.
 
 Modul RKAT bergantung pada tabel Keuangan yang sama. Aktifkan `SUPABASE_FINANCE_RUNTIME_ENABLED` dan `SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED` hanya setelah migration `20270125000000_finance_budget_plans.sql`, uji RLS/tenant, dan persetujuan alur anggaran lolos di environment nonproduksi. Data anggaran tidak dibuat otomatis; Admin harus mengisi alokasi. Realisasi dihitung dari pengeluaran yang sudah disetujui dan tercatat di buku Keuangan.
+
+Akuntansi membutuhkan kedua flag Keuangan tersebut serta `SUPABASE_ACCOUNTING_RUNTIME_ENABLED` dan `VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED`. Keduanya nonaktif secara bawaan. Terapkan migrasi akuntansi setelah rekonsiliasi dan verifikasi cadangan, lalu aktifkan pada staging untuk pengujian. Pengaktifan produksi memerlukan persetujuan kebijakan dan rencana rilis.
 
 Registri Manajemen Multi-Unit membutuhkan migration `20270126000000_tenant_enterprise_units.sql`. `SUPABASE_ENTERPRISE_UNITS_RUNTIME_ENABLED` tetap `false` hingga migration, hak Admin/permission, tenant scope, dan operasi buat/ubah/status diuji pada environment nonproduksi. Registri hanya mengelola unit organisasi; data operasional modul lain belum dipisahkan berdasarkan unit.
 

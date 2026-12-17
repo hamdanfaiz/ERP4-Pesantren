@@ -1,0 +1,76 @@
+# Checkpoint implementasi akuntansi
+
+## Status
+
+Cabang `codex/accounting-foundation-20261217` berbasis `e35988fe44d6000c2709808f9e8c86370eccf8a1`, dikirim melalui PR #324. Sembilan belas migrasi tambahan telah diterapkan berurutan ke VQE staging setelah dry-run. PTSAS Production tidak diubah. Flag akuntansi tetap nonaktif secara bawaan dan diaktifkan pada hosting staging. PR belum digabung. Validasi CI terbaru perlu diselesaikan sebelum promosi.
+
+Panduan revisi 1.1 dipakai sebagai spesifikasi kemampuan adaptif. `finance_ledger`, transaksi operasional, dan konsumennya dipertahankan. Jurnal historis tidak dibuat atau diposting otomatis.
+
+## Peta kemampuan dan bukti
+
+| Kemampuan | Status dan bukti |
+| --- | --- |
+| Badan hukum, unit, bagan akun, dana, periode, jurnal berpasangan, persetujuan terpisah, pembalikan dan buku besar | Tersedia dalam increment ini, `supabase/migrations/20270417000000_accounting_foundation.sql` |
+| Pemetaan dan pratinjau SPP dengan rujukan sumber | Tersedia untuk skenario terpilih, `20270418000000_accounting_spp_posting_rules.sql` |
+| Penerapan uang muka pada tagihan dan rekonsiliasi per tanggal | Tersedia untuk satu tagihan dengan aturan yang disetujui, `20270430000000_accounting_spp_advance_application.sql` dan `20270501000000_accounting_spp_reconciliation_advances.sql` |
+| Posisi keuangan, perubahan aset neto, arus kas langsung, catatan dan ekspor CSV profil Pesantren 2024 | Tersedia sebagai templat yang perlu dipetakan dan disetujui, `20270419000000_accounting_financial_reports.sql` dan `src/components/AccountingWorkspace.tsx` |
+| Perbandingan laporan antarperiode | Membandingkan laporan tersimpan yang disetujui dengan templat, unit dan dana yang sama, `src/utils/accountingReportComparison.ts` |
+| Rekonsiliasi SPP, pemeriksaan sumber saat posting | Tersedia, `20270420000000_accounting_reconciliation_guards.sql` dan `20270423000000_accounting_source_post_guards.sql` |
+| Pencocokan rekening koran satu-ke-satu | Tersedia, `20270421000000_accounting_bank_reconciliation.sql` |
+| Donasi dengan aturan per kampanye dan metode | Tersedia sebagai rancangan jurnal yang memerlukan persetujuan, `20270422000000_accounting_donation_posting.sql` |
+| Utang pemasok, pembayaran, umur utang, pembalikan | Tersedia dengan rujukan jurnal, `20270424000000_accounting_payables.sql` |
+| Aset tetap, penyusutan garis lurus, pelepasan dan pembalikan | Terhubung ke aset sarana yang ada dan jurnal perolehan, `20270425000000_accounting_fixed_assets.sql` |
+| RKAT dibanding buku besar | Terhubung ke rencana dan rincian RKAT yang disetujui, `20270426000000_accounting_budget_comparison.sql` |
+| Batas penggunaan dana menurut akun dan periode | Tersedia untuk aturan yang disetujui, `20270427000000_accounting_fund_controls.sql` |
+| Pengeluaran operasional yang disetujui | Pemetaan versi per unit dan kategori menghasilkan rancangan dari `finance_ledger`, dengan pemeriksaan ulang sumber, `20270428000000_accounting_expense_posting.sql` |
+| Koperasi | Pemetaan dan jurnal isi saldo serta penjualan dengan nilai biaya sumber, `20270429000000_accounting_cooperative_posting.sql` |
+| Persediaan sarana | Penilaian manual berbukti atas mutasi penerimaan dan pemakaian, rancangan dengan persetujuan terpisah dan pemeriksaan sumber, `20270502000000_accounting_inventory_valuation.sql`. Referensi jurnal tidak memuat biaya satuan atau bukti terbatas, `20270503000000_accounting_inventory_journal_reference.sql` |
+| Indeks dan identitas pemetaan laporan | Indeks kunci asing dan kunci utama pemetaan, `20270504000000_accounting_catalog_indexes.sql` |
+| Antarmuka, API dan izin | `src/components/AccountingWorkspace.tsx`, `src/server/supabaseAccounting.ts`, `server.ts`, `src/rbac.ts`, `src/pages/SupabaseFinanceBudgetManager.tsx` |
+
+Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting memerlukan pemetaan dan persetujuan eksplisit. Nominal rupiah yang didukung oleh jurnal adalah bilangan bulat.
+
+## Bukti pengujian
+
+- TypeScript dan build produksi lokal lulus. Build memberi peringatan ukuran beberapa berkas JavaScript.
+- Perbandingan laporan lulus uji satuan untuk selisih, nilai besar, akun yang tidak muncul di salah satu periode, dan penolakan cakupan berbeda. UAT browser dengan dua laporan sintetis yang disetujui di VQE juga lulus.
+- Pemeriksaan RBAC, cakupan API, filter unit, teks antarmuka, skema privat, runtime tanpa Firebase, dan cakupan CI lulus.
+- Siklus SQL sintetis lulus pada PostgreSQL 17 terisolasi. Uji SQL tersedia di `supabase/tests/accounting_foundation.test.sql`.
+- UAT API dan browser lokal terhadap VQE lulus, termasuk tab akuntansi serta pengulangan pembuatan dan posting jurnal secara bersamaan dengan identitas permintaan yang sama. Browser juga lulus pada [preview Hostinger PR #324](https://treasured-lemonchiffon-kingfisher-07.hostingersite.com/) untuk commit `65e700a`, dengan sumber aplikasi, konfigurasi dan migrasi yang cocok. Sidik lockfile hosting berbeda karena instalasi hosting dapat menulis ulang metadata. Instalasi lockfile sumber diperiksa terpisah melalui CI. Skrip berada di `scripts/uat-accounting-vqe.mjs` dan `scripts/accounting-browser-uat.mjs`.
+- Fixture sintetis VQE dinonaktifkan dan akun uji diblokir setelah pengujian. Catatan audit sintetis tetap tersimpan.
+- CI menemukan lima kunci asing tautan sumber yang belum mengikat tenant. Migrasi `20270505000000_accounting_source_tenant_keys.sql` menambahkan dan memvalidasi kunci gabungan sebelum melepas kunci lama. Migrasi ini lulus dry-run dan diterapkan pada VQE. UAT lokal dan hosting diulang setelah migrasi tersebut.
+- Ledger migrasi PTSAS dibaca tanpa perubahan. Sebanyak 178 versi dan nama cocok dengan baseline repo, dengan 18 migrasi baru belum diterapkan. Sidik struktur kolom dan batasan pada 15 tabel terkait cocok dengan VQE. Pemeriksaan ini belum mencakup seluruh indeks, pemicu, fungsi, dan kebijakan akses.
+- Pemeriksaan katalog VQE menemukan 31 tabel akuntansi dengan RLS paksa, tanpa izin tabel langsung atau eksekusi fungsi untuk `anon` dan `authenticated`. Pemeriksaan performa setelah penambahan indeks tidak lagi melaporkan kunci asing akuntansi tanpa indeks. Peringatan perlindungan kata sandi bocor dan evaluasi RLS lain berlaku pada konfigurasi proyek yang sudah ada.
+- Manifest diagnostik PTSAS versi 17 Desember revisi 2 mencakup 19 migrasi tambahan. Pengujian memastikan 78 migrasi tertunda sebelumnya, urutan bridge, dan baseline tetap sama. Bukti historis disimpan pada fixture sebelumnya.
+
+## Risiko dan cakupan yang belum selesai
+
+- Integrasi penggajian, penilaian persediaan otomatis, hibah bersyarat, wakaf dan BOS/BOSP masih memerlukan pemetaan sumber serta kebijakan yang disetujui. Penilaian persediaan sarana memerlukan unit, akun, biaya dan bukti yang dipilih petugas. Belum ada pemindahan saldo awal atau posting ulang sejarah.
+- Alokasi uang muka lintas tagihan, potongan, beasiswa, pengembalian, pelepasan pembatasan dana, dan pembatalan donasi memerlukan kebijakan dan skenario lanjutan. Rekonsiliasi bank belum mencakup transaksi dalam perjalanan atau pencocokan banyak-ke-satu.
+- Profil ISAK 335 dan PSAK 118 sesuai kelayakan entitas, cakupan laporan komparatif dan ekspor yang lebih luas, dimensi proyek dan pihak lawan, serta konsolidasi belum lengkap. Penetapan standar dan penilaian kepatuhan memerlukan akuntan berwenang.
+- Uji beban dan konkurensi lintas transaksi berbeda, uji regresi seluruh alur terdampak, serta UAT akuntan masih perlu diselesaikan. Hasil sintetis tidak membuktikan saldo nyata.
+- Sebelum Production, lengkapi pemeriksaan DDL aktual terhadap sumber, verifikasi pencadangan serta pemulihan terisolasi, dan siapkan rencana pemulihan rilis. Bukti pemulihan data PTSAS aktual belum tersedia. Jangan menjalankan migrasi atau mengaktifkan flag sebelum gerbang tersebut terpenuhi.
+
+## Urutan berikutnya
+
+1. Tetapkan kebijakan pengakuan, badan hukum, dana, saldo awal, pembatalan dan perlakuan transaksi khusus bersama akuntan.
+2. Lengkapi integrasi yang disetujui secara bertahap, dengan referensi sumber, idempotensi, persetujuan dan rekonsiliasi.
+3. Jalankan pengujian konkurensi, regresi, dan UAT pada build hosting staging. Tinjau hasil bersama akuntan.
+4. Setelah gerbang rilis lulus, tinjau urutan migrasi PTSAS dan rencana pemulihan sebelum promosi. Aktifkan fitur hanya pada target yang terverifikasi.
+
+## Keputusan yang masih diperlukan
+
+| Keputusan | Dampak dan pendekatan aman |
+| --- | --- |
+| Pengakuan SPP, uang muka, potongan, beasiswa dan pengembalian | Tentukan waktu pengakuan, akun lawan, serta cara koreksi bersama akuntan. Pertahankan tagihan dan pembayaran existing sampai aturan disetujui. |
+| Dana terikat, zakat, wakaf, hibah bersyarat dan BOS/BOSP | Konfirmasi peran lembaga, batas penggunaan, pelepasan pembatasan dan penyajian. Jangan menyalin seluruh penerimaan sebagai pendapatan. |
+| Penggajian, persediaan, konsolidasi dan saldo awal | Tetapkan sumber yang berwenang, metode penilaian, entitas dan tanggal awal. Impor saldo hanya setelah rekonsiliasi dan persetujuan. |
+| Profil pelaporan | Akuntan menentukan standar yang berlaku bagi tiap badan hukum, termasuk kebutuhan pengungkapan dan laporan komparatif. Hasil saat ini belum merupakan opini kepatuhan. |
+
+## Prosedur promosi setelah disetujui
+
+1. Tinjau perubahan sumber dan hasil uji lokal serta VQE. Jalankan ulang pemeriksaan CI dan UAT hosting dengan peran terkait.
+2. Cocokkan ledger migrasi, struktur tabel, fungsi, pemicu, indeks dan kebijakan akses PTSAS dengan sumber. Hentikan bila ada perbedaan yang belum dijelaskan.
+3. Buat cadangan terenkripsi sesuai cakupan yang disetujui. Buktikan pemulihan data aplikasi, Auth dan Storage pada lingkungan terisolasi. Catat waktu pemulihan serta hasil verifikasi tanpa menyimpan kredensial di Git.
+4. Tinjau urutan 19 migrasi, jalankan pratinjau perubahan terhadap target yang telah diverifikasi dan siapkan prosedur pemulihan. Jangan melakukan pemostingan ulang transaksi historis.
+5. Setelah persetujuan rilis, terapkan migrasi tambahan secara berurutan, verifikasi ledger dan akses, lalu aktifkan fitur sesuai cakupan yang disetujui. Jika pemeriksaan gagal, hentikan promosi dan gunakan prosedur pemulihan yang telah diuji.
