@@ -4,6 +4,17 @@ import { buildStaffAttendanceRecap, validAttendanceRange, type StaffAttendanceRe
 import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
 import { calculateExamResult, DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, validExamRubric } from "../src/lib/tahfidzExamRubric";
 import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
+import { buildFinanceInstallments } from "../src/lib/financeInstallments";
+
+const installmentDates = ["2027-01-10", "2027-02-10", "2027-03-10"];
+const installmentItems = buildFinanceInstallments(["a", "b"], "fee", "Semester 1", 100, installmentDates);
+assert.deepEqual(installmentItems.map(item => item.amount), [34, 33, 33, 34, 33, 33]);
+assert.equal(installmentItems[2].period, "Semester 1 · Cicilan 3/3");
+assert.throws(() => buildFinanceInstallments(["a", "a"], "fee", "P", 100, installmentDates));
+assert.throws(() => buildFinanceInstallments(["a"], "fee", "P", 100, ["2027-02-30", "2027-03-01"]));
+assert.throws(() => buildFinanceInstallments(["a"], "fee", "P", 1, installmentDates));
+assert.throws(() => buildFinanceInstallments(["a"], "fee", "P", 100, ["2027-03-01", "2027-02-01"]));
+assert.throws(() => buildFinanceInstallments(Array.from({ length: 251 }, (_, i) => String(i)), "fee", "P", 100, installmentDates.slice(0, 2)));
 
 assert.equal(calculateDiniyahScore({ knowledge: 40, practice: 40, attitude: 20 }, { knowledge: 80, practice: 90, attitude: 100 }), 88);
 assert.equal(calculateDiniyahScore({ knowledge: 33.33, practice: 33.33, attitude: 33.34 }, { knowledge: 100, practice: 100, attitude: 100 }), 100);

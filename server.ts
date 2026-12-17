@@ -4017,6 +4017,21 @@ async function startServer() {
     } catch (error) { return financeRouteError(res, error); }
   });
 
+  app.post("/api/finance/installments", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadFinanceActor(uid);
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      requireFinanceRolePermission(actor, "finance.action.issue-bill");
+      const result = await createSupabaseFinanceBills(actor.tenantId, actor.uid, actor.role, req.body?.batch, true);
+      return res.status(201).json(result);
+    } catch (error) { return financeRouteError(res, error); }
+  });
+
   app.post("/api/finance/expenses", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });

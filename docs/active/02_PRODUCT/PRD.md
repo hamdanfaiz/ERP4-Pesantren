@@ -2,6 +2,8 @@
 
 > Penelusuran pengembangan dibandingkan Akademu tersedia dalam [audit kemampuan dan panduan operasional 17 Desember 2026](../00_PRODUCT/AKADEMU_CAPABILITY_AUDIT_2026-12-17.md). Gunakan bukti implementasi dan batas verifikasi pada audit tersebut untuk menyusun manual pengguna.
 
+> Tagihan cicilan membagi total per santri ke tanggal jatuh tempo yang dipilih, dengan penerbitan atomik dan pemeriksaan konflik tagihan lama.
+
 > Akuntansi mencakup program Tabungan Santri dengan persetujuan terpisah, aturan saldo minimum dan bulan penarikan, serta jurnal berpasangan. Saldo awal historis memerlukan rekonsiliasi sebelum dimasukkan.
 > Donasi dan Wakaf menyediakan simulasi zakat mal untuk emas, tabungan, dan perdagangan dengan konfirmasi haul serta harga emas acuan. Pencatatan penerimaan tetap melalui formulir transaksi berizin.
 

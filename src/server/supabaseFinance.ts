@@ -232,7 +232,7 @@ function validRequestId(value: unknown) {
   return id;
 }
 
-export async function createSupabaseFinanceBills(tenantIdentifier: string, actorId: string, role: string, value: unknown) {
+export async function createSupabaseFinanceBills(tenantIdentifier: string, actorId: string, role: string, value: unknown, installments = false) {
   const tenantId = await resolveTenantId(tenantIdentifier);
   const expected = expectedRole(role);
   if (!expected || !["admin", "super_admin"].includes(expected) || !value || typeof value !== "object" || Array.isArray(value)) throw new SupabaseFinanceError(403, "Hanya Admin tenant yang dapat menerbitkan tagihan.");
@@ -256,6 +256,10 @@ export async function createSupabaseFinanceBills(tenantIdentifier: string, actor
   const namesById = new Map(references.map((row) => [String(row.id), String(row.name)]));
   if (namesById.size !== feeTypeIds.length) throw new SupabaseFinanceError(400, "Pilih jenis tagihan aktif yang tersedia pada tenant ini.");
   const normalizedItems = items.map((item) => ({ studentId: item.studentId, feeType: namesById.get(item.feeTypeReferenceId)!, period: item.period, amount: item.amount, ...(item.dueDate ? { dueDate: item.dueDate } : {}), ...(item.paymentType ? { paymentType: item.paymentType } : {}) }));
+  if (installments) {
+    if (normalizedItems.length < 2 || normalizedItems.some((item) => !item.dueDate)) throw new SupabaseFinanceError(400, "Cicilan memerlukan sedikitnya dua tagihan dengan jatuh tempo.");
+    return rpc("create_tenant_finance_installment_bills", { t: tenantId, a: actorId, r: expected, items: normalizedItems, req: requestId });
+  }
   return rpc("create_tenant_finance_bills", { p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: expected, p_items: normalizedItems, p_client_request_id: requestId });
 }
 

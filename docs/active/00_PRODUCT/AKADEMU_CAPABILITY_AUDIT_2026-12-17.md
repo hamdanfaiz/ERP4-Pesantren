@@ -58,6 +58,12 @@ Saldo awal historis dan koreksi jurnal lama memerlukan rekonsiliasi tersendiri. 
 3. Pilih jenis tagihan dari referensi aktif, isi periode, nominal dan tanggal jatuh tempo bila diperlukan.
 4. Simpan dan periksa jumlah tagihan baru serta tagihan yang sudah ada. Ulangi untuk kelompok berikutnya jika melampaui 500 santri.
 
+### Tagihan cicilan
+
+Pada Keuangan dan Tagihan, pilih Terbitkan cicilan. Pilih jenis tagihan aktif, periode, total per santri, jumlah cicilan, tanggal jatuh tempo berurutan, dan santri. Pratinjau membagi rupiah utuh secara merata dan menempatkan sisa pembagian pada cicilan awal. Maksimal 500 tagihan per permintaan. Konflik dengan tagihan lama yang berbeda membatalkan seluruh penerbitan. Pembayaran tetap mengikuti alur tagihan biasa.
+
+Implementasi menggunakan `src/lib/financeInstallments.ts`, `src/components/FinanceInstallmentForm.tsx`, dan migrasi `20270522000000_finance_installment_bills.sql`. Uji transaksi sintetis di VQE mencakup pengulangan, konflik, dan batas akses. Penjadwalan pengingat dan pembebasan berbasis kebijakan masih memerlukan pengembangan.
+
 ### Penilaian Diniyah
 
 1. Siapkan mata pelajaran dan kurikulum/jenjang pada referensi Akademik.
