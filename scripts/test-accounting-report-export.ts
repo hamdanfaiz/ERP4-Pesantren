@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { jsPDF } from "jspdf";
+import { strFromU8, unzipSync } from "fflate";
+import { accountingWorkbook } from "../src/utils/accountingReportExport";
+
+const workbook = unzipSync(accountingWorkbook({
+  title: "Laporan & <uji>", subtitle: "Periode 2027", notes: "Catatan",
+  headers: ["Akun", "Nilai"],
+  rows: [
+    [{ text: '=HYPERLINK("x")' }, { text: "12345", numeric: true }],
+    [{ text: "00100" }, { text: "9007199254740993", numeric: true }],
+    [{ text: "Negatif" }, { text: "-25", numeric: true }],
+    [{ text: "Kontrol\u0001" }, { text: "=1+1", numeric: true }],
+  ],
+}));
+assert.deepEqual(Object.keys(workbook).sort(), [
+  "[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/workbook.xml", "xl/worksheets/sheet1.xml",
+].sort());
+const sheet = strFromU8(workbook["xl/worksheets/sheet1.xml"]);
+assert.match(sheet, /Laporan &amp; &lt;uji&gt;/);
+assert.match(sheet, /<c r="B5"><v>12345<\/v><\/c>/);
+assert.match(sheet, /t="inlineStr"><is><t xml:space="preserve">9007199254740993/);
+assert.match(sheet, /t="inlineStr"><is><t xml:space="preserve">00100/);
+assert.match(sheet, /<c r="B7"><v>-25<\/v><\/c>/);
+assert.doesNotMatch(sheet, /<f>|\u0001/);
+const font = readFileSync("src/assets/fonts/Amiri-Regular.ttf");
+assert.equal(createHash("sha256").update(font).digest("hex"), "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7");
+const pdf = new jsPDF();
+pdf.addFileToVFS("Amiri-Regular.ttf", font.toString("base64"));
+pdf.addFont("Amiri-Regular.ttf", "Amiri", "normal");
+pdf.setFont("Amiri");
+for (const char of "Aالعربية") assert.ok(pdf.getFont().metadata.characterToGlyph(char.codePointAt(0)!) > 0);
+pdf.text("Laporan العربية", 10, 10);
+assert.match(pdf.output(), /\/FontFile2/);
+console.log("Ekspor buku kerja akuntansi lulus.");

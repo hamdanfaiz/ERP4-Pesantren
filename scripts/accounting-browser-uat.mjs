@@ -62,6 +62,7 @@ export async function runAccountingBrowser(origin, { email, password }, { report
       await evaluate(`(${element}).click()`);
     };
     await command('Runtime.enable'); await command('Network.enable'); await command('Page.enable');
+    await command('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: profile });
     await command('Page.navigate', { url: origin });
     await click('Masuk ke Sistem');
     await wait(() => evaluate('Boolean(document.querySelector("#login-email"))'), 'Form login tidak muncul.');
@@ -95,6 +96,17 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
             const p = h?.parentElement; return JSON.stringify({ text: p?.innerText, selects: Array.from(p?.querySelectorAll('select') || []).map(s => s.selectedIndex),
               disabled: p?.querySelector('button')?.disabled, alerts: Array.from(document.querySelectorAll('main [role=alert]')).map(e => e.textContent) }); })()`);
           throw new Error('Perbandingan laporan gagal. ' + status);
+        }
+        await click('Lihat laporan');
+        await wait(() => evaluate(`Boolean(${find('Ekspor Excel')})`), 'Ekspor laporan tidak tersedia.');
+        for (const [label, filename, magic] of [
+          ['Ekspor Excel', 'laporan-keuangan.xlsx', 'PK'],
+          ['Ekspor PDF', 'laporan-keuangan.pdf', '%PDF'],
+        ]) {
+          await click(label);
+          await wait(() => existsSync(path.join(profile, filename)) &&
+            readFileSync(path.join(profile, filename)).subarray(0, magic.length).toString() === magic,
+            'Berkas ekspor tidak valid: ' + filename);
         }
       }
     }

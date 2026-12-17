@@ -86,6 +86,8 @@ jobs:
 
       - name: Verify accounting report comparisons
         run: npm run test:accounting-report-comparison
+      - name: Verify accounting report exports
+        run: npm run test:accounting-report-export
 
       - name: Keep private RLS helpers out of the Data API
         run: npm run test:private-api-schema

@@ -5,6 +5,7 @@ import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPTabs } from "./ERPDesignSystem";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
+import { downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[] };
@@ -1118,6 +1119,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   const [cashOffset, setCashOffset] = useState(0);
   const [tags, setTags] = useState<Record<string, Row>>({});
   const [archived, setArchived] = useState(false);
+  const [archivedNotes, setArchivedNotes] = useState("");
   const [comparisonCurrent, setComparisonCurrent] = useState("");
   const [comparisonPrevious, setComparisonPrevious] = useState("");
   const [comparison, setComparison] = useState<ReturnType<typeof compareAccountingReports> | null>(null);
@@ -1126,7 +1128,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
     if (entity) setData(await request("reports?" + new URLSearchParams({ entity })));
   }, [entity]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
-  useEffect(() => { setResult(null); setArchived(false); setCashRows([]); setCashOffset(0); }, [period, template, unit, fund, cashAccount]);
+  useEffect(() => { setResult(null); setArchived(false); setArchivedNotes(""); setCashRows([]); setCashOffset(0); }, [period, template, unit, fund, cashAccount]);
   async function mutate(payload: Row) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -1140,7 +1142,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function preview() {
-    setError(""); setResult(null); setArchived(false);
+    setError(""); setResult(null); setArchived(false); setArchivedNotes("");
     try {
       const q = new URLSearchParams({ entity, template, period, unit, fund });
       setResult(await request("report-preview?" + q));
@@ -1148,7 +1150,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   }
   async function openRun(id: string) {
     setError(""); setResult(null);
-    try { const run = await request("report-run?" + new URLSearchParams({ entity, id })); setResult(run.snapshot); setArchived(true); }
+    try { const run = await request("report-run?" + new URLSearchParams({ entity, id })); setResult(run.snapshot); setArchived(true); setArchivedNotes(run.notes || ""); }
     catch (e) { setError((e as Error).message); }
   }
   async function compareRuns() {
@@ -1175,11 +1177,37 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   const templates = data.templates || [];
   const cashAccounts = accounts.filter((a) => (data.mappings || []).some((m: Row) =>
     m.template_id === template && m.account_id === a.id && m.is_cash));
+  function exportTable(): ExportTable | null {
+    if (!result) return null;
+    const cell = (value: unknown, numeric = false) => ({ text: String(value ?? ""), numeric });
+    const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
+    const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
+    return {
+      title: "Laporan keuangan",
+      subtitle: String(result.startsOn || "") + " – " + String(result.endsOn || "") +
+        " · Versi templat " + String(result.templateVersion || "") + " · " + unitName + " · " + fundName,
+      summary: [
+        "Aset " + money(result.assets) + " · Liabilitas " + money(result.liabilities) + " · Aset neto " + money(result.netAssetsIncludingResult),
+        "Penghasilan " + money(result.periodIncome) + " · Beban " + money(result.periodExpense),
+        "Kas awal " + money(result.openingCash) + " · Arus kas terklasifikasi " + money(result.classifiedCashFlow) + " · Kas akhir " + money(result.closingCash),
+      ],
+      notes: archived ? archivedNotes : undefined,
+      headers: ["Kode", "Akun", "Kelompok", "Dana", "Awal", "Mutasi", "Akhir"],
+      rows: (result.rows || []).map((r: Row) => [cell(r.code), cell(r.label), cell(reportSectionLabels[r.section] || r.section),
+        cell(r.fundId ? funds.find(f => f.id === r.fundId)?.name || r.fundId : "Tanpa dana"),
+        cell(r.opening, true), cell(r.movement, true), cell(r.closing, true)]),
+    };
+  }
+  async function exportPdf() {
+    const table = exportTable();
+    if (!table) return;
+    try { await downloadAccountingPdf(table); } catch { setError("Laporan PDF belum dapat diunduh."); }
+  }
   function exportCsv() {
     if (!result) return;
     const escape = (v: unknown) => {
       let s = String(v ?? "");
-      if (/^[=+@\t\r]/.test(s) || /^-[^\d]/.test(s)) s = "'" + s;
+      if (/^\s*[=+@]/.test(s) || /^\s*-[^\d]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
       return '"' + s.replace(/"/g, '""') + '"';
     };
     const rows = [["Kode", "Akun", "Kelompok", "Awal", "Mutasi", "Akhir"],
@@ -1214,7 +1242,14 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
           <td className="p-2">{r.code} · {r.label}</td><td>{reportSectionLabels[r.section] || r.section}</td>
           <td>{money(r.opening)}</td><td>{money(r.movement)}</td><td>{money(r.closing)}</td>
         </tr>)}</tbody></table></div>
-        <button className={field} onClick={exportCsv}>Ekspor CSV</button>
+        <div className="flex flex-wrap gap-2">
+          <button className={field} onClick={exportCsv}>Ekspor CSV</button>
+          <button className={field} onClick={() => {
+            const table = exportTable(); if (!table) return;
+            try { downloadAccountingWorkbook(table); } catch { setError("Laporan Excel belum dapat diunduh."); }
+          }}>Ekspor Excel</button>
+          <button className={field} onClick={exportPdf}>Ekspor PDF</button>
+        </div>
         {!archived && selectedPeriod?.status === "closed" && can("erp.action.create-journal") && <div className="flex flex-wrap gap-2">
           <textarea className={field} placeholder="Catatan atas laporan keuangan" value={notes} onChange={(e) => setNotes(e.target.value)} />
           <button className={button} disabled={busy || notes.trim().length < 3 || !result.balanced || !result.cashReconciled
