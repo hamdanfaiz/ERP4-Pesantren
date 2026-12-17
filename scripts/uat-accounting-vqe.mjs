@@ -286,7 +286,7 @@ try {
   assert.ok(!sppFee.error && sppFee.data?.name, 'Jenis SPP uji belum tersedia.');
   const sppBill = await admin.from('finance_bills').insert({ id: sppBillId, tenant_id: t, candidate_id: sppCandidateId,
     student_name: 'Calon Uji Akuntansi', grade: sppGrade.data.name, fee_type: sppFee.data.name, period: 'UAT', amount: 100,
-    paid_amount: 100, status: 'paid', payment_type: 'tuition', bill_date: '2027-01-02', paid_at: '2027-01-01',
+    paid_amount: 100, status: 'paid', payment_type: 'tuition', bill_date: '2027-01-02', due_date: '2027-01-12', paid_at: '2027-01-01',
     receipt_no: 'UAT-ACCOUNTING', created_by_user_id: browserLogin.uid, organization_unit_id: unit });
   assert.ok(!sppBill.error, 'Tagihan uji gagal dibuat: ' + (sppBill.error?.message || ''));
   const sppLedger = await admin.from('finance_ledger').insert({ id: sppLedgerId, tenant_id: t, source_id: sppBillId,
@@ -332,9 +332,9 @@ try {
   assert.equal(corrected.linked_gl_balance, '100'); assert.ok(corrected.reversal_review > 0);
   const agingQuery = 'spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-05-01' });
   const sppAging = (await api(agingQuery, maker)).aging;
-  assert.equal(sppAging.basis, 'bill_date');
-  assert.equal(sppAging.buckets.length, 4);
-  assert.equal(sppAging.buckets[3].linkedGl, '100');
+  assert.equal(sppAging.basis, 'due_date');
+  assert.equal(sppAging.buckets.length, 6);
+  assert.equal(sppAging.buckets[4].linkedGl, '100');
   assert.equal(sppAging.buckets[3].operational, '0');
   assert.deepEqual((await api(agingQuery + '&offset=100', maker)).aging, sppAging);
   await api(agingQuery, outsider, null, 400);

@@ -773,7 +773,7 @@ function SppReconciliation({ entity }: { entity: string }) {
   }
   return <div className={panel}>
     <h3 className="font-semibold">Pencocokan piutang SPP</h3>
-    <p className="text-sm text-slate-500">Bandingkan tagihan dan penerimaan operasional dengan jurnal SPP terposting yang terhubung. Umur dihitung sejak tanggal tagihan.</p>
+    <p className="text-sm text-slate-500">Bandingkan tagihan dan penerimaan operasional dengan jurnal SPP terposting yang terhubung. Keterlambatan dihitung dari tanggal jatuh tempo.</p>
     <label className="grid gap-1 text-sm">Tanggal batas<input className={field} type="date" value={cutoff}
       onChange={(e) => { setCutoff(e.target.value); setResult(null); }} /></label>
       <button className={button} disabled={!entity || !cutoff} onClick={() => load(0)}>Tampilkan hasil pencocokan</button>
@@ -782,7 +782,7 @@ function SppReconciliation({ entity }: { entity: string }) {
       <p>Saldo operasional {money(result.operational)} · Buku besar terhubung {money(result.linkedGl)} · Selisih {money(result.difference)}</p>
       {result.aging && <div className="space-y-2">
         <h4 className="font-semibold">Umur piutang SPP</h4>
-        <p className="text-sm text-slate-500">Dihitung sejak tanggal tagihan hingga tanggal batas. Saldo kredit ditampilkan terpisah.</p>
+        <p className="text-sm text-slate-500">Dihitung dari jatuh tempo hingga tanggal batas. Tagihan tanpa jatuh tempo dikelompokkan terpisah. Saldo kredit ditampilkan terpisah.</p>
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
           {["Umur", "Operasional", "Buku besar"].map(h => <th key={h} className="p-2">{h}</th>)}
         </tr></thead><tbody>{(result.aging.buckets || []).map((b: Row) => <tr key={b.label} className="border-t border-slate-300 dark:border-slate-700">
@@ -791,9 +791,9 @@ function SppReconciliation({ entity }: { entity: string }) {
       </div>}
       {!!result.reversalReview && <p role="status">Ada jurnal pembalik yang perlu ditinjau secara manual sebelum menyimpulkan selisih.</p>}
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
-        {["Tagihan", "Tanggal", "Umur", "Operasional", "Buku besar"].map((h) => <th key={h} className="p-2">{h}</th>)}
+        {["Tagihan", "Jatuh tempo", "Hari lewat tempo", "Operasional", "Buku besar"].map((h) => <th key={h} className="p-2">{h}</th>)}
       </tr></thead><tbody>{(result.rows || []).map((r: Row) => <tr key={r.id} className="border-t border-slate-300 dark:border-slate-700">
-        <td className="p-2">{r.fee_type} · {r.id.slice(0, 8)}</td><td>{r.bill_date}</td><td>{r.age_days} hari</td>
+        <td className="p-2">{r.fee_type} · {r.id.slice(0, 8)}</td><td>{r.due_date || "Belum ditetapkan"}</td><td>{r.age_days == null ? "—" : Math.max(0, r.age_days) + " hari"}</td>
         <td>{money(r.operational_balance)}</td><td>{money(r.linked_gl_balance)}</td>
       </tr>)}</tbody></table></div>
       {offset > 0 && <button className={field} onClick={() => load(Math.max(0, offset - 100))}>Sebelumnya</button>}{" "}
