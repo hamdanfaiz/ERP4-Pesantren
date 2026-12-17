@@ -74,6 +74,14 @@ export async function runAccountingBrowser(origin, { email, password }, { report
     await wait(() => evaluate('Boolean(document.querySelector(".erp-shell-sidebar"))'), 'Dashboard tidak terbuka.');
     await click('Keuangan & Anggaran (ERP)'); await click('Akuntansi');
     await wait(() => evaluate('Boolean(document.querySelector("main")?.innerText.includes("Bagan Akun"))'), 'Akuntansi tidak terbuka.');
+    // Select the fixture explicitly; another legal entity may sort first.
+    const entitySelect = `Array.from(document.querySelectorAll('main select')).find(s => Array.from(s.options).some(o => o.value === ${JSON.stringify(entity)}))`;
+    try { await wait(() => evaluate(`Boolean(${entitySelect})`), 'Entitas uji tidak tersedia.', 20000); }
+    catch (error) {
+      const state = await evaluate(`JSON.stringify({url:location.pathname, selects:Array.from(document.querySelectorAll('main select')).map(s=>({label:s.options[0]?.textContent, count:s.options.length})), alerts:Array.from(document.querySelectorAll('main [role=alert]')).map(e=>e.textContent), heading:document.querySelector('main h2')?.textContent})`);
+      throw new Error(error.message + ' · ' + state + ' · HTTP ' + failures.join(', '));
+    }
+    await evaluate(`(() => { const s = ${entitySelect}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(entity)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan', 'Pencocokan Bank', 'Utang Pemasok', 'Aset Tetap', 'RKAT vs Buku Besar', 'Penggunaan Dana', 'Jurnal Pengeluaran', 'Persediaan Sarana', 'Jurnal Koperasi', 'Pratinjau SPP', 'Jurnal Donasi']) {
       const tab = `Array.from(document.querySelectorAll('[aria-label="Bagian Akuntansi"] button')).find(b => b.textContent.trim() === ${JSON.stringify(label)})`;
       try { await wait(() => evaluate(`Boolean(${tab})`), 'Tab tidak ditemukan: ' + label); }
@@ -102,11 +110,17 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
         await selectValue(groupEntity); await selectValue(groupBank);
         await wait(() => evaluate('document.querySelector("main").innerText.includes("2 baris buku besar")'), 'Hasil pencocokan kelompok tidak tampil.');
         await selectValue(entity);
+        await wait(() => evaluate(`Array.from(document.querySelectorAll('main select')).some(s => s.value === ${JSON.stringify(entity)})`),
+          'Badan hukum uji belum dipilih kembali.');
       }
       if (label === 'Laporan Keuangan') {
         const selectRun = async (id, placeholder) => {
           const expression = `Array.from(document.querySelectorAll('select')).find(s => s.options[0]?.textContent === ${JSON.stringify(placeholder)} && Array.from(s.options).some(o => o.value === ${JSON.stringify(id)}))`;
-          await wait(() => evaluate(`Boolean(${expression})`), 'Laporan pembanding tidak tersedia.');
+          try { await wait(() => evaluate(`Boolean(${expression})`), 'Laporan tidak tersedia: ' + placeholder, 15000); }
+          catch (error) {
+            const state = await evaluate(`JSON.stringify({selects:Array.from(document.querySelectorAll('select')).filter(s => /Laporan (utama|pembanding)|Pilih badan hukum/.test(s.options[0]?.textContent || '')).map(s => ({label:s.options[0].textContent, value:s.value, options:Array.from(s.options).map(o=>o.value)})), alerts:Array.from(document.querySelectorAll('main [role=alert]')).map(e=>e.textContent)})`);
+            throw new Error(error.message + ' · ' + state);
+          }
           await evaluate(`(() => { const s = ${expression}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(id)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
         };
         await selectRun(report, 'Laporan utama'); await selectRun(previousReport, 'Laporan pembanding'); await click('Bandingkan');

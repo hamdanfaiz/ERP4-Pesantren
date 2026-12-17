@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
+import { nonprofitReportTable, nonprofitSections } from "../src/utils/accountingNonprofitReports";
 
 const previous: ReportSnapshot = { templateId: "t", periodId: "p1", unitId: null, fundId: null, startsOn: "2026-01-01",
   rows: [{ accountId: "a", fundId: "f", code: "001", label: "Kas & bank", section: "asset", movement: "-10", closing: "9007199254740993" }] };
@@ -24,6 +25,17 @@ const statementRows = [
   ["expense_with", "0", "10", "10"],
 ].map(([section, opening, movement, closing]) => ({ section, code: section, label: section, opening, movement, closing }));
 const [position, changes] = financialStatementSections(statementRows);
+const nonprofit = { startsOn: "2026-01-01", endsOn: "2026-12-31", templateVersion: 1, rows: statementRows,
+  cashFlows: [{ category: "operating", receipt: "40", payment: "10" }],
+  openingCash: "70", closingCash: "100", unmapped: 0, untaggedCash: 0 };
+const nonprofitParts = nonprofitSections(nonprofit, "Kebijakan uji");
+assert.equal(nonprofitParts.performance.rows.at(-1)?.at(-1)?.text, "30");
+assert.deepEqual(nonprofitParts.cash.rows.slice(-2).map(r => r.at(-1)?.text), ["70", "100"]);
+const nonprofitBook = unzipSync(accountingWorkbook(nonprofitReportTable(nonprofit, "Kebijakan uji", "bundle", "Semua unit")));
+assert.equal(Object.keys(nonprofitBook).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).length, 5);
+assert.match(strFromU8(nonprofitBook["xl/workbook.xml"]), /Catatan atas laporan keuangan/);
+assert.match(strFromU8(nonprofitBook["xl/worksheets/sheet5.xml"]), /Kebijakan uji/);
+assert.match(nonprofitReportTable({ ...nonprofit, unmapped: 1 }, "", "position", "Semua unit").summary!.join(" "), /Draf/);
 assert.deepEqual(position.rows.slice(-3).map(row => row[3].text), ["100", "20", "80"]);
 assert.deepEqual(changes.rows.map(row => row.map(cell => cell.text)), [
   ["Tanpa pembatasan", "40", "10", "50"], ["Dengan pembatasan", "0", "30", "30"], ["Total", "40", "40", "80"],

@@ -101,6 +101,95 @@ try {
   }
   const base = payload => ({ ...payload, entityId: entity });
   await api('snapshot', null, null, 401);
+  const dimEntity = (await mutate('mutations', maker, { action: 'create_entity', code: 'DIM', name: 'Entitas dimensi uji' })).id;
+  const dimBase = payload => ({ ...payload, entityId: dimEntity });
+  const cc = (await mutate('mutations', maker, dimBase({ action: 'create_dimension', dimensionKind: 'cost_center', code: 'CC', name: 'Pusat biaya uji' }))).id;
+  const project = (await mutate('mutations', maker, dimBase({ action: 'create_dimension', dimensionKind: 'project', code: 'PR', name: 'Proyek uji' }))).id;
+  const dimCash = (await mutate('mutations', maker, dimBase({ action: 'create_account', code: '1', name: 'Kas',
+    kind: 'asset', normalSide: 'debit', postingAllowed: true }))).id;
+  const dimIncome = (await mutate('mutations', maker, dimBase({ action: 'create_account', code: '4', name: 'Pendapatan',
+    kind: 'income', normalSide: 'credit', postingAllowed: true }))).id;
+  const dimPeriod = (await mutate('mutations', maker, dimBase({ action: 'create_period', name: '2026',
+    startsOn: '2026-01-01', endsOn: '2026-12-31' }))).id;
+  const dimJournal = (await mutate('mutations', maker, dimBase({ action: 'create_journal', date: '2026-11-01', description: 'Dimensi uji',
+    lines: [{ accountId: dimCash, costCenterId: cc, projectId: project, debit: '100', credit: '0' },
+      { accountId: dimIncome, costCenterId: cc, projectId: project, debit: '0', credit: '100' }] }))).id;
+  await mutate('mutations', checker, dimBase({ action: 'post_journal', id: dimJournal }));
+  const ledgerQuery = 'ledger?' + new URLSearchParams({ entity: dimEntity, account: dimCash, period: dimPeriod });
+  const ledgerBefore = await api(ledgerQuery, maker);
+  assert.equal(ledgerBefore.count, 1);
+  assert.equal(ledgerBefore.closing, '100');
+  await api(ledgerQuery, outsider, null, 400);
+  const dimQuery = 'dimension-report?' + new URLSearchParams({ entity: dimEntity, period: dimPeriod, costCenter: cc, project });
+  const dimReport = await api(dimQuery, maker);
+  assert.equal(dimReport.count, 2);
+  assert.ok(dimReport.revision);
+  await api(dimQuery, outsider, null, 400);
+  const dimReverse = (await mutate('mutations', maker, dimBase({ action: 'reverse_journal', id: dimJournal,
+    date: '2026-11-02', description: 'Pembalik dimensi uji' }))).id;
+  const dimDetail = await api('journal?' + new URLSearchParams({ entity: dimEntity, id: dimReverse }), maker);
+  assert.ok(dimDetail.lines.every(l => l.costCenterId === cc && l.projectId === project));
+  await mutate('mutations', checker, dimBase({ action: 'post_journal', id: dimReverse }));
+  const ledgerAfter = await api(ledgerQuery, maker);
+  assert.equal(ledgerAfter.count, 2);
+  assert.equal(ledgerAfter.closing, '0');
+  assert.notEqual(ledgerAfter.revision, ledgerBefore.revision);
+  assert.notEqual((await api(dimQuery, maker)).revision, dimReport.revision);
+  const taxAccount = (await mutate('mutations', maker, dimBase({ action: 'create_account', code: '2', name: 'Utang pajak',
+    kind: 'liability', normalSide: 'credit', postingAllowed: true }))).id;
+  async function dimPost(description, lines) {
+    const id = (await mutate('mutations', maker, dimBase({ action: 'create_journal', date: '2026-11-05', description, lines }))).id;
+    await mutate('mutations', checker, dimBase({ action: 'post_journal', id }));
+    return id;
+  }
+  const taxJournal = await dimPost('Pajak uji', [{ accountId: dimCash, debit: '25', credit: '0' },
+    { accountId: taxAccount, debit: '0', credit: '25' }]);
+  const taxRule = (await mutate('tax-mutations', maker, dimBase({ action: 'create_rule', taxType: 'pph23', direction: 'payable',
+    name: 'Pajak uji', legalBasis: 'Kebijakan sintetis', startsOn: '2026-01-01' }))).id;
+  await mutate('tax-mutations', maker, dimBase({ action: 'approve_rule', id: taxRule }), 409);
+  await mutate('tax-mutations', checker, dimBase({ action: 'approve_rule', id: taxRule }));
+  const taxEntry = (await mutate('tax-mutations', maker, dimBase({ action: 'create_entry', ruleId: taxRule, date: '2026-11-05',
+    journalId: taxJournal, lineNo: 2, baseAmount: '1000', taxAmount: '25', evidence: 'Bukti sintetis' }))).id;
+  await mutate('tax-mutations', checker, dimBase({ action: 'approve_entry', id: taxEntry }));
+  const settlement = await dimPost('Pelunasan pajak uji', [{ accountId: taxAccount, debit: '25', credit: '0' },
+    { accountId: dimCash, debit: '0', credit: '25' }]);
+  await mutate('tax-mutations', maker, dimBase({ action: 'settle', id: taxEntry, journalId: settlement, lineNo: 1, evidence: 'Bukti pelunasan uji' }));
+  const taxQuery = 'tax?' + new URLSearchParams({ entity: dimEntity, starts: '2026-01-01', ends: '2026-12-31' });
+  const taxReport = await api(taxQuery, maker);
+  assert.equal(taxReport.entries[0].outstanding, '0');
+  await api(taxQuery, outsider, null, 400);
+  const correctionJournal = await dimPost('Pajak koreksi uji', [{ accountId: dimCash, debit: '10', credit: '0' },
+    { accountId: taxAccount, debit: '0', credit: '10' }]);
+  const correctionEntry = (await mutate('tax-mutations', maker, dimBase({ action: 'create_entry', ruleId: taxRule,
+    date: '2026-11-05', journalId: correctionJournal, lineNo: 2, baseAmount: '400', taxAmount: '10', evidence: 'Bukti koreksi uji' }))).id;
+  await mutate('tax-mutations', checker, dimBase({ action: 'approve_entry', id: correctionEntry }));
+  const taxReversal = (await mutate('mutations', maker, dimBase({ action: 'reverse_journal', id: correctionJournal,
+    date: '2026-11-06', description: 'Pembalik pajak uji' }))).id;
+  await mutate('mutations', checker, dimBase({ action: 'post_journal', id: taxReversal }));
+  const voidRequest = (await mutate('tax-mutations', maker, dimBase({ action: 'request_void', id: correctionEntry,
+    journalId: taxReversal, lineNo: 2, reason: 'Koreksi sintetis' }))).id;
+  await mutate('tax-mutations', checker, dimBase({ action: 'approve_void', id: voidRequest }));
+  const correctedTax = (await api(taxQuery, maker)).entries.find(e => e.id === correctionEntry);
+  assert.equal(correctedTax.voided, true);
+  assert.equal(correctedTax.outstanding, '0');
+  const policy = (await mutate('presentation-mutations', maker, dimBase({ action: 'create', name: 'Kebijakan uji',
+    rationale: 'Klasifikasi sintetis', mappings: [{ accountId: dimIncome, category: 'operating' }] }))).id;
+  await mutate('presentation-mutations', maker, dimBase({ action: 'approve', id: policy }), 409);
+  await mutate('presentation-mutations', checker, dimBase({ action: 'approve', id: policy }));
+  const presentation = await api('presentation?' + new URLSearchParams({ entity: dimEntity, policy, period: dimPeriod }), maker);
+  assert.equal(presentation.rows.find(r => r.code === '4').category, 'operating');
+  await mutate('mutations', maker, dimBase({ action: 'close_period', id: dimPeriod, reason: 'Tutup periode UKTM uji' }));
+  const measurePayload = dimBase({ action: 'create', periodId: dimPeriod, policyId: policy, base: 'operating',
+    name: 'Ukuran uji', explanation: 'Penjelasan perhitungan dan manfaat uji',
+    items: [{ label: 'Penyesuaian uji', line: 'Pendapatan', reason: 'Alasan uji', amount: '5', tax: '1', nci: '0' }] });
+  const measure = (await mutate('management-measures', maker, measurePayload)).id;
+  await mutate('management-measures', maker, dimBase({ action: 'approve', id: measure }), 409);
+  await mutate('management-measures', checker, dimBase({ action: 'approve', id: measure }));
+  const measuresQuery = 'management-measures?' + new URLSearchParams({ entity: dimEntity });
+  const measureRow = (await api(measuresQuery, maker)).measures.find(m => m.id === measure);
+  assert.equal(measureRow.snapshot.measureAmount, '5');
+  assert.ok(measureRow.approved_at);
+  await api(measuresQuery, outsider, null, 404);
   const entity = (await mutate('mutations', maker, { action: 'create_entity', code: 'UAT', name: 'Badan hukum uji' })).id;
   await api('snapshot?entity=' + entity, outsider, null, 404);
   const cash = (await mutate('mutations', maker, base({ action: 'create_account', code: '1101', name: 'Kas',
@@ -123,6 +212,12 @@ try {
     mappings: [{ accountId: cash, section: 'asset', label: 'Kas', isCash: true },
       { accountId: income, section: 'income_without', label: 'Pendapatan' }] }))).id;
   await mutate('report-mutations', checker, base({ action: 'approve_template', id: template }));
+  const cashbookQuery = 'cashbook-report?' + new URLSearchParams({ entity, template, period, account: cash });
+  const cashbook = await api(cashbookQuery, maker);
+  assert.equal(cashbook.opening, '0');
+  assert.equal(cashbook.closing, '100');
+  assert.equal(cashbook.rows[0].balance, '100');
+  await api(cashbookQuery, outsider, null, 400);
   await mutate('report-mutations', maker, base({ action: 'tag_cashflow', journalId: journal, lineNo: 1,
     category: 'operating', reason: 'Penerimaan uji' }));
   const bank = (await mutate('bank-mutations', maker, base({ action: 'create', accountId: cash, reference: 'UAT',
@@ -194,6 +289,9 @@ try {
   const previousReport = (await mutate('report-mutations', maker, base({ action: 'save_report', templateId: template,
     periodId: previousPeriod, notes: 'Catatan pembanding uji' }))).id;
   await mutate('report-mutations', checker, base({ action: 'approve_report', id: previousReport }));
+  const reportList = await api('reports?' + new URLSearchParams({ entity }), maker);
+  assert.ok([report, previousReport].every(id => reportList.runs.some(r => r.id === id && r.approved_at)),
+    'Daftar laporan terverifikasi belum tersedia untuk entitas uji.');
   // Exercise the operational donation source in the same synthetic tenant, after reporting.
   const nextPeriod = (await mutate('mutations', maker, base({ action: 'create_period', name: '2027',
     startsOn: '2027-01-01', endsOn: '2027-12-31' }))).id;

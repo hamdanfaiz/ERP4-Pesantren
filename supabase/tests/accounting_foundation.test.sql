@@ -90,6 +90,34 @@ BEGIN
   result := public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','reverse_journal','entityId',ent,'id',journal,'date','2026-11-02','description','Koreksi uji'));
   reverse_id := (result->>'id')::uuid;
   PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',reverse_id));
+  -- Analytical dimensions survive posting and reversal and cannot cross entities.
+  DECLARE cc uuid; pr uuid; dim_j uuid; dim_rev uuid; foreign_ent uuid;
+  BEGIN
+    cc := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','create_dimension','entityId',ent,'dimensionKind','cost_center','code','CC','name','Pusat biaya'))->>'id')::uuid;
+    pr := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','create_dimension','entityId',ent,'dimensionKind','project','code','PR','name','Proyek'))->>'id')::uuid;
+    payload := jsonb_build_object('action','create_journal','entityId',ent,'date','2026-11-03','description','Dimensi uji',
+      'lines',jsonb_build_array(jsonb_build_object('accountId',cash,'debit','100','credit','0','costCenterId',cc,'projectId',pr),
+        jsonb_build_object('accountId',revenue,'debit','0','credit','100','costCenterId',cc,'projectId',pr)));
+    dim_j := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),payload)->>'id')::uuid;
+    PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',dim_j));
+    result := public.accounting_dimension_report(t,maker,'admin',ent,period,cc,pr,0);
+    IF (result->>'count')::integer <> 2 OR result->>'revision' IS NULL THEN RAISE EXCEPTION 'Dimension report incomplete'; END IF;
+    dim_rev := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','reverse_journal','entityId',ent,'id',dim_j,'date','2026-11-04','description','Pembalik dimensi'))->>'id')::uuid;
+    IF EXISTS (SELECT 1 FROM public.accounting_journal_lines WHERE journal_id=dim_rev AND
+      (cost_center_id IS DISTINCT FROM cc OR project_id IS DISTINCT FROM pr)) THEN RAISE EXCEPTION 'Reversal lost dimensions'; END IF;
+    PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',dim_rev));
+    foreign_ent := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','create_entity','code','DIM-OTHER','name','Entitas lain'))->>'id')::uuid;
+    PERFORM pg_temp.expect_error('22023',format('SELECT public.accounting_dimension_report(%L,%L,%L,%L,NULL,%L,NULL,0)',t,maker,'admin',foreign_ent,cc));
+    PERFORM pg_temp.expect_error('23503',format('SELECT public.accounting_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,maker,'admin',
+      jsonb_set(payload,'{lines,0,projectId}',to_jsonb(gen_random_uuid()::text),true)));
+    IF has_table_privilege('authenticated','public.accounting_cost_centers','SELECT')
+      OR has_function_privilege('authenticated','public.accounting_dimension_report(uuid,uuid,text,uuid,uuid,uuid,uuid,integer)','EXECUTE') THEN
+      RAISE EXCEPTION 'Direct dimension access must be denied'; END IF;
+  END;
   fund_id := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create_fund','entityId',ent,
     'code','D','name','Dana uji','restriction','external','terms','Tujuan uji'))->>'id')::uuid;
   INSERT INTO public.donation_campaigns(id,tenant_id,title,fund_type,target_amount,client_request_id,created_by,updated_by)
