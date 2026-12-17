@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { strFromU8, unzipSync } from "fflate";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const chrome = [process.env.CHROME_BIN, "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser",
+  ...[process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].filter(Boolean).map(dir => path.join(dir, "Google", "Chrome", "Application", "chrome.exe"))]
+  .find(file => file && existsSync(file));
+assert.ok(chrome, "Chrome diperlukan untuk uji unduhan laporan.");
+const bundle = await build({
+  stdin: { resolveDir: root, loader: "tsx", contents: `
+    import React from "react"; import { createRoot } from "react-dom/client";
+    import { FinanceReceivableAging } from "./src/components/FinanceReceivableAging";
+    import { FinanceCollectionReport } from "./src/components/FinanceCollectionReport";
+    import { StaffAttendanceRecap } from "./src/components/StaffAttendanceRecap";
+    import { TahfidzRankingExport } from "./src/components/TahfidzRankingExport";
+    import { academicReportCardTable } from "./src/lib/academicReportExport";
+    import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
+    const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,dueDate:"2026-12-01"};
+    const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
+      students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
+    const card=academicReportCardTable({studentName:"Santri Uji",nis:"123",className:"VII",status:"published",comment:"Baik",
+      lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]},"Semester 1");
+    createRoot(document.getElementById("root")).render(<>
+      <div id="aging"><FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" /></div>
+      <div id="collection"><FinanceCollectionReport bills={[bill]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit"
+        ledger={[{id:"l",type:"income",sourceType:"bill",sourceId:"b",amount:20,date:"2026-12-18T01:00:00Z"}]} /></div>
+      <div id="attendance"><StaffAttendanceRecap employees={[{id:"e",employeeNumber:"1",fullName:"Pegawai Uji",organizationUnitId:null}]}
+        records={[{employeeId:"e",workDate:"2026-12-18",status:"present"}]} units={[]} today="2026-12-18" /></div>
+      <div id="ranking"><TahfidzRankingExport ranking={ranking} /></div>
+      <div id="academic"><button onClick={()=>void downloadAccountingPdf(card,"rapor-akademik-test.pdf")}>PDF</button>
+        <button onClick={()=>downloadAccountingWorkbook(card,"rapor-akademik-test.xlsx")}>Excel</button></div>
+    </>);
+  ` },
+  bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
+  plugins: [{ name: "report-font-url", setup(builder) {
+    builder.onResolve({ filter: /Amiri-Regular\.ttf\?url$/ }, () => ({ path: "font", namespace: "fixture" }));
+    builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: 'export default "/font.ttf"', loader: "js" }));
+  } }],
+});
+const font = readFileSync(path.join(root, "src/assets/fonts/Amiri-Regular.ttf"));
+const server = createServer((req, res) => {
+  if (req.url === "/fixture.js") res.writeHead(200, { "content-type": "application/javascript" }).end(bundle.outputFiles[0].contents);
+  else if (req.url === "/font.ttf") res.writeHead(200, { "content-type": "font/ttf" }).end(font);
+  else if (req.url === "/") res.writeHead(200, { "content-type": "text/html" }).end('<!doctype html><div id="root"></div><script src="/fixture.js"></script>');
+  else res.writeHead(404).end();
+});
+await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+const profile = mkdtempSync(path.join(tmpdir(), "erp4-report-browser-"));
+const args = ["--headless=new", "--disable-background-networking", "--disable-extensions", "--disable-sync", "--no-first-run",
+  "--no-default-browser-check", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"];
+if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox");
+const browser = spawn(chrome, args, { windowsHide: true, stdio: "ignore" });
+let socket;
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function wait(check, label) {
+  for (let i = 0; i < 300; i++) { try { if (await check()) return; } catch { /* still loading */ } await delay(200); }
+  throw new Error("Timeout: " + label);
+}
+try {
+  const active = path.join(profile, "DevToolsActivePort");
+  await wait(() => existsSync(active), "Chrome");
+  const port = readFileSync(active, "utf8").split(/\r?\n/)[0];
+  const tab = await (await fetch("http://127.0.0.1:" + port + "/json/new?about:blank", { method: "PUT" })).json();
+  socket = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.addEventListener("open", resolve, { once: true }); socket.addEventListener("error", reject, { once: true }); });
+  let seq = 0; const pending = new Map();
+  socket.addEventListener("message", event => {
+    const message = JSON.parse(event.data), item = pending.get(message.id);
+    if (!item) return;
+    pending.delete(message.id); clearTimeout(item.timer);
+    if (message.error) item.reject(new Error(message.error.message)); else item.resolve(message.result);
+  });
+  const command = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++seq, timer = setTimeout(() => { pending.delete(id); reject(new Error(method + " timeout")); }, 10000);
+    pending.set(id, { resolve, reject, timer }); socket.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async expression => {
+    const result = await command("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true, userGesture: true });
+    if (result.exceptionDetails) throw new Error("Evaluasi halaman gagal.");
+    return result.result.value;
+  };
+  await command("Page.enable"); await command("Runtime.enable");
+  await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
+  await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
+  await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  for (const [section, stem] of [["aging", "umur-piutang-"], ["collection", "penerimaan-tagihan-"],
+    ["attendance", "rekap-kehadiran-pegawai-"], ["ranking", "peringkat-tahfidz-"], ["academic", "rapor-akademik-test"]]) {
+    for (const format of ["pdf", "xlsx"]) {
+      const label = format === "pdf" ? "PDF" : "Excel";
+      await evaluate(`(() => {const root=document.querySelector("#${section}"); const detail=root.querySelector("details"); if(detail) detail.open=true;
+        const button=[...root.querySelectorAll("button")].find(b=>b.textContent.includes("${label}")); if(!button) throw Error("Tombol hilang"); button.click();})()`);
+      const filename = section === "academic" ? stem + "." + format : section === "attendance"
+        ? stem + "2026-12-01-2026-12-18." + format : stem + "2026-12-18." + format;
+      const file = path.join(profile, filename);
+      await wait(() => existsSync(file) && readFileSync(file).length > 100, filename);
+      const bytes = readFileSync(file);
+      if (format === "pdf") assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
+      else {
+        assert.equal(bytes.subarray(0, 2).toString(), "PK");
+        const sheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
+        assert.match(sheet, /Santri Uji|Pegawai Uji/);
+      }
+    }
+  }
+  console.log("Unduhan PDF dan Excel laporan sintetis lulus.");
+} finally {
+  if (socket) socket.close();
+  browser.kill(); await new Promise(resolve => server.close(resolve)); await delay(700);
+  const resolved = path.resolve(profile);
+  assert.equal(path.dirname(resolved), path.resolve(tmpdir()));
+  assert.ok(path.basename(resolved).startsWith("erp4-report-browser-"));
+  rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+}
