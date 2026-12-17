@@ -74,3 +74,9 @@ Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting 
 3. Buat cadangan terenkripsi sesuai cakupan yang disetujui. Buktikan pemulihan data aplikasi, Auth dan Storage pada lingkungan terisolasi. Catat waktu pemulihan serta hasil verifikasi tanpa menyimpan kredensial di Git.
 4. Tinjau urutan 19 migrasi, jalankan pratinjau perubahan terhadap target yang telah diverifikasi dan siapkan prosedur pemulihan. Jangan melakukan pemostingan ulang transaksi historis.
 5. Setelah persetujuan rilis, terapkan migrasi tambahan secara berurutan, verifikasi ledger dan akses, lalu aktifkan fitur sesuai cakupan yang disetujui. Jika pemeriksaan gagal, hentikan promosi dan gunakan prosedur pemulihan yang telah diuji.
+
+## Pembaruan setelah penggabungan
+
+PR #324 telah digabung ke `main` pada `46eaa651aeedb3b3c9b398d61a78189f8b0e5b4e`. CI dan pengujian staging yang dicatat dalam PR lulus. Migrasi hanya diterapkan di VQE. PTSAS tetap memerlukan pemeriksaan dan bukti pemulihan sebelum aktivasi.
+
+Ekspor laporan Excel dan PDF ditambahkan pada perubahan lanjutan ini. Ekspor memuat periode, cakupan unit dan dana, rincian akun, ringkasan, arus kas langsung per aktivitas, serta catatan laporan arsip. Perpindahan kas internal dikecualikan dari aktivitas arus kas. Font Amiri berlisensi OFL disertakan untuk teks Arab dan Latin. Ekspor tidak mengubah jurnal atau saldo. Pengujian buku kerja dan unduhan tersedia di `scripts/test-accounting-report-export.ts` dan `scripts/accounting-browser-uat.mjs`.
