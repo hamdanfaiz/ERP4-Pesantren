@@ -5,7 +5,7 @@ import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPTabs } from "./ERPDesignSystem";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
-import { cashFlowSection, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
+import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[] };
@@ -1132,6 +1132,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   const [comparisonCurrent, setComparisonCurrent] = useState("");
   const [comparisonPrevious, setComparisonPrevious] = useState("");
   const [comparison, setComparison] = useState<ReturnType<typeof compareAccountingReports> | null>(null);
+  const [comparisonScope, setComparisonScope] = useState<Parameters<typeof comparativeReportTable>[1] | null>(null);
   const [comparing, setComparing] = useState(false);
   const refresh = useCallback(async () => {
     if (entity) setData(await request("reports?" + new URLSearchParams({ entity })));
@@ -1171,6 +1172,10 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
       const [current, previous] = runs.map((r) => r.snapshot as ReportSnapshot);
       if (current.startsOn <= previous.startsOn) throw new Error("Periode pembanding harus lebih awal.");
       setComparison(compareAccountingReports(current, previous));
+      setComparisonScope({ current: current.startsOn, previous: previous.startsOn,
+        unit: current.unitId ? units.find(u => u.id === current.unitId)?.name || current.unitId : "Semua unit",
+        fund: current.fundId ? funds.find(f => f.id === current.fundId)?.name || current.fundId : "Semua dana",
+        fundNames: Object.fromEntries(funds.map(f => [f.id, f.name])) });
     } catch (e) { setError((e as Error).message); }
     finally { setComparing(false); }
   }
@@ -1290,12 +1295,22 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
             placeholder="Laporan pembanding" />
           <button className={button} disabled={!comparisonCurrent || !comparisonPrevious || comparing} onClick={compareRuns}>Bandingkan</button>
         </fieldset>
-        {comparison && <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
+        {comparison && <><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
           {["Akun", "Mutasi utama", "Mutasi pembanding", "Saldo utama", "Saldo pembanding", "Selisih saldo"].map((h) => <th key={h} className="p-2">{h}</th>)}
         </tr></thead><tbody>{comparison.map((r) => <tr key={r.accountId + ":" + r.fundId} className="border-t border-slate-300 dark:border-slate-700">
           <td className="p-2">{r.code} · {r.label}</td><td>{money(r.currentMovement)}</td><td>{money(r.previousMovement)}</td>
           <td>{money(r.currentClosing)}</td><td>{money(r.previousClosing)}</td><td>{money(r.closingDifference)}</td>
-        </tr>)}</tbody></table></div>}
+        </tr>)}</tbody></table></div>
+        {comparisonScope && <div className="flex flex-wrap gap-2">
+          <button className={field} onClick={() => {
+            try { downloadAccountingWorkbook(comparativeReportTable(comparison, comparisonScope), "perbandingan-laporan.xlsx"); }
+            catch { setError("Perbandingan Excel belum dapat diunduh."); }
+          }}>Ekspor perbandingan Excel</button>
+          <button className={field} onClick={async () => {
+            try { await downloadAccountingPdf(comparativeReportTable(comparison, comparisonScope), "perbandingan-laporan.pdf"); }
+            catch { setError("Perbandingan PDF belum dapat diunduh."); }
+          }}>Ekspor perbandingan PDF</button>
+        </div>}</>}
       </div>
       {(data.runs || []).map((r: Row) => <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
         <span>{r.created_at} · {r.approved_by ? "Disetujui" : "Menunggu persetujuan"}</span>

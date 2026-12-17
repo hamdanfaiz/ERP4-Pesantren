@@ -3,7 +3,20 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
-import { accountingWorkbook, cashFlowSection, financialStatementSections } from "../src/utils/accountingReportExport";
+import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
+import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
+
+const previous: ReportSnapshot = { templateId: "t", periodId: "p1", unitId: null, fundId: null, startsOn: "2026-01-01",
+  rows: [{ accountId: "a", fundId: "f", code: "001", label: "Kas & bank", section: "asset", movement: "-10", closing: "9007199254740993" }] };
+const comparison = compareAccountingReports({ ...previous, periodId: "p2", startsOn: "2027-01-01",
+  rows: [{ ...previous.rows[0], movement: "5", closing: "9007199254740998" }] }, previous);
+const comparisonTable = comparativeReportTable(comparison, { current: "2027-01-01", previous: "2026-01-01",
+  unit: "Semua unit", fund: "Semua dana", fundNames: { f: "Dana pendidikan" } });
+assert.deepEqual(comparisonTable.rows[0].map(c => c.text), ["001", "Kas & bank", "Dana pendidikan", "5", "-10", "9007199254740998", "9007199254740993", "5"]);
+const comparisonSheet = strFromU8(unzipSync(accountingWorkbook(comparisonTable))["xl/worksheets/sheet1.xml"]);
+assert.match(comparisonSheet, /9007199254740998/);
+assert.match(comparisonSheet, /Kas &amp; bank/);
+assert.match(comparisonSheet, /<v>-10<\/v>/);
 
 const statementRows = [
   ["asset", "0", "100", "100"], ["liability", "0", "20", "20"],
