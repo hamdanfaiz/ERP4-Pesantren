@@ -2,7 +2,7 @@
 
 ## Status
 
-Cabang lokal `codex/accounting-foundation-20261217` berbasis `e35988fe44d6000c2709808f9e8c86370eccf8a1`. Perubahan belum di-commit atau di-push. Delapan belas migrasi tambahan telah diterapkan berurutan ke VQE staging setelah dry-run. PTSAS Production tidak diubah. Flag akuntansi tetap nonaktif secara bawaan dan belum diaktifkan pada hosting.
+Cabang `codex/accounting-foundation-20261217` berbasis `e35988fe44d6000c2709808f9e8c86370eccf8a1`, dikirim melalui PR #324. Delapan belas migrasi tambahan telah diterapkan berurutan ke VQE staging setelah dry-run. PTSAS Production tidak diubah. Flag akuntansi tetap nonaktif secara bawaan dan belum diaktifkan pada hosting. PR belum digabung. Validasi CI dan hosting perlu diselesaikan sebelum promosi.
 
 Panduan revisi 1.1 dipakai sebagai spesifikasi kemampuan adaptif. `finance_ledger`, transaksi operasional, dan konsumennya dipertahankan. Jurnal historis tidak dibuat atau diposting otomatis.
 
@@ -40,6 +40,7 @@ Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting 
 - Fixture sintetis VQE dinonaktifkan dan akun uji diblokir setelah pengujian. Catatan audit sintetis tetap tersimpan. Uji browser memakai server lokal, belum membuktikan deployment hosting.
 - Ledger migrasi PTSAS dibaca tanpa perubahan. Sebanyak 178 versi dan nama cocok dengan baseline repo, dengan 18 migrasi baru belum diterapkan. Sidik struktur kolom dan batasan pada 15 tabel terkait cocok dengan VQE. Pemeriksaan ini belum mencakup seluruh indeks, pemicu, fungsi, dan kebijakan akses.
 - Pemeriksaan katalog VQE menemukan 31 tabel akuntansi dengan RLS paksa, tanpa izin tabel langsung atau eksekusi fungsi untuk `anon` dan `authenticated`. Pemeriksaan performa setelah penambahan indeks tidak lagi melaporkan kunci asing akuntansi tanpa indeks. Peringatan perlindungan kata sandi bocor dan evaluasi RLS lain berlaku pada konfigurasi proyek yang sudah ada.
+- CI pertama menemukan manifest diagnostik PTSAS masih mengikat 178 berkas. Manifest dan inventaris risiko versi 17 Desember menambahkan 18 migrasi. Pengujian memastikan 78 migrasi tertunda sebelumnya, urutan bridge, dan baseline tetap sama. Bukti historis disimpan pada fixture 15 dan 16 Desember.
 
 ## Risiko dan cakupan yang belum selesai
 
