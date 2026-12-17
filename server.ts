@@ -3635,7 +3635,7 @@ async function startServer() {
     res.setHeader("Cache-Control", "no-store");
     try {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
-      const permissions: Record<string, string> = { create: "erp.action.create-journal", match: "erp.action.create-journal",
+      const permissions: Record<string, string> = { create: "erp.action.create-journal", match: "erp.action.create-journal", match_group: "erp.action.create-journal",
         unmatch: "erp.action.create-journal", approve: "erp.action.post-journal" };
       const permission = permissions[String(req.body?.payload?.action || "")];
       if (!permission) return res.status(400).json({ error: "Tindakan rekonsiliasi tidak valid." });

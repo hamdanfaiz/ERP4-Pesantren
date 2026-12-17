@@ -113,8 +113,45 @@ try {
     startsOn: '2026-11-01', endsOn: '2026-11-30', opening: '0', closing: '100',
     lines: [{ date: '2026-11-01', description: 'Penerimaan uji', amount: '100' }] }))).id;
   await mutate('bank-mutations', maker, base({ action: 'match', id: bank, lineNo: 1, journalId: journal, journalLine: 1 }));
+  const groupEntity = (await mutate('mutations', maker, { action: 'create_entity', code: 'UAT-G', name: 'Badan hukum kelompok uji' })).id;
+  const groupBase = payload => ({ ...payload, entityId: groupEntity });
+  const groupPeriod = (await mutate('mutations', maker, groupBase({ action: 'create_period', name: '2026',
+    startsOn: '2026-01-01', endsOn: '2026-12-31' }))).id;
+  const groupIncome = (await mutate('mutations', maker, groupBase({ action: 'create_account', code: '4101', name: 'Pendapatan',
+    kind: 'income', normalSide: 'credit', postingAllowed: true }))).id;
+  const groupCash = (await mutate('mutations', maker, groupBase({ action: 'create_account', code: '1102', name: 'Bank kelompok',
+    kind: 'asset', normalSide: 'debit', postingAllowed: true }))).id;
+  const groupJournals = [];
+  for (const amount of ['40', '60']) {
+    const id = (await mutate('mutations', maker, groupBase({ action: 'create_journal', date: '2026-11-02',
+      description: 'Penerimaan kelompok uji', lines: [{ accountId: groupCash, debit: amount, credit: '0' },
+        { accountId: groupIncome, debit: '0', credit: amount }] }))).id;
+    await mutate('mutations', checker, groupBase({ action: 'post_journal', id }));
+    groupJournals.push({ journalId: id, journalLine: 1 });
+  }
+  const groupBank = (await mutate('bank-mutations', maker, groupBase({ action: 'create', accountId: groupCash, reference: 'UAT-GRUP',
+    startsOn: '2026-11-01', endsOn: '2026-11-30', opening: '0', closing: '100',
+    lines: [{ date: '2026-11-02', description: 'Penerimaan kelompok', amount: '100' }] }))).id;
+  const groupPayload = groupBase({ action: 'match_group', id: groupBank, lineNo: 1, lines: groupJournals });
+  await mutate('bank-mutations', maker, { ...groupPayload, lines: [groupJournals[0], groupJournals[0]] }, 400);
+  await mutate('bank-mutations', maker, { ...groupPayload, lines: [groupJournals[0], { journalId: journal, journalLine: 1 }] }, 400);
+  const groupRequest = { requestId: randomUUID(), payload: groupPayload };
+  const grouped = await Promise.all([api('bank-mutations', maker, groupRequest), api('bank-mutations', maker, groupRequest)]);
+  assert.equal(grouped[0].id, grouped[1].id);
+  const groupQuery = 'bank?' + new URLSearchParams({ entity: groupEntity, id: groupBank });
+  const groupDetail = await api(groupQuery, maker);
+  assert.equal(groupDetail.matchCounts['1'], 2);
+  assert.equal(groupDetail.unmatchedGl.length, 0);
+  await api(groupQuery, outsider, null, 404);
+  await mutate('bank-mutations', maker, groupBase({ action: 'unmatch', id: groupBank, lineNo: 1 }));
+  assert.equal((await api(groupQuery, maker)).unmatchedGl.length, 2);
+  await mutate('bank-mutations', maker, groupPayload);
+  await mutate('mutations', maker, groupBase({ action: 'close_period', id: groupPeriod, reason: 'Penutupan kelompok uji' }));
   await mutate('mutations', maker, base({ action: 'close_period', id: period, reason: 'Penutupan uji' }));
   await mutate('bank-mutations', checker, base({ action: 'approve', id: bank }));
+  await mutate('bank-mutations', maker, groupBase({ action: 'approve', id: groupBank }), 409);
+  await mutate('bank-mutations', checker, groupBase({ action: 'approve', id: groupBank }));
+  await mutate('bank-mutations', maker, groupBase({ action: 'unmatch', id: groupBank, lineNo: 1 }), 409);
   const preview = await api('report-preview?' + new URLSearchParams({ entity, template, period }), maker);
   assert.equal(preview.balanced, true); assert.equal(preview.cashReconciled, true);
   const report = (await mutate('report-mutations', maker, base({ action: 'save_report', templateId: template,
@@ -428,7 +465,7 @@ try {
   await api(coopQuery, outsider, null, 404);
   if (process.env.ERP4_ACCOUNTING_BROWSER_UAT === 'true') {
     const { runAccountingBrowser } = await import('./accounting-browser-uat.mjs');
-    await runAccountingBrowser(origin, browserLogin, { report, previousReport });
+    await runAccountingBrowser(origin, browserLogin, { report, previousReport, groupBank, groupEntity, entity });
     if (process.env.ERP4_ACCOUNTING_HOSTED_UAT_URL) {
       const hosted = new URL(process.env.ERP4_ACCOUNTING_HOSTED_UAT_URL);
       assert.equal(hosted.protocol, 'https:');
@@ -454,7 +491,7 @@ try {
       if (build.parts?.locks !== expectedParts.locks) {
         console.warn('Sidik lockfile hosting berbeda. Verifikasi instalasi dari lockfile dilakukan terpisah di CI.');
       }
-      await runAccountingBrowser(hosted.origin, browserLogin, { report, previousReport });
+      await runAccountingBrowser(hosted.origin, browserLogin, { report, previousReport, groupBank, groupEntity, entity });
     }
   }
   console.log('UAT API akuntansi VQE lulus.');

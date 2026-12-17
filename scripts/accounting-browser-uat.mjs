@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 // Only an isolated browser profile is used. Credentials remain in memory.
-export async function runAccountingBrowser(origin, { email, password }, { report, previousReport }) {
+export async function runAccountingBrowser(origin, { email, password }, { report, previousReport, groupBank, groupEntity, entity }) {
   const chrome = process.env.CHROME_BIN || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe');
   assert.ok(existsSync(chrome), 'Chrome tidak ditemukan.');
   const profile = mkdtempSync(path.join(tmpdir(), 'erp4-accounting-browser-'));
@@ -76,7 +76,11 @@ export async function runAccountingBrowser(origin, { email, password }, { report
     await wait(() => evaluate('Boolean(document.querySelector("main")?.innerText.includes("Bagan Akun"))'), 'Akuntansi tidak terbuka.');
 for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan', 'Pencocokan Bank', 'Utang Pemasok', 'Aset Tetap', 'RKAT vs Buku Besar', 'Penggunaan Dana', 'Jurnal Pengeluaran', 'Persediaan Sarana', 'Jurnal Koperasi', 'Pratinjau SPP', 'Jurnal Donasi']) {
       const tab = `Array.from(document.querySelectorAll('[aria-label="Bagian Akuntansi"] button')).find(b => b.textContent.trim() === ${JSON.stringify(label)})`;
-      await wait(() => evaluate(`Boolean(${tab})`), 'Tab tidak ditemukan: ' + label);
+      try { await wait(() => evaluate(`Boolean(${tab})`), 'Tab tidak ditemukan: ' + label); }
+      catch (error) {
+        const labels = await evaluate(`Array.from(document.querySelectorAll('[aria-label="Bagian Akuntansi"] button')).map(b=>b.textContent.trim()).join(' | ')`);
+        throw new Error(error.message + ' · Tab tersedia ' + labels + ' · Kesalahan UI ' + failures.join(', '));
+      }
       await evaluate(`(${tab}).click()`);
       await wait(() => evaluate(`(${tab})?.getAttribute('aria-pressed') === 'true'`), 'Tab tidak aktif: ' + label);
       await pause(800);
@@ -88,6 +92,16 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
         await evaluate(`(() => { const e = ${cutoff}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2027-05-01'); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
         await click('Tampilkan hasil pencocokan');
         await wait(() => evaluate('document.querySelector("main").innerText.includes("Umur piutang SPP")'), 'Ringkasan umur piutang tidak muncul.');
+      }
+      if (label === 'Pencocokan Bank') {
+        const selectValue = async id => {
+          const select = `Array.from(document.querySelectorAll('main select')).find(s => Array.from(s.options).some(o => o.value === ${JSON.stringify(id)}))`;
+          await wait(() => evaluate(`Boolean(${select})`), 'Pilihan rekonsiliasi tidak tersedia.');
+          await evaluate(`(() => { const s = ${select}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(id)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        };
+        await selectValue(groupEntity); await selectValue(groupBank);
+        await wait(() => evaluate('document.querySelector("main").innerText.includes("2 baris buku besar")'), 'Hasil pencocokan kelompok tidak tampil.');
+        await selectValue(entity);
       }
       if (label === 'Laporan Keuangan') {
         const selectRun = async (id, placeholder) => {
