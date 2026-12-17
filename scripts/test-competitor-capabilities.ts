@@ -3,6 +3,7 @@ import { calculateDiniyahScore } from "../src/lib/diniyahScoring";
 import { buildStaffAttendanceRecap, validAttendanceRange, type StaffAttendanceRecord } from "../src/lib/staffAttendanceRecap";
 import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
 import { calculateExamResult, DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, validExamRubric } from "../src/lib/tahfidzExamRubric";
+import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
 
 assert.equal(calculateDiniyahScore({ knowledge: 40, practice: 40, attitude: 20 }, { knowledge: 80, practice: 90, attitude: 100 }), 88);
 assert.equal(calculateDiniyahScore({ knowledge: 33.33, practice: 33.33, attitude: 33.34 }, { knowledge: 100, practice: 100, attitude: 100 }), 100);
@@ -39,4 +40,11 @@ assert.equal(calculateExamResult({ tajwid: 59, makhraj: 59, kelancaran: 59 }, ru
 assert.equal(validExamRubric({ tajwid: 40, makhraj: 30, kelancaran: 20 }, DEFAULT_EXAM_GRADES), false);
 assert.equal(validExamRubric(DEFAULT_EXAM_WEIGHTS, { ...DEFAULT_EXAM_GRADES, maqbul: 75 }), false);
 assert.throws(() => calculateExamResult({ tajwid: 101, makhraj: 80, kelancaran: 70 }, rubric));
+const zakat = { category: "savings" as const, eligibleValue: "85000000", goldPricePerGram: "1000000", haulConfirmed: true };
+assert.deepEqual(estimateZakatMal(zakat), { nisab: "85000000", status: "eligible", amount: "2125000" });
+assert.equal(estimateZakatMal({ ...zakat, eligibleValue: "84999999" }).status, "below_nisab");
+assert.equal(estimateZakatMal({ ...zakat, haulConfirmed: false }).status, "haul_pending");
+assert.equal(estimateZakatMal({ ...zakat, category: "trade", eligibleValue: "85000020" }).amount, "2125001");
+assert.throws(() => estimateZakatMal({ ...zakat, goldPricePerGram: "0" }));
+assert.throws(() => estimateZakatMal({ ...zakat, eligibleValue: "1e6" }));
 console.log("Uji kemampuan Diniyah, rekap kehadiran, dan penilaian Tahfidz lulus.");

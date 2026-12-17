@@ -27,11 +27,19 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 | Absensi staf | `src/server/supabaseHris.ts`, `src/components/StaffAttendanceRecap.tsx`, `src/lib/staffAttendanceRecap.ts`. | Rekap rentang tanggal dan unit serta ekspor CSV tersedia dari catatan yang tersimpan. Hari tanpa catatan tidak otomatis dianggap alpa. Validasi kebijakan koreksi dan penutupan periode bersama pengelola SDM. |
 | Asrama | `src/server/supabaseBoardingPermits.ts`, `supabaseBoardingDiscipline.ts`, `supabaseBoardingAttendance.ts`, `supabaseBoardingAssignments.ts`, `supabaseBoardingFacilityOps.ts`. | Penempatan, izin, disiplin, kehadiran, penugasan, dan fasilitas terhubung dengan data santri. Bandingkan alur persetujuan dan akses petugas terhadap kebijakan asrama setempat. |
 | LMS | `src/server/supabaseLms.ts`, `src/server/supabaseLmsImport.ts`. | Katalog kursus, peserta, materi, progres, tugas dan penilaian tersedia. Penyedia streaming video dan pemutaran adaptif bergantung pada layanan media serta pengujian integrasi. |
-| ZISWAF | `src/server/supabaseDonation.ts`, `src/server/supabaseAccounting.ts`, `src/server/supabaseFinanceBudget.ts`. | Kampanye, donatur, aset wakaf, pencatatan dan pembatalan donasi terhubung ke pembukuan dana. Penetapan nisab, haul, dan aturan lembaga perlu verifikasi kebutuhan serta konfigurasi. |
+| ZISWAF | `src/server/supabaseDonation.ts`, `src/server/supabaseAccounting.ts`, `src/lib/zakatMalEstimate.ts`. | Kampanye, donatur, aset wakaf, pencatatan dan pembatalan donasi terhubung ke pembukuan dana. Simulasi zakat mal emas, tabungan, dan perdagangan memakai harga emas masukan, nisab 85 gram, serta konfirmasi haul. Kebijakan objek zakat dan penilaian harta tetap ditetapkan amil. |
 | CBT | `src/server/supabaseCbt.ts`, `src/server/supabaseCbtImport.ts`, `src/server/supabaseCbtSettingsImport.ts`. | Bank soal, paket, peserta, jadwal, penyimpanan jawaban, pengumpulan dan pemantauan tersedia. Integrasi aplikasi pengunci perangkat memerlukan verifikasi perangkat dan kebijakan ujian. |
 | PPDB | `src/server/supabasePpdb.ts`, `src/server/supabasePublicPpdb.ts`, `src/server/supabasePpdbLegacyImport.ts`. | Pendaftaran, dokumen privat, jadwal wawancara, penilaian, onboarding dan penerbitan tagihan tersedia sesuai izin dan konfigurasi. Jalankan uji menyeluruh untuk setiap jalur penerimaan. |
 
 ## Panduan penggunaan perubahan
+
+### Simulasi zakat mal
+
+1. Buka Donasi & Wakaf → Ringkasan. Pilih jenis harta dan masukkan nilai harta yang diperhitungkan serta harga emas per gram pada tanggal penilaian.
+2. Konfirmasikan haul bila telah terpenuhi, lalu pilih Hitung. Estimasi diberikan setelah nisab dan haul terpenuhi.
+3. Pengguna berizin dapat memilih Siapkan pencatatan untuk mengisi formulir penerimaan zakat. Periksa data sebelum menyimpan. Simulasi tidak mencatat transaksi secara otomatis.
+
+Dasar simulasi mengikuti [panduan zakat mal BAZNAS](https://baznas.go.id/artikel-show/Dari-Nisab-hingga-Perhitungan%2C-Panduan-Menunaikan-Zakat-Mal/2746). Kategori lain dan kebijakan penilaian khusus memerlukan penetapan tersendiri.
 
 ### Tabungan santri
 
