@@ -65,6 +65,13 @@ try {
   assert.equal(fingerprint.scope, fingerprintScope);
   assert.equal(fingerprint.sourceSha256, computeSourceFingerprint(process.cwd()), 'Served build matches the checkout.');
 
+  for (const route of ['/server.cjs', '/server.cjs.map']) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await fetch(baseUrl + route, { method });
+      assert.equal(response.status, 404, 'Server artifacts must not be publicly served.');
+    }
+  }
+
   const protectedApi = await fetch(`${baseUrl}/api/users`);
   assert.equal(protectedApi.status, 401, 'Protected APIs must still reject requests without Supabase authentication.');
 
