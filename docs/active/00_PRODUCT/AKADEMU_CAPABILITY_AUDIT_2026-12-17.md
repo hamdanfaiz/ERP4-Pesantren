@@ -66,6 +66,8 @@ Admin dengan izin ekspor keuangan dapat membuka Laporan umur piutang pada tab Ta
 
 Perhitungan ada di `src/lib/financeReceivableAging.ts` dan tampilan di `src/components/FinanceReceivableAging.tsx`. Laporan ini belum merekonstruksi saldo historis pada tanggal lampau. Snapshot keuangan memiliki batas pemindaian aman yang berlaku untuk tampilan dan ekspor.
 
+Di bagian Daftar tindak lanjut, Admin berizin dapat mengunduh tagihan lewat jatuh tempo yang belum lunas sebagai PDF atau Excel. Tagihan yang sedang menunggu verifikasi, sudah lunas, atau tidak memiliki jatuh tempo dikecualikan. Daftar ini tidak mengirim pengingat. Perhitungan berada di `src/lib/financeCollectionFollowUp.ts`.
+
 ### Laporan penerimaan tagihan
 
 Pada tab Buku Besar, Admin yang memiliki izin membaca tagihan dan mengekspor buku besar dapat membuka Laporan penerimaan tagihan. Pilih rentang tanggal dan unit, lalu unduh PDF atau Excel. Laporan mengambil penerimaan tercatat dari buku kas, mengelompokkan menurut jenis tagihan, dan mengecualikan titipan koperasi. Catatan tanpa hubungan tagihan yang tersedia ditandai tidak terpetakan. Perhitungan berada di `src/lib/financeCollections.ts`.
