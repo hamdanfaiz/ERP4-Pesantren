@@ -8,15 +8,29 @@ import path from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
+import { computeSourceFingerprint } from './build-source-fingerprint.mjs';
+import { verifyDeployment } from './verify-deployment-target.mjs';
 
-// Local Supabase only. Never reuse a browser profile or a live user session.
-assert.equal(process.env.ERP4_SUPABASE_TEST_TARGET || 'local', 'local');
-for (const file of ['.env', '.env.local', '.env.development', '.env.development.local']) {
-  assert.ok(!existsSync(file), `Remove ${file} from the isolated test checkout before running.`);
+// Never reuse a browser profile or a live user session.
+const requestedTarget = process.env.ERP4_SUPABASE_TEST_TARGET || 'local';
+assert.ok(['local', 'staging'].includes(requestedTarget));
+if (requestedTarget === 'local') {
+  for (const file of ['.env', '.env.local', '.env.development', '.env.development.local']) {
+    assert.ok(!existsSync(file), `Remove ${file} from the isolated test checkout before running.`);
+  }
 }
-const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment();
-assert.equal(target, 'local');
-assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
+const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
+assert.equal(target, requestedTarget);
+if (target === 'local') assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
+const hosted = process.env.ERP4_NAVIGATION_HOSTED === 'true';
+if (hosted) {
+  assert.equal(target, 'staging', 'Hosted navigation requires VQE staging.');
+  await verifyDeployment({
+    baseUrl: 'https://lightgreen-jay-425688.hostingersite.com',
+    expectedSupabaseUrl: url,
+    expectedSourceSha256: computeSourceFingerprint(process.cwd()),
+  });
+}
 const chrome = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable',
   '/usr/bin/chromium', '/usr/bin/chromium-browser',
   ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)
@@ -72,23 +86,26 @@ try {
   if (profile.error) throw new Error('Synthetic profile creation failed.');
   profileCreated = true;
 
-  const appPort = await freePort();
-  const origin = `http://127.0.0.1:${appPort}/`;
-  const cleanEnv = Object.fromEntries(Object.entries(process.env)
-    .filter(([key]) => !/^(?:VITE_)?SUPABASE_|^PII_/.test(key)));
-  const flags = Object.fromEntries(Array.from(readFileSync('.env.example', 'utf8')
-    .matchAll(/^((?:VITE_)?SUPABASE_[A-Z_]+_RUNTIME_ENABLED)=/gm), ([, key]) => [key, 'true']));
-  // This test never enables public registration or external integrations.
-  delete flags.SUPABASE_PUBLIC_PPDB_RUNTIME_ENABLED;
-  flags.VITE_SUPABASE_COMMUNICATION_ANNOUNCEMENTS = 'true';
-  flags.VITE_SUPABASE_SYSTEM_SETTINGS = 'true';
-  server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
-    windowsHide: true, stdio: 'ignore', env: { ...cleanEnv, ...flags, HOST: '127.0.0.1',
-      PORT: String(appPort), NODE_ENV: 'development', SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey,
-      VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
-      PII_ENCRYPTION_KEY: randomBytes(32).toString('hex'), PII_FINGERPRINT_KEY: randomBytes(32).toString('hex') },
-  });
-  await waitFor(async () => server.exitCode === null && (await fetch(origin)).ok, 'Local app did not start.', 60000);
+  let origin = 'https://lightgreen-jay-425688.hostingersite.com/';
+  if (!hosted) {
+    const appPort = await freePort();
+    origin = `http://127.0.0.1:${appPort}/`;
+    const cleanEnv = Object.fromEntries(Object.entries(process.env)
+      .filter(([key]) => !/^(?:VITE_)?SUPABASE_|^PII_/.test(key)));
+    const flags = Object.fromEntries(Array.from(readFileSync('.env.example', 'utf8')
+      .matchAll(/^((?:VITE_)?SUPABASE_[A-Z_]+_RUNTIME_ENABLED)=/gm), ([, key]) => [key, 'true']));
+    // This test never enables public registration or external integrations.
+    delete flags.SUPABASE_PUBLIC_PPDB_RUNTIME_ENABLED;
+    flags.VITE_SUPABASE_COMMUNICATION_ANNOUNCEMENTS = 'true';
+    flags.VITE_SUPABASE_SYSTEM_SETTINGS = 'true';
+    server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
+      windowsHide: true, stdio: 'ignore', env: { ...cleanEnv, ...flags, PUBLIC_PPDB_ENABLED: 'false', HOST: '127.0.0.1',
+        PORT: String(appPort), NODE_ENV: 'development', SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey,
+        VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
+        PII_ENCRYPTION_KEY: randomBytes(32).toString('hex'), PII_FINGERPRINT_KEY: randomBytes(32).toString('hex') },
+    });
+    await waitFor(async () => server.exitCode === null && (await fetch(origin)).ok, 'Local app did not start.', 60000);
+  }
   profileDir = mkdtempSync(path.join(tmpdir(), 'erp4-nav-browser-'));
   const args = ['--headless=new', '--disable-background-networking', '--disable-extensions', '--disable-sync',
     '--no-first-run', '--no-default-browser-check', '--remote-debugging-address=127.0.0.1',
@@ -110,6 +127,7 @@ try {
   const exceptions = [];
   const failures = [];
   const apiRequests = new Map();
+  const studentRequests = [];
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(event.data);
     if (message.method === 'Runtime.exceptionThrown') exceptions.push('uncaught browser exception');
@@ -117,6 +135,7 @@ try {
       const requestUrl = new URL(message.params.request.url);
       if (requestUrl.origin === new URL(origin).origin && requestUrl.pathname.startsWith('/api/')) {
         apiRequests.set(message.params.requestId, requestUrl.pathname);
+        if (requestUrl.pathname === '/api/master-data/students') studentRequests.push(Date.now());
       }
     }
     if (message.method === 'Network.responseReceived' || message.method === 'Network.loadingFinished'
@@ -157,9 +176,14 @@ try {
   const assertRendered = async (label) => {
     await delay(400);
     try {
-      await waitFor(() => apiRequests.size === 0, `API requests did not settle for ${label}.`, 20000);
+      await waitFor(() => apiRequests.size === 0, `API requests did not settle for ${label}.`, hosted ? 15000 : 20000);
     } catch {
       throw new Error(`API response headers did not arrive for ${label}: ${[...apiRequests.values()].join(', ')}`);
+    }
+    if (label === 'Data Induk (Master Data)' || label === 'Data Induk (Master Data) / Data Entitas') {
+      await delay(2000);
+      const recent = studentRequests.filter(time => Date.now() - time < 4000);
+      assert.ok(recent.length <= 4, 'Daftar santri dimuat berulang tanpa perubahan tampilan.');
     }
     const text = await evaluate('document.querySelector("main").innerText');
     assert.ok(!/Fitur ini belum tersedia saat ini\.|Akses Modul Dibatasi|Akses Platform SuperAdmin|Modul .+ belum dapat ditampilkan/.test(text),
@@ -199,14 +223,16 @@ try {
       tabsChecked++;
     }
   }
-  const promote = await admin.from('profiles').update({ role: 'super_admin' })
-    .eq('tenant_id', tenantId).eq('user_id', userId).select('role').single();
-  assert.ok(!promote.error && promote.data.role === 'super_admin', 'Synthetic platform role update failed.');
-  await command('Page.reload');
-  await click('Pengaturan', true);
-  await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
-  await assertRendered('Pengaturan');
-  console.log(`Local browser navigation UAT passed for ${labels.length + 1} modules and ${tabsChecked} visible standard tabs.`);
+  if (target === 'local') {
+    const promote = await admin.from('profiles').update({ role: 'super_admin' })
+      .eq('tenant_id', tenantId).eq('user_id', userId).select('role').single();
+    assert.ok(!promote.error && promote.data.role === 'super_admin', 'Synthetic platform role update failed.');
+    await command('Page.reload');
+    await click('Pengaturan', true);
+    await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
+    await assertRendered('Pengaturan');
+  }
+  console.log(`Browser navigation UAT passed (${target}) for ${labels.length + (target === 'local' ? 1 : 0)} modules and ${tabsChecked} visible standard tabs.`);
 } finally {
   socket?.close();
   browser?.kill();
