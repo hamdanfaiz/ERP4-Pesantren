@@ -288,7 +288,7 @@ export default function App() {
       <Sidebar activeModule={activeModule} onNavigate={setActiveModule} branding={branding} />
       
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative bg-transparent print:h-auto print:overflow-visible print:bg-white print:text-black">
-        <Header currentTenant={currentTenant} branding={branding} />
+        <Header currentTenant={currentTenant} branding={branding} onOpenCommunication={() => setActiveModule("communication")} />
         
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:p-0 print:overflow-visible">
           <ModuleErrorBoundary key={`${activeModule}:${moduleStateScopeKey}`} moduleName={MODULE_LABELS[activeModule]}>

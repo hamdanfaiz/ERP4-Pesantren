@@ -79,7 +79,7 @@ function downloadPageCsv(records: SupabaseMasterDataAuditEntry[]) {
   URL.revokeObjectURL(url);
 }
 
-export function SupabaseMasterDataAuditPanel() {
+export function SupabaseMasterDataAuditPanel({ canExport }: { canExport: boolean }) {
   const [page, setPage] = useState<{ records: SupabaseMasterDataAuditEntry[]; hasMore: boolean; nextCursor: string | null }>({ records: [], hasMore: false, nextCursor: null });
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const [action, setAction] = useState("all");
@@ -147,7 +147,7 @@ export function SupabaseMasterDataAuditPanel() {
           <button type="button" onClick={() => { notifyReloadRef.current = true; setNotice(""); setReloadKey((value) => value + 1); }} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/5">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Muat ulang
           </button>
-          <button type="button" onClick={() => {
+          {canExport && <button type="button" onClick={() => {
             if (!visibleRecords.length) {
               setError("Tidak ada jejak audit untuk diekspor pada halaman ini.");
               setNotice("");
@@ -158,7 +158,7 @@ export function SupabaseMasterDataAuditPanel() {
             setNotice("Halaman jejak audit berhasil diekspor ke CSV.");
           }} disabled={!visibleRecords.length || loading} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50">
             <Download className="h-4 w-4" /> Ekspor halaman
-          </button>
+          </button>}
         </div>
       </header>
 

@@ -1,0 +1,11 @@
+{
+  "project_ref": "ptsasgdvgrbdtgyqieie",
+  "captured_on": "2026-12-16",
+  "scope": "Migration version and name metadata only",
+  "ledger": {
+    "fingerprint": "dcee925cb1a97e5b1a6eb14ef9e29122",
+    "last_version": "20270316000000",
+    "object_count": 100,
+    "first_version": "20260603000000"
+  }
+}

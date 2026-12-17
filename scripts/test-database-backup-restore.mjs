@@ -14,8 +14,10 @@ function localDatabaseUrl() {
   const line = output.split(/\r?\n/).find((item) => /^\s*(?:export\s+)?DB_URL=/.test(item));
   if (!line) throw new Error('Supabase CLI did not expose DB_URL for the local stack.');
   const url = line.replace(/^\s*(?:export\s+)?DB_URL=/, '').trim().replace(/^['"]|['"]$/g, '');
-  if (!url.startsWith('postgresql://') && !url.startsWith('postgres://')) {
-    throw new Error('Supabase CLI returned an invalid local DB_URL.');
+  // This smoke test creates and drops a synthetic table. Never accept a remote
+  // connection or URL options that could override the loopback destination.
+  if (!/^postgres(?:ql)?:\/\/postgres:postgres@127\.0\.0\.1:\d{1,5}\/postgres$/.test(url)) {
+    throw new Error('Refusing a non-local Supabase DB_URL.');
   }
   return url;
 }

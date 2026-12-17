@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, AreaChart, Area } from 'recharts';
 import { cn } from '../lib/utils';
-import { collection, onSnapshot, addDoc, updateDoc, doc, setDoc, where } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, updateDoc, doc, setDoc, where } from '../firebaseFirestoreDisabled';
 import { db } from '../firebase';
 import { handleFirestoreError, OperationType } from '../firebaseUtils';
 

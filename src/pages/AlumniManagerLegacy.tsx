@@ -26,7 +26,7 @@ import {
 import { cn } from '../lib/utils';
 import { getAllMasterDataRecords } from '../data/mockRecords';
 import { db } from '../firebase';
-import { collection, onSnapshot, query, where, doc, updateDoc, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, doc, updateDoc, getDocs } from '../firebaseFirestoreDisabled';
 
 // Use more sophisticated, desaturated colors for charts instead of generic bright ones
 const COLORS = ['#4f46e5', '#0ea5e9', '#64748b', '#cbd5e1', '#334155'];

@@ -87,11 +87,24 @@ export async function manageSupabaseGeneralAffairsFacility(tenantId: string, act
   if (!uuid(tenantId) || !uuid(actorId) || !uuid(item?.clientRequestId)) throw new SupabaseGeneralAffairsError(400, "Data aset General Affairs tidak valid.");
   let normalizedItem = item;
   if (item.action === "create" || item.action === "update") {
+    if (item.action === "update") {
+      if (!uuid(item.id)) throw new SupabaseGeneralAffairsError(400, "Aset yang akan diperbarui tidak valid.");
+      const params = new URLSearchParams({ select: "custodian,acquisition_value,acquired_on", tenant_id: "eq." + tenantId, id: "eq." + item.id, limit: "2" });
+      const rows = await request("/rest/v1/ga_facilities?" + params.toString());
+      if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseGeneralAffairsError(404, "Aset tidak ditemukan pada pesantren ini.");
+      const current = rows[0] as Row;
+      normalizedItem = {
+        ...item,
+        ...(!Object.hasOwn(item, "custodian") ? { custodian: current.custodian || "" } : {}),
+        ...(!Object.hasOwn(item, "acquisitionValue") ? { acquisitionValue: String(current.acquisition_value ?? 0) } : {}),
+        ...(!Object.hasOwn(item, "acquiredOn") ? { acquiredOn: current.acquired_on || null } : {}),
+      };
+    }
     if (!uuid(item?.categoryReferenceId)) throw new SupabaseGeneralAffairsError(400, "Pilih kategori aset dari katalog tenant.");
     const categories = await listSupabaseReferenceItems(tenantId, "ga_asset_category");
     const category = categories.find((reference) => reference.id === item.categoryReferenceId);
     if (!category) throw new SupabaseGeneralAffairsError(400, "Kategori aset tidak aktif pada tenant ini.");
-    normalizedItem = { ...item, category: category.name };
+    normalizedItem = { ...normalizedItem, category: category.name };
   }
   return request("/rest/v1/rpc/manage_ga_facility", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: normalizedItem }) });
 }
@@ -99,6 +112,14 @@ export async function manageSupabaseGeneralAffairsFacility(tenantId: string, act
 export async function manageSupabaseGeneralAffairsInventory(tenantId: string, actorId: string, item: Row) {
   if (!uuid(tenantId) || !uuid(actorId) || !uuid(item?.clientRequestId)) throw new SupabaseGeneralAffairsError(400, "Data inventaris General Affairs tidak valid.");
   if (!uuid(item?.categoryReferenceId) || !uuid(item?.unitReferenceId)) throw new SupabaseGeneralAffairsError(400, "Pilih kategori dan satuan inventaris dari katalog tenant.");
+  let normalizedItem = item;
+  if (item.action === "update") {
+    if (!uuid(item.id)) throw new SupabaseGeneralAffairsError(400, "Inventaris yang akan diperbarui tidak valid.");
+    const params = new URLSearchParams({ select: "unit_cost", tenant_id: "eq." + tenantId, id: "eq." + item.id, limit: "2" });
+    const rows = await request("/rest/v1/ga_inventory_items?" + params.toString());
+    if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseGeneralAffairsError(404, "Inventaris tidak ditemukan pada pesantren ini.");
+    if (!Object.hasOwn(item, "unitCost")) normalizedItem = { ...item, unitCost: String(rows[0].unit_cost ?? 0) };
+  }
   const [categories, units] = await Promise.all([
     listSupabaseReferenceItems(tenantId, "ga_inventory_category"),
     listSupabaseReferenceItems(tenantId, "ga_inventory_unit"),
@@ -106,7 +127,7 @@ export async function manageSupabaseGeneralAffairsInventory(tenantId: string, ac
   const category = categories.find((reference) => reference.id === item.categoryReferenceId);
   const unit = units.find((reference) => reference.id === item.unitReferenceId);
   if (!category || !unit) throw new SupabaseGeneralAffairsError(400, "Kategori atau satuan inventaris tidak aktif pada tenant ini.");
-  return request("/rest/v1/rpc/manage_ga_inventory_item", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: { ...item, category: category.name, unit: unit.name } }) });
+  return request("/rest/v1/rpc/manage_ga_inventory_item", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: { ...normalizedItem, category: category.name, unit: unit.name } }) });
 }
 
 export async function adjustSupabaseGeneralAffairsStock(tenantId: string, actorId: string, item: Row) {

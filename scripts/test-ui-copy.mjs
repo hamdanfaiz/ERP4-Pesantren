@@ -76,6 +76,14 @@ const ppdbSource = fs.readFileSync(path.join(root, "src/pages/SupabasePpdbManage
 assert.doesNotMatch(ppdbSource, /Tagihan pendaftar dapat diterbitkan setelah layanan Keuangan tersedia/);
 assert.match(ppdbSource, /PPDB_FINANCE_BILLS_ENABLED[\s\S]*Tagihan pendaftar dapat diterbitkan pada detail calon santri/);
 assert.match(ppdbSource, /PPDB_FINANCE_BILLS_ENABLED[\s\S]*Penerbitan tagihan pendaftar belum tersedia/);
+assert.match(ppdbSource, /PPDB_INTERVIEW_SCHEDULE_ENABLED[\s\S]*PpdbInterviewAppointmentPanel/,
+  "Interview scheduling remains hidden until its dedicated runtime flag is enabled.");
+assert.match(ppdbSource, /Pewawancara<select/,
+  "Interviewers are selected from the tenant employee directory instead of typed as free text.");
+assert.match(ppdbSource, /candidate\.stage === "Interview" && canManage && <form onSubmit/, 
+  "Admins can reschedule an active interview from the candidate panel.");
+assert.match(ppdbSource, /\.\.\.\(canReadNotes \? \{ notes \} : \{\}\)/,
+  "The interview form omits restricted note fields so updates preserve private notes.");
 const landingSource = fs.readFileSync(path.join(root, "src/pages/FrontendOverview.tsx"), "utf8");
 assert.match(landingSource, /onClick=\{\(\) => showHomeSection\('program'\)\}[^>]*>Program<\/button>/);
 assert.match(landingSource, /onClick=\{\(\) => showHomeSection\('donasi'\)\}[^>]*>Donasi<\/button>/);
@@ -94,7 +102,7 @@ assert.match(referenceCatalogSource, /onSaved\?: \(\) => void \| Promise<void>/)
 assert.match(referenceCatalogSource, /try \{ await onSaved\?\.\(\); \}/);
 assert.match(hrisSource, /onSaved=\{async \(\) => \{/);
 assert.match(hrisSource, /setRefreshingSnapshot\(true\)[\s\S]*await refresh\(\)[\s\S]*finally \{\s*setRefreshingSnapshot\(false\);/);
-assert.match(hrisSource, /disabled=\{refreshingSnapshot\}[\s\S]*Tambah pegawai/);
+assert.match(hrisSource, /disabled=\{refreshingSnapshot(?:\s*\|\|\s*loading)?\}[\s\S]*Tambah pegawai/);
 assert.match(hrisSource, /Jabatan<select required disabled=\{refreshingSnapshot\}/);
 assert.match(hrisSource, /disabled=\{saving \|\| refreshingSnapshot \|\|/);
 console.log("HRIS job-title refresh check passed.");

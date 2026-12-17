@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, setDoc, where } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, setDoc, where } from '../firebaseFirestoreDisabled';
 import { db } from '../firebase';
 import { handleFirestoreError, OperationType } from '../firebaseUtils';
 import { Document, Page, pdfjs } from 'react-pdf';

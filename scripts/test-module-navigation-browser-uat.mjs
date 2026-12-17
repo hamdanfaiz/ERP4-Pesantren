@@ -1,0 +1,231 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createClient } from '@supabase/supabase-js';
+import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
+
+// Local Supabase only. Never reuse a browser profile or a live user session.
+assert.equal(process.env.ERP4_SUPABASE_TEST_TARGET || 'local', 'local');
+for (const file of ['.env', '.env.local', '.env.development', '.env.development.local']) {
+  assert.ok(!existsSync(file), `Remove ${file} from the isolated test checkout before running.`);
+}
+const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment();
+assert.equal(target, 'local');
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname));
+const chrome = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)
+    .map((dir) => path.join(dir, 'Google', 'Chrome', 'Application', 'chrome.exe')),
+].find((candidate) => candidate && existsSync(candidate));
+assert.ok(chrome, 'Chrome is required for module navigation UAT.');
+assert.equal(typeof WebSocket, 'function', 'Node.js 22 or newer is required.');
+
+const labels = ['Ringkasan', 'Data Induk (Master Data)', 'Manajemen Pengguna',
+  'Penerimaan Santri (PPDB)', 'Ujian Berbasis Komputer (CBT)', 'Tahfidz', 'Asrama',
+  'Akademik Formal', 'LMS Pembelajaran', 'Perpustakaan', 'Keuangan & Tagihan',
+  'Pusat Komunikasi', 'Kesehatan (UKS)', 'Koperasi & Kantin', 'Laundry',
+  'Manajemen Multi-Unit', 'Keuangan & Anggaran (ERP)', 'Sumber Daya Manusia (HCM)',
+  'Sarana & Prasarana', 'Dokumen Digital', 'Data Alumni', 'Relasi Wali & Donatur',
+  'Donasi & Wakaf', 'Marketplace', 'Pusat Data Analitik'];
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitFor(check, message, timeout = 30000) {
+  const until = Date.now() + timeout;
+  while (Date.now() < until) {
+    try { if (await check()) return; } catch { /* retry */ }
+    await delay(200);
+  }
+  throw new Error(message);
+}
+async function freePort() {
+  const listener = createServer();
+  await new Promise((resolve, reject) => listener.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const port = listener.address().port;
+  await new Promise((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+  return port;
+}
+const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const tenantId = randomUUID();
+const email = `navigation-${tenantId}@example.test`;
+const password = `Uat-${randomUUID()}-Aa1!`;
+let tenantCreated = false;
+let userId;
+let profileCreated = false;
+let server;
+let browser;
+let profileDir;
+let socket;
+try {
+  const tenant = await admin.from('tenants').insert({ id: tenantId, slug: `nav-${tenantId.slice(0, 12)}`,
+    name: 'UAT Navigasi Sintetis', status: 'active' });
+  if (tenant.error) throw new Error('Synthetic tenant creation failed.');
+  tenantCreated = true;
+  const account = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (account.error || !account.data.user) throw new Error('Synthetic account creation failed.');
+  userId = account.data.user.id;
+  const profile = await admin.from('profiles').insert({ user_id: userId, tenant_id: tenantId, email,
+    display_name: 'Admin Navigasi UAT', role: 'admin', status: 'active', module_permissions: {} });
+  if (profile.error) throw new Error('Synthetic profile creation failed.');
+  profileCreated = true;
+
+  const appPort = await freePort();
+  const origin = `http://127.0.0.1:${appPort}/`;
+  const cleanEnv = Object.fromEntries(Object.entries(process.env)
+    .filter(([key]) => !/^(?:VITE_)?SUPABASE_|^PII_/.test(key)));
+  const flags = Object.fromEntries(Array.from(readFileSync('.env.example', 'utf8')
+    .matchAll(/^((?:VITE_)?SUPABASE_[A-Z_]+_RUNTIME_ENABLED)=/gm), ([, key]) => [key, 'true']));
+  // This test never enables public registration or external integrations.
+  delete flags.SUPABASE_PUBLIC_PPDB_RUNTIME_ENABLED;
+  flags.VITE_SUPABASE_COMMUNICATION_ANNOUNCEMENTS = 'true';
+  flags.VITE_SUPABASE_SYSTEM_SETTINGS = 'true';
+  server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
+    windowsHide: true, stdio: 'ignore', env: { ...cleanEnv, ...flags, HOST: '127.0.0.1',
+      PORT: String(appPort), NODE_ENV: 'development', SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey,
+      VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
+      PII_ENCRYPTION_KEY: randomBytes(32).toString('hex'), PII_FINGERPRINT_KEY: randomBytes(32).toString('hex') },
+  });
+  await waitFor(async () => server.exitCode === null && (await fetch(origin)).ok, 'Local app did not start.', 60000);
+  profileDir = mkdtempSync(path.join(tmpdir(), 'erp4-nav-browser-'));
+  const args = ['--headless=new', '--disable-background-networking', '--disable-extensions', '--disable-sync',
+    '--no-first-run', '--no-default-browser-check', '--remote-debugging-address=127.0.0.1',
+    '--remote-debugging-port=0', `--user-data-dir=${profileDir}`, 'about:blank'];
+  if (process.platform === 'linux' && process.env.CI) args.unshift('--no-sandbox');
+  browser = spawn(chrome, args, { windowsHide: true, stdio: 'ignore' });
+  const activePort = path.join(profileDir, 'DevToolsActivePort');
+  await waitFor(() => existsSync(activePort), 'Chrome debugging endpoint did not start.');
+  const debugPort = readFileSync(activePort, 'utf8').split(/\r?\n/)[0];
+  const response = await fetch(`http://127.0.0.1:${debugPort}/json/new?about:blank`, { method: 'PUT' });
+  assert.ok(response.ok, 'Chrome page creation failed.');
+  socket = new WebSocket((await response.json()).webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true });
+    socket.addEventListener('error', reject, { once: true });
+  });
+  let nextId = 0;
+  const pending = new Map();
+  const exceptions = [];
+  const failures = [];
+  const apiRequests = new Map();
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    if (message.method === 'Runtime.exceptionThrown') exceptions.push('uncaught browser exception');
+    if (message.method === 'Network.requestWillBeSent') {
+      const requestUrl = new URL(message.params.request.url);
+      if (requestUrl.origin === new URL(origin).origin && requestUrl.pathname.startsWith('/api/')) {
+        apiRequests.set(message.params.requestId, requestUrl.pathname);
+      }
+    }
+    if (message.method === 'Network.responseReceived' || message.method === 'Network.loadingFinished'
+      || message.method === 'Network.loadingFailed') {
+      apiRequests.delete(message.params.requestId);
+    }
+    if (message.method === 'Network.responseReceived' && message.params.response.status >= 400) {
+      const url = new URL(message.params.response.url);
+      if (url.origin === new URL(origin).origin && url.pathname.startsWith('/api/')) {
+        failures.push(`${message.params.response.status} ${url.pathname}`);
+      }
+    }
+    const request = pending.get(message.id);
+    if (!request) return;
+    pending.delete(message.id);
+    clearTimeout(request.timer);
+    if (message.error) request.reject(new Error('Chrome command failed.'));
+    else request.resolve(message.result);
+  });
+  const command = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error('Chrome command timed out.')); }, 10000);
+    pending.set(id, { resolve, reject, timer });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+  const evaluate = async (expression) => {
+    const result = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error('Browser evaluation failed.');
+    return result.result.value;
+  };
+  const button = (label, sidebar = false) => `Array.from(document.querySelectorAll(${JSON.stringify(sidebar
+    ? '.erp-shell-sidebar button' : 'button')})).find(b => b.textContent.trim() === ${JSON.stringify(label)} && b.getClientRects().length > 0)`;
+  const click = async (label, sidebar = false) => {
+    const element = button(label, sidebar);
+    await waitFor(() => evaluate(`Boolean(${element} && !(${element}).disabled)`), `Button ${label} missing.`);
+    await evaluate(`(${element}).click()`);
+  };
+  const assertRendered = async (label) => {
+    await delay(400);
+    try {
+      await waitFor(() => apiRequests.size === 0, `API requests did not settle for ${label}.`, 20000);
+    } catch {
+      throw new Error(`API response headers did not arrive for ${label}: ${[...apiRequests.values()].join(', ')}`);
+    }
+    const text = await evaluate('document.querySelector("main").innerText');
+    assert.ok(!/Fitur ini belum tersedia saat ini\.|Akses Modul Dibatasi|Akses Platform SuperAdmin|Modul .+ belum dapat ditampilkan/.test(text),
+      `${label} rendered a placeholder or access denial.`);
+    assert.equal(exceptions.length, 0, `Browser exception while opening ${label}.`);
+    assert.equal(failures.length, 0, `API failure while opening ${label}: ${failures.join(', ')}`);
+  };
+  await command('Runtime.enable');
+  await command('Network.enable');
+  await command('Page.enable');
+  await command('Page.navigate', { url: origin });
+  await click('Masuk ke Sistem');
+  await waitFor(() => evaluate('Boolean(document.querySelector("#login-email"))'), 'Login form missing.');
+  for (const [selector, value] of [['#login-email', email], ['#login-password', password]]) {
+    await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+    await command('Input.insertText', { text: value });
+  }
+  await click('Masuk');
+  await waitFor(() => evaluate('Boolean(document.querySelector(".erp-shell-sidebar"))'), 'Admin dashboard missing.');
+  let tabsChecked = 0;
+  for (const label of labels) {
+    await click(label, true);
+    const element = button(label, true);
+    await waitFor(() => evaluate(`Boolean((${element})?.className.includes('bg-emerald-950/30')
+      && document.querySelector('main h1, main h2'))`),
+    `Module ${label} did not render.`);
+    await assertRendered(label);
+    // ERPTabs buttons only change the selected view. Never click form or action buttons.
+    const tabCount = await evaluate('document.querySelector("main .erp-tabs")?.querySelectorAll("button.erp-tab-control:not(:disabled)").length || 0');
+    for (let index = 0; index < tabCount; index++) {
+      const tab = `document.querySelector("main .erp-tabs")?.querySelectorAll("button.erp-tab-control:not(:disabled)")[${index}]`;
+      const tabName = await evaluate(`(${tab})?.innerText.trim() || "tab ${index + 1}"`);
+      await evaluate(`(${tab})?.click()`);
+      await waitFor(() => evaluate(`(${tab})?.getAttribute("aria-pressed") === "true"`),
+        `Tab ${tabName} did not activate in ${label}.`);
+      await assertRendered(`${label} / ${tabName}`);
+      tabsChecked++;
+    }
+  }
+  const promote = await admin.from('profiles').update({ role: 'super_admin' })
+    .eq('tenant_id', tenantId).eq('user_id', userId).select('role').single();
+  assert.ok(!promote.error && promote.data.role === 'super_admin', 'Synthetic platform role update failed.');
+  await command('Page.reload');
+  await click('Pengaturan', true);
+  await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
+  await assertRendered('Pengaturan');
+  console.log(`Local browser navigation UAT passed for ${labels.length + 1} modules and ${tabsChecked} visible standard tabs.`);
+} finally {
+  socket?.close();
+  browser?.kill();
+  server?.kill();
+  try {
+    if (tenantCreated || profileCreated) await isolateSyntheticTenantFixture(admin, {
+      tenantIds: tenantCreated ? [tenantId] : [], userIds: profileCreated ? [userId] : [],
+    });
+  } finally {
+    if (userId && !profileCreated) {
+      const result = await admin.auth.admin.updateUserById(userId, { ban_duration: '876600h' });
+      if (result.error) throw new Error('Synthetic Auth isolation failed.');
+    }
+    if (profileDir) {
+      await delay(800);
+      const resolved = path.resolve(profileDir);
+      assert.equal(path.dirname(resolved), path.resolve(tmpdir()));
+      assert.ok(path.basename(resolved).startsWith('erp4-nav-browser-'));
+      rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    }
+  }
+}

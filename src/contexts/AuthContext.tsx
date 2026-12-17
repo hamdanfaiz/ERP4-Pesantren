@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { setAuthSession } from '../authSession';
 import { supabase, supabaseClientConfigured } from '../utils/supabase';
@@ -58,7 +58,14 @@ const AuthContext = createContext<AuthContextType>({
   completePasswordRecovery: () => {},
 });
 
-const ALLOWED_ROLES: UserRole[] = ['SuperAdmin', 'Admin', 'Ustadz', 'Santri', 'Walisantri'];
+const ALLOWED_ROLES: UserRole[] = ['SuperAdmin', 'Admin', 'Ustadz', 'Pegawai', 'Santri', 'Walisantri'];
+
+class AuthProfileAccessError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'AuthProfileAccessError';
+  }
+}
 
 function profileToAuthUser(uid: string, email: string | null, profile: Record<string, any>): AuthUser {
   const role = profile.role as UserRole;
@@ -66,13 +73,13 @@ function profileToAuthUser(uid: string, email: string | null, profile: Record<st
   const status = typeof profile.status === 'string' ? profile.status.toLowerCase() : '';
 
   if (!ALLOWED_ROLES.includes(role)) {
-    throw new Error('Role akun tidak valid. Hubungi administrator pesantren.');
+    throw new AuthProfileAccessError('Role akun tidak valid. Hubungi administrator pesantren.');
   }
   if (!tenantId) {
-    throw new Error('Akun belum terhubung ke pesantren. Hubungi administrator.');
+    throw new AuthProfileAccessError('Akun belum terhubung ke pesantren. Hubungi administrator.');
   }
   if (status !== 'active') {
-    throw new Error('Akun belum aktif. Hubungi administrator pesantren.');
+    throw new AuthProfileAccessError('Akun belum aktif. Hubungi administrator pesantren.');
   }
 
   const modulePermissions = typeof profile.modulePermissions === 'object' && profile.modulePermissions !== null
@@ -110,11 +117,13 @@ async function loadUserProfile(authUser: SupabaseAuthUser, accessToken: string):
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: 'no-store',
   });
-  if (response.status === 404) {
-    throw new Error('Profil akun belum diprovisikan. Hubungi administrator pesantren.');
-  }
-  if (response.status === 401) {
-    throw new Error('Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.');
+  if (response.status === 401 || response.status === 403 || response.status === 404) {
+    const message = response.status === 404
+      ? 'Profil akun belum diprovisikan. Hubungi administrator pesantren.'
+      : response.status === 401
+        ? 'Sesi tidak valid atau sudah berakhir. Silakan masuk kembali.'
+        : 'Akses profil akun telah dicabut. Silakan masuk kembali.';
+    throw new AuthProfileAccessError(message);
   }
   if (!response.ok) {
     throw new Error('Profil akun tidak dapat diverifikasi. Silakan coba kembali.');
@@ -123,7 +132,7 @@ async function loadUserProfile(authUser: SupabaseAuthUser, accessToken: string):
   const payload = await response.json().catch(() => null);
   const profile = payload?.profile;
   if (!profile || profile.uid !== authUser.id) {
-    throw new Error('Profil akun tidak dapat diverifikasi. Silakan coba kembali.');
+    throw new AuthProfileAccessError('Profil akun tidak dapat diverifikasi. Silakan coba kembali.');
   }
 
   const user = profileToAuthUser(authUser.id, authUser.email ?? null, profile);
@@ -139,6 +148,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [role, setRole] = useState<UserRole>('Public');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const profileRefreshRevision = useRef(0);
 
   useEffect(() => {
     let mounted = true;
@@ -151,6 +161,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         if (!mounted) return;
 
         const { data } = supabase.auth.onAuthStateChange((_event, authSession) => {
+          profileRefreshRevision.current += 1;
           const currentRevision = ++revision;
           const authUser = authSession?.user ?? null;
           if (!authUser || !authSession) {
@@ -179,7 +190,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               setRole('Public');
               if (!preserveAuthCallbackSession.current) {
                 setAuthSession(null);
-                try { await supabase.auth.signOut(); } catch { /* Keep the session fail-closed. */ }
+                try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* Keep the current browser session fail-closed. */ }
               }
             } finally {
               if (mounted && currentRevision === revision) setIsLoading(false);
@@ -234,7 +245,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setRole(session.role);
     } catch (error: any) {
       if (authenticatedUser) {
-        try { await supabase.auth.signOut(); } catch { /* Reject the session if profile validation fails. */ }
+        try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* Reject only this browser session if profile validation fails. */ }
       }
       setAuthSession(null);
       setUser(null);
@@ -247,19 +258,78 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const logout = async () => {
+    profileRefreshRevision.current += 1;
     await supabase.auth.signOut();
     setAuthSession(null);
     setUser(null);
     setRole('Public');
   };
 
-  const refreshProfile = async () => {
+  const refreshProfile = useCallback(async () => {
+    const refreshRevision = ++profileRefreshRevision.current;
     const { data } = await supabase.auth.getSession();
-    if (!data.session?.user) return;
-    const session = await loadUserProfile(data.session.user, data.session.access_token);
+    const authSession = data.session;
+    if (!authSession?.user) return;
+
+    let session: { user: AuthUser; role: UserRole };
+    try {
+      session = await loadUserProfile(authSession.user, authSession.access_token);
+    } catch (error) {
+      if (!(error instanceof AuthProfileAccessError)) throw error;
+
+      const latest = await supabase.auth.getSession().catch(() => null);
+      if (refreshRevision !== profileRefreshRevision.current) return;
+      const latestUserId = latest?.data.session?.user.id ?? null;
+      if (latestUserId && latestUserId !== authSession.user.id) return;
+
+      setAuthSession(null);
+      setUser(null);
+      setRole('Public');
+
+      if (latestUserId === authSession.user.id) {
+        try {
+          const current = await supabase.auth.getSession();
+          if (refreshRevision === profileRefreshRevision.current
+            && current.data.session?.user.id === authSession.user.id) {
+            await supabase.auth.signOut({ scope: 'local' });
+          }
+        } catch {
+          // The UI is already cleared; a storage/session error must not restore stale access.
+        }
+      }
+      throw error;
+    }
+
+    const latest = await supabase.auth.getSession();
+    if (refreshRevision !== profileRefreshRevision.current
+      || latest.data.session?.user.id !== authSession.user.id) return;
+
     setUser(session.user);
     setRole(session.role);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    let refreshPending = false;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== 'visible' || refreshPending) return;
+      refreshPending = true;
+      void refreshProfile()
+        .catch(() => {
+          // Rejected profiles clear this browser session in refreshProfile; transient errors preserve the profile.
+        })
+        .finally(() => {
+          refreshPending = false;
+        });
+    };
+
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [refreshProfile, user?.uid]);
 
   const completeGuardianInvitation = () => { preserveAuthCallbackSession.current = false; };
   const beginGuardianRegistration = () => { preserveAuthCallbackSession.current = true; };

@@ -1,11 +1,13 @@
 export { tenantRecord } from "./tenantRecord";
 
-/** Scope a legacy Firestore query without importing the Firebase SDK into consumers. */
-export function tenantScopedQuery(firestore: any, source: any, tenantId: string | null | undefined, ...constraints: any[]) {
-  const activeTenantId = typeof tenantId === "string" ? tenantId.trim() : "";
-  return firestore.query(
-    source,
-    firestore.where("tenantId", "==", activeTenantId || "__tenant_scope_unavailable__"),
-    ...constraints,
-  );
+const LEGACY_DATA_UNAVAILABLE = "Layanan data ini tidak tersedia. Silakan gunakan menu yang tersedia.";
+
+/** Retired Firestore contract: runtime data must use tenant-scoped Supabase APIs. */
+export function tenantScopedQuery(
+  _firestore: unknown,
+  _source: unknown,
+  _tenantId: string | null | undefined,
+  ..._constraints: unknown[]
+): never {
+  throw new Error(LEGACY_DATA_UNAVAILABLE);
 }

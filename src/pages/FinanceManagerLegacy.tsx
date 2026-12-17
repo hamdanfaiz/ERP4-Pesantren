@@ -10,7 +10,7 @@ import {
 import { cn, generateUniqueId } from '../lib/utils';
 import { useAuth } from '../contexts/AuthContext';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, LineChart, Line } from 'recharts';
-import { collection, onSnapshot, query, where, getDocs, updateDoc, doc, setDoc, runTransaction, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, getDocs, updateDoc, doc, setDoc, runTransaction, serverTimestamp } from '../firebaseFirestoreDisabled';
 import { getAccessToken, getAuthSession } from '../authSession';
 import { db } from '../firebase';
 import { ppdbIntegrationService } from '../services/ppdbIntegrationService';

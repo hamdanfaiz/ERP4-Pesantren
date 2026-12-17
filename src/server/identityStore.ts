@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
 import { logIdentityStoreFailure } from "./identityDiagnostics";
+import { isValidModulePermissions, isValidRolePermissionOverrides, type UserRole } from "../rbac";
 
 export class IdentityUnavailableError extends Error {}
 export class IdentityConflictError extends Error {}
@@ -88,6 +89,7 @@ function mapCanonicalProfile(row: CanonicalProfileRow): StoredUserProfile {
     super_admin: "SuperAdmin",
     admin: "Admin",
     ustadz: "Ustadz",
+    pegawai: "Pegawai",
     santri: "Santri",
     wali_santri: "Walisantri",
   };
@@ -209,6 +211,7 @@ export async function listTenantProfilesPage(
     SuperAdmin: "super_admin",
     Admin: "admin",
     Ustadz: "ustadz",
+    Pegawai: "pegawai",
     Santri: "santri",
     Walisantri: "wali_santri",
   };
@@ -375,7 +378,7 @@ export async function createAuthUserWithProfile(input: {
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
   const roleByUiValue: Record<string, string> = {
-    SuperAdmin: "super_admin", Admin: "admin", Ustadz: "ustadz", Santri: "santri", Walisantri: "wali_santri",
+    SuperAdmin: "super_admin", Admin: "admin", Ustadz: "ustadz", Pegawai: "pegawai", Santri: "santri", Walisantri: "wali_santri",
   };
   const databaseRole = roleByUiValue[input.role];
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -395,10 +398,11 @@ export async function createAuthUserWithProfile(input: {
     throw new IdentityConflictError("Unit organisasi hanya dapat ditetapkan pada akun Ustadz.");
   }
   const organizationUnitId = await resolveActiveOrganizationUnit(input.tenantId, input.organizationUnitId, input.role === "Ustadz");
-  if (!input.modulePermissions || typeof input.modulePermissions !== "object"
-    || Array.isArray(input.modulePermissions)
-    || Object.keys(input.modulePermissions).length > 64
-    || Object.values(input.modulePermissions).some((allowed) => typeof allowed !== "boolean")) {
+  const rolePermissionOverrides = Object.fromEntries(
+    Object.entries(input.modulePermissions || {}).filter(([permissionId]) => permissionId.includes(".")),
+  );
+  if (!isValidModulePermissions(input.modulePermissions)
+    || !isValidRolePermissionOverrides(rolePermissionOverrides, input.role as UserRole)) {
     throw new IdentityConflictError("Permission modul tidak valid.");
   }
 
@@ -511,7 +515,7 @@ export async function updateUserProfile(uid: string, patch: {
   if (patch.name) row.display_name = patch.name;
   if (patch.role) {
     const roleByUiValue: Record<string, string> = {
-      SuperAdmin: "super_admin", Admin: "admin", Ustadz: "ustadz", Santri: "santri", Walisantri: "wali_santri",
+      SuperAdmin: "super_admin", Admin: "admin", Ustadz: "ustadz", Pegawai: "pegawai", Santri: "santri", Walisantri: "wali_santri",
     };
     row.role = roleByUiValue[patch.role];
   }

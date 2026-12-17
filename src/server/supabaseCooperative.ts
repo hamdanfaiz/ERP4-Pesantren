@@ -349,6 +349,22 @@ export async function manageSupabaseCooperativeProduct(tenantId: string, actorId
   assertUuid(tenantId, "Tenant"); assertUuid(actorId, "Aktor"); assertUuid(item?.clientRequestId, "Request ID");
   if (item?.id != null) assertUuid(item.id, "Produk");
   const payload = { ...item };
+  // The RPC's legacy contract defaults omitted prices to zero. When an
+  // account is intentionally denied access to one price field, preserve the
+  // existing tenant row value before calling that RPC instead of blanking it.
+  if (payload.action === "update" && payload.id
+    && (!Object.hasOwn(payload, "costPrice") || !Object.hasOwn(payload, "unitPrice"))) {
+    const { data, error } = await client().from("cooperative_products")
+      .select("cost_price,unit_price")
+      .eq("tenant_id", tenantId)
+      .eq("id", payload.id)
+      .eq("status", "active")
+      .maybeSingle();
+    if (error) mapStoreError(error);
+    if (!data) throw new SupabaseCooperativeError(404, "Produk tidak ditemukan pada pesantren ini.");
+    if (!Object.hasOwn(payload, "costPrice")) payload.costPrice = data.cost_price;
+    if (!Object.hasOwn(payload, "unitPrice")) payload.unitPrice = data.unit_price;
+  }
   if (payload.action !== "archive") {
     assertUuid(payload.categoryReferenceId, "Kategori produk");
     const references = await listSupabaseReferenceItems(tenantId, "cooperative_product_category");
@@ -369,6 +385,19 @@ export async function manageSupabaseCooperativeSupplier(tenantId: string, actorI
   assertUuid(tenantId, "Tenant"); assertUuid(actorId, "Aktor"); assertUuid(item?.clientRequestId, "Request ID");
   if (item?.id != null) assertUuid(item.id, "Pemasok");
   const payload = { ...item };
+  if (payload.action === "update" && payload.id
+    && (!Object.hasOwn(payload, "contact") || !Object.hasOwn(payload, "pic"))) {
+    const { data, error } = await client().from("cooperative_suppliers")
+      .select("contact,pic")
+      .eq("tenant_id", tenantId)
+      .eq("id", payload.id)
+      .eq("status", "active")
+      .maybeSingle();
+    if (error) mapStoreError(error);
+    if (!data) throw new SupabaseCooperativeError(404, "Pemasok tidak ditemukan pada pesantren ini.");
+    if (!Object.hasOwn(payload, "contact")) payload.contact = data.contact;
+    if (!Object.hasOwn(payload, "pic")) payload.pic = data.pic;
+  }
   if (!["deactivate"].includes(String(payload.action || ""))) {
     assertUuid(payload.categoryReferenceId, "Kategori pemasok");
     const references = await listSupabaseReferenceItems(tenantId, "cooperative_supplier_category");

@@ -4,7 +4,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(11);
+SELECT plan(16);
 
 INSERT INTO public.tenants (id, slug, name, status)
 VALUES ('d9100000-0000-4000-8000-000000000009', 'cooperative-idempotency-test', 'Cooperative Idempotency Test', 'active');
@@ -117,5 +117,31 @@ SELECT is((SELECT balance FROM public.cooperative_wallets WHERE student_id='d910
 SELECT is((SELECT balance FROM public.cooperative_wallets WHERE student_id='d9100000-0000-4000-8000-000000000202'), 1000::numeric, 'the alternate wallet is not debited');
 SELECT is((SELECT stock_quantity FROM public.cooperative_products WHERE id='d9100000-0000-4000-8000-000000000301'), 9, 'inventory is decremented exactly once');
 
+-- A second sale must not be treated as a mismatch when replaying the first.
+SELECT is((public.checkout_cooperative_wallet_sale(
+  'd9100000-0000-4000-8000-000000000009', 'd9100000-0000-4000-8000-000000000011',
+  (SELECT id FROM public.cooperative_wallets WHERE student_id='d9100000-0000-4000-8000-000000000202'),
+  '[{"product_id":"d9100000-0000-4000-8000-000000000301","quantity":1}]'::jsonb,
+  'd9100000-0000-4000-8000-000000000402'
+))->>'replayed', 'false', 'a second wallet can make an independent sale');
+SELECT is((public.checkout_cooperative_wallet_sale(
+  'd9100000-0000-4000-8000-000000000009', 'd9100000-0000-4000-8000-000000000011',
+  (SELECT id FROM public.cooperative_wallets WHERE student_id='d9100000-0000-4000-8000-000000000201'),
+  '[{"product_id":"d9100000-0000-4000-8000-000000000301","quantity":1}]'::jsonb,
+  'd9100000-0000-4000-8000-000000000401'
+))->>'id', (SELECT result->>'id' FROM cooperative_idempotency_first),
+  'first sale replays when another sale exists');
+SELECT is((public.checkout_cooperative_wallet_sale(
+  'd9100000-0000-4000-8000-000000000009', 'd9100000-0000-4000-8000-000000000011',
+  (SELECT id FROM public.cooperative_wallets WHERE student_id='d9100000-0000-4000-8000-000000000202'),
+  '[{"product_id":"d9100000-0000-4000-8000-000000000301","quantity":1}]'::jsonb,
+  'd9100000-0000-4000-8000-000000000402'
+))->>'replayed', 'true', 'second sale also replays');
+SELECT is((SELECT count(*)::int FROM public.cooperative_sales
+  WHERE tenant_id='d9100000-0000-4000-8000-000000000009'), 2, 'only two sales exist');
+SELECT is((SELECT stock_quantity FROM public.cooperative_products
+  WHERE id='d9100000-0000-4000-8000-000000000301'), 8, 'replays do not decrement stock');
+
 SELECT * FROM finish();
 ROLLBACK;
+

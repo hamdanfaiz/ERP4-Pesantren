@@ -3,6 +3,21 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig, loadEnv, type Plugin} from 'vite';
 import {PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS} from './src/publicRuntimeConfigKeys';
+import { computeSourceFingerprint, computeSourceParts, fingerprintScope } from './scripts/build-source-fingerprint.mjs';
+
+function erp4BuildFingerprint(): Plugin {
+  let root = process.cwd();
+  return {
+    name: 'erp4-build-fingerprint',
+    apply: 'build',
+    configResolved(config) { root = config.root; },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'build-info.json', source: JSON.stringify({
+        scope: fingerprintScope, sourceSha256: computeSourceFingerprint(root), parts: computeSourceParts(root),
+      }) });
+    },
+  };
+}
 
 function erp4RuntimeConfig(): Plugin {
   return {
@@ -45,7 +60,7 @@ function firebaseClientBundleGuard(): Plugin {
 
 export default defineConfig(() => {
   return {
-    plugins: [erp4RuntimeConfig(), react(), tailwindcss(), firebaseClientBundleGuard()],
+    plugins: [erp4RuntimeConfig(), erp4BuildFingerprint(), react(), tailwindcss(), firebaseClientBundleGuard()],
     build: {
       rollupOptions: {
         output: {
@@ -63,7 +78,6 @@ export default defineConfig(() => {
     },
     resolve: {
       alias: {
-        'firebase/firestore': path.resolve(__dirname, 'src/firebaseFirestoreDisabled.ts'),
         '@': path.resolve(__dirname, '.'),
       },
     },

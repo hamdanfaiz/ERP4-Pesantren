@@ -59,7 +59,7 @@ import {
   PieChart as RechartsPieChart,
   Pie as RechartsPie,
 } from "recharts";
-import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, writeBatch, query, where, runTransaction, getDocs } from "firebase/firestore";
+import { collection, onSnapshot, addDoc, updateDoc, doc, deleteDoc, writeBatch, query, where, runTransaction, getDocs } from "../firebaseFirestoreDisabled";
 import { db } from "../firebase";
 import { handleFirestoreError, OperationType } from "../firebaseUtils";
 import { PublicRegistrationForm } from "../components/PublicRegistrationForm";

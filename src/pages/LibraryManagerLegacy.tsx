@@ -4,7 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import React, { useState, useEffect } from 'react';
 import { db } from '../firebase';
-import { collection, onSnapshot, doc, setDoc, deleteDoc, addDoc, query, where, writeBatch } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, deleteDoc, addDoc, query, where, writeBatch } from '../firebaseFirestoreDisabled';
 
 import {
   Library, BookOpen, Clock, Users, BookMarked, BarChart2,

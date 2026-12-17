@@ -65,6 +65,9 @@ assert.equal(toERPUserMessage(new Error("Data changed since preview. 409"), fall
 assert.equal(toERPUserMessage(new Error("Supabase RPC cbt_admin failed with PGRST202"), fallback), fallback, "provider diagnostics stay out of customer-facing messages");
 assert.equal(toERPUserMessage(new Error('new row violates row-level security policy for table "students"'), fallback), fallback, "database policy details stay out of customer-facing messages");
 assert.equal(toERPUserMessage(new Error("Hasil roster belum dapat dimuat."), fallback), fallback, "roster terminology stays out of customer-facing messages");
+assert.equal(toERPUserMessage(new Error("Record kesehatan tidak ditemukan."), fallback), fallback, "English record terminology stays out of customer-facing messages");
+assert.equal(toERPUserMessage(new Error("Data HRIS belum dapat dimuat."), fallback), fallback, "internal module acronyms stay out of customer-facing messages");
+assert.equal(toERPUserMessage(new Error("Akses layanan ditolak oleh role atau permission."), fallback), "Anda tidak memiliki akses untuk melakukan tindakan ini.", "authorization errors use customer-safe copy");
 assert.equal(toERPUserMessage(new Error("https://service.example.invalid/api/private"), fallback), fallback, "service URLs stay out of customer-facing messages");
 assert.equal(toERPUserMessage(new Error("duplicate key value violates unique constraint finance_billings_pkey"), fallback), fallback, "database constraint details stay out of customer-facing messages");
 assert.equal(toERPUserMessage(new Error("https://vqemuyzveuirlkvdggjd.supabase.co/rest/v1/finance"), fallback), fallback, "project endpoints stay out of customer-facing messages");
@@ -74,4 +77,4 @@ assert.equal(toERPUserMessage(new Error("Silakan pilih tanggal ujian."), fallbac
 assert.equal(toERPUserMessage({ message: "Stack trace: server failed" }, fallback), fallback, "unknown provider objects use a safe fallback");
 assert.equal(toERPUserMessage(null, fallback), fallback, "empty errors use a safe fallback");
 
-console.log("Customer-facing error copy: 16 assertions passed");
+console.log("Customer-facing error copy checks passed.");

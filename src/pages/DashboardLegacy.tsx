@@ -40,7 +40,7 @@ import {
   doc,
   updateDoc,
   Timestamp,
-} from "firebase/firestore";
+} from "../firebaseFirestoreDisabled";
 import { db } from "../firebase";
 import { handleFirestoreError, OperationType } from "../firebaseUtils";
 import { toERPUserMessage } from "../utils/userMessages";

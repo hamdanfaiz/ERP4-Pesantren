@@ -1,15 +1,18 @@
 import { toERPUserMessage } from "../utils/userMessages";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, FileSpreadsheet, Loader2, Plus, RefreshCw, Search, ShieldAlert, UserCheck, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Loader2, Plus, RefreshCw, Search, ShieldAlert, UserCheck, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { listSupabaseMasterDataStructures, type SupabaseStructureRecord } from "../services/masterDataApi";
 import { parsePpdbCsv, type PpdbCsvCandidate } from "../utils/ppdbCsvImport";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { getEligibleSupabaseOnboardingRooms, isActiveOnboardingStructure } from "../utils/ppdbOnboardingRooms";
+import { isRolePermissionAllowed } from "../rbac";
+import { applyPpdbBulkStage, PPDB_BULK_STAGE_LIMIT, PPDB_STAGES, type PpdbStage } from "../utils/ppdbBulkStage";
+import { PpdbStageBoard } from "../components/PpdbStageBoard";
 
-type Stage = "Registered" | "Document Review" | "Entry Exam" | "Interview" | "Accepted" | "Rejected";
+type Stage = PpdbStage;
 type CandidateBill = { id: string; feeType: string; period: string; amount: number; paidAmount: number; status: string };
 type CandidateDocumentKey = "kk" | "birthCertificate" | "reportCards" | "ijazah" | "skhun" | "pasPhoto";
 type Candidate = {
@@ -50,9 +53,10 @@ const PPDB_RUNTIME_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_PPDB_RUNTIM
 const PPDB_DOCUMENTS_ENABLED = PPDB_RUNTIME_ENABLED
   && publicRuntimeConfigValue("VITE_SUPABASE_PPDB_DOCUMENTS_RUNTIME_ENABLED") === "true";
 const PPDB_FINANCE_BILLS_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_PPDB_FINANCE_BILLS_ENABLED") === "true";
+const PPDB_INTERVIEW_SCHEDULE_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_PPDB_INTERVIEW_SCHEDULE_ENABLED") === "true";
 const FORM_CONTROL = "mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-950 dark:text-white";
 
-const STAGES: Stage[] = ["Registered", "Document Review", "Entry Exam", "Interview", "Accepted", "Rejected"];
+const STAGES = PPDB_STAGES;
 const STAGE_LABELS: Record<Stage, string> = {
   Registered: "Terdaftar",
   "Document Review": "Pemeriksaan dokumen",
@@ -89,6 +93,32 @@ async function requestPpdb(path: string, init: RequestInit = {}) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.error || "Data PPDB belum dapat diproses.");
   return payload;
+}
+
+async function downloadPpdbCandidateCsv(search: string, stage: string) {
+  const token = await getAccessToken();
+  if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
+  const response = await fetch("/api/ppdb/candidates/export", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "text/csv" },
+    body: JSON.stringify({ search, stage: stage || null }),
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}));
+    throw new Error(payload.error || "Daftar calon santri belum dapat diekspor.");
+  }
+  const count = Number(response.headers.get("x-export-count") || "0");
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = `ppdb-pendaftar-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  return count;
 }
 
 async function downloadPpdbDocument(candidate: Candidate, key: CandidateDocumentKey, label: string) {
@@ -128,11 +158,199 @@ async function fileAsBase64(file: File) {
   return { base64: btoa(binary), sha256 };
 }
 
+type PpdbInterviewer = { id: string; fullName: string; jobTitle: string; department: string };
+type PpdbInterviewAppointment = {
+  id: string;
+  candidateId: string;
+  interviewerEmployeeId: string;
+  interviewerName: string;
+  interviewerJobTitle: string;
+  interviewerActive: boolean;
+  startsAt: string;
+  endsAt: string;
+  notes: string;
+  status: "scheduled" | "completed" | "cancelled";
+};
+
+function toDateTimeLocal(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const offsetMilliseconds = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offsetMilliseconds).toISOString().slice(0, 16);
+}
+
+function defaultInterviewTime() {
+  const startsAt = new Date();
+  startsAt.setMinutes(0, 0, 0);
+  startsAt.setHours(startsAt.getHours() + 1);
+  const endsAt = new Date(startsAt.getTime() + 60 * 60_000);
+  return { startsAt: toDateTimeLocal(startsAt), endsAt: toDateTimeLocal(endsAt) };
+}
+
+function PpdbInterviewAppointmentPanel({
+  candidate,
+  canManage,
+  canCancel,
+  canReadNotes,
+}: {
+  candidate: Candidate;
+  canManage: boolean;
+  canCancel: boolean;
+  canReadNotes: boolean;
+}) {
+  const [interviewers, setInterviewers] = useState<PpdbInterviewer[]>([]);
+  const [appointment, setAppointment] = useState<PpdbInterviewAppointment | null>(null);
+  const [interviewerEmployeeId, setInterviewerEmployeeId] = useState("");
+  const [times, setTimes] = useState(defaultInterviewTime);
+  const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let disposed = false;
+    setLoading(true);
+    setError("");
+    setNotice("");
+    void requestPpdb(`/api/ppdb/candidates/${encodeURIComponent(candidate.id)}/interview-appointment`)
+      .then((payload) => {
+        if (disposed) return;
+        const choices = Array.isArray(payload.interviewers)
+          ? payload.interviewers.filter((item: any) => item && typeof item.id === "string" && typeof item.fullName === "string") as PpdbInterviewer[]
+          : [];
+        const current = payload.appointment && typeof payload.appointment.id === "string"
+          ? payload.appointment as PpdbInterviewAppointment
+          : null;
+        setInterviewers(choices);
+        setAppointment(current);
+        setInterviewerEmployeeId(current?.interviewerEmployeeId || choices[0]?.id || "");
+        setTimes(current
+          ? { startsAt: toDateTimeLocal(current.startsAt), endsAt: toDateTimeLocal(current.endsAt) }
+          : defaultInterviewTime());
+        setNotes(current?.notes || "");
+      })
+      .catch((loadError: any) => {
+        if (!disposed) setError(toERPUserMessage(loadError, "Jadwal wawancara belum dapat dimuat."));
+      })
+      .finally(() => { if (!disposed) setLoading(false); });
+    return () => { disposed = true; };
+  }, [candidate.id]);
+
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!canManage || candidate.stage !== "Interview" || !interviewerEmployeeId) return;
+    const startsAt = new Date(times.startsAt);
+    const endsAt = new Date(times.endsAt);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt || endsAt.getTime() - startsAt.getTime() > 8 * 60 * 60_000) {
+      setError("Waktu selesai harus setelah waktu mulai dan durasi maksimal 8 jam.");
+      return;
+    }
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const result = await requestPpdb(`/api/ppdb/candidates/${encodeURIComponent(candidate.id)}/interview-appointment`, {
+        method: "POST",
+        body: JSON.stringify({
+          interviewerEmployeeId,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+          ...(canReadNotes ? { notes } : {}),
+        }),
+      });
+      const selected = interviewers.find((item) => item.id === interviewerEmployeeId);
+      setAppointment({
+        id: String(result.appointmentId),
+        candidateId: candidate.id,
+        interviewerEmployeeId,
+        interviewerName: selected?.fullName || "Pewawancara",
+        interviewerJobTitle: selected?.jobTitle || "",
+        interviewerActive: true,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        notes: canReadNotes ? notes.trim() : "",
+        status: "scheduled",
+      });
+      setNotice(result.alreadyApplied ? "Jadwal ini sudah tersimpan." : appointment ? "Jadwal wawancara berhasil diperbarui." : "Jadwal wawancara berhasil disimpan.");
+    } catch (saveError: any) {
+      setError(toERPUserMessage(saveError, "Jadwal wawancara belum dapat disimpan."));
+    } finally { setSaving(false); }
+  };
+
+  const transition = async (action: "cancel" | "complete") => {
+    if (!appointment || (action === "cancel" && !canCancel) || (action === "complete" && !canManage)) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      const result = await requestPpdb(`/api/ppdb/interview-appointments/${encodeURIComponent(appointment.id)}/transition`, {
+        method: "POST",
+        body: JSON.stringify({ action }),
+      });
+      setAppointment((current) => current ? { ...current, status: result.status } : current);
+      setNotice(action === "complete" ? "Wawancara ditandai selesai." : "Jadwal wawancara dibatalkan.");
+    } catch (transitionError: any) {
+      setError(toERPUserMessage(transitionError, "Status jadwal wawancara belum dapat diperbarui."));
+    } finally { setSaving(false); }
+  };
+
+  return <section aria-labelledby={`ppdb-interview-${candidate.id}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
+    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      <div><h3 id={`ppdb-interview-${candidate.id}`} className="font-semibold text-slate-900 dark:text-white">Jadwal wawancara</h3><p className="mt-1 text-xs text-slate-500">{candidate.name} · {candidate.registrationId}</p></div>
+      {appointment && <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${appointment.status === "scheduled" ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200" : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>{appointment.status === "scheduled" ? "Terjadwal" : appointment.status === "completed" ? "Selesai" : "Dibatalkan"}</span>}
+    </div>
+    {loading ? <div role="status" className="flex items-center gap-2 py-5 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat jadwal dan pewawancara…</div> : <>
+      {error && <div role="alert" className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">{error}</div>}
+      {notice && <div role="status" className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200">{notice}</div>}
+      {appointment && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-white/10 dark:bg-slate-950/60">
+        <div><div className="font-medium text-slate-900 dark:text-slate-100">{appointment.interviewerName}{appointment.interviewerJobTitle ? ` · ${appointment.interviewerJobTitle}` : ""}{appointment.interviewerActive ? "" : " · tidak aktif"}</div><div className="mt-1 text-slate-600 dark:text-slate-300">{new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(appointment.startsAt))}–{new Intl.DateTimeFormat("id-ID", { timeStyle: "short" }).format(new Date(appointment.endsAt))}</div>{canReadNotes && appointment.notes && <div className="mt-1 text-xs text-slate-500">{appointment.notes}</div>}</div>
+        <div className="flex flex-wrap gap-2">
+          {appointment.status === "scheduled" && canManage && new Date(appointment.startsAt).getTime() <= Date.now() && <button type="button" onClick={() => void transition("complete")} disabled={saving} className="rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 disabled:opacity-50 dark:border-emerald-800 dark:text-emerald-200">Tandai selesai</button>}
+          {appointment.status === "scheduled" && canCancel && <button type="button" onClick={() => void transition("cancel")} disabled={saving} className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-200">Batalkan</button>}
+        </div>
+      </div>}
+      {candidate.stage === "Interview" && canManage && <form onSubmit={(event) => void save(event)} className="grid gap-3 md:grid-cols-2">
+        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Pewawancara<select required value={interviewerEmployeeId} onChange={(event) => setInterviewerEmployeeId(event.target.value)} disabled={!canManage || saving || interviewers.length === 0} className={FORM_CONTROL}><option value="">Pilih pegawai aktif</option>{appointment && !interviewers.some((item) => item.id === appointment.interviewerEmployeeId) && <option value={appointment.interviewerEmployeeId} disabled>{appointment.interviewerName} · tidak aktif</option>}{interviewers.map((item) => <option key={item.id} value={item.id}>{item.fullName}{item.jobTitle ? ` · ${item.jobTitle}` : ""}</option>)}</select></label>
+        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Waktu mulai<input required type="datetime-local" value={times.startsAt} onChange={(event) => setTimes((current) => ({ ...current, startsAt: event.target.value }))} disabled={!canManage || saving} className={FORM_CONTROL} /></label>
+        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Waktu selesai<input required type="datetime-local" value={times.endsAt} onChange={(event) => setTimes((current) => ({ ...current, endsAt: event.target.value }))} disabled={!canManage || saving} className={FORM_CONTROL} /></label>
+        {canReadNotes && <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Catatan jadwal (opsional)<textarea maxLength={1000} rows={2} value={notes} onChange={(event) => setNotes(event.target.value)} disabled={!canManage || saving} className={FORM_CONTROL} /></label>}
+        {canManage && <div className="md:col-span-2"><button type="submit" disabled={saving || interviewers.length === 0} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{appointment ? "Jadwalkan ulang wawancara" : "Jadwalkan wawancara"}</button></div>}
+        {interviewers.length === 0 && <p role="note" className="md:col-span-2 text-sm text-slate-500">Belum ada pegawai aktif pada direktori SDM untuk dipilih sebagai pewawancara.</p>}
+      </form>}
+      {candidate.stage !== "Interview" && !appointment && <p role="note" className="text-sm text-slate-500">Penjadwalan tersedia setelah calon santri berada pada tahap wawancara.</p>}
+      {candidate.stage !== "Interview" && appointment && <p role="note" className="text-xs text-slate-500">Perubahan jadwal baru tersedia ketika tahap calon santri kembali ke wawancara; jadwal ini tetap dapat diselesaikan atau dibatalkan sesuai hak akses.</p>}
+    </>}
+  </section>;
+}
+
 export function SupabasePpdbManager() {
   const { user, role } = useAuth();
   const isAdmin = ["Admin", "SuperAdmin"].includes(role);
-  const canManagePpdb = isAdmin && (role === "SuperAdmin" || user?.modulePermissions?.ppdb !== false);
-  const canManageCandidateBills = isAdmin && user?.modulePermissions?.finance !== false;
+  const can = (permissionId: string) => isRolePermissionAllowed(role, permissionId, user?.modulePermissions);
+  const canManagePpdb = isAdmin && (role === "SuperAdmin" || user?.modulePermissions?.ppdb !== false) && can("ppdb.tab.candidates");
+  const canReadCandidateDirectory = can("ppdb.field.candidate-directory");
+  const canCreateCandidate = can("ppdb.action.create-candidate") && canReadCandidateDirectory;
+  const canImportCandidates = can("ppdb.action.import-candidates") && canReadCandidateDirectory;
+  const canExportCandidates = can("ppdb.action.export-candidates") && canReadCandidateDirectory;
+  const canReadSelectionStatus = can("ppdb.field.selection-status");
+  const canUpdateStage = can("ppdb.action.update-stage") && canReadSelectionStatus && canReadCandidateDirectory;
+  const canEvaluateEntryExam = can("ppdb.action.evaluate-entry-exam") && can("ppdb.field.assessment-scores") && canReadCandidateDirectory;
+  const canEvaluateInterview = can("ppdb.action.evaluate-interview") && can("ppdb.field.assessment-scores") && canReadCandidateDirectory;
+  const canEvaluateReligious = can("ppdb.action.evaluate-religious") && can("ppdb.field.religious-assessment") && canReadCandidateDirectory;
+  const canManageNotes = can("ppdb.action.manage-notes") && can("ppdb.field.internal-notes") && canReadCandidateDirectory;
+  const canReadContact = can("ppdb.field.candidate-contact");
+  const canReadDocuments = can("ppdb.field.document-status");
+  const canReadBilling = can("ppdb.field.billing-status");
+  const canReadInterviewSchedule = PPDB_INTERVIEW_SCHEDULE_ENABLED
+    && canReadCandidateDirectory && canReadSelectionStatus
+    && can("ppdb.field.interview-schedule") && can("ppdb.field.interviewers")
+    && can("hris.field.employee-directory");
+  const canManageInterviews = canReadInterviewSchedule && can("ppdb.action.manage-interviews");
+  const canCancelInterviews = canReadInterviewSchedule && can("ppdb.action.cancel-interviews");
+  const canReadInterviewNotes = canReadInterviewSchedule && can("ppdb.field.interview-notes");
+  const canReadOnboarding = can("ppdb.field.onboarding-status");
+  const canUploadDocuments = can("ppdb.action.upload-documents") && canReadDocuments && canReadCandidateDirectory;
+  const canDownloadDocuments = can("ppdb.action.download-documents") && canReadDocuments && canReadCandidateDirectory;
+  const canManageCandidateBills = isAdmin && user?.modulePermissions?.finance !== false && can("ppdb.action.issue-bills") && canReadBilling && canReadCandidateDirectory;
+  const canOnboardCandidate = can("ppdb.action.onboard-student") && canReadOnboarding && canReadCandidateDirectory;
+  const canSaveCandidate = canUpdateStage || canEvaluateEntryExam || canEvaluateInterview || canEvaluateReligious || canManageNotes;
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [gradeLevels, setGradeLevels] = useState<Array<{ id: string; name: string }>>([]);
   const [drafts, setDrafts] = useState<Record<string, CandidateDraft>>({});
@@ -141,10 +359,18 @@ export function SupabasePpdbManager() {
   const [stageFilter, setStageFilter] = useState<"All" | Stage>("All");
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<CandidatePageCursor | null>(null);
   const [loadedQueryKey, setLoadedQueryKey] = useState("");
   const [savingId, setSavingId] = useState("");
+  const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
+  const [boardView, setBoardView] = useState(false);
+  const [bulkStage, setBulkStage] = useState<Stage | "">("");
+  const [bulkConfirm, setBulkConfirm] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkUnconfirmed, setBulkUnconfirmed] = useState<string[]>([]);
+  const bulkRunning = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
@@ -166,14 +392,15 @@ export function SupabasePpdbManager() {
   const [onboardingError, setOnboardingError] = useState("");
   const requestSequence = useRef(0);
   const searchTerm = search.trim();
-  const serverSearch = searchTerm.length >= 3 ? searchTerm : "";
+  const serverSearch = canReadCandidateDirectory && searchTerm.length >= 3 ? searchTerm : "";
   const queryKey = JSON.stringify([serverSearch, stageFilter === "All" ? null : stageFilter]);
+  const showBoard = boardView && canReadCandidateDirectory && canReadSelectionStatus;
   const onboardingClasses = onboardingStructures.filter((item) => item.category === "Kelas" && isActiveOnboardingStructure(item));
   const onboardingRooms = getEligibleSupabaseOnboardingRooms(onboardingStructures, onboardingCandidate?.gender);
 
   const refresh = useCallback(async () => {
     const requestId = ++requestSequence.current;
-    if (!isAdmin || !user?.tenantId) {
+    if (!isAdmin || !canManagePpdb || !user?.tenantId) {
       setCandidates([]); setGradeLevels([]); setHasMore(false); setNextCursor(null); setLoadedQueryKey(queryKey); setLoading(false); setLoadingMore(false);
       return;
     }
@@ -181,6 +408,7 @@ export function SupabasePpdbManager() {
     setLoadingMore(false);
     setError("");
     setCandidates([]); setHasMore(false); setNextCursor(null); setDrafts({});
+    setBulkSelected(new Set()); setBulkConfirm(false);
     try {
       const payload = await requestPpdb("/api/ppdb/candidates/search", {
         method: "POST",
@@ -201,7 +429,7 @@ export function SupabasePpdbManager() {
     } finally {
       if (requestId === requestSequence.current) setLoading(false);
     }
-  }, [isAdmin, user?.tenantId, user?.uid, serverSearch, stageFilter, queryKey]);
+  }, [isAdmin, canManagePpdb, user?.tenantId, user?.uid, serverSearch, stageFilter, queryKey]);
 
   const loadMore = async () => {
     if (!hasMore || nextCursor == null || loadingMore || loadedQueryKey !== queryKey) return;
@@ -222,6 +450,17 @@ export function SupabasePpdbManager() {
       setNextCursor(payload.nextCursor && typeof payload.nextCursor.createdAt === "string" && typeof payload.nextCursor.id === "string" ? payload.nextCursor : null);
     } catch (loadError: any) { if (requestId === requestSequence.current) setError(toERPUserMessage(loadError, "Data berikutnya belum dapat dimuat.")); }
     finally { if (requestId === requestSequence.current) setLoadingMore(false); }
+  };
+
+  const exportCandidates = async () => {
+    if (!canExportCandidates || loading || loadingMore || exporting || (searchTerm.length > 0 && searchTerm.length < 3)) return;
+    setExporting(true); setError(""); setNotice("");
+    try {
+      const count = await downloadPpdbCandidateCsv(serverSearch, stageFilter === "All" ? "" : stageFilter);
+      setNotice(`Ekspor selesai. ${count} calon santri masuk ke berkas CSV.`);
+    } catch (exportError: any) {
+      setError(toERPUserMessage(exportError, "Daftar calon santri belum dapat diekspor."));
+    } finally { setExporting(false); }
   };
 
   useEffect(() => {
@@ -247,10 +486,59 @@ export function SupabasePpdbManager() {
     setDrafts((current) => ({ ...current, [candidate.id]: { ...draftFor(candidate), ...patch } }));
   };
 
+  const changeCandidateView = (board: boolean) => {
+    if (bulkRunning.current) return;
+    setBoardView(board); setBulkSelected(new Set()); setBulkStage(""); setBulkConfirm(false);
+    if (board) setStageFilter("All");
+  };
+
+  const requestBoardMove = (id: string, stage: Stage) => {
+    if (!canUpdateStage || bulkRunning.current || queryLoading || Object.keys(drafts).length) return;
+    if (!candidates.some((candidate) => candidate.id === id && candidate.stage !== stage)) return;
+    setBulkSelected(new Set([id])); setBulkStage(stage); setBulkConfirm(true);
+  };
+
+  const toggleBulkCandidate = (id: string) => {
+    if (!canUpdateStage || bulkRunning.current) return;
+    setBulkSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < PPDB_BULK_STAGE_LIMIT) next.add(id);
+      return next;
+    });
+    setBulkConfirm(false);
+  };
+
+  const saveBulkStage = async () => {
+    if (!canUpdateStage || !bulkStage || !bulkConfirm || bulkRunning.current || loadedQueryKey !== queryKey || Object.keys(drafts).length) return;
+    const selected = candidates.filter((candidate) => bulkSelected.has(candidate.id));
+    if (!selected.length || selected.length !== bulkSelected.size) return;
+    bulkRunning.current = true;
+    setBulkSaving(true); setError(""); setNotice(""); setBulkUnconfirmed([]);
+    try {
+      const results = await applyPpdbBulkStage(selected, bulkStage, (id, stage) =>
+        requestPpdb(`/api/ppdb/candidates/${encodeURIComponent(id)}`, {
+          method: "PATCH", body: JSON.stringify({ core: { stage } }),
+        }));
+      const saved = results.filter((item) => item.outcome === "saved").length;
+      const unchanged = results.filter((item) => item.outcome === "unchanged").length;
+      const unconfirmed = new Set(results.filter((item) => item.outcome === "unconfirmed").map((item) => item.id));
+      setBulkUnconfirmed(selected.filter((candidate) => unconfirmed.has(candidate.id)).map((candidate) => candidate.registrationId || candidate.id));
+      setNotice(`${saved} perubahan tersimpan, ${unchanged} sudah pada tahap tujuan, ${unconfirmed.size} belum terkonfirmasi.`);
+      setBulkStage(""); setBulkConfirm(false);
+      await refresh();
+    } catch (saveError) {
+      setError(toERPUserMessage(saveError, "Perubahan tahap belum dapat diproses."));
+    } finally {
+      bulkRunning.current = false;
+      setBulkSaving(false);
+    }
+  };
+
   const saveCandidate = async (candidate: Candidate) => {
     const draft = draftFor(candidate);
     const examScores: Record<string, number> = {};
-    for (const field of EXAM_FIELDS) {
+    for (const field of canEvaluateEntryExam ? EXAM_FIELDS : []) {
       const value = draft.examScores[field];
       if (value !== undefined && value !== "") {
         const score = Number(value);
@@ -259,7 +547,7 @@ export function SupabasePpdbManager() {
       }
     }
     const interviewScores: Record<string, number> = {};
-    for (const { key } of INTERVIEW_FIELDS) {
+    for (const { key } of canEvaluateInterview ? INTERVIEW_FIELDS : []) {
       const value = draft.interviewScores[key];
       if (value !== undefined && value !== "") {
         const score = Number(value);
@@ -267,7 +555,7 @@ export function SupabasePpdbManager() {
         interviewScores[key] = score;
       }
     }
-    const religiousScoresChanged = [
+    const religiousScoresChanged = canEvaluateReligious && [
       ...RELIGIOUS_FIELDS.map(({ key }) => key), "memorizedJuz", "notes",
     ].some((field) => (draft.religiousScores[field] || "") !== String(candidate.religiousScores?.[field as keyof Candidate["religiousScores"]] ?? ""));
     const religiousScores: Record<string, number | string> = {};
@@ -286,13 +574,24 @@ export function SupabasePpdbManager() {
       religiousScores.memorizedJuz = memorizedJuz;
       religiousScores.notes = religiousNotes;
     }
+    const core: Record<string, unknown> = {};
+    if (canUpdateStage) core.stage = draft.stage;
+    if (canManageNotes) core.notes = draft.notes;
+    const workflow: Record<string, unknown> = {};
+    if (canEvaluateEntryExam) workflow.examScores = examScores;
+    if (canEvaluateInterview) workflow.interviewScores = interviewScores;
+    if (religiousScoresChanged) workflow.religiousScores = religiousScores;
+    if (Object.keys(core).length === 0 && Object.keys(workflow).length === 0) {
+      setError("Tidak ada perubahan yang diizinkan untuk disimpan.");
+      return;
+    }
     setSavingId(candidate.id); setError(""); setNotice("");
     try {
       await requestPpdb(`/api/ppdb/candidates/${encodeURIComponent(candidate.id)}`, {
         method: "PATCH",
         body: JSON.stringify({
-          core: { stage: draft.stage, notes: draft.notes },
-          workflow: { examScores, interviewScores, ...(religiousScoresChanged ? { religiousScores } : {}) },
+          core,
+          workflow,
         }),
       });
       setNotice(`Perubahan ${candidate.registrationId} tersimpan.`);
@@ -368,7 +667,7 @@ export function SupabasePpdbManager() {
       lease = await pendingMutationIds.acquire(`ppdb-candidate-csv:${user.tenantId}:${user.uid}`, csvCandidates);
       const result = await requestPpdb("/api/ppdb/candidates", {
         method: "POST",
-        body: JSON.stringify({ clientRequestId: lease.requestId, candidates: csvCandidates }),
+        body: JSON.stringify({ operation: "import", clientRequestId: lease.requestId, candidates: csvCandidates }),
       });
       lease.clear();
       const count = Array.isArray(result.candidates) ? result.candidates.length : csvCandidates.length;
@@ -434,15 +733,16 @@ export function SupabasePpdbManager() {
     } finally { setOnboardingSaving(false); }
   };
 
-  if (!canManagePpdb) return <div className="mx-auto max-w-3xl p-6"><div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><ShieldAlert className="mb-2 h-5 w-5" />Akses PPDB hanya tersedia untuk Admin pesantren dengan izin modul PPDB.</div></div>;
+  if (!canManagePpdb) return <div className="mx-auto max-w-3xl p-6"><div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"><ShieldAlert className="mb-2 h-5 w-5" />Akses ke daftar pendaftar PPDB tidak diberikan kepada akun ini.</div></div>;
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">Penerimaan Santri Baru</h1><p className="mt-1 text-sm text-slate-500">Data calon santri dimuat di sini. Perubahan status, nilai, dan catatan diperiksa sebelum disimpan.</p></div>
         <div className="flex flex-wrap gap-2">
-          {PPDB_RUNTIME_ENABLED && <button type="button" onClick={() => { setCsvImportOpen(true); setCsvError(""); }} className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-950/30"><FileSpreadsheet className="h-4 w-4" />Impor CSV</button>}
-          {PPDB_RUNTIME_ENABLED && <button type="button" onClick={() => { setError(""); setCreateError(""); setCreateOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><Plus className="h-4 w-4" />Tambah pendaftar</button>}
+          {PPDB_RUNTIME_ENABLED && canImportCandidates && <button type="button" onClick={() => { setCsvImportOpen(true); setCsvError(""); }} className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-white px-4 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-950/30"><FileSpreadsheet className="h-4 w-4" />Impor CSV</button>}
+          {PPDB_RUNTIME_ENABLED && canExportCandidates && <button type="button" onClick={() => void exportCandidates()} disabled={exporting || loading || loadingMore || queryLoading || (searchTerm.length > 0 && searchTerm.length < 3)} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-white/5"><Download className={`h-4 w-4 ${exporting ? "animate-pulse" : ""}`} />{exporting ? "Menyiapkan CSV…" : "Ekspor CSV"}</button>}
+          {PPDB_RUNTIME_ENABLED && canCreateCandidate && <button type="button" onClick={() => { setError(""); setCreateError(""); setCreateOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"><Plus className="h-4 w-4" />Tambah pendaftar</button>}
           <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button>
         </div>
       </header>
@@ -461,20 +761,61 @@ export function SupabasePpdbManager() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-          <div className="relative flex-1"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama, nomor pendaftaran, sekolah, telepon" className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>{searchTerm.length > 0 && searchTerm.length < 3 && <p role="note" className="mt-1 text-xs text-slate-500">Pencarian seluruh pesantren memerlukan minimal 3 karakter.</p>}</div>
-          <select aria-label="Filter tahap PPDB" value={stageFilter} onChange={(event) => setStageFilter(event.target.value as "All" | Stage)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 dark:border-white/10 dark:bg-slate-950 dark:text-white"><option value="All">Semua tahap</option>{STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>
+          <div className="relative flex-1"><label className="relative block"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={canReadCandidateDirectory ? "Cari nama, nomor pendaftaran, sekolah, telepon" : "Pencarian identitas tidak diizinkan"} disabled={!canReadCandidateDirectory} className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-emerald-500 dark:border-white/10 dark:bg-slate-950 dark:text-white" /></label>{searchTerm.length > 0 && searchTerm.length < 3 && <p role="note" className="mt-1 text-xs text-slate-500">Pencarian seluruh pesantren memerlukan minimal 3 karakter.</p>}</div>
+          <select aria-label="Filter tahap PPDB" value={stageFilter} disabled={!canReadSelectionStatus || showBoard} onChange={(event) => setStageFilter(event.target.value as "All" | Stage)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-slate-950 dark:text-white"><option value="All">{canReadSelectionStatus ? "Semua tahap" : "Filter tahap tidak diizinkan"}</option>{canReadSelectionStatus && STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>
         </div>
+        {canExportCandidates && <p className="-mt-2 mb-4 text-xs text-slate-500">Ekspor mengikuti pencarian dan tahap yang dipilih. Kolom yang tidak diizinkan tidak ikut disertakan; maksimal 10.000 calon per berkas.</p>}
+        {canReadCandidateDirectory && canReadSelectionStatus && <div className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-slate-500">Tampilan</span>
+          {[false, true].map((board) => <button key={String(board)} type="button" aria-pressed={showBoard === board}
+            disabled={bulkSaving} onClick={() => changeCandidateView(board)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium ${showBoard === board ? "bg-emerald-600 text-white" : "border border-slate-300 dark:border-white/15"}`}>
+            {board ? "Papan tahap" : "Daftar"}
+          </button>)}
+        </div>}
+        {canUpdateStage && !showBoard && <div className="mb-4 space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-2 text-sm font-semibold text-slate-700 dark:text-slate-200">Perubahan tahap massal</span>
+            <button type="button" disabled={queryLoading || bulkSaving || candidates.length === 0} onClick={() => {
+              setBulkSelected(new Set(candidates.slice(0, PPDB_BULK_STAGE_LIMIT).map((candidate) => candidate.id))); setBulkConfirm(false);
+            }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium dark:border-white/15 disabled:opacity-50">Pilih hingga {PPDB_BULK_STAGE_LIMIT} data termuat</button>
+            <button type="button" disabled={bulkSaving || bulkSelected.size === 0} onClick={() => { setBulkSelected(new Set()); setBulkConfirm(false); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium dark:border-white/15 disabled:opacity-50">Hapus pilihan</button>
+            <span className="text-xs text-slate-500">{bulkSelected.size} dipilih</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select aria-label="Tahap tujuan massal" value={bulkStage} disabled={bulkSaving} onChange={(event) => { setBulkStage(event.target.value as Stage | ""); setBulkConfirm(false); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-950 dark:text-white">
+              <option value="">Pilih tahap tujuan</option>{STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}
+            </select>
+            <button type="button" disabled={!bulkStage || !bulkSelected.size || queryLoading || bulkSaving || Object.keys(drafts).length > 0} onClick={() => setBulkConfirm(true)} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">Tinjau perubahan</button>
+          </div>
+          {Object.keys(drafts).length > 0 && <p className="text-xs text-amber-700 dark:text-amber-300">Simpan atau muat ulang perubahan formulir individual sebelum mengubah tahap secara massal.</p>}
+        </div>}
+        {canUpdateStage && bulkUnconfirmed.length > 0 && <div role="alert" className="mb-4 text-xs text-amber-700 dark:text-amber-300">Periksa kembali tahap untuk nomor pendaftaran berikut sebelum mencoba lagi. {bulkUnconfirmed.join(", ")}</div>}
+        {showBoard && canUpdateStage && Object.keys(drafts).length > 0 && <p className="mb-3 text-xs text-amber-700 dark:text-amber-300">Simpan atau muat ulang perubahan formulir individual sebelum memindahkan tahap.</p>}
+        {showBoard && <p className="mb-3 text-xs text-slate-500">Jumlah pada papan mengikuti data yang sudah dimuat. Gunakan tombol muat berikutnya untuk menampilkan data tambahan.</p>}
+        {bulkConfirm && bulkStage && canUpdateStage && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <section role="dialog" aria-modal="true" aria-labelledby="ppdb-bulk-title" className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-white/10 dark:bg-slate-900">
+            <h2 id="ppdb-bulk-title" className="text-lg font-semibold text-slate-900 dark:text-white">Konfirmasi perubahan tahap</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">Ubah tahap {bulkSelected.size} calon santri menjadi {STAGE_LABELS[bulkStage]}? Setiap perubahan diperiksa oleh aturan seleksi dan dicatat dalam riwayat.</p>
+            <div className="flex justify-end gap-2">
+              <button type="button" disabled={bulkSaving} onClick={() => setBulkConfirm(false)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-white/15">Batal</button>
+              <button type="button" disabled={bulkSaving} onClick={() => void saveBulkStage()} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{bulkSaving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan tahap</button>
+            </div>
+          </section>
+        </div>}
         {queryLoading ? <div role="status" className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat daftar PPDB pesantren…</div>
           : candidates.length === 0 ? <div className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-white/10">{searchTerm.length > 0 && searchTerm.length < 3 ? "Masukkan minimal 3 karakter untuk mencari semua pendaftar pesantren." : serverSearch || stageFilter !== "All" ? "Tidak ada calon santri yang cocok dengan filter." : "Belum ada calon santri untuk pesantren ini."}</div>
+          : showBoard ? <PpdbStageBoard candidates={candidates} labels={STAGE_LABELS} canMove={canUpdateStage && !bulkSaving && !queryLoading && Object.keys(drafts).length === 0} onMove={requestBoardMove} />
           : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500 dark:border-white/10"><th className="px-3 py-3">Pendaftar</th><th className="px-3 py-3">Sekolah / jenjang</th><th className="px-3 py-3">Tanggal</th><th className="px-3 py-3">Tahap</th><th className="px-3 py-3"></th></tr></thead><tbody>{candidates.map((candidate) => {
             const draft = draftFor(candidate);
             const expanded = expandedId === candidate.id;
-            return <React.Fragment key={candidate.id}><tr className="border-b border-slate-100 dark:border-white/5"><td className="px-3 py-3"><div className="font-semibold text-slate-900 dark:text-white">{candidate.name}</div><div className="text-xs text-slate-500">{candidate.registrationId} · {candidate.phone || "Tanpa telepon"}</div></td><td className="px-3 py-3 text-slate-700 dark:text-slate-300">{candidate.previousSchool || "—"}<div className="text-xs text-slate-500">{candidate.grade || "—"}</div></td><td className="px-3 py-3 text-slate-600 dark:text-slate-400">{candidate.dateApplied || "—"}</td><td className="px-3 py-3"><select aria-label={`Tahap untuk ${candidate.name}`} value={draft.stage} onChange={(event) => updateDraft(candidate, { stage: event.target.value as Stage })} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-white/10 dark:bg-slate-950 dark:text-white">{STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select>{candidate.onboardingStatus === "Completed" && <span className="mt-1 block text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Sudah menjadi santri · NIS {candidate.nis || "tersimpan"}</span>}</td><td className="px-3 py-3 text-right"><div className="flex flex-wrap justify-end gap-1"><button type="button" onClick={() => { setError(""); setExpandedId(expanded ? null : candidate.id); }} className="rounded-lg px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30">{expanded ? "Tutup" : "Detail & nilai"}</button>{PPDB_ONBOARDING_ENABLED && candidate.stage === "Accepted" && candidate.onboardingStatus !== "Completed" && <button type="button" onClick={() => void openOnboarding(candidate)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"><UserCheck className="h-3.5 w-3.5" />Daftarkan</button>}</div></td></tr>
-              {expanded && <tr className="border-b border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-slate-950/40"><td colSpan={5} className="p-4"><div className="grid gap-5 lg:grid-cols-2"><div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai ujian masuk (0–100)</div><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{EXAM_FIELDS.map((field) => <label key={field} className="text-xs capitalize text-slate-500">{field}<input type="number" min="0" max="100" value={draft.examScores[field] || ""} onChange={(event) => updateDraft(candidate, { examScores: { ...draft.examScores, [field]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Dokumen tercatat</div><div className="flex flex-wrap gap-2">{[["KK", candidate.documents.kk], ["Akta", candidate.documents.birthCertificate], ["Rapor", candidate.documents.reportCards], ["Ijazah", candidate.documents.ijazah], ["SKHUN", candidate.documents.skhun], ["Pas foto", candidate.documents.pasPhoto]].map(([label, complete]) => <span key={String(label)} className={`rounded-full px-2.5 py-1 text-xs ${complete ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-400"}`}>{String(label)} · {complete ? "lengkap" : "belum"}</span>)}</div><CandidateBilling candidate={candidate} enabled={PPDB_FINANCE_BILLS_ENABLED} canManage={canManageCandidateBills} onCreated={() => { void refresh(); }} /></div><div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penilaian Al-Qur’an & Tahfidz (0–100)</div><div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Rincian penilaian</div><div className="grid gap-3 sm:grid-cols-3">{RELIGIOUS_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-500">{label}<input type="number" min="0" max="100" step="1" value={draft.religiousScores[key] || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, [key]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div><label className="block text-xs text-slate-500">Hafalan yang sudah dikuasai<input maxLength={500} value={draft.religiousScores.memorizedJuz || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, memorizedJuz: event.target.value } })} placeholder="Contoh: Juz 30" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label><label className="block text-xs text-slate-500">Catatan penilaian<textarea rows={2} maxLength={4000} value={draft.religiousScores.notes || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, notes: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>{candidate.religiousScores?.totalScore != null && <div role="note" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">Rata-rata {candidate.religiousScores.totalScore}/100 · {candidate.religiousScores.evaluatedAt || "tanggal tidak tersedia"}{candidate.religiousScores.evaluator ? ` · Dinilai oleh ${candidate.religiousScores.evaluator}` : ""}</div>}</div><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penilaian wawancara (1–5)</div><div className="grid gap-3 sm:grid-cols-3">{INTERVIEW_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-500">{label}<select value={draft.interviewScores[key] || ""} onChange={(event) => updateDraft(candidate, { interviewScores: { ...draft.interviewScores, [key]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white"><option value="">Pilih nilai</option>{[1,2,3,4,5].map((score) => <option key={score} value={score}>{score}</option>)}</select></label>)}</div><label className="block text-xs text-slate-500">Catatan panitia<textarea rows={4} maxLength={4000} value={draft.notes} onChange={(event) => updateDraft(candidate, { notes: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label><button type="button" onClick={() => void saveCandidate(candidate)} disabled={savingId === candidate.id} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{savingId === candidate.id && <Loader2 className="h-4 w-4 animate-spin" />}Simpan perubahan</button></div></div></td></tr>}</React.Fragment>;
+            return <React.Fragment key={candidate.id}><tr className="border-b border-slate-100 dark:border-white/5"><td className="px-3 py-3"><div className="flex items-start gap-2">{canUpdateStage && <input type="checkbox" aria-label={`Pilih ${candidate.registrationId}`} checked={bulkSelected.has(candidate.id)} disabled={bulkSaving || (!bulkSelected.has(candidate.id) && bulkSelected.size >= PPDB_BULK_STAGE_LIMIT)} onChange={() => toggleBulkCandidate(candidate.id)} className="mt-1 h-4 w-4 accent-emerald-600" />}<div><div className="font-semibold text-slate-900 dark:text-white">{canReadCandidateDirectory ? (candidate.name || "Nama disembunyikan") : "Identitas disembunyikan"}</div><div className="text-xs text-slate-500">{canReadCandidateDirectory ? candidate.registrationId : "Identitas disembunyikan"} · {canReadContact ? (candidate.phone || "Tanpa telepon") : "Kontak disembunyikan"}</div></div></div></td><td className="px-3 py-3 text-slate-700 dark:text-slate-300">{canReadCandidateDirectory ? (candidate.previousSchool || "—") : "Data calon disembunyikan"}<div className="text-xs text-slate-500">{canReadCandidateDirectory ? (candidate.grade || "—") : "Jenjang disembunyikan"}</div></td><td className="px-3 py-3 text-slate-600 dark:text-slate-400">{canReadSelectionStatus ? (candidate.dateApplied || "—") : "Tanggal disembunyikan"}</td><td className="px-3 py-3">{canReadSelectionStatus ? <select aria-label={`Tahap untuk ${candidate.name || "calon santri"}`} disabled={!canUpdateStage} value={draft.stage} onChange={(event) => updateDraft(candidate, { stage: event.target.value as Stage })} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-slate-950 dark:text-white">{STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABELS[stage]}</option>)}</select> : <span className="text-xs text-slate-500">Tahap seleksi disembunyikan</span>}{canReadOnboarding && canReadSelectionStatus && candidate.onboardingStatus === "Completed" && <span className="mt-1 block text-[11px] font-medium text-emerald-700 dark:text-emerald-300">Sudah menjadi santri · NIS {candidate.nis || "tersimpan"}</span>}</td><td className="px-3 py-3 text-right"><div className="flex flex-wrap justify-end gap-1"><button type="button" onClick={() => { setError(""); setExpandedId(expanded ? null : candidate.id); }} className="rounded-lg px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/30">{expanded ? "Tutup" : "Detail & nilai"}</button>{PPDB_ONBOARDING_ENABLED && canOnboardCandidate && canReadOnboarding && candidate.stage === "Accepted" && candidate.onboardingStatus !== "Completed" && <button type="button" onClick={() => void openOnboarding(candidate)} className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"><UserCheck className="h-3.5 w-3.5" />Daftarkan</button>}</div></td></tr>
+              {expanded && <tr className="border-b border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-slate-950/40"><td colSpan={5} className="p-4"><div className="grid gap-5 lg:grid-cols-2"><div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai ujian masuk (0–100)</div><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{EXAM_FIELDS.map((field) => <label key={field} className="text-xs capitalize text-slate-500">{field}<input type="number" min="0" max="100" disabled={!canEvaluateEntryExam} value={draft.examScores[field] || ""} onChange={(event) => updateDraft(candidate, { examScores: { ...draft.examScores, [field]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div><div hidden={!canReadDocuments} className="text-xs font-semibold uppercase tracking-wide text-slate-500">Dokumen tercatat</div><div hidden={!canReadDocuments} className="flex flex-wrap gap-2">{[["KK", candidate.documents.kk], ["Akta", candidate.documents.birthCertificate], ["Rapor", candidate.documents.reportCards], ["Ijazah", candidate.documents.ijazah], ["SKHUN", candidate.documents.skhun], ["Pas foto", candidate.documents.pasPhoto]].map(([label, complete]) => <span key={String(label)} className={`rounded-full px-2.5 py-1 text-xs ${complete ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300" : "bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-400"}`}>{String(label)} · {complete ? "lengkap" : "belum"}</span>)}</div>{canReadBilling && <CandidateBilling candidate={candidate} enabled={PPDB_FINANCE_BILLS_ENABLED} canManage={canManageCandidateBills} onCreated={() => { void refresh(); }} />}</div><div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penilaian Al-Qur’an & Tahfidz (0–100)</div><div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-white/10"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Rincian penilaian</div><div className="grid gap-3 sm:grid-cols-3">{RELIGIOUS_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-500">{label}<input type="number" min="0" max="100" step="1" disabled={!canEvaluateReligious} value={draft.religiousScores[key] || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, [key]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div><label className="block text-xs text-slate-500">Hafalan yang sudah dikuasai<input maxLength={500} disabled={!canEvaluateReligious} value={draft.religiousScores.memorizedJuz || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, memorizedJuz: event.target.value } })} placeholder="Contoh: Juz 30" className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label><label className="block text-xs text-slate-500">Catatan penilaian<textarea rows={2} maxLength={4000} disabled={!canEvaluateReligious} value={draft.religiousScores.notes || ""} onChange={(event) => updateDraft(candidate, { religiousScores: { ...draft.religiousScores, notes: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>{candidate.religiousScores?.totalScore != null && <div role="note" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">Rata-rata {candidate.religiousScores.totalScore}/100 · {candidate.religiousScores.evaluatedAt || "tanggal tidak tersedia"}{candidate.religiousScores.evaluator ? ` · Dinilai oleh ${candidate.religiousScores.evaluator}` : ""}</div>}</div><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Penilaian wawancara (1–5)</div><div className="grid gap-3 sm:grid-cols-3">{INTERVIEW_FIELDS.map(({ key, label }) => <label key={key} className="text-xs text-slate-500">{label}<select disabled={!canEvaluateInterview} value={draft.interviewScores[key] || ""} onChange={(event) => updateDraft(candidate, { interviewScores: { ...draft.interviewScores, [key]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white"><option value="">Pilih nilai</option>{[1,2,3,4,5].map((score) => <option key={score} value={score}>{score}</option>)}</select></label>)}</div><label className="block text-xs text-slate-500">Catatan panitia<textarea rows={4} maxLength={4000} disabled={!canManageNotes} value={draft.notes} onChange={(event) => updateDraft(candidate, { notes: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label><button type="button" onClick={() => void saveCandidate(candidate)} hidden={!canSaveCandidate} disabled={savingId === candidate.id} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{savingId === candidate.id && <Loader2 className="h-4 w-4 animate-spin" />}Simpan perubahan</button></div></div></td></tr>}</React.Fragment>;
           })}</tbody></table></div>}
         {hasMore && <div className="mt-4 flex justify-center border-t border-slate-100 pt-4 dark:border-white/5"><button type="button" onClick={() => void loadMore()} disabled={loadingMore || loading || loadedQueryKey !== queryKey} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{loadingMore && <Loader2 className="h-4 w-4 animate-spin" />}Muat 250 pendaftar berikutnya</button></div>}
       </section>
-      {expandedId && candidates.some((candidate) => candidate.id === expandedId) && <CandidateDocumentManager candidate={candidates.find((candidate) => candidate.id === expandedId)!} enabled={PPDB_DOCUMENTS_ENABLED} tenantId={user?.tenantId || ""} actorUserId={user?.uid || ""} onUpdated={() => { void refresh(); }} />}
+      {expandedId && candidates.some((candidate) => candidate.id === expandedId) && canReadInterviewSchedule && <PpdbInterviewAppointmentPanel candidate={candidates.find((candidate) => candidate.id === expandedId)!} canManage={canManageInterviews} canCancel={canCancelInterviews} canReadNotes={canReadInterviewNotes} />}
+      {expandedId && candidates.some((candidate) => candidate.id === expandedId) && (canUploadDocuments || canDownloadDocuments) && <CandidateDocumentManager candidate={candidates.find((candidate) => candidate.id === expandedId)!} enabled={PPDB_DOCUMENTS_ENABLED} canUpload={canUploadDocuments} canDownload={canDownloadDocuments} tenantId={user?.tenantId || ""} actorUserId={user?.uid || ""} onUpdated={() => { void refresh(); }} />}
       {csvImportOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-5"><section role="dialog" aria-modal="true" aria-labelledby="ppdb-csv-title" className="max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><div><h2 id="ppdb-csv-title" className="text-lg font-bold text-slate-900 dark:text-white">Impor pendaftar dari CSV</h2><p className="mt-1 text-sm text-slate-500">Pratinjau memeriksa kelengkapan dan duplikasi pada pesantren ini. Tidak ada data yang disimpan sebelum Anda menekan “Impor pendaftar”.</p></div><button type="button" aria-label="Tutup impor CSV" onClick={closeCsvImport} disabled={csvSaving || csvLoading} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-white/5"><X className="h-5 w-5" /></button></header>
         <div className="space-y-4 p-5">
@@ -515,7 +856,7 @@ export function SupabasePpdbManager() {
           </div></section>
         </div><footer className="sticky bottom-0 flex justify-end gap-2 border-t border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900"><button type="button" onClick={() => setCreateOpen(false)} disabled={createSaving} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Batal</button><button type="submit" disabled={createSaving || !gradeLevels.length || !newCandidate.grade} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">{createSaving && <Loader2 className="h-4 w-4 animate-spin" />}{createSaving ? "Menyimpan…" : "Simpan pendaftar"}</button></footer>
       </form></div>}
-      {onboardingCandidate && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><form onSubmit={(event) => void submitOnboarding(event)} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900"><header className="flex items-start justify-between gap-4 border-b border-slate-200 p-5 dark:border-white/10"><div><h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white"><UserCheck className="h-5 w-5 text-emerald-600" />Pendaftaran santri diterima</h2><p className="mt-1 text-sm text-slate-500">{onboardingCandidate.name} · {onboardingCandidate.registrationId} · {onboardingCandidate.grade}</p></div><button type="button" aria-label="Tutup" onClick={() => setOnboardingCandidate(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"><X className="h-5 w-5" /></button></header>
+      {onboardingCandidate && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"><form onSubmit={(event) => void submitOnboarding(event)} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900"><header className="flex items-start justify-between gap-4 border-b border-slate-200 p-5 dark:border-white/10"><div><h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white"><UserCheck className="h-5 w-5 text-emerald-600" />Pendaftaran santri diterima</h2><p className="mt-1 text-sm text-slate-500">{onboardingCandidate.name || "Calon santri"} · {onboardingCandidate.registrationId || "identitas terbatas"} · {onboardingCandidate.grade || "jenjang terbatas"}</p></div><button type="button" aria-label="Tutup" onClick={() => setOnboardingCandidate(null)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/5"><X className="h-5 w-5" /></button></header>
         <div className="space-y-4 p-5"><p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-500/20 dark:bg-sky-950/30 dark:text-sky-200">Sebelum menyimpan pendaftaran, sistem memeriksa identitas, ketersediaan NIS, relasi wali, dan kapasitas kamar. Pendaftaran tidak disimpan jika ditemukan data yang berbenturan.</p>
           {onboardingLoading && <div role="status" className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat struktur pesantren dan nomor NIS…</div>}
           {!onboardingLoading && !onboardingError && onboardingClasses.length === 0 && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">Belum ada kelas aktif di Master Data. Lengkapi data kelas sebelum mendaftarkan calon santri.</div>}
@@ -608,12 +949,16 @@ const PPDB_DOCUMENT_LABELS: Array<{ key: CandidateDocumentKey; label: string }> 
 function CandidateDocumentManager({
   candidate,
   enabled,
+  canUpload,
+  canDownload,
   tenantId,
   actorUserId,
   onUpdated,
 }: {
   candidate: Candidate;
   enabled: boolean;
+  canUpload: boolean;
+  canDownload: boolean;
   tenantId: string;
   actorUserId: string;
   onUpdated: () => void;
@@ -675,17 +1020,17 @@ function CandidateDocumentManager({
   };
 
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
-    <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Lampiran PPDB · {candidate.name}</h3><p className="mt-1 text-xs text-slate-500">Berkas disimpan secara privat. Unggah dan akses hanya tersedia bagi Admin yang berwenang.</p></div>
+    <div><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Lampiran PPDB · {candidate.name || "calon santri"}</h3><p className="mt-1 text-xs text-slate-500">Berkas disimpan secara privat. Unggah dan akses hanya tersedia bagi Admin yang berwenang.</p></div>
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{PPDB_DOCUMENT_LABELS.map(({ key, label }) => {
       const hasFile = candidate.documents.downloadable[key];
       const isRecorded = candidate.documents[key];
       return <div key={key} className="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-slate-200 p-2.5 dark:border-white/10">
         <div className="min-w-0"><div className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{label}</div><div className="text-[11px] text-slate-500">{hasFile ? "Berkas tersedia" : isRecorded ? "Tercatat tanpa berkas" : "Belum tersedia"}</div></div>
-        {hasFile ? <button type="button" onClick={() => void download(key, label)} disabled={!enabled || downloading !== "" || uploading !== ""} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{downloading === key ? "Mengunduh…" : "Unduh"}</button>
-          : <label className={`shrink-0 cursor-pointer rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-200 dark:hover:bg-emerald-950/30 ${!enabled || uploading !== "" ? "pointer-events-none opacity-50" : ""}`}>
+        {hasFile && canDownload ? <button type="button" onClick={() => void download(key, label)} disabled={!enabled || downloading !== "" || uploading !== ""} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{downloading === key ? "Mengunduh…" : "Unduh"}</button>
+          : !hasFile && canUpload ? <label className={`shrink-0 cursor-pointer rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-200 dark:hover:bg-emerald-950/30 ${!enabled || !canUpload || uploading !== "" ? "pointer-events-none opacity-50" : ""}`}>
             {uploading === key ? "Mengunggah…" : "Unggah"}
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" disabled={!enabled || uploading !== ""} onChange={(event) => void upload(key, label, event)} />
-          </label>}
+            <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" disabled={!enabled || !canUpload || uploading !== ""} onChange={(event) => void upload(key, label, event)} />
+          </label> : null}
       </div>;
     })}</div>
     <p className="text-[11px] text-slate-500">Maksimal 1 MB per lampiran. Format PDF, JPG, dan PNG. Lampiran yang sudah ada tidak dapat ditimpa dari layar ini.</p>

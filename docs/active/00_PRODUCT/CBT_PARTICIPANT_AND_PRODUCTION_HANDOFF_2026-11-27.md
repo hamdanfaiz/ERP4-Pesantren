@@ -31,3 +31,9 @@ Halaman peserta `Ujian Saya` hanya menampilkan ujian yang ditugaskan kepada sant
 Semua pemeriksaan pada dokumen ini bersifat baca-saja. Kueri CBT hanya menghasilkan jumlah record, tanpa membaca isi baris atau identitas. Tidak ada penugasan/percobaan dibuat dan Production tidak diubah.
 
 ERP4 **belum dinyatakan siap Production/komersial**. Sebelum migrasi Production, tim backend masih perlu merekonsiliasi DDL aktual terhadap 170 file source, mengklasifikasikan 70 versi yang belum tercatat dan tiga nama kosong, meninjau urutan/dependensi migrasi, serta membuktikan backup dapat dipulihkan. UAT baca-simpan-baca lintas modul/role/tenant juga belum lengkap.
+
+## Addendum UAT staging — 30 November 2026
+
+- Pemilik proyek melaporkan pengujian sisi peserta CBT berhasil. Browser staging `lightgreen-jay-425688.hostingersite.com` yang diamati menampilkan ujian `UAT CBT Santri 20261129` sebagai **Selesai**, nilai **100**, dan **Lulus**. Hasil ini mengonfirmasi alur ujian di aplikasi staging menghasilkan hasil tersimpan yang dapat dibaca kembali.
+- hPanel staging menunjukkan branch `main`, commit aplikasi `76257ba4`, status **Completed**. PR #316 masih Draft/Open dan preview-nya tercatat pada commit `dcdd2f7`. UAT staging di atas belum menguji spesifik perubahan autosave/timezone PR #316; gate kandidat tersebut masih menunggu uji pada preview/commit yang sesuai.
+- Pemeriksaan ini hanya untuk VQE staging. Tidak ada percobaan/data baru yang dibuat pada sesi pemeriksaan, dan Production tidak diubah.

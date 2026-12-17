@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - 'codex/**'
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: supabase-db-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # PR synchronize events validate codex branches; push events validate main without duplicate branch runs.
+  group: supabase-db-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -40,6 +40,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v5
 
+      - name: Install Node.js 22 for browser component tests
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - name: Install pinned Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -51,6 +56,31 @@ jobs:
       - name: Ensure all package test scripts run in CI
         run: npm run test:ci-coverage
 
+      - name: Verify VQE write-load safeguards
+        run: node scripts/test-vqe-write-load-guard.mjs
+      - name: Verify load harness safeguards
+        run: npm run test:load-harness
+      - name: Verify multi-tenant load isolation safeguards
+        run: node scripts/test-vqe-multitenant-load.mjs
+
+      - name: Verify distinct-session read burst safeguards
+        run: node scripts/test-vqe-read-bursts.mjs
+      - name: Verify write concurrency protection
+        run: npm run test:write-concurrency
+      - name: Verify read concurrency protection
+        run: npm run test:read-concurrency
+      - name: Verify static application and module recovery
+        run: npm run test:static-module-recovery
+
+      - name: Verify deployment target guard
+        run: npm run test:deployment-target
+
+      - name: Verify VQE UAT runner safeguards
+        run: npm run test:uat-vqe-runner
+
+      - name: Verify build source fingerprint
+        run: npm run test:build-source-fingerprint
+
       - name: Typecheck
         run: bun run lint
 
@@ -59,6 +89,29 @@ jobs:
 
       - name: Verify read-only Supabase migration preflight
         run: npm run test:migration-preflight
+      - name: Verify PTSAS Tahfidz preflight generator
+        run: node scripts/test-ptsas-tahfidz-preflight.mjs
+      - name: Verify encrypted archive safeguards
+        run: node scripts/test-encrypted-archive.mjs
+      - name: Verify pinned PTSAS strict rehearsal sequence
+        run: node scripts/test-ptsas-strict-rehearsal-sequence.mjs
+      - name: Verify PTSAS bridge candidates
+        run: node scripts/test-ptsas-bridge-candidates.mjs
+      - name: Verify PTSAS review bundle integrity
+        run: node scripts/test-ptsas-review-bundle.mjs
+
+      - name: Verify PTSAS catalog drift safeguards
+        run: node scripts/test-ptsas-catalog-drift.mjs
+
+      - name: Verify PTSAS security catalog audit
+        run: node scripts/test-ptsas-security-catalog.mjs
+
+      - name: Verify PTSAS migration risk inventory
+        run: node scripts/test-ptsas-migration-risk.mjs
+      - name: Verify PTSAS cutover rehearsal manifest
+        run: node scripts/test-ptsas-cutover-rehearsal.mjs
+      - name: Verify pinned PTSAS ledger statement review
+        run: node scripts/test-ptsas-ledger-review.mjs
 
       - name: Verify strict shared RBAC permissions
         run: npm run test:rbac-permissions
@@ -91,9 +144,17 @@ jobs:
 
       - name: Verify PPDB CSV import parsing and identity preservation
         run: bun run test:ppdb-csv-import
+      - name: Verify PPDB CSV export respects permissions
+        run: npm run test:ppdb-csv-export
 
       - name: Verify PPDB onboarding room eligibility
         run: npm run test:ppdb-onboarding-rooms
+
+      - name: Verify PPDB board interactions in headless Chrome
+        run: npm run test:ppdb-board-browser
+
+      - name: Verify module read smoke runner
+        run: node scripts/smoke-module-reads.mjs --self-test
 
       - name: Verify guardian invitation before password activation
         run: npm run test:guardian-invitation-verification
@@ -197,6 +258,9 @@ jobs:
       - name: Verify closed-month finance trend calculations
         run: npm run test:dashboard-finance-trend
 
+      - name: Verify header notification projection
+        run: npm run test:header-notifications
+
       - name: Verify Master Data pagination and nested PII minimization
         run: npm run test:master-data-pagination
 
@@ -235,6 +299,12 @@ jobs:
 
       - name: Build client and server
         run: bun run build
+
+      - name: Match build fingerprint to checkout
+        run: node scripts/build-source-fingerprint.mjs --check
+
+      - name: Verify compiled application artifacts contain no Firebase runtime
+        run: node scripts/test-built-artifacts-no-firebase.mjs
 
       - name: Remove development dependency installation
         run: rm -rf node_modules
@@ -312,6 +382,11 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v5
+
+      - name: Install Node.js 22 for browser navigation UAT
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
 
       - name: Install pinned Bun
         uses: oven-sh/setup-bun@v2
@@ -440,9 +515,21 @@ jobs:
 
       - name: Run database tests
         run: npm run test:db
+      - name: Verify data-dependent PTSAS migrations on synthetic records
+        shell: bash
+        run: |
+          db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
+          if [[ ! "$db_url" =~ ^postgresql://postgres:postgres@127\.0\.0\.1:[0-9]+/postgres$ ]]; then
+            echo "Refusing a non-local database." >&2
+            exit 1
+          fi
+          ERP4_SYNTHETIC_MIGRATIONS_LOCAL_ONLY=true ERP4_SYNTHETIC_MIGRATION_DB_URL="$db_url" npm run test:ptsas-data-migrations
 
       - name: Verify concurrent NIS reservation
         run: npm run test:db:nis-race
+
+      - name: Verify concurrent PPDB interview scheduling
+        run: npm run test:db:ppdb-interview-race
 
       - name: Verify concurrent Tahfidz teacher slot reservation
         run: npm run test:db:tahfidz-session-race
@@ -471,11 +558,20 @@ jobs:
       - name: Verify HRIS shift API mapping and validation
         run: npm run test:hris-shift-scheduling
 
+      - name: Verify HRIS job title catalog handoff to employee form
+        run: npm run test:hris-job-title-catalog
+
+      - name: Verify HRIS employee account links and self-service scope
+        run: npm run test:hris-employee-account-scope
+
       - name: Verify Alumni graduation workflow logic
         run: npm run test:alumni-workflow
 
       - name: Verify legacy PPDB import preview logic
         run: npm run test:ppdb-legacy-import
+
+      - name: Verify guarded PPDB bulk stage updates
+        run: npm run test:ppdb-bulk-stage
 
       - name: Verify API auth and tenant isolation
         run: npm run test:api:auth-tenant
@@ -498,8 +594,49 @@ jobs:
       - name: Verify Document Center API, tenant relationships, and private Storage
         run: npm run test:api:document-center
 
+      - name: Verify synthetic UAT target restrictions
+        run: node scripts/test-supabase-uat-target.mjs
+
+      - name: Verify local SuperAdmin settings write, concurrency and isolation
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-settings-uat.mjs
+
+      - name: Verify local synthetic UAT Data Induk dan akses pengguna
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-master-data-user-access-uat-http.mjs
+
+      - name: Verify local synthetic UAT Akademik, Alumni dan Komunikasi
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-academic-alumni-communication-uat-http.mjs
+
+      - name: Verify local synthetic UAT pendidikan, UKS dan Asrama
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-education-health-boarding-uat-http.mjs
+
+      - name: Verify local synthetic UAT alur SDM dan Asrama
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-hris-boarding-workflows-uat-http.mjs
+
+      - name: Verify local synthetic UAT sirkulasi dan transaksi Keuangan
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-library-finance-uat-http.mjs
+
+      - name: Verify local synthetic UAT unit, anggaran, aset dan relasi
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-unit-budget-assets-crm-uat-http.mjs
+
+      - name: Verify local synthetic UAT inventaris dan Marketplace
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-inventory-marketplace-uat-http.mjs
+
+      - name: Verify local synthetic UAT Analitik dan batas izin
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-intelligence-rbac-uat-http.mjs
+
+      - name: Verify local synthetic UAT peran operasional dan siklus Laundry
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-operational-role-uat-http.mjs
+
+      - name: Verify all module navigation and standard tabs in isolated Chrome
+        run: node scripts/test-module-navigation-browser-uat.mjs
+
+      - name: Verify role, field and tab permissions in isolated Chrome
+        run: ERP4_SUPABASE_TEST_TARGET=local ERP4_RBAC_BROWSER_LOCAL_UAT=true node scripts/test-rbac-browser-uat.mjs
+
       - name: Verify local database backup and restore
         run: npm run test:db:backup-restore
+      - name: Verify scoped application backup and restore on synthetic local data
+        run: bash scripts/test-synthetic-backup-restore.sh
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup

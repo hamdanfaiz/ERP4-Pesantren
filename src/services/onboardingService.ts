@@ -6,7 +6,7 @@ import {
   getDocs,
   query,
   where,
-} from 'firebase/firestore';
+} from '../firebaseFirestoreDisabled';
 import { db } from '../firebase';
 import { Candidate } from '../types';
 import { centralStructureService } from './centralStructureService';

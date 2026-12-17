@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   listSupabaseMasterDataStudentsPage,
+  listSupabaseMasterDataStructures,
   SupabaseOnboardingError,
 } from "../src/server/supabaseOnboarding";
 
@@ -11,6 +12,8 @@ const originalEnv = {
   secret: process.env.SUPABASE_SECRET_KEY,
 };
 let studentQueries: URL[] = [];
+let structureQueries: URL[] = [];
+let structureCount = 0;
 
 function makeStudentRow(index: number) {
   return {
@@ -58,7 +61,17 @@ try {
     if (url.pathname === "/rest/v1/tenants") {
       return response([{ id: tenantId, slug: "pesantren-uji", status: "active" }]);
     }
-    if (url.pathname === "/rest/v1/master_data_records") return response([]);
+    if (url.pathname === "/rest/v1/master_data_records") {
+      structureQueries.push(url);
+      const offset = Number(url.searchParams.get("offset") || 0);
+      const limit = Number(url.searchParams.get("limit") || 0);
+      const count = Math.max(0, Math.min(limit, structureCount - offset));
+      return response(Array.from({ length: count }, (_, index) => ({
+        tenant_id: tenantId, category: "Gedung", name: "Gedung Uji",
+        id: "00000000-0000-4000-8000-" + String(offset + index + 1).padStart(12, "0"),
+        status: "Active",
+      })));
+    }
     if (url.pathname === "/rest/v1/students") {
       studentQueries.push(url);
       const filters = url.searchParams.get("and") || "";
@@ -159,7 +172,28 @@ try {
   );
   assert.equal(studentQueries.length, studentQueryCount, "out-of-range page must fail before querying the roster");
 
-  console.log("Master Data pagination and recursive PII minimization checks passed.");
+  for (const count of [0, 1000, 10000, 10001]) {
+    structureCount = count;
+    structureQueries = [];
+    if (count > 10000) {
+      await assert.rejects(
+        () => listSupabaseMasterDataStructures(tenantId),
+        (error: unknown) => error instanceof SupabaseOnboardingError && error.status === 413,
+      );
+    } else {
+      const structures = await listSupabaseMasterDataStructures(tenantId);
+      assert.equal(structures.length, count);
+      assert.equal(new Set(structures.map(record => record.id)).size, count);
+    }
+    assert.equal(structureQueries.length, Math.floor(count / 1000) + 1);
+    for (const [index, query] of structureQueries.entries()) {
+      assert.equal(query.searchParams.get("tenant_id"), "eq." + tenantId);
+      assert.equal(query.searchParams.get("order"), "category.asc,name.asc,id.asc");
+      assert.equal(query.searchParams.get("offset"), String(index * 1000));
+    }
+  }
+
+  console.log("Master Data pagination, structure limits and recursive PII minimization checks passed.");
 } finally {
   globalThis.fetch = originalFetch;
   if (originalEnv.url === undefined) delete process.env.SUPABASE_URL;

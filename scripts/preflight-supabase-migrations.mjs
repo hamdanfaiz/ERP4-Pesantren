@@ -43,6 +43,14 @@ const MIGRATION_VERSION_ALIASES = Object.freeze([
     name: 'student_room_assignment_reference_locks',
   }),
   Object.freeze({
+    // VQE recorded the already-applied HRIS account-scope migration with this
+    // earlier timestamp. The preflight accepts it only when canonical SQL is
+    // identical to the source migration; ledger repair remains a separate gate.
+    from: '20261211024459',
+    to: '20270413000000',
+    name: 'hris_employee_account_scope',
+  }),
+  Object.freeze({
     from: '20261109145507',
     to: '20270320000000',
     name: 'tahfidz_quran_surah_catalog',

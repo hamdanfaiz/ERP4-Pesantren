@@ -1,6 +1,6 @@
 import { getAuthSession } from "../authSession";
 import { db } from "../firebase";
-import { doc, updateDoc, collection, getDocs, query, where, runTransaction, serverTimestamp } from "firebase/firestore";
+import { doc, updateDoc, collection, getDocs, query, where, runTransaction, serverTimestamp } from "../firebaseFirestoreDisabled";
 import { Candidate } from "../types";
 
 export interface PPDBPaymentRecord {
