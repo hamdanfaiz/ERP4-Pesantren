@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-17-r2.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-17-r3.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
@@ -10,7 +10,7 @@ assert.deepEqual(actual.pending_in_source_order.slice(0, previous.pending_count)
 assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256);
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);
 assert.equal(actual.baseline_count, 100);
-assert.equal(actual.pending_count, 97);
+assert.equal(actual.pending_count, 98);
 assert.equal(actual.pending_at_or_before_high_water, 49);
 assert.equal(actual.historical_statement_exceptions.length, 4);
 assert.deepEqual(actual.pending_in_source_order.map((m) => m.version),

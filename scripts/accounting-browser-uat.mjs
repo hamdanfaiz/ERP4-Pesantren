@@ -82,6 +82,13 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
       await pause(800);
       await wait(() => evaluate(`Boolean(document.querySelector("main") && !document.querySelector("main").innerText.includes("Fitur ini belum tersedia"))`),
         'Konten tab belum tersedia: ' + label);
+      if (label === 'Pratinjau SPP') {
+        const cutoff = `Array.from(document.querySelectorAll('label')).find(e => e.textContent.includes('Tanggal batas'))?.querySelector('input')`;
+        await wait(() => evaluate(`Boolean(${cutoff})`), 'Tanggal batas piutang tidak tersedia.');
+        await evaluate(`(() => { const e = ${cutoff}; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2027-05-01'); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        await click('Tampilkan hasil pencocokan');
+        await wait(() => evaluate('document.querySelector("main").innerText.includes("Umur piutang SPP")'), 'Ringkasan umur piutang tidak muncul.');
+      }
       if (label === 'Laporan Keuangan') {
         const selectRun = async (id, placeholder) => {
           const expression = `Array.from(document.querySelectorAll('select')).find(s => s.options[0]?.textContent === ${JSON.stringify(placeholder)} && Array.from(s.options).some(o => o.value === ${JSON.stringify(id)}))`;

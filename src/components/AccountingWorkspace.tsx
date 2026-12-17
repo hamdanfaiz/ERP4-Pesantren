@@ -780,6 +780,15 @@ function SppReconciliation({ entity }: { entity: string }) {
     {error && <p role="alert">{error}</p>}
     {result && <>
       <p>Saldo operasional {money(result.operational)} · Buku besar terhubung {money(result.linkedGl)} · Selisih {money(result.difference)}</p>
+      {result.aging && <div className="space-y-2">
+        <h4 className="font-semibold">Umur piutang SPP</h4>
+        <p className="text-sm text-slate-500">Dihitung sejak tanggal tagihan hingga tanggal batas. Saldo kredit ditampilkan terpisah.</p>
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
+          {["Umur", "Operasional", "Buku besar"].map(h => <th key={h} className="p-2">{h}</th>)}
+        </tr></thead><tbody>{(result.aging.buckets || []).map((b: Row) => <tr key={b.label} className="border-t border-slate-300 dark:border-slate-700">
+          <td className="p-2">{b.label}</td><td>{money(b.operational)}</td><td>{money(b.linkedGl)}</td>
+        </tr>)}<tr><td className="p-2">Saldo kredit</td><td>{money(result.aging.operationalCredits)}</td><td>{money(result.aging.linkedGlCredits)}</td></tr></tbody></table></div>
+      </div>}
       {!!result.reversalReview && <p role="status">Ada jurnal pembalik yang perlu ditinjau secara manual sebelum menyimpulkan selisih.</p>}
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
         {["Tagihan", "Tanggal", "Umur", "Operasional", "Buku besar"].map((h) => <th key={h} className="p-2">{h}</th>)}
