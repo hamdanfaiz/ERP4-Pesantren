@@ -100,6 +100,12 @@ Implementasi menggunakan `src/lib/financeInstallments.ts`, `src/components/Finan
 
 Pada ringkasan Tahfidz, tombol PDF dan Excel mengunduh peringkat yang sedang ditampilkan sesuai cakupan akun. Muat peringkat berikutnya terlebih dahulu bila diperlukan. Laporan menandai jumlah peringkat yang ditampilkan ketika masih ada data berikutnya.
 
+### Rekap kehadiran asrama
+
+Pada Asrama → Kehadiran, pilih tanggal dan gunakan pencarian bila diperlukan. Unduh PDF atau Excel untuk rekap per kamar sesuai daftar yang tampil. Rekap memisahkan Hadir, Ghaib, dan Belum ditandai. Nama dan NIS santri tidak disertakan. Unduhan tersedia setelah daftar tanggal tersebut berhasil dimuat.
+
+Perhitungan berada di `src/lib/boardingAttendanceReport.ts` dan tombol di `src/pages/SupabaseBoardingAttendanceManager.tsx`. Pengujian mencakup pengelompokan kamar, status belum dicatat, dan unduhan PDF serta Excel dengan data sintetis.
+
 ## Integrasi, keamanan dan penerapan
 
 - Seluruh pilihan menggunakan data tenant aktif. Pembatasan akses tetap diterapkan pada API atau fungsi database yang relevan. Uji akun lintas unit dan peran sebelum membuka akses.
