@@ -1,10 +1,27 @@
 import { strToU8, zipSync } from "fflate";
+import type { compareAccountingReports } from "./accountingReportComparison";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
 export type ExportTable = { title: string; subtitle: string; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[] };
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
+
+export function comparativeReportTable(
+  rows: ReturnType<typeof compareAccountingReports>,
+  scope: { current: string; previous: string; unit: string; fund: string; fundNames?: Record<string, string> },
+): ExportTable {
+  const text = (value: string): ExportCell => ({ text: value });
+  const amount = (value: string): ExportCell => ({ text: value, numeric: true });
+  return {
+    title: "Perbandingan laporan keuangan",
+    subtitle: `Periode utama ${scope.current} · Pembanding ${scope.previous} · ${scope.unit} · ${scope.fund}`,
+    headers: ["Kode", "Akun", "Dana", "Mutasi utama", "Mutasi pembanding", "Saldo utama", "Saldo pembanding", "Selisih saldo"],
+    rows: rows.map(row => [text(row.code), text(row.label), text(row.fundId ? scope.fundNames?.[row.fundId] || row.fundId : "Tanpa dana"),
+      amount(row.currentMovement), amount(row.previousMovement), amount(row.currentClosing),
+      amount(row.previousClosing), amount(row.closingDifference)]),
+  };
+}
 
 // All amounts come from the approved report snapshot and remain integer rupiah.
 export function financialStatementSections(rows: StatementRow[]): ExportSection[] {
@@ -86,16 +103,16 @@ export function accountingWorkbook(table: ExportTable): Uint8Array {
   return zipSync(Object.fromEntries(Object.entries(files).map(([name, value]) => [name, strToU8(value)])));
 }
 
-export function downloadAccountingWorkbook(table: ExportTable) {
+export function downloadAccountingWorkbook(table: ExportTable, filename = "laporan-keuangan.xlsx") {
   const bytes = accountingWorkbook(table);
   const blob = new Blob([new Uint8Array(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
-  link.href = url; link.download = "laporan-keuangan.xlsx"; link.click();
+  link.href = url; link.download = filename; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export async function downloadAccountingPdf(table: ExportTable) {
+export async function downloadAccountingPdf(table: ExportTable, filename = "laporan-keuangan.pdf") {
   const [{ jsPDF }, { default: autoTable }, { default: fontUrl }] = await Promise.all([
     import("jspdf"), import("jspdf-autotable"), import("../assets/fonts/Amiri-Regular.ttf?url"),
   ]);
@@ -121,5 +138,5 @@ export async function downloadAccountingPdf(table: ExportTable) {
     styles: { ...styles, fontSize: 9 }, headStyles: styles });
   if (table.notes) autoTable(doc, { head: [["Catatan atas laporan"]], body: [[table.notes]],
     styles: { ...styles, fontSize: 9 }, headStyles: styles, rowPageBreak: "auto" });
-  doc.save("laporan-keuangan.pdf");
+  doc.save(filename);
 }

@@ -104,6 +104,15 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
               disabled: p?.querySelector('button')?.disabled, alerts: Array.from(document.querySelectorAll('main [role=alert]')).map(e => e.textContent) }); })()`);
           throw new Error('Perbandingan laporan gagal. ' + status);
         }
+        for (const [label, filename, magic] of [
+          ['Ekspor perbandingan Excel', 'perbandingan-laporan.xlsx', 'PK'],
+          ['Ekspor perbandingan PDF', 'perbandingan-laporan.pdf', '%PDF'],
+        ]) {
+          await click(label);
+          await wait(() => existsSync(path.join(profile, filename)) &&
+            readFileSync(path.join(profile, filename)).subarray(0, magic.length).toString() === magic,
+            'Berkas perbandingan tidak valid: ' + filename);
+        }
         await click('Lihat laporan');
         await wait(() => evaluate(`Boolean(${find('Ekspor Excel')})`), 'Ekspor laporan tidak tersedia.');
         for (const title of ['Posisi keuangan', 'Perubahan aset neto', 'Arus kas langsung']) {
