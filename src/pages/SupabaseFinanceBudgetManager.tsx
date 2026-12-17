@@ -8,6 +8,8 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { summarizeFinanceCashflow } from "../utils/financeCashflow";
 import { ERPTabs } from "../components/ERPDesignSystem";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
+import { AccountingWorkspace } from "../components/AccountingWorkspace";
+import { publicRuntimeConfigValue } from "../runtimeConfig";
 
 type BudgetLine = {
   id: string;
@@ -48,7 +50,7 @@ type FinanceBillRow = { paidAmount: number | null; unitId?: string | null };
 type FinanceExpenseRow = { amount: number | null; status: string; unitId?: string | null };
 type DraftLine = { categoryReferenceId: string; allocatedAmount: string };
 type Draft = { unitId: string; periodLabel: string; periodStart: string; periodEnd: string; notes: string; lines: DraftLine[] };
-type BudgetTab = "budget" | "forecast" | "expenses" | "approvals" | "books" | "statements" | "cashflow";
+type BudgetTab = "budget" | "forecast" | "expenses" | "approvals" | "books" | "statements" | "cashflow" | "accounting";
 const BUDGET_TABS: Array<{ id: BudgetTab; label: string }> = [
   { id: "budget", label: "Budget & RKAT" },
   { id: "forecast", label: "Proyeksi Anggaran" },
@@ -57,6 +59,7 @@ const BUDGET_TABS: Array<{ id: BudgetTab; label: string }> = [
   { id: "books", label: "Buku Multi-Entitas" },
   { id: "statements", label: "Laporan Keuangan" },
   { id: "cashflow", label: "Analisis Arus Kas" },
+  { id: "accounting", label: "Akuntansi" },
 ];
 
 const EMPTY: Snapshot = { plans: [], units: [], budgetCategories: [], financeLocked: false };
@@ -120,7 +123,8 @@ async function runIdempotentBudgetMutation<T>(
 export function SupabaseFinanceBudgetManager() {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
-  const visibleTabs = useMemo(() => BUDGET_TABS.filter((tab) => can(`erp.tab.${tab.id}`)), [role, user?.modulePermissions]);
+  const visibleTabs = useMemo(() => BUDGET_TABS.filter((tab) => can(`erp.tab.${tab.id}`) &&
+    (tab.id !== "accounting" || publicRuntimeConfigValue("VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED").toLowerCase() === "true")), [role, user?.modulePermissions]);
   const [view, setView] = useState<BudgetTab>("budget");
   const effectiveView = visibleTabs.some((tab) => tab.id === view) ? view : visibleTabs[0]?.id || "budget";
   const canReadPlans = can("erp.field.budget-plans");
@@ -145,6 +149,7 @@ export function SupabaseFinanceBudgetManager() {
   const [financeBooksError, setFinanceBooksError] = useState("");
 
   const refresh = useCallback(async () => {
+    if (effectiveView === "accounting") return;
     const result = await requestBudget(`/api/erp/budget/snapshot?view=${effectiveView}`);
     const units = Array.isArray(result.units) ? result.units : [];
     setSnapshot({ plans: Array.isArray(result.plans) ? result.plans : [], units, budgetCategories: Array.isArray(result.budgetCategories) ? result.budgetCategories : [], financeLocked: result.financeLocked === null ? null : result.financeLocked === true });
@@ -152,6 +157,7 @@ export function SupabaseFinanceBudgetManager() {
   }, [effectiveView]);
 
   useEffect(() => {
+    if (effectiveView === "accounting") { setLoading(false); return; }
     let active = true;
     setLoading(true);
     setError("");
@@ -269,13 +275,14 @@ export function SupabaseFinanceBudgetManager() {
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Keuangan & Anggaran</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">Susun RKAT per periode dan pantau realisasi dari pengeluaran yang disetujui serta tercatat di buku Keuangan.</p>
         </div>
-        <button type="button" className={OUTLINE} disabled={loading || saving} onClick={() => { setLoading(true); setError(""); refresh().catch((e: any) => setError(toERPUserMessage(e, "Data anggaran belum dapat dimuat."))).finally(() => setLoading(false)); }}>
+        {effectiveView !== "accounting" && <button type="button" className={OUTLINE} disabled={loading || saving} onClick={() => { setLoading(true); setError(""); refresh().catch((e: any) => setError(toERPUserMessage(e, "Data anggaran belum dapat dimuat."))).finally(() => setLoading(false)); }}>
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang
-        </button>
+        </button>}
       </header>
 
       <ERPTabs tabs={visibleTabs} value={effectiveView} onChange={(id) => { setView(id as BudgetTab); setError(""); setNotice(""); }} ariaLabel="Bagian Keuangan dan Anggaran" />
-      {canManagePlans && <SupabaseModuleReferenceSettings domains={["finance_expense_category"]} />}
+      {effectiveView !== "accounting" && canManagePlans && <SupabaseModuleReferenceSettings domains={["finance_expense_category"]} />}
+      {effectiveView === "accounting" && <AccountingWorkspace />}
 
       {error && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {notice && <div role="status" className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"><Check className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
