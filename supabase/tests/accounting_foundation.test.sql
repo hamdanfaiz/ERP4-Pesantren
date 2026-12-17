@@ -47,7 +47,9 @@ DECLARE
 BEGIN
   IF has_table_privilege('authenticated','public.accounting_journals','SELECT')
     OR has_table_privilege('anon','public.accounting_journal_lines','SELECT')
-    OR has_function_privilege('authenticated','public.accounting_mutate(uuid,uuid,text,uuid,jsonb)','EXECUTE') THEN
+    OR has_function_privilege('authenticated','public.accounting_mutate(uuid,uuid,text,uuid,jsonb)','EXECUTE')
+    OR has_function_privilege('authenticated','public.accounting_lock_period_scope()','EXECUTE')
+    OR has_function_privilege('anon','public.accounting_guard_period_change()','EXECUTE') THEN
     RAISE EXCEPTION 'Direct client access must be denied'; END IF;
   payload := '{"action":"create_entity","code":"YAY","name":"Yayasan Uji"}';
   result := public.accounting_mutate(t,maker,'admin',req,payload);
@@ -63,6 +65,7 @@ BEGIN
   revenue := (result->>'id')::uuid;
   result := public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create_period','entityId',ent,'name','2026','startsOn','2026-01-01','endsOn','2026-12-31'));
   period := (result->>'id')::uuid;
+  PERFORM pg_temp.expect_error('55000',format('UPDATE public.accounting_periods SET ends_on = %L WHERE id = %L','2027-01-01',period));
   PERFORM pg_temp.expect_error('23514',format('SELECT public.accounting_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,maker,'admin',
     jsonb_build_object('action','create_period','entityId',ent,'name','Overlap','startsOn','2026-12-01','endsOn','2027-01-31')));
   payload := jsonb_build_object('action','create_journal','entityId',ent,'date','2026-11-01','description','SPP uji',
@@ -70,6 +73,7 @@ BEGIN
                               jsonb_build_object('accountId',revenue,'debit','0','credit','1500000')));
   result := public.accounting_mutate(t,maker,'admin',gen_random_uuid(),payload);
   journal := (result->>'id')::uuid;
+  PERFORM pg_temp.expect_error('55000',format('UPDATE public.accounting_periods SET status = %L WHERE id = %L','closed',period));
   PERFORM pg_temp.expect_error('23514',format('SELECT public.accounting_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,maker,'admin',
     jsonb_set(payload,'{lines,1,credit}','"1400000"')));
   PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,maker,'admin',

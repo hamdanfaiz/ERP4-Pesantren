@@ -83,16 +83,21 @@ try {
   async function mutate(route, token, payload, expected = 200) {
     return api(route, token, { requestId: randomUUID(), payload }, expected);
   }
-  async function compete(route, token, payload) {
-    const results = await Promise.all([0, 1].map(async () => {
+  async function race(route, token, payloads, expected) {
+    const results = await Promise.all(payloads.map(async payload => {
       const response = await fetch(origin + '/api/erp/accounting/' + route, {
         method: 'POST', redirect: 'error', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ requestId: randomUUID(), payload }),
       });
-      await response.body?.cancel();
-      return response.status;
+      const body = await response.json().catch(() => ({}));
+      return { status: response.status, body };
     }));
-    assert.deepEqual(results.sort((a, b) => a - b), [200, 409], 'Permintaan bersaing harus menghasilkan satu keberhasilan.');
+    assert.deepEqual(results.map(r => r.status).sort((a, b) => a - b), expected, 'Permintaan bersaing harus menghasilkan satu keberhasilan.');
+    return results;
+  }
+  async function compete(route, token, payload, expected = [200, 409]) {
+    const results = await race(route, token, [payload, payload], expected);
+    return results.find(r => r.status === 200).body;
   }
   const base = payload => ({ ...payload, entityId: entity });
   await api('snapshot', null, null, 401);
@@ -126,12 +131,23 @@ try {
   await mutate('bank-mutations', maker, base({ action: 'match', id: bank, lineNo: 1, journalId: journal, journalLine: 1 }));
   const groupEntity = (await mutate('mutations', maker, { action: 'create_entity', code: 'UAT-G', name: 'Badan hukum kelompok uji' })).id;
   const groupBase = payload => ({ ...payload, entityId: groupEntity });
-  const groupPeriod = (await mutate('mutations', maker, groupBase({ action: 'create_period', name: '2026',
-    startsOn: '2026-01-01', endsOn: '2026-12-31' }))).id;
+  const groupPeriod = (await compete('mutations', maker, groupBase({ action: 'create_period', name: '2026',
+    startsOn: '2026-01-01', endsOn: '2026-12-31' }), [200, 400])).id;
   const groupIncome = (await mutate('mutations', maker, groupBase({ action: 'create_account', code: '4101', name: 'Pendapatan',
     kind: 'income', normalSide: 'credit', postingAllowed: true }))).id;
   const groupCash = (await mutate('mutations', maker, groupBase({ action: 'create_account', code: '1102', name: 'Bank kelompok',
     kind: 'asset', normalSide: 'debit', postingAllowed: true }))).id;
+  const raceEntity = (await mutate('mutations', maker, { action: 'create_entity', code: 'UAT-R', name: 'Badan hukum persaingan uji' })).id;
+  const raceBase = payload => ({ ...payload, entityId: raceEntity });
+  const racePeriod = (await mutate('mutations', maker, raceBase({ action: 'create_period', name: '2026',
+    startsOn: '2026-01-01', endsOn: '2026-12-31' }))).id;
+  const raceCash = (await mutate('mutations', maker, raceBase({ action: 'create_account', code: '1101', name: 'Kas',
+    kind: 'asset', normalSide: 'debit', postingAllowed: true }))).id;
+  const raceIncome = (await mutate('mutations', maker, raceBase({ action: 'create_account', code: '4101', name: 'Pendapatan',
+    kind: 'income', normalSide: 'credit', postingAllowed: true }))).id;
+  await race('mutations', maker, [raceBase({ action: 'close_period', id: racePeriod, reason: 'Uji persaingan' }),
+    raceBase({ action: 'create_journal', date: '2026-11-01', description: 'Jurnal persaingan uji',
+      lines: [{ accountId: raceCash, debit: '1', credit: '0' }, { accountId: raceIncome, debit: '0', credit: '1' }] })], [200, 409]);
   const groupJournals = [];
   for (const amount of ['40', '60']) {
     const id = (await mutate('mutations', maker, groupBase({ action: 'create_journal', date: '2026-11-02',
