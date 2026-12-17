@@ -2,7 +2,7 @@
 
 ## Status
 
-Cabang `codex/accounting-foundation-20261217` berbasis `e35988fe44d6000c2709808f9e8c86370eccf8a1`, dikirim melalui PR #324. Delapan belas migrasi tambahan telah diterapkan berurutan ke VQE staging setelah dry-run. PTSAS Production tidak diubah. Flag akuntansi tetap nonaktif secara bawaan dan belum diaktifkan pada hosting. PR belum digabung. Validasi CI dan hosting perlu diselesaikan sebelum promosi.
+Cabang `codex/accounting-foundation-20261217` berbasis `e35988fe44d6000c2709808f9e8c86370eccf8a1`, dikirim melalui PR #324. Sembilan belas migrasi tambahan telah diterapkan berurutan ke VQE staging setelah dry-run. PTSAS Production tidak diubah. Flag akuntansi tetap nonaktif secara bawaan dan diaktifkan pada hosting staging. PR belum digabung. Validasi CI terbaru perlu diselesaikan sebelum promosi.
 
 Panduan revisi 1.1 dipakai sebagai spesifikasi kemampuan adaptif. `finance_ledger`, transaksi operasional, dan konsumennya dipertahankan. Jurnal historis tidak dibuat atau diposting otomatis.
 
@@ -36,11 +36,12 @@ Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting 
 - Perbandingan laporan lulus uji satuan untuk selisih, nilai besar, akun yang tidak muncul di salah satu periode, dan penolakan cakupan berbeda. UAT browser dengan dua laporan sintetis yang disetujui di VQE juga lulus.
 - Pemeriksaan RBAC, cakupan API, filter unit, teks antarmuka, skema privat, runtime tanpa Firebase, dan cakupan CI lulus.
 - Siklus SQL sintetis lulus pada PostgreSQL 17 terisolasi. Uji SQL tersedia di `supabase/tests/accounting_foundation.test.sql`.
-- UAT API dan browser lokal terhadap VQE lulus, termasuk tab akuntansi serta pengulangan pembuatan dan posting jurnal secara bersamaan dengan identitas permintaan yang sama. Skrip berada di `scripts/uat-accounting-vqe.mjs` dan `scripts/accounting-browser-uat.mjs`.
-- Fixture sintetis VQE dinonaktifkan dan akun uji diblokir setelah pengujian. Catatan audit sintetis tetap tersimpan. Uji browser memakai server lokal, belum membuktikan deployment hosting.
+- UAT API dan browser lokal terhadap VQE lulus, termasuk tab akuntansi serta pengulangan pembuatan dan posting jurnal secara bersamaan dengan identitas permintaan yang sama. Browser juga lulus pada preview Hostinger PR #324 dengan sumber aplikasi, konfigurasi dan migrasi yang cocok. Sidik lockfile hosting berbeda karena instalasi hosting dapat menulis ulang metadata. Instalasi lockfile sumber diperiksa terpisah melalui CI. Skrip berada di `scripts/uat-accounting-vqe.mjs` dan `scripts/accounting-browser-uat.mjs`.
+- Fixture sintetis VQE dinonaktifkan dan akun uji diblokir setelah pengujian. Catatan audit sintetis tetap tersimpan.
+- CI menemukan lima kunci asing tautan sumber yang belum mengikat tenant. Migrasi `20270505000000_accounting_source_tenant_keys.sql` menambahkan dan memvalidasi kunci gabungan sebelum melepas kunci lama. Migrasi ini lulus dry-run dan diterapkan pada VQE. Pengujian CI pada head terbaru masih perlu dikonfirmasi.
 - Ledger migrasi PTSAS dibaca tanpa perubahan. Sebanyak 178 versi dan nama cocok dengan baseline repo, dengan 18 migrasi baru belum diterapkan. Sidik struktur kolom dan batasan pada 15 tabel terkait cocok dengan VQE. Pemeriksaan ini belum mencakup seluruh indeks, pemicu, fungsi, dan kebijakan akses.
 - Pemeriksaan katalog VQE menemukan 31 tabel akuntansi dengan RLS paksa, tanpa izin tabel langsung atau eksekusi fungsi untuk `anon` dan `authenticated`. Pemeriksaan performa setelah penambahan indeks tidak lagi melaporkan kunci asing akuntansi tanpa indeks. Peringatan perlindungan kata sandi bocor dan evaluasi RLS lain berlaku pada konfigurasi proyek yang sudah ada.
-- CI pertama menemukan manifest diagnostik PTSAS masih mengikat 178 berkas. Manifest dan inventaris risiko versi 17 Desember menambahkan 18 migrasi. Pengujian memastikan 78 migrasi tertunda sebelumnya, urutan bridge, dan baseline tetap sama. Bukti historis disimpan pada fixture 15 dan 16 Desember.
+- Manifest diagnostik PTSAS versi 17 Desember revisi 2 mencakup 19 migrasi tambahan. Pengujian memastikan 78 migrasi tertunda sebelumnya, urutan bridge, dan baseline tetap sama. Bukti historis disimpan pada fixture sebelumnya.
 
 ## Risiko dan cakupan yang belum selesai
 
@@ -71,5 +72,5 @@ Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting 
 1. Tinjau perubahan sumber dan hasil uji lokal serta VQE. Jalankan ulang pemeriksaan CI dan UAT hosting dengan peran terkait.
 2. Cocokkan ledger migrasi, struktur tabel, fungsi, pemicu, indeks dan kebijakan akses PTSAS dengan sumber. Hentikan bila ada perbedaan yang belum dijelaskan.
 3. Buat cadangan terenkripsi sesuai cakupan yang disetujui. Buktikan pemulihan data aplikasi, Auth dan Storage pada lingkungan terisolasi. Catat waktu pemulihan serta hasil verifikasi tanpa menyimpan kredensial di Git.
-4. Tinjau urutan 18 migrasi, jalankan pratinjau perubahan terhadap target yang telah diverifikasi dan siapkan prosedur pemulihan. Jangan melakukan pemostingan ulang transaksi historis.
+4. Tinjau urutan 19 migrasi, jalankan pratinjau perubahan terhadap target yang telah diverifikasi dan siapkan prosedur pemulihan. Jangan melakukan pemostingan ulang transaksi historis.
 5. Setelah persetujuan rilis, terapkan migrasi tambahan secara berurutan, verifikasi ledger dan akses, lalu aktifkan fitur sesuai cakupan yang disetujui. Jika pemeriksaan gagal, hentikan promosi dan gunakan prosedur pemulihan yang telah diuji.

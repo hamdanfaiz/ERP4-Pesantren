@@ -421,6 +421,33 @@ try {
   if (process.env.ERP4_ACCOUNTING_BROWSER_UAT === 'true') {
     const { runAccountingBrowser } = await import('./accounting-browser-uat.mjs');
     await runAccountingBrowser(origin, browserLogin, { report, previousReport });
+    if (process.env.ERP4_ACCOUNTING_HOSTED_UAT_URL) {
+      const hosted = new URL(process.env.ERP4_ACCOUNTING_HOSTED_UAT_URL);
+      assert.equal(hosted.protocol, 'https:');
+      assert.match(hosted.hostname, /^[a-z0-9-]+\.hostingersite\.com$/);
+      assert.equal(hosted.href, hosted.origin + '/');
+      const readPublic = async path => {
+        const response = await fetch(hosted.origin + path, { redirect: 'error' });
+        assert.ok(response.ok, 'Preview hosting belum siap.');
+        return response.json();
+      };
+      const config = await readPublic('/runtime-config.json');
+      assert.equal(config.VITE_SUPABASE_URL, url, 'Preview harus menunjuk ke VQE.');
+      assert.equal(String(config.VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED), 'true', 'Akuntansi preview belum aktif.');
+      const build = await readPublic('/build-info.json');
+      const { computeSourceFingerprint, computeSourceParts, fingerprintScope } = await import('./build-source-fingerprint.mjs');
+      assert.equal(build.scope, fingerprintScope);
+      assert.equal(build.sourceSha256, computeSourceFingerprint(process.cwd()), 'Sumber preview berbeda dari checkout.');
+      const expectedParts = computeSourceParts(process.cwd());
+      for (const part of ['application', 'migrations', 'configuration']) {
+        assert.equal(build.parts?.[part], expectedParts[part], `Bagian ${part} preview berbeda dari checkout.`);
+      }
+      // Hosting can rewrite lockfile metadata during installation. CI verifies the committed lockfile.
+      if (build.parts?.locks !== expectedParts.locks) {
+        console.warn('Sidik lockfile hosting berbeda. Verifikasi instalasi dari lockfile dilakukan terpisah di CI.');
+      }
+      await runAccountingBrowser(hosted.origin, browserLogin, { report, previousReport });
+    }
   }
   console.log('UAT API akuntansi VQE lulus.');
 } finally {
