@@ -284,8 +284,8 @@ jobs:
       - name: Verify Academic portal tenant and student scoping
         run: npm run test:academic-portal
 
-        - name: Verify Diniyah, attendance recap and Tahfidz certificate
-          run: npm run test:competitor-capabilities
+      - name: Verify Diniyah, attendance recap and Tahfidz capabilities
+        run: npm run test:competitor-capabilities
 
       - name: Verify Academic record cursor pagination and role/unit scope
         run: npm run test:academic-record-pagination

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const manifestPath = 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-17-r9.json';
+const manifestPath = 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-17-r10.json';
 const ledgerPath = 'scripts/fixtures/ptsas-ledger-versions-2026-12-15.json';
 const reviewPath = 'scripts/fixtures/ptsas-ledger-statement-review-2026-12-15.json';
 const inputs = [

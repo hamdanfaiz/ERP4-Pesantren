@@ -2,15 +2,15 @@
   "format": 1,
   "scope": "Static review of top-level SQL statements only; function bodies and runtime effects require separate review.",
   "counts": {
-    "other-ddl-or-setting": 367,
+    "other-ddl-or-setting": 371,
     "schema-change": 13,
     "schema-change-review": 52,
     "unique-index": 17,
-    "access-control": 399,
-    "function-code": 206,
+    "access-control": 407,
+    "function-code": 210,
     "index-build": 151,
     "data-write": 10,
-    "trigger": 47,
+    "trigger": 48,
     "dynamic-block": 20,
     "query-review": 1,
     "table-lock": 1
@@ -5925,6 +5925,81 @@
         },
         {
           "line": 14,
+          "category": "other-ddl-or-setting"
+        }
+      ]
+    },
+    {
+      "version": "20270520000000",
+      "file": "20270520000000_tahfidz_exam_rubrics.sql",
+      "sha256": "4f4d736a42f56976e43a272537d418dc6492757249d82fcb272a121ae17d7ace",
+      "findings": [
+        {
+          "line": 2,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 3,
+          "category": "function-code"
+        },
+        {
+          "line": 25,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 34,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 43,
+          "category": "access-control"
+        },
+        {
+          "line": 44,
+          "category": "access-control"
+        },
+        {
+          "line": 45,
+          "category": "access-control"
+        },
+        {
+          "line": 46,
+          "category": "access-control"
+        },
+        {
+          "line": 47,
+          "category": "access-control"
+        },
+        {
+          "line": 48,
+          "category": "access-control"
+        },
+        {
+          "line": 50,
+          "category": "function-code"
+        },
+        {
+          "line": 74,
+          "category": "function-code"
+        },
+        {
+          "line": 88,
+          "category": "trigger"
+        },
+        {
+          "line": 91,
+          "category": "function-code"
+        },
+        {
+          "line": 132,
+          "category": "access-control"
+        },
+        {
+          "line": 135,
+          "category": "access-control"
+        },
+        {
+          "line": 138,
           "category": "other-ddl-or-setting"
         }
       ]

@@ -2,7 +2,7 @@
   "format": 1,
   "scope": "isolated synthetic replay only",
   "project_ref": "ptsasgdvgrbdtgyqieie",
-  "source_inventory_sha256": "5c47fa6115d7bf7fb58cf548af1bd84c4917f9d0173808bf66fa48206e4ad43e",
+  "source_inventory_sha256": "bdb882f68b0a1e7af96f5819ff40e3526eb602b0b0b65a4a8269e74155e10ef3",
   "baseline_versions_sha256": "2964726a3bf2598bbd089496aeb650c31c5555ed772f4be4677c2babd425991d",
   "steps": [
     {
@@ -569,6 +569,11 @@
       "kind": "migration",
       "version": "20270519000000",
       "sha256": "2bf7e80664ccc9a821af623879907faf3d68d6ce0410aa8edb9a350d01731850"
+    },
+    {
+      "kind": "migration",
+      "version": "20270520000000",
+      "sha256": "4f4d736a42f56976e43a272537d418dc6492757249d82fcb272a121ae17d7ace"
     },
     {
       "kind": "bridge",

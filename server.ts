@@ -80,6 +80,7 @@ import {
   listSupabaseTahfidzAchievementPage,
   listSupabaseTahfidzLeaderboard,
   listSupabaseTahfidzSessions,
+  listTahfidzExamRubrics,
   listSupabaseTahfidzRosterPage,
   listSupabaseTahfidzSnapshot,
   listSupabaseTahfidzPeerReviews,
@@ -90,6 +91,7 @@ import {
   recordSupabaseTahfidzTarget,
   recordSupabaseTahfidzTargetsBulk,
   saveSupabaseTahfidzHalaqah,
+  saveTahfidzExamRubric,
   submitSupabaseTahfidzPeerReview,
   SupabaseTahfidzError,
 } from "./src/server/supabaseTahfidz";
@@ -4901,6 +4903,27 @@ async function startServer() {
       requireTahfidzRolePermission(actor, "tahfidz.action.moderate-peer-review");
       const result = await moderateSupabaseTahfidzPeerReview(actor.tenantId, actor.uid, actor.role, req.params.reviewId, req.body);
       return res.json(result);
+    } catch (error) { return tahfidzRouteError(res, error); }
+  });
+
+  app.get("/api/tahfidz/exam-rubrics", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadTahfidzActor(String((req as any).user?.uid || ""));
+      requireTahfidzRolePermission(actor, "tahfidz.tab.exams");
+      return res.json({ rubrics: await listTahfidzExamRubrics(actor.tenantId) });
+    } catch (error) { return tahfidzRouteError(res, error); }
+  });
+
+  app.post("/api/tahfidz/exam-rubrics", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadTahfidzActor(String((req as any).user?.uid || ""));
+      requireTahfidzRolePermission(actor, "tahfidz.tab.exams");
+      requireTahfidzRolePermission(actor, "tahfidz.action.manage-exam-rubrics");
+      return res.status(201).json(await saveTahfidzExamRubric(actor.tenantId, actor.uid, actor.role, req.body?.rubric || {}));
     } catch (error) { return tahfidzRouteError(res, error); }
   });
 

@@ -6,6 +6,8 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { TahfidzStudentSearchSelect } from "../components/TahfidzStudentSearchSelect";
 import { TahfidzCertificate } from "../components/TahfidzCertificate";
+import { TahfidzExamRubrics } from "../components/TahfidzExamRubrics";
+import { calculateExamResult, EXAM_COMPONENTS, EXAM_PREDICATES, type ExamRubric, type ExamScores } from "../lib/tahfidzExamRubric";
 import { canPrintTahfidzCertificate } from "../lib/tahfidzCertificate";
 import { DEFAULT_TENANT_TIME_ZONE, formatTenantDateTime, normalizeTenantTimeZone, tenantLocalDateTime, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 
@@ -18,6 +20,7 @@ type Session = {
   juzStart: number | null; juzEnd: number | null; scheduledAt: string; durationMinutes: number;
   focus: string; status: "scheduled" | "completed" | "cancelled"; score: number | null;
   outcome: "pass" | "retest" | null; notes: string; completedAt?: string | null;
+  predicate?: string | null;
 };
 
 async function requestSessions(path: string, init: RequestInit = {}) {
@@ -66,12 +69,29 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
   const [selectedRosterStudent, setSelectedRosterStudent] = useState<Student | null>(null);
   const [form, setForm] = useState(() => ({ studentId: "", scheduledAt: tenantLocalDateTime(1, timeZone), durationMinutes: "30", focus: "", examType: "munaqasyah", juzStart: "1", juzEnd: "1" }));
   const [resultForm, setResultForm] = useState({ score: "", outcome: "pass", notes: "" });
+  const [rubrics, setRubrics] = useState<ExamRubric[] | null>(null);
+  const [componentScores, setComponentScores] = useState<Record<keyof ExamScores, string>>({ tajwid: "", makhraj: "", kelancaran: "" });
   const requestIds = useRef(new Map<string, string>());
   const sessionListSequence = useRef(0);
   const loadingMoreSequence = useRef(0);
   const loadingMoreGuard = useRef(false);
   const canManage = isRolePermissionAllowed(role, "tahfidz.action.manage-sessions", user?.modulePermissions);
   const canPrint = isRolePermissionAllowed(role, "tahfidz.action.print-certificate", user?.modulePermissions);
+  const canManageRubrics = isRolePermissionAllowed(role, "tahfidz.action.manage-exam-rubrics", user?.modulePermissions);
+  const refreshRubrics = useCallback(async () => {
+    const result = await requestSessions("/api/tahfidz/exam-rubrics");
+    if (!Array.isArray(result.rubrics)) throw new Error("Rubrik ujian belum dapat dimuat.");
+    setRubrics(result.rubrics);
+  }, []);
+  useEffect(() => {
+    setRubrics(null);
+    if (kind === "exam") void refreshRubrics().catch((problem) => setError(toERPUserMessage(problem, "Rubrik ujian belum dapat dimuat.")));
+  }, [kind, user?.tenantId, user?.uid, refreshRubrics]);
+  const activeRubric = rubrics?.find((r) => r.exam_type === completeSession?.examType);
+  const saveRubric = async (rubric: Parameters<React.ComponentProps<typeof TahfidzExamRubrics>["onSave"]>[0]) => {
+    await requestSessions("/api/tahfidz/exam-rubrics", { method: "POST", body: JSON.stringify({ rubric }) });
+    await refreshRubrics();
+  };
 
   const requestIdFor = (signature: string) => {
     const existing = requestIds.current.get(signature);
@@ -194,10 +214,10 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
     finally { setSaving(false); }
   };
 
-  const mutateStatus = async (session: Session, status: "completed" | "cancelled", score: number | null = null, outcome: string | null = null, notes = "") => {
+  const mutateStatus = async (session: Session, status: "completed" | "cancelled", score: number | null = null, outcome: string | null = null, notes = "", scores?: ExamScores) => {
     setSaving(true); setError("");
     try {
-      const command = { sessionId: session.id, kind, status, score, outcome, notes: notes.trim() };
+      const command = { sessionId: session.id, kind, status, score, outcome, notes: notes.trim(), ...(scores ? { componentScores: scores } : {}) };
       const signature = JSON.stringify({ tenantId: user?.tenantId || "", userId: user?.uid || "", ...command });
       const clientRequestId = requestIdFor(signature);
       await requestSessions("/api/tahfidz/sessions", {
@@ -214,6 +234,13 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
   const submitResult = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!completeSession) return;
+    if (kind === "exam" && rubrics === null) { setError("Rubrik ujian belum dapat diperiksa."); return; }
+    if (kind === "exam" && activeRubric) {
+      if (Object.values(componentScores).some((value) => !value.trim())) { setError("Semua nilai komponen wajib diisi."); return; }
+      const scores = { tajwid: Number(componentScores.tajwid), makhraj: Number(componentScores.makhraj), kelancaran: Number(componentScores.kelancaran) };
+      try { calculateExamResult(scores, activeRubric); } catch (problem) { setError(toERPUserMessage(problem, "Nilai komponen tidak valid.")); return; }
+      await mutateStatus(completeSession, "completed", null, null, resultForm.notes, scores); return;
+    }
     const score = Number(resultForm.score);
     if (!Number.isFinite(score) || score < 0 || score > 100) { setError("Nilai ujian harus berada antara 0 sampai 100."); return; }
     await mutateStatus(completeSession, "completed", score, resultForm.outcome, resultForm.notes);
@@ -232,16 +259,17 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
         </div>
       </div>
       {error && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{error}</div>}
+      {kind === "exam" && canManageRubrics && rubrics && <TahfidzExamRubrics key={rubrics.map((r) => r.id).join(",")} rubrics={rubrics} onSave={saveRubric} />}
       {loading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memuat jadwal pesantren…</div>
         : sessions.length ? <><div className="grid gap-3">{sessions.map((session) => <article key={session.id} className="flex flex-col gap-4 rounded-xl border border-slate-200 p-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-slate-900 dark:text-white">{session.studentName}</h3><span className="text-xs text-slate-500">{session.nis || "—"}</span><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${session.status === "completed" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300" : session.status === "cancelled" ? "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"}`}>{statusLabel(session)}</span></div>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{formatTenantDateTime(session.scheduledAt, timeZone)} ({timeZone}) · {session.durationMinutes} menit · {session.halaqahName}</p>
             <p className="mt-1 text-sm text-slate-500">{kind === "exam" ? `${session.examType === "tasmi" ? "Tasmi'" : "Munaqasyah"} juz ${session.juzStart}–${session.juzEnd}` : session.focus} · Pengampu: {session.teacherName}</p>
-            {session.status === "completed" && kind === "exam" && <p className="mt-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">Nilai {session.score} · {session.outcome === "pass" ? "Lulus" : "Ujian ulang"}{session.notes ? ` · ${session.notes}` : ""}</p>}
+            {session.status === "completed" && kind === "exam" && <p className="mt-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">Nilai {session.score} · {session.predicate ? EXAM_PREDICATES[session.predicate as keyof typeof EXAM_PREDICATES] : session.outcome === "pass" ? "Lulus" : "Ujian ulang"}{session.notes ? ` · ${session.notes}` : ""}</p>}
             {session.status === "completed" && kind === "talaqqi" && session.notes && <p className="mt-1 text-sm text-slate-500">Catatan: {session.notes}</p>}
           </div>
           {canPrint && canPrintTahfidzCertificate(session) && <button type="button" onClick={() => setCertificateSession(session)} className="rounded-lg border border-emerald-500 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">Sertifikat</button>}
-          {canManage && session.status === "scheduled" && <div className="flex shrink-0 gap-2"><button type="button" disabled={saving} onClick={() => { setError(""); setCompleteSession(session); setResultForm({ score: "", outcome: "pass", notes: "" }); }} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-950/30"><CheckCircle2 className="h-4 w-4" /> Selesaikan</button><button type="button" disabled={saving} onClick={() => { if (window.confirm("Batalkan jadwal ini?")) void mutateStatus(session, "cancelled"); }} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5">Batalkan</button></div>}
+          {canManage && session.status === "scheduled" && <div className="flex shrink-0 gap-2"><button type="button" disabled={saving} onClick={() => { setError(""); setCompleteSession(session); setComponentScores({ tajwid: "", makhraj: "", kelancaran: "" }); setResultForm({ score: "", outcome: "pass", notes: "" }); }} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-950/30"><CheckCircle2 className="h-4 w-4" /> Selesaikan</button><button type="button" disabled={saving} onClick={() => { if (window.confirm("Batalkan jadwal ini?")) void mutateStatus(session, "cancelled"); }} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5">Batalkan</button></div>}
         </article>)}</div>{hasMoreSessions && <div className="flex justify-center"><button type="button" onClick={() => void loadMoreSessions()} disabled={loadingMoreSessions} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{loadingMoreSessions && <Loader2 className="h-4 w-4 animate-spin" />}{loadingMoreSessions ? "Memuat sesi…" : "Muat sesi berikutnya"}</button></div>}</>
         : <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-white/15"><ClipboardCheck className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-medium text-slate-800 dark:text-slate-200">Belum ada {kind === "talaqqi" ? "jadwal talaqqi" : "jadwal munaqasyah"}</p><p className="mt-1 text-sm text-slate-500">Tidak ada data contoh yang dimasukkan otomatis.</p></div>}
 
@@ -270,7 +298,17 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
 
       {completeSession && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={submitResult} className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-white/10"><div><h3 className="font-semibold text-slate-900 dark:text-white">Selesaikan sesi</h3><p className="mt-1 text-xs text-slate-500">{completeSession.studentName} · {kind === "exam" ? "Ujian" : "Talaqqi"}</p></div><button type="button" onClick={() => setCompleteSession(null)} aria-label="Tutup" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-5 w-5" /></button></div>
-        <div className="grid gap-4 p-5">{kind === "exam" && <><label className="text-sm font-medium text-slate-700 dark:text-slate-200">Nilai (0–100)<input required type="number" min="0" max="100" step="0.01" value={resultForm.score} onChange={(event) => setResultForm({ ...resultForm, score: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-white/10" /></label><label className="text-sm font-medium text-slate-700 dark:text-slate-200">Keputusan<select value={resultForm.outcome} onChange={(event) => setResultForm({ ...resultForm, outcome: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-white/10"><option value="pass">Lulus</option><option value="retest">Ujian ulang</option></select></label></>}
+        <div className="grid gap-4 p-5">{kind === "exam" && activeRubric && <>
+          {(Object.keys(EXAM_COMPONENTS) as Array<keyof ExamScores>).map((key) => <label key={key} className="text-sm font-medium">{EXAM_COMPONENTS[key]} (bobot {activeRubric.weights[key]}%)
+            <input required type="number" min="0" max="100" step="0.01" value={componentScores[key]} onChange={(event) => setComponentScores({ ...componentScores, [key]: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-white/10" /></label>)}
+          <p className="text-sm text-slate-500">{(() => {
+            if (Object.values(componentScores).some((v) => !v.trim())) return "Nilai akhir dihitung dari komponen.";
+            try {
+              const result = calculateExamResult({ tajwid: Number(componentScores.tajwid), makhraj: Number(componentScores.makhraj), kelancaran: Number(componentScores.kelancaran) }, activeRubric);
+              return "Nilai akhir " + result.score.toLocaleString("id-ID") + " · " + EXAM_PREDICATES[result.predicate];
+            } catch { return "Nilai komponen belum valid."; }
+          })()}</p>
+        </>}{kind === "exam" && !activeRubric && <><label className="text-sm font-medium text-slate-700 dark:text-slate-200">Nilai (0–100)<input required type="number" min="0" max="100" step="0.01" value={resultForm.score} onChange={(event) => setResultForm({ ...resultForm, score: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-white/10" /></label><label className="text-sm font-medium text-slate-700 dark:text-slate-200">Keputusan<select value={resultForm.outcome} onChange={(event) => setResultForm({ ...resultForm, outcome: event.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-white/10"><option value="pass">Lulus</option><option value="retest">Ujian ulang</option></select></label></>}
           <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Catatan (opsional)<textarea maxLength={2000} value={resultForm.notes} onChange={(event) => setResultForm({ ...resultForm, notes: event.target.value })} className="mt-1.5 min-h-24 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-white/10" /></label>
         </div><div className="flex justify-end gap-2 border-t border-slate-200 p-4 dark:border-white/10"><button type="button" onClick={() => setCompleteSession(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-white/10">Batal</button><button type="submit" disabled={saving} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{saving ? "Menyimpan…" : "Tandai selesai"}</button></div>
       </form></div>}

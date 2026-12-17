@@ -1,9 +1,11 @@
 import React from "react";
 import { createPortal } from "react-dom";
+import { EXAM_PREDICATES } from "../lib/tahfidzExamRubric";
 
 export type TahfidzCertificateData = {
   id: string; studentName: string; nis: string; teacherName: string; examType: string | null;
   juzStart: number | null; juzEnd: number | null; score: number | null; completedAt?: string | null;
+  predicate?: string | null;
 };
 
 export function TahfidzCertificate({ session, institution, timeZone, onClose }: {
@@ -18,6 +20,7 @@ export function TahfidzCertificate({ session, institution, timeZone, onClose }: 
     <p className="my-3 text-center text-2xl font-bold">{session.studentName}</p>
     <p className="text-center">NIS {session.nis || "—"}</p>
     <p className="my-5 text-center">Telah lulus {session.examType === "tasmi" ? "Tasmi'" : "Munaqasyah"} juz {session.juzStart}–{session.juzEnd} dengan nilai {session.score?.toLocaleString("id-ID")}.</p>
+    {session.predicate && <p className="text-center">Predikat {EXAM_PREDICATES[session.predicate as keyof typeof EXAM_PREDICATES] || session.predicate}</p>}
     <p className="mt-8 text-right">{date}</p>
     <p className="mt-6 text-right">Pengesahan pesantren<br /><br />________________________</p>
     <p className="mt-8 text-center text-xs">Referensi hasil ujian {session.id}</p>
