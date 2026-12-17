@@ -25,6 +25,9 @@ try {
   writeFileSync(path.join(appRoot, "index.html"), "<html>Current application</html>");
   writeFileSync(path.join(appRoot, "assets", "index-B4FhRIgM.js"), "export const version = 1;");
   writeFileSync(path.join(appRoot, "assets", "plain.js"), "export const plain = true;");
+  writeFileSync(path.join(appRoot, "server.cjs"), "private server bundle");
+  writeFileSync(path.join(appRoot, "server.cjs.map"), "private source map");
+  writeFileSync(path.join(appRoot, "build-info.json"), '{"scope":"test"}');
   const app = express();
   mountStaticApplication(app, appRoot);
   server = app.listen(0, "127.0.0.1");
@@ -38,6 +41,14 @@ try {
     assert.equal(response.headers.get("cache-control"), "no-cache", route);
     assert.match(await response.text(), /Current application/);
   }
+  for (const route of ["/server.cjs", "/server.cjs.map", "/assets/../server.cjs"]) {
+    const response = await fetch(origin + route);
+    assert.equal(response.status, 404, route);
+    assert.doesNotMatch(await response.text(), /private server bundle|private source map/);
+  }
+  const build = await fetch(origin + "/build-info.json");
+  assert.equal(build.status, 200);
+  assert.deepEqual(await build.json(), { scope: "test" });
   const current = await fetch(origin + "/assets/index-B4FhRIgM.js");
   assert.equal(current.status, 200);
   assert.equal(current.headers.get("cache-control"), "public, max-age=31536000, immutable");
