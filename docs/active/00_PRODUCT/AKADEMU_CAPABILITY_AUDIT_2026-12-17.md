@@ -96,6 +96,8 @@ Implementasi menggunakan `src/lib/financeInstallments.ts`, `src/components/Finan
 4. Pilih Sertifikat untuk melihat nama, juz, nilai, predikat bila tersedia, dan referensi hasil ujian.
 5. Pilih Cetak / PDF pada pratinjau. Izin cetak dapat diatur di Hak Akses Pengguna. Referensi pada cetakan menunjuk hasil ujian dan belum merupakan tanda tangan digital.
 
+Pada ringkasan Tahfidz, tombol PDF dan Excel mengunduh peringkat yang sedang ditampilkan sesuai cakupan akun. Muat peringkat berikutnya terlebih dahulu bila diperlukan. Laporan menandai jumlah peringkat yang ditampilkan ketika masih ada data berikutnya.
+
 ## Integrasi, keamanan dan penerapan
 
 - Seluruh pilihan menggunakan data tenant aktif. Pembatasan akses tetap diterapkan pada API atau fungsi database yang relevan. Uji akun lintas unit dan peran sebelum membuka akses.
