@@ -150,7 +150,7 @@ export async function listSupabaseFinanceSnapshot(
       throw new SupabaseFinanceError(403, "Akun Wali belum terhubung ke santri atau calon santri pada tenant ini.");
     }
   }
-  const [studentBillRows, candidateBillRows, expenseRows, ledgerRows, students, controls, feeTypes, expenseCategories] = await Promise.all([
+  const [studentBillRows, candidateBillRows, expenseRows, ledgerRows, students, controls, feeTypes, expenseCategories, classes] = await Promise.all([
     canReadBills && role === "Walisantri" && guardianStudentIds.length > 0
       ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
       : canReadBills && isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc") : Promise.resolve([]),
@@ -163,12 +163,15 @@ export async function listSupabaseFinanceSnapshot(
         ? tenantRows("finance_expenses", tenantId, "id,unit_id,category,description,amount,expense_date,status,department,requester_user_id,requester_name,reviewed_by_user_id,reviewed_at,rejection_reason,created_at", "expense_date.desc,id.desc", { requester_user_id: "eq." + actorUserId, unit_id: "eq." + String(financeUnits[0].id) })
         : Promise.resolve([]),
     canReadLedger && isAdmin ? tenantRows("finance_ledger", tenantId, "id,unit_id,entry_type,source_type,source_id,description,amount,payment_method,receipt_no,actor_user_id,posted_at", "posted_at.desc,id.desc") : Promise.resolve([]),
-    canReadBills && isAdmin && canRead("finance.action.issue-bill") ? tenantRows("students", tenantId, "id,name,grade,status", "grade.asc,name.asc") : Promise.resolve([]),
+    canReadBills && isAdmin && canRead("finance.action.issue-bill") ? tenantRows("students", tenantId, "id,name,grade,status,class_id", "grade.asc,name.asc,id.asc") : Promise.resolve([]),
     canRead("finance.action.manage-lock") ? request("/rest/v1/finance_controls?" + new URLSearchParams({ select: "finance_locked", tenant_id: "eq." + tenantId, limit: "2" }).toString()) : Promise.resolve([]),
     canReadBills && isAdmin && canRead("finance.action.issue-bill") ? activeReferenceItems(tenantId, "finance_fee_type") : Promise.resolve([]),
     canReadExpenses && (isAdmin || role === "Ustadz") && canRead("finance.action.submit-expense") ? activeReferenceItems(tenantId, "finance_expense_category") : Promise.resolve([]),
+    canReadBills && isAdmin && canRead("finance.action.issue-bill")
+      ? tenantRows("master_data_records", tenantId, "id,name,status", "name.asc,id.asc", { category: "eq.Kelas" }) : Promise.resolve([]),
   ]);
   const billRows = [...studentBillRows, ...candidateBillRows];
+  const classNames = new Map(classes.map((row: Row) => [String(row.id), String(row.name || "")]));
   const normalizedExpenses = expenseRows.map((row) => ({
     id: String(row.id), category: String(row.category), description: String(row.description), amount: Number(row.amount),
     date: String(row.expense_date), status: String(row.status), department: String(row.department),
@@ -198,7 +201,10 @@ export async function listSupabaseFinanceSnapshot(
     ledger: ledgerRows.map((row) => ({ id: String(row.id), type: String(row.entry_type), sourceType: String(row.source_type), sourceId: String(row.source_id), description: String(row.description), amount: Number(row.amount), paymentMethod: row.payment_method || null, receiptNo: row.receipt_no || null, unitId: row.unit_id ? String(row.unit_id) : null, unitName: row.unit_id ? unitNames.get(String(row.unit_id)) || "Unit tidak aktif / belum dipetakan" : "Unit lama / belum dipetakan", date: String(row.posted_at) })),
     students: students
       .filter((row) => !["archived", "archive", "arsip", "inactive", "nonaktif", "tidak aktif", "alumni", "graduated", "lulus", "dikeluarkan"].includes(String(row.status || "").trim().toLowerCase()))
-      .map((row) => ({ id: String(row.id), name: String(row.name || ""), grade: String(row.grade || "") })),
+      .map((row) => {
+        return { id: String(row.id), name: String(row.name || ""), grade: String(row.grade || ""),
+          classId: String(row.class_id || ""), className: classNames.get(String(row.class_id || "")) || "" };
+      }),
     financeLocked: Array.isArray(controls) && controls.length === 1 ? controls[0].finance_locked === true : false,
     feeTypes: (feeTypes as Row[]).map((row) => ({ id: String(row.id), code: String(row.code), name: String(row.name), description: String(row.description || "") })),
     expenseCategories: (expenseCategories as Row[]).map((row) => ({ id: String(row.id), code: String(row.code), name: String(row.name), description: String(row.description || "") })),

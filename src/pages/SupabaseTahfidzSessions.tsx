@@ -5,6 +5,8 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { TahfidzStudentSearchSelect } from "../components/TahfidzStudentSearchSelect";
+import { TahfidzCertificate } from "../components/TahfidzCertificate";
+import { canPrintTahfidzCertificate } from "../lib/tahfidzCertificate";
 import { DEFAULT_TENANT_TIME_ZONE, formatTenantDateTime, normalizeTenantTimeZone, tenantLocalDateTime, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 
 type Kind = "talaqqi" | "exam";
@@ -15,7 +17,7 @@ type Session = {
   halaqahId: string; halaqahName: string; teacherName: string; examType: string | null;
   juzStart: number | null; juzEnd: number | null; scheduledAt: string; durationMinutes: number;
   focus: string; status: "scheduled" | "completed" | "cancelled"; score: number | null;
-  outcome: "pass" | "retest" | null; notes: string;
+  outcome: "pass" | "retest" | null; notes: string; completedAt?: string | null;
 };
 
 async function requestSessions(path: string, init: RequestInit = {}) {
@@ -60,6 +62,7 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
   const [error, setError] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [completeSession, setCompleteSession] = useState<Session | null>(null);
+  const [certificateSession, setCertificateSession] = useState<Session | null>(null);
   const [selectedRosterStudent, setSelectedRosterStudent] = useState<Student | null>(null);
   const [form, setForm] = useState(() => ({ studentId: "", scheduledAt: tenantLocalDateTime(1, timeZone), durationMinutes: "30", focus: "", examType: "munaqasyah", juzStart: "1", juzEnd: "1" }));
   const [resultForm, setResultForm] = useState({ score: "", outcome: "pass", notes: "" });
@@ -68,6 +71,7 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
   const loadingMoreSequence = useRef(0);
   const loadingMoreGuard = useRef(false);
   const canManage = isRolePermissionAllowed(role, "tahfidz.action.manage-sessions", user?.modulePermissions);
+  const canPrint = isRolePermissionAllowed(role, "tahfidz.action.print-certificate", user?.modulePermissions);
 
   const requestIdFor = (signature: string) => {
     const existing = requestIds.current.get(signature);
@@ -89,6 +93,7 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
   useEffect(() => {
     setCreateOpen(false);
     setCompleteSession(null);
+    setCertificateSession(null);
     setSelectedRosterStudent(null);
     setForm({ studentId: "", scheduledAt: tenantLocalDateTime(1, timeZone), durationMinutes: "30", focus: "", examType: "munaqasyah", juzStart: "1", juzEnd: "1" });
     requestIds.current.clear();
@@ -235,10 +240,12 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
             {session.status === "completed" && kind === "exam" && <p className="mt-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">Nilai {session.score} · {session.outcome === "pass" ? "Lulus" : "Ujian ulang"}{session.notes ? ` · ${session.notes}` : ""}</p>}
             {session.status === "completed" && kind === "talaqqi" && session.notes && <p className="mt-1 text-sm text-slate-500">Catatan: {session.notes}</p>}
           </div>
+          {canPrint && canPrintTahfidzCertificate(session) && <button type="button" onClick={() => setCertificateSession(session)} className="rounded-lg border border-emerald-500 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">Sertifikat</button>}
           {canManage && session.status === "scheduled" && <div className="flex shrink-0 gap-2"><button type="button" disabled={saving} onClick={() => { setError(""); setCompleteSession(session); setResultForm({ score: "", outcome: "pass", notes: "" }); }} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-950/30"><CheckCircle2 className="h-4 w-4" /> Selesaikan</button><button type="button" disabled={saving} onClick={() => { if (window.confirm("Batalkan jadwal ini?")) void mutateStatus(session, "cancelled"); }} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5">Batalkan</button></div>}
         </article>)}</div>{hasMoreSessions && <div className="flex justify-center"><button type="button" onClick={() => void loadMoreSessions()} disabled={loadingMoreSessions} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{loadingMoreSessions && <Loader2 className="h-4 w-4 animate-spin" />}{loadingMoreSessions ? "Memuat sesi…" : "Muat sesi berikutnya"}</button></div>}</>
         : <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-white/15"><ClipboardCheck className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-medium text-slate-800 dark:text-slate-200">Belum ada {kind === "talaqqi" ? "jadwal talaqqi" : "jadwal munaqasyah"}</p><p className="mt-1 text-sm text-slate-500">Tidak ada data contoh yang dimasukkan otomatis.</p></div>}
 
+      {certificateSession && canPrint && <TahfidzCertificate session={certificateSession} institution={user?.tenantName || "Pesantren"} timeZone={timeZone} onClose={() => setCertificateSession(null)} />}
       {createOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={submitCreate} className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-white/10"><div><h3 className="font-semibold text-slate-900 dark:text-white">{title} baru</h3><p className="mt-1 text-xs text-slate-500">Setiap jadwal diperiksa agar tidak bertabrakan dengan jadwal pengampu.</p></div><button type="button" onClick={() => setCreateOpen(false)} aria-label="Tutup" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-5 w-5" /></button></div>
         <div className="grid gap-4 p-5 sm:grid-cols-2">

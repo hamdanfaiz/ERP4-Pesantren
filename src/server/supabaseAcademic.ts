@@ -1,4 +1,5 @@
 import { readPostgrestRowsInPages } from "./postgrestPagination";
+import { calculateDiniyahScore, DINIYAH_FAMILIES, type DiniyahComponents } from "../lib/diniyahScoring";
 import {
   ACADEMIC_PORTAL_PAGE_SIZE,
   buildAcademicPortalAssessmentParams,
@@ -674,6 +675,77 @@ async function activeAcademicTeacher(tenantId: string, userId: string) {
   return rows[0] as Row;
 }
 
+function diniyahRuleRow(row: Row) {
+  return {
+    id: String(row.id), subjectId: String(row.subject_id), curriculumId: String(row.curriculum_id),
+    family: String(row.family), version: Number(row.version), threshold: Number(row.threshold),
+    weights: { knowledge: Number(row.knowledge_weight), practice: Number(row.practice_weight), attitude: Number(row.attitude_weight) },
+  };
+}
+
+export async function listAcademicDiniyahRules(tenantId: string, role: string, unitsEnabled: boolean, actorUnitId?: string) {
+  if (!isUuid(tenantId) || !["Admin", "SuperAdmin", "Ustadz"].includes(role)) throw new SupabaseAcademicError(403, "Akses aturan penilaian ditolak.");
+  const all: Row[] = [];
+  for (let offset = 0; offset < 5000; offset += 500) {
+    const params = new URLSearchParams({ select: "id,subject_id,curriculum_id,version,family,threshold,knowledge_weight,practice_weight,attitude_weight",
+      tenant_id: "eq." + tenantId, order: "version.desc,id.desc", limit: "500", offset: String(offset) });
+    const rows = await request("/rest/v1/academic_diniyah_rules?" + params.toString());
+    if (!Array.isArray(rows)) throw new SupabaseAcademicError(503, "Aturan penilaian belum dapat dimuat.");
+    all.push(...rows);
+    if (rows.length < 500) break;
+    if (offset === 4500) throw new SupabaseAcademicError(503, "Daftar aturan penilaian melewati batas aman.");
+  }
+  let references: Row[] = [];
+  for (let offset = 0; offset < 5000; offset += 500) {
+    const params = new URLSearchParams({ select: "id,name,organization_unit_id", tenant_id: "eq." + tenantId,
+      domain: "in.(academic_subject,academic_curriculum)", status: "eq.active", order: "id.asc", limit: "500", offset: String(offset) });
+    const rows = await request("/rest/v1/tenant_reference_items?" + params.toString());
+    if (!Array.isArray(rows)) throw new SupabaseAcademicError(503, "Referensi penilaian belum dapat dimuat.");
+    references.push(...rows);
+    if (rows.length < 500) break;
+    if (offset === 4500) throw new SupabaseAcademicError(503, "Daftar referensi melewati batas aman.");
+  }
+  const allowed = new Set(references.filter((ref) => !ref.organization_unit_id
+    || (unitsEnabled && (role !== "Ustadz" || ref.organization_unit_id === actorUnitId))).map((ref) => String(ref.id)));
+  if (unitsEnabled && role === "Ustadz" && !isUuid(String(actorUnitId || ""))) throw new SupabaseAcademicError(403, "Unit Ustadz belum ditetapkan.");
+  const seen = new Set<string>();
+  const byId = new Map(references.map((ref) => [String(ref.id), ref]));
+  return all.filter((row) => {
+    const key = String(row.subject_id) + ":" + String(row.curriculum_id);
+    if (!allowed.has(String(row.subject_id)) || !allowed.has(String(row.curriculum_id)) || seen.has(key)) return false;
+    seen.add(key); return true;
+  }).map((row) => ({ ...diniyahRuleRow(row), subjectName: String(byId.get(String(row.subject_id))?.name || ""),
+    curriculumName: String(byId.get(String(row.curriculum_id))?.name || ""),
+    organizationUnitId: String(byId.get(String(row.subject_id))?.organization_unit_id || byId.get(String(row.curriculum_id))?.organization_unit_id || "") }));
+}
+
+export async function saveAcademicDiniyahRule(tenantId: string, actorId: string, role: string, value: unknown, unitsEnabled: boolean) {
+  if (!isUuid(tenantId) || !isUuid(actorId) || !["Admin", "SuperAdmin"].includes(role) || !value || typeof value !== "object" || Array.isArray(value)) {
+    throw new SupabaseAcademicError(403, "Akses pengaturan Diniyah ditolak.");
+  }
+  const input = value as Row;
+  if (![input.subjectId, input.curriculumId, input.clientRequestId].every((id) => isUuid(String(id || "")))
+    || !Object.hasOwn(DINIYAH_FAMILIES, String(input.family))) throw new SupabaseAcademicError(400, "Referensi atau kelompok Diniyah tidak valid.");
+  const weights = input.weights as DiniyahComponents;
+  try { calculateDiniyahScore(weights, { knowledge: 0, practice: 0, attitude: 0 }); }
+  catch (error) { throw new SupabaseAcademicError(400, error instanceof Error ? error.message : "Bobot tidak valid."); }
+  const threshold = Number(input.threshold);
+  if ((typeof input.threshold !== "number" && typeof input.threshold !== "string") || String(input.threshold).trim() === "" || !Number.isFinite(threshold) || threshold < 0 || threshold > 100 || Math.abs(threshold * 100 - Math.round(threshold * 100)) > 0.000001) {
+    throw new SupabaseAcademicError(400, "Ambang penilaian tidak valid.");
+  }
+  const [subject, curriculum] = await Promise.all([
+    activeAcademicReference(tenantId, input.subjectId, "academic_subject", "Mata pelajaran"),
+    activeAcademicReference(tenantId, input.curriculumId, "academic_curriculum", "Kurikulum"),
+  ]);
+  const units = [subject.organization_unit_id, curriculum.organization_unit_id].filter(Boolean);
+  if ((!unitsEnabled && units.length) || new Set(units).size > 1) throw new SupabaseAcademicError(400, "Unit referensi tidak sesuai.");
+  return request("/rest/v1/rpc/save_academic_diniyah_rule", { method: "POST", body: JSON.stringify({
+    p_tenant_id: tenantId, p_actor_id: actorId, p_request_id: input.clientRequestId,
+    p_subject_id: input.subjectId, p_curriculum_id: input.curriculumId, p_family: input.family,
+    p_threshold: threshold, p_knowledge: weights.knowledge, p_practice: weights.practice, p_attitude: weights.attitude,
+  }) });
+}
+
 export async function saveSupabaseAcademicRecord(
   tenantIdentifier: string,
   actorId: string,
@@ -761,18 +833,39 @@ export async function saveSupabaseAcademicRecord(
       studentClassName = String(studentClass.name || studentClassName);
       scopedReferences.push(studentClass);
     }
-    const score = Number(item.score);
+    let score = Number(item.score);
+    let kktpThreshold = await academicKktpThreshold(tenantId);
+    let diniyah: Row = {};
+    if (item.diniyahRuleId) {
+      const ruleId = String(item.diniyahRuleId);
+      if (!isUuid(ruleId)) throw new SupabaseAcademicError(400, "Aturan Diniyah tidak valid.");
+      const params = new URLSearchParams({ select: "id,subject_id,curriculum_id,version,family,threshold,knowledge_weight,practice_weight,attitude_weight",
+        tenant_id: "eq." + tenantId, id: "eq." + ruleId, limit: "2" });
+      const rows = await request("/rest/v1/academic_diniyah_rules?" + params.toString());
+      if (!Array.isArray(rows) || rows.length !== 1 || String(rows[0].subject_id) !== String(subjectReference.id)) {
+        throw new SupabaseAcademicError(400, "Aturan Diniyah tidak sesuai dengan mata pelajaran.");
+      }
+      const rule = diniyahRuleRow(rows[0]);
+      const curriculum = await activeAcademicReference(tenantId, rule.curriculumId, "academic_curriculum", "kurikulum");
+      scopedReferences.push(curriculum);
+      const scores = item.diniyahScores as DiniyahComponents;
+      try { score = calculateDiniyahScore(rule.weights, scores); }
+      catch (error) { throw new SupabaseAcademicError(400, error instanceof Error ? error.message : "Nilai Diniyah tidak valid."); }
+      kktpThreshold = rule.threshold;
+      diniyah = { diniyahRuleId: rule.id, diniyahRuleVersion: rule.version, diniyahThreshold: rule.threshold,
+        diniyahWeights: rule.weights, diniyahScores: { knowledge: Number(scores.knowledge), practice: Number(scores.practice), attitude: Number(scores.attitude) },
+        curriculumReferenceId: rule.curriculumId };
+    }
     if (!Number.isFinite(score) || score < 0 || score > 100) throw new SupabaseAcademicError(400, "Nilai harus berupa angka 0–100.");
     const category = text(item.category, "Kategori", 20, true);
     if (!["Formative", "Summative"].includes(category)) throw new SupabaseAcademicError(400, "Kategori penilaian tidak valid.");
-    const kktpThreshold = await academicKktpThreshold(tenantId);
     record = {
       studentId, studentName: String(student.name || ""), className: studentClassName, teacherUserId,
       subject: String(subjectReference.name), subjectReferenceId: String(subjectReference.id),
       assessmentType: String(assessmentReference.name), assessmentTypeReferenceId: String(assessmentReference.id),
       ...(student.class_id ? { classReferenceId: String(student.class_id) } : {}),
       teacherName: String(teacher.display_name),
-      category, score, remedialStatus: score < kktpThreshold ? "Needed" : "None",
+      category, score, remedialStatus: score < kktpThreshold ? "Needed" : "None", ...diniyah,
     };
   }
   if (unitsEnabled) {

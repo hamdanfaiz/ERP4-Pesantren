@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { calculateDiniyahScore } from "../src/lib/diniyahScoring";
+import { buildStaffAttendanceRecap, validAttendanceRange, type StaffAttendanceRecord } from "../src/lib/staffAttendanceRecap";
+import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
+
+assert.equal(calculateDiniyahScore({ knowledge: 40, practice: 40, attitude: 20 }, { knowledge: 80, practice: 90, attitude: 100 }), 88);
+assert.equal(calculateDiniyahScore({ knowledge: 33.33, practice: 33.33, attitude: 33.34 }, { knowledge: 100, practice: 100, attitude: 100 }), 100);
+assert.equal(calculateDiniyahScore({ knowledge: 50, practice: 50, attitude: 0 }, { knowledge: 0.01, practice: 0, attitude: 0 }), 0.01);
+assert.throws(() => calculateDiniyahScore({ knowledge: 40, practice: 40, attitude: 10 }, { knowledge: 80, practice: 80, attitude: 80 }));
+assert.throws(() => calculateDiniyahScore({ knowledge: 100, practice: 0, attitude: 0 }, { knowledge: 101, practice: 0, attitude: 0 }));
+assert.throws(() => calculateDiniyahScore({ knowledge: 100, practice: 0, attitude: 0 }, { knowledge: NaN, practice: 0, attitude: 0 }));
+assert.equal(validAttendanceRange("2026-02-30", "2026-03-01"), false);
+assert.equal(validAttendanceRange("2026-01-01", "2027-01-02"), false);
+assert.equal(validAttendanceRange("2026-01-01", "2027-01-01"), true);
+const employees = [
+  { id: "a", employeeNumber: "01", fullName: "Ayu", organizationUnitId: "unit-a" },
+  { id: "b", employeeNumber: "02", fullName: "Budi", organizationUnitId: "unit-b" },
+];
+const records: StaffAttendanceRecord[] = [
+  { employeeId: "a", workDate: "2026-12-01", status: "present" },
+  { employeeId: "a", workDate: "2026-12-02", status: "late" },
+  { employeeId: "a", workDate: "2026-11-30", status: "absent" },
+  { employeeId: "unknown", workDate: "2026-12-02", status: "absent" },
+];
+const recap = buildStaffAttendanceRecap(employees, records, "2026-12-01", "2026-12-31", "unit-a");
+assert.equal(recap.length, 1);
+assert.deepEqual([recap[0].present, recap[0].late, recap[0].absent, recap[0].total], [1, 1, 0, 2]);
+assert.equal(buildStaffAttendanceRecap(employees, [], "2026-12-01", "2026-12-31")[1].total, 0);
+const exam = { kind: "exam", status: "completed", outcome: "pass", score: 85, juzStart: 1, juzEnd: 5 };
+assert.equal(canPrintTahfidzCertificate(exam), true);
+assert.equal(canPrintTahfidzCertificate({ ...exam, outcome: "retest" }), false);
+assert.equal(canPrintTahfidzCertificate({ ...exam, status: "scheduled" }), false);
+assert.equal(canPrintTahfidzCertificate({ ...exam, juzEnd: 31 }), false);
+assert.equal(canPrintTahfidzCertificate({ ...exam, kind: "talaqqi" }), false);
+console.log("Uji kemampuan Diniyah, rekap kehadiran, dan sertifikat Tahfidz lulus.");

@@ -40,9 +40,13 @@ import {
 } from "./src/server/identityStore";
 import {
   acknowledgeCommunicationAnnouncement,
+  cancelCommunicationAnnouncementSchedule,
   CommunicationStoreError,
   createCommunicationAnnouncement,
   listCommunicationAnnouncements,
+  listCommunicationAudienceClasses,
+  previewCommunicationAudience,
+  publishDueCommunicationAnnouncements,
 } from "./src/server/communicationAnnouncements";
 import {
   createCommunicationDirectMessage,
@@ -228,6 +232,8 @@ import {
   getPublishedAcademicReportCards,
   getSupabaseAcademicReportWorkspace,
   getSupabaseUnmappedAcademicClasses,
+  listAcademicDiniyahRules,
+  saveAcademicDiniyahRule,
   saveSupabaseAcademicRecord,
   SupabaseAcademicError,
 } from "./src/server/supabaseAcademic";
@@ -1906,6 +1912,32 @@ async function startServer() {
       }
       const result = await applySupabaseAcademicReportAction(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return academicRouteError(res, error); }
+  });
+
+  app.get("/api/academic/diniyah-rules", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadAcademicActor(String((req as any).user?.uid || ""));
+      const can = (permission: string) => isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions);
+      if (!can("academic.tab.curricula") && !(can("academic.tab.assessment") && canReadAcademicStudentRoster(actor.role, actor.modulePermissions))) {
+        return res.status(403).json({ error: "Akses aturan penilaian tidak diberikan." });
+      }
+      return res.json({ rules: await listAcademicDiniyahRules(actor.tenantId, actor.role, enterpriseUnitsRuntimeEnabled, actor.organizationUnitId) });
+    } catch (error) { return academicRouteError(res, error); }
+  });
+
+  app.post("/api/academic/diniyah-rules", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadAcademicActor(String((req as any).user?.uid || ""));
+      if (!isRolePermissionAllowed(actor.role as UserRole, "academic.tab.curricula", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "academic.action.manage-diniyah", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akses pengaturan Diniyah tidak diberikan." });
+      }
+      return res.status(201).json(await saveAcademicDiniyahRule(actor.tenantId, actor.uid, actor.role, req.body?.rule, enterpriseUnitsRuntimeEnabled));
     } catch (error) { return academicRouteError(res, error); }
   });
 
@@ -4966,6 +4998,28 @@ async function startServer() {
     });
   });
 
+  app.get("/api/communication/announcement-classes", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadCommunicationActor(uid);
+      return res.json(await listCommunicationAudienceClasses(actor.tenantId, actor));
+    } catch (error) { return communicationRouteError(res, error); }
+  });
+
+  app.get("/api/communication/announcement-audience", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadCommunicationActor(uid);
+      return res.json(await previewCommunicationAudience(actor.tenantId, actor, req.query.target));
+    } catch (error) { return communicationRouteError(res, error); }
+  });
+
   app.get("/api/communication/announcements", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -4996,6 +5050,20 @@ async function startServer() {
       }
       const announcement = await createCommunicationAnnouncement(actor.tenantId, actor, req.body || {});
       return res.status(201).json({ announcement });
+    } catch (error) {
+      return communicationRouteError(res, error);
+    }
+  });
+
+  app.post("/api/communication/announcements/:announcementId/cancel-schedule", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadCommunicationActor(uid);
+      await cancelCommunicationAnnouncementSchedule(actor.tenantId, actor, String(req.params.announcementId || ""));
+      return res.json({ cancelled: true });
     } catch (error) {
       return communicationRouteError(res, error);
     }
@@ -6367,6 +6435,18 @@ async function startServer() {
 
   app.listen(PORT, HOST, () => {
     console.log(`Server listening on ${HOST}:${PORT}`);
+    if (communicationRuntimeEnabled && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
+      let dispatching = false;
+      const dispatch = async () => {
+        if (dispatching) return;
+        dispatching = true;
+        try { await publishDueCommunicationAnnouncements(); }
+        catch { console.warn("Jadwal pengumuman belum dapat diproses."); }
+        finally { dispatching = false; }
+      };
+      void dispatch();
+      setInterval(() => void dispatch(), 60_000).unref();
+    }
   });
 }
 

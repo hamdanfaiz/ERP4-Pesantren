@@ -6,6 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { ERPTabs } from "../components/ERPDesignSystem";
+import { StaffAttendanceRecap } from "../components/StaffAttendanceRecap";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { getHrisVisibleTabIds, hasHrisPermission } from "../lib/hrisPermissions";
@@ -405,6 +406,7 @@ export function SupabaseHrisManager() {
             <button type="submit" disabled={saving || loading || !employeeId} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:col-span-2 lg:col-span-6">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}Simpan kehadiran</button>
           </form>
           {selectedDayAttendance.length === 0 ? <EmptyState text={`Belum ada catatan kehadiran untuk ${workDate}.`} /> : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Pegawai</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Masuk</th><th className="px-4 py-3">Pulang</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{selectedDayAttendance.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{employeeById.get(item.employeeId)?.fullName || "Pegawai tidak tersedia"}<div className="text-xs text-slate-400">{employeeById.get(item.employeeId)?.employeeNumber || ""}</div></td><td className="px-4 py-3">{attendanceText(item.status)}</td><td className="px-4 py-3">{shortTime(item.checkInAt)}</td><td className="px-4 py-3">{shortTime(item.checkOutAt)}</td></tr>)}</tbody></table></div>}
+          {canHris("hris.field.employee-directory") && canHris("hris.field.attendance-records") && <StaffAttendanceRecap employees={snapshot.employees} records={snapshot.attendance} units={snapshot.organizationUnits} today={today()} />}
         </section>}
 
         {tab === "leave" && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900 md:p-5">

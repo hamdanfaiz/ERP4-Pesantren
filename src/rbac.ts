@@ -137,6 +137,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "tahfidz.action.manage-targets": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.action.export-report": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.action.manage-sessions": ["Admin", "SuperAdmin", "Ustadz"],
+  "tahfidz.action.print-certificate": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
   "tahfidz.action.assess-audio": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.action.comment-student": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.action.send-reminders": ["Admin", "SuperAdmin", "Ustadz"],
@@ -191,6 +192,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "academic.action.write-journal": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.action.write-assessment": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.action.manage-report-card": ["Admin", "SuperAdmin", "Ustadz"],
+  "academic.action.manage-diniyah": ["Admin", "SuperAdmin"],
   "academic.action.resolve-conflicts": ["Admin", "SuperAdmin"],
   "academic.field.student-roster": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.field.student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
@@ -631,6 +633,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "tahfidz.action.manage-targets": ["tahfidz.tab.targets"],
   "tahfidz.action.export-report": ["tahfidz.tab.records"],
   "tahfidz.action.manage-sessions": ["tahfidz.tab.talaqqi", "tahfidz.tab.exams"],
+  "tahfidz.action.print-certificate": ["tahfidz.tab.exams"],
   "tahfidz.action.assess-audio": ["tahfidz.tab.records"],
   "tahfidz.action.comment-student": ["tahfidz.tab.dashboard"],
   "tahfidz.action.send-reminders": ["tahfidz.tab.dashboard"],
@@ -662,6 +665,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "academic.action.write-journal": ["academic.tab.journal"],
   "academic.action.write-assessment": ["academic.tab.assessment"],
   "academic.action.manage-report-card": ["academic.tab.report-card"],
+  "academic.action.manage-diniyah": ["academic.tab.curricula"],
   "academic.action.resolve-conflicts": ["academic.tab.conflict-resolver"],
   "academic.field.student-roster": ["academic.tab.assessment"],
   "academic.field.student-identifiers": ["academic.tab.assessment"],
@@ -1094,6 +1098,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "tahfidz.action.record-setoran",
   "tahfidz.action.manage-targets",
   "tahfidz.action.manage-sessions",
+  "tahfidz.action.print-certificate",
   // Export is an account-level UI capability over records the actor can read.
   // The records endpoint remains the data boundary; hiding export alone is not
   // a substitute for the tenant- and role-scoped API checks.
@@ -1140,6 +1145,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "academic.action.write-journal",
   "academic.action.write-assessment",
   "academic.action.manage-report-card",
+  "academic.action.manage-diniyah",
   "academic.action.resolve-conflicts",
   "academic.field.student-roster",
   "academic.field.student-identifiers",
