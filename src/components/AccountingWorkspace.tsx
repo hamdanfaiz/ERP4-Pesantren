@@ -408,7 +408,7 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
       }).filter(r => r.tax !== "0"));
       table.sections = [{ title: "Ringkasan catatan disetujui", headers: ["Jenis", "Arah", "Pajak", "Dilunasi", "Sisa"],
         rows: groups.map(r => [{ text: r.type }, { text: r.directionName }, ...[r.tax, r.settled, r.outstanding].map(text => ({ text, numeric: true }))]) }];
-      table.summary = ["Register internal untuk rekonsiliasi. Verifikasi dengan dokumen dan pelaporan pajak resmi."];
+      table.summary = ["Register internal untuk pencocokan. Verifikasi dengan dokumen dan pelaporan pajak resmi."];
       table.separateSheets = true;
       if (format === "pdf") await downloadAccountingPdf(table, "register-pajak.pdf");
       else downloadAccountingWorkbook(table, "register-pajak.xlsx");
@@ -633,7 +633,7 @@ function ManagementMeasures({ entity, period, periods, policies }: {
     notes: chosen.explanation, headers: ["Unsur", "Pos laporan", "Alasan", "Penyesuaian", "Dampak pajak", "Dampak KNP"],
     rows: (snapshot.items || []).map((x: Row) => [x.label, x.line, x.reason, x.amount, x.tax, x.nci]
       .map((v, i) => ({ text: String(v), numeric: i >= 3 }))),
-    sections: [{ title: "Rekonsiliasi", headers: ["Uraian", "Nilai"], rows: [
+    sections: [{ title: "Rincian penyesuaian", headers: ["Uraian", "Nilai"], rows: [
       [{ text: "Subtotal terbandingkan" }, { text: snapshot.source.baseAmount, numeric: true }],
       [{ text: "Ukuran kinerja manajemen" }, { text: snapshot.measureAmount, numeric: true }],
     ] }],
@@ -642,7 +642,7 @@ function ManagementMeasures({ entity, period, periods, policies }: {
     ["amount", "tax", "nci"].every(k => /^-?\d{1,18}$/.test(String(x[k] ?? ""))));
   const selectedPeriod = form.periodId || (periods.some(p => p.id === period && p.status === "closed") ? period : "");
   return <div className={panel}><h3 className="font-semibold">Ukuran kinerja tetapan manajemen</h3>
-    <p className="text-sm text-slate-500">Siapkan rekonsiliasi ukuran yang digunakan dalam komunikasi publik bila berlaku. Isi dampak pajak dan kepentingan nonpengendali untuk setiap unsur, termasuk nol bila tidak ada.</p>
+    <p className="text-sm text-slate-500">Siapkan rincian penyesuaian ukuran yang digunakan dalam komunikasi publik bila berlaku. Isi dampak pajak dan kepentingan nonpengendali untuk setiap unsur, termasuk nol bila tidak ada.</p>
     {can("erp.action.manage-accounting") && <details><summary className="cursor-pointer">Buat pengungkapan</summary>
       <div className="space-y-2">
         <input className={field} placeholder="Nama ukuran" value={form.name || ""} onChange={e => set("name", e.target.value)} />
