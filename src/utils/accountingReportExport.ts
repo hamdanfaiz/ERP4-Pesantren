@@ -4,6 +4,38 @@ export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
 export type ExportTable = { title: string; subtitle: string; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[] };
 
+export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
+
+// All amounts come from the approved report snapshot and remain integer rupiah.
+export function financialStatementSections(rows: StatementRow[]): ExportSection[] {
+  const text = (value: string): ExportCell => ({ text: value });
+  const amount = (value: bigint): ExportCell => ({ text: value.toString(), numeric: true });
+  const groups: Record<string, string> = { asset: "Aset", liability: "Liabilitas",
+    net_without: "Aset neto tanpa pembatasan", net_with: "Aset neto dengan pembatasan" };
+  const position = rows.filter(r => r.section in groups)
+    .map(r => [text(r.code), text(r.label), text(groups[r.section]), amount(BigInt(r.closing))]);
+  const totals = { asset: 0n, liability: 0n, without: [0n, 0n, 0n], with: [0n, 0n, 0n] };
+  for (const row of rows) {
+    if (row.section === "asset" || row.section === "liability") totals[row.section] += BigInt(row.closing);
+    const group = row.section.endsWith("_without") ? totals.without : row.section.endsWith("_with") ? totals.with : null;
+    if (!group || !/^(net|income|expense)_(without|with)$/.test(row.section)) continue;
+    const sign = row.section.startsWith("expense_") ? -1n : 1n;
+    [row.opening, row.movement, row.closing].forEach((v, i) => { group[i] += sign * BigInt(v); });
+  }
+  for (const [label, value] of [["Tanpa pembatasan", totals.without[2]], ["Dengan pembatasan", totals.with[2]]] as const)
+    position.push([text(""), text("Aset neto · " + label), text("Aset neto"), amount(value)]);
+  position.push([text(""), text("Total aset"), text(""), amount(totals.asset)],
+    [text(""), text("Total liabilitas"), text(""), amount(totals.liability)],
+    [text(""), text("Total aset neto"), text(""), amount(totals.without[2] + totals.with[2])]);
+  const changes = [["Tanpa pembatasan", totals.without], ["Dengan pembatasan", totals.with],
+    ["Total", totals.without.map((n, i) => n + totals.with[i])]] as const;
+  return [
+    { title: "Posisi keuangan", headers: ["Kode", "Akun", "Kelompok", "Akhir"], rows: position },
+    { title: "Perubahan aset neto", headers: ["Pembatasan", "Awal", "Perubahan", "Akhir"],
+      rows: changes.map(([label, values]) => [text(label), ...values.map(amount)]) },
+  ];
+}
+
 export function cashFlowSection(flows: { category: string; receipt: string; payment: string }[]): ExportSection {
   const categories = [ ["operating", "Operasi"], ["investing", "Investasi"], ["financing", "Pendanaan"] ];
   const rows = categories.map(([key, label]) => {
