@@ -35,6 +35,7 @@ DECLARE
   checker uuid := 'a1000000-0000-4000-8000-000000000012';
   other_actor uuid := 'b1000000-0000-4000-8000-000000000011';
   ent uuid; cash uuid; revenue uuid; period uuid; journal uuid; reverse_id uuid; rule_id uuid; template_id uuid; report_id uuid; bank_id uuid;
+  dim_j uuid; dim_rev uuid;
   fund_id uuid; campaign_id uuid := gen_random_uuid(); donation_id uuid := gen_random_uuid(); donation_rule uuid; donation_journal uuid; req uuid := gen_random_uuid();
   payload jsonb; result jsonb; snapshot jsonb;
   supplier_id uuid; payable_id uuid; invoice_journal uuid; payment_journal uuid; reversal_journal uuid;
@@ -91,7 +92,7 @@ BEGIN
   reverse_id := (result->>'id')::uuid;
   PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',reverse_id));
   -- Analytical dimensions survive posting and reversal and cannot cross entities.
-  DECLARE cc uuid; pr uuid; dim_j uuid; dim_rev uuid; foreign_ent uuid;
+  DECLARE cc uuid; pr uuid; foreign_ent uuid;
   BEGIN
     cc := (public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
       'action','create_dimension','entityId',ent,'dimensionKind','cost_center','code','CC','name','Pusat biaya'))->>'id')::uuid;
@@ -167,11 +168,15 @@ BEGIN
   PERFORM public.accounting_report_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','approve_template','entityId',ent,'id',template_id));
   PERFORM pg_temp.expect_error('55000',format('UPDATE public.accounting_report_mappings SET label=%L WHERE template_id=%L','Diubah',template_id));
   snapshot := public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
-  IF (snapshot->>'untaggedCash')::integer <> 2 THEN RAISE EXCEPTION 'Cash classification required'; END IF;
+  IF (snapshot->>'untaggedCash')::integer <> 4 THEN RAISE EXCEPTION 'Cash classification required'; END IF;
   PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','tag_cashflow','entityId',ent,
     'journalId',journal,'lineNo',1,'category','operating','reason','Penerimaan uji'));
   PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','tag_cashflow','entityId',ent,
     'journalId',reverse_id,'lineNo',1,'category','operating','reason','Koreksi uji'));
+  PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','tag_cashflow','entityId',ent,
+    'journalId',dim_j,'lineNo',1,'category','operating','reason','Dimensi uji'));
+  PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','tag_cashflow','entityId',ent,
+    'journalId',dim_rev,'lineNo',1,'category','operating','reason','Pembalik dimensi uji'));
   snapshot := public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
   IF NOT (snapshot->>'balanced')::boolean OR NOT (snapshot->>'cashReconciled')::boolean OR (snapshot->>'untaggedCash')::integer<>0 THEN
     RAISE EXCEPTION 'Report reconciliation invalid: %',snapshot; END IF;
