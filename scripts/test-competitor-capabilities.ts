@@ -5,6 +5,16 @@ import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
 import { calculateExamResult, DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, validExamRubric } from "../src/lib/tahfidzExamRubric";
 import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
 import { buildFinanceInstallments } from "../src/lib/financeInstallments";
+import { buildReceivableAging } from "../src/lib/financeReceivableAging";
+
+const agingBill = { id: "1", santriName: "Santri", type: "SPP", period: "A", amount: 100, paidAmount: 20 };
+const aging = buildReceivableAging([null, "2026-12-18", "2026-12-17", "2026-11-18", "2026-10-19", "2026-09-19", "2026-09-18"]
+  .map((dueDate, i) => ({ ...agingBill, id: String(i), dueDate })), "2026-12-18");
+assert.deepEqual(aging.buckets, { undated: 80, current: 80, d1: 160, d31: 80, d61: 80, d91: 80 });
+assert.equal(aging.total, 560);
+assert.equal(buildReceivableAging([{ ...agingBill, paidAmount: 100 }], "2026-12-18").rows.length, 0);
+assert.throws(() => buildReceivableAging([{ ...agingBill, paidAmount: 101 }], "2026-12-18"));
+assert.throws(() => buildReceivableAging([{ ...agingBill, dueDate: "2026-02-30" }], "2026-12-18"));
 
 const installmentDates = ["2027-01-10", "2027-02-10", "2027-03-10"];
 const installmentItems = buildFinanceInstallments(["a", "b"], "fee", "Semester 1", 100, installmentDates);

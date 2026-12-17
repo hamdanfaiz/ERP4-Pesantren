@@ -58,6 +58,12 @@ Saldo awal historis dan koreksi jurnal lama memerlukan rekonsiliasi tersendiri. 
 3. Pilih jenis tagihan dari referensi aktif, isi periode, nominal dan tanggal jatuh tempo bila diperlukan.
 4. Simpan dan periksa jumlah tagihan baru serta tagihan yang sudah ada. Ulangi untuk kelompok berikutnya jika melampaui 500 santri.
 
+### Laporan umur piutang
+
+Admin dengan izin ekspor keuangan dapat membuka Laporan umur piutang pada tab Tagihan. Laporan memakai saldo tagihan saat ini dan filter unit yang sedang dipilih. Saldo dipisahkan menurut umur keterlambatan 1–30, 31–60, 61–90, dan lebih dari 90 hari. Tagihan tanpa jatuh tempo tampil terpisah. Unduh PDF atau Excel untuk rincian per tagihan.
+
+Perhitungan ada di `src/lib/financeReceivableAging.ts` dan tampilan di `src/components/FinanceReceivableAging.tsx`. Laporan ini belum merekonstruksi saldo historis pada tanggal lampau. Snapshot keuangan memiliki batas pemindaian aman yang berlaku untuk tampilan dan ekspor.
+
 ### Tagihan cicilan
 
 Pada Keuangan dan Tagihan, pilih Terbitkan cicilan. Pilih jenis tagihan aktif, periode, total per santri, jumlah cicilan, tanggal jatuh tempo berurutan, dan santri. Pratinjau membagi rupiah utuh secara merata dan menempatkan sisa pembagian pada cicilan awal. Maksimal 500 tagihan per permintaan. Konflik dengan tagihan lama yang berbeda membatalkan seluruh penerbitan. Pembayaran tetap mengikuti alur tagihan biasa.
