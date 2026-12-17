@@ -678,11 +678,16 @@ SELECT is((SELECT (b->>'operational') FROM jsonb_array_elements(public.accountin
  'e5000000-0000-4000-8000-000000000005','e5000000-0000-4000-8000-000000000011','admin',
  'e5000000-0000-4000-8000-000000000801',CURRENT_DATE+20,0)->'aging'->'buckets') b WHERE b->>'label'='1–30 hari'),
  '1000','overdue amount uses days after due date');
+CREATE TEMP TABLE due_unknown_before AS
+SELECT (b->>'operational')::numeric AS amount FROM jsonb_array_elements(public.accounting_spp_reconciliation(
+ 'e5000000-0000-4000-8000-000000000005','e5000000-0000-4000-8000-000000000011','admin',
+ 'e5000000-0000-4000-8000-000000000801',CURRENT_DATE+20,0)->'aging'->'buckets') b
+ WHERE b->>'label'='Jatuh tempo belum ditetapkan';
 UPDATE public.finance_bills SET due_date=NULL WHERE tenant_id='e5000000-0000-4000-8000-000000000005' AND period='due-test';
-SELECT is((SELECT (b->>'operational') FROM jsonb_array_elements(public.accounting_spp_reconciliation(
+SELECT is((SELECT (b->>'operational')::numeric - (SELECT amount FROM due_unknown_before) FROM jsonb_array_elements(public.accounting_spp_reconciliation(
  'e5000000-0000-4000-8000-000000000005','e5000000-0000-4000-8000-000000000011','admin',
  'e5000000-0000-4000-8000-000000000801',CURRENT_DATE+20,0)->'aging'->'buckets') b WHERE b->>'label'='Jatuh tempo belum ditetapkan'),
- '1000','unknown due date is separate from overdue');
+ 1000::numeric,'unknown due date is separate from overdue');
 
 SELECT * FROM finish();
 ROLLBACK;
