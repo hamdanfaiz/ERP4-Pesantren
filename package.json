@@ -105,6 +105,7 @@
     "test:tahfidz-target-precision": "tsx scripts/test-tahfidz-target-precision.ts",
     "test:supabase-quran-catalog": "tsx scripts/test-supabase-quran-catalog.ts",
     "test:academic-portal": "tsx scripts/test-academic-portal.ts",
+    "test:competitor-capabilities": "tsx scripts/test-competitor-capabilities.ts",
     "test:academic-record-pagination": "tsx scripts/test-academic-record-pagination.ts",
     "test:academic-roster-pagination": "tsx scripts/test-academic-roster-pagination.ts",
     "test:academic-class-pagination": "tsx scripts/test-academic-class-pagination.ts",

@@ -7,6 +7,8 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { SupabaseAcademicPortal } from "./SupabaseAcademicPortal";
 import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
+import { DiniyahRuleSettings, DiniyahScoreFields, type DiniyahRule } from "../components/DiniyahRuleSettings";
+import { pendingMutationIds } from "../utils/pendingMutationId";
 import { SupabaseAcademicReportPanel } from "./SupabaseAcademicReportPanel";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { findAcademicScheduleConflicts } from "../lib/academicScheduleConflicts";
@@ -219,6 +221,11 @@ export function SupabaseAcademicManager() {
   const [schedule, setSchedule] = useState({ day: "Senin", time: "07:30 - 09:00", subject: "", subjectReferenceId: "", teacherUserId: "", teacherName: "", className: "", classReferenceId: "", room: "", facilityReferenceId: "", curriculum: "", curriculumReferenceId: "", organizationUnitId: "" });
   const [editingScheduleId, setEditingScheduleId] = useState("");
   const [journal, setJournal] = useState({ date: today(), className: "", classReferenceId: "", subject: "", subjectReferenceId: "", topic: "", competency: "", attendancePresent: "", attendanceAbsent: "", attendanceExcused: "", teacherUserId: "", teacherName: "", organizationUnitId: "" });
+  const [diniyahRules, setDiniyahRules] = useState<DiniyahRule[]>([]);
+  const [diniyahError, setDiniyahError] = useState("");
+  const [diniyahRuleId, setDiniyahRuleId] = useState("");
+  const [diniyahScores, setDiniyahScores] = useState({ knowledge: "", practice: "", attitude: "" });
+  const [diniyahRefresh, setDiniyahRefresh] = useState(0);
   const [assessment, setAssessment] = useState({ studentId: "", studentName: "", className: "", teacherUserId: "", subject: "", subjectReferenceId: "", assessmentType: "", assessmentTypeReferenceId: "", category: "Formative", score: "" });
 
   useEffect(() => {
@@ -334,6 +341,20 @@ export function SupabaseAcademicManager() {
   }, [canManage, canMapClassUnits, isAdmin, refreshUnmappedClasses, user?.tenantId, user?.uid, unitFilter]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    setDiniyahRules([]); setDiniyahError(""); setDiniyahRuleId("");
+    if (effectiveActiveTab !== "curricula" && effectiveActiveTab !== "assessment") return;
+    let active = true;
+    requestAcademic("/api/academic/diniyah-rules")
+      .then((payload) => { if (active) setDiniyahRules(Array.isArray(payload.rules) ? payload.rules : []); })
+      .catch((error) => { if (active) setDiniyahError(toERPUserMessage(error, "Aturan Diniyah belum dapat dimuat.")); });
+    return () => { active = false; };
+  }, [effectiveActiveTab, diniyahRefresh, user?.tenantId, user?.uid]);
+  const saveDiniyahRule = async (rule: Record<string, unknown>) => {
+    const lease = await pendingMutationIds.acquire("academic:diniyah-rule", { tenant: user?.tenantId, actor: user?.uid, rule });
+    await requestAcademic("/api/academic/diniyah-rules", { method: "POST", body: JSON.stringify({ rule: { ...rule, clientRequestId: lease.requestId } }) });
+    lease.clear(); setDiniyahRefresh((value) => value + 1);
+  };
 
   const loadStudentRosterPage = useCallback(async (searchValue: string, cursorValue: string | null = null) => {
     if (loading || studentRosterLoading) return;
@@ -450,6 +471,7 @@ export function SupabaseAcademicManager() {
       const editingId = effectiveActiveTab === "schedule" ? editingScheduleId : "";
       const payload = {
         ...form,
+        ...(effectiveActiveTab === "assessment" && diniyahRuleId ? { diniyahRuleId, diniyahScores } : {}),
         ...(editingId ? { id: editingId } : {}),
         ...(snapshot.unitsEnabled && effectiveActiveTab === "schedule" && isAdmin ? { organizationUnitId: scheduleUnitId } : {}),
         ...(snapshot.unitsEnabled && effectiveActiveTab === "journal" && isAdmin ? { organizationUnitId: journalUnitId } : {}),
@@ -462,7 +484,7 @@ export function SupabaseAcademicManager() {
         setSchedule({ day: "Senin", time: "07:30 - 09:00", subject: "", subjectReferenceId: "", teacherUserId: "", teacherName: "", className: "", classReferenceId: "", room: "", facilityReferenceId: "", curriculum: "", curriculumReferenceId: "", organizationUnitId: scheduleUnitId });
       }
       if (effectiveActiveTab === "journal") setJournal((current) => ({ ...current, organizationUnitId: journalUnitId, topic: "", competency: "", attendancePresent: "", attendanceAbsent: "", attendanceExcused: "" }));
-      if (effectiveActiveTab === "assessment") setAssessment((current) => ({ ...current, score: "" }));
+      if (effectiveActiveTab === "assessment") { setAssessment((current) => ({ ...current, score: "" })); setDiniyahScores({ knowledge: "", practice: "", attitude: "" }); }
       await refresh();
     } catch (saveError: any) { setError(toERPUserMessage(saveError, "Data akademik belum dapat disimpan.")); }
     finally { setSaving(false); }
@@ -477,6 +499,7 @@ export function SupabaseAcademicManager() {
   const creatingAcademicRecord = unitFilter !== "unassigned";
   const hasUnitForWrite = !snapshot.unitsEnabled || !isAdmin || activeUnits.length > 0;
   const changeStudent = (studentId: string) => {
+    setDiniyahRuleId("");
     const student = studentRoster.find((item) => item.id === studentId) || null;
     setSelectedStudentCache(student);
     setAssessment((current) => ({ ...current, studentId, studentName: student?.name || "", className: student?.className || "", subject: "", subjectReferenceId: "" }));
@@ -502,6 +525,7 @@ export function SupabaseAcademicManager() {
     setJournal((current) => ({ ...current, subjectReferenceId, subject: selected?.name || "" }));
   };
   const setAssessmentSubject = (subjectReferenceId: string) => {
+    setDiniyahRuleId("");
     const selected = snapshot.subjects.find((item) => item.id === subjectReferenceId);
     setAssessment((current) => ({ ...current, subjectReferenceId, subject: selected?.name || "" }));
   };
@@ -673,7 +697,7 @@ export function SupabaseAcademicManager() {
       {snapshot.unitsEnabled && <p className="text-xs text-slate-500">Jadwal tanpa unit organisasi tetap terdeteksi sebagai kemungkinan bentrok, tetapi harus dipetakan sebelum dapat diubah. Perbedaan unit aktif mengikuti batas konflik yang sama dengan penyimpanan jadwal.</p>}
     </section> : effectiveActiveTab === "teachers" ? <TeacherDirectory loading={loading} teachers={snapshot.teachers} />
       : effectiveActiveTab === "subjects" ? <SubjectReferenceList loading={loading} items={subjectReferences} />
-      : effectiveActiveTab === "curricula" ? <CurriculumReferenceList loading={loading} items={curriculumReferences} />
+      : effectiveActiveTab === "curricula" ? <><CurriculumReferenceList loading={loading} items={curriculumReferences} /><DiniyahRuleSettings subjects={snapshot.subjects} curricula={snapshot.curricula} rules={diniyahRules} canManage={isRolePermissionAllowed(role, "academic.action.manage-diniyah", user?.modulePermissions)} error={diniyahError} onSave={saveDiniyahRule} /></>
       : <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]">
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900">
         <div className="border-b border-slate-200 px-5 py-4 dark:border-white/10"><h2 className="font-semibold text-slate-900 dark:text-white">{effectiveActiveTab === "schedule" ? "Jadwal tersimpan" : effectiveActiveTab === "journal" ? "Jurnal terbaru" : "Penilaian terbaru"}</h2></div>
@@ -719,7 +743,10 @@ export function SupabaseAcademicManager() {
             {isAdmin && <Field label="Pengajar"><select required className={fieldClass} value={assessment.teacherUserId} onChange={(e) => setAssessmentTeacher(e.target.value)}><option value="">Pilih pengajar</option>{assessmentTeachers.map((teacher) => <option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></Field>}
             <Field label="Mata pelajaran"><select required className={fieldClass} value={assessment.subjectReferenceId} onChange={(e) => setAssessmentSubject(e.target.value)}><option value="">Pilih mata pelajaran</option>{forUnit(snapshot.subjects, selectedStudent?.organizationUnitId || "").map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
             <Field label="Jenis penilaian"><select required className={fieldClass} value={assessment.assessmentTypeReferenceId} onChange={(e) => setAssessmentType(e.target.value)}><option value="">Pilih jenis penilaian</option>{snapshot.assessmentTypes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-            <div className="grid grid-cols-2 gap-3"><Field label="Kategori"><select className={fieldClass} value={assessment.category} onChange={(e) => setAssessment({ ...assessment, category: e.target.value })}><option value="Formative">Formatif</option><option value="Summative">Sumatif</option></select></Field><Field label="Nilai (0–100)"><input type="number" required min="0" max="100" step="any" className={fieldClass} value={assessment.score} onChange={(e) => setAssessment({ ...assessment, score: e.target.value })} /></Field></div>
+            <Field label="Aturan penilaian"><select className={fieldClass} value={diniyahRuleId} onChange={(e) => { setDiniyahRuleId(e.target.value); setDiniyahScores({ knowledge: "", practice: "", attitude: "" }); }}><option value="">Nilai langsung</option>{diniyahRules.filter((rule) => rule.subjectId === assessment.subjectReferenceId && (!rule.organizationUnitId || rule.organizationUnitId === selectedStudent?.organizationUnitId)).map((rule) => <option key={rule.id} value={rule.id}>{rule.curriculumName} · versi {rule.version}</option>)}</select></Field>
+            {diniyahError && <p role="alert" className="text-sm text-amber-600">{diniyahError}</p>}
+            <Field label="Kategori"><select className={fieldClass} value={assessment.category} onChange={(e) => setAssessment({ ...assessment, category: e.target.value })}><option value="Formative">Formatif</option><option value="Summative">Sumatif</option></select></Field>
+            {diniyahRules.find((rule) => rule.id === diniyahRuleId) ? <DiniyahScoreFields rule={diniyahRules.find((rule) => rule.id === diniyahRuleId)!} scores={diniyahScores} onChange={setDiniyahScores} /> : <Field label="Nilai (0–100)"><input type="number" required min="0" max="100" step="any" className={fieldClass} value={assessment.score} onChange={(e) => setAssessment({ ...assessment, score: e.target.value })} /></Field>}
           </>}
           <button type="submit" disabled={!canWriteActiveRecord || saving || loading || !creatingAcademicRecord || !hasUnitForWrite || (effectiveActiveTab === "assessment" && (!assessment.studentId || (snapshot.unitsEnabled && !selectedStudent?.organizationUnitId)))} className={`${buttonClass} w-full`}><Plus className="h-4 w-4" />{saving ? "Menyimpan…" : editingScheduleId && effectiveActiveTab === "schedule" ? "Simpan perubahan" : "Simpan"}</button>
           {editingScheduleId && effectiveActiveTab === "schedule" && <button type="button" onClick={cancelScheduleEdit} disabled={saving} className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Batalkan perubahan</button>}

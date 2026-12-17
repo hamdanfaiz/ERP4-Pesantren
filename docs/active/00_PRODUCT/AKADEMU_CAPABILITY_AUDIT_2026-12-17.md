@@ -1,0 +1,70 @@
+# Audit kemampuan ERP4 Pesantren dan Akademu
+
+## Tujuan dan batas pemeriksaan
+
+Audit ini membandingkan informasi publik Akademu dengan sumber ERP4 Pesantren. Penelusuran mencakup halaman utama, Tagihan, Akuntansi, Akademik, Diniyah, Tahfidz, Pengumuman, Kehadiran, dan lima add-on. Fitur internal Akademu, konfigurasi pelanggan, dan rincian yang tidak tersedia pada halaman publik belum dapat diverifikasi. Klaim kesetaraan penuh memerlukan demonstrasi dan pengujian tambahan.
+
+Referensi publik
+
+- [Akademu](https://www.akademu.id/)
+- [Tagihan](https://www.akademu.id/keuangan#tagihan) dan [Akuntansi](https://www.akademu.id/keuangan#akuntansi)
+- [Akademik](https://www.akademu.id/akademik) dan [Diniyah](https://www.akademu.id/boarding#diniyah)
+- [Tahfidz](https://www.akademu.id/tahfidz), [Pengumuman](https://www.akademu.id/pengumuman), [Kehadiran](https://www.akademu.id/kehadiran)
+- [Asrama](https://www.akademu.id/addon-boarding), [LMS](https://www.akademu.id/addon-lms), [ZISWAF](https://www.akademu.id/addon-ziswaf), [CBT](https://www.akademu.id/addon-cbt), [PPDB](https://www.akademu.id/addon-ppdb)
+
+Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian halaman tersebut mengikuti informasi yang dapat dibaca dan perlu dikonfirmasi melalui demonstrasi produk. Pemeriksaan ERP4 menggunakan sumber, migrasi, pengujian otomatis, dan staging VQE sesuai bagian masing-masing. Database Production tidak diubah dalam audit ini.
+
+## Matriks kemampuan
+
+| Area | Kemampuan ERP4 dan bukti | Hasil perbandingan |
+| --- | --- | --- |
+| Tagihan | `src/server/supabaseFinance.ts` menerbitkan tagihan dengan referensi jenis, periode, batas waktu, validasi tenant dan kunci permintaan. `src/pages/SupabaseFinanceManager.tsx` menangani bukti transfer, kasir dan penolakan. | Pemilihan banyak santri menurut kelas dan pencarian tersedia di `src/components/BulkBillStudents.tsx`. Penerbitan dibatasi 500 santri per permintaan. Pengingat otomatis dan pembebasan berbasis kebijakan memerlukan pemeriksaan lanjutan. |
+| Akuntansi | `src/server/supabaseAccounting.ts`, laporan dan pajak pada `docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md`, migrasi buku besar serta laporan 20270510–20270516. | Buku besar berpasangan, buku kas, anggaran, dana, rekonsiliasi, laporan ISAK 335, klasifikasi PSAK 118, dan register pajak telah diintegrasikan. Pemetaan pajak dan kebijakan pelaporan tetap memerlukan penetapan pengelola keuangan sesuai kondisi lembaga. |
+| Akademik | `src/server/supabaseAcademic.ts`, `src/pages/SupabaseAcademicManager.tsx`, `src/server/supabaseAcademicImport.ts`. | Jadwal, pemeriksaan bentrok, jurnal, penilaian, impor, penerbitan rapor dan portal tersedia. Uji kebijakan pelepasan rapor serta impor pada data lembaga sebelum penggunaan. |
+| Diniyah | `src/components/DiniyahRuleSettings.tsx`, `src/lib/diniyahScoring.ts`, `supabase/migrations/20270518000000_diniyah_assessment_rules.sql`. | Kelompok mata pelajaran, kurikulum/jenjang, ambang dan bobot pengetahuan, praktik serta sikap dapat dikonfigurasi per pasangan referensi. Nilai akhir dihitung server dan versi aturan disimpan. Rapor memakai ambang versi yang dipakai saat nilai dicatat. |
+| Tahfidz | `src/server/supabaseTahfidz.ts`, `src/pages/SupabaseTahfidzSessions.tsx`, `supabase/migrations/20270520000000_tahfidz_exam_rubrics.sql`. | Setoran, target, halaqah, peringkat hafalan unik, sesi dan penilaian antar-santri tersedia. Rubrik berversi menghitung nilai dan predikat dari tajwid, makhraj, dan kelancaran. Sertifikat cetak/PDF tersedia bagi hasil lulus dan akun berizin. Nomor sertifikat khusus dan penerbitan otomatis masih memerlukan pengembangan. |
+| Komunikasi | `src/server/communicationAnnouncements.ts`, `src/pages/SupabaseCommunicationHub.tsx`, migrasi 20270517 dan 20270519. | Templat, kelas dinamis, pratinjau penerima, konfirmasi baca wali, dan penerbitan terjadwal tersedia. Server memeriksa izin penerbit serta penerima saat jadwal tiba. Pengulangan, lampiran pengumuman dan email masih memerlukan pengembangan atau verifikasi. |
+| Absensi staf | `src/server/supabaseHris.ts`, `src/components/StaffAttendanceRecap.tsx`, `src/lib/staffAttendanceRecap.ts`. | Rekap rentang tanggal dan unit serta ekspor CSV tersedia dari catatan yang tersimpan. Hari tanpa catatan tidak otomatis dianggap alpa. Validasi kebijakan koreksi dan penutupan periode bersama pengelola SDM. |
+| Asrama | `src/server/supabaseBoardingPermits.ts`, `supabaseBoardingDiscipline.ts`, `supabaseBoardingAttendance.ts`, `supabaseBoardingAssignments.ts`, `supabaseBoardingFacilityOps.ts`. | Penempatan, izin, disiplin, kehadiran, penugasan, dan fasilitas terhubung dengan data santri. Bandingkan alur persetujuan dan akses petugas terhadap kebijakan asrama setempat. |
+| LMS | `src/server/supabaseLms.ts`, `src/server/supabaseLmsImport.ts`. | Katalog kursus, peserta, materi, progres, tugas dan penilaian tersedia. Penyedia streaming video dan pemutaran adaptif bergantung pada layanan media serta pengujian integrasi. |
+| ZISWAF | `src/server/supabaseDonation.ts`, `src/server/supabaseAccounting.ts`, `src/server/supabaseFinanceBudget.ts`. | Kampanye, donatur, aset wakaf, pencatatan dan pembatalan donasi terhubung ke pembukuan dana. Penetapan nisab, haul, dan aturan lembaga perlu verifikasi kebutuhan serta konfigurasi. |
+| CBT | `src/server/supabaseCbt.ts`, `src/server/supabaseCbtImport.ts`, `src/server/supabaseCbtSettingsImport.ts`. | Bank soal, paket, peserta, jadwal, penyimpanan jawaban, pengumpulan dan pemantauan tersedia. Integrasi aplikasi pengunci perangkat memerlukan verifikasi perangkat dan kebijakan ujian. |
+| PPDB | `src/server/supabasePpdb.ts`, `src/server/supabasePublicPpdb.ts`, `src/server/supabasePpdbLegacyImport.ts`. | Pendaftaran, dokumen privat, jadwal wawancara, penilaian, onboarding dan penerbitan tagihan tersedia sesuai izin dan konfigurasi. Jalankan uji menyeluruh untuk setiap jalur penerimaan. |
+
+## Panduan penggunaan perubahan
+
+### Tagihan banyak santri
+
+1. Buka Keuangan dan Tagihan, lalu pilih Terbitkan tagihan.
+2. Pilih Banyak santri, saring berdasarkan kelas atau nama, lalu pilih penerima.
+3. Pilih jenis tagihan dari referensi aktif, isi periode, nominal dan tanggal jatuh tempo bila diperlukan.
+4. Simpan dan periksa jumlah tagihan baru serta tagihan yang sudah ada. Ulangi untuk kelompok berikutnya jika melampaui 500 santri.
+
+### Penilaian Diniyah
+
+1. Siapkan mata pelajaran dan kurikulum/jenjang pada referensi Akademik.
+2. Pada pengaturan penilaian Diniyah, pilih pasangan referensi, kelompok pelajaran, ambang dan bobot. Jumlah bobot harus 100%.
+3. Simpan versi aturan. Pada penilaian, pilih aturan yang sesuai dan masukkan nilai tiap komponen.
+4. Periksa nilai akhir dan rapor. Perubahan aturan berikutnya membuat versi baru sehingga nilai lama mempertahankan dasar penilaiannya.
+
+### Pengumuman dan kehadiran
+
+1. Pada Pusat Komunikasi, buat pengumuman dan pilih kelas Wali Santri atau Santri. Periksa jumlah penerima sebelum menerbitkan.
+2. Penerima dapat membaca sesuai relasi aktif. Konfirmasi baca tersedia bagi akun yang memiliki izin.
+3. Pilih Jadwalkan penerbitan untuk menentukan waktu sesuai zona pesantren. Jadwal dapat dibatalkan sebelum diterbitkan. Server memeriksa jadwal setiap menit selama layanan berjalan. Jadwal yang lewat diproses setelah layanan kembali aktif.
+4. Pada SDM → Kehadiran, pilih rentang tanggal dan unit pada rekap. Ekspor CSV jika diperlukan. Rekap menghitung catatan kehadiran yang tersedia.
+
+### Sertifikat Tahfidz
+
+1. Buka Tahfidz → Munaqasyah dan cari hasil ujian berstatus selesai dengan keputusan lulus.
+2. Atur bobot dan batas predikat pada Pengaturan bobot dan predikat ujian. Aturan berlaku untuk penyelesaian ujian berikutnya sesuai jenisnya.
+3. Isi nilai tiap komponen saat menyelesaikan ujian yang memiliki rubrik.
+4. Pilih Sertifikat untuk melihat nama, juz, nilai, predikat bila tersedia, dan referensi hasil ujian.
+5. Pilih Cetak / PDF pada pratinjau. Izin cetak dapat diatur di Hak Akses Pengguna. Referensi pada cetakan menunjuk hasil ujian dan belum merupakan tanda tangan digital.
+
+## Integrasi, keamanan dan penerapan
+
+- Seluruh pilihan menggunakan data tenant aktif. Pembatasan akses tetap diterapkan pada API atau fungsi database yang relevan. Uji akun lintas unit dan peran sebelum membuka akses.
+- Aturan Diniyah disimpan secara berversi. Riwayat nilai dan transaksi lama dipertahankan. Pengumuman kelas baru memakai identitas referensi kelas dan relasi Wali–Santri yang aktif.
+- Migrasi 20270517–20270520 diuji di VQE. Uji API penjadwalan memakai tenant sintetis yang telah dibersihkan. Rubrik Tahfidz berlaku saat ujian diselesaikan dan menyimpan versi yang dipakai. Jadwal historis hasil impor tidak otomatis diterbitkan. Pengujian produksi, rekonsiliasi ledger migrasi, serta bukti pemulihan cadangan tetap menjadi bagian prosedur penerapan Production.
+- Pengembangan lanjutan yang teridentifikasi di matriks memerlukan penetapan kebutuhan dan pengujian. Ketersediaan menu di sumber saja belum membuktikan aktivasi di setiap hosting.

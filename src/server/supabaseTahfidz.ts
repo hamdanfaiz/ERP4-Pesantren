@@ -742,11 +742,17 @@ export async function listSupabaseTahfidzSessions(
     }
     for (const student of students) visibleRoster.set(String(student.id), student);
   }
-  const sessions = pageRows.filter((row) => {
+  const visibleRows = pageRows.filter((row) => {
     if (role === "Ustadz") return visibleHalaqahs.has(String(row.halaqah_id));
     if (role === "Santri" || role === "Walisantri") return visibleStudentIds.has(String(row.student_id));
     return true;
-  }).map((row) => {
+  });
+  const assessments = kind === "exam" && visibleRows.length ? await supabaseRequest("/rest/v1/tahfidz_exam_assessments?" +
+    new URLSearchParams({ select: "session_id,predicate,final_score", tenant_id: "eq." + tenantId,
+      session_id: "in.(" + visibleRows.map((row) => String(row.id)).join(",") + ")" }).toString()) : [];
+  if (!Array.isArray(assessments)) throw new SupabaseTahfidzError(503, "Hasil penilaian ujian belum dapat dimuat.");
+  const assessmentBySession = new Map<string, JsonObject>(assessments.map((row) => [String(row.session_id), row]));
+  const sessions = visibleRows.map((row) => {
     const student = visibleRoster.get(String(row.student_id));
     const halaqah = visibleHalaqahs.get(String(row.halaqah_id));
     return {
@@ -768,6 +774,7 @@ export async function listSupabaseTahfidzSessions(
       status: String(row.status),
       score: row.score == null ? null : Number(row.score),
       outcome: row.outcome || null,
+      predicate: assessmentBySession.get(String(row.id))?.predicate || null,
       notes: isRolePermissionAllowed(role as UserRole, "tahfidz.field.record-notes", modulePermissions) ? String(row.notes || "") : "",
       completedAt: row.completed_at || null,
     };
@@ -802,6 +809,18 @@ export async function mutateSupabaseTahfidzSession(
   const score = item.score == null || item.score === "" ? null : Number(item.score);
   const outcome = item.outcome == null || item.outcome === "" ? null : String(item.outcome);
   const notes = boundedText(item.notes, 2000, "Catatan");
+  if (item.componentScores != null) {
+    if (!sessionId || kind !== "exam" || status !== "completed" || !isUuid(sessionId) || !item.componentScores
+      || typeof item.componentScores !== "object" || Array.isArray(item.componentScores)) {
+      throw new SupabaseTahfidzError(400, "Nilai komponen ujian tidak valid.");
+    }
+    const expectedRole = legacySupabaseRole(role);
+    const actorId = await resolveSupabaseTahfidzActor(tenantId, actorSupabaseUid, expectedRole);
+    return supabaseRequest("/rest/v1/rpc/complete_tahfidz_scored_exam", { method: "POST", body: JSON.stringify({
+      p_tenant: tenantId, p_actor: actorId, p_role: expectedRole, p_session: sessionId, p_request: requestId,
+      p_scores: item.componentScores, p_notes: notes || null,
+    }) });
+  }
   let payload: JsonObject;
   if (sessionId) {
     if (!["completed", "cancelled"].includes(status)) throw new SupabaseTahfidzError(400, "Status akhir sesi tidak valid.");
@@ -877,6 +896,30 @@ export async function mutateSupabaseTahfidzSession(
     throw new SupabaseTahfidzError(503, "Backend belum mengonfirmasi perubahan sesi Tahfidz.");
   }
   return result as JsonObject;
+}
+
+export async function listTahfidzExamRubrics(tenantIdentifier: string) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const results = await Promise.all(["munaqasyah", "tasmi"].map(async (type) => {
+    const params = new URLSearchParams({ select: "id,exam_type,version,weights,grades", tenant_id: "eq." + tenantId,
+      exam_type: "eq." + type, order: "version.desc", limit: "1" });
+    const rows = await supabaseRequest("/rest/v1/tahfidz_exam_rubrics?" + params.toString());
+    return Array.isArray(rows) ? rows[0] || null : null;
+  }));
+  return results.filter(Boolean);
+}
+
+export async function saveTahfidzExamRubric(tenantIdentifier: string, uid: string, role: string, input: JsonObject) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const expectedRole = legacySupabaseRole(role);
+  if (!["admin", "super_admin"].includes(expectedRole) || !isUuid(String(input?.clientRequestId || ""))) {
+    throw new SupabaseTahfidzError(403, "Akses pengaturan rubrik tidak diberikan.");
+  }
+  const actorId = await resolveSupabaseTahfidzActor(tenantId, uid, expectedRole);
+  return supabaseRequest("/rest/v1/rpc/save_tahfidz_exam_rubric", { method: "POST", body: JSON.stringify({
+    p_tenant: tenantId, p_actor: actorId, p_request: input.clientRequestId, p_type: input.examType,
+    p_weights: input.weights, p_grades: input.grades,
+  }) });
 }
 
 function boundedText(value: unknown, max: number, label: string, required = false) {

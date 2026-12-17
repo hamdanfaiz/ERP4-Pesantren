@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { listTenantProfiles, type StoredUserProfile } from './identityStore';
+import { getUserProfile, listTenantProfiles, type StoredUserProfile } from './identityStore';
 import { isRolePermissionAllowed, type UserRole } from '../rbac';
 
 export class CommunicationStoreError extends Error {
@@ -25,6 +25,8 @@ type AnnouncementRow = {
   created_by_user_id: string;
   created_at: string;
   scheduled_at: string | null;
+  delivery_managed?: boolean;
+  client_request_id?: string | null;
 };
 
 let serviceClient: SupabaseClient | null = null;
@@ -73,8 +75,50 @@ const ALLOWED_ANNOUNCEMENT_TARGETS = [
   'Semua Wali Santri', 'Guru & Musyrif', 'Semua Santri', 'Wali Santri Kelas VII - A',
 ];
 
+function classAudience(target: string): { kind: string; id: string } | null {
+  const match = /^(wali_class|student_class):((?:[0-9a-f]{2})+)$/.exec(target);
+  if (!match || target.length > 1300) return null;
+  const id = Buffer.from(match[2], 'hex').toString('utf8');
+  if (!id || id.length > 160 || Buffer.from(id, 'utf8').toString('hex') !== match[2]) return null;
+  return { kind: match[1], id };
+}
+
+async function validateAnnouncementTarget(tenantId: string, target: string) {
+  if (ALLOWED_ANNOUNCEMENT_TARGETS.includes(target)) return;
+  const selected = classAudience(target);
+  if (!selected) throw new CommunicationStoreError(400, 'Target pengumuman tidak valid.');
+  const { data, error } = await getServiceClient().from('master_data_records').select('id,status')
+    .eq('tenant_id', tenantId).eq('category', 'Kelas').eq('id', selected.id).maybeSingle();
+  if (error) throw new CommunicationStoreError(503, 'Kelas penerima belum dapat diperiksa.');
+  if (!data || !['active', 'aktif'].includes(String(data.status).toLowerCase())) {
+    throw new CommunicationStoreError(400, 'Kelas penerima tidak aktif atau tidak ditemukan pada pesantren ini.');
+  }
+}
+
+export async function listCommunicationAudienceClasses(tenantId: string, actor: StoredUserProfile) {
+  if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
+    || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)) {
+    throw new CommunicationStoreError(403, 'Akses kelas penerima tidak diberikan.');
+  }
+  const tenantUuid = await resolveTenantUuid(tenantId);
+  const classes: Array<{ id: string; name: string; waliTarget: string; studentTarget: string }> = [];
+  for (let offset = 0; offset < 5000; offset += 500) {
+    const { data, error } = await getServiceClient().from('master_data_records').select('id,name,status')
+      .eq('tenant_id', tenantUuid).eq('category', 'Kelas').order('name').order('id').range(offset, offset + 499);
+    if (error || !Array.isArray(data)) throw new CommunicationStoreError(503, 'Daftar kelas belum dapat dimuat.');
+    for (const row of data) {
+      if (!['active', 'aktif'].includes(String(row.status).toLowerCase())) continue;
+      const hex = Buffer.from(String(row.id), 'utf8').toString('hex');
+      if (!hex || hex.length > 1280) continue;
+      classes.push({ id: String(row.id), name: String(row.name), waliTarget: 'wali_class:' + hex, studentTarget: 'student_class:' + hex });
+    }
+    if (data.length < 500) return { classes };
+  }
+  throw new CommunicationStoreError(503, 'Daftar kelas melewati batas aman pemuatan.');
+}
+
 async function announcementRecipientUserIds(tenantUuid: string, target: string): Promise<Set<string>> {
-  if (!ALLOWED_ANNOUNCEMENT_TARGETS.includes(target)) return new Set();
+  if (!ALLOWED_ANNOUNCEMENT_TARGETS.includes(target) && !classAudience(target)) return new Set();
   const client = getServiceClient();
   const recipients = new Set<string>();
   const pageSize = 500;
@@ -96,12 +140,41 @@ async function announcementRecipientUserIds(tenantUuid: string, target: string):
   throw new CommunicationStoreError(503, 'Jumlah penerima pengumuman melebihi batas pemrosesan aman.');
 }
 async function announcementRecipientsByTarget(tenantUuid: string, targets: string[]) {
-  const uniqueTargets = [...new Set(targets)].filter((target) => ALLOWED_ANNOUNCEMENT_TARGETS.includes(target));
+  const uniqueTargets = [...new Set(targets)].filter((target) => ALLOWED_ANNOUNCEMENT_TARGETS.includes(target) || classAudience(target));
   const entries = await Promise.all(uniqueTargets.map(async (target) => [
     target,
     await announcementRecipientUserIds(tenantUuid, target),
   ] as const));
   return new Map<string, Set<string>>(entries);
+}
+
+async function announcementTargetLabels(tenantUuid: string, targets: string[]) {
+  const parsed = targets.map((target) => [target, classAudience(target)] as const).filter((entry) => entry[1] !== null);
+  const labels = new Map<string, string>();
+  const ids = [...new Set(parsed.map((entry) => entry[1]!.id))];
+  for (let offset = 0; offset < ids.length; offset += 100) {
+    const { data, error } = await getServiceClient().from('master_data_records').select('id,name')
+      .eq('tenant_id', tenantUuid).eq('category', 'Kelas').in('id', ids.slice(offset, offset + 100));
+    if (error || !Array.isArray(data)) throw new CommunicationStoreError(503, 'Nama kelas penerima belum dapat dimuat.');
+    const names = new Map(data.map((row) => [String(row.id), String(row.name)]));
+    for (const [target, item] of parsed) {
+      if (item && names.has(item.id)) labels.set(target, (item.kind === 'wali_class' ? 'Wali Santri · ' : 'Santri · ') + names.get(item.id));
+    }
+  }
+  return labels;
+}
+
+/** Preview the current audience without exposing account identities. */
+export async function previewCommunicationAudience(tenantId: string, actor: StoredUserProfile, targetValue: unknown) {
+  if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
+    || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)
+    || !isRolePermissionAllowed(actor.role as UserRole, 'communication.field.audience-metrics', actor.modulePermissions)) {
+    throw new CommunicationStoreError(403, 'Akses pratinjau penerima tidak diberikan.');
+  }
+  const target = String(targetValue || '').trim();
+  const tenantUuid = await resolveTenantUuid(tenantId);
+  await validateAnnouncementTarget(tenantUuid, target);
+  return { target, total: (await announcementRecipientUserIds(tenantUuid, target)).size };
 }
 
 function mapAnnouncement(row: AnnouncementRow, readCount: number, totalTarget: number, readByActor: boolean, actorName: string, includeAudienceMetrics = false) {
@@ -113,6 +186,8 @@ function mapAnnouncement(row: AnnouncementRow, readCount: number, totalTarget: n
     content: row.body,
     target: row.target_audience,
     date,
+    scheduledAt: row.scheduled_at,
+    deliveryManaged: Boolean(row.delivery_managed),
     status: row.status === 'sent' ? 'Sent' : row.status === 'scheduled' ? 'Scheduled' : 'Draft',
     readCount: includeAudienceMetrics ? readCount : undefined,
     legacyReadCount: includeAudienceMetrics ? Number(row.legacy_read_count || 0) : undefined,
@@ -132,7 +207,7 @@ export async function listCommunicationAnnouncements(tenantId: string, actor: St
   const canManageAnnouncements = isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions);
   const canSeeAudienceMetrics = isRolePermissionAllowed(actor.role as UserRole, 'communication.field.audience-metrics', actor.modulePermissions);
   let rowsQuery: any = client.from('communication_announcements')
-    .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at')
+    .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed')
     .eq('tenant_id', tenantUuid)
   if (!canManageAnnouncements) rowsQuery = rowsQuery.eq('status', 'sent');
   const rowsResult = await rowsQuery
@@ -146,6 +221,7 @@ export async function listCommunicationAnnouncements(tenantId: string, actor: St
     ? true
     : row.status === 'sent' && recipientsByTarget.get(row.target_audience)?.has(actor.uid));
   if (!visibleRows.length) return [];
+  const targetLabels = await announcementTargetLabels(tenantUuid, visibleRows.map((row) => row.target_audience));
 
   const announcementIds = visibleRows.map((row) => row.id);
   const readsResult = await client.from('communication_announcement_reads')
@@ -159,14 +235,14 @@ export async function listCommunicationAnnouncements(tenantId: string, actor: St
 
   return visibleRows.map((row) => {
     const totalTarget = recipientsByTarget.get(row.target_audience)?.size || 0;
-    return mapAnnouncement(row, Number(row.read_count || 0) + Number(row.legacy_read_count || 0), totalTarget, actorReadIds.has(row.id), actor.name, canSeeAudienceMetrics);
+    return { ...mapAnnouncement(row, Number(row.read_count || 0) + Number(row.legacy_read_count || 0), totalTarget, actorReadIds.has(row.id), actor.name, canSeeAudienceMetrics), targetLabel: targetLabels.get(row.target_audience) || row.target_audience };
   });
 }
 
 export async function createCommunicationAnnouncement(
   tenantId: string,
   actor: StoredUserProfile,
-  input: { title: unknown; content: unknown; target: unknown; isUrgent: unknown },
+  input: { title: unknown; content: unknown; target: unknown; isUrgent: unknown; scheduledAt?: unknown; clientRequestId?: unknown },
 ) {
   if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
     || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)) {
@@ -176,28 +252,98 @@ export async function createCommunicationAnnouncement(
   const content = String(input.content || '').trim();
   const target = String(input.target || '').trim();
   const title = input.isUrgent === true && !rawTitle.toLowerCase().startsWith('darurat:') ? 'DARURAT: ' + rawTitle : rawTitle;
-  if (!title || title.length > 180 || !content || content.length > 12000 || !ALLOWED_ANNOUNCEMENT_TARGETS.includes(target)) {
+  if (!title || title.length > 180 || !content || content.length > 12000) {
     throw new CommunicationStoreError(400, 'Judul, isi, atau target pengumuman tidak valid.');
   }
   const tenantUuid = await resolveTenantUuid(tenantId);
+  const scheduledAt = input.scheduledAt == null || input.scheduledAt === '' ? null : String(input.scheduledAt);
+  const requestId = input.clientRequestId == null ? null : String(input.clientRequestId);
+  if ((requestId && !isUuid(requestId)) || (scheduledAt && (!requestId || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(scheduledAt)
+    || !Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now()
+    || Date.parse(scheduledAt) > Date.now() + 366 * 86400000))) {
+    throw new CommunicationStoreError(400, 'Waktu terbit harus di masa mendatang, maksimal 366 hari.');
+  }
+  await validateAnnouncementTarget(tenantUuid, target);
   const totalTarget = (await announcementRecipientUserIds(tenantUuid, target)).size;
   if (totalTarget === 0) {
     throw new CommunicationStoreError(409, 'Belum ada akun aktif dan tertaut pada audiens ini; pengumuman belum diterbitkan.');
   }
+  const labels = await announcementTargetLabels(tenantUuid, [target]);
   const client = getServiceClient();
   const { data, error } = await client.from('communication_announcements').insert({
     tenant_id: tenantUuid,
     title,
     body: content,
     target_audience: target,
-    status: 'sent',
+    status: scheduledAt ? 'scheduled' : 'sent',
+    scheduled_at: scheduledAt,
+    delivery_managed: Boolean(scheduledAt),
+    client_request_id: requestId,
     is_urgent: input.isUrgent === true,
     created_by_user_id: actor.uid,
-  }).select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at').single();
+  }).select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed').single();
+  if (error?.code === '23505' && requestId) {
+    const existing = await client.from('communication_announcements')
+      .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,client_request_id,delivery_managed')
+      .eq('tenant_id', tenantUuid).eq('client_request_id', requestId).maybeSingle();
+    const row = existing.data as AnnouncementRow | null;
+    if (existing.error || !row || row.created_by_user_id !== actor.uid || row.title !== title || row.body !== content
+      || row.target_audience !== target || row.is_urgent !== (input.isUrgent === true)
+      || (row.scheduled_at ? new Date(row.scheduled_at).getTime() : null) !== (scheduledAt ? Date.parse(scheduledAt) : null)) {
+      throw new CommunicationStoreError(409, 'Kunci permintaan sudah digunakan untuk pengumuman lain.');
+    }
+    return { ...mapAnnouncement(row, Number(row.read_count || 0) + Number(row.legacy_read_count || 0), totalTarget, false, actor.name, true), targetLabel: labels.get(target) || target };
+  }
   if (error || !data) {
     throw new CommunicationStoreError(503, 'Pengumuman belum dapat disimpan ke Supabase.');
   }
-  return mapAnnouncement(data as AnnouncementRow, Number(data.read_count || 0) + Number(data.legacy_read_count || 0), totalTarget, false, actor.name, true);
+  return { ...mapAnnouncement(data as AnnouncementRow, Number(data.read_count || 0) + Number(data.legacy_read_count || 0), totalTarget, false, actor.name, true), targetLabel: labels.get(target) || target };
+}
+
+export async function cancelCommunicationAnnouncementSchedule(tenantId: string, actor: StoredUserProfile, id: string) {
+  if (!isUuid(id) || !isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
+    || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)) {
+    throw new CommunicationStoreError(403, 'Akses pembatalan jadwal tidak diberikan.');
+  }
+  const tenantUuid = await resolveTenantUuid(tenantId);
+  const { data, error } = await getServiceClient().from('communication_announcements')
+    .update({ status: 'draft', delivery_managed: false, updated_at: new Date().toISOString() })
+    .eq('tenant_id', tenantUuid).eq('id', id).eq('status', 'scheduled').eq('delivery_managed', true)
+    .select('id').maybeSingle();
+  if (error) throw new CommunicationStoreError(503, 'Jadwal belum dapat dibatalkan.');
+  if (!data) throw new CommunicationStoreError(409, 'Jadwal sudah berubah atau tidak dapat dibatalkan.');
+}
+
+/** Dispatch only explicitly managed schedules. Recheck the publisher and audience at delivery time. */
+export async function publishDueCommunicationAnnouncements(tenantFilter?: string) {
+  const client = getServiceClient();
+  if (tenantFilter && !isUuid(tenantFilter)) throw new CommunicationStoreError(400, 'Tenant tidak valid.');
+  let query = client.from('communication_announcements')
+    .select('id,tenant_id,target_audience,created_by_user_id')
+    .eq('status', 'scheduled').eq('delivery_managed', true).lte('scheduled_at', new Date().toISOString());
+  if (tenantFilter) query = query.eq('tenant_id', tenantFilter);
+  const { data, error } = await query.order('scheduled_at').order('id').limit(100);
+  if (error || !Array.isArray(data)) throw new CommunicationStoreError(503, 'Jadwal pengumuman belum dapat diperiksa.');
+  for (const row of data) {
+    let authorized = false;
+    try {
+      const actor = await getUserProfile(String(row.created_by_user_id));
+      authorized = Boolean(actor && actor.status === 'active' && actor.tenantId === row.tenant_id
+        && isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
+        && isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions));
+      if (authorized) {
+        await validateAnnouncementTarget(String(row.tenant_id), String(row.target_audience));
+        authorized = (await announcementRecipientUserIds(String(row.tenant_id), String(row.target_audience))).size > 0;
+      }
+    } catch (problem) {
+      if (problem instanceof CommunicationStoreError && problem.status === 400) authorized = false;
+      else continue; // Transient failures are retried on the next cycle.
+    }
+    const update = await client.from('communication_announcements')
+      .update({ status: authorized ? 'sent' : 'draft', delivery_managed: false, updated_at: new Date().toISOString() })
+      .eq('tenant_id', row.tenant_id).eq('id', row.id).eq('status', 'scheduled').eq('delivery_managed', true);
+    if (update.error) throw new CommunicationStoreError(503, 'Status jadwal belum dapat disimpan.');
+  }
 }
 
 export async function acknowledgeCommunicationAnnouncement(tenantId: string, actor: StoredUserProfile, announcementId: string) {

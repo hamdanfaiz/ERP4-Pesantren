@@ -1,7 +1,8 @@
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { toERPUserMessage } from "../utils/userMessages";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { formatTenantDateTime, normalizeTenantTimeZone, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 import { AlertCircle, CalendarDays, CheckCircle2, LifeBuoy, Loader2, Megaphone, MessageSquare, Plus, RefreshCw, Send, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
@@ -22,6 +23,7 @@ type Announcement = {
   title: string;
   content: string;
   target: string;
+  targetLabel?: string;
   date: string;
   status: string;
   readCount?: number;
@@ -29,6 +31,8 @@ type Announcement = {
   readByCurrentUser: boolean;
   acknowledgedBy: string[];
   isUrgent?: boolean;
+  scheduledAt?: string | null;
+  deliveryManaged?: boolean;
 };
 
 type Ticket = {
@@ -124,6 +128,13 @@ export function SupabaseCommunicationHub() {
   const [content, setContent] = useState("");
   const [target, setTarget] = useState("Semua Wali Santri");
   const [urgent, setUrgent] = useState(false);
+  const [scheduled, setScheduled] = useState(false);
+  const [scheduleTime, setScheduleTime] = useState("");
+  const announcementRequest = useRef<{ signature: string; id: string } | null>(null);
+  const [audienceClasses, setAudienceClasses] = useState<Array<{ id: string; name: string; waliTarget: string; studentTarget: string }>>([]);
+  const [classListError, setClassListError] = useState(false);
+  const [audiencePreview, setAudiencePreview] = useState<{ target: string; total: number } | null>(null);
+  const [audiencePreviewError, setAudiencePreviewError] = useState(false);
   const [migrationPreview, setMigrationPreview] = useState<any>(null);
   const [migrationBusy, setMigrationBusy] = useState(false);
   const [ticketDraft, setTicketDraft] = useState({ subject: "", category: "Lainnya", description: "" });
@@ -145,6 +156,35 @@ export function SupabaseCommunicationHub() {
   ));
   const effectiveTab = visibleCommunicationTabs.some((item) => item.id === tab) ? tab : (visibleCommunicationTabs[0]?.id || null);
   const activeTabLabel = COMMUNICATION_TABS.find((item) => item.id === effectiveTab)?.label || "Pengumuman";
+
+  useEffect(() => {
+    if (!composeOpen || !canManage || !canReadAnnouncements) return;
+    let active = true;
+    setClassListError(false);
+    setAudienceClasses([]);
+    requestCommunication("/api/communication/announcement-classes")
+      .then((payload) => { if (active) setAudienceClasses(Array.isArray(payload.classes) ? payload.classes : []); })
+      .catch(() => { if (active) setClassListError(true); });
+    return () => { active = false; };
+  }, [composeOpen, canManage, canReadAnnouncements, user?.tenantId, user?.uid]);
+
+  useEffect(() => {
+    setAudiencePreview(null);
+    setAudiencePreviewError(false);
+    if (!composeOpen || !canManage || !canViewAudienceMetrics || !canReadAnnouncements) return;
+    let active = true;
+    requestCommunication("/api/communication/announcement-audience?" + new URLSearchParams({ target }).toString())
+      .then((payload) => {
+        if (!active) return;
+        if (payload.target !== target || !Number.isSafeInteger(payload.total) || payload.total < 0) {
+          setAudiencePreviewError(true);
+          return;
+        }
+        setAudiencePreview({ target, total: payload.total });
+      })
+      .catch(() => { if (active) setAudiencePreviewError(true); });
+    return () => { active = false; };
+  }, [composeOpen, canManage, canViewAudienceMetrics, canReadAnnouncements, target, user?.tenantId, user?.uid]);
 
   const refreshAnnouncements = useCallback(async () => {
     const payload = await requestCommunication("/api/communication/announcements");
@@ -215,16 +255,30 @@ export function SupabaseCommunicationHub() {
     setBusy(true);
     setError("");
     try {
+      const scheduledAt = scheduled ? tenantLocalDateTimeToIso(scheduleTime, normalizeTenantTimeZone(user?.tenantTimeZone)) : null;
+      const signature = JSON.stringify({ title, content, target, urgent, scheduledAt, userId: user?.uid, tenantId: user?.tenantId });
+      if (announcementRequest.current?.signature !== signature) announcementRequest.current = { signature, id: crypto.randomUUID() };
       const payload = await requestCommunication("/api/communication/announcements", {
         method: "POST",
-        body: JSON.stringify({ title, content, target, isUrgent: urgent }),
+        body: JSON.stringify({ title, content, target, isUrgent: urgent, scheduledAt, clientRequestId: announcementRequest.current.id }),
       });
       if (payload.announcement) setAnnouncements((current) => [payload.announcement, ...current]);
       setComposeOpen(false);
-      setTitle(""); setContent(""); setUrgent(false);
+      setTitle(""); setContent(""); setUrgent(false); setScheduled(false); setScheduleTime(""); announcementRequest.current = null;
     } catch (submitError: any) {
       setError(toERPUserMessage(submitError, "Pengumuman belum dapat disimpan."));
     } finally { setBusy(false); }
+  };
+
+  const cancelSchedule = async (announcement: Announcement) => {
+    if (!canManage || !window.confirm("Batalkan jadwal pengumuman ini?")) return;
+    setBusy(true); setError("");
+    try {
+      await requestCommunication(`/api/communication/announcements/${encodeURIComponent(announcement.id)}/cancel-schedule`, { method: "POST" });
+      await refreshAnnouncements();
+      setNotice("Jadwal dibatalkan.");
+    } catch (cause) { setError(toERPUserMessage(cause, "Jadwal belum dapat dibatalkan.")); }
+    finally { setBusy(false); }
   };
 
   const acknowledge = async (announcement: Announcement) => {
@@ -425,7 +479,7 @@ export function SupabaseCommunicationHub() {
           : announcements.length ? <div className="divide-y divide-slate-200 dark:divide-slate-800">{announcements.map((announcement) => {
               const isRead = announcement.readByCurrentUser;
               const expanded = expandedId === announcement.id;
-              return <article key={announcement.id} className={`p-4 sm:p-5 ${announcement.isUrgent ? "border-l-4 border-l-rose-500" : ""}`}><button onClick={() => setExpandedId(expanded ? "" : announcement.id)} className="flex w-full items-start justify-between gap-4 text-left"><span className="flex min-w-0 items-start gap-3"><span className={`mt-0.5 rounded-lg p-2 ${announcement.isUrgent ? "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" : "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300"}`}><Megaphone className="h-4 w-4" /></span><span className="min-w-0"><span className="block truncate font-medium text-slate-900 dark:text-white">{announcement.title}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500"><CalendarDays className="h-3.5 w-3.5" />{announcement.date}<span>·</span>{announcement.target}{canViewAudienceMetrics && announcement.readCount != null && announcement.totalTarget != null && <><span>·</span>{announcement.readCount}/{announcement.totalTarget} dibaca</>}</span></span></span><span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{isRead ? "Sudah dibaca" : communicationStatusLabel(announcement.status)}</span></button>{expanded && <div className="ml-11 mt-4 border-t border-slate-100 pt-4 dark:border-slate-800"><p className="whitespace-pre-wrap text-sm leading-6 text-slate-700 dark:text-slate-300">{announcement.content}</p>{role === "Walisantri" && !isRead && <button onClick={() => void acknowledge(announcement)} disabled={busy} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"><CheckCircle2 className="h-4 w-4" /> Tandai sudah dibaca</button>}</div>}</article>;
+              return <article key={announcement.id} className={`p-4 sm:p-5 ${announcement.isUrgent ? "border-l-4 border-l-rose-500" : ""}`}><button onClick={() => setExpandedId(expanded ? "" : announcement.id)} className="flex w-full items-start justify-between gap-4 text-left"><span className="flex min-w-0 items-start gap-3"><span className={`mt-0.5 rounded-lg p-2 ${announcement.isUrgent ? "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300" : "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-300"}`}><Megaphone className="h-4 w-4" /></span><span className="min-w-0"><span className="block truncate font-medium text-slate-900 dark:text-white">{announcement.title}</span><span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500"><CalendarDays className="h-3.5 w-3.5" />{announcement.date}<span>·</span>{announcement.targetLabel || announcement.target}{canViewAudienceMetrics && announcement.readCount != null && announcement.totalTarget != null && <><span>·</span>{announcement.readCount}/{announcement.totalTarget} dibaca</>}</span></span></span><span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">{isRead ? "Sudah dibaca" : communicationStatusLabel(announcement.status)}</span></button>{expanded && <div className="ml-11 mt-4 border-t border-slate-100 pt-4 dark:border-slate-800"><p className="whitespace-pre-wrap text-sm leading-6 text-slate-700 dark:text-slate-300">{announcement.content}</p>{announcement.status === "Scheduled" && announcement.scheduledAt && <p className="mt-2 text-xs text-slate-500">Terbit {formatTenantDateTime(announcement.scheduledAt, normalizeTenantTimeZone(user?.tenantTimeZone))}</p>}{canManage && announcement.status === "Scheduled" && announcement.deliveryManaged && <button type="button" disabled={busy} onClick={() => void cancelSchedule(announcement)} className="mt-3 rounded-lg border px-3 py-2 text-xs font-semibold">Batalkan jadwal</button>}{role === "Walisantri" && !isRead && <button onClick={() => void acknowledge(announcement)} disabled={busy} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"><CheckCircle2 className="h-4 w-4" /> Tandai sudah dibaca</button>}</div>}</article>;
             })}</div>
           : <div className="p-12 text-center"><Megaphone className="mx-auto h-8 w-8 text-slate-300" /><h2 className="mt-3 font-medium text-slate-800 dark:text-slate-200">Belum ada pengumuman</h2><p className="mt-1 text-sm text-slate-500">Pengumuman yang ditujukan kepada pesantren ini akan tampil di sini.</p></div>}
       </section>}
@@ -483,7 +537,7 @@ export function SupabaseCommunicationHub() {
         </form> : <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-100">Pengelolaan templat hanya untuk Admin pesantren. Anda tetap dapat memakai templat aktif ke pengumuman bila tersedia.</div>}
       </section>}
 
-      {composeOpen && canManage && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={submitAnnouncement} className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"><div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800"><div><h2 className="font-semibold text-slate-900 dark:text-white">Buat pengumuman</h2><p className="mt-1 text-xs text-slate-500">Penerbitan memerlukan akun aktif dalam pesantren.</p></div><button type="button" onClick={() => setComposeOpen(false)} aria-label="Tutup" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button></div><div className="space-y-4 p-5"><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Judul<input required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Target audiens<select value={target} onChange={(event) => setTarget(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700"><option>Semua Wali Santri</option><option>Guru & Musyrif</option><option>Semua Santri</option><option>Wali Santri Kelas VII - A</option></select></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Isi pengumuman<textarea required maxLength={12000} rows={6} value={content} onChange={(event) => setContent(event.target.value)} className="mt-1.5 w-full resize-y rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label><label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"><input type="checkbox" checked={urgent} onChange={(event) => setUrgent(event.target.checked)} /> Tandai sebagai pengumuman mendesak</label></div><div className="flex justify-end gap-2 border-t border-slate-200 p-4 dark:border-slate-800"><button type="button" onClick={() => setComposeOpen(false)} disabled={busy} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800">Batal</button><button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Terbitkan</button></div></form></div>}
+      {composeOpen && canManage && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"><form onSubmit={submitAnnouncement} className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"><div className="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800"><div><h2 className="font-semibold text-slate-900 dark:text-white">Buat pengumuman</h2><p className="mt-1 text-xs text-slate-500">Penerbitan memerlukan akun aktif dalam pesantren.</p></div><button type="button" onClick={() => setComposeOpen(false)} aria-label="Tutup" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button></div><div className="space-y-4 p-5"><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Judul<input required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Target audiens<select value={target} onChange={(event) => setTarget(event.target.value)} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700"><option>Semua Wali Santri</option><option>Guru & Musyrif</option><option>Semua Santri</option>{audienceClasses.map((item) => <optgroup key={item.id} label={item.name}><option value={item.waliTarget}>Wali Santri · {item.name}</option><option value={item.studentTarget}>Santri · {item.name}</option></optgroup>)}</select></label>{classListError && <p role="alert" className="text-sm text-amber-600">Daftar kelas belum dapat dimuat.</p>}{canViewAudienceMetrics && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{audiencePreviewError ? "Jumlah penerima belum dapat diperiksa." : audiencePreview?.target === target ? audiencePreview.total.toLocaleString("id-ID") + " akun penerima aktif" : "Memeriksa penerima…"}</p>}<label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Isi pengumuman<textarea required maxLength={12000} rows={6} value={content} onChange={(event) => setContent(event.target.value)} className="mt-1.5 w-full resize-y rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={scheduled} onChange={(event) => setScheduled(event.target.checked)} /> Jadwalkan penerbitan</label>{scheduled && <label className="block text-sm">Waktu terbit ({normalizeTenantTimeZone(user?.tenantTimeZone)})<input required type="datetime-local" value={scheduleTime} onChange={(event) => setScheduleTime(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent p-2.5 dark:border-slate-700" /></label>}<label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"><input type="checkbox" checked={urgent} onChange={(event) => setUrgent(event.target.checked)} /> Tandai sebagai pengumuman mendesak</label></div><div className="flex justify-end gap-2 border-t border-slate-200 p-4 dark:border-slate-800"><button type="button" onClick={() => setComposeOpen(false)} disabled={busy} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800">Batal</button><button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}{scheduled ? "Jadwalkan" : "Terbitkan"}</button></div></form></div>}
     </main>
   );
 }

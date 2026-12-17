@@ -5,7 +5,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(31);
+SELECT plan(36);
 
 INSERT INTO public.tenants (id, slug, name, status)
 VALUES ('c7100000-0000-4000-8000-000000000007', 'communication-audience-test', 'Communication Audience Test', 'active');
@@ -187,6 +187,19 @@ SELECT throws_ok(
   'the resolved Santri audience cannot acknowledge while the product contract is Wali-only'
 );
 SELECT is((SELECT count(*)::int FROM public.communication_announcements WHERE legacy_source_id = 'communication-invalid-santri-ack'), 0, 'rejected Santri acknowledgement leaves no partial announcement');
+
+UPDATE public.profiles SET linked_santri_id = 'c7100000-0000-4000-8000-000000000201'
+WHERE tenant_id = 'c7100000-0000-4000-8000-000000000007' AND user_id = 'c7100000-0000-4000-8000-000000000016';
+SELECT is((SELECT count(*)::int FROM public.communication_announcement_recipient_user_ids(
+  'c7100000-0000-4000-8000-000000000007', 'wali_class:' || encode(convert_to('communication-class-vii-a','UTF8'),'hex'))), 1, 'class Wali uses canonical links');
+SELECT is((SELECT count(*)::int FROM public.communication_announcement_recipient_user_ids(
+  'c7100000-0000-4000-8000-000000000007', 'wali_class:' || encode(convert_to('communication-class-viii-b','UTF8'),'hex'))), 2, 'class Wali includes each linked active account');
+SELECT is((SELECT count(*)::int FROM public.communication_announcement_recipient_user_ids(
+  'c7100000-0000-4000-8000-000000000007', 'student_class:' || encode(convert_to('communication-class-vii-a','UTF8'),'hex'))), 1, 'class Santri uses linked profile');
+SELECT is((SELECT count(*)::int FROM public.communication_announcement_recipient_user_ids(
+  'c7100000-0000-4000-8000-000000000007', 'student_class:' || encode(convert_to('communication-class-viii-b','UTF8'),'hex'))), 0, 'other class excludes the Santri');
+SELECT is((SELECT count(*)::int FROM public.communication_announcement_recipient_user_ids(
+  'c7100000-0000-4000-8000-000000000007', 'wali_class:zz')), 0, 'invalid class target fails closed');
 
 SELECT * FROM finish();
 ROLLBACK;
