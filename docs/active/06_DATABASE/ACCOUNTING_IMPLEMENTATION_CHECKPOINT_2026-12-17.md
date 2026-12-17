@@ -88,3 +88,7 @@ PR #326 telah digabung pada `18c2b7fc48bd0e752356c11cf61c83f88c1f21e8` setelah U
 PR #327 lulus UAT lokal dan preview Hostinger terhadap VQE. Pencocokan sumber preview memverifikasi aplikasi, konfigurasi dan migrasi. Metadata lockfile pada hosting berbeda dan instalasi lockfile sumber diperiksa melalui CI.
 
 Ekspor perbandingan dua laporan disetujui tersedia dalam Excel dan PDF melalui `src/utils/accountingReportExport.ts` dan `src/components/AccountingWorkspace.tsx`. Ekspor memakai hasil perbandingan yang sama dengan tampilan, mencantumkan periode dan cakupan, serta mempertahankan nominal besar secara presisi pada Excel. Uji tersedia di `scripts/test-accounting-report-export.ts` dan `scripts/accounting-browser-uat.mjs`.
+
+PR #328 telah digabung ke `main` setelah CI dan UAT lokal serta Hostinger/VQE lulus. Ekspor perbandingan menggunakan snapshot laporan yang disetujui.
+
+Pencocokan beberapa baris buku besar ke satu mutasi bank menggunakan tautan tambahan yang terikat pada tenant dan badan hukum. Jumlah harus sama, tanda nominal harus searah, dan setiap baris buku besar hanya dapat dipakai sekali. Pencocokan lama tetap didukung. Persetujuan tetap memerlukan periode tertutup dan pengguna berbeda. Migrasi `20270507000000_accounting_bank_group_matching.sql` diterapkan hanya pada VQE setelah dry-run. Manifest diagnostik PTSAS revisi 4 mencakup migrasi ini.

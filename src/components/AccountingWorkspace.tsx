@@ -1024,6 +1024,7 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
   const [form, setForm] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Row[]>([{ date: "", description: "", amount: "" }]);
   const [matches, setMatches] = useState<Record<number, string>>({});
+  const [groups, setGroups] = useState<Record<number, string[]>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1034,7 +1035,7 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
   }, [entity]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
   const load = useCallback(async (id: string) => {
-    setSelected(id); setDetail(null); setMatches({});
+    setSelected(id); setDetail(null); setMatches({}); setGroups({});
     if (id) setDetail(await request("bank?" + new URLSearchParams({ entity, id })));
   }, [entity]);
   async function mutate(payload: Row) {
@@ -1068,15 +1069,36 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
             name: g.journal_date + " · " + g.number + " · " + money(g.amount), ...g }));
           const match = matches[line.line_no] || "";
           const chosen = choices.find((c: Row) => c.id === match);
+          const group = groups[line.line_no] || [];
+          const groupRows = choices.filter((c: Row) => group.includes(c.id));
+          const groupTotal = groupRows.reduce((sum: bigint, c: Row) => sum + BigInt(c.amount), 0n);
           return <div key={line.line_no} className="flex flex-wrap items-center gap-2 text-sm">
             <span>{line.line_date} · {line.description} · {money(line.amount)}</span>
-            {line.journal_id ? <><span>Terhubung</span>{detail.status === "draft" && can("erp.action.create-journal") &&
+            {line.journal_id ? <><span>Terhubung · {detail.matchCounts?.[line.line_no] || 1} baris buku besar</span>{detail.status === "draft" && can("erp.action.create-journal") &&
               <button className={field} disabled={busy} onClick={() => mutate({ action: "unmatch", id: selected, lineNo: line.line_no })}>Lepaskan</button>}</> :
               detail.status === "draft" && can("erp.action.create-journal") && <>
                 <Select value={match} onChange={(v) => setMatches((old) => ({ ...old, [line.line_no]: v }))}
                   items={choices.filter((c: Row) => c.amount === line.amount)} placeholder="Jurnal dengan nominal sama" />
                 <button className={button} disabled={busy || !chosen} onClick={() => mutate({ action: "match", id: selected,
                   lineNo: line.line_no, journalId: chosen?.journal_id, journalLine: chosen?.line_no })}>Cocokkan</button>
+                <details className="w-full">
+                  <summary className="cursor-pointer text-sm">Cocokkan beberapa baris buku besar</summary>
+                  <div className="max-h-48 overflow-y-auto space-y-1">
+                    {choices.filter((c: Row) => (BigInt(c.amount) > 0n) === (BigInt(line.amount) > 0n)).map((c: Row) =>
+                      <label key={c.id} className="flex items-center gap-2">
+                        <input type="checkbox" checked={group.includes(c.id)} disabled={busy || (group.length >= 50 && !group.includes(c.id))}
+                          onChange={(event) => setGroups(old => ({ ...old, [line.line_no]: event.target.checked
+                            ? [...(old[line.line_no] || []), c.id] : (old[line.line_no] || []).filter(id => id !== c.id) }))} />
+                        {c.name}
+                      </label>)}
+                  </div>
+                  <p>Jumlah terpilih {money(groupTotal.toString())}</p>
+                  <button className={button} disabled={busy || groupRows.length < 2 || groupTotal.toString() !== String(line.amount)}
+                    onClick={() => mutate({ action: "match_group", id: selected, lineNo: line.line_no,
+                      lines: groupRows.map((c: Row) => ({ journalId: c.journal_id, journalLine: c.line_no })) })}>
+                    Cocokkan kelompok
+                  </button>
+                </details>
               </>}
           </div>;
         })}
