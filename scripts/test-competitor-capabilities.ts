@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import "./test-report-ui";
 import { calculateDiniyahScore } from "../src/lib/diniyahScoring";
 import { buildStaffAttendanceRecap, validAttendanceRange, type StaffAttendanceRecord } from "../src/lib/staffAttendanceRecap";
 import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
@@ -31,6 +32,7 @@ const installmentDates = ["2027-01-10", "2027-02-10", "2027-03-10"];
 const installmentItems = buildFinanceInstallments(["a", "b"], "fee", "Semester 1", 100, installmentDates);
 assert.deepEqual(installmentItems.map(item => item.amount), [34, 33, 33, 34, 33, 33]);
 assert.equal(installmentItems[2].period, "Semester 1 · Cicilan 3/3");
+assert.equal(buildFinanceInstallments(["a"], "fee", "P", 100, installmentDates, "tuition")[0].paymentType, "tuition");
 assert.throws(() => buildFinanceInstallments(["a", "a"], "fee", "P", 100, installmentDates));
 assert.throws(() => buildFinanceInstallments(["a"], "fee", "P", 100, ["2027-02-30", "2027-03-01"]));
 assert.throws(() => buildFinanceInstallments(["a"], "fee", "P", 1, installmentDates));

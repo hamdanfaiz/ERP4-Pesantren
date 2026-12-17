@@ -36,6 +36,9 @@ BEGIN
    jsonb_build_object('studentId',s,'feeType','SPP Bulanan','period','Semester · Cicilan 1/2','amount',999,'dueDate',current_date+10));
  PERFORM pg_temp.expect_error('23505',format('SELECT public.create_tenant_finance_installment_bills(%L,%L,%L,%L::jsonb,gen_random_uuid())',t,a,'admin',changed));
  IF EXISTS(SELECT 1 FROM public.finance_bills WHERE tenant_id=t AND period='Baru') THEN RAISE EXCEPTION 'Partial write'; END IF;
+ PERFORM pg_temp.expect_error('23514',format('SELECT public.create_tenant_finance_installment_bills(%L,%L,%L,%L::jsonb,gen_random_uuid())',
+   t,a,'admin',jsonb_build_array((payload->0)||'{"paymentType":"tuition","period":"SPP tanpa unit 1"}'::jsonb,
+   (payload->1)||'{"paymentType":"tuition","period":"SPP tanpa unit 2"}'::jsonb)));
  PERFORM pg_temp.expect_error('42501',format('SELECT public.create_tenant_finance_installment_bills(%L,gen_random_uuid(),%L,%L::jsonb,gen_random_uuid())',t,'admin',payload));
  PERFORM pg_temp.expect_error('22023',format('SELECT public.create_tenant_finance_installment_bills(%L,%L,%L,%L::jsonb,gen_random_uuid())',t,a,'admin',jsonb_build_array(payload->0,payload->0)));
 END $$;

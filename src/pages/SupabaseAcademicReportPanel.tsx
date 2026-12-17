@@ -2,6 +2,8 @@ import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, FileText, Loader2 } from "lucide-react";
 import { getAccessToken } from "../authSession";
+import { academicReportCardTable } from "../lib/academicReportExport";
+import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
 
 type ReportTerm = { id: string; name: string; startsOn: string; endsOn: string; status: string };
 type ReportChoice = { id: string; name: string };
@@ -66,6 +68,16 @@ export function SupabaseAcademicReportPanel({ isAdmin }: { isAdmin: boolean }) {
   const [classId, setClassId] = useState("");
   const [teacherUserId, setTeacherUserId] = useState("");
   const [comments, setComments] = useState<Record<string, string>>({});
+
+  const exportCard = async (student: ReportStudent, format: "pdf" | "xlsx") => {
+    try {
+      setError("");
+      const table = academicReportCardTable(student, workspace?.term?.name || "Semester");
+      const filename = "rapor-akademik-" + student.studentId;
+      if (format === "pdf") await downloadAccountingPdf(table, filename + ".pdf");
+      else downloadAccountingWorkbook(table, filename + ".xlsx");
+    } catch (cause) { setError(toERPUserMessage(cause, "Rapor belum dapat diunduh.")); }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -145,6 +157,10 @@ export function SupabaseAcademicReportPanel({ isAdmin }: { isAdmin: boolean }) {
         </div>
         <label className="mt-3 block text-sm text-slate-600 dark:text-slate-300">Catatan wali kelas<textarea maxLength={2000} rows={3} className={fieldClass} value={comments[student.studentId] || ""} onChange={(event) => setComments((current) => ({ ...current, [student.studentId]: event.target.value }))} disabled={student.status === "validated" || student.status === "published"} /></label>
         <div className="mt-3 flex flex-wrap gap-2">
+          {student.status === "published" && Array.isArray(student.lines) && (["pdf", "xlsx"] as const).map(format =>
+            <button key={format} type="button" onClick={() => void exportCard(student, format)}
+              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold dark:border-white/10">
+              Unduh {format === "pdf" ? "PDF" : "Excel"}</button>)}
           {student.status !== "validated" && student.status !== "published" && <button type="button" disabled={saving} onClick={() => void act("save_comment", { studentId: student.studentId, comment: (comments[student.studentId] || "").trim() })} className={buttonClass}>Simpan catatan</button>}
           {student.status === "draft" && <button type="button" disabled={saving} onClick={() => void act("validate_card", { studentId: student.studentId })} className={buttonClass}>Validasi</button>}
           {student.status === "validated" && <button type="button" disabled={saving} onClick={() => void act("reopen_card", { studentId: student.studentId })} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200">Buka kembali</button>}

@@ -33,6 +33,8 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 
 ## Panduan penggunaan perubahan
 
+E-Rapor Akademik yang sudah terbit dapat diunduh sebagai PDF atau Excel dari kartu santri. Ekspor memakai nilai dan catatan yang tersedia pada rapor terbit sesuai akses pengguna.
+
 ### Simulasi zakat mal
 
 1. Buka Donasi & Wakaf → Ringkasan. Pilih jenis harta dan masukkan nilai harta yang diperhitungkan serta harga emas per gram pada tanggal penilaian.
@@ -95,6 +97,8 @@ Implementasi menggunakan `src/lib/financeInstallments.ts`, `src/components/Finan
 3. Isi nilai tiap komponen saat menyelesaikan ujian yang memiliki rubrik.
 4. Pilih Sertifikat untuk melihat nama, juz, nilai, predikat bila tersedia, dan referensi hasil ujian.
 5. Pilih Cetak / PDF pada pratinjau. Izin cetak dapat diatur di Hak Akses Pengguna. Referensi pada cetakan menunjuk hasil ujian dan belum merupakan tanda tangan digital.
+
+Pada ringkasan Tahfidz, tombol PDF dan Excel mengunduh peringkat yang sedang ditampilkan sesuai cakupan akun. Muat peringkat berikutnya terlebih dahulu bila diperlukan. Laporan menandai jumlah peringkat yang ditampilkan ketika masih ada data berikutnya.
 
 ## Integrasi, keamanan dan penerapan
 

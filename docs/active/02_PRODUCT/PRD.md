@@ -8,6 +8,10 @@
 
 > Laporan penerimaan tagihan menyajikan transaksi buku kas menurut rentang tanggal dan jenis tagihan dengan ekspor PDF serta Excel.
 
+> Peringkat Tahfidz yang ditampilkan dapat diunduh dalam PDF dan Excel dengan keterangan cakupan hasil.
+
+> E-Rapor Akademik terbit mendukung ekspor per santri dalam format PDF dan Excel.
+
 > Akuntansi mencakup program Tabungan Santri dengan persetujuan terpisah, aturan saldo minimum dan bulan penarikan, serta jurnal berpasangan. Saldo awal historis memerlukan rekonsiliasi sebelum dimasukkan.
 > Donasi dan Wakaf menyediakan simulasi zakat mal untuk emas, tabungan, dan perdagangan dengan konfirmasi haul serta harga emas acuan. Pencatatan penerimaan tetap melalui formulir transaksi berizin.
 

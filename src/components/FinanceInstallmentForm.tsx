@@ -15,14 +15,15 @@ export function FinanceInstallmentForm({ students, fees, saving, onClose, onSubm
   const [fee, setFee] = useState("");
   const [period, setPeriod] = useState("");
   const [total, setTotal] = useState("");
+  const [tuition, setTuition] = useState(false);
   const [dates, setDates] = useState(["", ""]);
   const [error, setError] = useState("");
   let preview: Items = [];
-  try { preview = buildFinanceInstallments(selected, fee, period, Number(total), dates); } catch { /* incomplete form */ }
+  try { preview = buildFinanceInstallments(selected, fee, period, Number(total), dates, tuition ? "tuition" : undefined); } catch { /* incomplete form */ }
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     try {
-      const items = buildFinanceInstallments(selected, fee, period, Number(total), dates);
+      const items = buildFinanceInstallments(selected, fee, period, Number(total), dates, tuition ? "tuition" : undefined);
       setError(""); await onSubmit(items);
     } catch (e) { setError(e instanceof Error ? e.message : "Cicilan belum dapat diterbitkan."); }
   };
@@ -39,6 +40,8 @@ export function FinanceInstallmentForm({ students, fees, saving, onClose, onSubm
           const count = Number(e.target.value); setDates(current => Array.from({ length: count }, (_, i) => current[i] || ""));
         }}>{Array.from({ length: 11 }, (_, i) => i + 2).map(n => <option key={n} value={n}>{n}</option>)}</select></label>
       </div>
+      <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={tuition} onChange={e => setTuition(e.target.checked)} />
+        Tandai sebagai SPP pada laporan piutang</label>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{dates.map((date, i) => <label key={i} className="text-sm">Jatuh tempo {i + 1}
         <input required type="date" className={field} value={date} onChange={e => setDates(current => current.map((d, j) => j === i ? e.target.value : d))} /></label>)}</div>
       <div className="mt-4"><BulkBillStudents students={students} selected={selected} onChange={setSelected} /></div>
