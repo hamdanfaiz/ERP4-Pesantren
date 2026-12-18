@@ -3,7 +3,7 @@ import { getAccessToken } from "../authSession";
 import { applySimulatedGatewayEvent, isVaBank, simulateVirtualAccount, VA_BANKS, type VaBank } from "../lib/paymentGateway";
 
 type Bill = { id: string; santriName: string; type: string; amount: number; paidAmount: number; status: string };
-type Payment = { id: string; billId: string; orderId: string; bank: VaBank; amount: number; state: string; virtualAccount: string | null; environment: string };
+type Payment = { id: string; billId: string; orderId: string; bank: VaBank; amount: number; state: string; virtualAccount: string | null; environment: string; lastCheckedAt?: string | null; checkFailures?: number };
 const states: Record<string, string> = { creating: "Diproses", pending: "Menunggu pembayaran", settled: "Lunas", expired: "Kedaluwarsa", failed: "Gagal", review: "Perlu ditinjau" };
 async function api(path: string, body?: unknown) {
   const token = await getAccessToken();
@@ -81,7 +81,10 @@ export function FinancePaymentGateway({ bills, locked }: { bills: Bill[]; locked
           <button className={field} disabled={!bill || busy || locked} onClick={() => void transact("/payments", { billId: bill, bank })}>Buat Virtual Account</button>
         </div>
         {payments.map(p => <div key={p.id} className="flex flex-wrap items-center gap-3 border-t border-slate-200 py-2 text-sm dark:border-slate-700">
-          <span>{p.bank.toUpperCase()} · {p.virtualAccount || p.orderId} · {states[p.state] || "Perlu ditinjau"}</span>
+          <div><span>{p.bank.toUpperCase()} · {p.virtualAccount || p.orderId} · {states[p.state] || "Perlu ditinjau"}</span>
+            {p.lastCheckedAt && <p className="text-xs text-slate-500">Pemeriksaan terakhir {new Date(p.lastCheckedAt).toLocaleString("id-ID")}</p>}
+            {!!p.checkFailures && <p className="text-xs text-amber-700 dark:text-amber-300">Pemeriksaan otomatis belum berhasil. Sistem akan mencoba kembali.</p>}
+          </div>
           <button className={field} disabled={busy} onClick={() => void transact("/status", { orderId: p.orderId })}>Periksa status</button>
         </div>)}
       </>}

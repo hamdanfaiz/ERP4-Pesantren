@@ -22,4 +22,10 @@ Satu konfigurasi server berlaku untuk satu tenant dan satu merchant. Untuk banya
 
 Migrasi `20270607000000_payment_gateway_virtual_accounts.sql` menambah catatan pembayaran dan fungsi terbatas untuk server. Uji SQL sintetis berada di `supabase/tests/finance_payment_gateway.test.sql`. Uji adaptor dan simulator berjalan melalui `npm run test:payment-gateway`. Uji penyedia langsung memerlukan kredensial sandbox yang sah. Pengembalian dana dan penyelesaian kasus berstatus perlu ditinjau memerlukan rekonsiliasi petugas.
 
+## Pemeriksaan otomatis
+
+Saat gateway diaktifkan, server memeriksa kembali status order yang masih diproses atau menunggu pembayaran setiap menit. Pemeriksaan mengambil maksimal empat order per kelompok dan membatasi jumlah kelompok per putaran. Beberapa server berbagi penguncian di database melalui migrasi `20270615000000_gateway_status_reconciliation.sql`. Kegagalan pemeriksaan dijadwalkan ulang dengan jeda bertingkat. Status terverifikasi memakai fungsi pelunasan yang sama dengan notifikasi. Pemeriksaan hanya membaca status penyedia dan tidak membuat pembayaran baru.
+
+Pada daftar pembayaran, petugas dapat melihat waktu pemeriksaan terakhir dan pemberitahuan jika pemeriksaan perlu diulang. Kasus perlu ditinjau tetap memerlukan pemeriksaan petugas. Pemeriksaan otomatis memerlukan layanan server yang berjalan serta konfigurasi gateway yang sah.
+
 Rujukan [integrasi bank transfer](https://docs.midtrans.com/docs/coreapi-core-api-bank-transfer-integration), [notifikasi](https://docs.midtrans.com/reference/handle-notifications), dan [kunci akses](https://docs.midtrans.com/docs/access-keys).
