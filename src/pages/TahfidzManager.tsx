@@ -4157,7 +4157,7 @@ export function TahfidzManager() {
         <span>{queuedNotice}</span><button onClick={() => setQueuedNotice("")} className="underline">Tutup</button>
       </div>}
       {usingOfflineReferences && <p role="status" className="rounded-xl border border-amber-500/40 px-4 py-3 text-sm">
-        Daftar lokal terakhir sedang digunakan. Setoran akan diperiksa kembali oleh server saat tersambung.
+          Daftar terakhir yang tersimpan di perangkat sedang digunakan. Setoran akan diperiksa kembali saat tersambung.
       </p>}
       {SUPABASE_TAHFIDZ_RUNTIME && (tahfidzLoading || tahfidzError) && (
         <div className={cn("flex flex-col gap-2 rounded-xl border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between", tahfidzError ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/20 dark:bg-rose-950/20 dark:text-rose-200" : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300")}>
