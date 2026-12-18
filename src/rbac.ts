@@ -141,6 +141,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "tahfidz.action.export-report": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.action.manage-sessions": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.action.print-certificate": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
+  "tahfidz.action.issue-certificate": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.action.manage-exam-rubrics": ["Admin", "SuperAdmin"],
   "tahfidz.action.assess-audio": ["Admin", "SuperAdmin", "Ustadz"],
   "tahfidz.action.comment-student": ["Admin", "SuperAdmin", "Ustadz"],
@@ -648,6 +649,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "tahfidz.action.export-report": ["tahfidz.tab.records"],
   "tahfidz.action.manage-sessions": ["tahfidz.tab.talaqqi", "tahfidz.tab.exams"],
   "tahfidz.action.print-certificate": ["tahfidz.tab.exams"],
+  "tahfidz.action.issue-certificate": ["tahfidz.tab.exams"],
   "tahfidz.action.manage-exam-rubrics": ["tahfidz.tab.exams"],
   "tahfidz.action.assess-audio": ["tahfidz.tab.records"],
   "tahfidz.action.comment-student": ["tahfidz.tab.dashboard"],
@@ -1133,6 +1135,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "tahfidz.action.manage-targets",
   "tahfidz.action.manage-sessions",
   "tahfidz.action.print-certificate",
+  "tahfidz.action.issue-certificate",
   "tahfidz.action.manage-exam-rubrics",
   // Export is an account-level UI capability over records the actor can read.
   // The records endpoint remains the data boundary; hiding export alone is not

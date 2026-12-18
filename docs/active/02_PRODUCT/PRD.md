@@ -100,6 +100,8 @@ Kuitansi pelunasan PDF tersedia untuk tagihan lunas dengan nomor kuitansi dan iz
 
 Pengumuman terjadwal dapat diulang harian, mingguan, atau bulanan hingga 11 penerbitan tambahan. Hak penerbit dan penerima diperiksa saat jadwal dijalankan. Pembatalan jadwal berikutnya menghentikan pengulangan. Slot yang terlewat saat layanan berhenti dilewati agar pesan lama tidak terkirim bertubi-tubi.
 
+Sertifikat Tahfidz bernomor diterbitkan secara eksplisit untuk hasil ujian lulus oleh Admin atau Ustadz berizin. Nomor mengikuti seri penomoran tenant dan tetap sama saat dicetak ulang. Ustadz hanya dapat menerbitkan untuk halaqah aktif yang diampunya. Hasil lama tetap tersimpan dan memerlukan penerbitan nomor sebelum sertifikat bernomor dapat dicetak.
+
 Wali melihat pengingat dalam aplikasi untuk tagihan terhubung yang jatuh tempo dalam tiga hari, hari ini, atau telah menunggak. Tagihan lunas dan pembayaran yang menunggu verifikasi dikecualikan. Pengingat menggunakan tanggal pesantren dan muncul saat halaman keuangan dimuat. Pengiriman terjadwal melalui kanal eksternal memerlukan integrasi tersendiri.
 
 Donasi dan Wakaf menyediakan simulasi zakat mal dan zakat fitrah dalam uang. Simulasi fitrah memakai jumlah jiwa dan nilai per jiwa yang ditetapkan amil setempat. Penerimaan diperiksa sebelum disimpan melalui formulir transaksi berizin.

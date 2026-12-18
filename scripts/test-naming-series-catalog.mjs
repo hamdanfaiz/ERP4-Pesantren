@@ -6,7 +6,7 @@ import {
 
 const complete = TENANT_NAMING_SERIES_KEYS.map((seriesKey) => ({ seriesKey }));
 
-assert.equal(TENANT_NAMING_SERIES_KEYS.length, 15, "katalog berisi seluruh 15 seri operasional");
+assert.equal(TENANT_NAMING_SERIES_KEYS.length, 16, "katalog berisi seluruh 16 seri operasional");
 assert.equal(isCompleteTenantNamingSeriesCatalog(complete), true, "katalog lengkap diterima");
 assert.equal(isCompleteTenantNamingSeriesCatalog(complete.slice(0, 6)), false, "respons lama enam seri ditolak");
 assert.equal(isCompleteTenantNamingSeriesCatalog(complete.slice(1)), false, "seri yang hilang ditolak");

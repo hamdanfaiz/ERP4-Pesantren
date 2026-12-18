@@ -5,7 +5,7 @@ import { EXAM_PREDICATES } from "../lib/tahfidzExamRubric";
 export type TahfidzCertificateData = {
   id: string; studentName: string; nis: string; teacherName: string; examType: string | null;
   juzStart: number | null; juzEnd: number | null; score: number | null; completedAt?: string | null;
-  predicate?: string | null;
+  predicate?: string | null; certificateNumber?: string | null;
 };
 
 export function TahfidzCertificate({ session, institution, timeZone, onClose }: {
@@ -16,6 +16,8 @@ export function TahfidzCertificate({ session, institution, timeZone, onClose }: 
   const certificate = <article className="tahfidz-certificate-sheet">
     <p className="text-center text-lg font-semibold">{institution}</p>
     <h1 className="my-6 text-center text-3xl font-bold">Sertifikat Tahfidz</h1>
+    {session.certificateNumber && <p className="text-center text-sm">Nomor {session.certificateNumber}</p>}
+    {!session.certificateNumber && <p className="text-center text-sm font-semibold">Draf · belum bernomor</p>}
     <p className="text-center">Diberikan kepada</p>
     <p className="my-3 text-center text-2xl font-bold">{session.studentName}</p>
     <p className="text-center">NIS {session.nis || "—"}</p>

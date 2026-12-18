@@ -29,6 +29,7 @@ const SERIES_HELP: Record<TenantNamingSeriesKey, string> = {
   laundry_order_number: "Nomor pesanan laundry dibuat otomatis saat transaksi diterima dan tetap sama saat dicoba ulang.",
   cooperative_product_sku: "Kode internal produk koperasi dibuat otomatis saat produk baru disimpan dan tidak dapat diubah.",
   marketplace_product_sku: "Kode internal produk marketplace dibuat otomatis saat produk baru disimpan dan tidak dapat diubah.",
+  tahfidz_certificate: "Nomor sertifikat dibuat saat hasil ujian lulus diterbitkan dan tetap sama saat dicetak ulang.",
 };
 
 function moduleLabel(moduleId: TenantNamingSeries["moduleId"]) {
@@ -43,6 +44,7 @@ function moduleLabel(moduleId: TenantNamingSeries["moduleId"]) {
     laundry: "Laundry",
     cooperative: "Koperasi",
     marketplace: "Marketplace",
+    tahfidz: "Tahfidz",
   } as const)[moduleId];
 }
 

@@ -20,7 +20,7 @@ type Session = {
   juzStart: number | null; juzEnd: number | null; scheduledAt: string; durationMinutes: number;
   focus: string; status: "scheduled" | "completed" | "cancelled"; score: number | null;
   outcome: "pass" | "retest" | null; notes: string; completedAt?: string | null;
-  predicate?: string | null;
+  predicate?: string | null; certificateNumber?: string | null;
 };
 
 async function requestSessions(path: string, init: RequestInit = {}) {
@@ -77,6 +77,19 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
   const loadingMoreGuard = useRef(false);
   const canManage = isRolePermissionAllowed(role, "tahfidz.action.manage-sessions", user?.modulePermissions);
   const canPrint = isRolePermissionAllowed(role, "tahfidz.action.print-certificate", user?.modulePermissions);
+  const canIssue = isRolePermissionAllowed(role, "tahfidz.action.issue-certificate", user?.modulePermissions);
+  const issueCertificate = async (session: Session) => {
+    setSaving(true);
+    setError("");
+    try {
+      const result = await requestSessions("/api/tahfidz/certificates", { method: "POST", body: JSON.stringify({ sessionId: session.id }) });
+      if (typeof result.certificateNumber !== "string") throw new Error("Nomor sertifikat belum dapat diverifikasi.");
+      const updated = { ...session, certificateNumber: result.certificateNumber };
+      setSessions((current) => current.map((item) => item.id === session.id ? updated : item));
+      setCertificateSession(updated);
+    } catch (problem) { setError(toERPUserMessage(problem, "Sertifikat belum dapat diterbitkan.")); }
+    finally { setSaving(false); }
+  };
   const canManageRubrics = isRolePermissionAllowed(role, "tahfidz.action.manage-exam-rubrics", user?.modulePermissions);
   const refreshRubrics = useCallback(async () => {
     const result = await requestSessions("/api/tahfidz/exam-rubrics");
@@ -268,7 +281,10 @@ export function SupabaseTahfidzSessions({ kind, students, halaqahs, tenantTimeZo
             {session.status === "completed" && kind === "exam" && <p className="mt-1 text-sm font-medium text-emerald-700 dark:text-emerald-300">Nilai {session.score} · {session.predicate ? EXAM_PREDICATES[session.predicate as keyof typeof EXAM_PREDICATES] : session.outcome === "pass" ? "Lulus" : "Ujian ulang"}{session.notes ? ` · ${session.notes}` : ""}</p>}
             {session.status === "completed" && kind === "talaqqi" && session.notes && <p className="mt-1 text-sm text-slate-500">Catatan: {session.notes}</p>}
           </div>
-          {canPrint && canPrintTahfidzCertificate(session) && <button type="button" onClick={() => setCertificateSession(session)} className="rounded-lg border border-emerald-500 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">Sertifikat</button>}
+          {canPrint && canPrintTahfidzCertificate(session) && <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setCertificateSession(session)} className="rounded-lg border border-emerald-500 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">{session.certificateNumber ? "Sertifikat" : "Pratinjau sertifikat"}</button>
+            {canIssue && !session.certificateNumber && <button type="button" disabled={saving} onClick={() => void issueCertificate(session)} className="rounded-lg border border-emerald-500 px-3 py-2 text-sm font-semibold text-emerald-700 disabled:opacity-50 dark:text-emerald-300">Terbitkan nomor sertifikat</button>}
+          </div>}
           {canManage && session.status === "scheduled" && <div className="flex shrink-0 gap-2"><button type="button" disabled={saving} onClick={() => { setError(""); setCompleteSession(session); setComponentScores({ tajwid: "", makhraj: "", kelancaran: "" }); setResultForm({ score: "", outcome: "pass", notes: "" }); }} className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 dark:border-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-950/30"><CheckCircle2 className="h-4 w-4" /> Selesaikan</button><button type="button" disabled={saving} onClick={() => { if (window.confirm("Batalkan jadwal ini?")) void mutateStatus(session, "cancelled"); }} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5">Batalkan</button></div>}
         </article>)}</div>{hasMoreSessions && <div className="flex justify-center"><button type="button" onClick={() => void loadMoreSessions()} disabled={loadingMoreSessions} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{loadingMoreSessions && <Loader2 className="h-4 w-4 animate-spin" />}{loadingMoreSessions ? "Memuat sesi…" : "Muat sesi berikutnya"}</button></div>}</>
         : <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-white/15"><ClipboardCheck className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-3 font-medium text-slate-800 dark:text-slate-200">Belum ada {kind === "talaqqi" ? "jadwal talaqqi" : "jadwal munaqasyah"}</p><p className="mt-1 text-sm text-slate-500">Tidak ada data contoh yang dimasukkan otomatis.</p></div>}
