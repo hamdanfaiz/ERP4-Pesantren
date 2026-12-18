@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { getAccessToken } from "../authSession";
+import { withOfflineDeadline } from "../lib/offlineDeadline";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { supabase } from "../utils/supabase";
@@ -11,15 +12,14 @@ import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offl
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
 
 async function sendOperation(kind: OfflineOperation, record: Record<string, unknown>, scope: OfflineScope): Promise<number> {
-  const token = await getAccessToken();
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20000);
-  try {
+  return withOfflineDeadline(async (signal) => {
+    const token = await getAccessToken();
+    if (signal.aborted) throw new Error("Waktu sinkronisasi terlampaui.");
     const path = kind === "tahfidz" ? "/api/tahfidz/records"
       : kind === "academic-journal" ? "/api/academic/journal"
       : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
     const body = kind === "boarding-attendance" || kind === "hris-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
-    const response = await fetch(path, { method: "POST", signal: controller.signal,
+    const response = await fetch(path, { method: "POST", signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(body), cache: "no-store" });
     if (!response.ok) return response.status;
@@ -27,7 +27,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
     if (kind === "academic-journal" || kind === "hris-attendance") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
     return confirmed && typeof result.recordId === "string" ? response.status : 503;
-  } finally { window.clearTimeout(timeout); }
+  });
 }
 
 export function OfflineSyncStatus() {
