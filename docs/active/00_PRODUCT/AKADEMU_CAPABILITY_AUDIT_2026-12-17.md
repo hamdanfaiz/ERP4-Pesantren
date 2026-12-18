@@ -51,6 +51,8 @@ Informasi publik [PPDB Akademu](https://www.akademu.id/ppdb) mencantumkan pering
 
 Peringkat memakai nilai dua desimal. Nilai seri mendapat peringkat yang sama. Jika kelompok nilai seri melintasi batas kuota, seluruh kelompok ditandai untuk ditinjau panitia. Pendaftar ditolak dikeluarkan dari pratinjau. Jenjang dipilih melalui referensi aktif dan pencarian memakai ID relasi jenjang. Pendaftar lama yang belum memiliki relasi jenjang perlu dipetakan sebelum muncul. Jalur dan kuota dapat disimpan per jenjang melalui `src/components/PpdbSelectionTracks.tsx` dan migrasi `20270528000000_ppdb_selection_tracks.sql`. Pilih jalur untuk memakai kuotanya dalam pratinjau. Pratinjau tidak mengubah keputusan penerimaan. Aturan keputusan permanen dan penetapan cadangan masih memerlukan pengembangan. Pemeriksaan dibatasi 5.000 pendaftar per jenjang dan memerlukan izin membaca identitas serta nilai.
 
+Pengguna dengan izin ekspor calon dapat mengunduh pratinjau yang sedang ditampilkan sebagai PDF atau Excel. Laporan memuat jenjang, jalur, bobot, kuota, nilai dan status pratinjau. Hasil ini belum merupakan keputusan penerimaan.
+
 ### Simulasi pajak sewa
 
 Akuntansi → Perpajakan menyediakan simulasi PPh final sewa tanah dan bangunan berdasarkan bruto yang dikonfirmasi pengguna. Perhitungan 10% mengikuti [PP 34/2017](https://pajak.go.id/id/peraturan/09lJ2gzlqL-34-tahun-2017). Simulasi tidak menyimpan atau memosting transaksi. Perlakuan khusus perlu diperiksa petugas pajak.

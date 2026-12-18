@@ -762,7 +762,7 @@ export function SupabasePpdbManager() {
       {PPDB_RUNTIME_ENABLED && canReadCandidateDirectory && canReadSelectionStatus && (can("ppdb.field.assessment-scores") || can("ppdb.action.manage-selection-tracks")) &&
         <details className="space-y-2"><summary className="cursor-pointer font-semibold">Peringkat seleksi</summary>
           {can("ppdb.action.manage-selection-tracks") && <PpdbSelectionTracks grades={gradeLevels} candidates={candidates} request={async (path, init) => { const result = await requestPpdb(path, init); if (path === "/api/ppdb/selection-tracks") setTrackVersion(v => v + 1); return result; }} />}
-          {can("ppdb.field.assessment-scores") && <PpdbSelectionPreview key={String(can("ppdb.field.religious-assessment"))} trackVersion={trackVersion} grades={gradeLevels}
+          {can("ppdb.field.assessment-scores") && <PpdbSelectionPreview key={String(can("ppdb.field.religious-assessment"))} trackVersion={trackVersion} grades={gradeLevels} canExport={canExportCandidates}
             religious={can("ppdb.field.religious-assessment")} request={requestPpdb} />}
         </details>}
       {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
