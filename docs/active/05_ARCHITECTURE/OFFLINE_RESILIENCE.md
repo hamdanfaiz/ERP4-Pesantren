@@ -22,6 +22,8 @@ Saat koneksi kembali, antrean mengirim identitas permintaan yang sama ke API jur
 
 ## Validasi dan penerapan
 
+Katalog Perpustakaan dapat dibaca dari salinan terenkripsi setelah katalog berhasil dimuat saat daring pada perangkat tepercaya. Salinan memuat maksimal 500 judul beserta lokasi rak dan jumlah eksemplar terakhir. Identitas peminjam, berkas digital, dan riwayat sirkulasi tidak disimpan. Ketersediaan eksemplar perlu diperiksa kembali saat tersambung. Peminjaman dan perubahan katalog memerlukan koneksi. Salinan dibatasi izin, akun, tenant, unit, serta sesi yang masih berlaku, dengan masa maksimal empat jam. Penolakan akses daring menghapus salinan.
+
 - `node scripts/test-offline-outbox-browser.mjs` menguji IndexedDB, enkripsi, isolasi, kehilangan respons, percobaan ulang, dan klaim bersamaan di Chrome.
 - Uji browser yang sama memeriksa proyeksi jadwal, isolasi akun, perubahan unit, dan pencabutan izin.
 - Setelah build, `node scripts/test-offline-outbox-browser.mjs --shell` juga menguji shell saat server mati dan pembatasan konfigurasi yang disimpan.

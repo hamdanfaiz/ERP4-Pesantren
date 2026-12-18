@@ -1,6 +1,6 @@
 import { toERPUserMessage } from "../utils/userMessages";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Archive, BookOpen, Check, Clock3, Download, FileText, Loader2, Music, Plus, RefreshCw, Search, UploadCloud, Users, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
@@ -10,6 +10,10 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPFeatureStatus, ERPTabs } from "../components/ERPDesignSystem";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { isRolePermissionAllowed } from "../rbac";
+import { loadOfflineLibraryCatalog, saveOfflineLibraryCatalog } from "../lib/offlineLibraryCatalog";
+import { readOfflineProfile } from "../lib/offlineProfile";
+import { OFFLINE_PREF_CHANGED, removeOfflineReference } from "../lib/offlineOutbox";
+import { scheduleAccessFingerprint } from "../lib/offlineAcademicSchedule";
 
 type Book = { id: string; title: string; author: string; category: string; categoryReferenceId: string; isbn: string; totalCopies: number; shelf: string; availableCopies: number };
 type BookCategory = { id: string; code: string; name: string; description: string };
@@ -20,6 +24,10 @@ type Snapshot = { businessDate: string; books: Book[]; bookCategories: BookCateg
 type CirculationImportRecord = { recordRef: string; borrower: string; sourceBookTitle: string; targetBookTitle: string; borrowedOn: string | null; dueOn: string | null; returnedOn: string | null; status: "active" | "returned" | null; studentId: string; studentName: string; alreadyImported: boolean; issues: string[]; warnings: string[] };
 type CirculationImportPreview = { snapshotFingerprint: string; counts: { source: number; ready: number; alreadyImported: number; active: number; returned: number; invalid: number }; issueCount: number; blockingCount: number; canApply: boolean; issues: Array<{ code: string; recordRef: string }>; records: CirculationImportRecord[]; studentOptions: Array<{ id: string; name: string; nis: string; status: string }> };
 
+class LibraryRequestError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+
 async function requestLibrary(path: string, init: RequestInit = {}) {
   const token = await getAccessToken();
   if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
@@ -29,7 +37,7 @@ async function requestLibrary(path: string, init: RequestInit = {}) {
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Data perpustakaan belum dapat dimuat. Silakan coba lagi.");
+  if (!response.ok) throw new LibraryRequestError(payload.error || "Data perpustakaan belum dapat dimuat. Silakan coba lagi.", response.status);
   return payload;
 }
 
@@ -71,6 +79,9 @@ export function SupabaseLibraryManager() {
   const { role, user } = useAuth();
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [loading, setLoading] = useState(true);
+  const [offlineCatalog, setOfflineCatalog] = useState<{ savedAt: number; partial: boolean } | null>(null);
+  const scopeRef = useRef("");
+  scopeRef.current = user ? scheduleAccessFingerprint(user) : "";
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -91,28 +102,37 @@ export function SupabaseLibraryManager() {
   const [editingBook, setEditingBook] = useState<Book | null>(null);
   const [bookForm, setBookForm] = useState({ title: "", author: "", categoryReferenceId: "", isbn: "", totalCopies: 1, shelf: "" });
   const [checkoutForm, setCheckoutForm] = useState({ studentId: "", bookId: "", borrowedOn: emptySnapshot.businessDate, dueOn: addCalendarDays(emptySnapshot.businessDate, 14) });
-  const canManageCatalog = isRolePermissionAllowed(role, "library.action.manage-catalog", user?.modulePermissions);
-  const canManageCirculation = isRolePermissionAllowed(role, "library.action.manage-circulation", user?.modulePermissions);
-  const canManageDigitalAssets = isRolePermissionAllowed(role, "library.action.manage-digital-assets", user?.modulePermissions);
+  const canManageCatalog = !offlineCatalog && isRolePermissionAllowed(role, "library.action.manage-catalog", user?.modulePermissions);
+  const canManageCirculation = !offlineCatalog && isRolePermissionAllowed(role, "library.action.manage-circulation", user?.modulePermissions);
+  const canManageDigitalAssets = !offlineCatalog && isRolePermissionAllowed(role, "library.action.manage-digital-assets", user?.modulePermissions);
   const canReadCirculationRoster = isRolePermissionAllowed(role, "library.field.circulation-roster", user?.modulePermissions);
   const canReadDigitalAssets = isRolePermissionAllowed(role, "library.tab.digital", user?.modulePermissions)
     && isRolePermissionAllowed(role, "library.field.digital-assets", user?.modulePermissions);
-  const canImportLegacy = legacyArchiveImportEnabled && ["Admin", "SuperAdmin"].includes(role) && user?.modulePermissions?.library !== false;
+  const canImportLegacy = !offlineCatalog && legacyArchiveImportEnabled && ["Admin", "SuperAdmin"].includes(role) && user?.modulePermissions?.library !== false;
   const visibleLibraryTabs = ([
     { id: "dashboard", label: "Ringkasan" },
     { id: "catalog", label: "Katalog" },
     { id: "circulation", label: "Sirkulasi" },
     { id: "digital", label: "Perpustakaan Digital" },
-  ] as const).filter((item) => isRolePermissionAllowed(role, `library.tab.${item.id}`, user?.modulePermissions));
+  ] as const).filter((item) => (!offlineCatalog || item.id === "catalog") && isRolePermissionAllowed(role, `library.tab.${item.id}`, user?.modulePermissions));
   const visibleLibraryTabKey = visibleLibraryTabs.map((item) => item.id).join("|");
   const effectiveActiveTab = visibleLibraryTabs.some((item) => item.id === activeTab) ? activeTab : (visibleLibraryTabs[0]?.id || null);
   const mappingKey = JSON.stringify(Object.entries(circulationStudentMappings).sort(([left], [right]) => left.localeCompare(right)));
 
   const refresh = useCallback(async (): Promise<Snapshot> => {
-    const [payload, assetPayload] = await Promise.all([
-      requestLibrary("/api/library/snapshot"),
-      canReadDigitalAssets ? requestLibrary("/api/library/assets") : Promise.resolve({ enabled: false, assets: [] }),
-    ]);
+    let results;
+    try {
+      results = await Promise.all([requestLibrary("/api/library/snapshot"),
+        canReadDigitalAssets ? requestLibrary("/api/library/assets") : Promise.resolve({ enabled: false, assets: [] })]);
+    } catch (error) {
+      if (error instanceof LibraryRequestError && [401, 403].includes(error.status)) {
+        if (user) await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "library-catalog").catch(() => {});
+        setOfflineCatalog(null); setSnapshot(emptySnapshot);
+      }
+      throw error;
+    }
+    const [payload, assetPayload] = results;
+    if (user && scopeRef.current !== scheduleAccessFingerprint(user)) throw new Error("Sesi pengguna berubah.");
     const businessDate = isCalendarDate(payload.businessDate) ? payload.businessDate : tenantBusinessDate();
     const nextSnapshot: Snapshot = {
       businessDate,
@@ -124,8 +144,25 @@ export function SupabaseLibraryManager() {
     };
     setDigitalAssetsEnabled(assetPayload.enabled === true);
     setSnapshot(nextSnapshot);
+    setOfflineCatalog(null);
+    if (user) void saveOfflineLibraryCatalog(user, nextSnapshot.books).catch(() => {});
     return nextSnapshot;
-  }, [canReadDigitalAssets]);
+  }, [canReadDigitalAssets, user]);
+
+  const showOfflineCatalog = useCallback(async () => {
+    if (!user) return false;
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.user.id !== user.uid) return false;
+    const verified = await readOfflineProfile(user.uid, data.session?.expires_at);
+    if (!verified || scheduleAccessFingerprint(verified) !== scheduleAccessFingerprint(user)) return false;
+    const cached = await loadOfflineLibraryCatalog(verified);
+    if (!cached || scopeRef.current !== scheduleAccessFingerprint(user)) return false;
+    setSnapshot({ ...emptySnapshot, books: cached.books });
+    setOfflineCatalog({ savedAt: cached.savedAt, partial: cached.partial });
+    setActiveTab("catalog"); setBookModal(false); setCheckoutModal(false); setDigitalAssetModal(false); setCirculationImportOpen(false);
+    setDigitalAssetsEnabled(false); setError("");
+    return true;
+  }, [user]);
 
   useEffect(() => {
     if (visibleLibraryTabs.length === 0) {
@@ -135,23 +172,44 @@ export function SupabaseLibraryManager() {
       return;
     }
     let active = true;
+    setSnapshot(emptySnapshot); setOfflineCatalog(null);
     setLoading(true); setError("");
     setDigitalAssetsEnabled(false);
-    Promise.all([
-      requestLibrary("/api/library/snapshot"),
-      canReadDigitalAssets ? requestLibrary("/api/library/assets") : Promise.resolve({ enabled: false, assets: [] }),
-    ])
-      .then(([payload, assetPayload]) => {
-        if (active) {
-          const businessDate = isCalendarDate(payload.businessDate) ? payload.businessDate : tenantBusinessDate();
-          setDigitalAssetsEnabled(assetPayload.enabled === true);
-          setSnapshot({ businessDate, books: Array.isArray(payload.books) ? payload.books : [], bookCategories: Array.isArray(payload.bookCategories) ? payload.bookCategories : [], students: Array.isArray(payload.students) ? payload.students : [], circulations: markOverdue(Array.isArray(payload.circulations) ? payload.circulations : [], businessDate), digitalAssets: Array.isArray(assetPayload.assets) ? assetPayload.assets : [] });
-        }
-      })
-      .catch((loadError: any) => { if (active) setError(toERPUserMessage(loadError, "Data perpustakaan belum dapat dimuat.")); })
+    void refresh().catch(async (loadError: unknown) => {
+      if (!active) return;
+      if (loadError instanceof LibraryRequestError && [401, 403].includes(loadError.status)) {
+        if (user) await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "library-catalog").catch(() => {});
+        setOfflineCatalog(null); setSnapshot(emptySnapshot);
+      } else if (loadError instanceof TypeError || (loadError instanceof LibraryRequestError && [502, 503, 504].includes(loadError.status))) {
+        if (await showOfflineCatalog().catch(() => false)) return;
+      }
+      if (active) setError(toERPUserMessage(loadError, "Data perpustakaan belum dapat dimuat."));
+    })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [visibleLibraryTabKey, role, user?.modulePermissions?.library, user?.modulePermissions, canReadDigitalAssets, user?.tenantId, user?.uid]);
+  }, [visibleLibraryTabKey, refresh, showOfflineCatalog]);
+
+  useEffect(() => {
+    const disconnected = () => { void showOfflineCatalog().catch(() => false).then(shown => {
+      if (!shown) { setSnapshot(emptySnapshot); setOfflineCatalog({ savedAt: 0, partial: false }); }
+    }); };
+    const connected = () => { setLoading(true); void refresh().catch(() => {}).finally(() => setLoading(false)); };
+    window.addEventListener("offline", disconnected); window.addEventListener("online", connected);
+    const preferenceChanged = () => { if (offlineCatalog) disconnected(); };
+    window.addEventListener(OFFLINE_PREF_CHANGED, preferenceChanged);
+    return () => { window.removeEventListener("offline", disconnected); window.removeEventListener("online", connected);
+      window.removeEventListener(OFFLINE_PREF_CHANGED, preferenceChanged); };
+  }, [refresh, showOfflineCatalog, offlineCatalog]);
+
+  useEffect(() => {
+    if (!offlineCatalog?.savedAt) return;
+    const timer = window.setInterval(() => {
+      void showOfflineCatalog().catch(() => false).then(valid => {
+        if (!valid) { setSnapshot(emptySnapshot); setOfflineCatalog({ savedAt: 0, partial: false }); }
+      });
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [offlineCatalog?.savedAt, showOfflineCatalog]);
 
   const filteredBooks = useMemo(() => {
     const needle = search.trim().toLocaleLowerCase("id-ID");
@@ -333,13 +391,14 @@ export function SupabaseLibraryManager() {
         <div><div className="mb-2 inline-flex rounded-lg bg-slate-100 p-2.5 dark:bg-slate-800"><BookOpen className="h-5 w-5 text-slate-700 dark:text-slate-200" /></div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Perpustakaan</h1><p className="mt-1 text-sm text-slate-500">Kelola katalog dan peminjaman untuk pesantren ini.</p></div>
         <div className="flex flex-wrap gap-2">{canManageCatalog && effectiveActiveTab === "catalog" && <button onClick={() => openBookForm()} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><Plus className="h-4 w-4" /> Tambah buku</button>}{canManageCirculation && effectiveActiveTab === "circulation" && <button onClick={openCheckoutForm} disabled={!snapshot.students.length || !snapshot.books.some((book) => book.availableCopies > 0)} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"><Plus className="h-4 w-4" /> Catat peminjaman</button>}{canManageDigitalAssets && digitalAssetsEnabled && effectiveActiveTab === "digital" && <button onClick={() => { setError(""); setDigitalAssetForm({ title: "", description: "" }); setDigitalAssetFile(null); setDigitalAssetModal(true); }} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><UploadCloud className="h-4 w-4" /> Unggah berkas</button>}{effectiveActiveTab && <button onClick={() => { setLoading(true); setError(""); void refresh().catch((refreshError: any) => setError(toERPUserMessage(refreshError, "Data belum dapat dimuat."))).finally(() => setLoading(false)); }} aria-label="Muat ulang perpustakaan" className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><RefreshCw className="h-4 w-4" /></button>}</div>
       </header>
-      <SupabaseModuleReferenceSettings domains={["library_book_category"]} />
+      {!offlineCatalog && <SupabaseModuleReferenceSettings domains={["library_book_category"]} />}
 
       {canImportLegacy && effectiveActiveTab === "circulation" && <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900"><div><p className="text-sm font-semibold text-slate-900 dark:text-white">Riwayat arsip</p><p className="mt-1 text-xs text-slate-500">Pemetaan santri dilakukan manual; data yang belum dapat dicocokkan akan ditahan.</p></div><button type="button" onClick={openLegacyCirculationImport} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Archive className="h-4 w-4" /> Pratinjau impor arsip</button></div>}
 
       {circulationImportOpen && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-3 sm:p-6"><section role="dialog" aria-modal="true" aria-labelledby="legacy-circulation-title" className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"><header className="flex items-center justify-between border-b border-slate-200 p-4 sm:p-5 dark:border-slate-800"><div><h2 id="legacy-circulation-title" className="font-semibold text-slate-900 dark:text-white">Pratinjau impor riwayat peminjaman</h2><p className="mt-1 text-xs text-slate-500">Hanya Admin pesantren. Tidak ada data ditulis sampai Anda memilih Terapkan.</p></div><button type="button" onClick={() => setCirculationImportOpen(false)} disabled={circulationImportBusy} aria-label="Tutup pratinjau" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-800"><X className="h-5 w-5" /></button></header><div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"><div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">Katalog buku harus sudah diimpor. Santri dipilih manual per transaksi; judul dan nama tidak dipakai sebagai relasi otomatis. Denda dan tanggal kembali yang tidak tersedia akan memblokir penerapan.</div>{circulationImportError && <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">{circulationImportError}</div>}{circulationImportBusy && !circulationImportPreview ? <div role="status" className="flex items-center gap-2 p-6 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Memeriksa data terdahulu…</div> : circulationImportPreview ? <><div className="grid gap-3 sm:grid-cols-4">{[{label:"Sumber",value:circulationImportPreview.counts.source},{label:"Siap",value:circulationImportPreview.counts.ready},{label:"Sudah diimpor",value:circulationImportPreview.counts.alreadyImported},{label:"Perlu koreksi",value:circulationImportPreview.counts.invalid}].map(({label,value})=><div key={label} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{value}</p></div>)}</div>{circulationImportPreview.records.length ? <div className="space-y-3">{circulationImportPreview.records.map((record)=><article key={record.recordRef} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-medium text-slate-900 dark:text-white">{record.borrower || "Nama tidak tersedia"}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{record.sourceBookTitle || "Judul buku tidak tersedia"}{record.targetBookTitle && record.targetBookTitle !== record.sourceBookTitle ? ` → ${record.targetBookTitle}` : ""}</p><p className="mt-1 text-xs text-slate-500">{record.borrowedOn || "Tanggal pinjam tidak valid"} · Jatuh tempo {record.dueOn || "tidak valid"} · {record.status === "returned" ? `Kembali ${record.returnedOn || "tanggal tidak ada"}` : record.status === "active" ? "Belum kembali" : "Status tidak dikenal"}</p></div>{record.alreadyImported && <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">Sudah diimpor</span>}</div><label className="mt-3 block text-sm font-medium text-slate-700 dark:text-slate-200">Pilih santri tujuan<select value={circulationStudentMappings[record.recordRef] || (record.alreadyImported ? record.studentId : "")} onChange={(event)=>setCirculationStudentMappings((current)=>({...current,[record.recordRef]:event.target.value}))} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700 dark:text-slate-200"><option value="">Pilih santri yang sesuai</option>{circulationImportPreview.studentOptions.map((student)=><option key={student.id} value={student.id}>{student.name}{student.nis ? ` · ${student.nis}` : ""}{student.status && student.status.toLowerCase() !== "active" ? ` · ${student.status}` : ""}</option>)}</select></label>{record.issues.length>0 && <ul className="mt-3 space-y-1 text-xs text-rose-700 dark:text-rose-300">{record.issues.map((code,index)=><li key={`${code}-${index}`}>• {circulationImportIssueLabel(code)}</li>)}</ul>}</article>)}</div> : <div className="rounded-lg border border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-slate-800">Tidak ada data sirkulasi yang dapat diimpor.</div>}{previewedMappingKey !== mappingKey && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">Pemetaan berubah. Jalankan pratinjau ulang sebelum menerapkan.</p>}{circulationImportPreview.canApply && <p className="text-sm text-emerald-700 dark:text-emerald-300">Semua data memiliki pemetaan yang valid. Tinjau setiap baris sebelum menerapkan.</p>}</> : null}</div><footer className="flex flex-wrap justify-end gap-2 border-t border-slate-200 p-4 dark:border-slate-800"><button type="button" onClick={()=>setCirculationImportOpen(false)} disabled={circulationImportBusy} className="rounded-lg px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-800">Tutup</button><button type="button" onClick={()=>void previewLegacyCirculations()} disabled={circulationImportBusy} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">{circulationImportBusy && <Loader2 className="h-4 w-4 animate-spin" />}Pratinjau ulang</button><button type="button" onClick={()=>{if(circulationImportPreview?.canApply && previewedMappingKey===mappingKey && window.confirm(`Terapkan ${circulationImportPreview.counts.source} riwayat peminjaman yang sudah dipetakan? Data sumber tidak akan diubah.`)) void applyLegacyCirculations();}} disabled={circulationImportBusy || !circulationImportPreview?.canApply || previewedMappingKey!==mappingKey} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"><Archive className="h-4 w-4" />Terapkan impor</button></footer></section></div>}
 
       <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200">Kelola katalog, peminjaman, dan berkas digital melalui modul ini. Berkas terdahulu belum tersedia untuk diunduh dan pembayaran denda belum tersedia.</div>
+      {offlineCatalog && <p role="status" className="rounded-lg border border-amber-300 p-3 text-sm">{offlineCatalog.savedAt ? `Katalog luring · disimpan ${new Date(offlineCatalog.savedAt).toLocaleString("id-ID")}. Ketersediaan eksemplar dapat berubah. ` : "Katalog luring belum tersedia. "}{offlineCatalog.partial && "Daftar terbatas pada 500 judul pertama. "}Peminjaman dan perubahan katalog memerlukan koneksi.</p>}
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-200">{notice}</div>}
 
