@@ -1931,13 +1931,13 @@ function BankStatementReport({ statement: s }: { statement: Row }) {
     { name: "Mutasi belum cocok", bank: s.bankUnmatched, book: s.bookUnmatched },
     { name: "Saldo setelah simulasi", bank: s.adjustedBank, book: s.adjustedBook },
   ];
-  const table = tabularReport("Laporan rekonsiliasi bank", `${s.reference} · ${s.startsOn} – ${s.endsOn}`,
+  const table = tabularReport("Laporan pencocokan bank", `${s.reference} · ${s.startsOn} – ${s.endsOn}`,
     [["Keterangan", "name"], ["Bank", "bank", true], ["Buku besar", "book", true]], rows);
   table.notes = "Mutasi belum cocok diasumsikan sebagai selisih waktu untuk simulasi. Periksa bukti sebelum membuat penyesuaian.";
   table.summary = ["Selisih simulasi: " + money(s.difference),
     "Belum cocok: " + s.bankUnmatchedCount + " baris bank dan " + s.bookUnmatchedCount + " baris buku besar"];
   return <section className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
-    <h4 className="font-semibold">Laporan rekonsiliasi bank</h4>
+    <h4 className="font-semibold">Laporan pencocokan bank</h4>
     <p className="text-sm">{table.notes}</p>
     <div className="overflow-x-auto"><table className="w-full text-left text-sm">
       <thead><tr><th>Keterangan</th><th>Bank</th><th>Buku besar</th></tr></thead>
