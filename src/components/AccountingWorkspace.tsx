@@ -1194,6 +1194,7 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
     <input className={field} type={type} value={form[key] || ""} onChange={e => set(key,e.target.value)} /></label>;
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
+    <RestrictedFundReport entity={entity} canExport={can("erp.action.export-restricted-funds")} />
     <div className={panel}><h3 className="font-semibold">Penggunaan dana</h3>
       <p className="text-sm text-slate-500">Penghasilan dan beban dihitung dari jurnal terposting. Nilai ini tidak menunjukkan saldo kas.</p>
       {!!data.funds.length && <ReportDownloads filename="penggunaan-dana" table={tabularReport("Penggunaan dana", "Jurnal terposting",
@@ -1223,6 +1224,56 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
       </div>)}
     </div>
   </div>;
+}
+
+function RestrictedFundReport({ entity, canExport }: { entity: string; canExport: boolean }) {
+  const [cutoff, setCutoff] = useState("");
+  const [report, setReport] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const sequence = useRef(0);
+  useEffect(() => () => { ++sequence.current; }, []);
+  async function load() {
+    const current = ++sequence.current;
+    setBusy(true); setError(""); setReport(null);
+    try {
+      const result = await request("restricted-fund-report?" + new URLSearchParams({ entity, cutoff }));
+      if (current === sequence.current) setReport(result);
+    } catch (e) {
+      if (current === sequence.current) setError((e as Error).message);
+    } finally { if (current === sequence.current) setBusy(false); }
+  }
+  const rows: Row[] = report?.rows || [];
+  const table = report && tabularReport("Pertanggungjawaban dana terikat", "Sampai " + report.cutoff,
+    [["Kode dana", "fund_code"], ["Dana", "fund_name"], ["Akun", "account_code"], ["Nama akun", "account_name"],
+      ["Mulai", "starts_on"], ["Berakhir", "ends_on"], ["Batas", "ceiling", true], ["Terpakai", "spent", true],
+      ["Sisa batas", "remaining", true], ["Dasar", "evidence"]], rows);
+  return <section className={panel}>
+    <h3 className="font-semibold">Pertanggungjawaban dana terikat</h3>
+    <p className="text-sm">Tinjau beban terposting terhadap batas pengeluaran yang disetujui, termasuk beban tanpa aturan. Angka ini tidak menunjukkan saldo kas.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="grid gap-1 text-sm">Tanggal batas
+        <input type="date" className={field} value={cutoff} onChange={e => {
+          ++sequence.current; setCutoff(e.target.value); setReport(null); setError(""); setBusy(false);
+        }} />
+      </label>
+      <button className={button} disabled={!entity || !cutoff || busy} onClick={() => void load()}>Tampilkan laporan</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {report && !rows.length && <p>Belum ada aturan atau beban dana terikat sampai tanggal ini.</p>}
+    {!!rows.length && <>
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+        <thead><tr>{["Dana / akun", "Masa aturan", "Batas", "Terpakai", "Sisa batas"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={r.rule_id || "unmapped-" + i} className="border-t border-slate-300 dark:border-slate-700">
+          <td className="p-2">{r.fund_code} · {r.fund_name}<br />{r.account_code} · {r.account_name}</td>
+          <td className="p-2">{r.rule_id ? r.starts_on + " – " + r.ends_on : "Belum dipetakan"}</td>
+          <td className="p-2">{money(r.ceiling ?? undefined)}</td><td className="p-2">{money(r.spent)}</td>
+          <td className="p-2">{money(r.remaining ?? undefined)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      {canExport && table && <ReportDownloads filename="pertanggungjawaban-dana-terikat" table={table} />}
+    </>}
+  </section>;
 }
 
 function BudgetComparison({ entity, accounts }: { entity: string; accounts: Row[] }) {

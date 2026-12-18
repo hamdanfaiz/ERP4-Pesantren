@@ -121,3 +121,8 @@ Penyesuaian laporan tidak membuat jurnal. Cakupan laporan adalah badan hukum pen
 ### Laporan rekonsiliasi bank
 
 Pada Akuntansi → Pencocokan kas dan bank, pilih rekonsiliasi untuk melihat saldo awal dan akhir bank serta buku besar, mutasi yang belum cocok, dan selisih simulasi. Unduhan PDF dan Excel memuat ringkasan yang sama. Buku besar mencakup jurnal terposting sampai akhir periode pada akun terpilih. Mutasi yang belum cocok diasumsikan sebagai selisih waktu untuk simulasi dan perlu ditelaah sebelum penyesuaian. Laporan ini tidak membuat jurnal atau mengubah persetujuan rekonsiliasi.
+### Pertanggungjawaban dana terikat
+
+Pada Akuntansi → Dana, pilih tanggal batas lalu tampilkan laporan pertanggungjawaban. Laporan memperlihatkan batas pengeluaran yang disetujui, beban terposting kumulatif sampai tanggal batas dalam masa aturan, dan sisa batas per dana serta akun. Beban dana terikat tanpa aturan yang sesuai ditampilkan sebagai Belum dipetakan. Koreksi terposting diperhitungkan dengan tanda nominalnya.
+
+Pengguna dengan izin ekspor pertanggungjawaban dana terikat dapat mengunduh PDF dan Excel. Laporan mendukung penelaahan bantuan seperti BOS/BOSP berdasarkan pemetaan lembaga. Format pelaporan resmi, kelayakan belanja, dan bukti pertanggungjawaban tetap perlu diperiksa sesuai ketentuan program.
