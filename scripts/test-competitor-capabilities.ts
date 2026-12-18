@@ -12,6 +12,16 @@ import { buildHistoricalReceivableAging, buildReceivableAging } from "../src/lib
 import { buildCollectionFollowUp, buildGuardianBillReminders } from "../src/lib/financeCollectionFollowUp";
 import { buildFinanceCollections } from "../src/lib/financeCollections";
 import { buildBillReceipt } from "../src/lib/financeBillReceipt";
+import { ppdbSelectionReport } from "../src/lib/ppdbSelectionPreview";
+
+const selectionPolicy = { weights: { exam: 60, interview: 40, religious: 0 }, quota: 2 };
+const selectionRows = [{ registrationId: "UAT-01", name: "Calon Uji", rank: 1, score: 85, group: "review" as const }];
+const selectionReport = ppdbSelectionReport(selectionRows, selectionPolicy, "Jenjang Uji", "Jalur Uji");
+assert.match(selectionReport.subtitle, /Jenjang Uji.*Jalur Uji/);
+assert.match(selectionReport.notes || "", /Kuota 2.*60%.*40%/);
+assert.equal(selectionReport.rows[0][4].text, "Perlu ditinjau pada batas kuota");
+assert.throws(() => ppdbSelectionReport(selectionRows, { ...selectionPolicy, quota: 0 }, "Jenjang", ""));
+assert.throws(() => ppdbSelectionReport([{ ...selectionRows[0], score: 101 }], selectionPolicy, "Jenjang", ""));
 
 const collections = buildFinanceCollections([
   { id: "1", type: "income", sourceType: "bill", sourceId: "b", amount: 100, date: "2026-12-17T20:00:00Z" },

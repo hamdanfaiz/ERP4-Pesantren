@@ -1,17 +1,18 @@
 import React, { useEffect, useState } from "react";
 import type { PpdbSelectionTrack } from "./PpdbSelectionTracks";
-import { validSelectionPolicy, type SelectionPolicy } from "../lib/ppdbSelectionPreview";
+import { ppdbSelectionReport, validSelectionPolicy, type SelectionPolicy, type SelectionReportRow } from "../lib/ppdbSelectionPreview";
+import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
 
-type ResultRow = { id: string; registrationId: string; name: string; score: number | null; rank: number | null;
-  group: "within" | "reserve" | "incomplete" | "review" };
+type ResultRow = SelectionReportRow & { id: string };
 type Props = {
   grades: Array<{ id: string; name: string }>;
   religious: boolean;
   trackVersion: number;
+  canExport: boolean;
   request: (path: string, init: RequestInit) => Promise<any>;
 };
 const field = "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
-export function PpdbSelectionPreview({ grades, religious, request, trackVersion }: Props) {
+export function PpdbSelectionPreview({ grades, religious, request, trackVersion, canExport }: Props) {
   const [gradeId, setGradeId] = useState("");
   const [trackId, setTrackId] = useState("");
   const [tracks, setTracks] = useState<PpdbSelectionTrack[]>([]);
@@ -25,6 +26,8 @@ export function PpdbSelectionPreview({ grades, religious, request, trackVersion 
   const [policy, setPolicy] = useState<SelectionPolicy>({ weights: religious
     ? { exam: 50, interview: 25, religious: 25 } : { exam: 60, interview: 40, religious: 0 }, quota: 1 });
   const [rows, setRows] = useState<ResultRow[] | null>(null);
+  const [scope, setScope] = useState<{ grade: string; track: string; policy: SelectionPolicy } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(0);
@@ -35,9 +38,21 @@ export function PpdbSelectionPreview({ grades, religious, request, trackVersion 
     setBusy(true); setError(""); setRows(null); setPage(0);
     try {
       const result = await request("/api/ppdb/selection-preview", { method: "POST", body: JSON.stringify({ gradeId, ...policy, ...(trackId ? { trackId } : {}) }) });
-      if (!Array.isArray(result.rows)) throw new Error("Pratinjau belum dapat dimuat.");
+      if (!Array.isArray(result.rows) || typeof result.gradeName !== "string" || !Number.isInteger(result.quota)) throw new Error("Pratinjau belum dapat dimuat.");
+      const reportPolicy = { ...policy, quota: result.quota };
+      ppdbSelectionReport(result.rows, reportPolicy, result.gradeName, String(result.trackName || ""));
+      setScope({ grade: result.gradeName, track: String(result.trackName || ""), policy: reportPolicy });
       setRows(result.rows);
     } catch (e: any) { setError(e.message || "Pratinjau belum dapat dimuat."); } finally { setBusy(false); }
+  }
+  async function exportReport(format: "pdf" | "xlsx") {
+    if (!canExport || !rows?.length || !scope || exporting) return;
+    setExporting(true); setError("");
+    try {
+      const table = ppdbSelectionReport(rows, scope.policy, scope.grade, scope.track);
+      if (format === "pdf") await downloadAccountingPdf(table, "pratinjau-seleksi-ppdb.pdf");
+      else downloadAccountingWorkbook(table, "pratinjau-seleksi-ppdb.xlsx");
+    } catch { setError("Laporan belum dapat diunduh. Silakan coba kembali."); } finally { setExporting(false); }
   }
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
     <h2 className="font-semibold">Pratinjau peringkat seleksi</h2>
@@ -62,6 +77,8 @@ export function PpdbSelectionPreview({ grades, religious, request, trackVersion 
     {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
     {rows && <div className="space-y-2">
       <p className="text-sm text-slate-500">{rows.length} pendaftar. Nilai seri mendapat peringkat yang sama. Hasil pada batas kuota perlu ditinjau panitia.</p>
+      {canExport && rows.length > 0 && <div className="flex gap-2">{(["pdf", "xlsx"] as const).map(format => <button key={format} type="button"
+        className={field} disabled={exporting || busy} onClick={() => void exportReport(format)}>Unduh {format === "pdf" ? "PDF" : "Excel"}</button>)}</div>}
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Peringkat</th><th>Pendaftar</th><th>Nilai</th><th>Pratinjau</th></tr></thead>
         <tbody>{rows.slice(page * 100, (page + 1) * 100).map(row => <tr key={row.id} className="border-t border-slate-200 dark:border-slate-700">
           <td className="py-2">{row.rank ?? "—"}</td><td>{row.registrationId} · {row.name}</td><td>{row.score?.toLocaleString("id-ID") ?? "—"}</td>
