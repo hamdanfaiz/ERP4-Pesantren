@@ -4,6 +4,11 @@ import { auditServerApiAuthRoutes } from './api-route-auth-policy.mjs';
 
 const source = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
 const policy = auditServerApiAuthRoutes(source);
+assert.throws(
+  () => auditServerApiAuthRoutes(source.replace('notification", requireMidtransSignature,', 'notification",')),
+  /must verify the provider signature/,
+  'The route-policy check must detect an unverified payment notification.',
+);
 
 for (const route of [
   'app.get("/api/ppdb/candidates/:candidateId/interview-appointment"',

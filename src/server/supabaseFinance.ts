@@ -44,6 +44,9 @@ async function request(path: string, init: RequestInit = {}) {
   return body;
 }
 
+// Server-only transport for finance RPCs using the same privileged configuration.
+export { request as financeGatewayRest };
+
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }

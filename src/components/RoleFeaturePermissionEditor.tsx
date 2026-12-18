@@ -15,6 +15,8 @@ import { ALL_MODULE_LIST } from "../services/systemSettingsService";
 import type { ModuleId } from "../types";
 
 const PERMISSION_NAME_LABEL: Record<string, string> = {
+  gateway: "Gateway pembayaran",
+  "create-gateway-payment": "Membuat dan memeriksa pembayaran virtual account",
   accounting: "Akuntansi",
   "manage-accounting": "Mengelola bagan akun dan data dasar akuntansi",
   "create-journal": "Membuat dan membatalkan rancangan jurnal",

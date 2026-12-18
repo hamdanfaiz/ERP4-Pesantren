@@ -6,8 +6,8 @@ import { buildRehearsalManifest, assertManifestMatches } from '../plan-ptsas-cut
 import { buildPtsasBridge } from './ptsas-bridge-candidates.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const pinnedPlan = 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-18-r27.json';
-const pinnedSequence = 'scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-18-r27.json';
+const pinnedPlan = 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-18-r29.json';
+const pinnedSequence = 'scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-18-r29.json';
 const readJson = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8'));
 const digest = (value) => createHash('sha256').update(value.replace(/\r\n/g, '\n')).digest('hex');
 const insertionVersion = '20270412000000';
