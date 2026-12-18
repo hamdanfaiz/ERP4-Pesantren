@@ -28,9 +28,12 @@ Katalog Perpustakaan dapat dibaca dari salinan terenkripsi setelah katalog berha
 
 Katalog Kursus LMS juga dapat dibaca secara luring dari salinan terakhir hingga 500 kursus yang dapat diakses akun. Salinan hanya memuat judul, jenjang, kategori dan status. Materi, identitas peserta, tugas, nilai dan perubahan kursus memerlukan koneksi. Izin dan cakupan akun diperiksa kembali sebelum salinan ditampilkan.
 
+Kehadiran pegawai dapat dicatat secara luring untuk hari yang belum tercatat. Buka halaman Kehadiran pada tanggal terkait saat daring setelah mengaktifkan perangkat tepercaya. Salinan nama, nomor pegawai dan catatan hari itu disimpan terenkripsi maksimal empat jam, sesuai akun dan izin terakhir. Perubahan catatan yang sudah ada memerlukan koneksi. Saat sinkronisasi, server memeriksa ulang izin, hubungan akun pegawai dan catatan hari tersebut. Catatan dari perangkat lain yang lebih dahulu tersimpan menahan antrean untuk ditinjau. Pengiriman ulang dengan ID yang sama tetap idempoten.
+
 - `node scripts/test-offline-outbox-browser.mjs` menguji IndexedDB, enkripsi, isolasi, kehilangan respons, percobaan ulang, dan klaim bersamaan di Chrome.
 - Uji browser yang sama memeriksa proyeksi jadwal, isolasi akun, perubahan unit, dan pencabutan izin.
 - Setelah build, `node scripts/test-offline-outbox-browser.mjs --shell` juga menguji shell saat server mati dan pembatasan konfigurasi yang disimpan.
 - Uji staging perlu mencakup login daring, aktivasi perangkat, setoran saat koneksi putus, pemulihan koneksi, pengulangan dari beberapa tab, pembatalan hak, sesi kedaluwarsa, dan pemeriksaan satu catatan di server. Gunakan data sintetis serta hapus fixture setelah uji.
 - Untuk kehadiran, uji perubahan bersamaan, pengiriman ulang setelah respons hilang, serta konflik status dan waktu. Pengujian basis data ada di `supabase/tests/boarding_offline_attendance_guard.test.sql`.
+- Kontrak kehadiran pegawai diuji melalui `supabase/tests/hris_offline_attendance.test.sql` dan pengujian antrean browser.
 - Aktifkan penggunaan perangkat secara bertahap setelah uji staging. Untuk modul berikutnya, klasifikasikan operasi, referensi minimum, konflik, dan idempotensi server terlebih dahulu. Posting keuangan dan perubahan sensitif tetap memerlukan validasi daring sampai tersedia rancangan dan pengujian khusus.

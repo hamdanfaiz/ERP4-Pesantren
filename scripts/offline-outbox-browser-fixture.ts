@@ -25,6 +25,8 @@ async function run() {
   await writeOfflineReference(scope, "tahfidz-roster", [{ name: "Santri sintetis" }]);
   assert((await readOfflineReference<any[]>(scope, "tahfidz-roster"))?.[0].name === "Santri sintetis", "reference");
   assert(await readOfflineReference(other, "tahfidz-roster") === null, "reference isolation");
+  await writeOfflineReference(scope, "hris-attendance:2026-11-01", { employees: [] }, Date.now() - 1);
+  assert(await readOfflineReference(scope, "hris-attendance:2026-11-01") === null, "staff reference expiry");
   const teacher = { tenantId: scope.tenantId, uid: scope.actorId, role: "Ustadz" as const,
     unitId: "unit-a", organizationUnitId: "org-a", modulePermissions: { "academic.tab.schedule": true } };
   const schedule = [{ id: "schedule-1", subject: "Matematika", day: "Senin", time: "07:00 - 08:00",
@@ -176,6 +178,15 @@ async function run() {
     journalCalls++; return 201;
   }), syncOfflineOperations(scope, async () => { journalCalls++; return 201; })]);
   assert(journalCalls === 1 && (await listOfflineEntries(scope)).length === 0, "journal concurrent claim");
+  const staffId = crypto.randomUUID();
+  await enqueueOffline(scope, staffId, "hris-attendance", { clientRequestId: staffId, employeeId: "pegawai-uji", workDate: "2026-11-01", status: "present" });
+  assert((await readQueuedOffline(other, "hris-attendance")).length === 0, "staff attendance isolation");
+  await Promise.all([syncOfflineOperations(scope, async (kind, payload) => {
+    assert(kind === "hris-attendance" && payload.clientRequestId === staffId, "staff attendance routing");
+    return 409;
+  }), syncOfflineOperations(scope, async () => 409)]);
+  assert((await readQueuedOffline(scope, "hris-attendance"))[0].state === "blocked", "staff conflict blocked");
+  await discardBlockedOffline(scope, staffId);
   setOfflineDeviceEnabled(scope, false); await clearOfflineReferences(scope);
   assert(await readOfflineReference(scope, "tahfidz-roster") === null, "reference cleared");
 }

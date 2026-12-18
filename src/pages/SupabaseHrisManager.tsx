@@ -9,6 +9,8 @@ import { ERPTabs } from "../components/ERPDesignSystem";
 import { StaffAttendanceRecap } from "../components/StaffAttendanceRecap";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { pendingMutationIds } from "../utils/pendingMutationId";
+import { clearOfflineReferences, enqueueOffline, offlineDeviceEnabled, readOfflineReference, writeOfflineReference, readQueuedOffline,
+  OFFLINE_PREF_CHANGED, OUTBOX_CHANGED, OUTBOX_SYNCED } from "../lib/offlineOutbox";
 import { getHrisVisibleTabIds, hasHrisPermission } from "../lib/hrisPermissions";
 import type { RolePermissionId, UserRole } from "../rbac";
 
@@ -39,6 +41,12 @@ type ShiftAssignment = {
 };
 type ShiftSchedule = { templates: ShiftTemplate[]; assignments: ShiftAssignment[]; truncated: boolean };
 type Snapshot = { employees: Employee[]; attendance: Attendance[]; leaveRequests: LeaveRequest[]; organizationUnits: OrganizationUnit[]; jobTitleOptions: JobTitleOption[] };
+type AttendanceReference = { scopeKey: string; date: string; employees: Pick<Employee, "id" | "fullName" | "employeeNumber">[]; records: Attendance[] };
+const attendanceReference = (date: string): `hris-attendance:${string}` => `hris-attendance:${date}`;
+class HrisHttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+const unavailable = (error: unknown) => error instanceof TypeError || (error instanceof HrisHttpError && error.status >= 500);
 type EmployeeDraft = Employee & {
   isNewEmployee: boolean;
   employeeSaved: boolean;
@@ -113,7 +121,7 @@ async function hrisRequest<T>(path: string, init: RequestInit = {}): Promise<T> 
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || "Data HRIS belum dapat diproses.");
+  if (!response.ok) throw new HrisHttpError(response.status, body.error || "Data HRIS belum dapat diproses.");
   return body as T;
 }
 
@@ -122,6 +130,7 @@ export function SupabaseHrisManager() {
   const tenantId = user?.tenantId || "", actorId = user?.uid || "";
   const hrisRole: UserRole = user?.role || "Public";
   const hrisPermissions = user?.modulePermissions;
+  const attendanceAccessKey = JSON.stringify([tenantId, actorId, hrisRole, hrisPermissions || {}]);
   const visibleTabIds = useMemo(() => new Set(getHrisVisibleTabIds(hrisRole, hrisPermissions, SHIFT_SCHEDULING_ENABLED)), [hrisRole, hrisPermissions]);
   const visibleHrisTabs = useMemo(() => HRIS_TABS.filter((item) => visibleTabIds.has(item.id)), [visibleTabIds]);
   const canHris = useCallback((permissionId: RolePermissionId) => hasHrisPermission(hrisRole, permissionId, hrisPermissions), [hrisRole, hrisPermissions]);
@@ -168,6 +177,13 @@ export function SupabaseHrisManager() {
   const snapshotRequestId = useRef(0);
   const linkableAccountsRequestId = useRef(0);
   const [workDate, setWorkDate] = useState(today());
+  const [verifiedScope, setVerifiedScope] = useState("");
+  const [snapshotVerifiedAt, setSnapshotVerifiedAt] = useState(0);
+  const [allowCached, setAllowCached] = useState(false);
+  const verifiedSnapshot = Boolean(tenantId && actorId && verifiedScope === attendanceAccessKey);
+  const [cachedAttendance, setCachedAttendance] = useState<AttendanceReference | null>(null);
+  const [queuedAttendance, setQueuedAttendance] = useState<Set<string>>(new Set());
+  const [offlinePreference, setOfflinePreference] = useState(0);
   const [employeeId, setEmployeeId] = useState("");
   const [status, setStatus] = useState<Attendance["status"]>("present");
   const [checkIn, setCheckIn] = useState("");
@@ -188,7 +204,8 @@ export function SupabaseHrisManager() {
   const applySnapshot = useCallback((result: Snapshot) => {
     setSnapshot({ employees: Array.isArray(result.employees) ? result.employees : [], attendance: Array.isArray(result.attendance) ? result.attendance : [], leaveRequests: Array.isArray(result.leaveRequests) ? result.leaveRequests : [], organizationUnits: Array.isArray(result.organizationUnits) ? result.organizationUnits : [], jobTitleOptions: Array.isArray(result.jobTitleOptions) ? result.jobTitleOptions : [] });
     setEmployeeId((current) => current || result.employees?.find((item) => item.employmentStatus === "active")?.id || "");
-  }, []);
+    setVerifiedScope(tenantId && actorId ? attendanceAccessKey : ""); setSnapshotVerifiedAt(Date.now()); setCachedAttendance(null); setAllowCached(false);
+  }, [tenantId, actorId, attendanceAccessKey]);
   const loadSnapshot = useCallback(() => hrisRequest<Snapshot>("/api/hris/snapshot"), []);
   const refresh = useCallback(async () => {
     const requestId = ++snapshotRequestId.current;
@@ -197,10 +214,18 @@ export function SupabaseHrisManager() {
       if (requestId !== snapshotRequestId.current) return false;
       applySnapshot(result);
       return true;
+    } catch (error) {
+      if (requestId === snapshotRequestId.current && !unavailable(error)) {
+        setVerifiedScope(""); setAllowCached(false); setCachedAttendance(null);
+        if (error instanceof HrisHttpError && [401, 403].includes(error.status) && tenantId && actorId) {
+          void clearOfflineReferences({ tenantId, actorId }).catch(() => {});
+        }
+      }
+      throw error;
     } finally {
       if (requestId === snapshotRequestId.current) setLoading(false);
     }
-  }, [applySnapshot, loadSnapshot]);
+  }, [applySnapshot, loadSnapshot, tenantId, actorId]);
 
   const startNewEmployee = async () => {
     setError(""); setNotice(""); setRefreshingSnapshot(true);
@@ -266,6 +291,7 @@ export function SupabaseHrisManager() {
     let mounted = true;
     const requestId = ++snapshotRequestId.current;
     setLoading(true); setError(""); setNotice("");
+    setVerifiedScope(""); setAllowCached(false); setCachedAttendance(null);
     setSnapshot({ employees: [], attendance: [], leaveRequests: [], organizationUnits: [], jobTitleOptions: [] });
     setEmployeeId(""); setEmployeeDraft(null); setLeaveDraft(null); setReviewingLeave(null);
     linkableAccountsRequestId.current += 1;
@@ -275,14 +301,70 @@ export function SupabaseHrisManager() {
         if (!mounted || requestId !== snapshotRequestId.current) return;
         applySnapshot(result);
       })
-      .catch((loadError: any) => { if (mounted && requestId === snapshotRequestId.current) setError(toERPUserMessage(loadError, "Data HRIS belum dapat dimuat.")); })
+      .catch((loadError: any) => {
+        if (!mounted || requestId !== snapshotRequestId.current) return;
+        if (unavailable(loadError) && canRecordAttendance) { setAllowCached(true); setTab("attendance"); }
+        else {
+          if (loadError instanceof HrisHttpError && [401, 403].includes(loadError.status) && tenantId && actorId) {
+            void clearOfflineReferences({ tenantId, actorId }).catch(() => {});
+          }
+          setError(toERPUserMessage(loadError, "Data HRIS belum dapat dimuat."));
+        }
+      })
       .finally(() => { if (mounted && requestId === snapshotRequestId.current) setLoading(false); });
     return () => {
       mounted = false;
       if (requestId === snapshotRequestId.current) snapshotRequestId.current += 1;
       linkableAccountsRequestId.current += 1;
     };
-  }, [user?.uid, user?.role, hrisPermissions, applySnapshot, loadSnapshot]);
+  }, [user?.uid, user?.role, hrisPermissions, applySnapshot, loadSnapshot, canRecordAttendance, tenantId, actorId]);
+
+  useEffect(() => {
+    const changed = () => setOfflinePreference(value => value + 1);
+    window.addEventListener(OFFLINE_PREF_CHANGED, changed);
+    return () => window.removeEventListener(OFFLINE_PREF_CHANGED, changed);
+  }, []);
+  useEffect(() => {
+    let active = true;
+    if (!tenantId || !actorId || !canRecordAttendance || !workDate) return;
+    const scope = { tenantId, actorId };
+    if (verifiedSnapshot) {
+      const reference: AttendanceReference = { scopeKey: attendanceAccessKey, date: workDate,
+        employees: snapshot.employees.filter(item => item.employmentStatus === "active")
+          .map(({ id, fullName, employeeNumber }) => ({ id, fullName, employeeNumber })),
+        records: snapshot.attendance.filter(item => item.workDate === workDate) };
+      const validUntil = snapshotVerifiedAt + 4 * 60 * 60 * 1000;
+      if (Date.now() < validUntil) void writeOfflineReference(scope, attendanceReference(workDate), reference, validUntil).catch(() => {});
+    } else if (allowCached) {
+      setCachedAttendance(null);
+      void readOfflineReference<AttendanceReference>(scope, attendanceReference(workDate)).then(saved => {
+        if (!active) return;
+        const valid = saved?.date === workDate && saved.scopeKey === attendanceAccessKey;
+        setCachedAttendance(valid ? saved : null);
+        if (valid) setEmployeeId(current => current || saved.employees[0]?.id || "");
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [tenantId, actorId, attendanceAccessKey, canRecordAttendance, workDate, verifiedSnapshot, snapshotVerifiedAt, allowCached, snapshot, offlinePreference]);
+  useEffect(() => {
+    let active = true;
+    const update = () => {
+      if (!tenantId || !actorId) return;
+      void readQueuedOffline({ tenantId, actorId }, "hris-attendance").then(rows => {
+        if (active) setQueuedAttendance(new Set(rows.filter(row => row.record.workDate === workDate)
+          .map(row => String(row.record.employeeId))));
+      }).catch(() => {});
+    };
+    setQueuedAttendance(new Set()); update();
+    window.addEventListener(OUTBOX_CHANGED, update);
+    return () => { active = false; window.removeEventListener(OUTBOX_CHANGED, update); };
+  }, [tenantId, actorId, workDate]);
+  useEffect(() => {
+    const reload = () => { void refresh().catch(() => {}); };
+    window.addEventListener(OUTBOX_SYNCED, reload);
+    const timer = !verifiedSnapshot && cachedAttendance ? window.setInterval(reload, 30000) : undefined;
+    return () => { window.removeEventListener(OUTBOX_SYNCED, reload); if (timer) window.clearInterval(timer); };
+  }, [refresh, verifiedSnapshot, cachedAttendance]);
 
   const filteredEmployees = useMemo(() => {
     const text = query.trim().toLocaleLowerCase("id-ID");
@@ -290,7 +372,10 @@ export function SupabaseHrisManager() {
       .some((value) => String(value || "").toLocaleLowerCase("id-ID").includes(text)));
   }, [snapshot.employees, query]);
   const employeeById = useMemo(() => new Map(snapshot.employees.map((item) => [item.id, item])), [snapshot.employees]);
-  const selectedDayAttendance = useMemo(() => snapshot.attendance.filter((item) => item.workDate === workDate), [snapshot.attendance, workDate]);
+  const offlineReference = cachedAttendance?.scopeKey === attendanceAccessKey && cachedAttendance.date === workDate ? cachedAttendance : null;
+  const attendanceEmployees = verifiedSnapshot ? snapshot.employees.filter(item => item.employmentStatus === "active") : offlineReference?.employees || [];
+  const selectedDayAttendance = verifiedSnapshot ? snapshot.attendance.filter(item => item.workDate === workDate) : offlineReference?.records || [];
+  const attendanceEmployeeById = new Map(attendanceEmployees.map(item => [item.id, item]));
 
   const saveEmployee = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -321,20 +406,43 @@ export function SupabaseHrisManager() {
 
   const saveAttendance = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!employeeId) return;
+    if (!employeeId || !canRecordAttendance || queuedAttendance.has(employeeId)) return;
     setSaving(true); setError(""); setNotice("");
     try {
       const checkInAt = checkIn ? new Date(`${workDate}T${checkIn}`).toISOString() : null;
       const checkOutAt = checkOut ? new Date(`${workDate}T${checkOut}`).toISOString() : null;
       const payload = { employeeId, workDate, status, checkInAt, checkOutAt };
       const lease = await pendingMutationIds.acquire(`hris-attendance:${tenantId}:${actorId}`, payload);
-      const result = await hrisRequest<{ id?: string }>("/api/hris/attendance", {
-        method: "POST",
-        body: JSON.stringify({ ...payload, clientRequestId: lease.requestId }),
-      });
+      const queue = async () => {
+        if (!tenantId || !actorId || !offlineDeviceEnabled({ tenantId, actorId })) {
+          throw new Error("Aktifkan mode offline dan muat data kehadiran saat terhubung terlebih dahulu.");
+        }
+        const reference = await readOfflineReference<AttendanceReference>({ tenantId, actorId }, attendanceReference(workDate));
+        if (!reference || reference.scopeKey !== attendanceAccessKey || reference.date !== workDate
+          || !reference.employees.some(item => item.id === employeeId)) {
+          throw new Error("Data kehadiran tersimpan belum tersedia atau kedaluwarsa. Muat ulang saat terhubung.");
+        }
+        if (reference.records.some(item => item.employeeId === employeeId)) {
+          throw new Error("Kehadiran sudah tercatat. Perubahan catatan memerlukan koneksi dan peninjauan data terbaru.");
+        }
+        await enqueueOffline({ tenantId, actorId }, lease.requestId, "hris-attendance", { ...payload, clientRequestId: lease.requestId });
+        lease.clear(); setQueuedAttendance(current => new Set(current).add(employeeId));
+        setNotice("Kehadiran masuk antrean lokal untuk disinkronkan.");
+      };
+      if (!navigator.onLine) { await queue(); return; }
+      let result: { id?: string };
+      try {
+        result = await hrisRequest<{ id?: string }>("/api/hris/attendance", {
+          method: "POST", body: JSON.stringify({ ...payload, clientRequestId: lease.requestId }),
+        });
+      } catch (error) {
+        if (unavailable(error) && tenantId && actorId && offlineDeviceEnabled({ tenantId, actorId })) { await queue(); return; }
+        throw error;
+      }
       if (!result.id) throw new Error("Penyimpanan kehadiran belum dapat dikonfirmasi. Coba lagi.");
       lease.clear();
-      setNotice("Kehadiran tersimpan dan perubahannya tercatat pada riwayat."); await refresh();
+      setNotice("Kehadiran tersimpan dan perubahannya tercatat pada riwayat.");
+      try { await refresh(); } catch { setError("Kehadiran tersimpan, tetapi data terbaru belum dapat dimuat."); }
     } catch (saveError: any) { setError(toERPUserMessage(saveError, "Kehadiran belum dapat disimpan.")); }
     finally { setSaving(false); }
   };
@@ -385,8 +493,8 @@ export function SupabaseHrisManager() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200"><CheckCircle2 className="h-4 w-4" />{notice}</div>}
 
-      {visibleHrisTabs.length > 0 && <ERPTabs tabs={visibleHrisTabs} value={tab} onChange={(id) => setTab(id as HrisTab)} ariaLabel="Bagian Sumber Daya Manusia" />}
-      {canManageJobTitles && <SupabaseModuleReferenceSettings domains={["hris_job_title"]} label="Pengaturan jabatan pegawai" defaultOpen onSaved={async () => {
+      {visibleHrisTabs.length > 0 && <ERPTabs tabs={allowCached && !verifiedSnapshot ? visibleHrisTabs.filter(item => item.id === "attendance") : visibleHrisTabs} value={tab} onChange={(id) => setTab(id as HrisTab)} ariaLabel="Bagian Sumber Daya Manusia" />}
+      {canManageJobTitles && !allowCached && <SupabaseModuleReferenceSettings domains={["hris_job_title"]} label="Pengaturan jabatan pegawai" defaultOpen onSaved={async () => {
         setError(""); setNotice(""); setRefreshingSnapshot(true);
         try {
           const refreshed = await refresh();
@@ -409,16 +517,18 @@ export function SupabaseHrisManager() {
         </section>}
 
         {tab === "attendance" && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900 md:p-5">
-          <form onSubmit={(event) => void saveAttendance(event)} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-slate-950/50 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
+          {canRecordAttendance && <form onSubmit={(event) => void saveAttendance(event)} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-slate-950/50 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
             <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Tanggal<input required type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-900" /></label>
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:col-span-2">Pegawai<select required value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-900"><option value="">Pilih pegawai…</option>{snapshot.employees.filter((item) => item.employmentStatus === "active").map((item) => <option key={item.id} value={item.id}>{item.fullName} · {item.employeeNumber}</option>)}</select></label>
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:col-span-2">Pegawai<select required value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-900"><option value="">Pilih pegawai…</option>{attendanceEmployees.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {item.employeeNumber}</option>)}</select></label>
             <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Status<select value={status} onChange={(e) => { const next = e.target.value as Attendance["status"]; setStatus(next); if (next === "absent" || next === "leave") { setCheckIn(""); setCheckOut(""); } }} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-white/10 dark:bg-slate-900"><option value="present">Hadir</option><option value="late">Terlambat</option><option value="remote">Jarak jauh</option><option value="absent">Tidak hadir</option><option value="leave">Cuti</option></select></label>
             <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Jam masuk<input type="time" required={status === "present" || status === "late" || status === "remote"} disabled={status === "absent" || status === "leave"} value={checkIn} onChange={(e) => setCheckIn(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-50 dark:border-white/10 dark:bg-slate-900" /></label>
             <label className="text-xs font-medium text-slate-600 dark:text-slate-300">Jam pulang<input type="time" disabled={status === "absent" || status === "leave"} value={checkOut} onChange={(e) => setCheckOut(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm disabled:opacity-50 dark:border-white/10 dark:bg-slate-900" /></label>
-            <button type="submit" disabled={saving || loading || !employeeId} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:col-span-2 lg:col-span-6">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}Simpan kehadiran</button>
-          </form>
-          {selectedDayAttendance.length === 0 ? <EmptyState text={`Belum ada catatan kehadiran untuk ${workDate}.`} /> : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Pegawai</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Masuk</th><th className="px-4 py-3">Pulang</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{selectedDayAttendance.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{employeeById.get(item.employeeId)?.fullName || "Pegawai tidak tersedia"}<div className="text-xs text-slate-400">{employeeById.get(item.employeeId)?.employeeNumber || ""}</div></td><td className="px-4 py-3">{attendanceText(item.status)}</td><td className="px-4 py-3">{shortTime(item.checkInAt)}</td><td className="px-4 py-3">{shortTime(item.checkOutAt)}</td></tr>)}</tbody></table></div>}
-          {canHris("hris.field.employee-directory") && canHris("hris.field.attendance-records") && <StaffAttendanceRecap employees={snapshot.employees} records={snapshot.attendance} units={snapshot.organizationUnits} today={today()} />}
+            <button type="submit" disabled={saving || loading || !employeeId || queuedAttendance.has(employeeId)} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 sm:col-span-2 lg:col-span-6">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}Simpan kehadiran</button>
+          </form>}
+          {offlineReference && <p role="status" className="text-sm text-amber-600">Menampilkan data tersimpan sementara. Kehadiran baru akan disinkronkan saat koneksi tersedia.</p>}
+          {queuedAttendance.size > 0 && <p role="status" className="text-sm text-amber-600">{queuedAttendance.size} catatan menunggu sinkronisasi.</p>}
+          {selectedDayAttendance.length === 0 ? <EmptyState text={`Belum ada catatan kehadiran untuk ${workDate}.`} /> : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Pegawai</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Masuk</th><th className="px-4 py-3">Pulang</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{selectedDayAttendance.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{attendanceEmployeeById.get(item.employeeId)?.fullName || employeeById.get(item.employeeId)?.fullName || "Pegawai tidak tersedia"}<div className="text-xs text-slate-400">{attendanceEmployeeById.get(item.employeeId)?.employeeNumber || employeeById.get(item.employeeId)?.employeeNumber || ""}</div></td><td className="px-4 py-3">{attendanceText(item.status)}</td><td className="px-4 py-3">{shortTime(item.checkInAt)}</td><td className="px-4 py-3">{shortTime(item.checkOutAt)}</td></tr>)}</tbody></table></div>}
+          {verifiedSnapshot && canHris("hris.field.employee-directory") && canHris("hris.field.attendance-records") && <StaffAttendanceRecap employees={snapshot.employees} records={snapshot.attendance} units={snapshot.organizationUnits} today={today()} />}
         </section>}
 
         {tab === "leave" && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900 md:p-5">

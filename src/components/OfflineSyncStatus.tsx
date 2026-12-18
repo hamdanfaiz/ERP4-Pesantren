@@ -16,14 +16,15 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   try {
     const path = kind === "tahfidz" ? "/api/tahfidz/records"
-      : kind === "academic-journal" ? "/api/academic/journal" : "/api/boarding/attendance";
-    const body = kind === "boarding-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
+      : kind === "academic-journal" ? "/api/academic/journal"
+      : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
+    const body = kind === "boarding-attendance" || kind === "hris-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
     const response = await fetch(path, { method: "POST", signal: controller.signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(body), cache: "no-store" });
     if (!response.ok) return response.status;
     const result = await response.json().catch(() => null);
-    if (kind === "academic-journal") return typeof result?.id === "string" ? response.status : 503;
+    if (kind === "academic-journal" || kind === "hris-attendance") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
     return confirmed && typeof result.recordId === "string" ? response.status : 503;
   } finally { window.clearTimeout(timeout); }
@@ -41,6 +42,10 @@ export function OfflineSyncStatus() {
     || (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_ATTENDANCE_RUNTIME_ENABLED"))
       && isRolePermissionAllowed(role, "boarding.action.mark-attendance", user.modulePermissions))
     || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)
+    || (isRolePermissionAllowed(role, "hris.tab.attendance", user.modulePermissions)
+      && isRolePermissionAllowed(role, "hris.action.record-attendance", user.modulePermissions)
+      && isRolePermissionAllowed(role, "hris.field.employee-directory", user.modulePermissions)
+      && isRolePermissionAllowed(role, "hris.field.attendance-records", user.modulePermissions))
     || isRolePermissionAllowed(role, "academic.action.write-journal", user.modulePermissions)));
   const tenantId = user?.tenantId || "", actorId = user?.uid || "";
   useEffect(() => {

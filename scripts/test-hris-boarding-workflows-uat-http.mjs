@@ -111,6 +111,15 @@ async function main() {
     const employeeReplay = await call(manager, '/api/hris/employees', { employee: employeeInput }, 200);
     assert.equal(employeeReplay.id, employee.id, 'Employee replay');
     await call(learner, '/api/hris/employees', { employee: employeeInput }, 403);
+    const staffAttendance = { employeeId: employee.id, workDate: '2026-12-14', status: 'present',
+      checkInAt: '2026-12-14T00:00:00Z', checkOutAt: null, clientRequestId: randomUUID(),
+      offlineScope: { tenantId: tenant, actorId: manager.uid } };
+    const staffRecord = await call(manager, '/api/hris/attendance', staffAttendance, 200);
+    const staffReplay = await call(manager, '/api/hris/attendance', staffAttendance, 200);
+    assert.equal(staffReplay.id, staffRecord.id, 'Offline staff attendance replay');
+    await call(manager, '/api/hris/attendance', { ...staffAttendance, clientRequestId: randomUUID() }, 409);
+    await call(manager, '/api/hris/attendance', { ...staffAttendance, offlineScope: { tenantId: tenant, actorId: learner.uid } }, 403);
+    await call(learner, '/api/hris/attendance', staffAttendance, 403);
     const templateInput = { id: randomUUID(), clientRequestId: randomUUID(), name: 'Shift Uji',
       weekdayMask: 127, startsAt: '08:00', endsAt: '16:00', breakMinutes: 60 };
     const template = await call(manager, '/api/hris/shifts/templates', { template: templateInput }, 201);
