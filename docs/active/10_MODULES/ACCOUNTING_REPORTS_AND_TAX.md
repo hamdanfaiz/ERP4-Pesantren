@@ -38,6 +38,8 @@ ISAK 335 merupakan penomoran baru ISAK 35 untuk penyajian laporan entitas berori
 
 Register pajak mendukung pencatatan dan rekonsiliasi internal. Tarif dan dasar pengenaan ditetapkan dari dokumen serta aturan yang berlaku untuk jenis transaksi dan status badan. Perlakuan PPN, pembetulan SPT, dan pelaporan ke sistem DJP memerlukan verifikasi petugas pajak. Sistem belum mengirim SPT secara otomatis.
 
+Unduhan register pajak memerlukan izin ekspor register dan akses nominal akuntansi. Pilih rentang tanggal dan tampilkan catatan sebelum mengunduh. Laporan diperiksa kembali terhadap revisi data saat ekspor berlangsung.
+
 ### Simulasi PPh 21 bulanan
 
 Pada Akuntansi → Perpajakan, buka Simulasi PPh 21 bulanan. Pilih status PTKP yang telah ditetapkan dan masukkan bruto satu bulan untuk pegawai tetap pada masa pajak selain masa terakhir. Tarif mengikuti tabel A, B, atau C dalam [lampiran PP 58/2023](https://peraturan.bpk.go.id/Download/332609/PP%20Nomor%2058%20Tahun%202023.pdf). Simulasi mengalikan bruto dengan tarif efektif dan membulatkan estimasi ke bawah ke rupiah penuh.
