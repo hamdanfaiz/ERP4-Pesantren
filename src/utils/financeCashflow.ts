@@ -1,3 +1,5 @@
+import type { ExportTable } from "./accountingReportExport";
+
 export type FinanceCashflowEntry = {
   type?: unknown;
   amount?: unknown;
@@ -73,6 +75,7 @@ export function summarizeFinanceCashflow(
 
   for (const entry of entries) {
     const month = byMonth.get(jakartaMonthKey(entry.date) || "");
+    if (entry.amount == null || typeof entry.amount === "boolean" || (typeof entry.amount === "string" && !entry.amount.trim())) continue;
     const value = typeof entry.amount === "number" ? entry.amount : Number(entry.amount);
     if (!month || !Number.isFinite(value) || value < 0) continue;
 
@@ -88,4 +91,16 @@ export function summarizeFinanceCashflow(
     ...month,
     netCashflow: month.income + month.custodialInflows - month.expenses,
   }));
+}
+
+export function financeCashflowReport(months: FinanceCashflowMonth[]): ExportTable {
+  if (!months.length || months.some(m => ![m.income, m.custodialInflows, m.expenses, m.netCashflow, m.custodialReleases]
+    .every(Number.isSafeInteger))) throw new Error("Nominal arus kas belum valid untuk laporan.");
+  const amount = (value: number) => ({ text: String(value), numeric: true });
+  return {
+    title: "Arus kas tercatat per bulan", subtitle: `${months[0].key} – ${months[months.length - 1].key}`,
+    notes: "Dana titipan masuk termasuk arus kas bersih. Pelepasan titipan disajikan terpisah untuk menghindari penghitungan ganda.",
+    headers: ["Bulan", "Penerimaan operasional (Rp)", "Dana titipan masuk (Rp)", "Pengeluaran (Rp)", "Arus kas bersih (Rp)", "Pelepasan titipan (Rp)"],
+    rows: months.map(m => [{ text: m.label }, amount(m.income), amount(m.custodialInflows), amount(m.expenses), amount(m.netCashflow), amount(m.custodialReleases)]),
+  };
 }
