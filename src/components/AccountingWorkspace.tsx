@@ -188,6 +188,7 @@ export function AccountingWorkspace() {
       tabs={[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
         ...(amounts ? [{ id: "balance", label: "Neraca Saldo" }, { id: "ledger", label: "Buku Besar" }, { id: "reports", label: "Laporan Keuangan" }, { id: "bank", label: "Pencocokan Bank" }] : []),
         ...(amounts ? [{ id: "dimensions", label: "Pusat Biaya & Proyek" }] : []),
+        ...(amounts && can("erp.field.consolidation-data") ? [{ id: "consolidation", label: "Konsolidasi" }] : []),
         ...(amounts ? [{ id: "presentation", label: "Penyajian PSAK 118" }] : []),
         ...(amounts ? [{ id: "tax", label: "Perpajakan" }] : []),
         ...(payrollAccess ? [{ id: "payroll", label: "Penggajian" }] : []),
@@ -306,6 +307,8 @@ export function AccountingWorkspace() {
     </div>}
     {tab === "dimensions" && amounts && <DimensionReport key={entity + ":" + period} entity={entity} period={period}
       dimensions={data.dimensions || []} />}
+    {tab === "consolidation" && amounts && can("erp.field.consolidation-data") && entity && <ConsolidationWorkspace key={entity + ":" + period} parent={entity}
+      entities={data.entities} accounts={data.accounts} period={data.periods.find(p => p.id === period)} />}
     {tab === "presentation" && amounts && <PresentationReport key={entity} entity={entity} period={period}
       periods={data.periods} accounts={postingAccounts} />}
     {tab === "tax" && amounts && <TaxRegister key={entity + ":" + period} entity={entity}
@@ -911,6 +914,184 @@ function CashBook({ entity, template, period, unit, fund, accounts }: {
       </div>
     </>}
     {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+function ConsolidationWorkspace({ parent, entities, accounts, period }: {
+  parent: string; entities: Row[]; accounts: Row[]; period?: Row;
+}) {
+  const { role, user } = useAuth();
+  const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const [members, setMembers] = useState<string[]>([]);
+  const [sourceAccounts, setSourceAccounts] = useState<Record<string, Row[]>>({});
+  const [mappings, setMappings] = useState<Record<string, string>>({});
+  const [adjustments, setAdjustments] = useState<Row[]>([]);
+  const [noAdjustments, setNoAdjustments] = useState(false);
+  const [title, setTitle] = useState("");
+  const [starts, setStarts] = useState(period?.starts_on || "");
+  const [ends, setEnds] = useState(period?.ends_on || "");
+  const [runs, setRuns] = useState<Row[]>([]);
+  const [run, setRun] = useState<Row | null>(null);
+  const [selected, setSelected] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loadingMembers, setLoadingMembers] = useState<string[]>([]);
+  const sequence = useRef(0);
+  const alive = useRef(true);
+  const refresh = useCallback(async () => {
+    const data = await request("consolidation?" + new URLSearchParams({ entity: parent }));
+    if (alive.current) setRuns(data.runs || []);
+  }, [parent]);
+  useEffect(() => {
+    alive.current = true;
+    refresh().catch(e => { if (alive.current) setError(e.message); });
+    return () => { alive.current = false; ++sequence.current; };
+  }, [refresh]);
+  async function selectRun(id: string) {
+    const current = ++sequence.current;
+    setSelected(id); setRun(null);
+    if (!id) return;
+    const result = await request("consolidation?" + new URLSearchParams({ entity: parent, id }));
+    if (current === sequence.current) setRun(result);
+  }
+  async function toggleMember(id: string, checked: boolean) {
+    setError("");
+    if (!checked) {
+      setMembers(old => old.filter(x => x !== id));
+      return;
+    }
+    setMembers(old => [...old, id]);
+    setLoadingMembers(old => [...old, id]);
+    try {
+      const data = await request("snapshot?" + new URLSearchParams({ entity: id }));
+      if (alive.current) setSourceAccounts(old => ({ ...old, [id]: data.accounts || [] }));
+    } catch (e) {
+      if (alive.current) { setError((e as Error).message); setMembers(old => old.filter(x => x !== id)); }
+    } finally {
+      if (alive.current) setLoadingMembers(old => old.filter(x => x !== id));
+    }
+  }
+  const updateAdjustment = (i: number, value: Row) => setAdjustments(old => old.map((a, n) => n === i ? { ...a, ...value } : a));
+  async function mutate(action: string) {
+    setBusy(true); setError("");
+    try {
+      const config = {
+        members: [parent, ...members], starts_on: starts, ends_on: ends, no_adjustments_confirmed: noAdjustments,
+        mappings: members.flatMap(entity => (sourceAccounts[entity] || []).filter(a => mappings[a.id])
+          .map(a => ({ entity_id: entity, account_id: a.id, target_id: mappings[a.id] }))),
+        adjustments: adjustments.map(a => ({ account_id: a.account_id, phase: a.phase, debit: a.debit || "0",
+          credit: a.credit || "0", evidence: a.evidence })),
+      };
+      const payload = { action, entity_id: parent, ...(action === "create" ? { title, config } : { id: selected }) };
+      const lease = await pendingMutationIds.acquire("erp:accounting:consolidation:" + action,
+        { tenantId: user?.tenantId, actorId: user?.uid, payload });
+      const result = await request("consolidation-mutations", { requestId: lease.requestId, payload });
+      lease.clear(); await refresh(); await selectRun(result.id);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function download(format: "pdf" | "xlsx") {
+    setError(""); setBusy(true);
+    try {
+      const fresh = await request("consolidation?" + new URLSearchParams({ entity: parent, id: selected }));
+      if (fresh.status !== "approved" || !fresh.current_source) throw new Error("Sumber berubah. Buat dan setujui laporan baru.");
+      setRun(fresh);
+      const snap = fresh.snapshot;
+      const table = tabularReport(fresh.title, snap.starts_on + " – " + snap.ends_on,
+        [["Kode akun", "code"], ["Akun", "name"], ["Saldo awal", "opening", true], ["Debit", "debit", true],
+          ["Kredit", "credit", true], ["Saldo akhir", "closing", true]], snap.rows);
+      table.notes = "Neraca saldo gabungan dengan penyesuaian khusus laporan. Nominal negatif menunjukkan saldo kredit.";
+      const cells = (values: string[], numericFrom = 99) => values.map((text, i) => ({ text, numeric: i >= numericFrom }));
+      table.sections = [
+        { title: "Sumber per badan hukum", headers: ["Badan hukum", "Akun", "Akun tujuan", "Awal", "Debit", "Kredit"],
+          rows: snap.sources.map((s: Row) => cells([s.entity_code, s.account_code,
+            snap.rows.find((r: Row) => r.account_id === s.target_id)?.code || s.target_id, s.opening, s.debit, s.credit], 3)) },
+        { title: "Penyesuaian eliminasi", headers: ["Akun", "Tahap", "Debit", "Kredit", "Dasar"],
+          rows: fresh.config.adjustments.map((a: Row) => [
+            { text: accounts.find(x => x.id === a.account_id)?.code || a.account_id },
+            { text: a.phase === "opening" ? "Awal" : "Mutasi" }, { text: a.debit, numeric: true },
+            { text: a.credit, numeric: true }, { text: a.evidence }]) },
+      ];
+      if (format === "pdf") await downloadAccountingPdf(table, "neraca-saldo-konsolidasi.pdf");
+      else downloadAccountingWorkbook(table, "neraca-saldo-konsolidasi.xlsx");
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return <div className="space-y-4">
+    {error && <p role="alert">{error}</p>}
+    <section className={panel}>
+      <h3 className="font-semibold">Neraca saldo konsolidasi</h3>
+      <p className="text-sm">Badan hukum yang dipilih di atas menjadi induk pelaporan. Petakan akun anggota ke akun induk dan masukkan eliminasi yang telah ditelaah. Setiap tahap penyesuaian harus seimbang.</p>
+      {can("erp.action.create-journal") && <>
+        <div className="flex flex-wrap gap-3">
+          <label className="grid gap-1 text-sm">Judul<input className={field} value={title} onChange={e => setTitle(e.target.value)} /></label>
+          <label className="grid gap-1 text-sm">Mulai<input type="date" className={field} value={starts} onChange={e => setStarts(e.target.value)} /></label>
+          <label className="grid gap-1 text-sm">Berakhir<input type="date" className={field} value={ends} onChange={e => setEnds(e.target.value)} /></label>
+        </div>
+        <fieldset className="space-y-2"><legend className="font-semibold">Badan hukum anggota</legend>
+          {entities.filter(e => e.id !== parent).map(e => <label key={e.id} className="flex items-center gap-2">
+            <input type="checkbox" checked={members.includes(e.id)} disabled={loadingMembers.includes(e.id)}
+              onChange={event => void toggleMember(e.id, event.target.checked)} />{e.code} · {e.name}
+          </label>)}
+        </fieldset>
+        {members.map(id => <details key={id} className="rounded-lg border border-slate-300 p-2 dark:border-slate-700">
+          <summary className="cursor-pointer font-semibold">Pemetaan · {entities.find(e => e.id === id)?.name}</summary>
+          <div className="max-h-96 space-y-2 overflow-y-auto">
+            {loadingMembers.includes(id) && <p>Memuat akun…</p>}
+            {(sourceAccounts[id] || []).map(a => <div key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{a.code} · {a.name}</span>
+              <Select value={mappings[a.id] || ""} onChange={v => setMappings(old => ({ ...old, [a.id]: v }))}
+                items={accounts.filter(t => t.kind === a.kind && t.normal_side === a.normal_side)} placeholder="Akun induk" />
+            </div>)}
+          </div>
+        </details>)}
+        <div className="space-y-2"><h4 className="font-semibold">Penyesuaian eliminasi</h4>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noAdjustments} disabled={!!adjustments.length}
+            onChange={e => setNoAdjustments(e.target.checked)} />Tidak ada eliminasi untuk periode ini</label>
+          {adjustments.map((a, i) => <div key={i} className="flex flex-wrap items-center gap-2">
+            <Select value={a.account_id || ""} onChange={v => updateAdjustment(i, { account_id: v })} items={accounts} placeholder="Akun induk" />
+            <Select value={a.phase || ""} onChange={v => updateAdjustment(i, { phase: v })}
+              items={[{ id: "opening", name: "Saldo awal" }, { id: "movement", name: "Mutasi" }]} placeholder="Tahap" />
+            {["debit", "credit", "evidence"].map(k => <input key={k} className={field} placeholder={{ debit: "Debit", credit: "Kredit", evidence: "Dasar eliminasi" }[k]}
+              value={a[k] || ""} onChange={e => updateAdjustment(i, { [k]: e.target.value })} />)}
+            <button className={field} onClick={() => setAdjustments(old => old.filter((_, n) => n !== i))}>Hapus</button>
+          </div>)}
+          <button className={field} disabled={adjustments.length >= 1000} onClick={() => {
+            setNoAdjustments(false); setAdjustments(old => [...old, { phase: "movement", debit: "", credit: "", evidence: "" }]);
+          }}>Tambah eliminasi</button>
+        </div>
+        <button className={button} disabled={busy || !!loadingMembers.length || !members.length || !title || !starts || !ends || (!adjustments.length && !noAdjustments)}
+          onClick={() => void mutate("create")}>Simpan rancangan</button>
+      </>}
+    </section>
+    <section className={panel}>
+      <h3 className="font-semibold">Riwayat konsolidasi</h3>
+      <Select value={selected} onChange={id => void selectRun(id).catch(e => setError(e.message))}
+        items={runs.map(r => ({ id: r.id, name: r.title + " · " + ({ draft: "Rancangan", approved: "Disetujui", discarded: "Dibatalkan" }[r.status as string] || r.status) }))}
+        placeholder="Pilih laporan" />
+      {run && <>
+        <p>{run.snapshot.starts_on} – {run.snapshot.ends_on} · {run.current_source ? "Sumber sesuai" : "Sumber berubah"}</p>
+        {!run.current_source && <p role="status">Buat rancangan baru untuk mencerminkan sumber terbaru.</p>}
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+          <thead><tr>{["Akun", "Saldo awal", "Debit", "Kredit", "Saldo akhir"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+          <tbody>{run.snapshot.rows.map((r: Row) => <tr key={r.account_id} className="border-t border-slate-300 dark:border-slate-700">
+            <td className="p-2">{r.code} · {r.name}</td>{["opening","debit","credit","closing"].map(k => <td key={k} className="p-2">{money(r[k])}</td>)}
+          </tr>)}</tbody>
+        </table></div>
+        <details><summary className="cursor-pointer">Rincian sumber dan eliminasi</summary>
+          {run.snapshot.sources.map((s: Row) => <p key={s.account_id} className="text-sm">{s.entity_code} · {s.account_code} → {accounts.find(a => a.id === s.target_id)?.code || s.target_id}
+            {" · "}Awal {money(s.opening)} · Debit {money(s.debit)} · Kredit {money(s.credit)}</p>)}
+          {run.config.adjustments.map((a: Row, i: number) => <p key={i} className="text-sm">
+            {accounts.find(x => x.id === a.account_id)?.code} · {a.phase === "opening" ? "Awal" : "Mutasi"} · Debit {money(a.debit)} · Kredit {money(a.credit)} · {a.evidence}
+          </p>)}
+        </details>
+        {run.status === "draft" && run.created_by !== user?.uid && can("erp.action.post-journal") &&
+          <button className={button} disabled={busy || !run.current_source} onClick={() => void mutate("approve")}>Setujui</button>}
+        {run.status === "draft" && run.created_by === user?.uid && can("erp.action.create-journal") &&
+          <button className={field} disabled={busy} onClick={() => void mutate("discard")}>Batalkan rancangan</button>}
+        {run.status === "approved" && run.current_source && can("erp.action.export-consolidation") &&
+          <div className="flex gap-2"><button className={field} disabled={busy} onClick={() => void download("pdf")}>Unduh PDF</button>
+            <button className={field} disabled={busy} onClick={() => void download("xlsx")}>Unduh Excel</button></div>}
+      </>}
+    </section>
   </div>;
 }
 

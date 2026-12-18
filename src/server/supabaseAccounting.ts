@@ -377,6 +377,18 @@ export async function accountingRestrictedFundReport(actor: Actor, entity: unkno
   const auth = args(actor);
   return rpc("accounting_restricted_fund_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, cutoff });
 }
+export async function accountingConsolidation(actor: Actor, entity: unknown, run: unknown) {
+  if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum induk.");
+  const auth = args(actor);
+  return rpc("accounting_consolidation_read", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, run: optionalId(run) });
+}
+export async function mutateAccountingConsolidation(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload) || !isAccountingId(payload.entity_id)) {
+    throw new AccountingError(400, "Permintaan konsolidasi tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_consolidation_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
 export async function mutateAccountingFund(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan aturan dana tidak valid.");

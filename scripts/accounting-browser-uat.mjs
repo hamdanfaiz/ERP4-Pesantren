@@ -82,7 +82,7 @@ export async function runAccountingBrowser(origin, { email, password }, { report
       throw new Error(error.message + ' · ' + state + ' · HTTP ' + failures.join(', '));
     }
     await evaluate(`(() => { const s = ${entitySelect}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(entity)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan', 'Pencocokan Bank', 'Utang Pemasok', 'Aset Tetap', 'RKAT vs Buku Besar', 'Penggunaan Dana', 'Jurnal Pengeluaran', 'Persediaan Sarana', 'Jurnal Koperasi', 'Pratinjau SPP', 'Jurnal Donasi']) {
+for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan', 'Pencocokan Bank', 'Konsolidasi', 'Utang Pemasok', 'Aset Tetap', 'RKAT vs Buku Besar', 'Penggunaan Dana', 'Jurnal Pengeluaran', 'Persediaan Sarana', 'Jurnal Koperasi', 'Pratinjau SPP', 'Jurnal Donasi']) {
       const tab = `Array.from(document.querySelectorAll('[aria-label="Bagian Akuntansi"] button')).find(b => b.textContent.trim() === ${JSON.stringify(label)})`;
       try { await wait(() => evaluate(`Boolean(${tab})`), 'Tab tidak ditemukan: ' + label); }
       catch (error) {
@@ -94,6 +94,10 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
       await pause(800);
       await wait(() => evaluate(`Boolean(document.querySelector("main") && !document.querySelector("main").innerText.includes("Fitur ini belum tersedia"))`),
         'Konten tab belum tersedia: ' + label);
+      if (label === 'Konsolidasi') {
+        await wait(() => evaluate('document.querySelector("main").innerText.includes("Neraca saldo konsolidasi")'),
+          'Formulir konsolidasi tidak tersedia.');
+      }
       if (label === 'Pratinjau SPP') {
         const cutoff = `Array.from(document.querySelectorAll('label')).find(e => e.textContent.includes('Tanggal batas'))?.querySelector('input')`;
         await wait(() => evaluate(`Boolean(${cutoff})`), 'Tanggal batas piutang tidak tersedia.');
