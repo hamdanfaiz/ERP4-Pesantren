@@ -78,7 +78,7 @@ export function setOfflineDeviceEnabled(scope: OfflineScope, enabled: boolean) {
   if (enabled) localStorage.setItem(key, "1"); else localStorage.removeItem(key);
   window.dispatchEvent(new Event(OFFLINE_PREF_CHANGED));
 }
-type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | `boarding-attendance:${string}`;
+type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | "academic-schedule" | `boarding-attendance:${string}`;
 export async function writeOfflineReference(scope: OfflineScope, name: ReferenceName, data: unknown) {
   if (!offlineDeviceEnabled(scope)) return;
   const key = offlineScopeKey(scope), id = key + ":" + name;
@@ -107,6 +107,10 @@ export async function clearOfflineReferences(scope: OfflineScope) {
   await transact<void>("references", "readwrite", (store, done) => {
     store.delete(IDBKeyRange.bound(key + ":", key + ":\uffff")); done();
   });
+}
+export async function removeOfflineReference(scope: OfflineScope, name: ReferenceName) {
+  const key = offlineScopeKey(scope);
+  await transact<void>("references", "readwrite", (store, done) => { store.delete(key + ":" + name); done(); });
 }
 export async function pruneOfflineReferences(scope: OfflineScope) {
   const key = offlineScopeKey(scope);

@@ -13,6 +13,8 @@ import { SupabaseAcademicReportPanel } from "./SupabaseAcademicReportPanel";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { findAcademicScheduleConflicts } from "../lib/academicScheduleConflicts";
 import { isRolePermissionAllowed } from "../rbac";
+import { OFFLINE_PREF_CHANGED, offlineDeviceEnabled, removeOfflineReference } from "../lib/offlineOutbox";
+import { loadOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint, type OfflineSchedule } from "../lib/offlineAcademicSchedule";
 
 type RecordRow = Record<string, any> & { id: string };
 type Student = { id: string; name: string; nis: string; className: string; organizationUnitId?: string | null; organizationUnitName?: string | null };
@@ -51,16 +53,19 @@ const TABS: Array<{ id: Tab; label: string; icon: React.ElementType }> = [
   { id: "curricula", label: "Kurikulum", icon: FileText },
 ];
 
+class AcademicRequestError extends Error {
+  constructor(message: string, public status: number, public code?: string) { super(message); }
+}
 async function requestAcademic(path: string, init: RequestInit = {}) {
-  const token = await getAccessToken();
-  if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
+  const token = await getAccessToken().catch(() => { throw new AcademicRequestError("Sesi Anda telah berakhir. Silakan masuk kembali.", 401); });
+  if (!token) throw new AcademicRequestError("Sesi Anda telah berakhir. Silakan masuk kembali.", 401);
   const headers = new Headers(init.headers || {});
   headers.set("Authorization", `Bearer ${token}`);
   headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Data akademik belum dapat diproses.");
+  if (!response.ok) throw new AcademicRequestError(payload.error || "Data akademik belum dapat diproses.", response.status, payload.code);
   return payload;
 }
 
@@ -179,6 +184,8 @@ export function SupabaseAcademicManager() {
   const isAdmin = role === "Admin" || role === "SuperAdmin";
   const academicRequestEpoch = useRef(0);
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
+  const [offlineSchedule, setOfflineSchedule] = useState<OfflineSchedule | null | undefined>(undefined);
+  const scheduleAccess = user ? scheduleAccessFingerprint(user) : "";
   const [unitFilter, setUnitFilter] = useState("all");
   const [activeTab, setActiveTab] = useState<Tab>("schedule");
   const canReadStudentRoster = isRolePermissionAllowed(role, "academic.field.student-roster", user?.modulePermissions);
@@ -302,14 +309,26 @@ export function SupabaseAcademicManager() {
     studentRosterRequestEpoch.current += 1;
     setStudentRosterLoading(false);
     setLoadingMoreKind(null);
-    if (!canManage || !user?.tenantId) { setSnapshot(EMPTY); setLoading(false); return; }
+    if (!canManage || !user?.tenantId) { setSnapshot(EMPTY); setOfflineSchedule(undefined); setLoading(false); return; }
     setLoading(true); setError("");
+    const showOffline = async () => {
+      const saved = unitFilter === "all" ? await loadOfflineSchedule(user).catch(() => null) : null;
+      if (requestEpoch !== academicRequestEpoch.current) return;
+      setSnapshot(EMPTY); setStudentRoster([]); setOfflineSchedule(saved);
+    };
     try {
+      if (!navigator.onLine) { await showOffline(); return; }
       const query = new URLSearchParams();
       if (unitFilter !== "all") query.set("unitId", unitFilter);
       const queryString = query.toString();
-      const payload = await requestAcademic("/api/academic/snapshot" + (queryString ? "?" + queryString : ""));
+      const payload = await requestAcademic("/api/academic/snapshot" + (queryString ? "?" + queryString : ""),
+        { signal: AbortSignal.timeout(15000) });
       if (requestEpoch !== academicRequestEpoch.current) return;
+      setOfflineSchedule(undefined);
+      if (unitFilter === "all" && Array.isArray(payload.schedules)) {
+        await saveOfflineSchedule(user, payload.schedules, payload.recordPages?.schedule?.hasMore === true).catch(() => {});
+        if (requestEpoch !== academicRequestEpoch.current) return;
+      }
       setSnapshot({
         schedules: Array.isArray(payload.schedules) ? payload.schedules : [],
         journals: Array.isArray(payload.journals) ? payload.journals : [],
@@ -336,11 +355,37 @@ export function SupabaseAcademicManager() {
       if (payload.unitsEnabled === true && isAdmin && canMapClassUnits) await refreshUnmappedClasses();
       else setUnmappedClasses(EMPTY_UNMAPPED_CLASSES);
     } catch (loadError: any) {
-      if (requestEpoch === academicRequestEpoch.current) { setSnapshot(EMPTY); setError(toERPUserMessage(loadError, "Data Akademik belum dapat dimuat.")); }
+      if (requestEpoch !== academicRequestEpoch.current) return;
+      if (loadError instanceof TypeError || (loadError instanceof DOMException && loadError.name === "TimeoutError")
+        || (loadError instanceof AcademicRequestError && loadError.status >= 500 && loadError.code !== "FEATURE_UNAVAILABLE")) {
+        await showOffline();
+      } else {
+        if (loadError instanceof AcademicRequestError && ([401, 403].includes(loadError.status) || loadError.code === "FEATURE_UNAVAILABLE")) {
+          await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "academic-schedule").catch(() => {});
+        }
+        if (requestEpoch === academicRequestEpoch.current) {
+          setOfflineSchedule(undefined); setSnapshot(EMPTY); setStudentRoster([]);
+          setError(toERPUserMessage(loadError, "Data Akademik belum dapat dimuat."));
+        }
+      }
     } finally { if (requestEpoch === academicRequestEpoch.current) setLoading(false); }
-  }, [canManage, canMapClassUnits, isAdmin, refreshUnmappedClasses, user?.tenantId, user?.uid, unitFilter]);
+  }, [canManage, canMapClassUnits, isAdmin, refreshUnmappedClasses, user, scheduleAccess, unitFilter]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const reload = () => { void refresh(); };
+    window.addEventListener("online", reload); window.addEventListener("offline", reload);
+    window.addEventListener(OFFLINE_PREF_CHANGED, reload);
+    const storage = (event: StorageEvent) => { if (event.key?.startsWith("erp4.offline-enabled.")) reload(); };
+    window.addEventListener("storage", storage);
+    return () => { window.removeEventListener("online", reload); window.removeEventListener("offline", reload);
+      window.removeEventListener(OFFLINE_PREF_CHANGED, reload); window.removeEventListener("storage", storage); };
+  }, [refresh]);
+  useEffect(() => {
+    if (!offlineSchedule) return;
+    const timer = window.setTimeout(() => setOfflineSchedule(null), Math.max(0, offlineSchedule.savedAt + 4 * 60 * 60 * 1000 - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [offlineSchedule]);
   useEffect(() => {
     setDiniyahRules([]); setDiniyahError(""); setDiniyahRuleId("");
     if (effectiveActiveTab !== "curricula" && effectiveActiveTab !== "assessment") return;
@@ -613,6 +658,29 @@ export function SupabaseAcademicManager() {
   };
 
   if (!canManage) return <section className="mx-auto max-w-4xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Akses Akademik tidak tersedia untuk akun ini.</section>;
+
+  if (offlineSchedule !== undefined) {
+    const saved = user && offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })
+      && offlineSchedule?.access === scheduleAccess && Date.now() - offlineSchedule.savedAt < 4 * 60 * 60 * 1000
+      && isRolePermissionAllowed(role, "academic.tab.schedule", user?.modulePermissions) ? offlineSchedule : null;
+    return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Jadwal KBM</h1>
+        <button type="button" className={buttonClass} onClick={() => void refresh()} disabled={loading}>
+          <RefreshCw className="h-4 w-4" />Coba muat ulang
+        </button>
+      </header>
+      <p role="status" className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-900 dark:text-amber-100">
+        {saved ? `Mode baca offline · Terakhir disimpan ${new Date(saved.savedAt).toLocaleString("id-ID")}. ${saved.partial ? "Sebagian jadwal ditampilkan." : ""}`
+          : "Jadwal offline belum tersedia. Hubungkan kembali perangkat untuk memuat data."}
+      </p>
+      {saved?.rows.map((row) => <article key={row.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
+        <h2 className="font-semibold text-slate-900 dark:text-white">{row.subject}</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">{row.day} · {row.time} · {row.className}</p>
+        <p className="text-sm text-slate-500">{[row.teacherName, row.room, row.organizationUnitName].filter(Boolean).join(" · ")}</p>
+      </article>)}
+    </main>;
+  }
 
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
