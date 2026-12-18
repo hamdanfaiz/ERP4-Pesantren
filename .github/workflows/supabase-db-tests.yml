@@ -600,6 +600,8 @@ jobs:
         run: npm run test:fund-period-report
         - name: Verify payment gateway adapter and simulator
           run: npm run test:payment-gateway
+        - name: Verify payment gateway in Chrome with synthetic responses
+          run: npm run test:payment-gateway-browser
       - name: Verify offline delivery deadline
         run: npm run test:offline-deadline
       - name: Verify boarding delay report
