@@ -11,6 +11,14 @@ import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offl
   pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
 
+const blockMessages: Record<NonNullable<OutboxSummary["blockReason"]>, string> = {
+  conflict: "Data di server telah berubah atau permintaan bertentangan. Periksa riwayat sebelum mencoba lagi.",
+  access: "Hak akses untuk catatan ini ditolak. Hubungi administrator bila diperlukan.",
+  invalid: "Data ditolak karena tidak memenuhi ketentuan. Periksa catatan di modul terkait.",
+  local: "Catatan lokal tidak dapat dibaca. Periksa riwayat sebelum menghapusnya.",
+  rejected: "Catatan ditolak. Periksa riwayat dan hak akses sebelum mencoba lagi.",
+};
+
 async function sendOperation(kind: OfflineOperation, record: Record<string, unknown>, scope: OfflineScope): Promise<number> {
   return withOfflineDeadline(async (signal) => {
     const token = await getAccessToken();
@@ -108,11 +116,13 @@ export function OfflineSyncStatus() {
     {allowed && <button className="mt-1 underline" disabled={!online && !enabled} onClick={() => void toggleOffline()}>
       {enabled ? "Nonaktifkan offline perangkat" : "Aktifkan offline perangkat"}
     </button>}
-    {entries.some(e => e.state === "blocked") && <p>Catatan ditolak atau perlu ditinjau. Periksa data dan hak akses sebelum mencoba lagi.</p>}
-    {entries.filter(e => e.state === "blocked").map(e => <div key={e.id} className="mt-2 flex gap-3 text-xs">
-      <span>{new Date(e.createdAt).toLocaleString("id-ID")}</span>
-      <button className="underline" onClick={() => void handle(e.id, false)}>Coba lagi</button>
-      <button className="underline" onClick={() => void handle(e.id, true)}>Hapus lokal</button>
+    {entries.some(e => e.state === "blocked") && <p>Sinkronisasi berikutnya menunggu catatan yang perlu ditinjau.</p>}
+    {entries.filter(e => e.state === "blocked").map(e => <div key={e.id} className="mt-2 text-xs">
+      <p>{new Date(e.createdAt).toLocaleString("id-ID")} · {blockMessages[e.blockReason || "rejected"]}</p>
+      <div className="mt-1 flex gap-3">
+        <button className="underline" onClick={() => void handle(e.id, false)}>Coba lagi</button>
+        <button className="underline" onClick={() => void handle(e.id, true)}>Hapus lokal</button>
+      </div>
     </div>)}
     {error && <p role="alert">{error}</p>}
   </aside>;
