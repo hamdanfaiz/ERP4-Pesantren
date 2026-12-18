@@ -5,7 +5,7 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
-import { summarizeFinanceCashflow } from "../utils/financeCashflow";
+import { financeCashflowReport, summarizeFinanceCashflow } from "../utils/financeCashflow";
 import { ERPTabs } from "../components/ERPDesignSystem";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { AccountingWorkspace } from "../components/AccountingWorkspace";
@@ -224,6 +224,19 @@ export function SupabaseFinanceBudgetManager() {
       if (format === "pdf") await downloadAccountingPdf(table, name + ".pdf");
       else downloadAccountingWorkbook(table, name + ".xlsx");
     } catch (e) { setError(toERPUserMessage(e, "Laporan anggaran belum dapat diunduh.")); }
+  }
+  async function exportCashflow(format: "pdf" | "xlsx") {
+    if (effectiveView !== "cashflow" || financeBooksLoading || financeBooksError || !can("erp.action.export-cashflow")
+      || !can("erp.field.finance-ledger") || !canReadFinanceAmounts) return;
+    try {
+      setError("");
+      const months = summarizeFinanceCashflow(financeBooks.ledger);
+      if (months.every(month => month.entryCount === 0)) return;
+      const report = financeCashflowReport(months);
+      const name = "arus-kas-" + months[0].key + "-" + months[months.length - 1].key;
+      if (format === "pdf") await downloadAccountingPdf(report, name + ".pdf");
+      else downloadAccountingWorkbook(report, name + ".xlsx");
+    } catch (e) { setError(toERPUserMessage(e, "Laporan arus kas belum dapat diunduh.")); }
   }
   const totals = useMemo(() => {
     const lines = activePlan?.lines || [];
@@ -445,6 +458,10 @@ export function SupabaseFinanceBudgetManager() {
             return months.every((month) => month.entryCount === 0)
               ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada posting buku Keuangan dalam 12 bulan terakhir.</p>
               : <>
+                {can("erp.action.export-cashflow") && !financeBooksError && <div className="flex flex-wrap gap-2">
+                  <button type="button" className={OUTLINE} onClick={() => void exportCashflow("pdf")}>Unduh PDF</button>
+                  <button type="button" className={OUTLINE} onClick={() => void exportCashflow("xlsx")}>Unduh Excel</button>
+                </div>}
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                   <Metric label="Penerimaan operasional" value={currency(totals.income)} />
                   <Metric label="Dana titipan masuk" value={currency(totals.custodialInflows)} />

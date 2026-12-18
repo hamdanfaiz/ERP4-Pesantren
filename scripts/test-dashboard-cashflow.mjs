@@ -44,7 +44,7 @@ const financeCashflowCompiled = ts.transpileModule(financeCashflowSource, {
   fileName: financeCashflowPath,
 }).outputText;
 const financeCashflowUrl = `data:text/javascript;base64,${Buffer.from(financeCashflowCompiled).toString("base64")}`;
-const { summarizeFinanceCashflow } = await import(financeCashflowUrl);
+const { summarizeFinanceCashflow, financeCashflowReport } = await import(financeCashflowUrl);
 const financeCashflow = summarizeFinanceCashflow([
   { type: "income", amount: 1_000_000, date: "2026-12-14T02:00:00Z" },
   { type: "custodial_inflow", amount: 200_000, date: "2026-12-14T02:00:00Z" },
@@ -54,6 +54,7 @@ const financeCashflow = summarizeFinanceCashflow([
   { type: "expense", amount: 10, date: "2026-11-30T17:01:00Z" },
   { type: "income", amount: 99, date: "not-a-date" },
   { type: "unknown", amount: 99, date: "2026-12-14T02:00:00Z" },
+  { type: "income", amount: null, date: "2026-12-14T02:00:00Z" },
 ], new Date("2026-12-14T02:00:00Z"), 2);
 assert.deepEqual(financeCashflow.map(({ key }) => key), ["2026-11", "2026-12"], "cashflow shows the requested Jakarta month range");
 assert.equal(financeCashflow[0].income, 25, "month boundaries follow Asia/Jakarta rather than UTC");
@@ -63,5 +64,11 @@ assert.equal(financeCashflow[1].expenses, 350_010, "month boundaries include pay
 assert.equal(financeCashflow[1].custodialReleases, 75_000, "wallet releases are disclosed separately");
 assert.equal(financeCashflow[1].netCashflow, 849_990, "wallet releases are not double-counted as cash outflow");
 assert.equal(financeCashflow[1].entryCount, 5, "invalid dates and unknown ledger entry types are excluded");
+const report = financeCashflowReport(financeCashflow);
+assert.equal(report.subtitle, "2026-11 – 2026-12");
+assert.deepEqual(report.rows[1].slice(1).map(c => c.text), ["1000000", "200000", "350010", "849990", "75000"]);
+assert.ok(report.rows.every(row => row.slice(1).every(cell => cell.numeric)));
+assert.throws(() => financeCashflowReport([]));
+assert.throws(() => financeCashflowReport([{ ...financeCashflow[0], income: Number.MAX_SAFE_INTEGER + 1 }]));
 
 console.log("Dashboard and ERP finance cash-flow accounting passed: Jakarta periods and custodial movements are handled without double counting.");

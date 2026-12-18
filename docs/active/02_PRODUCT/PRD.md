@@ -84,6 +84,8 @@ Register penggajian dapat menyimpan rincian iuran pemberi kerja per pegawai. Jum
 
 Laporan realisasi anggaran dapat diunduh sebagai PDF dan Excel untuk rencana unit yang dipilih, sesuai izin ekspor dan akses nominal. Sisa dihitung dari alokasi dikurangi realisasi tercatat.
 
+Arus kas tercatat 12 bulan dapat diunduh sebagai PDF atau Excel sesuai izin ekspor, akses buku dan nominal. Dana titipan masuk dan pelepasannya ditampilkan terpisah untuk menghindari penghitungan ganda.
+
 Laporan umur piutang, penerimaan tagihan, peringkat Tahfidz, rapor terbit, dan kehadiran asrama mendukung ekspor PDF dan Excel sesuai cakupan akses. Daftar tindak lanjut tagihan menampilkan tunggakan yang belum lunas dan mengecualikan pembayaran yang sedang menunggu verifikasi.
 
 Paket laporan nonlaba komparatif dapat diunduh dalam PDF atau Excel dari dua laporan yang disetujui dengan templat, unit, dan dana yang sama. Paket mencakup posisi keuangan, kinerja, perubahan aset neto, arus kas langsung, dan catatan kedua periode. Penyajian serta pengungkapan tetap memerlukan penelaahan akuntan.
