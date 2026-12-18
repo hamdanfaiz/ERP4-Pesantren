@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { FinanceReceivableAging } from "../src/components/FinanceReceivableAging";
 import { FinanceCollectionReport } from "../src/components/FinanceCollectionReport";
 import { TahfidzRankingExport } from "../src/components/TahfidzRankingExport";
-import { academicReportCardTable } from "../src/lib/academicReportExport";
+import { academicClassReportTable, academicReportCardTable } from "../src/lib/academicReportExport";
 import { boardingAttendanceReport } from "../src/lib/boardingAttendanceReport";
 
 const boarding = boardingAttendanceReport([
@@ -22,6 +22,13 @@ const cardTable = academicReportCardTable(card, "Semester 1");
 assert.equal(cardTable.rows[0][3].text, "85");
 assert.equal(cardTable.rows[0][4].text, "Tuntas");
 assert.throws(() => academicReportCardTable({ ...card, status: "validated" }, "Semester 1"));
+const classTable = academicClassReportTable([card, { ...card, studentName: "Santri B", nis: "" }], "Semester 1", "VII");
+assert.equal(classTable.rows.length, 2);
+assert.equal(classTable.rows[1][1].text, "");
+assert.equal(classTable.rows[0][5].text, "85");
+assert.throws(() => academicClassReportTable([], "Semester 1", "VII"));
+assert.throws(() => academicClassReportTable([{ ...card, status: "validated" }], "Semester 1", "VII"));
+assert.throws(() => academicClassReportTable([card], "Semester 1", "VIII"));
 
 const bill = { id: "b", santriName: "Santri Uji", type: "SPP", period: "Desember", amount: 100, paidAmount: 20, dueDate: "2026-12-01" };
 const aging = renderToStaticMarkup(<FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" />);

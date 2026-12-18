@@ -137,6 +137,26 @@ async function main() {
     const foreignSnapshot = await call(foreign, '/api/academic/snapshot', undefined, 200);
     assert.ok(!JSON.stringify(foreignSnapshot).includes(created.id), 'Academic tenant isolation');
 
+    const reportAction = (action, payload) => ({ action, payload, clientRequestId: randomUUID() });
+    await call(manager, '/api/academic/report-cards', reportAction('save_term', {
+      name: 'Semester Uji', startsOn: '2020-01-01', endsOn: '2100-12-31',
+    }), 201);
+    await call(manager, '/api/academic/report-cards', reportAction('assign_homeroom', {
+      classId, teacherUserId: teacher.uid,
+    }), 201);
+    const classExport = '/api/academic/class-report-export?classId=' + encodeURIComponent(classId);
+    const unpublished = await call(manager, classExport, undefined, 200);
+    assert.equal(unpublished.students.length, 0, 'Unpublished cards excluded');
+    await call(foreign, classExport, undefined, 403);
+    await call(manager, '/api/academic/class-report-export?classId=', undefined, 400);
+    await call(teacher, '/api/academic/report-cards', reportAction('save_comment', { studentId, comment: 'Catatan uji' }), 201);
+    await call(teacher, '/api/academic/report-cards', reportAction('validate_card', { studentId }), 201);
+    await call(manager, '/api/academic/report-cards', reportAction('publish_card', { studentId }), 201);
+    const published = await call(teacher, classExport, undefined, 200);
+    assert.equal(published.students.length, 1, 'Published homeroom card');
+    assert.equal(published.students[0].studentId, studentId);
+    assert.ok(published.students[0].lines.length > 0, 'Published assessment lines');
+
     const announcement = await call(manager, '/api/communication/announcements', { title: 'Pengumuman Uji',
       content: 'Isi sintetis', target: 'Semua Wali Santri', isUrgent: false }, 201);
     const waliAnnouncements = await call(wali, '/api/communication/announcements', undefined, 200);

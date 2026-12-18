@@ -16,3 +16,17 @@ export function academicReportCardTable(student: PublishedCard, term: string): E
     ...(student.comment ? { notes: "Catatan wali kelas: " + student.comment } : {}),
   };
 }
+
+export function academicClassReportTable(students: PublishedCard[], term: string, className: string): ExportTable {
+  if (!students.length || students.some(student => student.status !== "published" || !Array.isArray(student.lines) || student.className !== className)) {
+    throw new Error("Rapor kelas belum dapat diunduh.");
+  }
+  const rows = students.flatMap(student => (student.lines || []).map(line => [
+    { text: student.studentName }, { text: student.nis || "" }, { text: line.subject },
+    { text: line.assessmentType }, { text: line.category }, { text: String(line.score), numeric: true },
+    { text: line.remedialStatus === "Needed" ? "Perlu tindak lanjut" : line.remedialStatus === "None" ? "Tuntas" : "Status belum tersedia" },
+  ]));
+  if (!rows.length || rows.length > 5000) throw new Error("Jumlah rincian rapor berada di luar batas unduhan.");
+  return { title: "Rekap Rapor Akademik Kelas", subtitle: [term, className].filter(Boolean).join(" · "),
+    headers: ["Santri", "NIS", "Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", "Tindak lanjut"], rows };
+}

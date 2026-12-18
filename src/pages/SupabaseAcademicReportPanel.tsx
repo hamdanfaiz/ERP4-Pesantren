@@ -2,7 +2,7 @@ import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, FileText, Loader2 } from "lucide-react";
 import { getAccessToken } from "../authSession";
-import { academicReportCardTable } from "../lib/academicReportExport";
+import { academicClassReportTable, academicReportCardTable } from "../lib/academicReportExport";
 import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
 
 type ReportTerm = { id: string; name: string; startsOn: string; endsOn: string; status: string };
@@ -55,7 +55,7 @@ function lineLabel(status: string) {
   return status === "Needed" ? "Perlu tindak lanjut" : status === "None" ? "Tuntas" : "Status belum tersedia";
 }
 
-export function SupabaseAcademicReportPanel({ isAdmin }: { isAdmin: boolean }) {
+export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }: { isAdmin: boolean; canExportClass?: boolean }) {
   const [workspace, setWorkspace] = useState<ReportWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -68,6 +68,23 @@ export function SupabaseAcademicReportPanel({ isAdmin }: { isAdmin: boolean }) {
   const [classId, setClassId] = useState("");
   const [teacherUserId, setTeacherUserId] = useState("");
   const [comments, setComments] = useState<Record<string, string>>({});
+  const [exportClassId, setExportClassId] = useState("");
+  const [exporting, setExporting] = useState(false);
+
+  const exportClass = async (format: "pdf" | "xlsx") => {
+    if (!exportClassId || !canExportClass || exporting) return;
+    setExporting(true);
+    setError("");
+    try {
+      const data = await reportRequest("/api/academic/class-report-export?classId=" + encodeURIComponent(exportClassId)) as {
+        term: ReportTerm | null; className: string; students: ReportStudent[];
+      };
+      const table = academicClassReportTable(data.students, data.term?.name || "Semester", data.className);
+      if (format === "pdf") await downloadAccountingPdf(table, "rekap-rapor-kelas.pdf");
+      else downloadAccountingWorkbook(table, "rekap-rapor-kelas.xlsx");
+    } catch (cause) { setError(toERPUserMessage(cause, "Rekap rapor kelas belum dapat diunduh.")); }
+    finally { setExporting(false); }
+  };
 
   const exportCard = async (student: ReportStudent, format: "pdf" | "xlsx") => {
     try {
@@ -127,6 +144,16 @@ export function SupabaseAcademicReportPanel({ isAdmin }: { isAdmin: boolean }) {
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
     {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"><Check className="h-4 w-4" />{notice}</div>}
     {loading ? <div role="status" className="flex items-center gap-2 py-8 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat rapor semester…</div> : workspace && <>
+      {canExportClass && workspace.homerooms.length > 0 && <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 p-4 dark:border-white/10">
+        <label className="min-w-48 flex-1 text-sm text-slate-600 dark:text-slate-300">Rekap rapor terbit per kelas
+          <select className={fieldClass} value={exportClassId} onChange={event => setExportClassId(event.target.value)}>
+            <option value="">Pilih kelas</option>{workspace.homerooms.map(room => <option key={room.classId} value={room.classId}>{room.className}</option>)}
+          </select>
+        </label>
+        {(["pdf", "xlsx"] as const).map(format => <button key={format} type="button" disabled={!exportClassId || exporting}
+          onClick={() => void exportClass(format)} className={buttonClass}>Unduh {format === "pdf" ? "PDF" : "Excel"}</button>)}
+        <p className="w-full text-xs text-slate-500">Rekap mencakup rapor yang sudah diterbitkan pada semester terbuka.</p>
+      </div>}
       {isAdmin && <div className="grid gap-4 lg:grid-cols-3">
         <form className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-white/10" onSubmit={(event) => { event.preventDefault(); void act("save_term", { name: termName.trim(), startsOn, endsOn }); }}>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Semester terbuka</h3>

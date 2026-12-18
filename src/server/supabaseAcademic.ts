@@ -933,6 +933,17 @@ export async function getSupabaseAcademicReportWorkspace(tenantId: string, actor
   return result as Row;
 }
 
+export async function getPublishedAcademicClassStudentIds(tenantId: string, termId: string, classId: string) {
+  if (!isUuid(tenantId) || !isUuid(termId) || !classId || classId.length > 160) {
+    throw new SupabaseAcademicError(400, "Kelas atau semester tidak valid.");
+  }
+  const params = new URLSearchParams({ select: "student_id", tenant_id: "eq." + tenantId,
+    term_id: "eq." + termId, class_id: "eq." + classId, status: "eq.published", limit: "501" });
+  const rows = await request("/rest/v1/academic_report_cards?" + params.toString());
+  if (!Array.isArray(rows) || rows.length > 500) throw new SupabaseAcademicError(503, "Rekap rapor kelas melebihi batas layanan.");
+  return new Set<string>(rows.map(row => String(row.student_id)));
+}
+
 export async function applySupabaseAcademicReportAction(tenantId: string, actorId: string, role: string, input: unknown) {
   const expectedRole = academicExpectedRole(role);
   if (!expectedRole || !isUuid(actorId) || !input || typeof input !== "object" || Array.isArray(input)) {
