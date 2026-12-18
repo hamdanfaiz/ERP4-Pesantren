@@ -17,7 +17,7 @@ import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs"
 import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mutateAccountingFixedAsset,
   accountingBudget, mutateAccountingBudget, accountingFunds, mutateAccountingFund,
   accountingExpenses, mutateAccountingExpense, accountingCooperative, mutateAccountingCooperative,
-  accountingInventory, mutateAccountingInventory, payrollSnapshot, payrollRunDetail, mutatePayroll } from "./src/server/supabaseAccounting";
+  accountingInventory, mutateAccountingInventory, payrollSnapshot, payrollRunDetail, payrollAnnualRegister, mutatePayroll } from "./src/server/supabaseAccounting";
 import {
   IdentityConflictError,
   IdentityUnavailableError,
@@ -3691,6 +3691,14 @@ async function startServer() {
   });
   const accountingAssetPermissions = ["erp.field.accounting-amounts", "ga.tab.facilities", "ga.field.asset-values"];
   const payrollPermissions = ["erp.field.accounting-amounts", "hris.tab.payroll", "hris.field.employee-directory", "hris.field.payroll-amounts"];
+  app.get("/api/erp/accounting/payroll-annual", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of [...payrollPermissions, "hris.action.export-payroll"]) accountingPermission(actor, id);
+      return res.json(await payrollAnnualRegister(actor, req.query.entity, req.query.unit, req.query.year));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
   app.get("/api/erp/accounting/payroll", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {

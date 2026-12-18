@@ -88,6 +88,8 @@ jobs:
         run: npm run test:accounting-report-comparison
       - name: Verify accounting report exports
         run: npm run test:accounting-report-export
+      - name: Verify annual payroll report
+        run: npm run test:payroll-annual-report
       - name: Verify monthly PPh 21 estimate boundaries
         run: npm run test:pph21-monthly
       - name: Verify PPh 23 estimates

@@ -47,6 +47,7 @@
     "test:finance-discount-report": "tsx scripts/test-finance-discount-report.ts",
     "test:accounting-report-comparison": "tsx scripts/test-accounting-report-comparison.ts",
     "test:accounting-report-export": "tsx scripts/test-accounting-report-export.ts",
+    "test:payroll-annual-report": "tsx scripts/test-payroll-annual-report.ts",
     "test:pph21-monthly": "tsx scripts/test-pph21-monthly.ts",
     "test:pph23": "tsx scripts/test-pph23.ts",
     "test:pph-final-rent": "tsx scripts/test-pph-final-rent.ts",
