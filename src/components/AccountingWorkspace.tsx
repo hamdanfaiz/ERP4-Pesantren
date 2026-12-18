@@ -8,6 +8,7 @@ import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { PayrollRegister } from "./PayrollRegister";
 import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
+import { AccountingFundPeriodReport } from "./AccountingFundPeriodReport";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
 import { Pph23Estimator } from "./Pph23Estimator";
@@ -2017,6 +2018,9 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
           onNotes={setNotes} archived={archived} scope={
             (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit") + " · " +
             (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />}
+        <AccountingFundPeriodReport source={{ rows: result.rows || [], periodIncome: result.periodIncome, periodExpense: result.periodExpense, unmapped: result.unmapped, startsOn: result.startsOn, endsOn: result.endsOn }} fundNames={Object.fromEntries(funds.map(f => [f.id, f.name]))}
+          scope={result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit"}
+          canExport={can("erp.action.export-ledger")} />
         <p className="font-semibold">{archived ? "Laporan tersimpan" : "Pratinjau"} · {result.startsOn} – {result.endsOn}</p>
         <p>Aset {money(result.assets)} · Liabilitas {money(result.liabilities)} · {result.profile === "sak_emkm" || result.profile === "sak_ep" ? "Ekuitas" : "Aset neto"} {money(result.netAssetsIncludingResult)}</p>
         <p>Penghasilan {money(result.periodIncome)} · Beban {money(result.periodExpense)}</p>

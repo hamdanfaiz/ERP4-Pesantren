@@ -596,6 +596,8 @@ jobs:
       - name: Verify foundation annual reporting advisory
         run: npm run test:foundation-reporting-advisory
 
+      - name: Verify fund period report
+        run: npm run test:fund-period-report
       - name: Verify offline delivery deadline
         run: npm run test:offline-deadline
       - name: Verify boarding delay report

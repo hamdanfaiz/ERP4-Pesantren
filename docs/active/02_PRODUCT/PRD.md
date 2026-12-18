@@ -144,3 +144,7 @@ Pusat Data Analitik membandingkan arus kas bulanan yang telah berakhir dengan bu
 ## Rekap keterlambatan Asrama
 
 Asrama menyediakan rekap waktu kembali per santri menurut rentang tanggal pesantren. Petugas dengan akses pemrosesan dan identitas izin dapat melihat jumlah kembali, jumlah terlambat dan total menit keterlambatan. Ekspor PDF dan Excel menggunakan izin khusus. Catatan tanpa waktu lengkap dikecualikan dari perhitungan.
+
+### Penggunaan dana per periode
+
+Akuntansi menampilkan penghasilan, beban dan selisih menurut dana dari jurnal terposting pada templat laporan terpilih. Ekspor PDF dan Excel mengikuti izin ekspor dan tersedia setelah pencocokan total berhasil. Selisih tidak mewakili saldo kas.
