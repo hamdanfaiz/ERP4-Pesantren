@@ -144,3 +144,11 @@ Pegawai yang ditugaskan ke unit aktif dapat mengajukan pengeluaran untuk unit te
 - Aturan Diniyah disimpan secara berversi. Riwayat nilai dan transaksi lama dipertahankan. Pengumuman kelas baru memakai identitas referensi kelas dan relasi Wali–Santri yang aktif.
 - Migrasi 20270517–20270521 diuji di VQE. Uji transaksi tabungan menggunakan data sintetis dalam transaksi yang dibatalkan. Uji API penjadwalan memakai tenant sintetis yang telah dibersihkan. Rubrik Tahfidz berlaku saat ujian diselesaikan dan menyimpan versi yang dipakai. Jadwal historis hasil impor tidak otomatis diterbitkan. Pengujian produksi, rekonsiliasi ledger migrasi, serta bukti pemulihan cadangan tetap menjadi bagian prosedur penerapan Production.
 - Pengembangan lanjutan yang teridentifikasi di matriks memerlukan penetapan kebutuhan dan pengujian. Ketersediaan menu di sumber saja belum membuktikan aktivasi di setiap hosting.
+
+## Pembaruan penelusuran publik 18 Desember 2026
+
+Halaman [Keuangan](https://www.akademu.id/keuangan), [Akademik](https://www.akademu.id/akademik), [Tahfidz](https://www.akademu.id/tahfidz), [Boarding](https://www.akademu.id/boarding) dan [PPDB](https://www.akademu.id/ppdb) diperiksa kembali. Halaman publik menunjukkan alur penerimaan kas, jurnal dan kuitansi, jurnal mengajar dan rapor, setoran hingga sertifikat, izin dan kunjungan, serta kuota per jalur. Perilaku internal produk pembanding belum diverifikasi.
+
+[Add-on CBT](https://www.akademu.id/addon-cbt) menampilkan contoh kartu peserta dan penguncian perangkat. ERP4 menambahkan cetak kartu dari penugasan yang telah dimuat pada Hasil & Analitik, dengan izin khusus dan pembatasan 100 kartu. Kartu berisi nama, kelas dan ujian. Integrasi pengunci perangkat serta penilaian efektivitasnya masih perlu verifikasi terpisah. Bukti implementasi ada pada `src/components/CbtParticipantCards.tsx`, `src/lib/cbtParticipantCards.ts` dan `src/rbac.ts`.
+
+Jurnal KBM dapat masuk antrean terenkripsi dengan cakupan akun dan unit, sedangkan jadwal dapat dibaca dari salinan terakhir. Penyimpanan Akademik dan SDM memakai identitas permintaan yang sama ketika respons hilang. Bukti berada pada `src/lib/offlineAcademicJournal.ts`, `src/components/OfflineAcademicJournal.tsx`, `src/pages/SupabaseAcademicManager.tsx` dan `src/pages/SupabaseHrisManager.tsx`.

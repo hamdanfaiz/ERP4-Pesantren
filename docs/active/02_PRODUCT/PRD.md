@@ -84,6 +84,8 @@ Donasi dan Wakaf menyediakan simulasi zakat mal dan zakat fitrah dalam uang. Sim
 
 Laporan penerimaan donasi mengelompokkan transaksi terkonfirmasi menurut bulan dan jenis dana. Pengguna dengan izin ekspor dan akses nominal dapat mengunduh PDF atau Excel tanpa identitas donatur.
 
+CBT menyediakan kartu peserta yang dapat dicetak atau disimpan sebagai PDF dari penugasan yang dipilih pada hasil ujian. Kartu memuat nama, kelas dan judul ujian. Izin cetak dapat dibatasi bersama akses daftar peserta dan hasil. Pilihan dibatasi pada 100 penugasan pertama yang dimuat dan dapat dipersempit melalui pencarian.
+
 ## Penggunaan saat koneksi terputus
 
 Tahfidz dan kehadiran Asrama mendukung antrean lokal pada perangkat tepercaya yang diaktifkan oleh pengguna berizin saat daring. Daftar awal santri, referensi surah, dan daftar kehadiran yang dipilih disimpan terenkripsi dengan masa berlaku empat jam. Sesi yang masih berlaku diperlukan. Saat koneksi pulih, catatan dikirim ulang dengan identitas permintaan yang sama. Server memeriksa kembali izin, penugasan, dan referensi. Kehadiran yang berubah sejak salinan lokal dibuat ditahan untuk ditinjau. Modul lain tetap memerlukan koneksi sampai dukungan masing-masing diterapkan dan diuji. Rincian ada pada [Panduan mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).

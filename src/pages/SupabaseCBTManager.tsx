@@ -4,6 +4,7 @@ import { Activity, AlertCircle, BookOpen, Boxes, CalendarClock, CalendarDays, Ch
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { ERPTabs } from "../components/ERPDesignSystem";
+import { CbtParticipantCards } from "../components/CbtParticipantCards";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { buildCbtCalendarGrid, cbtTenantMonthKey, groupCbtExamsByTenantDate, shiftCbtCalendarMonth } from "../lib/cbtCalendar";
 import { toERPUserMessage } from "../utils/userMessages";
@@ -140,6 +141,9 @@ export function SupabaseCBTManager() {
     && isRolePermissionAllowed(role, "cbt.action.manage-assignments", user?.modulePermissions);
   const canManageSettings = isRolePermissionAllowed(role, "cbt.action.manage-settings", user?.modulePermissions);
   const canReadStudentRoster = isRolePermissionAllowed(role, "cbt.field.student-roster", user?.modulePermissions);
+  const canPrintParticipantCards = canReadStudentRoster
+    && isRolePermissionAllowed(role, "cbt.field.participant-results", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "cbt.action.print-participant-cards", user?.modulePermissions);
   const visibleTabs = [...CBT_REFERENCE_TABS, ...(legacyArchiveImportEnabled ? [{ id: "import" as const, label: "Impor Arsip", icon: <RefreshCw className="h-4 w-4" /> }] : [])]
     .filter((item) => isRolePermissionAllowed(role, `cbt.tab.${item.id}`, user?.modulePermissions));
   const tenantTimeZone = user?.tenantTimeZone || DEFAULT_TENANT_TIME_ZONE;
@@ -1177,6 +1181,7 @@ export function SupabaseCBTManager() {
       <div className="space-y-4 p-4">
         <label className="block max-w-md text-sm font-medium text-slate-700 dark:text-slate-200">Cari peserta, ujian, atau kelas<input aria-label="Cari peserta, ujian, atau kelas" className={FIELD + " mt-2"} value={resultsSearch} onChange={(event) => setResultsSearch(event.target.value)} placeholder="Ketik minimal 3 karakter" /></label>
         {resultsSearch.trim().length > 0 && Array.from(resultsSearch.trim()).length < 3 && <p className="text-xs text-slate-500">Masukkan minimal 3 karakter untuk mencari.</p>}
+        {canPrintParticipantCards && resultsPage.items.length > 0 && <CbtParticipantCards key={resultsSearch} rows={resultsPage.items} />}
         {resultsPageLoading && !resultsPage.items.length ? <div role="status" className="flex items-center gap-2 rounded-xl bg-slate-50 p-5 text-sm text-slate-500 dark:bg-white/5"><Loader2 className="h-4 w-4 animate-spin" />Memuat hasil ujian…</div> : resultsPageError && !resultsPage.items.length ? <div role="alert" className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">{resultsPageError}</div> : resultsPage.items.length ? <>
           {resultsPageError && <div role="alert" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">{resultsPageError}</div>}
           <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-white/5"><tr><th className="p-3">Santri</th><th className="p-3">Ujian</th><th className="p-3">Kelas</th><th className="p-3">Status</th><th className="p-3">Nilai</th><th className="p-3">Keputusan</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{resultsPage.items.map((result) => <tr key={result.assignmentId}><td className="p-3 font-medium text-slate-800 dark:text-slate-100">{result.studentName}</td><td className="p-3">{result.examTitle}</td><td className="p-3">{result.className || "—"}</td><td className="p-3">{cbtStatusLabel(result.status)}</td><td className="p-3">{result.score == null ? "—" : result.score}</td><td className="p-3">{result.passed == null ? "—" : result.passed ? "Lulus" : "Belum lulus"}</td></tr>)}</tbody></table></div>
