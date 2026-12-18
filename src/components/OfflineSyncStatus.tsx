@@ -1,0 +1,103 @@
+import React, { useEffect, useState } from "react";
+import { getAccessToken } from "../authSession";
+import { useAuth } from "../contexts/AuthContext";
+import { isRolePermissionAllowed } from "../rbac";
+import { supabase } from "../utils/supabase";
+import { publicRuntimeConfigValue } from "../runtimeConfig";
+import { supabaseRuntimeEnabled } from "../runtimeBackend";
+import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlineProfile";
+import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
+  retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineTahfidz,
+  type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
+
+async function sendTahfidz(record: Record<string, unknown>, scope: OfflineScope): Promise<number> {
+  const token = await getAccessToken();
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch("/api/tahfidz/records", { method: "POST", signal: controller.signal,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ record, offlineScope: scope }), cache: "no-store" });
+    if (!response.ok) return response.status;
+    const result = await response.json().catch(() => null);
+    return result?.success === true && typeof result.recordId === "string" ? response.status : 503;
+  } finally { window.clearTimeout(timeout); }
+}
+
+export function OfflineSyncStatus() {
+  const { user, role } = useAuth();
+  const [entries, setEntries] = useState<OutboxSummary[]>([]);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [error, setError] = useState("");
+  const [enabled, setEnabled] = useState(false);
+  const allowed = Boolean(supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_TAHFIDZ_RUNTIME_ENABLED"))
+    && user && isRolePermissionAllowed(role, "tahfidz.action.record-setoran", user.modulePermissions));
+  const tenantId = user?.tenantId || "", actorId = user?.uid || "";
+  useEffect(() => {
+    if (!tenantId || !actorId) { setEntries([]); setError(""); return; }
+    const scope = { tenantId, actorId };
+    setEnabled(offlineDeviceEnabled(scope));
+    let live = true, running = false;
+    const refresh = async () => {
+      try {
+        const rows = await listOfflineEntries(scope);
+        if (live) setEntries(rows);
+      } catch { if (live) setEntries([]); }
+    };
+    const sync = async () => {
+      if (!live || running || !navigator.onLine || !allowed) return;
+      running = true;
+      try { await syncOfflineTahfidz(scope, sendTahfidz); if (live) setError(""); }
+      catch { if (live) setError("Antrean lokal belum dapat diperiksa."); }
+      finally { running = false; if (live) void refresh(); }
+    };
+    const update = () => { void refresh(); void sync(); };
+    const connection = () => { setOnline(navigator.onLine); update(); };
+    update();
+    window.addEventListener(OUTBOX_CHANGED, update);
+    window.addEventListener("online", connection);
+    window.addEventListener("offline", connection);
+    const timer = window.setInterval(update, 15000);
+    return () => {
+      live = false; window.clearInterval(timer);
+      window.removeEventListener(OUTBOX_CHANGED, update);
+      window.removeEventListener("online", connection); window.removeEventListener("offline", connection);
+    };
+  }, [tenantId, actorId, allowed]);
+  async function handle(id: string, discard: boolean) {
+    if (discard && !window.confirm("Hapus setoran lokal yang ditolak ini? Periksa riwayat sebelum menghapus.")) return;
+    try {
+      await (discard ? discardBlockedOffline : retryBlockedOffline)({ tenantId, actorId }, id);
+      setError("");
+    } catch { setError("Antrean lokal belum dapat diperbarui."); }
+  }
+  async function toggleOffline() {
+    const scope = { tenantId, actorId };
+    if (!enabled && !window.confirm("Aktifkan penggunaan offline pada perangkat tepercaya ini? Daftar santri Tahfidz disimpan terenkripsi di browser selama paling lama 4 jam.")) return;
+    try {
+      setOfflineDeviceEnabled(scope, !enabled);
+      setEnabled(!enabled);
+      if (enabled) { clearOfflineProfilePointer(); await clearOfflineReferences(scope); }
+      else if (user) {
+        const { data } = await supabase.auth.getSession();
+        await saveOfflineProfile(user, data.session?.expires_at);
+      }
+      setError("");
+    } catch { setError("Pengaturan offline belum dapat disimpan."); }
+  }
+  if (!user || (!allowed && !entries.length && online && !error)) return null;
+  return <aside aria-live="polite" className="fixed bottom-4 right-4 z-40 max-w-sm rounded-xl border border-amber-500/50 bg-slate-900 p-3 text-sm text-white shadow-lg">
+    {!online && <p className="font-semibold">Koneksi terputus</p>}
+    {entries.length > 0 && <p className="font-semibold">{entries.length} setoran dalam antrean lokal</p>}
+    {allowed && <button className="mt-1 underline" disabled={!online && !enabled} onClick={() => void toggleOffline()}>
+      {enabled ? "Nonaktifkan offline perangkat" : "Aktifkan offline perangkat"}
+    </button>}
+    {entries.some(e => e.state === "blocked") && <p>Setoran ditolak atau perlu ditinjau. Periksa data dan hak akses sebelum mencoba lagi.</p>}
+    {entries.filter(e => e.state === "blocked").map(e => <div key={e.id} className="mt-2 flex gap-3 text-xs">
+      <span>{new Date(e.createdAt).toLocaleString("id-ID")}</span>
+      <button className="underline" onClick={() => void handle(e.id, false)}>Coba lagi</button>
+      <button className="underline" onClick={() => void handle(e.id, true)}>Hapus lokal</button>
+    </div>)}
+    {error && <p role="alert">{error}</p>}
+  </aside>;
+}

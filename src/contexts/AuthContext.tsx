@@ -6,6 +6,8 @@ import { UserRole } from '../rbac';
 import { normalizeTenantTimeZone } from '../lib/tenantTimeZone';
 import { toERPUserMessage } from '../utils/userMessages';
 import { isPasswordRecoveryCallback } from '../utils/passwordRecoveryRoute';
+import { clearOfflineReferences, setOfflineDeviceEnabled } from '../lib/offlineOutbox';
+import { clearOfflineProfilePointer, readOfflineProfile, saveOfflineProfile } from '../lib/offlineProfile';
 
 export interface AuthUser {
   uid: string;
@@ -66,6 +68,7 @@ class AuthProfileAccessError extends Error {
     this.name = 'AuthProfileAccessError';
   }
 }
+class AuthProfileUnavailableError extends Error {}
 
 function profileToAuthUser(uid: string, email: string | null, profile: Record<string, any>): AuthUser {
   const role = profile.role as UserRole;
@@ -116,6 +119,7 @@ async function loadUserProfile(authUser: SupabaseAuthUser, accessToken: string):
   const response = await fetch('/api/auth/profile', {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: 'no-store',
+    signal: AbortSignal.timeout(12000),
   });
   if (response.status === 401 || response.status === 403 || response.status === 404) {
     const message = response.status === 404
@@ -126,7 +130,8 @@ async function loadUserProfile(authUser: SupabaseAuthUser, accessToken: string):
     throw new AuthProfileAccessError(message);
   }
   if (!response.ok) {
-    throw new Error('Profil akun tidak dapat diverifikasi. Silakan coba kembali.');
+    if (response.status >= 500) throw new AuthProfileUnavailableError('Layanan profil belum tersedia.');
+    throw new AuthProfileAccessError('Profil akun tidak dapat diverifikasi. Silakan masuk kembali.');
   }
 
   const payload = await response.json().catch(() => null);
@@ -184,8 +189,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               if (!mounted || currentRevision !== revision) return;
               setUser(session.user);
               setRole(session.role);
-            } catch {
+              void saveOfflineProfile(session.user, authSession.expires_at).catch(() => {});
+            } catch (error) {
               if (!mounted || currentRevision !== revision) return;
+              if (error instanceof TypeError || error instanceof AuthProfileUnavailableError
+                || (error instanceof DOMException && error.name === 'TimeoutError')) {
+                const cached = await readOfflineProfile(authUser.id, authSession.expires_at);
+                if (!mounted || currentRevision !== revision) return;
+                if (cached) { setUser(cached); setRole(cached.role); return; }
+              }
+              clearOfflineProfilePointer();
               setUser(null);
               setRole('Public');
               if (!preserveAuthCallbackSession.current) {
@@ -243,6 +256,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const session = await loadUserProfile(data.user, data.session.access_token);
       setUser(session.user);
       setRole(session.role);
+      void saveOfflineProfile(session.user, data.session.expires_at).catch(() => {});
     } catch (error: any) {
       if (authenticatedUser) {
         try { await supabase.auth.signOut({ scope: 'local' }); } catch { /* Reject only this browser session if profile validation fails. */ }
@@ -259,6 +273,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const logout = async () => {
     profileRefreshRevision.current += 1;
+    clearOfflineProfilePointer();
+    if (user?.tenantId && user.uid) {
+      const scope = { tenantId: user.tenantId, actorId: user.uid };
+      try { setOfflineDeviceEnabled(scope, false); await clearOfflineReferences(scope); } catch { /* Local storage may be unavailable. */ }
+    }
     await supabase.auth.signOut();
     setAuthSession(null);
     setUser(null);
@@ -306,6 +325,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     setUser(session.user);
     setRole(session.role);
+    void saveOfflineProfile(session.user, authSession.expires_at).catch(() => {});
   }, []);
 
   useEffect(() => {

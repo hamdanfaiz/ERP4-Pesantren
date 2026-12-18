@@ -1,0 +1,22 @@
+# Mode luring dan pemulihan koneksi
+
+## Cakupan
+
+Build produksi menyediakan shell aplikasi tersimpan melalui service worker pada HTTPS atau localhost. Pengguna Tahfidz yang memiliki izin mencatat setoran dapat mengaktifkan offline pada perangkat tepercaya saat layanan tersedia. Daftar awal santri yang boleh diakses dan referensi surah tersimpan di IndexedDB selama maksimal empat jam. Pencarian luring terbatas pada daftar yang telah tersimpan. Pencatatan setoran masuk antrean lokal. Tab lain dan modul lain tetap membutuhkan layanan daring sampai alurnya mendapat dukungan dan pengujian tersendiri.
+
+Login pertama memerlukan internet. Pemulihan sesi luring memerlukan sesi Supabase yang masih berlaku pada tab tersebut dan profil yang sebelumnya berhasil diverifikasi. Masa berlaku profil dibatasi empat jam dan tidak melampaui masa sesi. Penolakan akses oleh server tidak mengaktifkan akses dari cache. Saat keluar, preferensi dan referensi lokal dibersihkan. Antrean yang belum terkirim tetap terpisah menurut pengguna dan tenant agar dapat dilanjutkan setelah masuk kembali. Jangan gunakan perangkat bersama untuk mode ini.
+
+## Sinkronisasi dan konflik
+
+Payload antrean dan referensi dienkripsi dengan AES-GCM menggunakan kunci non-ekstrak per pengguna dan tenant dalam penyimpanan browser. Perlindungan ini tidak melindungi perangkat yang telah dikuasai penyerang atau skrip berbahaya pada origin yang sama. Browser dapat menghapus penyimpanan lokal, sehingga antrean belum merupakan cadangan permanen.
+
+Tab bersaing memperoleh lease melalui transaksi IndexedDB. Lease memiliki batas waktu dan token untuk mencegah tab lama menghapus pekerjaan yang telah diambil tab lain. Permintaan menggunakan UUID yang tetap pada percobaan ulang. Server memeriksa identitas tenant dan pengguna, hak akses, penugasan, dan referensi serta menggunakan mekanisme idempotensi setoran. Kegagalan jaringan, 408, 429 dan 5xx dicoba ulang dengan jeda bertambah hingga lima menit. Sesi kedaluwarsa memerlukan login kembali. Penolakan lain ditahan untuk ditinjau, dicoba ulang, atau dihapus secara sadar setelah riwayat diperiksa.
+
+Shell dan konfigurasi publik saja dicache oleh service worker. API dan berkas privat tidak dicache oleh worker. Versi baru menunggu siklus aktivasi service worker browser. Buka aplikasi saat daring sebelum menggunakan mode luring dan pastikan versi terbaru telah dimuat.
+
+## Validasi dan penerapan
+
+- `node scripts/test-offline-outbox-browser.mjs` menguji IndexedDB, enkripsi, isolasi, kehilangan respons, percobaan ulang, dan klaim bersamaan di Chrome.
+- Setelah build, `node scripts/test-offline-outbox-browser.mjs --shell` juga menguji shell saat server mati dan pembatasan konfigurasi yang disimpan.
+- Uji staging perlu mencakup login daring, aktivasi perangkat, setoran saat koneksi putus, pemulihan koneksi, pengulangan dari beberapa tab, pembatalan hak, sesi kedaluwarsa, dan pemeriksaan satu catatan di server. Gunakan data sintetis serta hapus fixture setelah uji.
+- Aktifkan penggunaan perangkat secara bertahap setelah uji staging. Untuk modul berikutnya, klasifikasikan operasi, referensi minimum, konflik, dan idempotensi server terlebih dahulu. Posting keuangan dan perubahan sensitif tetap memerlukan validasi daring sampai tersedia rancangan dan pengujian khusus.

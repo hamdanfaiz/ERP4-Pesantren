@@ -5002,6 +5002,11 @@ async function startServer() {
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadTahfidzActor(uid);
       requireTahfidzRolePermission(actor, "tahfidz.action.record-setoran");
+      // A replay must never be accepted under a different signed-in account or tenant.
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== actor.uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       const result = await recordSupabaseTahfidzSetoran(actor.tenantId, actor.uid, actor.role, actor.name, req.body?.record);
       return res.status(result.alreadyRecorded ? 200 : 201).json(result);
     } catch (error) { return tahfidzRouteError(res, error); }
