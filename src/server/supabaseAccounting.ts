@@ -370,6 +370,13 @@ export async function accountingFunds(actor: Actor, entity: unknown) {
   const auth = args(actor);
   return rpc("accounting_fund_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
 }
+export async function accountingRestrictedFundReport(actor: Actor, entity: unknown, cutoff: unknown) {
+  if (!isAccountingId(entity) || typeof cutoff !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) {
+    throw new AccountingError(400, "Pilih badan hukum dan tanggal laporan.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_restricted_fund_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, cutoff });
+}
 export async function mutateAccountingFund(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan aturan dana tidak valid.");

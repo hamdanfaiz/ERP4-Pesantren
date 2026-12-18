@@ -16,7 +16,7 @@ import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
 import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mutateAccountingFixedAsset,
-  accountingBudget, mutateAccountingBudget, accountingFunds, mutateAccountingFund,
+  accountingBudget, mutateAccountingBudget, accountingFunds, accountingRestrictedFundReport, mutateAccountingFund,
   accountingExpenses, mutateAccountingExpense, accountingCooperative, mutateAccountingCooperative,
   accountingInventory, mutateAccountingInventory, payrollSnapshot, payrollRunDetail, payrollAnnualRegister, mutatePayroll } from "./src/server/supabaseAccounting";
 import {
@@ -3906,6 +3906,14 @@ async function startServer() {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       accountingPermission(actor, "erp.field.accounting-amounts");
       return res.json(await accountingFunds(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/restricted-fund-report", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingRestrictedFundReport(actor, req.query.entity, req.query.cutoff));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/fund-mutations", requireAuth, async (req, res) => {

@@ -62,6 +62,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "export-budget-realization": "Mengekspor realisasi anggaran",
   "export-cashflow": "Mengekspor arus kas tercatat",
   "export-tax-register": "Mengekspor register pajak",
+  "export-restricted-funds": "Mengekspor pertanggungjawaban dana terikat",
   transfers: "Transfer dan pengeluaran antar-unit",
   billing: "Tagihan antar-unit",
   registry: "Registri unit",
