@@ -106,3 +106,9 @@ Pada Pusat Data Analitik → Tren Keuangan, periksa perubahan arus kas bulan yan
 Pada Akuntansi → Penggajian, pilih unit dan tahun. Pengguna dengan izin ekspor penggajian dapat mengunduh PDF atau Excel. Rekap menggabungkan penggajian berstatus disetujui per pegawai dan menampilkan jumlah bulan tercatat, gaji pokok, tunjangan, bonus, pajak dipotong, potongan lain dan gaji bersih. Bulan tanpa catatan tidak dihitung. Rekap ini mendukung pencocokan internal dan belum merupakan bukti potong resmi atau pelaporan pajak. Batas ekspor adalah 5.000 pegawai per unit dan tahun.
 
 Sumber laporan adalah `payroll_annual_register` pada migrasi `20270609000000`. Uji SQL mencakup pemisahan unit, tahun, status persetujuan dan akses langsung.
+
+### Rekonsiliasi pajak bulanan
+
+Pada Akuntansi → Pajak, pilih badan hukum dan rentang hingga 366 hari, lalu tampilkan rekonsiliasi. Laporan merangkum saldo awal, pencatatan disetujui, pelunasan, koreksi yang disetujui, dan saldo akhir per bulan, jenis pajak, dan arah utang atau piutang. Pelunasan dan koreksi memakai tanggal jurnal terposting. Persetujuan yang diberikan kemudian dapat mengubah laporan periode terdahulu. Ekspor PDF dan Excel mengikuti izin ekspor register pajak serta akses nominal.
+
+Laporan ini mendukung pencocokan internal dengan jurnal dan bukti pajak. Pelaporan resmi tetap memerlukan pemeriksaan ketentuan dan dokumen yang berlaku. Sumber data adalah `accounting_tax_reconciliation` pada migrasi `20270616000000`. Pengujian cutoff dan akses tersedia pada `supabase/tests/accounting_presentation_tax.test.sql`.

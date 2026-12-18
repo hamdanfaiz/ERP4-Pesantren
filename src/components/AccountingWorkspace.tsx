@@ -363,6 +363,45 @@ const taxTypes: Row[] = [
   { id: "pph_other", name: "PPh lainnya" }, { id: "ppn_input", name: "PPN masukan" },
   { id: "ppn_output", name: "PPN keluaran" }, { id: "other", name: "Pajak lainnya" },
 ];
+function TaxReconciliation({ entity, starts, ends, canExport }: { entity: string; starts: string; ends: string; canExport: boolean }) {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    setBusy(true); setError(""); setRows(null);
+    try {
+      const result = await request("tax-reconciliation?" + new URLSearchParams({ entity, starts, ends }));
+      setRows(result.rows || []);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const display: Row[] = (rows || []).map(r => ({ ...r, month: String(r.month).slice(0, 7),
+    type: taxTypes.find(t => t.id === r.tax_type)?.name || r.tax_type,
+    directionName: r.direction === "payable" ? "Utang" : "Piutang" }));
+  async function exportReport(format: "pdf" | "xlsx") {
+    const table = tabularReport("Rekonsiliasi pajak bulanan", starts + " – " + ends,
+      [["Bulan", "month"], ["Jenis", "type"], ["Arah", "directionName"], ["Awal", "opening", true],
+       ["Tercatat", "added", true], ["Dilunasi", "settled", true], ["Koreksi", "corrected", true], ["Akhir", "closing", true]], display);
+    table.summary = ["Laporan pencocokan internal berdasarkan tanggal efektif jurnal. Verifikasi dengan dokumen dan pelaporan pajak resmi."];
+    try {
+      if (format === "pdf") await downloadAccountingPdf(table, "rekonsiliasi-pajak.pdf");
+      else downloadAccountingWorkbook(table, "rekonsiliasi-pajak.xlsx");
+    } catch (e) { setError((e as Error).message); }
+  }
+  return <div className={panel}><h3 className="font-semibold">Pencocokan saldo pajak bulanan</h3>
+    <p className="text-sm text-slate-500">Saldo awal, pencatatan, pelunasan, koreksi, dan saldo akhir menurut tanggal efektif. Gunakan periode di atas, maksimal 366 hari.</p>
+    <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || !entity || !starts || !ends} onClick={() => void load()}>Tampilkan saldo pajak</button>
+      {rows && canExport && <><button className={field} onClick={() => void exportReport("pdf")}>Unduh PDF</button>
+        <button className={field} onClick={() => void exportReport("xlsx")}>Unduh Excel</button></>}</div>
+    {error && <p role="alert">{error}</p>}
+    {rows?.length === 0 && <p className="text-sm">Belum ada catatan pajak pada periode ini.</p>}
+    {display.length > 0 && <div className="overflow-x-auto"><table className="w-full text-sm text-left">
+      <thead><tr>{["Bulan", "Jenis", "Arah", "Awal", "Tercatat", "Dilunasi", "Koreksi", "Akhir"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+      <tbody>{display.map(r => <tr key={r.month + r.tax_type + r.direction} className="border-t border-slate-700">
+        <td className="p-2">{r.month}</td><td>{r.type}</td><td>{r.directionName}</td>
+        {["opening", "added", "settled", "corrected", "closing"].map(k => <td key={k} className="p-2 whitespace-nowrap">{money(r[k])}</td>)}
+      </tr>)}</tbody></table></div>}
+  </div>;
+}
 function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
@@ -481,6 +520,8 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
     </div>)}</>}
     {error && <p role="alert">{error}</p>}
   </div>
+  {can("erp.field.accounting-amounts") && <TaxReconciliation key={entity + starts + ends} entity={entity} starts={starts} ends={ends}
+    canExport={can("erp.action.export-tax-register")} />}
   <Pph21MonthlyEstimator />
   <Pph21AnnualEstimator />
   <Pph23Estimator onPrepare={can("erp.action.manage-accounting") ? (base, tax) => prepareTax("pph23", base, tax) : undefined}
