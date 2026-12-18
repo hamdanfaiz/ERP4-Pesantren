@@ -4848,6 +4848,7 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(donationReadback.campaigns.find((item) => item.id === donationCampaign.id)?.current, 250000);
     assert.equal(donationReadback.donors.find((item) => item.id === donationDonor.id)?.lifetime, 250000);
     assert.equal(donationReadback.donations.find((item) => item.id === donationTransaction.id)?.campaignTitle, donationCampaignInput.title);
+    assert.equal(donationReadback.donations.find((item) => item.id === donationTransaction.id)?.amountExact, '250000.00');
     assert.equal(donationReadback.summary.totalConfirmed, 250000);
     assert.equal(donationReadback.summary.waqfAssetValue, 50000000);
 

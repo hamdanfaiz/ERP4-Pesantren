@@ -39,6 +39,12 @@ Pada Donasi & Wakaf → Ringkasan, masukkan jumlah jiwa dan nilai rupiah per jiw
 
 Perhitungan berada di `src/lib/zakatFitrahEstimate.ts`. Tarif mengikuti penetapan setempat dan tidak diisi otomatis. [Panduan BAZNAS](https://www.baznas.go.id/zakatfitrah) menjelaskan pilihan pembayaran serta penetapan nilai menurut periode.
 
+### Laporan penerimaan donasi
+
+Pada Donasi & Wakaf → Transaksi, pilih rentang tanggal pada Laporan penerimaan donasi. Unduh PDF atau Excel untuk rekap bulanan menurut jenis dana. Hanya penerimaan terkonfirmasi yang dihitung. Laporan menggunakan zona waktu pesantren dan tidak menyertakan identitas donatur. Izin ekspor serta akses nominal diperlukan.
+
+Perhitungan memakai nilai desimal dari catatan sumber melalui `src/lib/donationReceiptReport.ts`. Snapshot Donasi dibatasi 10.000 transaksi. Jika batas terlampaui, layanan meminta peninjauan kapasitas laporan sebelum data dapat dimuat.
+
 E-Rapor Akademik yang sudah terbit dapat diunduh sebagai PDF atau Excel dari kartu santri. Ekspor memakai nilai dan catatan yang tersedia pada rapor terbit sesuai akses pengguna.
 
 ### Simulasi zakat mal
