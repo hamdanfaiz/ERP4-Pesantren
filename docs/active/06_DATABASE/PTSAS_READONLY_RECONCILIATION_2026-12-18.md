@@ -105,6 +105,8 @@ Pencarian teks `CREATE TABLE` dalam migrasi 202704–202705 menghasilkan 59 dekl
 
 Ledger VQE `vqemuyzveuirlkvdggjd` memuat 214 versi dan seluruh nama cocok dengan source yang diperiksa. Semua 47 nama tabel yang belum ditemukan di PTSAS juga ditemukan dalam katalog `public` VQE. Pemeriksaan ini membaca metadata saja. Kesamaan nama dan keberadaan tabel belum membuktikan kesamaan definisi atau keamanan promosi data.
 
+Seluruh 191 tabel public PTSAS dan 238 tabel public VQE mengaktifkan serta memaksa RLS. Tidak ada izin SELECT efektif untuk `anon`. Izin SELECT efektif untuk `authenticated` ditemukan pada `candidate_documents`, `candidates`, `profiles`, `tenants`, dan `user_profiles` di kedua proyek. Pemeriksaan izin tabel tidak menggantikan pengujian kebijakan RLS dan fungsi RPC dengan akun uji.
+
 ### Sidik katalog PTSAS dan VQE
 
 [SQL baca-saja](PTSAS_VQE_CATALOG_FINGERPRINT_READ_ONLY.sql) membandingkan sidik metadata objek non-ekstensi pada `public` dan `private`. Hasil 18 Desember tercatat di bawah. Arah tambahan mengikuti VQE.
