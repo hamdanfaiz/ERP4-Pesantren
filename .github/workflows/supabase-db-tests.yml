@@ -221,8 +221,8 @@ jobs:
 
       - name: Verify internal technical terms stay out of user-facing screens
         run: npm run test:ui-copy
-        - name: Verify PPDB selection preview scoring
-          run: npx tsx scripts/test-ppdb-selection-preview.ts
+      - name: Verify PPDB selection preview scoring
+        run: npx tsx scripts/test-ppdb-selection-preview.ts
 
       - name: Verify trusted reverse proxy hop configuration
         run: npm run test:trusted-proxy-hops
