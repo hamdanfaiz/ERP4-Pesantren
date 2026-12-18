@@ -153,10 +153,10 @@ export async function listSupabaseFinanceSnapshot(
   }
   const [studentBillRows, candidateBillRows, expenseRows, ledgerRows, students, controls, feeTypes, expenseCategories, classes] = await Promise.all([
     canReadBills && role === "Walisantri" && guardianStudentIds.length > 0
-      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
-      : canReadBills && isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc") : Promise.resolve([]),
+      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
+      : canReadBills && isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc") : Promise.resolve([]),
     canReadBills && role === "Walisantri" && guardianCandidateIds.length > 0
-      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id", "bill_date.desc,id.desc", { student_id: "is.null", candidate_id: "in.(" + guardianCandidateIds.join(",") + ")" })
+      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "is.null", candidate_id: "in.(" + guardianCandidateIds.join(",") + ")" })
       : Promise.resolve([]),
     canReadExpenses && isAdmin
       ? tenantRows("finance_expenses", tenantId, "id,unit_id,category,description,amount,expense_date,status,department,requester_user_id,requester_name,reviewed_by_user_id,reviewed_at,rejection_reason,created_at", "expense_date.desc,id.desc")
@@ -172,6 +172,8 @@ export async function listSupabaseFinanceSnapshot(
       ? tenantRows("master_data_records", tenantId, "id,name,status", "name.asc,id.asc", { category: "eq.Kelas" }) : Promise.resolve([]),
   ]);
   const billRows = [...studentBillRows, ...candidateBillRows];
+  const discountFor = (row: Row): Row | undefined => Array.isArray(row.finance_bill_discounts)
+    ? row.finance_bill_discounts[0] : row.finance_bill_discounts || undefined;
   const classNames = new Map(classes.map((row: Row) => [String(row.id), String(row.name || "")]));
   const normalizedExpenses = expenseRows.map((row) => ({
     id: String(row.id), category: String(row.category), description: String(row.description), amount: Number(row.amount),
@@ -185,6 +187,8 @@ export async function listSupabaseFinanceSnapshot(
   const normalizedBills = billRows.map((row) => ({
     id: String(row.id), santriId: row.student_id ? String(row.student_id) : "", santriName: String(row.student_name), grade: String(row.grade || ""), isCandidate: !row.student_id && !!row.candidate_id,
     type: String(row.fee_type), period: String(row.period), amount: Number(row.amount), paidAmount: Number(row.paid_amount),
+    ...(discountFor(row) ? { discount: { grossAmount: Number(discountFor(row)!.gross_amount),
+      amount: Number(discountFor(row)!.discount_amount), reason: String(discountFor(row)!.reason) } } : {}),
     status: String(row.status), date: String(row.bill_date), dueDate: row.due_date || null, paymentMethod: row.payment_method || null,
     proofFile: canRead("finance.field.payment-proof") ? row.proof_file || null : null,
     proofAvailable: canRead("finance.field.payment-proof") && row.proof_storage_provider === "supabase" && typeof row.proof_storage_path === "string",
@@ -239,6 +243,16 @@ export async function createSupabaseFinanceBills(tenantIdentifier: string, actor
   if (!expected || !["admin", "super_admin"].includes(expected) || !value || typeof value !== "object" || Array.isArray(value)) throw new SupabaseFinanceError(403, "Hanya Admin tenant yang dapat menerbitkan tagihan.");
   const input = value as Row;
   const requestId = validRequestId(input.clientRequestId);
+  let discount: { amount: number; reason: "scholarship" | "discount" } | undefined;
+  if (input.discount !== undefined) {
+    const d = input.discount;
+    if (installments || !d || typeof d !== "object" || Array.isArray(d)
+      || !Number.isSafeInteger(d.amount) || d.amount <= 0
+      || !["scholarship", "discount"].includes(d.reason)) {
+      throw new SupabaseFinanceError(400, "Potongan atau beasiswa tidak valid.");
+    }
+    discount = { amount: d.amount, reason: d.reason };
+  }
   if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 500) throw new SupabaseFinanceError(400, "Jumlah tagihan harus 1 sampai 500.");
   const items = input.items.map((entry: any) => {
     const studentId = String(entry?.studentId || "").trim();
@@ -257,6 +271,13 @@ export async function createSupabaseFinanceBills(tenantIdentifier: string, actor
   const namesById = new Map(references.map((row) => [String(row.id), String(row.name)]));
   if (namesById.size !== feeTypeIds.length) throw new SupabaseFinanceError(400, "Pilih jenis tagihan aktif yang tersedia pada tenant ini.");
   const normalizedItems = items.map((item) => ({ studentId: item.studentId, feeType: namesById.get(item.feeTypeReferenceId)!, period: item.period, amount: item.amount, ...(item.dueDate ? { dueDate: item.dueDate } : {}), ...(item.paymentType ? { paymentType: item.paymentType } : {}) }));
+  if (discount) {
+    if (normalizedItems.some((item) => discount!.amount >= item.amount)) throw new SupabaseFinanceError(400, "Potongan harus lebih kecil dari nominal tagihan.");
+    const discountedItems = normalizedItems.map(({ amount, ...item }) => ({
+      ...item, grossAmount: amount, discountAmount: discount!.amount, discountReason: discount!.reason,
+    }));
+    return rpc("create_tenant_discounted_bills", { t: tenantId, a: actorId, r: expected, items: discountedItems, req: requestId });
+  }
   if (installments) {
     if (normalizedItems.length < 2 || normalizedItems.some((item) => !item.dueDate)) throw new SupabaseFinanceError(400, "Cicilan memerlukan sedikitnya dua tagihan dengan jatuh tempo.");
     return rpc("create_tenant_finance_installment_bills", { t: tenantId, a: actorId, r: expected, items: normalizedItems, req: requestId });
