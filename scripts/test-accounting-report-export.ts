@@ -58,6 +58,9 @@ assert.equal(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji").rows[0]
 assert.match(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", false, "75").subtitle || "", /Iuran pemberi kerja/);
 assert.doesNotMatch(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", true, "75").subtitle || "", /Iuran pemberi kerja/);
 assert.throws(() => payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", false, "-1"));
+assert.equal(payrollReportTable([{ ...payrollLine, employerAllocation: "75" }], "2027-01-01", "Unit Uji", false, "75").rows[0].at(-1)?.text, "75");
+assert.throws(() => payrollReportTable([{ ...payrollLine, employerAllocation: "74" }], "2027-01-01", "Unit Uji", false, "75"));
+assert.equal(payrollReportTable([{ ...payrollLine, employerAllocation: "75" }], "2027-01-01", "Unit Uji", true, "75").rows[0].at(-1)?.text, "1000");
 assert.throws(() => payrollReportTable([{ ...payrollLine, net: "999" }], "2027-01-01", "Unit Uji"));
 assert.throws(() => payrollReportTable([payrollLine, payrollLine], "2027-01-01", "Unit Uji", true));
 assert.deepEqual(position.rows.slice(-3).map(row => row[3].text), ["100", "20", "80"]);

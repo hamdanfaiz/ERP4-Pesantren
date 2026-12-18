@@ -28,6 +28,8 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
   const [month, setMonth] = useState("");
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [employerAmount, setEmployerAmount] = useState("0");
+  const [allocateEmployer, setAllocateEmployer] = useState(false);
+  const [allocations, setAllocations] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [data, setData] = useState<{ employees: Row[]; runs: Row[] }>({ employees: [], runs: [] });
   const [detail, setDetail] = useState<Row | null>(null);
@@ -45,7 +47,10 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
   }, [entity, unit, request]);
   const updateLine = (i: number, key: keyof Line, value: string) => setLines(old => old.map((l, n) => n === i ? { ...l, [key]: value } : l));
   const selected = new Set(lines.map(l => l.employeeId).filter(Boolean));
-  const validEmployer = /^\d{1,14}$/.test(employerAmount) && (BigInt(employerAmount) === 0n || Boolean(mapping.employerExpenseAccountId
+  const allocationValid = lines.every(l => l.employeeId && /^\d{1,14}$/.test(allocations[l.employeeId] || ""));
+  const allocationTotal = allocationValid ? lines.reduce((sum, l) => sum + BigInt(allocations[l.employeeId]), 0n).toString() : "";
+  const effectiveEmployerAmount = allocateEmployer ? allocationTotal : employerAmount;
+  const validEmployer = /^\d{1,14}$/.test(effectiveEmployerAmount) && (BigInt(effectiveEmployerAmount) === 0n || Boolean(mapping.employerExpenseAccountId
     && mapping.employerLiabilityAccountId && ![mapping.payableAccountId, mapping.taxAccountId, mapping.deductionAccountId].includes(mapping.employerLiabilityAccountId)));
   const valid = Boolean(unit && month && validEmployer && ["expenseAccountId", "payableAccountId", "taxAccountId", "deductionAccountId"].every(k => mapping[k])
     && new Set([mapping.payableAccountId, mapping.taxAccountId, mapping.deductionAccountId]).size === 3
@@ -57,7 +62,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
       const full = { ...payload, entityId: entity };
       const lease = await pendingMutationIds.acquire("erp:payroll:" + payload.action, { tenant: user?.tenantId, actor: user?.uid, payload: full });
       await request("payroll-mutations", { requestId: lease.requestId, payload: full });
-      lease.clear(); setLines([emptyLine()]); setEmployerAmount("0"); setReason(""); setDetail(null);
+      lease.clear(); setLines([emptyLine()]); setEmployerAmount("0"); setAllocateEmployer(false); setAllocations({}); setReason(""); setDetail(null);
       const r = await request("payroll?" + new URLSearchParams({ entity, ...(unit ? { unit } : {}) }));
       setData({ employees: r.employees || [], runs: r.runs || [] }); await onChanged();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -85,7 +90,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
     <div className={panel}><h3 className="font-semibold">Register penggajian</h3>
-      <label className="grid gap-1 text-sm">Unit<select className={input} value={unit} disabled={busy} onChange={e => { setUnit(e.target.value); setLines([emptyLine()]); }}>
+      <label className="grid gap-1 text-sm">Unit<select className={input} value={unit} disabled={busy} onChange={e => { setUnit(e.target.value); setLines([emptyLine()]); setAllocations({}); }}>
         <option value="">Semua unit</option>{units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
       </select></label>
       {unit && loaded && data.employees.length > 500 && <p role="alert">Daftar pegawai melebihi 500. Pembagian unit perlu ditinjau sebelum pengajuan.</p>}
@@ -96,16 +101,20 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
       <div className="flex flex-wrap gap-3">{accountSelect("expenseAccountId", "Akun beban gaji", "expense")}
         {accountSelect("payableAccountId", "Utang gaji bersih", "liability")}{accountSelect("taxAccountId", "Utang pajak", "liability")}
         {accountSelect("deductionAccountId", "Utang potongan lain", "liability")}</div>
-      <label className="grid gap-1 text-sm">Total iuran pemberi kerja (Rp)<input className={input} inputMode="numeric" value={employerAmount} onChange={e => setEmployerAmount(e.target.value)} /></label>
-      {/^\d{1,14}$/.test(employerAmount) && BigInt(employerAmount) > 0n && <div className="flex flex-wrap gap-3">
+      <label className="flex gap-2 text-sm"><input type="checkbox" checked={allocateEmployer} onChange={e => { setAllocateEmployer(e.target.checked); setAllocations({}); }} />Rinci iuran pemberi kerja per pegawai</label>
+      <label className="grid gap-1 text-sm">Total iuran pemberi kerja (Rp)<input className={input} inputMode="numeric" value={effectiveEmployerAmount} readOnly={allocateEmployer} onChange={e => setEmployerAmount(e.target.value)} /></label>
+      {allocateEmployer && <p className="text-sm">Masukkan nominal iuran yang telah ditetapkan untuk setiap pegawai, termasuk 0 bila tidak ada. Iuran tidak mengurangi gaji bersih.</p>}
+      {/^\d{1,14}$/.test(effectiveEmployerAmount) && BigInt(effectiveEmployerAmount) > 0n && <div className="flex flex-wrap gap-3">
         {accountSelect("employerExpenseAccountId", "Beban iuran pemberi kerja", "expense")}
         {accountSelect("employerLiabilityAccountId", "Utang iuran pemberi kerja", "liability")}</div>}
-      <div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr><th>Pegawai</th>{fields.map(([k, label]) => <th key={k}>{label}</th>)}<th>Aksi</th></tr></thead>
+      <div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr><th>Pegawai</th>{fields.map(([k, label]) => <th key={k}>{label}</th>)}{allocateEmployer && <th>Iuran pemberi kerja</th>}<th>Aksi</th></tr></thead>
         <tbody>{lines.map((l, i) => <tr key={i}><td><select className={input} value={l.employeeId} onChange={e => updateLine(i, "employeeId", e.target.value)}>
           <option value="">Pilih pegawai</option>{data.employees.filter(x => x.id === l.employeeId || !selected.has(x.id)).map(x =>
             <option key={x.id} value={x.id}>{x.employee_number} · {x.full_name}</option>)}</select></td>
           {fields.map(([k, label]) => <td key={k}><input aria-label={label + " baris " + (i + 1)} className={input + " w-28"} inputMode="numeric"
             value={l[k]} onChange={e => updateLine(i, k, e.target.value)} /></td>)}
+          {allocateEmployer && <td><input aria-label={"Iuran pemberi kerja baris " + (i + 1)} className={input + " w-28"} inputMode="numeric" disabled={!l.employeeId}
+            value={allocations[l.employeeId] || ""} onChange={e => setAllocations(old => ({ ...old, [l.employeeId]: e.target.value }))} /></td>}
           <td><button className={input} disabled={lines.length === 1} onClick={() => setLines(old => old.filter((_, n) => n !== i))}>Hapus</button></td></tr>)}</tbody></table></div>
       {/^\d{4}-(0[1-9]|1[01])$/.test(month) && <PayrollPph21Assistant employees={data.employees as Array<{ id: string; full_name: string; employee_number: string }>}
         selectedIds={[...selected]} onApply={(employeeId, tax) => setLines(old => old.map(l => l.employeeId === employeeId ? { ...l, tax } : l))} />}
@@ -113,7 +122,8 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
         selectedIds={[...selected]} month={month} onApply={(employeeId, tax) => setLines(old => old.map(l => l.employeeId === employeeId ? { ...l, tax } : l))} />
       <div className="flex flex-wrap gap-2"><button className={input} disabled={lines.length >= 500 || selected.size >= data.employees.length}
         onClick={() => setLines(old => [...old, emptyLine()])}>Tambah pegawai</button>
-        <button className={action} disabled={busy || !valid} onClick={() => void mutate({ action: "submit", unitId: unit, month: month + "-01", ...mapping, employerAmount, items: lines })}>Ajukan</button></div>
+        <button className={action} disabled={busy || !valid} onClick={() => void mutate({ action: "submit", unitId: unit, month: month + "-01", ...mapping,
+          employerAmount: effectiveEmployerAmount, items: lines, ...(allocateEmployer ? { employerAllocations: lines.map(l => ({ employeeId: l.employeeId, amount: allocations[l.employeeId] })) } : {}) })}>Ajukan</button></div>
     </div>}
     <div className={panel}><h3 className="font-semibold">Daftar penggajian</h3>
       {data.runs.length === 200 && <p>Daftar menampilkan 200 penggajian terbaru. Pilih unit untuk mempersempit.</p>}
@@ -122,9 +132,10 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
         <span>{r.month} · {units.find(u => u.id === r.unit_id)?.name || "Unit"} · {r.employee_count} pegawai · {money(r.net)}</span>
         <span>{{ pending: "Menunggu pemeriksaan", approved: "Disetujui", rejected: "Ditolak" }[r.status as string] || r.status}</span>
         <button className={input} disabled={busy} onClick={() => void openRun(r.id)}>Rincian</button></div>)}
-      {detail && <div className="space-y-3">{BigInt(detail.employerAmount || "0") > 0n && <p>Iuran pemberi kerja: {money(detail.employerAmount)}</p>}<div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr><th>Pegawai</th>{fields.map(([k, label]) => <th key={k}>{label}</th>)}<th>Bersih</th>{can("hris.action.export-payroll") && <th>Aksi</th>}</tr></thead>
+      {detail && <div className="space-y-3">{BigInt(detail.employerAmount || "0") > 0n && <p>Iuran pemberi kerja: {money(detail.employerAmount)}</p>}<div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr><th>Pegawai</th>{fields.map(([k, label]) => <th key={k}>{label}</th>)}<th>Bersih</th>{detail.items?.some((x: Row) => x.employerAllocation != null) && <th>Iuran pemberi kerja</th>}{can("hris.action.export-payroll") && <th>Aksi</th>}</tr></thead>
         <tbody>{(detail.items || []).map((x: Row) => <tr key={x.employeeId}><td>{x.number} · {x.name}</td>
           {fields.map(([k]) => <td key={k}>{money(x[k])}</td>)}<td>{money(x.net)}</td>
+          {detail.items?.some((row: Row) => row.employerAllocation != null) && <td>{x.employerAllocation == null ? "—" : money(x.employerAllocation)}</td>}
           {can("hris.action.export-payroll") && <td><button className={input} onClick={() => void exportRun("pdf", x.employeeId)}>Slip PDF</button></td>}</tr>)}</tbody></table></div>
         {can("hris.action.export-payroll") && <div className="flex flex-wrap gap-2">
           <button className={input} onClick={() => void exportRun("pdf")}>Unduh register PDF</button>
