@@ -3,7 +3,7 @@ export type OfflineScope = { tenantId: string; actorId: string };
 export type OutboxState = "pending" | "leased" | "blocked";
 export type OfflineOperation = "tahfidz" | "boarding-attendance" | "academic-journal";
 type Entry = {
-  id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number;
+  id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number; queueOrder?: number;
   state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number; kind?: OfflineOperation;
 };
 export type OutboxSummary = Pick<Entry, "id" | "createdAt" | "state" | "attempts"> & { kind: OfflineOperation };
@@ -133,7 +133,13 @@ export async function enqueueOffline(scope: OfflineScope, id: string, kind: Offl
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(key, id) },
     await scopeKey(key, true), new TextEncoder().encode(JSON.stringify(record)));
   const entry: Entry = { id, kind, scope: key, iv, ciphertext, createdAt: Date.now(), state: "pending", attempts: 0, nextAttempt: 0 };
-  await transact<void>("entries", "readwrite", (store, done) => { store.add(entry); done(); });
+  await transact<void>("entries", "readwrite", (store, done) => {
+    const current = store.index("scope").getAll(key);
+    current.onsuccess = () => {
+      const previous = (current.result as Entry[]).reduce((max, e) => Math.max(max, e.queueOrder ?? e.createdAt), 0);
+      store.add({ ...entry, queueOrder: Math.max(entry.createdAt, previous + 1) }); done();
+    };
+  });
   changed();
 }
 export function enqueueTahfidz(scope: OfflineScope, id: string, record: Record<string, unknown>) {
@@ -143,7 +149,7 @@ export async function listOfflineEntries(scope: OfflineScope): Promise<OutboxSum
   const key = offlineScopeKey(scope);
   return transact("entries", "readonly", (store, done) => {
     const q = store.index("scope").getAll(key);
-    q.onsuccess = () => done((q.result as Entry[]).sort((a, b) => a.createdAt - b.createdAt)
+    q.onsuccess = () => done((q.result as Entry[]).sort((a, b) => (a.queueOrder ?? a.createdAt) - (b.queueOrder ?? b.createdAt))
       .map(({ id, createdAt, state, attempts, kind }) => ({ id, createdAt, state, attempts, kind: kind || "tahfidz" })));
   });
 }
@@ -166,9 +172,10 @@ async function claim(scope: string, now: number): Promise<Entry | null> {
     q.onsuccess = () => {
       const entries = q.result as Entry[];
       if (entries.some(e => e.state === "leased" && (e.leaseUntil || 0) > now)) { done(null); return; }
-      const next = entries.filter(e => e.state !== "blocked" && e.nextAttempt <= now)
-        .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))[0];
-      if (!next) { done(null); return; }
+      const next = entries.filter(e => e.state !== "blocked")
+        .sort((a, b) => (a.queueOrder ?? a.createdAt) - (b.queueOrder ?? b.createdAt) || a.id.localeCompare(b.id))[0];
+      // A delayed retry must finish before a later write can overtake it.
+      if (!next || next.nextAttempt > now) { done(null); return; }
       const leased: Entry = { ...next, state: "leased", lease: crypto.randomUUID(), leaseUntil: now + 60000, attempts: next.attempts + 1 };
       store.put(leased); done(leased);
     };

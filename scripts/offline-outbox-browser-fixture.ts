@@ -141,9 +141,13 @@ async function run() {
   };
   await Promise.all([syncOfflineTahfidz(scope, send), syncOfflineTahfidz(scope, send)]);
   assert(calls === 1 && applied.size === 1, "concurrent claim");
+  const later = crypto.randomUUID();
+  await enqueueTahfidz(scope, later, { clientRequestId: later });
+  await syncOfflineTahfidz(scope, send);
+  assert(Number(calls) === 1, "later write cannot overtake delayed retry");
   await new Promise(resolve => setTimeout(resolve, 2200));
   await syncOfflineTahfidz(scope, send);
-  assert(Number(calls) === 2 && applied.size === 1 && (await listOfflineEntries(scope)).length === 0, "idempotent retry");
+  assert(Number(calls) === 3 && Number(applied.size) === 2 && (await listOfflineEntries(scope)).length === 0, "ordered idempotent retry");
   const blocked = crypto.randomUUID();
   await enqueueTahfidz(scope, blocked, { clientRequestId: blocked });
   await syncOfflineTahfidz(scope, async () => 403);
