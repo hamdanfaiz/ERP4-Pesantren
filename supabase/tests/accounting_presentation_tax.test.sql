@@ -13,7 +13,7 @@ INSERT INTO public.profiles(tenant_id,user_id,email,display_name,role,status) VA
 DO $$
 DECLARE t uuid:='c1000000-0000-4000-8000-000000000001'; a uuid:='c1000000-0000-4000-8000-000000000011';
   b uuid:='c1000000-0000-4000-8000-000000000012'; e uuid; cash uuid; income uuid; tax uuid; per uuid;
-  j uuid; s uuid; rule uuid; entry_id uuid; pol uuid; outp jsonb; measure uuid;
+  j uuid; s uuid; rule uuid; entry_id uuid; pol uuid; outp jsonb; measure uuid; rev uuid; v uuid;
 BEGIN
   e:=(public.accounting_mutate(t,a,'admin',gen_random_uuid(),'{"action":"create_entity","code":"T","name":"Uji"}')->>'id')::uuid;
   cash:=(public.accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_account','entityId',e,
@@ -47,6 +47,37 @@ BEGIN
     'id',entry_id,'journalId',s,'lineNo',1,'evidence','Setoran uji'));
   outp:=public.accounting_tax_report(t,a,'admin',e,'2026-01-01','2026-12-31',0);
   IF outp->'entries'->0->>'outstanding' <> '0' THEN RAISE EXCEPTION 'Tax settlement mismatch'; END IF;
+  outp:=public.accounting_tax_reconciliation(t,a,'admin',e,'2026-06-01','2026-06-01');
+  IF outp->'rows'->0->>'added' IS DISTINCT FROM '25' OR outp->'rows'->0->>'settled' IS DISTINCT FROM '0'
+    OR outp->'rows'->0->>'closing' IS DISTINCT FROM '25' THEN RAISE EXCEPTION 'Tax cutoff mismatch'; END IF;
+  outp:=public.accounting_tax_reconciliation(t,a,'admin',e,'2026-06-02','2026-06-30');
+  IF outp->'rows'->0->>'opening' IS DISTINCT FROM '25' OR outp->'rows'->0->>'settled' IS DISTINCT FROM '25'
+    OR outp->'rows'->0->>'closing' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Tax roll-forward mismatch'; END IF;
+  j:=(public.accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_journal','entityId',e,
+    'date','2026-07-01','description','Pajak koreksi','lines',jsonb_build_array(
+    jsonb_build_object('accountId',cash,'debit','30','credit','0'),
+    jsonb_build_object('accountId',tax,'debit','0','credit','30'))))->>'id')::uuid;
+  PERFORM public.accounting_mutate(t,b,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',e,'id',j));
+  entry_id:=(public.accounting_tax_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_entry','entityId',e,
+    'ruleId',rule,'date','2026-07-01','journalId',j,'lineNo',2,'baseAmount','1200','taxAmount','30','evidence','Bukti koreksi'))->>'id')::uuid;
+  PERFORM public.accounting_tax_mutate(t,b,'admin',gen_random_uuid(),jsonb_build_object('action','approve_entry','entityId',e,'id',entry_id));
+  rev:=(public.accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','reverse_journal',
+    'entityId',e,'id',j,'date','2026-07-05','description','Pembalik pajak'))->>'id')::uuid;
+  PERFORM public.accounting_mutate(t,b,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',e,'id',rev));
+  v:=(public.accounting_tax_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','request_void','entityId',e,
+    'id',entry_id,'journalId',rev,'lineNo',2,'reason','Koreksi uji'))->>'id')::uuid;
+  PERFORM public.accounting_tax_mutate(t,b,'admin',gen_random_uuid(),jsonb_build_object('action','approve_void','entityId',e,'id',v));
+  outp:=public.accounting_tax_reconciliation(t,a,'admin',e,'2026-07-01','2026-07-04');
+  IF outp->'rows'->0->>'closing' IS DISTINCT FROM '30' THEN RAISE EXCEPTION 'Tax correction cutoff mismatch'; END IF;
+  outp:=public.accounting_tax_reconciliation(t,a,'admin',e,'2026-07-05','2026-07-31');
+  IF outp->'rows'->0->>'opening' IS DISTINCT FROM '30' OR outp->'rows'->0->>'corrected' IS DISTINCT FROM '30'
+    OR outp->'rows'->0->>'closing' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'Tax correction roll-forward mismatch'; END IF;
+  BEGIN
+    PERFORM public.accounting_tax_reconciliation(t,a,'admin',e,'2025-01-01','2027-01-01');
+    RAISE EXCEPTION 'Tax period limit missing';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  IF has_function_privilege('authenticated','public.accounting_tax_reconciliation(uuid,uuid,text,uuid,date,date)','EXECUTE') THEN
+    RAISE EXCEPTION 'Tax reconciliation exposed'; END IF;
   pol:=(public.accounting_presentation_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create',
     'entityId',e,'name','Uji penyajian','rationale','Dasar uji','mappings',jsonb_build_array(
     jsonb_build_object('accountId',income,'category','operating'))))->>'id')::uuid;

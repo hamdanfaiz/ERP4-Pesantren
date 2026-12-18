@@ -181,6 +181,16 @@ export async function accountingTaxLines(actor: Actor, entity: unknown, search: 
   const auth = args(actor);
   return rpc("accounting_tax_journal_lines", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, search });
 }
+export async function accountingTaxReconciliation(actor: Actor, query: Record<string, unknown>) {
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  if (!isAccountingId(query.entity) || typeof query.starts !== "string" || typeof query.ends !== "string" ||
+      !date.test(query.starts) || !date.test(query.ends) || query.starts > query.ends) {
+    throw new AccountingError(400, "Periode pajak tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_tax_reconciliation", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, starts: query.starts, ends: query.ends });
+}
 export async function mutateAccountingTax(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan pajak tidak valid.");
