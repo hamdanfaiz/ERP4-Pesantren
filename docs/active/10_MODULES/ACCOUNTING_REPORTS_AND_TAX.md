@@ -60,6 +60,12 @@ Pada bagian Perpajakan, buka Simulasi PPh 23. Pilih jenis transaksi yang telah d
 
 Pada Perpajakan, buka Simulasi PPN untuk penyerahan dalam negeri yang menggunakan dasar umum PMK 131/2024. Masukkan harga sebelum PPN dan pilih dasar yang telah ditetapkan petugas pajak. Pilihan nilai lain menggunakan 11/12 harga sebagai dasar dan tarif 12%. Pilihan harga jual penuh menggunakan tarif 12% atas harga tersebut. Simulasi tidak menentukan apakah layanan pendidikan dibebaskan atau apakah transaksi memakai dasar khusus. Periksa ketentuan yang berlaku dan faktur sebelum mencatat. Hasil tidak disimpan. Rujukan [PMK 131/2024](https://www.pajak.go.id/id/peraturan/ob1jjz41VB-131-tahun-2024) dan [penjelasan DJP](https://pajak.go.id/id/siaran-pers/ppn-2025-kebijakan-baru-beban-pajak-tetap-ringan-untuk-masyarakat).
 
+### Simulasi PPh final sewa tanah dan bangunan
+
+Pada Perpajakan, buka simulasi sewa tanah dan bangunan. Masukkan bruto sewa termasuk biaya layanan dan fasilitas yang merupakan bagian dari dasar pajak. Setelah memastikan transaksi termasuk sewa biasa menurut [PP 34/2017 Pasal 4](https://pajak.go.id/id/peraturan/09lJ2gzlqL-34-tahun-2017), hitung estimasi 10%. Perlakuan penginapan, bangun guna serah, dan transaksi khusus perlu ditinjau petugas pajak. Simulasi tidak menyimpan transaksi atau mengirim laporan.
+
+Perhitungan berada di `src/lib/pphFinalRentEstimate.ts` dan diuji melalui `npm run test:pph-final-rent` serta uji formulir di Chrome.
+
 ## Penerapan
 
 Migrasi menambah tabel dan fungsi akuntansi. Jalankan pemeriksaan ledger dan dry-run pada target yang benar sebelum penerapan. Pertahankan cadangan yang dapat dipulihkan, uji pada staging, lalu tinjau hasil rekonsiliasi dengan penanggung jawab basis data. Tidak ada migrasi otomatis atau perubahan transaksi lama melalui ekspor laporan.

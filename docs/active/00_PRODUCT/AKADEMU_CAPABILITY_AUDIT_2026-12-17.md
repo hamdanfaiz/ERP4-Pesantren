@@ -33,6 +33,10 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 
 ## Panduan penggunaan perubahan
 
+### Simulasi pajak sewa
+
+Akuntansi → Perpajakan menyediakan simulasi PPh final sewa tanah dan bangunan berdasarkan bruto yang dikonfirmasi pengguna. Perhitungan 10% mengikuti [PP 34/2017](https://pajak.go.id/id/peraturan/09lJ2gzlqL-34-tahun-2017). Simulasi tidak menyimpan atau memosting transaksi. Perlakuan khusus perlu diperiksa petugas pajak.
+
 ### Simulasi zakat fitrah
 
 Pada Donasi & Wakaf → Ringkasan, masukkan jumlah jiwa dan nilai rupiah per jiwa yang ditetapkan amil untuk wilayah dan periode terkait. Konfirmasikan nilai, lalu pilih Hitung. Pengguna yang berizin mencatat transaksi dapat menyiapkan formulir penerimaan zakat dan memeriksanya sebelum menyimpan. Simulasi ini mencakup pembayaran uang. Penerimaan dalam bentuk makanan memerlukan prosedur pencatatan tersendiri.

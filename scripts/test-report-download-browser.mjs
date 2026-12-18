@@ -25,6 +25,7 @@ const bundle = await build({
     import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
     import { Pph23Estimator } from "./src/components/Pph23Estimator";
+    import { PphFinalRentEstimator } from "./src/components/PphFinalRentEstimator";
     import { PpnEstimator } from "./src/components/PpnEstimator";
     import { ZakatFitrahEstimator } from "./src/components/ZakatFitrahEstimator";
     import { DonationReceiptReport } from "./src/components/DonationReceiptReport";
@@ -37,6 +38,7 @@ const bundle = await build({
     createRoot(document.getElementById("root")).render(<>
       <div id="monthly"><Pph21MonthlyEstimator /></div><div id="annual"><Pph21AnnualEstimator /></div>
       <div id="pph23"><Pph23Estimator /></div><div id="ppn"><PpnEstimator /></div>
+      <div id="pph-final-rent"><PphFinalRentEstimator /></div>
       <div id="fitrah"><ZakatFitrahEstimator /></div>
       <div id="donation-report"><DonationReceiptReport timeZone="Asia/Jakarta"
         receipts={[{status:"confirmed",fund_type:"zakat",received_at:new Date().toISOString(),amountExact:"100.25"}]} /></div>
@@ -132,6 +134,7 @@ try {
     { id: "monthly", inputs: ["6000000"], selects: ["TK/0", "regular"], expected: "45.000" },
     { id: "annual", inputs: ["100000000", "0"], selects: ["TK/0"], expected: "2.300.000" },
     { id: "pph23", inputs: ["1000000"], selects: ["service"], expected: "20.000" },
+    { id: "pph-final-rent", inputs: ["215000000"], selects: [], expected: "21.500.000" },
     { id: "ppn", inputs: ["1000000"], selects: ["other11of12"], expected: "110.000" },
     { id: "fitrah", inputs: ["4", "50000"], selects: [], expected: "200.000" },
   ]) {
