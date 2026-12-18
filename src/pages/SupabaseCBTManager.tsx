@@ -200,6 +200,7 @@ export function SupabaseCBTManager() {
   const studentPageRequestId = useRef(0);
   const monitorAssignmentPageRequestId = useRef(0);
   const resultsAssignmentPageRequestId = useRef(0);
+  const resultsPageScope = useRef("");
   const builderQuestionPageFilter = useRef("");
   const [form, setForm] = useState({
     subjectReferenceId: "", gradeLevelReferenceId: "", templateReferenceId: "", text: "", options: ["", "", "", ""],
@@ -601,13 +602,15 @@ export function SupabaseCBTManager() {
 
   const loadResultsPage = useCallback(async (cursor: string | null, append: boolean) => {
     const requestId = ++resultsAssignmentPageRequestId.current;
+    const scope = JSON.stringify([user?.tenantId || "", user?.uid || "", resultsSearch]);
+    const mergeExisting = append && resultsPageScope.current === scope;
     setResultsPageError("");
     setResultsPageLoading(true);
-    if (!append) setResultsPage(EMPTY_ASSIGNMENT_PAGE);
+    if (!mergeExisting) { resultsPageScope.current = ""; setResultsPage(EMPTY_ASSIGNMENT_PAGE); }
     try {
       const result = await requestCbt("/api/cbt/admin/assignments/page", {
         method: "POST",
-        body: JSON.stringify({ view: "results", limit: 50, search: resultsSearch.trim(), ...(cursor ? { cursor } : {}) }),
+        body: JSON.stringify({ view: "results", limit: 50, search: resultsSearch.trim(), ...(mergeExisting && cursor ? { cursor } : {}) }),
       });
       if (requestId !== resultsAssignmentPageRequestId.current) return;
       if (!Array.isArray(result.items) || result.items.length > 50 || typeof result.hasMore !== "boolean"
@@ -617,8 +620,9 @@ export function SupabaseCBTManager() {
           || typeof item.className !== "string" || typeof item.status !== "string")) {
         throw new Error("Halaman hasil CBT belum dapat diverifikasi.");
       }
+      resultsPageScope.current = scope;
       setResultsPage((current) => {
-        const merged = new Map<string, Result>(append ? current.items.map((item): [string, Result] => [item.assignmentId, item]) : []);
+        const merged = new Map<string, Result>(mergeExisting ? current.items.map((item): [string, Result] => [item.assignmentId, item]) : []);
         for (const item of result.items as Result[]) merged.set(item.assignmentId, item);
         return { items: [...merged.values()], hasMore: result.hasMore, nextCursor: result.nextCursor || null };
       });
@@ -1181,7 +1185,9 @@ export function SupabaseCBTManager() {
       <div className="space-y-4 p-4">
         <label className="block max-w-md text-sm font-medium text-slate-700 dark:text-slate-200">Cari peserta, ujian, atau kelas<input aria-label="Cari peserta, ujian, atau kelas" className={FIELD + " mt-2"} value={resultsSearch} onChange={(event) => setResultsSearch(event.target.value)} placeholder="Ketik minimal 3 karakter" /></label>
         {resultsSearch.trim().length > 0 && Array.from(resultsSearch.trim()).length < 3 && <p className="text-xs text-slate-500">Masukkan minimal 3 karakter untuk mencari.</p>}
-        {canPrintParticipantCards && resultsPage.items.length > 0 && <CbtParticipantCards key={resultsSearch} rows={resultsPage.items} />}
+        {canPrintParticipantCards && resultsPage.items.length > 0
+          && resultsPageScope.current === JSON.stringify([user?.tenantId || "", user?.uid || "", resultsSearch])
+          && <CbtParticipantCards key={JSON.stringify([user?.tenantId, user?.uid, resultsSearch])} rows={resultsPage.items} />}
         {resultsPageLoading && !resultsPage.items.length ? <div role="status" className="flex items-center gap-2 rounded-xl bg-slate-50 p-5 text-sm text-slate-500 dark:bg-white/5"><Loader2 className="h-4 w-4 animate-spin" />Memuat hasil ujian…</div> : resultsPageError && !resultsPage.items.length ? <div role="alert" className="rounded-xl bg-slate-50 p-5 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">{resultsPageError}</div> : resultsPage.items.length ? <>
           {resultsPageError && <div role="alert" className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">{resultsPageError}</div>}
           <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-white/5"><tr><th className="p-3">Santri</th><th className="p-3">Ujian</th><th className="p-3">Kelas</th><th className="p-3">Status</th><th className="p-3">Nilai</th><th className="p-3">Keputusan</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{resultsPage.items.map((result) => <tr key={result.assignmentId}><td className="p-3 font-medium text-slate-800 dark:text-slate-100">{result.studentName}</td><td className="p-3">{result.examTitle}</td><td className="p-3">{result.className || "—"}</td><td className="p-3">{cbtStatusLabel(result.status)}</td><td className="p-3">{result.score == null ? "—" : result.score}</td><td className="p-3">{result.passed == null ? "—" : result.passed ? "Lulus" : "Belum lulus"}</td></tr>)}</tbody></table></div>
