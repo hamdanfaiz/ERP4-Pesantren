@@ -8,7 +8,7 @@
 
 > Laporan penerimaan tagihan menyajikan transaksi buku kas menurut rentang tanggal dan jenis tagihan dengan ekspor PDF serta Excel.
 
-> Peringkat Tahfidz yang ditampilkan dapat diunduh dalam PDF dan Excel dengan keterangan cakupan hasil.
+> Peringkat Tahfidz dapat diunduh dalam PDF dan Excel sesuai cakupan akun dan izin ekspor, hingga 5.000 peserta. Ekspor menolak hasil yang tidak lengkap.
 
 > E-Rapor Akademik terbit mendukung ekspor per santri dalam format PDF dan Excel.
 

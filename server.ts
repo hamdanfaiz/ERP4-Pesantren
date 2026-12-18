@@ -4934,6 +4934,19 @@ async function startServer() {
     } catch (error) { return tahfidzRouteError(res, error); }
   });
 
+  app.get("/api/tahfidz/leaderboard-export", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadTahfidzActor(uid);
+      requireTahfidzRolePermission(actor, "tahfidz.tab.dashboard");
+      requireTahfidzRolePermission(actor, "tahfidz.action.export-report");
+      return res.json(await listSupabaseTahfidzLeaderboard(actor.tenantId, actor.uid, actor.role, undefined, true));
+    } catch (error) { return tahfidzRouteError(res, error); }
+  });
+
   app.get("/api/tahfidz/leaderboard", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });

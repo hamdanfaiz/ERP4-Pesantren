@@ -67,6 +67,17 @@ assert.match(responseNormalizer, /student\.ziyadahActiveDays > student\.ziyadahR
   "Server rejects impossible activity-day metrics.");
 assert.match(server, /app\.get\("\/api\/tahfidz\/leaderboard", requireAuth/,
   "Leaderboard route requires an authenticated session.");
+assert.match(server, /app\.get\("\/api\/tahfidz\/leaderboard-export", requireAuth,[\s\S]*?requireTahfidzRolePermission\(actor, "tahfidz\.tab\.dashboard"\);[\s\S]*?requireTahfidzRolePermission\(actor, "tahfidz\.action\.export-report"\);/,
+  "Full exports require both dashboard and report permissions.");
+assert.match(service, /forExport \? "export_tahfidz_leaderboard" : "list_tahfidz_leaderboard"/,
+  "Full exports use the dedicated scoped RPC.");
+assert.match(service, /forExport && \(normalized\.hasMore \|\| normalized\.students\.length !== normalized\.participants\)/,
+  "Exports fail closed when the result is incomplete.");
+const exportMigration = fs.readFileSync(path.join(root, "supabase/migrations/20270603000000_tahfidz_ranking_export.sql"), "utf8");
+assert.match(exportMigration, /REVOKE ALL ON FUNCTION public\.export_tahfidz_leaderboard[\s\S]*?FROM PUBLIC,\s*anon,\s*authenticated/,
+  "Browser roles cannot call the full export RPC directly.");
+assert.match(exportMigration, /GRANT EXECUTE ON FUNCTION public\.export_tahfidz_leaderboard[\s\S]*?TO service_role/,
+  "Only the server can call the full export RPC.");
 assert.match(server, /listSupabaseTahfidzLeaderboard\(\s*actor\.tenantId, actor\.uid, actor\.role/,
   "Route derives tenant and role from the verified profile.");
 assert.match(dashboard, /isTahfidzViewScopeCurrent\(leaderboardScope, currentLeaderboardScopeKey\)/,
