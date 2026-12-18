@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { estimateFinalRentTax } from "../lib/pphFinalRentEstimate";
 
-export function PphFinalRentEstimator() {
+export function PphFinalRentEstimator({ onPrepare, prepareDisabled = false }: {
+  onPrepare?: (base: number, tax: number) => void; prepareDisabled?: boolean;
+} = {}) {
   const [gross, setGross] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [result, setResult] = useState<ReturnType<typeof estimateFinalRentTax> | null>(null);
@@ -23,6 +25,9 @@ export function PphFinalRentEstimator() {
     </form>
     {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
     {result && <p role="status" className="mt-3 text-sm font-semibold">Tarif {result.rate}% · Estimasi PPh final {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(result.tax)}</p>}
+    {result && onPrepare && <button type="button" disabled={prepareDisabled} className="mt-3 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
+      onClick={() => onPrepare(Number(gross), result.tax)}>Siapkan catatan PPh final</button>}
+    {result && onPrepare && prepareDisabled && <p className="mt-2 text-xs">Selesaikan atau kosongkan formulir pajak yang sedang diisi terlebih dahulu.</p>}
     <p className="mt-2 text-xs text-slate-500">Estimasi dibulatkan ke bawah ke rupiah penuh. Periksa transaksi khusus bersama petugas pajak. Hasil tidak disimpan.</p>
   </details>;
 }
