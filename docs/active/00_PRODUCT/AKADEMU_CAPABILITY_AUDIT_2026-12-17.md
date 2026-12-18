@@ -45,6 +45,12 @@ Halaman publik yang dapat dibaca langsung mencakup [Boarding dan Diniyah](https:
 
 ## Panduan penggunaan perubahan
 
+### Waktu kembali dan keterlambatan Asrama
+
+Halaman [Boarding Akademu](https://www.akademu.id/boarding) dan [add-on Boarding](https://www.akademu.id/addon-boarding) menyebut pencatatan gerbang serta keterlambatan dalam menit. ERP4 memakai alur izin yang sudah ada. Permohonan baru mencatat jam kembali sesuai zona waktu pesantren, lalu waktu keluar dan kembali dicatat oleh server pada perubahan status. Keterlambatan dihitung setelah waktu kembali tersedia. Izin lama tanpa jam tidak dianggap tepat waktu. Migrasi `20270605000000_boarding_return_timing.sql` menjaga kontrak permohonan lama dan memeriksa pengulangan dengan waktu yang berbeda.
+
+Kunjungan wali dengan reservasi dan daftar pengunjung, permintaan revisi per jenjang, serta rekap keterlambatan khusus per santri masih memerlukan penilaian lanjutan. Pengaturan pembebasan atau beasiswa tagihan dan pengiriman pengumuman melalui email juga memerlukan kebijakan atau integrasi tersendiri. Sumber publik yang diperiksa mencakup [Keuangan](https://www.akademu.id/keuangan), [Pengumuman](https://www.akademu.id/pengumuman), [Kehadiran](https://www.akademu.id/kehadiran), [CBT](https://www.akademu.id/addon-cbt), dan [ZISWAF](https://www.akademu.id/addon-ziswaf). Perilaku internal produk kompetitor tetap memerlukan demonstrasi untuk diverifikasi.
+
 ### Pratinjau peringkat PPDB
 
 Informasi publik [PPDB Akademu](https://www.akademu.id/ppdb) mencantumkan peringkat berbobot dan kuota per jalur. ERP4 menyediakan pratinjau per jenjang aktif melalui `src/components/PpdbSelectionPreview.tsx`, `src/lib/ppdbSelectionPreview.ts`, dan `previewPpdbSelection` di `src/server/supabasePpdb.ts`. Bobot ditentukan pengguna untuk setiap pratinjau dan harus berjumlah 100%. Kelompok yang diberi bobot memerlukan seluruh nilai komponennya. Wawancara 1–5 dinormalisasi ke skala 100.

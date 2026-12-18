@@ -135,10 +135,12 @@ try {
   assert.ok(history.records.some((row) => row.eventType === 'assigned' && row.roomName === 'Kamar UAT Asrama'
     && row.buildingName === 'Gedung UAT Asrama'), 'Room assignment history recorded.');
 
-  const permit = { studentId, type: 'Pulang', reason: 'UAT sintetis', startDate: '2026-12-15', endDate: '2026-12-16', clientRequestId: randomUUID() };
+  const permit = { studentId, type: 'Pulang', reason: 'UAT sintetis', startDate: '2026-12-15', endDate: '2026-12-16', returnTime: '17:00', clientRequestId: randomUUID() };
   const p = await json(await request('/api/boarding/permits', student.token, 'POST', permit), 201, 'Permit requested.');
   const replay = await json(await request('/api/boarding/permits', student.token, 'POST', permit), 200, 'Permit replayed.');
   assert.ok(p.permitId && replay.permitId === p.permitId && replay.alreadyApplied);
+  await denied(await request('/api/boarding/permits', student.token, 'POST', { ...permit, returnTime: '18:00' }), 409, 'Changed return time rejected on replay.');
+  await denied(await request('/api/boarding/permits', student.token, 'POST', { ...permit, returnTime: '25:00', clientRequestId: randomUUID() }), 400, 'Invalid return time rejected.');
   await denied(await request('/api/boarding/permits', student.token, 'POST', { ...permit, studentId: peerId, clientRequestId: randomUUID() }), 403, 'Peer permit rejected.');
   await denied(await request('/api/boarding/permits/' + p.permitId + '/status', student.token, 'POST', { status: 'Pending Keamanan', clientRequestId: randomUUID() }), 403, 'Student cannot process permits.');
   await denied(await request('/api/boarding/permits/' + p.permitId + '/status', owner.token, 'POST', { status: 'Approved', clientRequestId: randomUUID() }), 409, 'Skipped permit stage rejected.');
@@ -149,6 +151,10 @@ try {
     const again = await json(await request('/api/boarding/permits/' + p.permitId + '/status', owner.token, 'POST', change), 200, 'Transition replayed.');
     assert.equal(again.alreadyApplied, true);
   }
+  const returned = await json(await request('/api/boarding/permits', student.token), 200, 'Permit timing read.');
+  const timed = returned.permits.find((row) => row.id === p.permitId);
+  assert.ok(timed?.expectedReturnAt && timed.exitedAt && timed.returnedAt);
+  assert.ok(Date.parse(timed.returnedAt) >= Date.parse(timed.exitedAt));
   const peerPermits = await json(await request('/api/boarding/permits', peer.token), 200, 'Peer permits read.');
   assert.ok(!peerPermits.permits.some((row) => row.id === p.permitId), 'Peer cannot see permit.');
 
