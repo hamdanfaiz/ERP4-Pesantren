@@ -154,3 +154,5 @@ Halaman [Keuangan](https://www.akademu.id/keuangan), [Akademik](https://www.akad
 Jurnal KBM dapat masuk antrean terenkripsi dengan cakupan akun dan unit, sedangkan jadwal dapat dibaca dari salinan terakhir. Penyimpanan Akademik dan SDM memakai identitas permintaan yang sama ketika respons hilang. Bukti berada pada `src/lib/offlineAcademicJournal.ts`, `src/components/OfflineAcademicJournal.tsx`, `src/pages/SupabaseAcademicManager.tsx` dan `src/pages/SupabaseHrisManager.tsx`.
 
 Pada PPDB, pratinjau seleksi menandai seluruh peserta dengan nilai seri yang melintasi batas kuota sebagai perlu ditinjau. Sistem tidak menetapkan hasil penerimaan dari pratinjau. Perhitungan dan pengujian tersedia di `src/lib/ppdbSelectionPreview.ts` dan `scripts/test-ppdb-selection-preview.ts`.
+
+Register penggajian terhubung ke pegawai SDM dan jurnal akuntansi melalui `src/components/PayrollRegister.tsx` serta migrasi `20270526000000_payroll_register_journal.sql`. Pengajuan, persetujuan terpisah, dan ekspor mendukung proses internal. Iuran pemberi kerja dan transfer bank belum tercakup.

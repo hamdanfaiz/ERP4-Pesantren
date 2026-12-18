@@ -6,6 +6,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
+import { payrollReportTable } from "../src/utils/payrollReports";
 
 const previous: ReportSnapshot = { templateId: "t", periodId: "p1", unitId: null, fundId: null, startsOn: "2026-01-01",
   rows: [{ accountId: "a", fundId: "f", code: "001", label: "Kas & bank", section: "asset", movement: "-10", closing: "9007199254740993" }] };
@@ -51,6 +52,11 @@ const historicalOnly = nonprofitComparativeTable({ ...currentNonprofit, rows: cu
   previousNonprofit, "", "", "Semua unit");
 assert.deepEqual(historicalOnly.rows[0].slice(0, 3).map(c => c.text), ["asset", "asset", "Aset"]);
 assert.deepEqual(historicalOnly.rows[0].slice(-2).map(c => c.text), ["0", "100"]);
+const payrollLine = { number: "P01", name: "Pegawai Uji", basic: "1000", allowance: "100", bonus: "50", tax: "100", deduction: "50", net: "1000" };
+assert.equal(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", true).title, "Slip penggajian");
+assert.equal(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji").rows[0].at(-1)?.text, "1000");
+assert.throws(() => payrollReportTable([{ ...payrollLine, net: "999" }], "2027-01-01", "Unit Uji"));
+assert.throws(() => payrollReportTable([payrollLine, payrollLine], "2027-01-01", "Unit Uji", true));
 assert.deepEqual(position.rows.slice(-3).map(row => row[3].text), ["100", "20", "80"]);
 assert.deepEqual(changes.rows.map(row => row.map(cell => cell.text)), [
   ["Tanpa pembatasan", "40", "10", "50"], ["Dengan pembatasan", "0", "30", "30"], ["Total", "40", "40", "80"],
