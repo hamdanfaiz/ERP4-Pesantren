@@ -10,6 +10,8 @@ Halaman Keuangan menampilkan alur loket, kuitansi, dan jurnal yang saling terhub
 
 Kuitansi pelunasan PDF dapat diunduh dari tagihan lunas dengan nomor kuitansi yang tersedia dan izin baca terkait. Kuitansi menampilkan total tagihan yang telah lunas serta tanggal pelunasan. Implementasi ada di `src/components/FinanceBillReceipt.tsx` dan `src/lib/financeBillReceipt.ts`.
 
+Pengumuman terjadwal mendukung pengulangan harian, mingguan, dan bulanan yang dibatasi 11 penerbitan tambahan. Jadwal berikutnya dibuat dalam transaksi penerbitan melalui `supabase/migrations/20270601000000_communication_recurring_announcements.sql`. Hak penerbit dan audiens diperiksa kembali pada setiap penerbitan. Lampiran dan pengiriman email masih memerlukan integrasi tersendiri.
+
 Referensi publik
 
 - [Akademu](https://www.akademu.id/)
