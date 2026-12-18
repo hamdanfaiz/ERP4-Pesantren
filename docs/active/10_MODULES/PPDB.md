@@ -33,3 +33,9 @@ Memudahkan calon pendaftaran santri/siswa baru untuk melakukan pendaftaran secar
 - Integrasi Payment Gateway untuk pembayaran biaya pendaftaran awal.
 - Notifikasi WhatsApp/Email saat berhasil mendaftar awal.
 - Upload susulan jika terdapat dokumen belum lengkap (melalui panel cek status pendaftar).
+
+## Jalur dan kuota seleksi
+
+Pada Peringkat seleksi, Admin berizin dapat menambah jalur per jenjang, mengatur kuota, dan menetapkan jalur calon dari daftar yang sedang dimuat. Pilih jenjang calon melalui pencarian daftar bila diperlukan. Jalur harus aktif dan sesuai dengan jenjang calon. Perubahan bersamaan diperiksa menggunakan revisi jalur dan jalur calon sebelumnya.
+
+Pilih jalur pada pratinjau untuk memakai kuota tersimpan. Bobot penilaian dipilih pada setiap pratinjau. Pilihan seluruh jenjang mencakup calon yang belum memiliki jalur. Jalur nonaktif tetap tersimpan untuk riwayat. Hasil pratinjau memerlukan keputusan panitia dan tidak mengubah status penerimaan.

@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import type { PpdbSelectionTrack } from "./PpdbSelectionTracks";
 import { validSelectionPolicy, type SelectionPolicy } from "../lib/ppdbSelectionPreview";
 
 type ResultRow = { id: string; registrationId: string; name: string; score: number | null; rank: number | null;
@@ -6,11 +7,21 @@ type ResultRow = { id: string; registrationId: string; name: string; score: numb
 type Props = {
   grades: Array<{ id: string; name: string }>;
   religious: boolean;
+  trackVersion: number;
   request: (path: string, init: RequestInit) => Promise<any>;
 };
 const field = "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
-export function PpdbSelectionPreview({ grades, religious, request }: Props) {
+export function PpdbSelectionPreview({ grades, religious, request, trackVersion }: Props) {
   const [gradeId, setGradeId] = useState("");
+  const [trackId, setTrackId] = useState("");
+  const [tracks, setTracks] = useState<PpdbSelectionTrack[]>([]);
+  useEffect(() => {
+    let live = true;
+    void request("/api/ppdb/selection-tracks/read", { method: "POST", body: "{}" })
+      .then(result => { if (live && Array.isArray(result.tracks)) setTracks(result.tracks); })
+      .catch(() => { if (live) setTracks([]); });
+    return () => { live = false; };
+  }, [trackVersion]);
   const [policy, setPolicy] = useState<SelectionPolicy>({ weights: religious
     ? { exam: 50, interview: 25, religious: 25 } : { exam: 60, interview: 40, religious: 0 }, quota: 1 });
   const [rows, setRows] = useState<ResultRow[] | null>(null);
@@ -23,7 +34,7 @@ export function PpdbSelectionPreview({ grades, religious, request }: Props) {
     if (!gradeId || !validSelectionPolicy(policy)) return;
     setBusy(true); setError(""); setRows(null); setPage(0);
     try {
-      const result = await request("/api/ppdb/selection-preview", { method: "POST", body: JSON.stringify({ gradeId, ...policy }) });
+      const result = await request("/api/ppdb/selection-preview", { method: "POST", body: JSON.stringify({ gradeId, ...policy, ...(trackId ? { trackId } : {}) }) });
       if (!Array.isArray(result.rows)) throw new Error("Pratinjau belum dapat dimuat.");
       setRows(result.rows);
     } catch (e: any) { setError(e.message || "Pratinjau belum dapat dimuat."); } finally { setBusy(false); }
@@ -33,12 +44,16 @@ export function PpdbSelectionPreview({ grades, religious, request }: Props) {
     <p className="text-sm text-slate-500">Atur bobot dan kuota untuk membandingkan hasil. Peringkat ini belum menetapkan keputusan penerimaan.</p>
     <form onSubmit={preview} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid text-sm">Jenjang tujuan<select required disabled={busy} className={field} value={gradeId} onChange={e => { setGradeId(e.target.value); setRows(null); setError(""); setPage(0); }}>
+        <label className="grid text-sm">Jenjang tujuan<select required disabled={busy} className={field} value={gradeId} onChange={e => { setGradeId(e.target.value); setTrackId(""); setRows(null); setError(""); setPage(0); }}>
           <option value="">Pilih jenjang</option>{grades.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+        <label className="grid text-sm">Jalur<select className={field} disabled={busy || !gradeId} value={trackId} onChange={e => {
+          const id = e.target.value; setTrackId(id); setRows(null); setPage(0); setError("");
+          const track = tracks.find(t => t.id === id); if (track) setPolicy(p => ({ ...p, quota: track.quota }));
+        }}><option value="">Seluruh jenjang</option>{tracks.filter(t => t.gradeId === gradeId && t.active).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
         {([["exam", "Ujian masuk (%)"], ["interview", "Wawancara (%)"], ...(religious ? [["religious", "Keagamaan (%)"]] : [])] as Array<[keyof SelectionPolicy["weights"], string]>).map(([key, label]) =>
           <label key={key} className="grid text-sm">{label}<input className={field} disabled={busy} required type="number" min={0} max={100} step={1} value={policy.weights[key]}
             onChange={e => change({ ...policy, weights: { ...policy.weights, [key]: Number(e.target.value) } })} /></label>)}
-        <label className="grid text-sm">Kuota<input className={field} disabled={busy} required type="number" min={1} max={5000} step={1} value={policy.quota}
+        <label className="grid text-sm">Kuota<input className={field} disabled={busy} required type="number" min={1} max={5000} step={1} value={policy.quota} readOnly={!!trackId}
           onChange={e => change({ ...policy, quota: Number(e.target.value) })} /></label>
         <button className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={busy || !gradeId || !validSelectionPolicy(policy)}>{busy ? "Menghitung…" : "Tampilkan peringkat"}</button>
       </div>

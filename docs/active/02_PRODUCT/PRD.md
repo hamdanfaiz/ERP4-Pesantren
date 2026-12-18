@@ -100,6 +100,8 @@ Register penggajian menghubungkan pegawai SDM dengan jurnal beban dan kewajiban 
 
 Bantuan PPh 21 pada register dapat menerapkan estimasi TER bulanan setelah bruto pajak, PTKP dan cakupan pegawai dikonfirmasi. Masa pajak terakhir memerlukan penghitungan tersendiri.
 
+PPDB menyimpan jalur dan kuota per jenjang serta mendukung penetapan jalur calon oleh Admin berizin. Pratinjau per jalur menggunakan kuota tersimpan dan bobot yang dipilih panitia. Nilai seri pada batas kuota memerlukan peninjauan.
+
 ## 4. Keunggulan Kompetitif
 - **All-in-one Platform**: Menggabungkan fitur pendidikan (CBT, Tahfidz), operasional asrama (Laundry, Boarding), dan bisnis/enterprise (Finance, E-Commerce). PPOB merupakan roadmap lanjutan dan tidak termasuk rilis awal.
 - **Smart AI Integration**: OCR untuk form, Executive AI untuk forecasting, Semantic Hub, & Tahfidz voice simulator.

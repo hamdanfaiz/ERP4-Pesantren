@@ -14,6 +14,9 @@ assert.equal(page.get("stage"), "neq.Rejected");
 assert.ok(page.get("or")?.includes("id.lt." + candidate));
 assert.throws(() => selectionCandidateQuery(tenant, grade, { createdAt: "invalid", id: candidate }));
 assert.throws(() => selectionCandidateQuery(tenant, "grade-name", null));
+const track = "e5200000-0000-4000-8000-000000000012";
+assert.equal(new URLSearchParams(selectionCandidateQuery(tenant, grade, null, track)).get("selection_track_id"), "eq." + track);
+assert.throws(() => selectionCandidateQuery(tenant, grade, null, "free-text"));
 const full = {
   examScores: { math: 100, science: 80, english: 90, tpa: 90, quran: 90 },
   interviewScores: { academicPotential: 4, personality: 4, communication: 4 },

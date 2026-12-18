@@ -297,6 +297,7 @@ import {
   listSupabasePpdbCandidates,
   previewSupabasePpdbCandidates,
   previewPpdbSelection,
+  listPpdbSelectionTracks, getPpdbCandidateTrack, mutatePpdbSelectionTrack,
   saveSupabasePpdbInterviewAppointment,
   SupabasePpdbError,
   transitionSupabasePpdbInterviewAppointment,
@@ -1374,6 +1375,27 @@ async function startServer() {
       const result = await updateSupabaseAlumniEventStatus(actor.tenantId, actor.uid, actor.role, req.params.eventId, req.body?.status);
       return res.json(result);
     } catch (error) { return alumniRouteError(res, error); }
+  });
+
+  app.post("/api/ppdb/selection-tracks/read", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!ppdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadPpdbActor(String((req as any).user?.uid || ""));
+      for (const permission of ["ppdb.tab.candidates", "ppdb.field.candidate-directory", "ppdb.field.selection-status"] as const) requirePpdbPermission(actor, permission);
+      if (req.body?.candidateId) return res.json(await getPpdbCandidateTrack(actor.tenantId, req.body.candidateId));
+      return res.json({ tracks: await listPpdbSelectionTracks(actor.tenantId) });
+    } catch (error) { return ppdbRouteError(res, error); }
+  });
+
+  app.post("/api/ppdb/selection-tracks", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!ppdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadPpdbActor(String((req as any).user?.uid || ""));
+      requirePpdbPermission(actor, "ppdb.action.manage-selection-tracks");
+      return res.json(await mutatePpdbSelectionTrack(actor.tenantId, actor.uid, actor.role, req.body));
+    } catch (error) { return ppdbRouteError(res, error); }
   });
 
   app.post("/api/ppdb/selection-preview", limitExpensiveRead, requireAuth, async (req, res) => {

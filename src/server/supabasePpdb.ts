@@ -80,6 +80,45 @@ function ppdbRequestFingerprintKey() {
 
 type GradeLevelChoice = { id: string; name: string };
 
+export async function listPpdbSelectionTracks(tenantIdentifier: string) {
+  const tenantId = requireUuid(tenantIdentifier);
+  await requireActiveTenant(tenantId);
+  const query = new URLSearchParams({ select: "id,grade_id,name,quota,active,revision",
+    tenant_id: "eq." + tenantId, order: "grade_id.asc,name.asc,id.asc", limit: "501" });
+  const rows = await request("/rest/v1/ppdb_selection_tracks?" + query);
+  if (!Array.isArray(rows) || rows.length > 500) throw new SupabasePpdbError(503, "Daftar jalur belum dapat dimuat.");
+  return rows.map((r: JsonObject) => ({ id: r.id, gradeId: r.grade_id, name: r.name, quota: r.quota, active: r.active, revision: r.revision }));
+}
+
+export async function getPpdbCandidateTrack(tenantIdentifier: string, candidateIdentifier: string) {
+  const tenantId = requireUuid(tenantIdentifier), candidateId = requireUuid(candidateIdentifier);
+  const query = new URLSearchParams({ select: "id,grade_level_reference_id,selection_track_id",
+    tenant_id: "eq." + tenantId, id: "eq." + candidateId, limit: "1" });
+  const rows = await request("/rest/v1/candidates?" + query);
+  if (!Array.isArray(rows) || !rows[0]) throw new SupabasePpdbError(404, "Calon santri tidak ditemukan.");
+  return { gradeId: rows[0].grade_level_reference_id, trackId: rows[0].selection_track_id };
+}
+
+export async function mutatePpdbSelectionTrack(tenantIdentifier: string, actorId: string, role: string, input: unknown) {
+  const tenantId = requireUuid(tenantIdentifier);
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new SupabasePpdbError(400, "Permintaan tidak valid.");
+  const p = input as JsonObject;
+  if (p.action === "save") {
+    requireUuid(String(p.gradeId || ""));
+    if (p.id) { requireUuid(String(p.id)); if (!Number.isSafeInteger(p.revision) || p.revision < 1) throw new SupabasePpdbError(400, "Revisi jalur tidak valid."); }
+    if (typeof p.name !== "string" || !p.name.trim() || p.name.trim().length > 120 || !Number.isSafeInteger(p.quota)
+      || p.quota < 1 || p.quota > 5000 || typeof p.active !== "boolean") throw new SupabasePpdbError(400, "Data jalur tidak valid.");
+  } else if (p.action === "assign") {
+    requireUuid(String(p.candidateId || ""));
+    if (p.trackId != null) requireUuid(String(p.trackId));
+    if (!Object.hasOwn(p, "expectedTrackId")) throw new SupabasePpdbError(400, "Revisi jalur calon diperlukan.");
+    if (p.expectedTrackId != null) requireUuid(String(p.expectedTrackId));
+  } else throw new SupabasePpdbError(400, "Tindakan tidak valid.");
+  return request("/rest/v1/rpc/ppdb_selection_track_mutate", { method: "POST", body: JSON.stringify({
+    t: tenantId, a: requireUuid(actorId), r: role === "SuperAdmin" ? "super_admin" : role === "Admin" ? "admin" : "", p
+  }) });
+}
+
 async function listActiveTenantGradeLevels(tenantId: string): Promise<GradeLevelChoice[]> {
   const params = new URLSearchParams({
     select: "id,name",
@@ -455,11 +494,20 @@ export async function previewPpdbSelection(tenantIdentifier: string, input: unkn
   if (!level) {
     throw new SupabasePpdbError(400, "Jenjang tujuan harus aktif dan unik.");
   }
+  let effectivePolicy = p;
+  let trackName: string | null = null;
+  const requestedTrack = (p as JsonObject).trackId;
+  const trackId = requestedTrack == null || requestedTrack === "" ? undefined : requireUuid(String(requestedTrack));
+  if (trackId) {
+    const track = (await listPpdbSelectionTracks(tenantId)).find((item: JsonObject) => item.id === trackId && item.gradeId === level.id && item.active);
+    if (!track) throw new SupabasePpdbError(400, "Jalur harus aktif dan sesuai jenjang.");
+    effectivePolicy = { ...p, quota: track.quota }; trackName = track.name;
+  }
   let cursor: SelectionCursor | null = null;
   const seen = new Set<string>();
   const rows: Array<{ id: string; registrationId: string; name: string; workflow: JsonObject }> = [];
   for (let page = 0; page < 20; page++) {
-    const result = await request("/rest/v1/candidates?" + selectionCandidateQuery(tenantId, level.id, cursor));
+    const result = await request("/rest/v1/candidates?" + selectionCandidateQuery(tenantId, level.id, cursor, trackId));
     if (!Array.isArray(result) || result.length > 251) throw new SupabasePpdbError(503, "Pratinjau seleksi belum dapat dimuat.");
     const visible = (result as JsonObject[]).slice(0, 250);
     for (const row of visible) {
@@ -472,7 +520,7 @@ export async function previewPpdbSelection(tenantIdentifier: string, input: unkn
         workflow: safeWorkflow(row.workflow_data) });
     }
     if (result.length <= 250) {
-      return { gradeName: level.name, quota: p.quota, rows: rankSelection(rows, p) };
+      return { gradeName: level.name, trackName, quota: effectivePolicy.quota, rows: rankSelection(rows, effectivePolicy) };
     }
     const last = visible[visible.length - 1];
     if (!last?.created_at || !last?.id || last.id === cursor?.id) {

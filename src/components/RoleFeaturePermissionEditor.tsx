@@ -174,6 +174,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "issue-bills": "Penerbitan tagihan pendaftar",
   "evaluate-entry-exam": "Penilaian ujian masuk",
   "evaluate-interview": "Penilaian wawancara",
+  "manage-selection-tracks": "Pengaturan dan penetapan jalur seleksi",
   "manage-interviews": "Menjadwalkan dan mengubah wawancara",
   "cancel-interviews": "Membatalkan jadwal wawancara",
   "evaluate-religious": "Penilaian Al-Qur’an dan Tahfidz",
