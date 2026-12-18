@@ -92,6 +92,10 @@ Paket laporan nonlaba komparatif dapat diunduh dalam PDF atau Excel dari dua lap
 
 Untuk entitas yang memenuhi syarat, templat SAK EMKM memetakan aset, liabilitas, ekuitas, pendapatan, dan beban secara terpisah. Paket PDF/Excel mencakup posisi keuangan, laba rugi, catatan serta perbandingan laporan yang telah disetujui. Pemilihan standar dan pengungkapan memerlukan penelaahan penyusun laporan.
 
+Profil SAK Entitas Privat mendukung posisi keuangan, laba rugi dan penghasilan komprehensif lain, perubahan ekuitas, arus kas, catatan dan komparatif PDF/Excel. Templat dan laporan memerlukan persetujuan terpisah. Kelayakan standar, klasifikasi dan pengungkapan perlu ditinjau akuntan. Rincian alur dan batas penggunaan ada pada panduan akuntansi.
+
+Wali melihat pengingat dalam aplikasi untuk tagihan terhubung yang jatuh tempo dalam tiga hari, hari ini, atau telah menunggak. Tagihan lunas dan pembayaran yang menunggu verifikasi dikecualikan. Pengingat menggunakan tanggal pesantren dan muncul saat halaman keuangan dimuat. Pengiriman terjadwal melalui kanal eksternal memerlukan integrasi tersendiri.
+
 Donasi dan Wakaf menyediakan simulasi zakat mal dan zakat fitrah dalam uang. Simulasi fitrah memakai jumlah jiwa dan nilai per jiwa yang ditetapkan amil setempat. Penerimaan diperiksa sebelum disimpan melalui formulir transaksi berizin.
 
 Laporan penerimaan donasi mengelompokkan transaksi terkonfirmasi menurut bulan dan jenis dana. Pengguna dengan izin ekspor dan akses nominal dapat mengunduh PDF atau Excel tanpa identitas donatur.
