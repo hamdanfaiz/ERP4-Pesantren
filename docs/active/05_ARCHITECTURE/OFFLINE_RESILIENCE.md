@@ -37,3 +37,5 @@ Kehadiran pegawai dapat dicatat secara luring untuk hari yang belum tercatat. Bu
 - Untuk kehadiran, uji perubahan bersamaan, pengiriman ulang setelah respons hilang, serta konflik status dan waktu. Pengujian basis data ada di `supabase/tests/boarding_offline_attendance_guard.test.sql`.
 - Kontrak kehadiran pegawai diuji melalui `supabase/tests/hris_offline_attendance.test.sql` dan pengujian antrean browser.
 - Aktifkan penggunaan perangkat secara bertahap setelah uji staging. Untuk modul berikutnya, klasifikasikan operasi, referensi minimum, konflik, dan idempotensi server terlebih dahulu. Posting keuangan dan perubahan sensitif tetap memerlukan validasi daring sampai tersedia rancangan dan pengujian khusus.
+
+Percobaan ulang jaringan memakai jeda bertambah dengan variasi acak 75–100% dari batas jeda, hingga lima menit. Variasi mengurangi permintaan serentak ketika banyak perangkat kembali tersambung. Uji browser memeriksa 24 catatan dengan 16 pekerja sinkronisasi bersamaan dan memastikan setiap catatan dikirim sekali pada antrean lokal. Server tetap memeriksa idempotensi untuk pengiriman dari perangkat lain.

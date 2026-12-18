@@ -1,7 +1,7 @@
 import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOfflineEntries, offlineScopeKey,
   enqueueOffline, readQueuedOffline, syncOfflineOperations,
   readOfflineReference, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineTahfidz, writeOfflineReference,
-  replayDisposition, retryDelay } from "../src/lib/offlineOutbox";
+  replayDisposition, retryDelay, retryDelayWithJitter } from "../src/lib/offlineOutbox";
 import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
@@ -21,6 +21,8 @@ async function run() {
   assert(offlineScopeKey(scope) !== offlineScopeKey(other), "scope");
   assert(replayDisposition(401) === "auth" && replayDisposition(403) === "block" && replayDisposition(503) === "retry", "status");
   assert(retryDelay(100) === 300000, "backoff bound");
+  assert(retryDelayWithJitter(1, 0) === 1500 && retryDelayWithJitter(1, 1) === 2000
+    && retryDelayWithJitter(100, 1) === 300000, "jitter bounds");
   setOfflineDeviceEnabled(scope, true);
   await writeOfflineReference(scope, "tahfidz-roster", [{ name: "Santri sintetis" }]);
   assert((await readOfflineReference<any[]>(scope, "tahfidz-roster"))?.[0].name === "Santri sintetis", "reference");
@@ -187,6 +189,19 @@ async function run() {
   }), syncOfflineOperations(scope, async () => 409)]);
   assert((await readQueuedOffline(scope, "hris-attendance"))[0].state === "blocked", "staff conflict blocked");
   await discardBlockedOffline(scope, staffId);
+  const burst = Array.from({ length: 24 }, () => crypto.randomUUID());
+  await Promise.all(burst.map(id => enqueueTahfidz(scope, id, { clientRequestId: id })));
+  const deliveries = new Map<string, number>();
+  const deliver = async (kind: string, payload: Record<string, unknown>) => {
+    assert(kind === "tahfidz", "burst operation");
+    const id = String(payload.clientRequestId);
+    deliveries.set(id, (deliveries.get(id) || 0) + 1);
+    await new Promise(resolve => setTimeout(resolve, 2));
+    return 201;
+  };
+  await Promise.all(Array.from({ length: 16 }, () => syncOfflineOperations(scope, deliver)));
+  assert(deliveries.size === burst.length && [...deliveries.values()].every(n => n === 1)
+    && (await listOfflineEntries(scope)).length === 0, "parallel reconnect delivers each queued write once");
   setOfflineDeviceEnabled(scope, false); await clearOfflineReferences(scope);
   assert(await readOfflineReference(scope, "tahfidz-roster") === null, "reference cleared");
 }
