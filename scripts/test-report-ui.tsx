@@ -36,9 +36,10 @@ const collections = renderToStaticMarkup(<FinanceCollectionReport ledger={[
 ]} bills={[bill]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit" />);
 assert.match(collections, /Laporan penerimaan tagihan/);
 assert.match(collections, /SPP/);
-const ranking = renderToStaticMarkup(<TahfidzRankingExport ranking={{
-  rankingMode: "lifetime_hafalan", periodStart: null, businessDate: "2026-12-18", hasMore: true,
+const rankingData = {
+  rankingMode: "lifetime_hafalan" as const, periodStart: null, businessDate: "2026-12-18", hasMore: true,
   students: [{ rank: 1, name: "Santri Uji", grade: "VII", halaqah: "A", hafalanAyahs: 100, ziyadahAyahs: null, ziyadahRecords: 2, ziyadahActiveDays: 2 }],
-}} />);
+};
+const ranking = renderToStaticMarkup(<TahfidzRankingExport ranking={rankingData} loadRanking={async () => rankingData} />);
 assert.match(ranking, /PDF/);
 assert.match(ranking, /Excel/);

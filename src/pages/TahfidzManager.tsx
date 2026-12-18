@@ -2145,7 +2145,9 @@ export function TahfidzManager() {
                 : `Berdasarkan jumlah setoran, ayat Ziyadah, dan hari aktif${leaderboardPeriod ? ` pada ${leaderboardPeriod}` : ""}.`}</p>
             </div>
             <div className="flex items-center gap-2">
-              {leaderboard && !leaderboardLoading && !leaderboardError && <TahfidzRankingExport ranking={leaderboard} />}
+              {canExportTahfidz && leaderboard && !leaderboardLoading && !leaderboardError && <TahfidzRankingExport
+                key={currentLeaderboardScopeKey} ranking={leaderboard}
+                loadRanking={(signal) => requestSupabaseTahfidzApi("/api/tahfidz/leaderboard-export", { signal })} />}
               <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">{leaderboard?.participants ?? 0} peserta</span>
               <button type="button" onClick={() => void loadSupabaseTahfidzLeaderboard(leaderboardLimit)} disabled={leaderboardLoading} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">{leaderboardLoading ? "Memuat…" : "Muat ulang"}</button>
             </div>

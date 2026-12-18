@@ -429,19 +429,20 @@ export async function listSupabaseTahfidzLeaderboard(
   actorSupabaseUid: string,
   role: string,
   limitValue?: unknown,
+  forExport = false,
 ) {
   if (!["Admin", "SuperAdmin", "Ustadz"].includes(role)) {
     throw new SupabaseTahfidzError(403, "Peringkat Tahfidz hanya tersedia untuk pengelola dan pengampu halaqah.");
   }
-  const pageSize = limitValue === undefined ? 5 : Number(limitValue);
-  if (![5, 20].includes(pageSize)) {
+  const pageSize = forExport ? 5000 : limitValue === undefined ? 5 : Number(limitValue);
+  if (!forExport && ![5, 20].includes(pageSize)) {
     throw new SupabaseTahfidzError(400, "Jumlah peringkat Tahfidz tidak valid.");
   }
   const tenantId = await resolveTenantId(tenantIdentifier);
   const expectedRole = legacySupabaseRole(role);
   const actorId = await resolveSupabaseTahfidzActor(tenantId, actorSupabaseUid, expectedRole);
   const businessDate = await getTahfidzBusinessDate(tenantId);
-  const result = await supabaseRequest("/rest/v1/rpc/list_tahfidz_leaderboard", {
+  const result = await supabaseRequest("/rest/v1/rpc/" + (forExport ? "export_tahfidz_leaderboard" : "list_tahfidz_leaderboard"), {
     method: "POST",
     body: JSON.stringify({
       p_tenant_id: tenantId,
@@ -457,6 +458,9 @@ export async function listSupabaseTahfidzLeaderboard(
   const normalized = normalizeTahfidzLeaderboardResult(result, pageSize);
   if (!normalized) {
     throw new SupabaseTahfidzError(503, "Data peringkat Tahfidz tidak valid.");
+  }
+  if (forExport && (normalized.hasMore || normalized.students.length !== normalized.participants)) {
+    throw new SupabaseTahfidzError(409, "Peringkat melebihi batas 5.000 peserta. Hubungi administrator untuk menyiapkan laporan terpisah.");
   }
   return normalized;
 }

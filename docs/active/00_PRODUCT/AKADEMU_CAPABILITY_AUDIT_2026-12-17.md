@@ -139,7 +139,7 @@ Implementasi menggunakan `src/lib/financeInstallments.ts`, `src/components/Finan
 5. Admin atau Ustadz berizin memilih Terbitkan nomor sertifikat sebelum mencetak. Nomor mengikuti seri Tahfidz pada pengaturan penomoran dan tetap sama saat dicetak ulang. Ustadz dibatasi pada halaqah aktif yang diampunya.
 6. Pilih Cetak / PDF pada pratinjau. Izin cetak dan penerbitan dapat diatur di Hak Akses Pengguna. Referensi hasil ujian tetap dicantumkan dan belum merupakan tanda tangan digital.
 
-Pada ringkasan Tahfidz, tombol PDF dan Excel mengunduh peringkat yang sedang ditampilkan sesuai cakupan akun. Muat peringkat berikutnya terlebih dahulu bila diperlukan. Laporan menandai jumlah peringkat yang ditampilkan ketika masih ada data berikutnya.
+Pada ringkasan Tahfidz, tombol PDF dan Excel mengambil seluruh peringkat sesuai cakupan akun dan izin ekspor. Ekspor mendukung hingga 5.000 peserta dan menolak hasil yang tidak lengkap. Untuk cakupan lebih besar, administrator perlu menyiapkan laporan terpisah.
 
 ### Rekap kehadiran asrama
 

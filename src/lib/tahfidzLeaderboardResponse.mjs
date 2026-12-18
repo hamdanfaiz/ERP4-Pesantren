@@ -22,7 +22,7 @@ export function readTahfidzLeaderboardParticipantCount(result) {
 export function normalizeTahfidzLeaderboardResult(result, pageSize) {
   if (!result || typeof result !== "object" || Array.isArray(result)
     || !Array.isArray(result.students)
-    || ![5, 20].includes(pageSize)
+    || ![5, 20, 5000].includes(pageSize)
     || result.students.length > pageSize
     || typeof result.hasMore !== "boolean"
     || !/^\d{4}-\d{2}-\d{2}$/.test(String(result.businessDate || ""))) return null;
