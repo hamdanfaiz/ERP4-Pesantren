@@ -45,6 +45,7 @@ import {
   cancelCommunicationAnnouncementSchedule,
   CommunicationStoreError,
   createCommunicationAnnouncement,
+  downloadCommunicationAttachment,
   listCommunicationAnnouncements,
   listCommunicationAudienceClasses,
   previewCommunicationAudience,
@@ -5447,6 +5448,19 @@ async function startServer() {
     } catch (error) {
       return communicationRouteError(res, error);
     }
+  });
+
+  app.get("/api/communication/announcements/:announcementId/attachment", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadCommunicationActor(String((req as any).user?.uid || ""));
+      const file = await downloadCommunicationAttachment(actor.tenantId, actor, String(req.params.announcementId || ""));
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + encodeURIComponent(file.name).replace(/['()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase()));
+      return res.send(file.bytes);
+    } catch (error) { return communicationRouteError(res, error); }
   });
 
   app.post("/api/communication/announcements/:announcementId/cancel-schedule", requireAuth, async (req, res) => {

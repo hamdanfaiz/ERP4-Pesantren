@@ -112,3 +112,9 @@ Sumber laporan adalah `payroll_annual_register` pada migrasi `20270609000000`. U
 Pada Akuntansi → Pajak, pilih badan hukum dan rentang hingga 366 hari, lalu tampilkan rekonsiliasi. Laporan merangkum saldo awal, pencatatan disetujui, pelunasan, koreksi yang disetujui, dan saldo akhir per bulan, jenis pajak, dan arah utang atau piutang. Pelunasan dan koreksi memakai tanggal jurnal terposting. Persetujuan yang diberikan kemudian dapat mengubah laporan periode terdahulu. Ekspor PDF dan Excel mengikuti izin ekspor register pajak serta akses nominal.
 
 Laporan ini mendukung pencocokan internal dengan jurnal dan bukti pajak. Pelaporan resmi tetap memerlukan pemeriksaan ketentuan dan dokumen yang berlaku. Sumber data adalah `accounting_tax_reconciliation` pada migrasi `20270616000000`. Pengujian cutoff dan akses tersedia pada `supabase/tests/accounting_presentation_tax.test.sql`.
+
+### Arus kas metode tidak langsung
+
+Pada Akuntansi → Penyajian PSAK 118, pilih badan hukum, periode tertutup, kebijakan penyajian dan templat nonlaba yang disetujui. Tinjau surplus operasi dan arus kas langsung, lalu masukkan penyesuaian nonkas, modal kerja atau reklasifikasi beserta referensi bukti. Simpan rancangan untuk ditinjau pengguna lain. Persetujuan memerlukan selisih nol terhadap arus kas operasi dan sumber yang belum berubah. Laporan disetujui dapat diekspor ke PDF dan Excel sesuai izin nominal.
+
+Penyesuaian laporan tidak membuat jurnal. Cakupan laporan adalah badan hukum penuh. Penilaian akhir penyajian tetap memerlukan peninjauan akuntan. Sumber menggunakan migrasi 20270617000000 dan pengujian supabase/tests/accounting_indirect_cashflow.test.sql.
