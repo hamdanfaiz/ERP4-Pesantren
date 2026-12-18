@@ -1,4 +1,4 @@
-export const VA_BANKS = ["bca", "bni", "bri", "cimb"] as const;
+export const VA_BANKS = ["bca", "bni", "bri", "cimb", "permata"] as const;
 export type VaBank = typeof VA_BANKS[number];
 export type GatewayState = "pending" | "settled" | "expired" | "failed" | "review";
 

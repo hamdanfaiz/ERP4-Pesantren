@@ -1,6 +1,6 @@
 # Gateway pembayaran Virtual Account
 
-Keuangan → Gateway Pembayaran menyediakan simulator tanpa penyimpanan dan pembayaran Midtrans untuk BCA, BNI, BRI, dan CIMB. Simulator memakai nominal sintetis dan tidak menghubungi bank atau memposting jurnal.
+Keuangan → Gateway Pembayaran menyediakan simulator tanpa penyimpanan dan pembayaran Midtrans untuk BCA, BNI, BRI, CIMB, dan Permata. Simulator memakai nominal sintetis dan tidak menghubungi bank atau memposting jurnal.
 
 Admin dengan izin tab gateway, tindakan gateway, tab tagihan, dan identitas tagihan dapat membuat serta memeriksa pembayaran. Tagihan harus belum dibayar dan buku keuangan terbuka. Permintaan ulang memakai order yang sama selama pembayaran aktif. Setelah verifikasi notifikasi, server membaca status langsung dari Midtrans serta mencocokkan merchant, order, bank, mata uang dan nominal. Pelunasan produksi memakai alur pelunasan keuangan yang ada. Konflik dengan pembayaran manual atau buku tertutup memerlukan peninjauan. Sandbox tidak mengubah tagihan maupun buku besar.
 
@@ -20,7 +20,7 @@ Atur hanya pada lingkungan server. Nilai kunci tidak boleh masuk Git atau variab
 
 Satu konfigurasi server berlaku untuk satu tenant dan satu merchant. Untuk banyak merchant, diperlukan pengelolaan kredensial per tenant sebelum aktivasi. Gunakan URL notifikasi HTTPS `/api/finance/gateway/midtrans/notification` pada pengaturan Midtrans. Pastikan akses Core API dan bank telah diaktifkan pada akun merchant. Uji sandbox dengan kunci sandbox, periksa notifikasi dan status berulang, lalu lakukan peninjauan sebelum mengaktifkan produksi. Perubahan konfigurasi tidak mengubah transaksi lama.
 
-Migrasi `20270607000000_payment_gateway_virtual_accounts.sql` menambah catatan pembayaran dan fungsi terbatas untuk server. Uji SQL sintetis berada di `supabase/tests/finance_payment_gateway.test.sql`. Uji adaptor dan simulator berjalan melalui `npm run test:payment-gateway`. Uji penyedia langsung memerlukan kredensial sandbox yang sah. Pengembalian dana dan penyelesaian kasus berstatus perlu ditinjau memerlukan rekonsiliasi petugas.
+Migrasi `20270607000000_payment_gateway_virtual_accounts.sql` menambah catatan pembayaran dan fungsi terbatas untuk server. Uji SQL sintetis berada di `supabase/tests/finance_payment_gateway.test.sql`. Uji adaptor dan simulator berjalan melalui `npm run test:payment-gateway`. Permata menggunakan jenis pembayaran khusus dan nomor VA Permata pada respons. Status lunas memerlukan kode 200 dan mata uang IDR. Uji penyedia langsung memerlukan kredensial sandbox yang sah. Migrasi `20270619000000_midtrans_permata_virtual_accounts.sql` memperluas pilihan bank tanpa mengubah transaksi lama. Pengembalian dana dan penyelesaian kasus berstatus perlu ditinjau memerlukan rekonsiliasi petugas.
 
 ## Pemeriksaan otomatis
 
