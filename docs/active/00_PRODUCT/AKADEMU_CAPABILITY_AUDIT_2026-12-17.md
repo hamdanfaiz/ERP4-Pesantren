@@ -219,3 +219,7 @@ Keputusan diterima, cadangan bernomor, dan ditolak memerlukan persetujuan penggu
 ### Pembaruan lampiran pengumuman 19 Desember
 
 Komunikasi menyediakan lampiran PDF privat pada pengumuman, termasuk jadwal berulang dan pemeriksaan penerima saat mengunduh. Bukti ada pada src/server/communicationAttachment.ts, src/server/communicationAnnouncements.ts, migrasi 20270618000000 dan pengujian terkait. Batas satu PDF 3 MB. Pengiriman email eksternal masih memerlukan integrasi tersendiri.
+
+## Tindak lanjut pengingat tagihan
+
+Penjadwalan email pengingat per tagihan kini tersedia melalui antrean server dan penyedia Resend yang harus diaktifkan secara eksplisit. Relasi Wali, izin, dan status tagihan diperiksa kembali saat pengiriman. Pengujian menggunakan penyedia sintetis dan transaksi staging. Pengiriman nyata serta kebijakan pengingat massal atau berulang masih memerlukan verifikasi terpisah. Lihat docs/active/10_MODULES/FINANCE_BILL_EMAIL.md.
