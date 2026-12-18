@@ -158,6 +158,29 @@ export async function accountingManagementMeasures(actor: Actor, entity: unknown
   const auth = args(actor);
   return rpc("accounting_management_measures", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
 }
+
+export async function accountingIndirectList(actor: Actor, entity: unknown) {
+  if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
+  const auth = args(actor);
+  return rpc("accounting_indirect_list", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
+}
+
+export async function accountingIndirectPreview(actor: Actor, query: Record<string, unknown>) {
+  if (![query.entity, query.policy, query.template, query.period].every(isAccountingId)) {
+    throw new AccountingError(400, "Pilih badan hukum, kebijakan, templat dan periode.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_indirect_source", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, pol: query.policy, tmpl: query.template, per: query.period });
+}
+
+export async function mutateAccountingIndirect(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AccountingError(400, "Permintaan laporan tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_indirect_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
 export async function mutateAccountingManagementMeasure(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan pengungkapan tidak valid.");
