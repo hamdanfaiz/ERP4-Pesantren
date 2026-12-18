@@ -1,3 +1,5 @@
+import { normalizeTenantTimeZone, tenantDate, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
+
 type Row = Record<string, any>;
 type DashboardPeriod = "today" | "week" | "month" | "year";
 type DashboardPermissions = { ppdb: boolean; "master-data": boolean; finance: boolean };
@@ -47,7 +49,7 @@ async function resolveTenantId(identifier: string) {
   const value = String(identifier || "").trim();
   if (!value) throw new SupabaseDashboardError(403, "Tenant aktif tidak ditemukan.");
   const find = async (column: "id" | "slug" | "legacy_tenant_key", key: string) => {
-    const params = new URLSearchParams({ select: "id,status", [column]: "eq." + key, limit: "2" });
+    const params = new URLSearchParams({ select: "id,status,time_zone", [column]: "eq." + key, limit: "2" });
     return request("/rest/v1/tenants?" + params.toString());
   };
   let rows: Row[] = [];
@@ -65,19 +67,13 @@ async function resolveTenantId(identifier: string) {
   if (rows.length !== 1 || String(rows[0]?.status || "").toLowerCase() !== "active") {
     throw new SupabaseDashboardError(403, "Tenant aktif tidak ditemukan di Supabase.");
   }
-  return String(rows[0].id);
+  return { id: String(rows[0].id), timeZone: normalizeTenantTimeZone(rows[0].time_zone) };
 }
 
-function periodStart(period: DashboardPeriod, now: Date) {
-  if (period === "today") {
-    const jakartaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-    return new Date(jakartaDate + "T00:00:00+07:00");
-  }
-  const start = new Date(now);
-  if (period === "week") start.setDate(start.getDate() - 7);
-  else if (period === "month") start.setDate(start.getDate() - 30);
-  else start.setDate(start.getDate() - 365);
-  return start;
+export function dashboardPeriodStart(period: DashboardPeriod, now: Date, timeZone: string) {
+  if (period === "today") return new Date(tenantLocalDateTimeToIso(tenantDate(now, timeZone) + "T00:00", timeZone));
+  const days = period === "week" ? 7 : period === "month" ? 30 : 365;
+  return new Date(now.getTime() - days * 86400000);
 }
 
 export async function getSupabaseDashboardSnapshot(
@@ -90,13 +86,13 @@ export async function getSupabaseDashboardSnapshot(
   const period = ["today", "week", "month", "year"].includes(String(periodValue))
     ? String(periodValue) as DashboardPeriod
     : "year";
-  const tenantId = await resolveTenantId(tenantIdentifier);
+  const tenant = await resolveTenantId(tenantIdentifier);
   const end = new Date();
-  const start = periodStart(period, end);
+  const start = dashboardPeriodStart(period, end, tenant.timeZone);
   const result = await request("/rest/v1/rpc/get_tenant_dashboard_snapshot", {
     method: "POST",
     body: JSON.stringify({
-      p_tenant_id: tenantId,
+      p_tenant_id: tenant.id,
       p_actor_user_id: actorUserId,
       p_allow_ppdb: permissions.ppdb === true,
       p_allow_master_data: permissions["master-data"] === true,

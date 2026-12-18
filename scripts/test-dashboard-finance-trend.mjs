@@ -76,5 +76,10 @@ assert.doesNotMatch(dashboardPage, /from\s+["']recharts["']/, "dashboard overvie
 assert.match(dashboardPage, /React\.lazy\(\(\)\s*=>\s*import\(["']\.\.\/components\/SupabaseDashboardBarChart["']\)/, "dashboard charts are split into an on-demand component");
 assert.equal((dashboardPage.match(/<SupabaseDashboardBarChart\b/g) || []).length, 3, "all three dashboard charts use the deferred chart component");
 
+const boundary = [{ month: "2026-01", income: 10 }, { month: "2026-02", income: 20 }];
+assert.deepEqual(getCompletedDashboardFinanceTrend(boundary, new Date("2026-01-31T17:30:00Z"), "Asia/Jakarta").map(p => p.month), ["2026-01"], "Jakarta month closes before UTC");
+assert.deepEqual(getCompletedDashboardFinanceTrend(boundary, new Date("2026-01-31T17:30:00Z"), "UTC").map(p => p.month), [], "UTC month remains open");
+assert.deepEqual(getCompletedDashboardFinanceTrend(boundary, now, "invalid-zone"), [], "invalid timezone fails closed");
+
 console.log("Dashboard finance trend checks passed.");
 
