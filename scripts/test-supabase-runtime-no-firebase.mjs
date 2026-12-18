@@ -611,6 +611,7 @@ assert.match(facilityBookingSource, /const applyImport = async \(\) => \{\s*if \
 const sessionStorageAllowlist = new Set([
   'src/utils/pendingMutationId.ts',
   'src/utils/supabase.ts',
+  'src/lib/offlineProfile.ts', // Session-scoped account pointer only, never profile payloads.
 ]);
 function isBrowserStorageObject(node, storageName) {
   return (ts.isIdentifier(node) && node.text === storageName)
@@ -639,7 +640,14 @@ function findBrowserPersistenceViolations(relativeFile, source) {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
       && ['setItem', 'clear'].includes(node.expression.name.text)
       && containsBrowserStorageObject(node.expression.expression, 'localStorage')) {
-      violations.push(`${relativeFile}:${node.expression.name.text}`);
+      let enclosing = node.parent;
+      while (enclosing && !ts.isFunctionDeclaration(enclosing)) enclosing = enclosing.parent;
+      const preferenceOnly = relativeFile === 'src/lib/offlineOutbox.ts'
+        && enclosing?.name?.text === 'setOfflineDeviceEnabled'
+        && node.expression.name.text === 'setItem' && node.arguments.length === 2
+        && ts.isIdentifier(node.arguments[0]) && node.arguments[0].text === 'key'
+        && ts.isStringLiteral(node.arguments[1]) && node.arguments[1].text === '1';
+      if (!preferenceOnly) violations.push(`${relativeFile}:${node.expression.name.text}`);
     }
     if (ts.isBinaryExpression(node)
       && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
@@ -668,6 +676,14 @@ assert.deepEqual(
   ['src/pages/Unsafe.tsx:setItem'],
   'The browser persistence policy must reject a localStorage record-write regression.',
 );
+const offlinePreferenceSource = fs.readFileSync(path.join(root, 'src/lib/offlineOutbox.ts'), 'utf8');
+assert.match(offlinePreferenceSource, /const key = "erp4\.offline-enabled\." \+ offlineScopeKey\(scope\)/,
+  'Only a scoped boolean preference may be written to localStorage.');
+const offlineProfileSource = fs.readFileSync(path.join(root, 'src/lib/offlineProfile.ts'), 'utf8');
+assert.match(offlineProfileSource, /sessionStorage\.setItem\(POINTER, JSON\.stringify\(scope\)\)/,
+  'The offline session pointer must contain only the account scope.');
+assert.doesNotMatch(offlineProfileSource.replace(/sessionStorage\.(?:setItem\(POINTER, JSON\.stringify\(scope\)\)|getItem\(POINTER\)|removeItem\(POINTER\))/g, ''), /\bsessionStorage\b/,
+  'The offline profile must never persist payloads in sessionStorage.');
 const structureRegistrationSource = fs.readFileSync(path.join(root, 'src/components/StructureRegistrationForm.tsx'), 'utf8');
 assert.doesNotMatch(structureRegistrationSource, /Runtime Supabase Master Data|berhasil disimpan ke Supabase|Diterbitkan backend saat disimpan/,
   'Customer-facing structure forms must not expose provider or implementation details.');
