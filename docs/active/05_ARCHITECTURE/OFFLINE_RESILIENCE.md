@@ -16,6 +16,10 @@ Shell dan konfigurasi publik saja dicache oleh service worker. API dan berkas pr
 
 Jadwal KBM juga dapat dibaca tanpa koneksi setelah halaman Akademik berhasil dimuat saat perangkat offline diaktifkan. Cache hanya memuat kolom tampilan dari halaman pertama (maksimal 50 jadwal), dibatasi pengguna, tenant, unit, dan izin yang terakhir diketahui. Tampilan menandai hasil parsial dan waktu penyimpanan. Perubahan jadwal tetap memerlukan koneksi. Penolakan akses daring menghapus cache jadwal.
 
+Jurnal KBM dapat masuk antrean terenkripsi pada perangkat tepercaya yang telah mengaktifkan offline. Setelah halaman Akademik dibuka saat daring, pilihan kelas, mata pelajaran, dan pengajar untuk unit yang dipilih disimpan maksimal empat jam. Pilihan kelas dibatasi pada halaman pertama. Jika unit atau izin berubah, muat ulang saat daring. Data santri dan nilai tidak disimpan untuk alur ini.
+
+Saat koneksi kembali, antrean mengirim identitas permintaan yang sama ke API jurnal. Server memeriksa ulang akun, tenant, izin, unit dan referensi. Penolakan akses atau konflik menghentikan catatan terkait untuk ditinjau. Pengguna dapat mencoba lagi atau menghapus antrean lokal yang ditolak. Pilihan offline memerlukan sesi pengguna yang masih berlaku.
+
 ## Validasi dan penerapan
 
 - `node scripts/test-offline-outbox-browser.mjs` menguji IndexedDB, enkripsi, isolasi, kehilangan respons, percobaan ulang, dan klaim bersamaan di Chrome.

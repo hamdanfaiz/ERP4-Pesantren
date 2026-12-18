@@ -11,10 +11,10 @@ export type OfflineSchedule = {
   access: string; savedAt: number; partial: boolean; rows: OfflineScheduleRow[];
 };
 
-type ScheduleUser = Pick<AuthUser, "uid" | "tenantId" | "role" | "unitId" | "modulePermissions">;
+type ScheduleUser = Pick<AuthUser, "uid" | "tenantId" | "role" | "unitId" | "organizationUnitId" | "modulePermissions">;
 
 export function scheduleAccessFingerprint(user: ScheduleUser): string {
-  return JSON.stringify([user.tenantId, user.uid, user.role, user.unitId || "", Object.entries(user.modulePermissions || {})
+  return JSON.stringify([user.tenantId, user.uid, user.role, user.unitId || "", user.organizationUnitId || "", Object.entries(user.modulePermissions || {})
     .sort(([a], [b]) => a.localeCompare(b))]);
 }
 

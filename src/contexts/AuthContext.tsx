@@ -20,6 +20,7 @@ export interface AuthUser {
   tenantTimeZone?: string;
   tenantType?: 'Pesantren' | 'Sekolah' | 'Tahfidz Center';
   unitId?: string;
+  organizationUnitId?: string;
   status: string;
   mustChangePassword?: boolean;
   modulePermissions?: Record<string, boolean>;
@@ -104,6 +105,7 @@ function profileToAuthUser(uid: string, email: string | null, profile: Record<st
       ? profile.tenantType
       : 'Pesantren',
     unitId: typeof profile.unitId === 'string' ? profile.unitId : undefined,
+    organizationUnitId: typeof profile.organizationUnitId === 'string' ? profile.organizationUnitId : undefined,
     status: status || 'active',
     mustChangePassword: Boolean(profile.mustChangePassword),
     modulePermissions,
