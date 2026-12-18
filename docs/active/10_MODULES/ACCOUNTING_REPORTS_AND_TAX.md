@@ -16,6 +16,7 @@ Laporan tersedia dalam PDF dan Excel dari menu Akuntansi. Pilih badan hukum dan 
 | Catatan atas laporan keuangan | Catatan yang diisi penyusun. Paket nonlaba menghasilkan lembar Excel terpisah atau satu PDF. |
 | Buku kas dan bank | Akun kas pada templat yang disetujui, termasuk saldo awal dan akhir. |
 | Perbandingan laporan | Dua laporan yang telah disetujui dengan templat, unit, dan dana yang sama. |
+| Laporan nonlaba komparatif | Dari Perbandingan laporan, pilih dua laporan disetujui dengan periode pembanding lebih awal. Unduh paket PDF atau Excel yang memuat posisi keuangan, kinerja, perubahan aset neto, arus kas langsung, dan catatan kedua periode. |
 | Pusat biaya dan proyek | Dimensi baris jurnal dan pembaliknya. |
 | Dana, RKAT, aset tetap, utang pemasok, piutang SPP, pencocokan bank | Catatan dan jurnal dari alur terkait. Periksa cakupan dan tanggal batas laporan. |
 | Penyajian PSAK 118 | Pemetaan kebijakan berversi untuk operasi, investasi, pendanaan, pajak penghasilan, operasi dihentikan, serta penghasilan komprehensif lain. Tersedia perbandingan periode. |

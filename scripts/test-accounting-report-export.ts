@@ -5,7 +5,7 @@ import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
-import { nonprofitReportTable, nonprofitSections } from "../src/utils/accountingNonprofitReports";
+import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
 
 const previous: ReportSnapshot = { templateId: "t", periodId: "p1", unitId: null, fundId: null, startsOn: "2026-01-01",
   rows: [{ accountId: "a", fundId: "f", code: "001", label: "Kas & bank", section: "asset", movement: "-10", closing: "9007199254740993" }] };
@@ -36,6 +36,21 @@ assert.equal(Object.keys(nonprofitBook).filter(n => /^xl\/worksheets\/sheet\d+\.
 assert.match(strFromU8(nonprofitBook["xl/workbook.xml"]), /Catatan atas laporan keuangan/);
 assert.match(strFromU8(nonprofitBook["xl/worksheets/sheet5.xml"]), /Kebijakan uji/);
 assert.match(nonprofitReportTable({ ...nonprofit, unmapped: 1 }, "", "position", "Semua unit").summary!.join(" "), /Draf/);
+const previousNonprofit: NonprofitComparisonSnapshot = { ...nonprofit, templateId: "t", periodId: "p1", unitId: null, fundId: null,
+  rows: nonprofit.rows.map((row, i) => ({ ...row, accountId: String(i), fundId: null })) };
+const currentNonprofit: NonprofitComparisonSnapshot = { ...previousNonprofit, periodId: "p2", startsOn: "2027-01-01", endsOn: "2027-12-31",
+  rows: previousNonprofit.rows.map(row => row.section === "asset" ? { ...row, closing: "9007199254740993" } : row) };
+const nonprofitComparison = nonprofitComparativeTable(currentNonprofit, previousNonprofit, "Catatan kini", "Catatan lalu", "Semua unit");
+assert.deepEqual(nonprofitComparison.rows[0].slice(-2).map(c => c.text), ["9007199254740993", "100"]);
+assert.deepEqual(nonprofitComparison.sections?.map(s => s.title), ["Kinerja keuangan", "Perubahan aset neto", "Arus kas langsung", "Catatan atas laporan keuangan"]);
+assert.equal(nonprofitComparison.sections?.[2].rows.at(-1)?.at(-1)?.text, "100");
+assert.equal(Object.keys(unzipSync(accountingWorkbook(nonprofitComparison))).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).length, 5);
+assert.throws(() => nonprofitComparativeTable(currentNonprofit, { ...previousNonprofit, unitId: "other" }, "", "", ""));
+assert.throws(() => nonprofitComparativeTable(previousNonprofit, currentNonprofit, "", "", ""));
+const historicalOnly = nonprofitComparativeTable({ ...currentNonprofit, rows: currentNonprofit.rows.filter(r => r.section !== "asset") },
+  previousNonprofit, "", "", "Semua unit");
+assert.deepEqual(historicalOnly.rows[0].slice(0, 3).map(c => c.text), ["asset", "asset", "Aset"]);
+assert.deepEqual(historicalOnly.rows[0].slice(-2).map(c => c.text), ["0", "100"]);
 assert.deepEqual(position.rows.slice(-3).map(row => row[3].text), ["100", "20", "80"]);
 assert.deepEqual(changes.rows.map(row => row.map(cell => cell.text)), [
   ["Tanpa pembatasan", "40", "10", "50"], ["Dengan pembatasan", "0", "30", "30"], ["Total", "40", "40", "80"],

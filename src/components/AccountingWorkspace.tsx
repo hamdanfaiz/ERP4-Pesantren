@@ -11,7 +11,7 @@ import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstim
 import { Pph23Estimator } from "./Pph23Estimator";
 import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
 import { PpnEstimator } from "./PpnEstimator";
-import { nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
+import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
@@ -1772,6 +1772,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   const [comparisonPrevious, setComparisonPrevious] = useState("");
   const [comparison, setComparison] = useState<ReturnType<typeof compareAccountingReports> | null>(null);
   const [comparisonScope, setComparisonScope] = useState<Parameters<typeof comparativeReportTable>[1] | null>(null);
+  const [nonprofitComparison, setNonprofitComparison] = useState<ExportTable | null>(null);
   const [comparing, setComparing] = useState(false);
   const refresh = useCallback(async () => {
     if (entity) setData(await request("reports?" + new URLSearchParams({ entity })));
@@ -1803,7 +1804,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
     catch (e) { setError((e as Error).message); }
   }
   async function compareRuns() {
-    setError(""); setComparison(null); setComparing(true);
+    setError(""); setComparison(null); setNonprofitComparison(null); setComparing(true);
     try {
       const runs = await Promise.all([comparisonCurrent, comparisonPrevious].map((id) =>
         request("report-run?" + new URLSearchParams({ entity, id }))));
@@ -1815,6 +1816,10 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         unit: current.unitId ? units.find(u => u.id === current.unitId)?.name || current.unitId : "Semua unit",
         fund: current.fundId ? funds.find(f => f.id === current.fundId)?.name || current.fundId : "Semua dana",
         fundNames: Object.fromEntries(funds.map(f => [f.id, f.name])) });
+      const scope = (current.unitId ? units.find(u => u.id === current.unitId)?.name || current.unitId : "Semua unit") + " · " +
+        (current.fundId ? funds.find(f => f.id === current.fundId)?.name || current.fundId : "Semua dana");
+      setNonprofitComparison(nonprofitComparativeTable(current as NonprofitComparisonSnapshot, previous as NonprofitComparisonSnapshot,
+        runs[0].notes || "", runs[1].notes || "", scope));
     } catch (e) { setError((e as Error).message); }
     finally { setComparing(false); }
   }
@@ -1929,10 +1934,10 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         <h3 className="font-semibold">Perbandingan laporan</h3>
         <p className="text-sm text-slate-500">Bandingkan dua laporan yang telah disetujui dengan templat, unit, dan dana yang sama.</p>
         <fieldset disabled={comparing} className="flex flex-wrap gap-2">
-          <Select value={comparisonCurrent} onChange={(v) => { setComparisonCurrent(v); setComparisonPrevious(""); setComparison(null); }}
+          <Select value={comparisonCurrent} onChange={(v) => { setComparisonCurrent(v); setComparisonPrevious(""); setComparison(null); setNonprofitComparison(null); }}
             items={(data.runs || []).filter((r: Row) => r.approved_at).map((r: Row) => ({ id: r.id,
               name: (periods.find((p) => p.id === r.period_id)?.name || r.period_id) + " · " + r.created_at }))} placeholder="Laporan utama" />
-          <Select value={comparisonPrevious} onChange={(v) => { setComparisonPrevious(v); setComparison(null); }}
+          <Select value={comparisonPrevious} onChange={(v) => { setComparisonPrevious(v); setComparison(null); setNonprofitComparison(null); }}
             items={(data.runs || []).filter((r: Row) => {
               const current = (data.runs || []).find((x: Row) => x.id === comparisonCurrent);
               return current && r.approved_at && r.period_id !== current.period_id && r.template_id === current.template_id &&
@@ -1957,6 +1962,16 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
             catch { setError("Perbandingan PDF belum dapat diunduh."); }
           }}>Ekspor perbandingan PDF</button>
         </div>}</>}
+        {nonprofitComparison && <div className="flex flex-wrap gap-2">
+          <button className={field} onClick={() => {
+            try { downloadAccountingWorkbook(nonprofitComparison, "nonlaba-komparatif.xlsx"); }
+            catch { setError("Laporan nonlaba komparatif Excel belum dapat diunduh."); }
+          }}>Unduh nonlaba komparatif Excel</button>
+          <button className={field} onClick={async () => {
+            try { await downloadAccountingPdf(nonprofitComparison, "nonlaba-komparatif.pdf"); }
+            catch { setError("Laporan nonlaba komparatif PDF belum dapat diunduh."); }
+          }}>Unduh nonlaba komparatif PDF</button>
+        </div>}
       </div>
       {(data.runs || []).map((r: Row) => <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
         <span>{r.created_at} · {r.approved_by ? "Disetujui" : "Menunggu persetujuan"}</span>
