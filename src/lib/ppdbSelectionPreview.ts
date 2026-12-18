@@ -1,5 +1,22 @@
 export type SelectionWeights = { exam: number; interview: number; religious: number };
 export type SelectionPolicy = { weights: SelectionWeights; quota: number };
+export type SelectionCursor = { createdAt: string; id: string };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function selectionCandidateQuery(tenantId: string, gradeId: string, cursor: SelectionCursor | null) {
+  if (!uuid.test(tenantId) || !uuid.test(gradeId) || (cursor && (!uuid.test(cursor.id)
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(cursor.createdAt)))) {
+    throw new Error("Referensi halaman seleksi tidak valid.");
+  }
+  const query = new URLSearchParams({
+    select: "id,registration_id,name,grade_level_reference_id,stage,workflow_data,created_at",
+    tenant_id: "eq." + tenantId, grade_level_reference_id: "eq." + gradeId,
+    stage: "neq.Rejected", order: "created_at.desc,id.desc", limit: "251",
+  });
+  if (cursor) query.set("or", "(created_at.lt." + cursor.createdAt
+    + ",and(created_at.eq." + cursor.createdAt + ",id.lt." + cursor.id + "))");
+  return query.toString();
+}
 const fields = {
   exam: ["math", "science", "english", "tpa", "quran"],
   interview: ["academicPotential", "personality", "communication"],

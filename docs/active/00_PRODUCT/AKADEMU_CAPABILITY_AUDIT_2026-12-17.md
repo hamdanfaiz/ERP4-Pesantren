@@ -39,7 +39,7 @@ Halaman publik yang dapat dibaca langsung mencakup [Boarding dan Diniyah](https:
 
 Informasi publik [PPDB Akademu](https://www.akademu.id/ppdb) mencantumkan peringkat berbobot dan kuota per jalur. ERP4 menyediakan pratinjau per jenjang aktif melalui `src/components/PpdbSelectionPreview.tsx`, `src/lib/ppdbSelectionPreview.ts`, dan `previewPpdbSelection` di `src/server/supabasePpdb.ts`. Bobot ditentukan pengguna untuk setiap pratinjau dan harus berjumlah 100%. Kelompok yang diberi bobot memerlukan seluruh nilai komponennya. Wawancara 1–5 dinormalisasi ke skala 100.
 
-Peringkat memakai nilai dua desimal. Nilai seri mendapat peringkat yang sama sehingga jumlah pada batas kuota dapat melebihi kuota. Pendaftar ditolak dikeluarkan dari pratinjau. Pratinjau tidak mengubah keputusan penerimaan. Kuota per jalur, aturan permanen, serta keputusan cadangan masih memerlukan penetapan dan pengembangan. Pemeriksaan dibatasi 5.000 pendaftar per tenant dan memerlukan izin membaca identitas serta nilai.
+Peringkat memakai nilai dua desimal. Nilai seri mendapat peringkat yang sama sehingga jumlah pada batas kuota dapat melebihi kuota. Pendaftar ditolak dikeluarkan dari pratinjau. Jenjang dipilih melalui referensi aktif dan pencarian memakai ID relasi jenjang. Pendaftar lama yang belum memiliki relasi jenjang perlu dipetakan sebelum muncul. Pratinjau tidak mengubah keputusan penerimaan. Kuota per jalur, aturan permanen, serta keputusan cadangan masih memerlukan penetapan dan pengembangan. Pemeriksaan dibatasi 5.000 pendaftar per jenjang dan memerlukan izin membaca identitas serta nilai.
 
 ### Simulasi pajak sewa
 
