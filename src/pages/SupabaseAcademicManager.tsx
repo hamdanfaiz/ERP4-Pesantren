@@ -544,16 +544,22 @@ export function SupabaseAcademicManager() {
         ...(editingId ? { id: editingId } : {}),
         ...(snapshot.unitsEnabled && effectiveActiveTab === "schedule" && isAdmin ? { organizationUnitId: scheduleUnitId } : {}),
         ...(snapshot.unitsEnabled && effectiveActiveTab === "journal" && isAdmin ? { organizationUnitId: journalUnitId } : {}),
-        clientRequestId: crypto.randomUUID(),
       };
       if (effectiveActiveTab === "journal" && user
         && offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })) {
-        await queueAcademicJournal(user, payload);
+        await queueAcademicJournal(user, { ...payload, clientRequestId: crypto.randomUUID() });
         setJournal((current) => ({ ...current, organizationUnitId: journalUnitId, topic: "", competency: "", attendancePresent: "", attendanceAbsent: "", attendanceExcused: "" }));
         setNotice("Jurnal masuk antrean lokal dan akan dikirim saat koneksi tersedia.");
         return;
       }
-      await requestAcademic(`/api/academic/${effectiveActiveTab}`, { method: "POST", body: JSON.stringify({ record: payload }) });
+      const lease = await pendingMutationIds.acquire(`academic:record:${effectiveActiveTab}`, {
+        tenantId: user?.tenantId, actorId: user?.uid, payload,
+      });
+      const saved = await requestAcademic(`/api/academic/${effectiveActiveTab}`, {
+        method: "POST", body: JSON.stringify({ record: { ...payload, clientRequestId: lease.requestId } }),
+      });
+      if (typeof saved.id !== "string") throw new Error("Penyimpanan belum dapat dikonfirmasi. Coba lagi.");
+      lease.clear();
       setNotice(editingId ? "Jadwal berhasil diperbarui." : "Data berhasil disimpan.");
       if (effectiveActiveTab === "schedule") {
         setEditingScheduleId("");

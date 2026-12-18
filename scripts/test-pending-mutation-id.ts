@@ -53,4 +53,17 @@ assert.equal(memoryRetry.requestId, memoryFirst.requestId, "in-memory retry stil
 const memoryChangedPayload = await memoryOnly.acquire("cooperative:sale", { ...payload, walletId: "wallet-b" });
 assert.notEqual(memoryChangedPayload.requestId, memoryFirst.requestId, "memory-only fallback keeps separate payload attempts isolated");
 
-console.log("PASS: pending mutation ID retry semantics (8 assertions)");
+const journal = { tenantId: "tenant-a", actorId: "teacher-a", payload: { date: "2026-12-18", topic: "Materi", classReferenceId: "class-a" } };
+const journalFirst = await store.acquire("academic:record:journal", journal);
+// A committed request whose response was lost must be retried with the same identity after reload.
+const reloadedStore = createPendingMutationIdStore({ storage, now: () => now,
+  makeId: () => `request-${++sequence}`, digest: fakeDigest, ttlMs: 60_000 });
+const journalRetry = await reloadedStore.acquire("academic:record:journal", journal);
+assert.equal(journalRetry.requestId, journalFirst.requestId);
+assert.notEqual((await reloadedStore.acquire("academic:record:assessment", journal)).requestId, journalFirst.requestId);
+assert.notEqual((await reloadedStore.acquire("academic:record:journal", { ...journal, actorId: "teacher-b" })).requestId, journalFirst.requestId);
+assert.notEqual((await reloadedStore.acquire("academic:record:journal", { ...journal, payload: { ...journal.payload, topic: "Materi lain" } })).requestId, journalFirst.requestId);
+journalRetry.clear();
+assert.notEqual((await reloadedStore.acquire("academic:record:journal", journal)).requestId, journalFirst.requestId);
+
+console.log("PASS: pending mutation ID retry semantics");

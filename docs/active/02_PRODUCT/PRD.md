@@ -88,6 +88,8 @@ Laporan penerimaan donasi mengelompokkan transaksi terkonfirmasi menurut bulan d
 
 Tahfidz dan kehadiran Asrama mendukung antrean lokal pada perangkat tepercaya yang diaktifkan oleh pengguna berizin saat daring. Daftar awal santri, referensi surah, dan daftar kehadiran yang dipilih disimpan terenkripsi dengan masa berlaku empat jam. Sesi yang masih berlaku diperlukan. Saat koneksi pulih, catatan dikirim ulang dengan identitas permintaan yang sama. Server memeriksa kembali izin, penugasan, dan referensi. Kehadiran yang berubah sejak salinan lokal dibuat ditahan untuk ditinjau. Modul lain tetap memerlukan koneksi sampai dukungan masing-masing diterapkan dan diuji. Rincian ada pada [Panduan mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
 
+Jadwal Akademik dapat dibaca dari salinan terakhir yang tersedia. Jurnal KBM dapat dicatat melalui antrean terenkripsi dengan referensi kelas, mata pelajaran, dan pengajar yang telah dimuat saat daring. Salinan dibatasi menurut akun, pesantren, unit, izin dan masa berlaku empat jam. Server memeriksa ulang cakupan saat sinkronisasi. Formulir Akademik memakai kembali identitas permintaan ketika penyimpanan dicoba ulang setelah respons hilang.
+
 ## 4. Keunggulan Kompetitif
 - **All-in-one Platform**: Menggabungkan fitur pendidikan (CBT, Tahfidz), operasional asrama (Laundry, Boarding), dan bisnis/enterprise (Finance, E-Commerce). PPOB merupakan roadmap lanjutan dan tidak termasuk rilis awal.
 - **Smart AI Integration**: OCR untuk form, Executive AI untuk forecasting, Semantic Hub, & Tahfidz voice simulator.
