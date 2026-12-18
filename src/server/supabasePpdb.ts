@@ -8,7 +8,7 @@ import {
 } from "./ppdbDocumentStorage";
 import { protectPpdbIdentityValues, SupabaseOnboardingError } from "./supabaseOnboarding";
 import type { PpdbCandidateReadAccess } from "./ppdbPermissions";
-import { rankSelection, validSelectionPolicy } from "../lib/ppdbSelectionPreview";
+import { rankSelection, selectionCandidateQuery, validSelectionPolicy, type SelectionCursor } from "../lib/ppdbSelectionPreview";
 
 type JsonObject = Record<string, any>;
 
@@ -452,34 +452,33 @@ export async function previewPpdbSelection(tenantIdentifier: string, input: unkn
   await requireActiveTenant(tenantId);
   const levels = await listActiveTenantGradeLevels(tenantId);
   const level = levels.find(item => item.id === gradeId);
-  if (!level || levels.filter(item => item.name === level.name).length !== 1) {
+  if (!level) {
     throw new SupabasePpdbError(400, "Jenjang tujuan harus aktif dan unik.");
   }
-  let cursor: { createdAt: string; id: string } | null = null;
+  let cursor: SelectionCursor | null = null;
   const seen = new Set<string>();
   const rows: Array<{ id: string; registrationId: string; name: string; workflow: JsonObject }> = [];
   for (let page = 0; page < 20; page++) {
-    const result = await request("/rest/v1/rpc/list_admin_ppdb_candidates_page", {
-      method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_search: null, p_stage: null,
-        p_after_created_at: cursor?.createdAt || null, p_after_id: cursor?.id || null, p_page_size: 250 }),
-    });
-    if (!Array.isArray(result?.candidates)) throw new SupabasePpdbError(503, "Pratinjau seleksi belum dapat dimuat.");
-    for (const row of result.candidates as JsonObject[]) {
+    const result = await request("/rest/v1/candidates?" + selectionCandidateQuery(tenantId, level.id, cursor));
+    if (!Array.isArray(result) || result.length > 251) throw new SupabasePpdbError(503, "Pratinjau seleksi belum dapat dimuat.");
+    const visible = (result as JsonObject[]).slice(0, 250);
+    for (const row of visible) {
       const id = String(row.id || "");
-      if (!id || seen.has(id)) throw new SupabasePpdbError(409, "Daftar pendaftar berubah. Muat ulang pratinjau.");
-      seen.add(id);
-      if (row.grade === level.name && row.stage !== "Rejected") {
-        rows.push({ id, registrationId: String(row.registration_id || ""), name: String(row.name || ""),
-          workflow: safeWorkflow(row.workflow_data) });
+      if (!id || seen.has(id) || row.grade_level_reference_id !== level.id || row.stage === "Rejected") {
+        throw new SupabasePpdbError(409, "Daftar pendaftar berubah. Muat ulang pratinjau.");
       }
+      seen.add(id);
+      rows.push({ id, registrationId: String(row.registration_id || ""), name: String(row.name || ""),
+        workflow: safeWorkflow(row.workflow_data) });
     }
-    if (!result.hasMore) {
+    if (result.length <= 250) {
       return { gradeName: level.name, quota: p.quota, rows: rankSelection(rows, p) };
     }
-    if (!result.nextCursor?.createdAt || !result.nextCursor?.id || result.nextCursor.id === cursor?.id) {
+    const last = visible[visible.length - 1];
+    if (!last?.created_at || !last?.id || last.id === cursor?.id) {
       throw new SupabasePpdbError(503, "Halaman pratinjau belum dapat diverifikasi.");
     }
-    cursor = result.nextCursor;
+    cursor = { createdAt: String(last.created_at), id: String(last.id) };
   }
   throw new SupabasePpdbError(409, "Jumlah pendaftar melebihi batas 5.000 untuk pratinjau ini.");
 }

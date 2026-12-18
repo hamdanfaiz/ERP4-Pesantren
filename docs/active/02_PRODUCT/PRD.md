@@ -14,7 +14,7 @@
 
 > Akuntansi mencakup program Tabungan Santri dengan persetujuan terpisah, setoran per kelas, aturan saldo minimum dan bulan penarikan, serta jurnal berpasangan. Saldo awal historis memerlukan rekonsiliasi sebelum dimasukkan.
 
-Pratinjau seleksi PPDB menghitung peringkat per jenjang aktif berdasarkan bobot ujian, wawancara, dan penilaian keagamaan yang dipilih pengguna. Nilai seri mendapat peringkat yang sama. Kuota pada pratinjau tidak menetapkan keputusan penerimaan. Nilai yang belum lengkap ditandai untuk ditinjau.
+Pratinjau seleksi PPDB menghitung peringkat per jenjang aktif berdasarkan bobot ujian, wawancara, dan penilaian keagamaan yang dipilih pengguna. Pencarian memakai relasi ID jenjang aktif. Nilai seri mendapat peringkat yang sama. Kuota pada pratinjau tidak menetapkan keputusan penerimaan. Nilai yang belum lengkap ditandai untuk ditinjau.
 > Donasi dan Wakaf menyediakan simulasi zakat mal untuk emas, tabungan, dan perdagangan dengan konfirmasi haul serta harga emas acuan. Pencatatan penerimaan tetap melalui formulir transaksi berizin.
 
 > **Dokumen historis—bukan sumber ruang lingkup rilis atau materi penawaran.** Naskah ini memuat aspirasi awal seperti SaaS, aplikasi seluler, AI, dan fitur yang belum tentu tersedia. Untuk kontrak produk, batas rilis, serta kemampuan berdasarkan bukti, gunakan [Kesiapan Komersial](../00_PRODUCT/COMMERCIAL_READINESS.md). Untuk urutan kerja tim backend, gunakan [Titik Mulai Tim Backend](../00_PRODUCT/BACKEND_TEAM_START_HERE.md).

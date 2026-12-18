@@ -205,6 +205,18 @@ Pemulihan ke PostgreSQL lokal terisolasi mencocokkan sidik data 229 tabel, relas
 Inventaris Storage pada snapshot berisi empat bucket dan nol objek. Sidik inventaris bucket dan objek cocok dengan pembacaan ulang Production. Tidak ada isi objek untuk diuji pada snapshot ini. Cadangan dan kunci disimpan di luar repository dengan akses lokal terbatas. Pemulihan kunci DPAPI memerlukan konteks pengguna Windows yang sesuai.
 
 Tidak ada perubahan pada Production. Uji urutan migrasi dan alur aplikasi pada salinan terisolasi masih diperlukan sebelum promosi.
+
+## Hasil latihan lanjutan 18 Desember
+
+Snapshot terenkripsi di atas dipulihkan lagi ke PostgreSQL loopback yang terisolasi. Pada salinan tersebut, 38 migrasi dari `20270417000000` sampai `20270524000000` berhasil dijalankan berurutan dan ledger mencapai 216 versi. Instans uji dihentikan dan direktori pemulihannya dibersihkan.
+
+Sidik semua tabel lama dibandingkan dengan zona waktu UTC. Dua tabel menerima kolom baru, yaitu `public.communication_announcements` dan `public.finance_bills`. Setelah kolom baru dikeluarkan dari perbandingan, nilai kolom lama keduanya tetap cocok. Sidik `public.finance_ledger` dan tabel lama lainnya juga cocok. Ledger migrasi bertambah sesuai rencana. Hasil ini mencakup snapshot yang diuji dan tidak menjamin data Production yang berubah setelah snapshot.
+
+VQE staging menerima dua migrasi tambahan `20270523000000` dan `20270524000000` setelah latihan rollback, pemeriksaan hash source, ledger, dan izin fungsi. Ledger VQE kini cocok dengan 216 berkas source. Uji transaksi sintetis yang di-rollback lulus 11 pemeriksaan kehadiran Asrama dan satu skenario setoran Tabungan Santri. Tiga fungsi baru hanya dapat dieksekusi oleh `service_role` di antara peran API yang diperiksa.
+
+Preview PR #350 di Hostinger melayani commit `4fc16fcd08dbdaa713e5818d6d5b36e0cd21b058`. Pemeriksaan HTTP kesehatan hidup dan siap mengembalikan 200; permintaan anonim ke pratinjau seleksi PPDB ditolak dengan 401. CI GitHub berhasil. Uji antarmuka terautentikasi untuk pratinjau PPDB masih perlu dilakukan sebelum menyatakan alur pengguna terverifikasi.
+
+Production tetap pada 178 versi saat snapshot. Tidak ada migrasi yang diterapkan ke Production dalam pemeriksaan ini. Sebelum penerapan, tim penerapan perlu memeriksa ulang ledger, cadangan, kesesuaian konfigurasi layanan, serta alur pengguna pada lingkungan tujuan.
 # Pemeriksaan ledger PTSAS 18 Desember 2026
 
 Pembacaan melalui konektor Supabase menemukan 178 versi migrasi pada PTSAS. Pada source yang mencakup PR #349 terdapat 216 berkas migrasi. Seluruh versi ledger ditemukan pada source dan 38 versi source belum tercatat pada ledger. Nama untuk versi `20261205000000`, `20261206000000`, dan `20270118000000` tidak dikembalikan konektor sehingga kecocokan nama ketiganya belum dapat dibuktikan.
