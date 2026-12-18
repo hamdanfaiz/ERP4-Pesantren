@@ -94,6 +94,8 @@ Tahfidz dan kehadiran Asrama mendukung antrean lokal pada perangkat tepercaya ya
 
 Jadwal Akademik dapat dibaca dari salinan terakhir yang tersedia. Jurnal KBM dapat dicatat melalui antrean terenkripsi dengan referensi kelas, mata pelajaran, dan pengajar yang telah dimuat saat daring. Salinan dibatasi menurut akun, pesantren, unit, izin dan masa berlaku empat jam. Server memeriksa ulang cakupan saat sinkronisasi. Formulir Akademik memakai kembali identitas permintaan ketika penyimpanan dicoba ulang setelah respons hilang.
 
+Katalog Perpustakaan dapat dibaca dari salinan terakhir hingga 500 judul pada perangkat tepercaya. Identitas peminjam dan berkas digital tidak disimpan. Peminjaman serta perubahan katalog memerlukan koneksi.
+
 Register penggajian menghubungkan pegawai SDM dengan jurnal beban dan kewajiban per unit dan bulan. Pengajuan dan persetujuan terpisah menghasilkan jurnal rancangan. Iuran pemberi kerja dicatat sebagai total terpisah tanpa mengurangi gaji bersih. Register dan slip dapat diekspor sesuai izin. Penghitungan pajak, potongan dan iuran tetap ditinjau sebelum dimasukkan.
 
 ## 4. Keunggulan Kompetitif

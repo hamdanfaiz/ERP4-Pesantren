@@ -4,6 +4,7 @@ import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOffl
   replayDisposition, retryDelay } from "../src/lib/offlineOutbox";
 import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
+import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
@@ -36,6 +37,17 @@ async function run() {
   assert(await loadOfflineSchedule({ ...teacher, modulePermissions: { "academic.tab.schedule": false } }) === null, "schedule permission revoked");
   assert(scheduleAccessFingerprint({ ...teacher, modulePermissions: { b: true, a: false } })
     === scheduleAccessFingerprint({ ...teacher, modulePermissions: { a: false, b: true } }), "stable permissions");
+  const librarian = { ...teacher, modulePermissions: { "library.tab.catalog": true } };
+  const books = [{ id: "book-1", title: "Buku Uji", author: "Penulis", category: "Fikih", categoryReferenceId: "cat-1",
+    isbn: "123", shelf: "A1", totalCopies: 4, availableCopies: 3, studentName: "jangan simpan" }];
+  assert(!("studentName" in projectOfflineLibraryBooks(books)[0]), "library projection");
+  await saveOfflineLibraryCatalog(librarian, books);
+  assert((await loadOfflineLibraryCatalog(librarian))?.books[0].title === "Buku Uji", "library cache");
+  assert(await loadOfflineLibraryCatalog({ ...librarian, uid: other.actorId }) === null, "library isolation");
+  assert(await loadOfflineLibraryCatalog({ ...librarian, modulePermissions: { "library.tab.catalog": false } }) === null, "library permission revoked");
+  await saveOfflineLibraryCatalog(librarian, Array.from({ length: 501 }, () => books[0]));
+  const libraryCache = await loadOfflineLibraryCatalog(librarian);
+  assert(libraryCache?.partial && libraryCache.books.length === 500, "library bound");
   assert(canQueueJournal(teacher), "journal permission");
   await saveOfflineJournal(teacher, { unitsEnabled: true, unitId: "unit-a", unitName: "Unit A",
     classes: [{ id: "class-a", name: "Kelas A", organizationUnitId: "unit-a", secret: "private" },
