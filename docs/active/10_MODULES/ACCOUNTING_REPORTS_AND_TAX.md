@@ -33,7 +33,17 @@ Laporan tersedia dalam PDF dan Excel dari menu Akuntansi. Pilih badan hukum dan 
 
 ISAK 335 merupakan penomoran baru ISAK 35 untuk penyajian laporan entitas berorientasi nonlaba. Penyajian PSAK 118 memerlukan penilaian klasifikasi berdasarkan kegiatan utama entitas. Siapkan pengungkapan, kebijakan, rekonsiliasi ukuran kinerja yang ditetapkan manajemen bila berlaku, dan informasi komparatif bersama penyusun laporan. Templat dan ekspor mendukung penyusunan laporan. Penilaian kepatuhan akhir memerlukan penelaahan akuntan atas substansi transaksi dan pengungkapan.
 
-Register pajak mendukung pencatatan dan rekonsiliasi internal. Tarif dan dasar pengenaan ditetapkan dari dokumen serta aturan yang berlaku untuk jenis transaksi dan status badan. Perhitungan khusus seperti tarif efektif rata-rata PPh 21, perlakuan PPN, pembetulan SPT, dan pelaporan ke sistem DJP memerlukan verifikasi petugas pajak. Sistem belum mengirim SPT secara otomatis.
+Register pajak mendukung pencatatan dan rekonsiliasi internal. Tarif dan dasar pengenaan ditetapkan dari dokumen serta aturan yang berlaku untuk jenis transaksi dan status badan. Perlakuan PPN, pembetulan SPT, dan pelaporan ke sistem DJP memerlukan verifikasi petugas pajak. Sistem belum mengirim SPT secara otomatis.
+
+### Simulasi PPh 21 bulanan
+
+Pada Akuntansi → Perpajakan, buka Simulasi PPh 21 bulanan. Pilih status PTKP yang telah ditetapkan dan masukkan bruto satu bulan untuk pegawai tetap pada masa pajak selain masa terakhir. Tarif mengikuti tabel A, B, atau C dalam [lampiran PP 58/2023](https://peraturan.bpk.go.id/Download/332609/PP%20Nomor%2058%20Tahun%202023.pdf). Simulasi mengalikan bruto dengan tarif efektif dan membulatkan estimasi ke bawah ke rupiah penuh.
+
+Masa terakhir, termasuk saat pegawai berhenti sebelum Desember, memerlukan penghitungan tahunan menurut ketentuan yang berlaku. Fasilitas pajak khusus dan jenis penerima lain juga memerlukan penilaian tersendiri. Simulasi tidak mencatat jurnal, memotong gaji, atau mengirim laporan pajak. Periksa hasil bersama petugas pajak berdasarkan [PMK 168/2023](https://jdih.kemenkeu.go.id/dok/pmk-168-tahun-2023/summary).
+
+Perhitungan berada di `src/lib/pph21MonthlyEstimate.ts`. Jalankan `npm run test:pph21-monthly` untuk memeriksa batas setiap lapisan tarif.
+
+Simulasi PPh 21 setahun tersedia untuk pegawai tetap dalam negeri dengan satu pemberi kerja selama satu tahun penuh tanpa fasilitas khusus. Masukkan neto setahun setelah pengurang yang sah, status PTKP, dan potongan sebelumnya. Simulasi menghitung PKP dalam ribuan rupiah penuh, tarif progresif Pasal 17, serta selisih potongan. Selisih lebih potong memerlukan penanganan sesuai ketentuan. Penghitungan untuk pegawai yang berhenti di tengah tahun atau memiliki kondisi khusus memerlukan penilaian tersendiri. [Panduan DJP](https://pajak.go.id/media/pembuatan-bukti-pemotongan-pph-pasal-21-tahunan-a1-1-1cf6e1b5) menjelaskan penghitungan masa terakhir.
 
 Referensi resmi
 
