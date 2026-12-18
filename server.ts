@@ -1379,7 +1379,7 @@ async function startServer() {
 
   app.post("/api/ppdb/selection-tracks/read", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!ppdbRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!ppdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadPpdbActor(String((req as any).user?.uid || ""));
       for (const permission of ["ppdb.tab.candidates", "ppdb.field.candidate-directory", "ppdb.field.selection-status"] as const) requirePpdbPermission(actor, permission);
@@ -1390,7 +1390,7 @@ async function startServer() {
 
   app.post("/api/ppdb/selection-tracks", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!ppdbRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!ppdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadPpdbActor(String((req as any).user?.uid || ""));
       requirePpdbPermission(actor, "ppdb.action.manage-selection-tracks");
