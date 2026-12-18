@@ -179,7 +179,13 @@ Dari 40 fungsi dengan sidik berbeda, seluruhnya memiliki pemilik dan izin ekseku
 - `public.communication_announcement_recipient_user_ids(uuid, text)`
 - `public.create_tenant_finance_bills(uuid, uuid, text, jsonb, uuid)`
 
-Constraint sasaran pengumuman pada VQE menerima pola sasaran kelas tambahan. PTSAS masih memuat daftar nilai lama. Tinjau perubahan fungsi dan constraint ini bersama alur penerbitan pengumuman serta penerbitan tagihan sebelum promosi.
+Peninjauan definisi tiga fungsi menunjukkan perubahan berikut.
+
+- Penilaian akademik di VQE membaca ambang aturan Diniyah yang sesuai tenant dan mata pelajaran.
+- Penerima pengumuman di VQE mencakup sasaran kelas santri dan wali dengan pemeriksaan relasi aktif.
+- Penerbitan tagihan di VQE menangani jatuh tempo, jenis pembayaran SPP, dan unit santri.
+
+Constraint sasaran pengumuman pada VQE menerima pola sasaran kelas tambahan. PTSAS masih memuat daftar nilai lama. Tinjau perubahan fungsi dan constraint ini bersama alur terkait sebelum promosi.
 
 ## Batas bukti dan langkah berikut
 
