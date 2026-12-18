@@ -100,3 +100,9 @@ Pengujian mencakup transaksi sintetis, isolasi tenant, persetujuan terpisah, pem
 ## Analisis arus kas bulanan
 
 Pada Pusat Data Analitik → Tren Keuangan, periksa perubahan arus kas bulan yang sudah berakhir. Arus kas mencakup pendapatan serta titipan masuk, dikurangi pengeluaran. Penggunaan titipan tidak dihitung lagi sebagai pengeluaran kas. Rata-rata pembanding memerlukan tiga bulan berturut-turut sebelumnya. Selisih terhadap rata-rata nol tidak dinyatakan sebagai persentase. Izin ekspor buku besar diperlukan untuk mengunduh PDF atau Excel.
+
+### Rekap penggajian tahunan
+
+Pada Akuntansi → Penggajian, pilih unit dan tahun. Pengguna dengan izin ekspor penggajian dapat mengunduh PDF atau Excel. Rekap menggabungkan penggajian berstatus disetujui per pegawai dan menampilkan jumlah bulan tercatat, gaji pokok, tunjangan, bonus, pajak dipotong, potongan lain dan gaji bersih. Bulan tanpa catatan tidak dihitung. Rekap ini mendukung pencocokan internal dan belum merupakan bukti potong resmi atau pelaporan pajak. Batas ekspor adalah 5.000 pegawai per unit dan tahun.
+
+Sumber laporan adalah `payroll_annual_register` pada migrasi `20270609000000`. Uji SQL mencakup pemisahan unit, tahun, status persetujuan dan akses langsung.

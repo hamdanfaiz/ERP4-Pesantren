@@ -33,6 +33,14 @@ async function rpc(name: string, body: Row): Promise<Row> {
 }
 
 type Actor = { tenantId: string; uid: string; role: string };
+export async function payrollAnnualRegister(actor: Actor, entity: unknown, unit: unknown, year: unknown) {
+  if (!isAccountingId(entity) || !isAccountingId(unit) || typeof year !== "string" ||
+      !/^\d{4}$/.test(year) || Number(year) < 2000 || Number(year) > 9998) {
+    throw new AccountingError(400, "Badan hukum, unit atau tahun tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("payroll_annual_register", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, u: unit, y: Number(year) });
+}
 export async function payrollSnapshot(actor: Actor, entity: unknown, unit: unknown) {
   if (!isAccountingId(entity) || (unit !== undefined && unit !== "" && !isAccountingId(unit))) throw new AccountingError(400, "Badan hukum atau unit tidak valid.");
   const auth = args(actor);

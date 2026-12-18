@@ -6,6 +6,7 @@ import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/acco
 import { payrollReportTable } from "../utils/payrollReports";
 import { PayrollPph21Assistant } from "./PayrollPph21Assistant";
 import { PayrollPph21FinalAssistant } from "./PayrollPph21FinalAssistant";
+import { PayrollAnnualReport } from "./PayrollAnnualReport";
 
 type Row = Record<string, any>;
 type Line = { employeeId: string; basic: string; allowance: string; bonus: string; tax: string; deduction: string };
@@ -125,6 +126,8 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
         <button className={action} disabled={busy || !valid} onClick={() => void mutate({ action: "submit", unitId: unit, month: month + "-01", ...mapping,
           employerAmount: effectiveEmployerAmount, items: lines, ...(allocateEmployer ? { employerAllocations: lines.map(l => ({ employeeId: l.employeeId, amount: allocations[l.employeeId] })) } : {}) })}>Ajukan</button></div>
     </div>}
+    {can("hris.action.export-payroll") &&
+      <PayrollAnnualReport entity={entity} unit={unit} unitName={units.find(u => u.id === unit)?.name || "Unit"} request={request} />}
     <div className={panel}><h3 className="font-semibold">Daftar penggajian</h3>
       {data.runs.length === 200 && <p>Daftar menampilkan 200 penggajian terbaru. Pilih unit untuk mempersempit.</p>}
       {!data.runs.length && <p>Belum ada penggajian.</p>}
