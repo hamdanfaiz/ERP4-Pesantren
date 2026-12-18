@@ -33,6 +33,12 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 
 ## Panduan penggunaan perubahan
 
+### Simulasi zakat fitrah
+
+Pada Donasi & Wakaf → Ringkasan, masukkan jumlah jiwa dan nilai rupiah per jiwa yang ditetapkan amil untuk wilayah dan periode terkait. Konfirmasikan nilai, lalu pilih Hitung. Pengguna yang berizin mencatat transaksi dapat menyiapkan formulir penerimaan zakat dan memeriksanya sebelum menyimpan. Simulasi ini mencakup pembayaran uang. Penerimaan dalam bentuk makanan memerlukan prosedur pencatatan tersendiri.
+
+Perhitungan berada di `src/lib/zakatFitrahEstimate.ts`. Tarif mengikuti penetapan setempat dan tidak diisi otomatis. [Panduan BAZNAS](https://www.baznas.go.id/zakatfitrah) menjelaskan pilihan pembayaran serta penetapan nilai menurut periode.
+
 E-Rapor Akademik yang sudah terbit dapat diunduh sebagai PDF atau Excel dari kartu santri. Ekspor memakai nilai dan catatan yang tersedia pada rapor terbit sesuai akses pengguna.
 
 ### Simulasi zakat mal

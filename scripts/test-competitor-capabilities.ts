@@ -5,6 +5,7 @@ import { buildStaffAttendanceRecap, validAttendanceRange, type StaffAttendanceRe
 import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
 import { calculateExamResult, DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, validExamRubric } from "../src/lib/tahfidzExamRubric";
 import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
+import { estimateZakatFitrah } from "../src/lib/zakatFitrahEstimate";
 import { buildFinanceInstallments } from "../src/lib/financeInstallments";
 import { buildReceivableAging } from "../src/lib/financeReceivableAging";
 import { buildCollectionFollowUp } from "../src/lib/financeCollectionFollowUp";
@@ -93,4 +94,9 @@ assert.equal(estimateZakatMal({ ...zakat, haulConfirmed: false }).status, "haul_
 assert.equal(estimateZakatMal({ ...zakat, category: "trade", eligibleValue: "85000020" }).amount, "2125001");
 assert.throws(() => estimateZakatMal({ ...zakat, goldPricePerGram: "0" }));
 assert.throws(() => estimateZakatMal({ ...zakat, eligibleValue: "1e6" }));
+assert.equal(estimateZakatFitrah("4", "50000", true), "200000");
+assert.throws(() => estimateZakatFitrah("4", "50000", false));
+assert.throws(() => estimateZakatFitrah("0", "50000", true));
+assert.throws(() => estimateZakatFitrah("1.5", "50000", true));
+assert.throws(() => estimateZakatFitrah("9999999", "99999999999999", true));
 console.log("Uji kemampuan Diniyah, rekap kehadiran, dan penilaian Tahfidz lulus.");
