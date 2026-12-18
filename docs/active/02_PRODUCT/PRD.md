@@ -94,6 +94,10 @@ Untuk entitas yang memenuhi syarat, templat SAK EMKM memetakan aset, liabilitas,
 
 Profil SAK Entitas Privat mendukung posisi keuangan, laba rugi dan penghasilan komprehensif lain, perubahan ekuitas, arus kas, catatan dan komparatif PDF/Excel. Templat dan laporan memerlukan persetujuan terpisah. Kelayakan standar, klasifikasi dan pengungkapan perlu ditinjau akuntan. Rincian alur dan batas penggunaan ada pada panduan akuntansi.
 
+Petugas dapat menyiapkan hingga 25 rancangan jurnal SPP dari sumber terpilih dengan aturan yang disetujui. Proses berhenti saat sumber gagal dan posting tetap memerlukan persetujuan terpisah.
+
+Kuitansi pelunasan PDF tersedia untuk tagihan lunas dengan nomor kuitansi dan izin baca yang sesuai. Kuitansi menunjukkan total tagihan lunas serta tanggal pelunasan.
+
 Wali melihat pengingat dalam aplikasi untuk tagihan terhubung yang jatuh tempo dalam tiga hari, hari ini, atau telah menunggak. Tagihan lunas dan pembayaran yang menunggu verifikasi dikecualikan. Pengingat menggunakan tanggal pesantren dan muncul saat halaman keuangan dimuat. Pengiriman terjadwal melalui kanal eksternal memerlukan integrasi tersendiri.
 
 Donasi dan Wakaf menyediakan simulasi zakat mal dan zakat fitrah dalam uang. Simulasi fitrah memakai jumlah jiwa dan nilai per jiwa yang ditetapkan amil setempat. Penerimaan diperiksa sebelum disimpan melalui formulir transaksi berizin.

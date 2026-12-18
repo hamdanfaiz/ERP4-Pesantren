@@ -11,6 +11,7 @@ import { buildFinanceInstallments } from "../src/lib/financeInstallments";
 import { buildReceivableAging } from "../src/lib/financeReceivableAging";
 import { buildCollectionFollowUp, buildGuardianBillReminders } from "../src/lib/financeCollectionFollowUp";
 import { buildFinanceCollections } from "../src/lib/financeCollections";
+import { buildBillReceipt } from "../src/lib/financeBillReceipt";
 
 const collections = buildFinanceCollections([
   { id: "1", type: "income", sourceType: "bill", sourceId: "b", amount: 100, date: "2026-12-17T20:00:00Z" },
@@ -32,6 +33,14 @@ assert.deepEqual(collections.totals, [["SPP", 100]]);
 assert.throws(() => buildFinanceCollections([], [], "2026-02-30", "2026-03-01", () => ""));
 
 const agingBill = { id: "1", santriName: "Santri", type: "SPP", period: "A", amount: 100, paidAmount: 20 };
+const paidBill = { ...agingBill, paidAmount: 100, status: "paid", receiptNo: "K-001", paidAt: "2026-12-18T20:00:00Z" };
+const receipt = buildBillReceipt(paidBill, "Pesantren Uji", "Asia/Jakarta");
+assert.equal(receipt.rows.find(r => r[0].text === "Tanggal pelunasan")?.[1].text, "2026-12-19");
+assert.equal(buildBillReceipt({ ...paidBill, paidAt: "2026-12-18" }, "Uji", "America/New_York").rows[4][1].text, "2026-12-18");
+assert.equal(receipt.rows.at(-1)?.[1].text, "100");
+assert.throws(() => buildBillReceipt({ ...paidBill, status: "partial" }, ""));
+assert.throws(() => buildBillReceipt({ ...paidBill, receiptNo: null }, ""));
+assert.throws(() => buildBillReceipt({ ...paidBill, paidAmount: 90 }, ""));
 const aging = buildReceivableAging([null, "2026-12-18", "2026-12-17", "2026-11-18", "2026-10-19", "2026-09-19", "2026-09-18"]
   .map((dueDate, i) => ({ ...agingBill, id: String(i), dueDate })), "2026-12-18");
 assert.deepEqual(aging.buckets, { undated: 80, current: 80, d1: 160, d31: 80, d61: 80, d91: 80 });

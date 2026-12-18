@@ -16,6 +16,7 @@ import { prepareAccountingTaxDraft, type PreparedTaxType } from "../lib/accounti
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
 import { emkmComparativeTable, emkmReportTable } from "../utils/accountingEmkmReports";
 import { privateEntityComparativeTable, privateEntityReport } from "../utils/accountingPrivateEntityReports";
+import { prepareAccountingDraftBatch } from "../lib/accountingDraftBatch";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
@@ -1457,6 +1458,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [batchSources, setBatchSources] = useState<string[]>([]);
   const set = (k: string, v: string) => setForm((old) => ({ ...old, [k]: v }));
   const refresh = useCallback(async () => {
     if (!entity) return;
@@ -1484,6 +1486,26 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
   const selectedRule = rules.find((r) => r.id === form.ruleId);
   const sourceKind = selectedRule?.event === "accrual" ? "bill" : "ledger";
   const eventName = (event: string) => scenarios.find((s) => s.id === event)?.name || event;
+  const availableSources = sources.filter((s) => s.source_kind === sourceKind && !s.linked);
+  async function prepareBatch() {
+    if (busy || !form.ruleId || !form.date || !form.description || !batchSources.length) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const outcome = await prepareAccountingDraftBatch(batchSources, async sourceId => {
+        const payload = { action: "create_from_source", entityId: entity, ruleId: form.ruleId, sourceId,
+          date: form.date, description: form.description };
+        const lease = await pendingMutationIds.acquire("erp:accounting:spp:create_from_source",
+          { tenantId: user?.tenantId, actorId: user?.uid, payload });
+        await request("spp-mutations", { requestId: lease.requestId, payload });
+        lease.clear();
+      });
+      setBatchSources(old => old.filter(id => !outcome.completed.includes(id)));
+      setNotice(`${outcome.completed.length} rancangan jurnal disiapkan untuk ditinjau.`);
+      if (outcome.failed) setError(`Sumber ${outcome.failed.slice(0, 8)} belum selesai. ${outcome.error || ""}`);
+      await refresh(); await onChanged();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
   return <div className={panel}>
     <h3 className="font-semibold">Aturan dan jurnal SPP</h3>
     <p className="text-sm text-slate-500">Aturan memerlukan persetujuan pengguna lain. Pembuatan jurnal menghasilkan rancangan untuk ditinjau sebelum posting.</p>
@@ -1503,7 +1525,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
         <button className={button} disabled={busy} onClick={() => mutate({ action: "approve_rule", id: r.id })}>Setujui aturan</button>}
     </div>)}
     {can("erp.action.create-journal") && <div className="flex flex-wrap items-end gap-2">
-      <Select value={form.ruleId || ""} onChange={(v) => setForm({ ruleId: v })} items={rules.filter((r) => r.status === "approved")
+      <Select value={form.ruleId || ""} onChange={(v) => { setForm({ ruleId: v }); setBatchSources([]); }} items={rules.filter((r) => r.status === "approved")
         .map((r) => ({ id: r.id, name: eventName(r.event) + " · Versi " + r.version }))} placeholder="Aturan disetujui" />
       <Select value={form.sourceId || ""} onChange={(v) => set("sourceId", v)} items={sources.filter((s) => s.source_kind === sourceKind && !s.linked)
         .map((s) => ({ id: s.source_id, name: s.source_date + " · " + money(s.amount) + " · " + s.source_id.slice(0, 8) }))} placeholder="Sumber transaksi" />
@@ -1511,6 +1533,18 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
       <input className={field} placeholder="Uraian jurnal" value={form.description || ""} onChange={(e) => set("description", e.target.value)} />
       <button className={button} disabled={busy || !form.ruleId || !form.sourceId || !form.date || !form.description}
         onClick={() => mutate({ action: "create_from_source", ruleId: form.ruleId, sourceId: form.sourceId, date: form.date, description: form.description })}>Buat rancangan jurnal</button>
+    </div>}
+    {can("erp.action.create-journal") && selectedRule && <div className="space-y-2">
+      <h4 className="font-semibold">Siapkan beberapa rancangan jurnal</h4>
+      <p className="text-sm text-slate-500">Pilih maksimal 25 sumber untuk aturan, tanggal, dan uraian di atas. Setiap rancangan tetap memerlukan persetujuan posting terpisah.</p>
+      <div className="max-h-56 space-y-1 overflow-y-auto">{availableSources.map(s => <label key={s.source_id} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={batchSources.includes(s.source_id)} disabled={busy || (batchSources.length >= 25 && !batchSources.includes(s.source_id))}
+          onChange={e => setBatchSources(old => e.target.checked ? [...old, s.source_id] : old.filter(id => id !== s.source_id))} />
+        {s.source_date} · {money(s.amount)} · {s.source_id.slice(0, 8)}
+      </label>)}</div>
+      <button className={button} disabled={busy || !batchSources.length || !form.date || !form.description} onClick={() => void prepareBatch()}>
+        Buat {batchSources.length} rancangan
+      </button>
     </div>}
     {can("erp.action.create-journal") && <div className="space-y-2">
       <h4 className="font-semibold">Penerapan penerimaan di muka</h4>

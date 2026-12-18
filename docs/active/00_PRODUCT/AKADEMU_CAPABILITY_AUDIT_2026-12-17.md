@@ -4,6 +4,12 @@
 
 Audit ini membandingkan informasi publik Akademu dengan sumber ERP4 Pesantren. Penelusuran mencakup halaman utama, Tagihan, Akuntansi, Akademik, Diniyah, Tahfidz, Pengumuman, Kehadiran, dan lima add-on. Fitur internal Akademu, konfigurasi pelanggan, dan rincian yang tidak tersedia pada halaman publik belum dapat diverifikasi. Klaim kesetaraan penuh memerlukan demonstrasi dan pengujian tambahan.
 
+Peninjauan 18 Desember 2026 membaca kembali halaman [Keuangan](https://www.akademu.id/keuangan), [Akademik](https://www.akademu.id/akademik), [Tahfidz](https://www.akademu.id/tahfidz), [Pengumuman](https://www.akademu.id/pengumuman), dan [PPDB](https://www.akademu.id/addon-ppdb). Halaman Kehadiran serta beberapa halaman add-on tidak berhasil dibuka pada peninjauan ini. Hasilnya tetap perlu diverifikasi melalui demonstrasi bila perilaku rinci diperlukan.
+
+Halaman Keuangan menampilkan alur loket, kuitansi, dan jurnal yang saling terhubung. ERP4 mempertahankan pencatatan operasional serta menggunakan aturan akuntansi yang disetujui untuk membuat rancangan jurnal SPP. Petugas dapat memilih hingga 25 sumber per proses melalui `src/components/AccountingWorkspace.tsx` dan `src/lib/accountingDraftBatch.ts`. Posting tetap memerlukan persetujuan terpisah. Pengingat Wali dalam aplikasi tersedia untuk jatuh tempo tiga hari, hari ini dan tunggakan melalui `src/lib/financeCollectionFollowUp.ts`. Pengiriman terjadwal melalui kanal eksternal dan pembebasan berdasarkan kebijakan masih perlu keputusan serta pengembangan lanjutan.
+
+Kuitansi pelunasan PDF dapat diunduh dari tagihan lunas dengan nomor kuitansi yang tersedia dan izin baca terkait. Kuitansi menampilkan total tagihan yang telah lunas serta tanggal pelunasan. Implementasi ada di `src/components/FinanceBillReceipt.tsx` dan `src/lib/financeBillReceipt.ts`.
+
 Referensi publik
 
 - [Akademu](https://www.akademu.id/)
