@@ -98,6 +98,8 @@ Katalog Perpustakaan dapat dibaca dari salinan terakhir hingga 500 judul pada pe
 
 Register penggajian menghubungkan pegawai SDM dengan jurnal beban dan kewajiban per unit dan bulan. Pengajuan dan persetujuan terpisah menghasilkan jurnal rancangan. Iuran pemberi kerja dicatat sebagai total terpisah tanpa mengurangi gaji bersih. Register dan slip dapat diekspor sesuai izin. Penghitungan pajak, potongan dan iuran tetap ditinjau sebelum dimasukkan.
 
+Bantuan PPh 21 pada register dapat menerapkan estimasi TER bulanan setelah bruto pajak, PTKP dan cakupan pegawai dikonfirmasi. Masa pajak terakhir memerlukan penghitungan tersendiri.
+
 ## 4. Keunggulan Kompetitif
 - **All-in-one Platform**: Menggabungkan fitur pendidikan (CBT, Tahfidz), operasional asrama (Laundry, Boarding), dan bisnis/enterprise (Finance, E-Commerce). PPOB merupakan roadmap lanjutan dan tidak termasuk rilis awal.
 - **Smart AI Integration**: OCR untuk form, Executive AI untuk forecasting, Semantic Hub, & Tahfidz voice simulator.
