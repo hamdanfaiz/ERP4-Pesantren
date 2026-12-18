@@ -752,6 +752,12 @@ export async function listSupabaseTahfidzSessions(
       session_id: "in.(" + visibleRows.map((row) => String(row.id)).join(",") + ")" }).toString()) : [];
   if (!Array.isArray(assessments)) throw new SupabaseTahfidzError(503, "Hasil penilaian ujian belum dapat dimuat.");
   const assessmentBySession = new Map<string, JsonObject>(assessments.map((row) => [String(row.session_id), row]));
+  const completedIds = visibleRows.filter((row) => row.status === "completed" && row.outcome === "pass").map((row) => String(row.id));
+  const certificates = kind === "exam" && completedIds.length ? await supabaseRequest("/rest/v1/tahfidz_certificates?" +
+    new URLSearchParams({ select: "session_id,certificate_number", tenant_id: "eq." + tenantId,
+      session_id: "in.(" + completedIds.join(",") + ")" }).toString()) : [];
+  if (!Array.isArray(certificates)) throw new SupabaseTahfidzError(503, "Nomor sertifikat belum dapat dimuat.");
+  const certificateBySession = new Map<string, string>(certificates.map((row: JsonObject) => [String(row.session_id), String(row.certificate_number)]));
   const sessions = visibleRows.map((row) => {
     const student = visibleRoster.get(String(row.student_id));
     const halaqah = visibleHalaqahs.get(String(row.halaqah_id));
@@ -775,6 +781,7 @@ export async function listSupabaseTahfidzSessions(
       score: row.score == null ? null : Number(row.score),
       outcome: row.outcome || null,
       predicate: assessmentBySession.get(String(row.id))?.predicate || null,
+      certificateNumber: certificateBySession.get(String(row.id)) || null,
       notes: isRolePermissionAllowed(role as UserRole, "tahfidz.field.record-notes", modulePermissions) ? String(row.notes || "") : "",
       completedAt: row.completed_at || null,
     };
@@ -786,6 +793,23 @@ export async function listSupabaseTahfidzSessions(
     canManage: isRolePermissionAllowed(role as UserRole, "tahfidz.action.manage-sessions", modulePermissions),
     actorUserId: actorId,
   };
+}
+
+export async function issueSupabaseTahfidzCertificate(
+  tenantIdentifier: string, actorSupabaseUid: string, role: string, sessionId: unknown, permissions?: PermissionMap,
+) {
+  if (!isRolePermissionAllowed(role as UserRole, "tahfidz.action.issue-certificate", permissions)
+    || !isRolePermissionAllowed(role as UserRole, "tahfidz.action.print-certificate", permissions)) {
+    throw new SupabaseTahfidzError(403, "Penerbitan sertifikat tidak diizinkan untuk akun Anda.");
+  }
+  if (typeof sessionId !== "string" || !isUuid(sessionId)) throw new SupabaseTahfidzError(400, "Hasil ujian tidak valid.");
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const expectedRole = legacySupabaseRole(role);
+  if (!expectedRole) throw new SupabaseTahfidzError(403, "Penerbitan sertifikat tidak diizinkan.");
+  const actorId = await resolveSupabaseTahfidzActor(tenantId, actorSupabaseUid, expectedRole);
+  return supabaseRequest("/rest/v1/rpc/issue_tahfidz_certificate", {
+    method: "POST", body: JSON.stringify({ p_tenant: tenantId, p_actor: actorId, p_session: sessionId }),
+  });
 }
 
 export async function mutateSupabaseTahfidzSession(

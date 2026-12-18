@@ -1,4 +1,4 @@
-/** @typedef {"nis" | "ppdb_registration" | "employee_number" | "building_code" | "room_code" | "class_code" | "document_number" | "finance_receipt" | "asset_code" | "inventory_item_code" | "donation_receipt" | "waqf_asset_code" | "laundry_order_number" | "cooperative_product_sku" | "marketplace_product_sku"} TenantNamingSeriesCatalogKey */
+/** @typedef {"nis" | "ppdb_registration" | "employee_number" | "building_code" | "room_code" | "class_code" | "document_number" | "finance_receipt" | "asset_code" | "inventory_item_code" | "donation_receipt" | "waqf_asset_code" | "laundry_order_number" | "cooperative_product_sku" | "marketplace_product_sku" | "tahfidz_certificate"} TenantNamingSeriesCatalogKey */
 
 /** @type {readonly TenantNamingSeriesCatalogKey[]} */
 export const TENANT_NAMING_SERIES_KEYS = Object.freeze([
@@ -17,6 +17,7 @@ export const TENANT_NAMING_SERIES_KEYS = Object.freeze([
   "laundry_order_number",
   "cooperative_product_sku",
   "marketplace_product_sku",
+  "tahfidz_certificate",
 ]);
 
 /** @param {readonly { seriesKey: TenantNamingSeriesCatalogKey }[] | null | undefined} records */

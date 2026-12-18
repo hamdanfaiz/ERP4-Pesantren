@@ -80,6 +80,7 @@ import {
   listSupabaseTahfidzAchievementPage,
   listSupabaseTahfidzLeaderboard,
   listSupabaseTahfidzSessions,
+  issueSupabaseTahfidzCertificate,
   listTahfidzExamRubrics,
   listSupabaseTahfidzRosterPage,
   listSupabaseTahfidzSnapshot,
@@ -5065,6 +5066,19 @@ async function startServer() {
       requireTahfidzRolePermission(actor, "tahfidz.tab.exams");
       requireTahfidzRolePermission(actor, "tahfidz.action.manage-exam-rubrics");
       return res.status(201).json(await saveTahfidzExamRubric(actor.tenantId, actor.uid, actor.role, req.body?.rubric || {}));
+    } catch (error) { return tahfidzRouteError(res, error); }
+  });
+
+  app.post("/api/tahfidz/certificates", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadTahfidzActor(uid);
+      requireTahfidzRolePermission(actor, "tahfidz.action.issue-certificate");
+      requireTahfidzRolePermission(actor, "tahfidz.action.print-certificate");
+      return res.json(await issueSupabaseTahfidzCertificate(actor.tenantId, actor.uid, actor.role, req.body?.sessionId, actor.modulePermissions));
     } catch (error) { return tahfidzRouteError(res, error); }
   });
 

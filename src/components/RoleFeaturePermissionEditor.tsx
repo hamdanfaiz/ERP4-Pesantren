@@ -272,6 +272,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "manage-diniyah": "Pengaturan penilaian Diniyah",
   "manage-sessions": "Pengelolaan jadwal",
   "print-certificate": "Cetak sertifikat Tahfidz",
+  "issue-certificate": "Terbitkan nomor sertifikat Tahfidz",
   "manage-exam-rubrics": "Pengaturan bobot ujian Tahfidz",
   "manage-targets": "Pengelolaan target",
   "manage-templates": "Pengelolaan templat",

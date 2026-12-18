@@ -1,9 +1,9 @@
 type Row = Record<string, any>;
 
-export type TenantNamingSeriesKey = "nis" | "ppdb_registration" | "employee_number" | "building_code" | "room_code" | "class_code" | "document_number" | "finance_receipt" | "asset_code" | "inventory_item_code" | "donation_receipt" | "waqf_asset_code" | "laundry_order_number" | "cooperative_product_sku" | "marketplace_product_sku";
+export type TenantNamingSeriesKey = "nis" | "ppdb_registration" | "employee_number" | "building_code" | "room_code" | "class_code" | "document_number" | "finance_receipt" | "asset_code" | "inventory_item_code" | "donation_receipt" | "waqf_asset_code" | "laundry_order_number" | "cooperative_product_sku" | "marketplace_product_sku" | "tahfidz_certificate";
 export type TenantNamingSeries = {
   seriesKey: TenantNamingSeriesKey;
-  moduleId: "master-data" | "ppdb" | "hris" | "document" | "finance" | "ga" | "donation" | "laundry" | "cooperative" | "marketplace";
+  moduleId: "master-data" | "ppdb" | "hris" | "document" | "finance" | "ga" | "donation" | "laundry" | "cooperative" | "marketplace" | "tahfidz";
   displayName: string;
   description: string;
   formatTemplate: string;
@@ -90,8 +90,8 @@ export async function listSupabaseTenantNamingSeries(tenantIdentifier: string): 
     limit: "20",
   });
   const rows = await request("/rest/v1/tenant_naming_series?" + params.toString());
-  if (!Array.isArray(rows) || rows.length !== 15) {
-    throw new SupabaseNamingSeriesError(503, "Lima belas seri penomoran baku tenant belum lengkap.");
+  if (!Array.isArray(rows) || rows.length !== 16) {
+    throw new SupabaseNamingSeriesError(503, "Seri penomoran baku tenant belum lengkap.");
   }
   return rows.map(mapSeries);
 }
@@ -111,7 +111,7 @@ export async function saveSupabaseTenantNamingSeries(
   const startNumber = Number(input.startNumber);
   const isActive = input.isActive === true;
   const clientRequestId = String(input.clientRequestId || "");
-  if (!["nis", "ppdb_registration", "employee_number", "building_code", "room_code", "class_code", "document_number", "finance_receipt", "asset_code", "inventory_item_code", "donation_receipt", "waqf_asset_code", "laundry_order_number", "cooperative_product_sku", "marketplace_product_sku"].includes(seriesKey)
+  if (!["nis", "ppdb_registration", "employee_number", "building_code", "room_code", "class_code", "document_number", "finance_receipt", "asset_code", "inventory_item_code", "donation_receipt", "waqf_asset_code", "laundry_order_number", "cooperative_product_sku", "marketplace_product_sku", "tahfidz_certificate"].includes(seriesKey)
     || !uuid(clientRequestId)
     || !Number.isInteger(sequenceWidth) || sequenceWidth < 1 || sequenceWidth > 12
     || !Number.isSafeInteger(startNumber) || startNumber < 1 || startNumber > 999999999999
@@ -121,7 +121,7 @@ export async function saveSupabaseTenantNamingSeries(
   }
   const structureSeries = ["building_code", "room_code", "class_code"].includes(seriesKey);
   const extendedSeries = ["document_number", "finance_receipt", "asset_code", "inventory_item_code", "donation_receipt", "waqf_asset_code", "laundry_order_number", "cooperative_product_sku", "marketplace_product_sku"].includes(seriesKey);
-  const saveRpc = structureSeries
+  const saveRpc = seriesKey === "tahfidz_certificate" ? "save_tenant_tahfidz_naming_series" : structureSeries
     ? "save_tenant_structure_naming_series"
     : extendedSeries ? "save_tenant_extended_naming_series" : "save_tenant_naming_series";
   await request("/rest/v1/rpc/" + saveRpc, {
