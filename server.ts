@@ -9,7 +9,7 @@ import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveR
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
-import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, refreshGatewayPayment } from "./src/server/financePaymentGateway";
+import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
 import { midtransConfig, verifyMidtransSignature } from "./src/server/midtransVirtualAccount";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
@@ -6771,6 +6771,23 @@ async function startServer() {
 
   app.listen(PORT, HOST, () => {
     console.log(`Server listening on ${HOST}:${PORT}`);
+    if (midtransConfig() && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
+      let checkingGateway = false;
+      const checkGateway = async () => {
+        if (checkingGateway) return;
+        checkingGateway = true;
+        const deadline = Date.now() + 50_000;
+        try {
+          for (let batch = 0; batch < 10 && Date.now() < deadline; batch++) {
+            const result = await reconcileDueGatewayPayments();
+            if (result.claimed < 4) break;
+          }
+        } catch { console.warn("Pemeriksaan gateway pembayaran belum dapat dijalankan."); }
+        finally { checkingGateway = false; }
+      };
+      void checkGateway();
+      setInterval(() => void checkGateway(), 60_000).unref();
+    }
     if (communicationRuntimeEnabled && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
       let dispatching = false;
       const dispatch = async () => {

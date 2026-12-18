@@ -3,7 +3,8 @@ import { financeGatewayRest, SupabaseFinanceError } from "./supabaseFinance";
 import { ensureVirtualAccount, midtransConfig, virtualAccountStatus, verifyMidtransSignature } from "./midtransVirtualAccount";
 
 type Intent = { id: string; tenant_id: string; bill_id: string; order_id: string; environment: string;
-  bank: VaBank; amount: number | string; state: string; virtual_account: string | null };
+  bank: VaBank; amount: number | string; state: string; virtual_account: string | null;
+  last_checked_at?: string | null; check_failures?: number };
 const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const fail = (status: number, message: string): never => { throw new SupabaseFinanceError(status, message); };
 function configuration() {
@@ -12,14 +13,15 @@ function configuration() {
 function environment(production: boolean) { return production ? "production" : "sandbox"; }
 function publicIntent(i: Intent) {
   return { id: i.id, billId: i.bill_id, orderId: i.order_id, bank: i.bank, amount: Number(i.amount),
-    state: i.state, virtualAccount: i.virtual_account, environment: i.environment };
+    state: i.state, virtualAccount: i.virtual_account, environment: i.environment,
+    lastCheckedAt: i.last_checked_at ?? null, checkFailures: i.check_failures ?? 0 };
 }
 async function rpc(name: string, args: Record<string, unknown>): Promise<Intent> {
   return financeGatewayRest("/rest/v1/rpc/" + name, { method: "POST", body: JSON.stringify(args) });
 }
 async function findIntent(order: string, tenant?: string): Promise<Intent> {
   if (!/^ERP4-[0-9a-f]{32}$/.test(order)) return fail(400, "Nomor pembayaran tidak valid.");
-  const query = new URLSearchParams({ select: "id,tenant_id,bill_id,order_id,environment,bank,amount,state,virtual_account",
+  const query = new URLSearchParams({ select: "id,tenant_id,bill_id,order_id,environment,bank,amount,state,virtual_account,last_checked_at,check_failures",
     order_id: "eq." + order, limit: "1" });
   if (tenant) query.set("tenant_id", "eq." + tenant);
   const rows = await financeGatewayRest("/rest/v1/finance_gateway_intents?" + query);
@@ -83,4 +85,28 @@ export async function receiveMidtransNotification(payload: Record<string, unknow
     if (error instanceof SupabaseFinanceError) throw error;
     return fail(503, "Notifikasi belum dapat diproses.");
   }
+}
+
+type GatewayCheck = { order_id: string; amount: number | string; bank: VaBank; lease: string };
+
+/** Recheck existing orders only. A lost notification never triggers a new charge. */
+export async function reconcileDueGatewayPayments() {
+  const config = midtransConfig();
+  if (!config) return { claimed: 0, completed: 0, failed: 0 };
+  const checks = await financeGatewayRest("/rest/v1/rpc/claim_finance_gateway_checks", { method: "POST", signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({ t: config.tenantId, env: environment(config.production) }) }) as GatewayCheck[];
+  if (!Array.isArray(checks)) throw new Error("Antrean pemeriksaan pembayaran tidak valid.");
+  const results = await Promise.all(checks.map(async check => {
+    let verified: Awaited<ReturnType<typeof virtualAccountStatus>> | null = null;
+    try { verified = await virtualAccountStatus(config, check.order_id, Number(check.amount), check.bank); }
+    catch { /* Retry later with database-managed backoff. */ }
+    try {
+      const result = await financeGatewayRest("/rest/v1/rpc/finish_finance_gateway_check", { method: "POST", signal: AbortSignal.timeout(20000),
+        body: JSON.stringify({ p_order: check.order_id, p_lease: check.lease, p_state: verified?.state ?? null,
+          p_amount: Number(check.amount), p_bank: check.bank, p_env: environment(config.production),
+          p_va: verified?.virtualAccount ?? null, p_transaction: verified?.transactionId ?? null }) });
+      return result === true && verified !== null;
+    } catch { return false; } // An expired lease can be reclaimed by another worker.
+  }));
+  return { claimed: checks.length, completed: results.filter(Boolean).length, failed: results.filter(x => !x).length };
 }

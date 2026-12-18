@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { applySimulatedGatewayEvent, simulateVirtualAccount, midtransState } from "../src/lib/paymentGateway";
 import { ensureVirtualAccount, midtransConfig, validateVirtualAccountStatus, verifyMidtransSignature } from "../src/server/midtransVirtualAccount";
+import { reconcileDueGatewayPayments } from "../src/server/financePaymentGateway";
 
 async function main() {
   assert.equal(simulateVirtualAccount("bca", 100, "settled").synthetic, true);
@@ -45,6 +46,33 @@ async function main() {
     process.env.MIDTRANS_ALLOW_PRODUCTION = "false";
     assert.equal(midtransConfig(), null);
   } finally { process.env = saved; }
+  const originalFetch = globalThis.fetch;
+  try {
+    process.env.MIDTRANS_ENABLED = "true"; process.env.MIDTRANS_SERVER_KEY = "test";
+    process.env.MIDTRANS_SIGNATURE_SECRET_KEY = "test"; process.env.MIDTRANS_IS_PRODUCTION = "false";
+    process.env.MIDTRANS_TENANT_ID = "11111111-1111-4111-8111-111111111111";
+    process.env.MIDTRANS_MERCHANT_ID = "merchant-test";
+    process.env.SUPABASE_URL = "https://database.example.invalid"; process.env.SUPABASE_SECRET_KEY = "test";
+    const finishes: any[] = [], urls: string[] = [];
+    globalThis.fetch = async (url, init) => {
+      const path = String(url); urls.push(path);
+      if (path.endsWith("/claim_finance_gateway_checks")) {
+        assert.deepEqual(JSON.parse(String(init?.body)), { t: process.env.MIDTRANS_TENANT_ID, env: "sandbox" });
+        return Response.json([{ order_id: order, amount: 100000, bank: "bca", lease: "lease-1" },
+          { order_id: "ERP4-11111111111111111111111111111111", amount: 100000, bank: "bca", lease: "lease-2" }]);
+      }
+      if (path.endsWith("/finish_finance_gateway_check")) { finishes.push(JSON.parse(String(init?.body))); return Response.json(true); }
+      if (path.includes(order + "/status")) return Response.json({ ...response, transaction_status: "settlement", status_code: "200" });
+      if (path.endsWith("/status")) return Response.json({ status_code: "503" }, { status: 503 });
+      throw new Error("Unexpected request");
+    };
+    assert.deepEqual(await reconcileDueGatewayPayments(), { claimed: 2, completed: 1, failed: 1 });
+    assert.equal(finishes.find(f => f.p_lease === "lease-1").p_state, "settled");
+    assert.equal(finishes.find(f => f.p_lease === "lease-2").p_state, null);
+    assert.ok(urls.every(url => !url.includes("/charge")), "reconciliation never creates a charge");
+    process.env.MIDTRANS_ENABLED = "false";
+    assert.deepEqual(await reconcileDueGatewayPayments(), { claimed: 0, completed: 0, failed: 0 });
+  } finally { globalThis.fetch = originalFetch; process.env = saved; }
   console.log("Simulasi, validasi, tanda tangan, dan adaptor Virtual Account lulus.");
 }
 void main().catch(error => { console.error(error); process.exitCode = 1; });

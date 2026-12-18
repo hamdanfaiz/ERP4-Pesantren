@@ -16,6 +16,8 @@ INSERT INTO students(id,tenant_id,source_candidate_id,nis,name,gender,grade,nik_
  ('e8400000-0000-4000-8000-000000000201','e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000101','9830000002','Santri Uji','L','VII',decode(repeat('34',44),'hex'),decode(repeat('56',32),'hex'),'Active');
 SELECT ok(NOT has_function_privilege('authenticated','public.reserve_finance_gateway_intent(uuid,uuid,text,uuid,text,text)','EXECUTE'),'browser cannot reserve');
 SELECT ok(NOT has_function_privilege('anon','public.apply_finance_gateway_status(text,numeric,text,text,text,text,text)','EXECUTE'),'anonymous cannot settle');
+SELECT ok(NOT has_function_privilege('authenticated','public.claim_finance_gateway_checks(uuid,text)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.finish_finance_gateway_check(text,uuid,text,numeric,text,text,text,text)','EXECUTE'),'browser cannot run reconciliation');
 SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.finance_gateway_intents'::regclass
   AND confrelid='public.finance_bills'::regclass AND conname='finance_gateway_intents_tenant_bill_fkey'
   AND cardinality(conkey)=2),'bill relation includes tenant');
@@ -46,8 +48,31 @@ DO $$ BEGIN
   PERFORM apply_finance_gateway_status((SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='sandbox'),90000,'bca','sandbox','settled','12345678','test');
 END $$;
 SELECT is((SELECT status FROM finance_bills WHERE id=(SELECT bill FROM gateway_test_ids))::text,'unpaid','sandbox does not settle bill');
+INSERT INTO gateway_test_intents SELECT 'retry',reserve_finance_gateway_intent(
+ 'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',bill,'bca','sandbox') FROM gateway_test_ids;
+CREATE TEMP TABLE gateway_test_checks AS SELECT * FROM claim_finance_gateway_checks('e8400000-0000-4000-8000-000000000001','sandbox');
+SELECT is((SELECT count(*)::int FROM gateway_test_checks),1,'one due order claimed');
+SELECT is((SELECT count(*)::int FROM claim_finance_gateway_checks('e8400000-0000-4000-8000-000000000001','sandbox')),0,'active lease excludes other workers');
+SELECT ok(NOT finish_finance_gateway_check((SELECT order_id FROM gateway_test_checks),gen_random_uuid(),NULL,90000,'bca','sandbox',NULL,NULL),'stale lease rejected');
+SELECT ok(finish_finance_gateway_check((SELECT order_id FROM gateway_test_checks),(SELECT lease FROM gateway_test_checks),NULL,90000,'bca','sandbox',NULL,NULL),'failed provider check released');
+SELECT is((SELECT check_failures FROM finance_gateway_intents WHERE order_id=(SELECT order_id FROM gateway_test_checks)),1,'failure persisted');
+SELECT is((SELECT count(*)::int FROM claim_finance_gateway_checks('e8400000-0000-4000-8000-000000000001','sandbox')),0,'backoff prevents immediate retry');
+RESET ROLE;
+UPDATE finance_gateway_intents SET next_check_at=now()-interval '1 minute' WHERE order_id=(SELECT order_id FROM gateway_test_checks);
+SET LOCAL ROLE service_role;
+TRUNCATE gateway_test_checks;
+INSERT INTO gateway_test_checks SELECT * FROM claim_finance_gateway_checks('e8400000-0000-4000-8000-000000000001','sandbox');
+SELECT throws_ok(format('SELECT finish_finance_gateway_check(%L,%L,%L,1,%L,%L,NULL,NULL)',
+  (SELECT order_id FROM gateway_test_checks),(SELECT lease FROM gateway_test_checks),'settled','bca','sandbox'),
+  '23514',NULL,'mismatched amount rejected');
+SELECT ok(finish_finance_gateway_check((SELECT order_id FROM gateway_test_checks),(SELECT lease FROM gateway_test_checks),'settled',90000,'bca','sandbox','12345678','test'),'verified sandbox status applied');
+SELECT ok(NOT finish_finance_gateway_check((SELECT order_id FROM gateway_test_checks),(SELECT lease FROM gateway_test_checks),'settled',90000,'bca','sandbox',NULL,NULL),'lease cannot be reused');
+SELECT is((SELECT status FROM finance_bills WHERE id=(SELECT bill FROM gateway_test_ids))::text,'unpaid','reconciliation sandbox does not post');
 INSERT INTO gateway_test_intents SELECT 'production',reserve_finance_gateway_intent(
  'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',bill,'bca','production') FROM gateway_test_ids;
+TRUNCATE gateway_test_checks;
+INSERT INTO gateway_test_checks SELECT * FROM claim_finance_gateway_checks('e8400000-0000-4000-8000-000000000001','production');
+SELECT ok(finish_finance_gateway_check((SELECT order_id FROM gateway_test_checks),(SELECT lease FROM gateway_test_checks),'settled',90000,'bca','production','12345678','test'),'reconciliation posts verified production settlement');
 DO $$ BEGIN
   PERFORM apply_finance_gateway_status((SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='production'),90000,'bca','production','settled','12345678','test');
   PERFORM apply_finance_gateway_status((SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='production'),90000,'bca','production','settled','12345678','test');
