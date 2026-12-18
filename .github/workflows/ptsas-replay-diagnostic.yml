@@ -8,6 +8,8 @@ on:
       - 'scripts/test-ptsas-cutover-rehearsal.mjs'
       - 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json'
       - 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-17-r2.json'
+      - 'scripts/fixtures/ptsas-cutover-rehearsal-2026-12-18-r15.json'
+      - 'scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-18-r15.json'
       - 'scripts/fixtures/ptsas-ledger-statement-review-2026-12-15.json'
       - 'scripts/preflight-supabase-migrations.mjs'
       - 'docs/active/06_DATABASE/PTSAS_EDUCATION_SEED_RESTORE_READ_ONLY.sql'
