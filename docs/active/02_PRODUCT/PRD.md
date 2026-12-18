@@ -80,6 +80,8 @@ Simulasi PPh 21 bulanan dan setahun, PPh 23, serta PPN membantu pemeriksaan perh
 
 Laporan umur piutang, penerimaan tagihan, peringkat Tahfidz, rapor terbit, dan kehadiran asrama mendukung ekspor PDF dan Excel sesuai cakupan akses. Daftar tindak lanjut tagihan menampilkan tunggakan yang belum lunas dan mengecualikan pembayaran yang sedang menunggu verifikasi.
 
+Paket laporan nonlaba komparatif dapat diunduh dalam PDF atau Excel dari dua laporan yang disetujui dengan templat, unit, dan dana yang sama. Paket mencakup posisi keuangan, kinerja, perubahan aset neto, arus kas langsung, dan catatan kedua periode. Penyajian serta pengungkapan tetap memerlukan penelaahan akuntan.
+
 Donasi dan Wakaf menyediakan simulasi zakat mal dan zakat fitrah dalam uang. Simulasi fitrah memakai jumlah jiwa dan nilai per jiwa yang ditetapkan amil setempat. Penerimaan diperiksa sebelum disimpan melalui formulir transaksi berizin.
 
 Laporan penerimaan donasi mengelompokkan transaksi terkonfirmasi menurut bulan dan jenis dana. Pengguna dengan izin ekspor dan akses nominal dapat mengunduh PDF atau Excel tanpa identitas donatur.

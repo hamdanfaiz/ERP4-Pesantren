@@ -1,4 +1,5 @@
 import { cashFlowSection, financialStatementSections, type ExportCell, type ExportSection, type ExportTable, type StatementRow } from "./accountingReportExport";
+import { compareAccountingReports, type ReportSnapshot } from "./accountingReportComparison";
 
 export type NonprofitSnapshot = {
   startsOn: string; endsOn: string; templateVersion: number;
@@ -73,4 +74,63 @@ export function nonprofitReportTable(snapshot: NonprofitSnapshot, notes: string,
     sections: report === "bundle" ? [sections.performance, sections.changes, sections.cash, sections.notes] : [],
     separateSheets: report === "bundle",
   };
+}
+
+export type NonprofitComparisonSnapshot = Omit<NonprofitSnapshot, "rows"> & Omit<ReportSnapshot, "rows"> & {
+  rows: Array<ReportSnapshot["rows"][number] & StatementRow>;
+};
+
+// Compare approved snapshots without recomputing or modifying either report.
+export function nonprofitComparativeTable(current: NonprofitComparisonSnapshot, previous: NonprofitComparisonSnapshot,
+  currentNotes: string, previousNotes: string, scope: string): ExportTable {
+  compareAccountingReports(current, previous);
+  if (current.startsOn <= previous.startsOn) throw new Error("Periode pembanding harus lebih awal.");
+  const a = nonprofitSections(current, currentNotes), b = nonprofitSections(previous, previousNotes);
+  const compareSection = (left: ExportSection, right: ExportSection, prefix: number, lastOnly: boolean): ExportSection => {
+    type Entry = { labels: ExportCell[]; values: Array<bigint | null> };
+    const collect = (section: ExportSection) => {
+      const entries = new Map<string, Entry>();
+      for (const row of section.rows) {
+        const labels = row.slice(0, prefix), key = JSON.stringify(labels.map(c => c.text));
+        const values = (lastOnly ? row.slice(-1) : row.slice(prefix)).map(c => c.numeric ? BigInt(c.text) : null);
+        const old = entries.get(key);
+        if (!old) entries.set(key, { labels, values });
+        else old.values = old.values.map((v, i) => v === null && values[i] === null ? null : (v ?? 0n) + (values[i] ?? 0n));
+      }
+      return entries;
+    };
+    const l = collect(left), r = collect(right);
+    const metricHeaders = lastOnly ? [left.headers.at(-1)!] : left.headers.slice(prefix);
+    const before = new Map<string, string[]>(), trailing: string[] = [];
+    let next: string | undefined;
+    for (const key of [...r.keys()].reverse()) {
+      if (l.has(key)) { next = key; continue; }
+      if (next === undefined) trailing.push(key);
+      else { const list = before.get(next) || []; list.push(key); before.set(next, list); }
+    }
+    const keys = [...l.keys()].flatMap(key => [...(before.get(key) || []).reverse(), key]).concat(trailing.reverse());
+    const rows = keys.map(key => {
+      const x = l.get(key), y = r.get(key), labels = (x || y)!.labels;
+      const cells = metricHeaders.flatMap((_, i) => {
+        const value = (entry: Entry | undefined) => {
+          const n = entry ? entry.values[i] : 0n;
+          return n === null ? text("") : amount(n ?? 0n);
+        };
+        return [value(x), value(y)];
+      });
+      return [...labels, ...cells];
+    });
+    return { title: left.title, headers: [...left.headers.slice(0, prefix),
+      ...metricHeaders.flatMap(h => [h + " utama", h + " pembanding"])], rows };
+  };
+  const position = compareSection(a.position, b.position, 3, true);
+  const performance = compareSection(a.performance, b.performance, 4, true);
+  const changes = compareSection(a.changes, b.changes, 1, false);
+  const cash = compareSection(a.cash, b.cash, 1, false);
+  const notes: ExportSection = { title: "Catatan atas laporan keuangan", headers: ["Periode", "Catatan"],
+    rows: [[text(current.startsOn), text(currentNotes || "Catatan belum diisi.")],
+      [text(previous.startsOn), text(previousNotes || "Catatan belum diisi.")]] };
+  return { title: "Laporan nonlaba komparatif", subtitle: `${current.startsOn} – ${current.endsOn} dibanding ${previous.startsOn} – ${previous.endsOn} · ${scope}`,
+    summary: ["Penyajian nonlaba · ISAK 335"], headers: position.headers, rows: position.rows,
+    sections: [performance, changes, cash, notes], separateSheets: true };
 }
