@@ -47,6 +47,25 @@ export async function mutateStudentSavings(actor: Actor, payload: Row, requestId
   const auth = args(actor);
   return rpc("student_savings_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
 }
+export async function studentSavingsClassOptions(actor: Actor, entity: unknown, classId: unknown) {
+  if (!isAccountingId(entity) || (classId != null && (typeof classId !== "string" || !classId.length || classId.length > 160))) {
+    throw new AccountingError(400, "Kelas atau badan hukum tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("student_savings_class_options", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, c: classId || null });
+}
+export async function submitStudentSavingsBulk(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)
+    || payload.action !== "bulk_deposit" || !isAccountingId(payload.entityId) || !isAccountingId(payload.programId)
+    || typeof payload.classId !== "string" || !payload.classId.length || payload.classId.length > 160
+    || typeof payload.reference !== "string" || payload.reference.trim().length < 3 || payload.reference.length > 500
+    || !Array.isArray(payload.items) || !payload.items.length || payload.items.length > 100
+    || payload.items.some((item: Row) => !item || !isAccountingId(item.studentId) || !/^[0-9]{1,14}$/.test(String(item.amount)) || BigInt(item.amount) <= 0n)) {
+    throw new AccountingError(400, "Setoran sekaligus tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("student_savings_bulk_deposits", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
 function args(actor: Actor) {
   const roles: Record<string, string> = { Admin: "admin", SuperAdmin: "super_admin" };
   if (!roles[actor.role] || !isAccountingId(actor.tenantId) || !isAccountingId(actor.uid)) {

@@ -2,6 +2,8 @@
 
 ## Cakupan
 
+Tabungan Santri mendukung pengajuan setoran sekaligus per kelas untuk maksimal 100 santri. Pilih program yang disetujui, kelas aktif, dan referensi, lalu isi nominal setiap santri atau terapkan nominal bersama. Periksa jumlah sebelum mengajukan. Setiap setoran menunggu persetujuan pemeriksa lain sebelum jurnal dibuat. Jika kelas atau status santri berubah, pengajuan ditolak dan daftar perlu dimuat ulang.
+
 Akuntansi menggunakan buku besar berpasangan yang sudah ada. Jurnal operasional tetap menjadi sumber transaksi. Jurnal rancangan harus disetujui dan diposting oleh pengguna lain. Koreksi jurnal dilakukan melalui jurnal pembalik. Hak akses dan badan hukum diperiksa pada server dan fungsi basis data.
 
 Laporan tersedia dalam PDF dan Excel dari menu Akuntansi. Pilih badan hukum dan periode yang tepat.

@@ -210,7 +210,8 @@ import {
   SupabaseFinanceBudgetError,
 } from "./src/server/supabaseFinanceBudget";
 import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
-import { accountingManagementMeasures, mutateAccountingManagementMeasure, studentSavingsSnapshot, mutateStudentSavings } from "./src/server/supabaseAccounting";
+import { accountingManagementMeasures, mutateAccountingManagementMeasure, studentSavingsSnapshot, mutateStudentSavings,
+  studentSavingsClassOptions, submitStudentSavingsBulk } from "./src/server/supabaseAccounting";
 import {
   assignSupabaseLegacyFinanceExpenseUnit,
   assignSupabaseMasterDataUnit,
@@ -3433,6 +3434,22 @@ async function startServer() {
       accountingPermission(actor, "finance.tab.bills");
       accountingPermission(actor, "finance.field.student-billing");
       return res.json(await studentSavingsSnapshot(actor, req.body.entity, 0, req.body.search));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/student-savings/class-options", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const permission of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing", "erp.action.manage-accounting"]) accountingPermission(actor, permission);
+      return res.json(await studentSavingsClassOptions(actor, req.body?.entity, req.body?.classId ?? null));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/student-savings/bulk-deposits", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const permission of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing", "erp.action.manage-accounting"]) accountingPermission(actor, permission);
+      return res.json(await submitStudentSavingsBulk(actor, req.body?.payload, req.body?.requestId));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/student-savings", requireAuth, async (req, res) => {
