@@ -1,0 +1,52 @@
+-- Synthetic only; all fixtures and postings are rolled back.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions;
+SELECT no_plan();
+INSERT INTO tenants(id,slug,name,status,time_zone) VALUES
+ ('e8400000-0000-4000-8000-000000000001','gateway-test','Gateway Test','active','Asia/Jakarta');
+INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ VALUES ('e8400000-0000-4000-8000-000000000011','00000000-0000-0000-0000-000000000000','authenticated','authenticated','gateway-test@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO profiles(user_id,tenant_id,email,display_name,role,status,module_permissions) VALUES
+ ('e8400000-0000-4000-8000-000000000011','e8400000-0000-4000-8000-000000000001','gateway-test@example.invalid','Admin Uji','admin','active','{"finance":true}');
+\ir test_support/seed_tenant_reference_catalogs.psql
+INSERT INTO candidates(id,tenant_id,registration_id,name,nik_ciphertext,nik_fingerprint,grade) VALUES
+ ('e8400000-0000-4000-8000-000000000101','e8400000-0000-4000-8000-000000000001','GATE-A','Santri Uji',decode(repeat('ab',44),'hex'),decode(repeat('cd',32),'hex'),'VII');
+INSERT INTO students(id,tenant_id,source_candidate_id,nis,name,gender,grade,nik_ciphertext,nik_fingerprint,status) VALUES
+ ('e8400000-0000-4000-8000-000000000201','e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000101','9830000002','Santri Uji','L','VII',decode(repeat('34',44),'hex'),decode(repeat('56',32),'hex'),'Active');
+SELECT ok(NOT has_function_privilege('authenticated','public.reserve_finance_gateway_intent(uuid,uuid,text,uuid,text,text)','EXECUTE'),'browser cannot reserve');
+SELECT ok(NOT has_function_privilege('anon','public.apply_finance_gateway_status(text,numeric,text,text,text,text,text)','EXECUTE'),'anonymous cannot settle');
+DO $$ BEGIN
+  PERFORM create_tenant_discounted_bills('e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',
+    '[{"studentId":"e8400000-0000-4000-8000-000000000201","feeType":"SPP","period":"Gateway","grossAmount":100000,"discountAmount":10000,"discountReason":"discount"}]',
+    'e8400000-0000-4000-8000-000000000301');
+END $$;
+CREATE TEMP TABLE gateway_test_ids AS SELECT id AS bill FROM finance_bills WHERE tenant_id='e8400000-0000-4000-8000-000000000001';
+CREATE TEMP TABLE gateway_test_intents(env text, payload jsonb);
+GRANT ALL ON gateway_test_ids, gateway_test_intents TO service_role;
+SET LOCAL ROLE service_role;
+INSERT INTO gateway_test_intents SELECT 'sandbox',reserve_finance_gateway_intent(
+ 'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',bill,'bca','sandbox') FROM gateway_test_ids;
+SELECT is((SELECT reserve_finance_gateway_intent(
+ 'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',bill,'bca','sandbox')->>'order_id' FROM gateway_test_ids),
+ (SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='sandbox'),'reservation is idempotent');
+SELECT throws_ok(format('SELECT reserve_finance_gateway_intent(%L,%L,%L,%L,%L,%L)',
+ 'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','ustadz',(SELECT bill FROM gateway_test_ids),'bca','sandbox'),
+ '22023',NULL,'invalid role rejected');
+SELECT throws_ok(format('SELECT apply_finance_gateway_status(%L,1,%L,%L,%L,NULL,NULL)',
+ (SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='sandbox'),'bca','sandbox','settled'),
+ '23514',NULL,'amount mismatch rejected');
+DO $$ BEGIN
+  PERFORM apply_finance_gateway_status((SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='sandbox'),90000,'bca','sandbox','settled','12345678','test');
+END $$;
+SELECT is((SELECT status FROM finance_bills WHERE id=(SELECT bill FROM gateway_test_ids))::text,'unpaid','sandbox does not settle bill');
+INSERT INTO gateway_test_intents SELECT 'production',reserve_finance_gateway_intent(
+ 'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',bill,'bca','production') FROM gateway_test_ids;
+DO $$ BEGIN
+  PERFORM apply_finance_gateway_status((SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='production'),90000,'bca','production','settled','12345678','test');
+  PERFORM apply_finance_gateway_status((SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='production'),90000,'bca','production','settled','12345678','test');
+END $$;
+SELECT is((SELECT status FROM finance_bills WHERE id=(SELECT bill FROM gateway_test_ids))::text,'paid','production settlement posts bill');
+SELECT is((SELECT count(*)::int FROM finance_ledger WHERE source_type='bill' AND source_id=(SELECT bill FROM gateway_test_ids)),1,'duplicate notification posts once');
+SELECT * FROM finish();
+ROLLBACK;

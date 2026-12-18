@@ -197,3 +197,7 @@ Ringkasan Eksekutif mempertahankan indikator utama. Tren Keuangan memisahkan ana
 ## Rekap keterlambatan izin Asrama
 
 Pada Asrama → Perizinan, petugas berizin dapat melihat rekap per santri menurut tanggal kembali dalam zona waktu pesantren. Rekap menghitung jumlah kembali, jumlah terlambat, dan total menit keterlambatan. Catatan tanpa waktu lengkap dikecualikan. Ekspor PDF dan Excel memerlukan izin ekspor rekap. Sumbernya mengikuti cakupan izin yang sudah dimuat untuk petugas. Perhitungan berada di `src/lib/boardingLateReturnReport.ts` dan pengujian di `scripts/test-boarding-delay-report.ts`.
+
+## Tindak lanjut 18 Desember
+
+Laporan penggunaan dana per periode mencocokkan penghasilan dan beban dengan laporan yang disetujui sebelum ekspor PDF/Excel. Rekap keterlambatan Asrama dan potongan tagihan melengkapi pemeriksaan operasional. Gateway Virtual Account menambahkan simulator dan adaptor Midtrans di src/server/midtransVirtualAccount.ts. Uji penyedia langsung memerlukan kunci sandbox dan aktivasi merchant. Kesetaraan penuh dengan sistem pembanding masih memerlukan verifikasi fitur yang tidak dipublikasikan.

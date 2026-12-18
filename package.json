@@ -82,6 +82,7 @@
     "test:hris-legacy-import": "tsx scripts/test-hris-legacy-import.ts",
     "test:foundation-reporting-advisory": "tsx scripts/test-foundation-reporting-advisory.ts",
     "test:fund-period-report": "tsx scripts/test-fund-period-report.ts",
+    "test:payment-gateway": "tsx scripts/test-payment-gateway.ts",
     "test:offline-deadline": "tsx scripts/test-offline-deadline.ts",
     "test:boarding-delay-report": "tsx scripts/test-boarding-delay-report.ts",
     "test:boarding-return-timing": "tsx scripts/test-boarding-return-timing.ts",

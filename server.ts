@@ -9,6 +9,7 @@ import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveR
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
+import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, refreshGatewayPayment } from "./src/server/financePaymentGateway";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
@@ -4088,6 +4089,53 @@ async function startServer() {
       const snapshot = await listSupabaseFinanceSnapshot(actor.tenantId, actor.uid, actor.role);
       return res.json(projectEnterpriseFinanceSnapshot(snapshot, actor.access, view));
     } catch (error) { return enterpriseUnitsRouteError(res, error); }
+  });
+
+  const requireGatewayActor = async (uid: string) => {
+    const actor = await loadFinanceActor(uid);
+    if (!["Admin", "SuperAdmin"].includes(actor.role)) throw new SupabaseFinanceError(403, "Akses gateway ditolak.");
+    for (const permission of ["finance.tab.gateway", "finance.action.create-gateway-payment",
+      "finance.tab.bills", "finance.field.student-billing"]) requireFinanceRolePermission(actor, permission);
+    return actor;
+  };
+  app.get("/api/finance/gateway", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
+      return res.json(gatewayAvailability(actor.tenantId));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.post("/api/finance/gateway/payments", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
+      return res.json(await createGatewayPayment(actor.tenantId, actor.uid, actor.role, req.body?.billId, req.body?.bank));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.get("/api/finance/gateway/payments", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
+      return res.json(await listGatewayPayments(actor.tenantId));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.post("/api/finance/gateway/status", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
+      return res.json(await refreshGatewayPayment(actor.tenantId, String(req.body?.orderId || "")));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.post("/api/finance/gateway/midtrans/notification", async (req, res) => {
+    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      await receiveMidtransNotification(req.body || {});
+      return res.status(200).json({ received: true });
+    } catch (error) { return financeRouteError(res, error); }
   });
 
   app.post("/api/finance/bills", requireAuth, async (req, res) => {

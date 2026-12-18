@@ -148,3 +148,7 @@ Asrama menyediakan rekap waktu kembali per santri menurut rentang tanggal pesant
 ### Penggunaan dana per periode
 
 Akuntansi menampilkan penghasilan, beban dan selisih menurut dana dari jurnal terposting pada templat laporan terpilih. Ekspor PDF dan Excel mengikuti izin ekspor dan tersedia setelah pencocokan total berhasil. Selisih tidak mewakili saldo kas.
+
+### Gateway pembayaran Virtual Account
+
+Admin berizin dapat menjalankan simulator dan, setelah konfigurasi server, membuat serta memeriksa Virtual Account Midtrans. Notifikasi diverifikasi melalui status penyedia dan pelunasan produksi memakai alur keuangan yang sudah ada. Sandbox tidak memposting transaksi. Konfigurasi dan batas pengujian tercatat di docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md.
