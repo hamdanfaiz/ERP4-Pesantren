@@ -100,7 +100,7 @@ Saldo awal historis dan koreksi jurnal lama memerlukan rekonsiliasi tersendiri. 
 
 Admin dengan izin ekspor keuangan dapat membuka Laporan umur piutang pada tab Tagihan. Laporan memakai saldo tagihan saat ini dan filter unit yang sedang dipilih. Saldo dipisahkan menurut umur keterlambatan 1–30, 31–60, 61–90, dan lebih dari 90 hari. Tagihan tanpa jatuh tempo tampil terpisah. Unduh PDF atau Excel untuk rincian per tagihan.
 
-Perhitungan ada di `src/lib/financeReceivableAging.ts` dan tampilan di `src/components/FinanceReceivableAging.tsx`. Laporan ini belum merekonstruksi saldo historis pada tanggal lampau. Snapshot keuangan memiliki batas pemindaian aman yang berlaku untuk tampilan dan ekspor.
+Perhitungan ada di `src/lib/financeReceivableAging.ts` dan tampilan di `src/components/FinanceReceivableAging.tsx`. Admin dengan akses buku besar dapat memilih tanggal posisi sebelumnya. Laporan historis memakai tanggal penerimaan yang tercatat di buku besar dan menolak ekspor jika jumlah penerimaan belum cocok dengan saldo dibayar pada tagihan. Riwayat lama tanpa bukti penerimaan lengkap perlu direkonsiliasi dahulu. Snapshot keuangan memiliki batas pemindaian aman yang berlaku untuk tampilan dan ekspor.
 
 Di bagian Daftar tindak lanjut, Admin berizin dapat mengunduh tagihan lewat jatuh tempo yang belum lunas sebagai PDF atau Excel. Tagihan yang sedang menunggu verifikasi, sudah lunas, atau tidak memiliki jatuh tempo dikecualikan. Daftar ini tidak mengirim pengingat. Perhitungan berada di `src/lib/financeCollectionFollowUp.ts`.
 

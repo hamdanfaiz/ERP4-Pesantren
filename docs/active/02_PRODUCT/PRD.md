@@ -4,7 +4,7 @@
 
 > Tagihan cicilan membagi total per santri ke tanggal jatuh tempo yang dipilih, dengan penerbitan atomik dan pemeriksaan konflik tagihan lama.
 
-> Laporan umur piutang menyajikan saldo tagihan saat ini menurut kelompok keterlambatan dan mendukung ekspor PDF serta Excel sesuai izin.
+> Laporan umur piutang menyajikan saldo menurut kelompok keterlambatan dan mendukung ekspor PDF serta Excel sesuai izin. Posisi historis memerlukan akses buku besar dan rekonsiliasi penerimaan dengan saldo tagihan.
 
 > Laporan penerimaan tagihan menyajikan transaksi buku kas menurut rentang tanggal dan jenis tagihan dengan ekspor PDF serta Excel.
 
