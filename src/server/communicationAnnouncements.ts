@@ -27,6 +27,8 @@ type AnnouncementRow = {
   scheduled_at: string | null;
   delivery_managed?: boolean;
   client_request_id?: string | null;
+  recurrence_interval?: string | null;
+  recurrence_remaining?: number;
 };
 
 let serviceClient: SupabaseClient | null = null;
@@ -188,6 +190,8 @@ function mapAnnouncement(row: AnnouncementRow, readCount: number, totalTarget: n
     date,
     scheduledAt: row.scheduled_at,
     deliveryManaged: Boolean(row.delivery_managed),
+    recurrenceInterval: row.recurrence_interval || null,
+    recurrenceRemaining: Number(row.recurrence_remaining || 0),
     status: row.status === 'sent' ? 'Sent' : row.status === 'scheduled' ? 'Scheduled' : 'Draft',
     readCount: includeAudienceMetrics ? readCount : undefined,
     legacyReadCount: includeAudienceMetrics ? Number(row.legacy_read_count || 0) : undefined,
@@ -207,7 +211,7 @@ export async function listCommunicationAnnouncements(tenantId: string, actor: St
   const canManageAnnouncements = isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions);
   const canSeeAudienceMetrics = isRolePermissionAllowed(actor.role as UserRole, 'communication.field.audience-metrics', actor.modulePermissions);
   let rowsQuery: any = client.from('communication_announcements')
-    .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed')
+    .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed,recurrence_interval,recurrence_remaining')
     .eq('tenant_id', tenantUuid)
   if (!canManageAnnouncements) rowsQuery = rowsQuery.eq('status', 'sent');
   const rowsResult = await rowsQuery
@@ -242,7 +246,8 @@ export async function listCommunicationAnnouncements(tenantId: string, actor: St
 export async function createCommunicationAnnouncement(
   tenantId: string,
   actor: StoredUserProfile,
-  input: { title: unknown; content: unknown; target: unknown; isUrgent: unknown; scheduledAt?: unknown; clientRequestId?: unknown },
+  input: { title: unknown; content: unknown; target: unknown; isUrgent: unknown; scheduledAt?: unknown; clientRequestId?: unknown;
+    recurrenceInterval?: unknown; recurrenceRemaining?: unknown },
 ) {
   if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
     || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)) {
@@ -258,6 +263,13 @@ export async function createCommunicationAnnouncement(
   const tenantUuid = await resolveTenantUuid(tenantId);
   const scheduledAt = input.scheduledAt == null || input.scheduledAt === '' ? null : String(input.scheduledAt);
   const requestId = input.clientRequestId == null ? null : String(input.clientRequestId);
+  const recurrenceRemaining = input.recurrenceRemaining == null ? 0 : Number(input.recurrenceRemaining);
+  const recurrenceInterval = input.recurrenceInterval == null || input.recurrenceInterval === '' ? null : String(input.recurrenceInterval);
+  if (!Number.isInteger(recurrenceRemaining) || recurrenceRemaining < 0 || recurrenceRemaining > 11
+    || (recurrenceRemaining > 0 && (!scheduledAt || !requestId || !['daily','weekly','monthly'].includes(recurrenceInterval || '')))
+    || (recurrenceRemaining === 0 && recurrenceInterval !== null)) {
+    throw new CommunicationStoreError(400, 'Pengulangan memerlukan jadwal dan 1–11 penerbitan tambahan.');
+  }
   if ((requestId && !isUuid(requestId)) || (scheduledAt && (!requestId || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(scheduledAt)
     || !Number.isFinite(Date.parse(scheduledAt)) || Date.parse(scheduledAt) <= Date.now()
     || Date.parse(scheduledAt) > Date.now() + 366 * 86400000))) {
@@ -279,16 +291,19 @@ export async function createCommunicationAnnouncement(
     scheduled_at: scheduledAt,
     delivery_managed: Boolean(scheduledAt),
     client_request_id: requestId,
+    recurrence_interval: recurrenceInterval,
+    recurrence_remaining: recurrenceRemaining,
     is_urgent: input.isUrgent === true,
     created_by_user_id: actor.uid,
-  }).select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed').single();
+  }).select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed,recurrence_interval,recurrence_remaining').single();
   if (error?.code === '23505' && requestId) {
     const existing = await client.from('communication_announcements')
-      .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,client_request_id,delivery_managed')
+      .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,client_request_id,delivery_managed,recurrence_interval,recurrence_remaining')
       .eq('tenant_id', tenantUuid).eq('client_request_id', requestId).maybeSingle();
     const row = existing.data as AnnouncementRow | null;
     if (existing.error || !row || row.created_by_user_id !== actor.uid || row.title !== title || row.body !== content
       || row.target_audience !== target || row.is_urgent !== (input.isUrgent === true)
+      || (row.recurrence_interval || null) !== recurrenceInterval || Number(row.recurrence_remaining || 0) !== recurrenceRemaining
       || (row.scheduled_at ? new Date(row.scheduled_at).getTime() : null) !== (scheduledAt ? Date.parse(scheduledAt) : null)) {
       throw new CommunicationStoreError(409, 'Kunci permintaan sudah digunakan untuk pengumuman lain.');
     }
