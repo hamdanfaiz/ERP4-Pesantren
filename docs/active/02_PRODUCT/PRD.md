@@ -84,7 +84,7 @@ Laporan penerimaan donasi mengelompokkan transaksi terkonfirmasi menurut bulan d
 
 ## Penggunaan saat koneksi terputus
 
-Tahfidz mendukung antrean setoran lokal pada perangkat tepercaya yang diaktifkan oleh pengguna berizin saat daring. Daftar awal santri dan referensi surah disimpan terenkripsi untuk paling lama empat jam. Sesi yang masih berlaku diperlukan. Saat koneksi pulih, setoran dikirim ulang dengan identitas permintaan yang sama. Server memeriksa kembali izin, penugasan, dan referensi sebelum menyimpan. Setoran yang ditolak perlu ditinjau pengguna. Modul lain tetap memerlukan koneksi sampai dukungan masing-masing diterapkan dan diuji. Rincian ada pada [Panduan mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
+Tahfidz dan kehadiran Asrama mendukung antrean lokal pada perangkat tepercaya yang diaktifkan oleh pengguna berizin saat daring. Daftar awal santri, referensi surah, dan daftar kehadiran yang dipilih disimpan terenkripsi dengan masa berlaku empat jam. Sesi yang masih berlaku diperlukan. Saat koneksi pulih, catatan dikirim ulang dengan identitas permintaan yang sama. Server memeriksa kembali izin, penugasan, dan referensi. Kehadiran yang berubah sejak salinan lokal dibuat ditahan untuk ditinjau. Modul lain tetap memerlukan koneksi sampai dukungan masing-masing diterapkan dan diuji. Rincian ada pada [Panduan mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
 
 ## 4. Keunggulan Kompetitif
 - **All-in-one Platform**: Menggabungkan fitur pendidikan (CBT, Tahfidz), operasional asrama (Laundry, Boarding), dan bisnis/enterprise (Finance, E-Commerce). PPOB merupakan roadmap lanjutan dan tidak termasuk rilis awal.

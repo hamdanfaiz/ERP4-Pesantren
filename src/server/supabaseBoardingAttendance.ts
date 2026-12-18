@@ -148,18 +148,28 @@ export async function getSupabaseBoardingAttendance(actor: Actor, dateValue: unk
   };
 }
 
-export async function setSupabaseBoardingAttendance(actor: Actor, value: unknown) {
+export async function setSupabaseBoardingAttendance(actor: Actor, value: unknown, offline = false) {
   const actorRole = role(actor);
   if (!["admin", "super_admin", "ustadz"].includes(actorRole)) throw new SupabaseOnboardingError(403, "Role ini tidak dapat mengubah kehadiran.");
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new SupabaseOnboardingError(400, "Perubahan kehadiran tidak valid.");
   const input = value as Row;
   const status = String(input.status || "").trim();
   if (!["Hadir", "Ghaib"].includes(status)) throw new SupabaseOnboardingError(400, "Status hanya dapat berupa Hadir atau Ghaib.");
-  const result = await request("/rest/v1/rpc/set_boarding_attendance_status", { method: "POST", body: JSON.stringify({
+  const params: Row = {
     p_tenant_id: uuid(actor.tenantId, "Tenant"), p_student_id: uuid(input.studentId, "Santri"),
     p_attendance_date: isoDate(input.attendanceDate), p_status: status,
     p_actor_user_id: uuid(actor.uid, "Akun"), p_expected_role: actorRole, p_client_request_id: uuid(input.clientRequestId, "ID permintaan"),
-  }) });
+  };
+  if (offline) {
+    const expected = input.expectedStatus, markedAt = input.expectedMarkedAt;
+    if (!(expected === null && markedAt === null) && !( ["Hadir", "Ghaib"].includes(expected)
+      && typeof markedAt === "string" && markedAt.length <= 64 && Number.isFinite(Date.parse(markedAt)))) {
+      throw new SupabaseOnboardingError(400, "Snapshot kehadiran tidak valid.");
+    }
+    params.p_expected_status = expected; params.p_expected_marked_at = markedAt;
+  }
+  const rpc = offline ? "set_boarding_attendance_offline_status" : "set_boarding_attendance_status";
+  const result = await request("/rest/v1/rpc/" + rpc, { method: "POST", body: JSON.stringify(params) });
   if (!result || result.success !== true) throw new SupabaseOnboardingError(503, "Status kehadiran belum tersimpan.");
   return { recordId: String(result.recordId), status: String(result.status), alreadyApplied: Boolean(result.alreadyApplied) };
 }

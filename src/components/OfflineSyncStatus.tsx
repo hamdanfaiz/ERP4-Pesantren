@@ -7,20 +7,23 @@ import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { supabaseRuntimeEnabled } from "../runtimeBackend";
 import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlineProfile";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
-  retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineTahfidz,
-  type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
+  pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
+  type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
 
-async function sendTahfidz(record: Record<string, unknown>, scope: OfflineScope): Promise<number> {
+async function sendOperation(kind: OfflineOperation, record: Record<string, unknown>, scope: OfflineScope): Promise<number> {
   const token = await getAccessToken();
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   try {
-    const response = await fetch("/api/tahfidz/records", { method: "POST", signal: controller.signal,
+    const path = kind === "tahfidz" ? "/api/tahfidz/records" : "/api/boarding/attendance";
+    const body = kind === "tahfidz" ? { record, offlineScope: scope } : { ...record, offlineScope: scope };
+    const response = await fetch(path, { method: "POST", signal: controller.signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: JSON.stringify({ record, offlineScope: scope }), cache: "no-store" });
+      body: JSON.stringify(body), cache: "no-store" });
     if (!response.ok) return response.status;
     const result = await response.json().catch(() => null);
-    return result?.success === true && typeof result.recordId === "string" ? response.status : 503;
+    const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
+    return confirmed && typeof result.recordId === "string" ? response.status : 503;
   } finally { window.clearTimeout(timeout); }
 }
 
@@ -30,8 +33,11 @@ export function OfflineSyncStatus() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [error, setError] = useState("");
   const [enabled, setEnabled] = useState(false);
-  const allowed = Boolean(supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_TAHFIDZ_RUNTIME_ENABLED"))
-    && user && isRolePermissionAllowed(role, "tahfidz.action.record-setoran", user.modulePermissions));
+  const allowed = Boolean(user && (
+    (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_TAHFIDZ_RUNTIME_ENABLED"))
+      && isRolePermissionAllowed(role, "tahfidz.action.record-setoran", user.modulePermissions))
+    || (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_ATTENDANCE_RUNTIME_ENABLED"))
+      && isRolePermissionAllowed(role, "boarding.action.mark-attendance", user.modulePermissions))));
   const tenantId = user?.tenantId || "", actorId = user?.uid || "";
   useEffect(() => {
     if (!tenantId || !actorId) { setEntries([]); setError(""); return; }
@@ -40,6 +46,7 @@ export function OfflineSyncStatus() {
     let live = true, running = false;
     const refresh = async () => {
       try {
+        await pruneOfflineReferences(scope);
         const rows = await listOfflineEntries(scope);
         if (live) setEntries(rows);
       } catch { if (live) setEntries([]); }
@@ -47,7 +54,7 @@ export function OfflineSyncStatus() {
     const sync = async () => {
       if (!live || running || !navigator.onLine || !allowed) return;
       running = true;
-      try { await syncOfflineTahfidz(scope, sendTahfidz); if (live) setError(""); }
+      try { await syncOfflineOperations(scope, sendOperation); if (live) setError(""); }
       catch { if (live) setError("Antrean lokal belum dapat diperiksa."); }
       finally { running = false; if (live) void refresh(); }
     };
@@ -73,7 +80,7 @@ export function OfflineSyncStatus() {
   }
   async function toggleOffline() {
     const scope = { tenantId, actorId };
-    if (!enabled && !window.confirm("Aktifkan penggunaan offline pada perangkat tepercaya ini? Daftar santri Tahfidz disimpan terenkripsi di browser selama paling lama 4 jam.")) return;
+    if (!enabled && !window.confirm("Aktifkan penggunaan offline pada perangkat tepercaya ini? Daftar santri yang diizinkan disimpan terenkripsi di browser selama paling lama 4 jam.")) return;
     try {
       setOfflineDeviceEnabled(scope, !enabled);
       setEnabled(!enabled);
@@ -88,11 +95,11 @@ export function OfflineSyncStatus() {
   if (!user || (!allowed && !entries.length && online && !error)) return null;
   return <aside aria-live="polite" className="fixed bottom-4 right-4 z-40 max-w-sm rounded-xl border border-amber-500/50 bg-slate-900 p-3 text-sm text-white shadow-lg">
     {!online && <p className="font-semibold">Koneksi terputus</p>}
-    {entries.length > 0 && <p className="font-semibold">{entries.length} setoran dalam antrean lokal</p>}
+    {entries.length > 0 && <p className="font-semibold">{entries.length} catatan dalam antrean lokal</p>}
     {allowed && <button className="mt-1 underline" disabled={!online && !enabled} onClick={() => void toggleOffline()}>
       {enabled ? "Nonaktifkan offline perangkat" : "Aktifkan offline perangkat"}
     </button>}
-    {entries.some(e => e.state === "blocked") && <p>Setoran ditolak atau perlu ditinjau. Periksa data dan hak akses sebelum mencoba lagi.</p>}
+    {entries.some(e => e.state === "blocked") && <p>Catatan ditolak atau perlu ditinjau. Periksa data dan hak akses sebelum mencoba lagi.</p>}
     {entries.filter(e => e.state === "blocked").map(e => <div key={e.id} className="mt-2 flex gap-3 text-xs">
       <span>{new Date(e.createdAt).toLocaleString("id-ID")}</span>
       <button className="underline" onClick={() => void handle(e.id, false)}>Coba lagi</button>
