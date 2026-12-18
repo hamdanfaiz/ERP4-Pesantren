@@ -164,7 +164,7 @@ jobs:
       - name: Verify PPDB board interactions in headless Chrome
         run: npm run test:ppdb-board-browser
 
-      - name: Verify synthetic PDF and Excel report downloads in headless Chrome
+      - name: Verify tax forms and synthetic report downloads in headless Chrome
         run: npm run test:report-download-browser
 
       - name: Verify module read smoke runner

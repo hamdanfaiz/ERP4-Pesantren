@@ -23,6 +23,9 @@ const bundle = await build({
     import { academicReportCardTable } from "./src/lib/academicReportExport";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
+    import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
+    import { Pph23Estimator } from "./src/components/Pph23Estimator";
+    import { PpnEstimator } from "./src/components/PpnEstimator";
     const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,status:"unpaid",dueDate:"2026-12-01"};
     const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
@@ -30,6 +33,8 @@ const bundle = await build({
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]},"Semester 1");
     const boarding=boardingAttendanceReport([{studentId:"s",studentName:"Santri Uji",nis:"123",roomId:"r",room:"Kamar Uji",status:"Hadir",markedAt:null}],"2026-12-18");
     createRoot(document.getElementById("root")).render(<>
+      <div id="monthly"><Pph21MonthlyEstimator /></div><div id="annual"><Pph21AnnualEstimator /></div>
+      <div id="pph23"><Pph23Estimator /></div><div id="ppn"><PpnEstimator /></div>
       <div id="aging"><FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" /></div>
       <div id="collection"><FinanceCollectionReport bills={[bill]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit"
         ledger={[{id:"l",type:"income",sourceType:"bill",sourceId:"b",amount:20,date:"2026-12-18T01:00:00Z"}]} /></div>
@@ -94,6 +99,39 @@ try {
   await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  // Exercise controlled tax forms in an isolated browser, without calling an API.
+  async function exerciseTaxForm(config) {
+    const root = document.querySelector("#" + config.id);
+    root.querySelector("details").open = true;
+    const inputs = [...root.querySelectorAll('input[type="number"]')];
+    const selects = [...root.querySelectorAll("select")];
+    const pause = () => new Promise(resolve => setTimeout(resolve, 30));
+    const setValue = async (element, value) => {
+      const prototype = element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLSelectElement.prototype;
+      Object.getOwnPropertyDescriptor(prototype, "value").set.call(element, value);
+      element.dispatchEvent(new Event(element instanceof HTMLInputElement ? "input" : "change", { bubbles: true }));
+      await pause();
+    };
+    for (let i = 0; i < inputs.length; i++) await setValue(inputs[i], config.inputs[i]);
+    for (let i = 0; i < selects.length; i++) await setValue(selects[i], config.selects[i]);
+    root.querySelector('input[type="checkbox"]')?.click();
+    await pause();
+    root.querySelector('button[type="submit"]').click();
+    await pause();
+    const result = root.querySelector('[role="status"]')?.textContent ?? "";
+    await setValue(inputs[0], "1");
+    return { result, cleared: !root.querySelector('[role="status"]') };
+  }
+  for (const config of [
+    { id: "monthly", inputs: ["6000000"], selects: ["TK/0", "regular"], expected: "45.000" },
+    { id: "annual", inputs: ["100000000", "0"], selects: ["TK/0"], expected: "2.300.000" },
+    { id: "pph23", inputs: ["1000000"], selects: ["service"], expected: "20.000" },
+    { id: "ppn", inputs: ["1000000"], selects: ["other11of12"], expected: "110.000" },
+  ]) {
+    const result = await evaluate("(" + exerciseTaxForm.toString() + ")(" + JSON.stringify(config) + ")");
+    assert.ok(result.result.includes(config.expected), config.id + ": " + result.result);
+    assert.ok(result.cleared, config.id + " menampilkan hasil lama setelah input berubah");
+  }
   for (const [section, stem] of [["aging", "umur-piutang-"], ["collection", "penerimaan-tagihan-"],
     ["attendance", "rekap-kehadiran-pegawai-"], ["ranking", "peringkat-tahfidz-"], ["academic", "rapor-akademik-test"], ["boarding", "rekap-kehadiran-asrama-"], ["followup", "tindak-lanjut-tagihan-"]]) {
     for (const format of ["pdf", "xlsx"]) {
@@ -113,7 +151,7 @@ try {
       }
     }
   }
-  console.log("Unduhan PDF dan Excel laporan sintetis lulus.");
+  console.log("Formulir simulasi pajak dan unduhan PDF serta Excel sintetis lulus.");
 } finally {
   if (socket) socket.close();
   browser.kill(); await new Promise(resolve => server.close(resolve)); await delay(700);
