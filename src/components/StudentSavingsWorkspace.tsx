@@ -3,6 +3,7 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { isRolePermissionAllowed } from "../rbac";
+import { StudentSavingsBulkDeposits } from "./StudentSavingsBulkDeposits";
 
 type Row = Record<string, any>;
 const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
@@ -97,6 +98,7 @@ export function StudentSavingsWorkspace({ entity, accounts }: { entity: string; 
           <button className={button} disabled={busy || !program.cash || !program.liability}>Buat program</button>
         </form>}
       </div>
+      {manage && <StudentSavingsBulkDeposits key={entity} entity={entity} programs={programs} call={call} onSaved={reload} />}
       {manage && <div className={panel}><h4 className="font-semibold">Ajukan transaksi</h4>
         <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); void findStudents(); }}>
           <input className={field} minLength={2} maxLength={100} required placeholder="Cari nama atau NIS" value={search} onChange={e => setSearch(e.target.value)} />

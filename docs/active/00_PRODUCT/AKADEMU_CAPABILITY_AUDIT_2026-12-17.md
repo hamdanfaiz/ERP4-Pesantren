@@ -61,6 +61,8 @@ Dasar simulasi mengikuti [panduan zakat mal BAZNAS](https://baznas.go.id/artikel
 
 ### Tabungan santri
 
+Setoran sekaligus per kelas tersedia melalui `src/components/StudentSavingsBulkDeposits.tsx` dan migrasi `20270524000000_student_savings_bulk_deposits.sql`. Pengajuan memakai daftar kelas dan santri aktif, menyimpan seluruh baris dalam satu transaksi, dan memerlukan pemeriksa lain sebelum pembukuan. Pengulangan permintaan menggunakan identitas yang sama. Uji integrasi tersedia di `supabase/tests/student_savings_bulk_deposits.test.sql`.
+
 1. Buka Keuangan dan Anggaran → Akuntansi → Tabungan Santri, lalu pilih badan hukum.
 2. Buat program dengan akun kas/bank dan akun liabilitas tabungan yang aktif. Tentukan saldo minimum serta bulan penarikan jika diperlukan.
 3. Minta Admin lain yang berizin menyetujui program. Konfigurasi yang telah dibuat tidak dapat diubah.
