@@ -60,7 +60,7 @@ export async function getSupabaseDonationSnapshot(tenantIdentifier: string) {
   const [campaigns, donors, donations, assets] = await Promise.all([
     rows("donation_campaigns", tenantId, "id,title,fund_type,description,target_amount,end_date,status,created_at", "status.asc,end_date.asc.nullslast,title.asc,id.asc", 3000),
     rows("donation_donors", tenantId, "id,full_name,donor_type,email,phone,notes,status,created_at", "status.asc,full_name.asc,id.asc", 5000),
-    rows("donations", tenantId, "id,donor_id,campaign_id,donor_name_snapshot,amount,fund_type,payment_method,received_at,receipt_number,reference_note,status,void_reason,created_at", "received_at.desc,id.desc", 10000),
+    rows("donations", tenantId, "id,donor_id,campaign_id,donor_name_snapshot,amount,amount_text:amount::text,fund_type,payment_method,received_at,receipt_number,reference_note,status,void_reason,created_at", "received_at.desc,id.desc", 10000),
     rows("waqf_assets", tenantId, "id,asset_code,name,asset_type,location,estimated_value,condition_label,wakif_name,acquired_on,status,notes,created_at", "status.asc,name.asc,id.asc", 3000),
   ]);
   const confirmed = donations.filter((row) => row.status === "confirmed");
@@ -82,7 +82,7 @@ export async function getSupabaseDonationSnapshot(tenantIdentifier: string) {
   return {
     campaigns: campaigns.map((row) => ({ ...row, type: row.fund_type, target: Number(row.target_amount), current: campaignTotals.get(String(row.id)) || 0 })),
     donors: donors.map((row) => ({ ...row, name: row.full_name, type: row.donor_type, ...(donorTotals.get(String(row.id)) || { lifetime: 0, lastDonation: null, count: 0 }) })),
-    donations: donations.map((row) => ({ ...row, donorName: row.donor_name_snapshot, campaignTitle: campaigns.find((c) => c.id === row.campaign_id)?.title || "Dana umum", amount: Number(row.amount), method: row.payment_method })),
+    donations: donations.map((row) => ({ ...row, donorName: row.donor_name_snapshot, campaignTitle: campaigns.find((c) => c.id === row.campaign_id)?.title || "Dana umum", amount: Number(row.amount), amountExact: row.amount_text, method: row.payment_method })),
     waqfAssets: assets.map((row) => ({ ...row, type: row.asset_type, value: Number(row.estimated_value), date: row.acquired_on, condition: row.condition_label, wakif: row.wakif_name })),
     summary: {
       activeCampaigns: campaigns.filter((row) => row.status === "active").length,

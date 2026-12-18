@@ -1,6 +1,7 @@
 import { toERPUserMessage } from "../utils/userMessages";
 import { ZakatMalEstimator } from "../components/ZakatMalEstimator";
 import { ZakatFitrahEstimator } from "../components/ZakatFitrahEstimator";
+import { DonationReceiptReport } from "../components/DonationReceiptReport";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { jsPDF } from "jspdf";
@@ -13,7 +14,7 @@ import { isRolePermissionAllowed, type UserRole } from "../rbac";
 
 type Campaign = { id: string; title: string; type: string; description: string; target: number; current: number; end_date: string | null; status: string };
 type Donor = { id: string; name: string; type: string; email: string | null; phone: string | null; notes: string; status: string; lifetime: number; lastDonation: string | null; count: number };
-type Donation = { id: string; donor_id: string | null; campaign_id: string | null; donorName: string; campaignTitle: string; amount: number; fund_type: string; method: string; received_at: string; receipt_number: string; status: string; void_reason: string | null };
+type Donation = { id: string; donor_id: string | null; campaign_id: string | null; donorName: string; campaignTitle: string; amount: number; amountExact?: string | null; fund_type: string; method: string; received_at: string; receipt_number: string; status: string; void_reason: string | null };
 type WaqfAsset = { id: string; asset_code: string; name: string; type: string; location: string; value: number; condition: string; wakif: string; date: string | null; status: string; notes: string };
 type Snapshot = { campaigns: Campaign[]; donors: Donor[]; donations: Donation[]; waqfAssets: WaqfAsset[]; summary: { activeCampaigns: number; totalConfirmed: number; donationCount: number; donorCount: number; recurringDonorCount: number; waqfAssetCount: number; waqfAssetValue: number; monthly: { month: string; total: number }[] } };
 type Tab = "overview" | "campaigns" | "donors" | "transactions" | "waqf";
@@ -179,6 +180,8 @@ export function SupabaseDonationManager() {
   return <div className="mx-auto max-w-7xl space-y-6">
     <header className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 dark:border-white/10 md:flex-row md:items-center"><div><h1 className="flex items-center gap-3 text-2xl font-bold text-slate-900 dark:text-white"><HeartHandshake className="h-7 w-7 text-emerald-600" />Donasi & Wakaf</h1><p className="mt-1 text-sm text-slate-500">Pencatatan kampanye, penerimaan, donatur, dan aset wakaf per pesantren.</p></div><div className="flex gap-2"><button type="button" className={OUTLINE} disabled={loading} onClick={() => { setLoading(true); setError(""); void refresh().catch((e: any) => setError(toERPUserMessage(e, "Data gagal dimuat."))).finally(() => setLoading(false)); }}><RefreshCw className="h-4 w-4" />Muat ulang</button>{can("donation.action.record-transactions") && <button type="button" className={BUTTON} onClick={() => setDonationFormOpen(true)}><Plus className="h-4 w-4" />Catat donasi</button>}</div></header>
     <ERPTabs tabs={visibleTabs} value={activeTab} onChange={(id) => setTab(id as Tab)} ariaLabel="Bagian modul Donasi dan Wakaf" />
+    {activeTab === "transactions" && can("donation.action.export-report") && can("donation.field.donation-amounts") &&
+      !loading && !error && <DonationReceiptReport receipts={snapshot.donations} timeZone={user?.tenantTimeZone} />}
     {activeTab === "overview" && can("donation.field.donation-amounts") && <ZakatMalEstimator
       onPrepare={can("donation.action.record-transactions") ? (amount) => prepareZakat(amount, "") : undefined} />}
     {activeTab === "overview" && can("donation.field.donation-amounts") && <ZakatFitrahEstimator

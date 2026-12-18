@@ -6,6 +6,7 @@ import { canPrintTahfidzCertificate } from "../src/lib/tahfidzCertificate";
 import { calculateExamResult, DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, validExamRubric } from "../src/lib/tahfidzExamRubric";
 import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
 import { estimateZakatFitrah } from "../src/lib/zakatFitrahEstimate";
+import { buildDonationReceiptReport } from "../src/lib/donationReceiptReport";
 import { buildFinanceInstallments } from "../src/lib/financeInstallments";
 import { buildReceivableAging } from "../src/lib/financeReceivableAging";
 import { buildCollectionFollowUp } from "../src/lib/financeCollectionFollowUp";
@@ -17,6 +18,15 @@ const collections = buildFinanceCollections([
   { id: "3", type: "income", sourceType: "bill", sourceId: "other", amount: 40, date: "2026-12-16T00:00:00Z" },
 ], [{ id: "b", santriName: "Santri", type: "SPP", period: "Desember" }], "2026-12-18", "2026-12-18",
   d => new Date(d.getTime() + 7 * 3600000).toISOString().slice(0, 10));
+const donationReport = buildDonationReceiptReport([
+  { status: "confirmed", fund_type: "zakat", received_at: "2026-12-17T18:00:00Z", amountExact: "100.25" },
+  { status: "confirmed", fund_type: "zakat", received_at: "2026-12-18T10:00:00Z", amountExact: "200.75" },
+  { status: "void", fund_type: "zakat", received_at: "2026-12-18T10:00:00Z", amountExact: "500.00" },
+  { status: "confirmed", fund_type: "infaq", received_at: "2026-12-18T18:00:00Z", amountExact: "999.00" },
+], "2026-12-18", "2026-12-18", "Asia/Jakarta");
+assert.deepEqual(donationReport, { rows: [{ month: "2026-12", fund: "zakat", count: 2, amount: "301.00" }], count: 2, total: "301.00" });
+assert.throws(() => buildDonationReceiptReport([], "2026-02-30", "2026-03-01"));
+assert.throws(() => buildDonationReceiptReport([{ status: "confirmed", fund_type: "zakat", received_at: "2026-12-18T00:00:00Z", amountExact: null }], "2026-12-18", "2026-12-18"));
 assert.equal(collections.total, 100);
 assert.deepEqual(collections.totals, [["SPP", 100]]);
 assert.throws(() => buildFinanceCollections([], [], "2026-02-30", "2026-03-01", () => ""));

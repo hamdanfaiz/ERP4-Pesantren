@@ -1178,6 +1178,14 @@ const projectedDonation = projectDonationSnapshot({
 assert.equal(projectedDonation.campaigns[0].target, 0, "campaign targets are not returned without campaign financial permission");
 assert.equal(projectedDonation.campaigns[0].current, 0, "campaign realization is not returned without amount permission");
 assert.equal(projectedDonation.donations.length, 0, "transactions are omitted when their tab is denied");
+const hiddenDonationAmount = projectDonationSnapshot({
+  donations: [{ amount: 123, amountExact: "123.45", status: "confirmed" }],
+}, { ...donationAccess, transactions: true, donationAmounts: false });
+assert.equal(hiddenDonationAmount.donations[0].amountExact, null, "exact amounts remain hidden without field permission");
+const visibleDonationAmount = projectDonationSnapshot({
+  donations: [{ amount: 123, amountExact: "123.45", status: "confirmed" }],
+}, { ...donationAccess, transactions: true, donationAmounts: true });
+assert.equal(visibleDonationAmount.donations[0].amountExact, "123.45");
 assert.equal(projectedDonation.donors.length, 0, "donor contact records are omitted when the donor tab is denied");
 assert.equal(projectedDonation.waqfAssets.length, 0, "waqf assets are omitted when their tab is denied");
 const pegawaiDonationPermissions = {
@@ -1189,6 +1197,8 @@ const pegawaiDonationPermissions = {
   "donation.field.transaction-notes": true,
   "donation.field.receipt-identifiers": true,
 };
+assert.equal(isRolePermissionAllowed("Pegawai", "donation.action.export-report", { ...pegawaiDonationPermissions, "donation.action.export-report": true }), false);
+assert.equal(isRolePermissionAllowed("Admin", "donation.action.export-report", { "donation.field.donation-amounts": false }), false);
 assert.equal(isRolePermissionAllowed("Pegawai", "donation.action.record-transactions", pegawaiDonationPermissions), true, "Pegawai ZIZWAF can record an assigned transaction with its required fields");
 assert.equal(isRolePermissionAllowed("Pegawai", "donation.action.void-transactions", { ...pegawaiDonationPermissions, "donation.action.void-transactions": true }), false, "Pegawai cannot void a transaction even with a crafted override");
 const pegawaiDonationAccess = getDonationReadAccess("Pegawai", pegawaiDonationPermissions);

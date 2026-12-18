@@ -64,6 +64,7 @@ export function projectDonationSnapshot(snapshot: Record<string, any>, access: D
     donorName: access.donorIdentities ? item.donorName : "Identitas dibatasi",
     campaignTitle: item.campaignTitle,
     amount: access.donationAmounts ? item.amount : 0,
+    amountExact: access.donationAmounts ? item.amountExact : null,
     fund_type: item.fund_type,
     method: item.method,
     received_at: item.received_at,

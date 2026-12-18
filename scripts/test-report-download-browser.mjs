@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -27,6 +27,7 @@ const bundle = await build({
     import { Pph23Estimator } from "./src/components/Pph23Estimator";
     import { PpnEstimator } from "./src/components/PpnEstimator";
     import { ZakatFitrahEstimator } from "./src/components/ZakatFitrahEstimator";
+    import { DonationReceiptReport } from "./src/components/DonationReceiptReport";
     const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,status:"unpaid",dueDate:"2026-12-01"};
     const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
@@ -37,6 +38,8 @@ const bundle = await build({
       <div id="monthly"><Pph21MonthlyEstimator /></div><div id="annual"><Pph21AnnualEstimator /></div>
       <div id="pph23"><Pph23Estimator /></div><div id="ppn"><PpnEstimator /></div>
       <div id="fitrah"><ZakatFitrahEstimator /></div>
+      <div id="donation-report"><DonationReceiptReport timeZone="Asia/Jakarta"
+        receipts={[{status:"confirmed",fund_type:"zakat",received_at:new Date().toISOString(),amountExact:"100.25"}]} /></div>
       <div id="aging"><FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" /></div>
       <div id="collection"><FinanceCollectionReport bills={[bill]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit"
         ledger={[{id:"l",type:"income",sourceType:"bill",sourceId:"b",amount:20,date:"2026-12-18T01:00:00Z"}]} /></div>
@@ -135,6 +138,18 @@ try {
     const result = await evaluate("(" + exerciseTaxForm.toString() + ")(" + JSON.stringify(config) + ")");
     assert.ok(result.result.includes(config.expected), config.id + ": " + result.result);
     assert.ok(result.cleared, config.id + " menampilkan hasil lama setelah input berubah");
+  }
+  for (const format of ["pdf", "xlsx"]) {
+    await evaluate(`(() => { const root=document.querySelector("#donation-report"); root.querySelector("details").open=true;
+      [...root.querySelectorAll("button")].find(b=>b.textContent.includes("${format === "pdf" ? "PDF" : "Excel"}")).click(); })()`);
+    const findFile = () => readdirSync(profile).find(name => name.startsWith("penerimaan-donasi-") && name.endsWith("." + format));
+    await wait(() => Boolean(findFile()), "laporan donasi " + format);
+    const bytes = readFileSync(path.join(profile, findFile()));
+    if (format === "pdf") assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
+    else {
+      const sheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
+      assert.match(sheet, /Zakat/); assert.match(sheet, /100.25/);
+    }
   }
   for (const [section, stem] of [["aging", "umur-piutang-"], ["collection", "penerimaan-tagihan-"],
     ["attendance", "rekap-kehadiran-pegawai-"], ["ranking", "peringkat-tahfidz-"], ["academic", "rapor-akademik-test"], ["boarding", "rekap-kehadiran-asrama-"], ["followup", "tindak-lanjut-tagihan-"]]) {
