@@ -6,6 +6,7 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPTabs } from "./ERPDesignSystem";
 import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { PayrollRegister } from "./PayrollRegister";
+import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
@@ -1996,6 +1997,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
     <div className={panel}>
       <h3 className="font-semibold">Laporan keuangan</h3>
       <p className="text-sm text-slate-500">Pilih templat yang telah disetujui dan periode dari bagian atas. Laporan tersimpan menggunakan jurnal terposting pada periode tertutup.</p>
+      {entity && period && <FoundationReportingAdvisory key={entity + ":" + period} />}
       {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
       <div className="flex flex-wrap gap-2">
         <Select value={template} onChange={setTemplate} items={templates.filter((t: Row) => t.status === "approved")

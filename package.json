@@ -79,6 +79,7 @@
     "test:guardian-invitation-verification": "tsx scripts/test-guardian-invitation-verification.ts",
     "test:guardian-registration-strictmode": "tsx scripts/test-guardian-registration-strictmode.ts",
     "test:hris-legacy-import": "tsx scripts/test-hris-legacy-import.ts",
+    "test:foundation-reporting-advisory": "tsx scripts/test-foundation-reporting-advisory.ts",
     "test:hris-shift-scheduling": "tsx scripts/test-supabase-hris-shifts.ts",
     "test:hris-job-title-catalog": "tsx scripts/test-supabase-hris-job-title.ts",
     "test:hris-employee-account-scope": "tsx scripts/test-supabase-hris-employee-account-scope.ts",

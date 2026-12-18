@@ -1,5 +1,9 @@
 # Akuntansi dan perpajakan pesantren
 
+## Indikator laporan tahunan yayasan
+
+Pada Akuntansi → Laporan Keuangan, pilih badan hukum dan periode. Jika entitas berbentuk yayasan, buka indikator laporan tahunan dan masukkan tanggal penutupan tahun buku serta nilai bantuan dan kekayaan di luar harta wakaf yang telah dikonfirmasi. Indikator menampilkan perkiraan batas penyusunan dan ambang untuk peninjauan publikasi serta audit berdasarkan UU 16/2001 Pasal 49 dan UU 28/2004 Pasal 52. Isian bersifat simulasi dan tidak disimpan. Nilai tidak otomatis diambil dari saldo aset karena cakupan harta wakaf serta bantuan perlu dikonfirmasi. Penanggung jawab perlu memeriksa penerapan ketentuan dan kewajiban lain.
+
 ## Cakupan
 
 Tabungan Santri mendukung pengajuan setoran sekaligus per kelas untuk maksimal 100 santri. Pilih program yang disetujui, kelas aktif, dan referensi, lalu isi nominal setiap santri atau terapkan nominal bersama. Periksa jumlah sebelum mengajukan. Setiap setoran menunggu persetujuan pemeriksa lain sebelum jurnal dibuat. Jika kelas atau status santri berubah, pengajuan ditolak dan daftar perlu dimuat ulang.
