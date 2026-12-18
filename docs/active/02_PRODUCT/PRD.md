@@ -78,6 +78,8 @@ Akuntansi mempertahankan transaksi operasional dan buku besar berpasangan. Lapor
 
 Simulasi PPh 21 bulanan dan setahun, PPh 23, serta PPN membantu pemeriksaan perhitungan dalam cakupan yang dijelaskan pada panduan. Hasil simulasi tidak membuat jurnal, memotong gaji, atau mengirim pelaporan pajak. Petugas pajak menetapkan perlakuan transaksi dan memeriksa hasil.
 
+Simulasi PPh 23, PPh final sewa dan PPN dapat menyiapkan nominal pada formulir register pajak bagi pengguna berizin. Untuk PPN, pengguna memilih masukan atau keluaran. Penyimpanan tetap memerlukan kebijakan yang disetujui, baris jurnal terposting, tanggal dan bukti, serta persetujuan terpisah.
+
 Laporan umur piutang, penerimaan tagihan, peringkat Tahfidz, rapor terbit, dan kehadiran asrama mendukung ekspor PDF dan Excel sesuai cakupan akses. Daftar tindak lanjut tagihan menampilkan tunggakan yang belum lunas dan mengecualikan pembayaran yang sedang menunggu verifikasi.
 
 Paket laporan nonlaba komparatif dapat diunduh dalam PDF atau Excel dari dua laporan yang disetujui dengan templat, unit, dan dana yang sama. Paket mencakup posisi keuangan, kinerja, perubahan aset neto, arus kas langsung, dan catatan kedua periode. Penyajian serta pengungkapan tetap memerlukan penelaahan akuntan.

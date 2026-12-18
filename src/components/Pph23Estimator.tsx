@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { estimatePph23, PPH23_TYPES, type Pph23Type } from "../lib/pph23Estimate";
 
-export function Pph23Estimator() {
+export function Pph23Estimator({ onPrepare, prepareDisabled = false }: {
+  onPrepare?: (base: number, tax: number) => void; prepareDisabled?: boolean;
+} = {}) {
   const [base, setBase] = useState("");
   const [type, setType] = useState<Pph23Type | "">("");
   const [confirmed, setConfirmed] = useState(false);
@@ -29,6 +31,9 @@ export function Pph23Estimator() {
     </form>
     {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
     {result && <p role="status" className="mt-3 text-sm font-semibold">Tarif {result.rate}% · Estimasi PPh 23 {new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(result.tax)}</p>}
+    {result && onPrepare && <button type="button" disabled={prepareDisabled} className="mt-3 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
+      onClick={() => onPrepare(Number(base), result.tax)}>Siapkan catatan PPh 23</button>}
+    {result && onPrepare && prepareDisabled && <p className="mt-2 text-xs">Selesaikan atau kosongkan formulir pajak yang sedang diisi terlebih dahulu.</p>}
     <p className="mt-2 text-xs text-slate-500">Estimasi dibulatkan ke bawah ke rupiah penuh. Periksa perlakuan khusus bersama petugas pajak. Hasil tidak disimpan.</p>
   </details>;
 }

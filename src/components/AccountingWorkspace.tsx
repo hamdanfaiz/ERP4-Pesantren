@@ -12,6 +12,7 @@ import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstim
 import { Pph23Estimator } from "./Pph23Estimator";
 import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
 import { PpnEstimator } from "./PpnEstimator";
+import { prepareAccountingTaxDraft, type PreparedTaxType } from "../lib/accountingTaxDraft";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
 
 type Row = Record<string, any>;
@@ -366,11 +367,19 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
   const [data, setData] = useState<Row | null>(null);
   const [offset, setOffset] = useState(0);
   const [form, setForm] = useState<Record<string, string>>({});
+  const [preparedType, setPreparedType] = useState<PreparedTaxType | null>(null);
+  const taxFormRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
   const [lines, setLines] = useState<Row[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
+  const prepareTax = (type: PreparedTaxType, base: number, tax: number) => {
+    if (!entity || Object.values(form).some(Boolean)) return;
+    setForm(prepareAccountingTaxDraft(base, tax));
+    setPreparedType(type); setLines([]); setSearch("");
+    taxFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const page = (n: number) => request("tax?" + new URLSearchParams({ entity, starts, ends, offset: String(n) }));
   async function load(n: number) {
     setBusy(true); setError("");
@@ -385,7 +394,7 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
       const lease = await pendingMutationIds.acquire("erp:accounting:tax:" + payload.action,
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("tax-mutations", { requestId: lease.requestId, payload: full });
-      lease.clear(); setForm({}); setLines([]); setSearch("");
+      lease.clear(); setForm({}); setPreparedType(null); setLines([]); setSearch("");
       await load(0);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
@@ -452,9 +461,9 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
       {!e.approved_at && e.created_by !== user?.uid && can("erp.action.post-journal") &&
         <button className={button} disabled={busy} onClick={() => void mutate({ action: "approve_entry", id: e.id })}>Setujui</button>}
       {e.approved_at && !e.void_id && BigInt(e.outstanding) > 0n && can("erp.action.manage-accounting") &&
-        <button className={field} onClick={() => { setForm({ entryId: e.id }); setLines([]); }}>Catat pelunasan</button>}
+        <button className={field} onClick={() => { setForm({ entryId: e.id }); setPreparedType(null); setLines([]); }}>Catat pelunasan</button>}
       {e.approved_at && !e.void_id && e.settled === "0" && can("erp.action.manage-accounting") &&
-        <button className={field} onClick={() => { setForm({ voidEntryId: e.id }); setLines([]); }}>Ajukan koreksi</button>}
+        <button className={field} onClick={() => { setForm({ voidEntryId: e.id }); setPreparedType(null); setLines([]); }}>Ajukan koreksi</button>}
       {e.void_id && !e.void_approved && <>
         <span>Koreksi menunggu persetujuan</span>
         {e.void_by !== user?.uid && can("erp.action.post-journal") &&
@@ -467,9 +476,12 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
   </div>
   <Pph21MonthlyEstimator />
   <Pph21AnnualEstimator />
-  <Pph23Estimator />
-  <PphFinalRentEstimator />
-  <PpnEstimator />
+  <Pph23Estimator onPrepare={can("erp.action.manage-accounting") ? (base, tax) => prepareTax("pph23", base, tax) : undefined}
+    prepareDisabled={!entity || Object.values(form).some(Boolean)} />
+  <PphFinalRentEstimator onPrepare={can("erp.action.manage-accounting") ? (base, tax) => prepareTax("pph_final", base, tax) : undefined}
+    prepareDisabled={!entity || Object.values(form).some(Boolean)} />
+  <PpnEstimator onPrepare={can("erp.action.manage-accounting") ? (base, tax, type) => prepareTax(type, base, tax) : undefined}
+    prepareDisabled={!entity || Object.values(form).some(Boolean)} />
   <div className={panel}><h3 className="font-semibold">Kebijakan pajak</h3>
     {rules.map(r => <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm"><span>{r.name} · {r.starts_on} ·
       {r.approved_at ? " Disetujui" : " Rancangan"}</span>
@@ -485,14 +497,16 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
         {input("endsOn", "Berakhir (opsional)", "date")}{submit("create_rule", ["taxType", "direction", "name", "legalBasis", "startsOn"])}
       </div></details>}
   </div>
-  {can("erp.action.manage-accounting") && <div className={panel}><h3 className="font-semibold">Catat pajak atau pelunasan</h3>
+  {can("erp.action.manage-accounting") && <div className={panel} ref={taxFormRef}><h3 className="font-semibold">Catat pajak atau pelunasan</h3>
+    {preparedType && <p role="status" className="text-sm">Draf {taxTypes.find(t => t.id === preparedType)?.name} disiapkan. Pilih kebijakan yang berlaku dan baris jurnal terposting yang sesuai, lalu lengkapi tanggal serta bukti.</p>}
+    {Object.values(form).some(Boolean) && <button className={field} onClick={() => { setForm({}); setPreparedType(null); setLines([]); setSearch(""); }}>Kosongkan formulir pajak</button>}
     <div className="flex flex-wrap gap-2"><input className={field} placeholder="Nomor atau uraian jurnal" value={search} onChange={e => setSearch(e.target.value)} />
       <button className={field} disabled={busy || !search.trim()} onClick={() => void findLines()}>Cari jurnal terposting</button>
       <Select value={form.line || ""} onChange={v => set("line", v)} items={lines.map(l => ({ id: l.journal_id + ":" + l.line_no,
         name: l.number + " · " + l.account + " · D " + money(l.debit) + " / K " + money(l.credit) }))} placeholder="Pilih baris akun pajak" />
     </div>
     <div className="flex flex-wrap items-end gap-2">
-      <Select value={form.ruleId || ""} onChange={v => set("ruleId", v)} items={rules.filter(r => r.approved_at)} placeholder="Kebijakan disetujui" />
+      <Select value={form.ruleId || ""} onChange={v => set("ruleId", v)} items={rules.filter(r => r.approved_at && (!preparedType || r.tax_type === preparedType))} placeholder="Kebijakan disetujui" />
       {input("date", "Tanggal pajak", "date")}{input("baseAmount", "Dasar pengenaan (Rp)")}{input("taxAmount", "Pajak aktual (Rp)")}
       {input("evidence", "Referensi bukti")}{submit("create_entry", ["line", "ruleId", "date", "baseAmount", "taxAmount", "evidence"])}
     </div>
