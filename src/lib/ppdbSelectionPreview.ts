@@ -52,11 +52,16 @@ export function rankSelection(rows: Array<{ id: string; registrationId: string; 
   if (!validSelectionPolicy(policy)) throw new Error("Bobot dan kuota tidak valid.");
   const scored = rows.map(({ id, registrationId, name, workflow }) => ({ id, registrationId, name, score: selectionScore(workflow, policy.weights) }));
   scored.sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.registrationId.localeCompare(b.registrationId) || a.id.localeCompare(b.id));
+  const scoreCounts = new Map<number, number>();
+  for (const row of scored) {
+    if (row.score !== null) scoreCounts.set(row.score, (scoreCounts.get(row.score) ?? 0) + 1);
+  }
   let rank = 0, previous: number | null = null;
   return scored.map((row, index) => {
     if (row.score === null) return { ...row, rank: null, group: "incomplete" as const };
     if (row.score !== previous) rank = index + 1;
     previous = row.score;
-    return { ...row, rank, group: rank <= policy.quota ? "within" as const : "reserve" as const };
+    const crossesQuota = rank <= policy.quota && rank + (scoreCounts.get(row.score) ?? 1) - 1 > policy.quota;
+    return { ...row, rank, group: crossesQuota ? "review" as const : rank <= policy.quota ? "within" as const : "reserve" as const };
   });
 }
