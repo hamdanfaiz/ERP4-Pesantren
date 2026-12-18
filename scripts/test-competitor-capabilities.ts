@@ -7,6 +7,7 @@ import { calculateExamResult, DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, validEx
 import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
 import { buildFinanceInstallments } from "../src/lib/financeInstallments";
 import { buildReceivableAging } from "../src/lib/financeReceivableAging";
+import { buildCollectionFollowUp } from "../src/lib/financeCollectionFollowUp";
 import { buildFinanceCollections } from "../src/lib/financeCollections";
 
 const collections = buildFinanceCollections([
@@ -27,6 +28,17 @@ assert.equal(aging.total, 560);
 assert.equal(buildReceivableAging([{ ...agingBill, paidAmount: 100 }], "2026-12-18").rows.length, 0);
 assert.throws(() => buildReceivableAging([{ ...agingBill, paidAmount: 101 }], "2026-12-18"));
 assert.throws(() => buildReceivableAging([{ ...agingBill, dueDate: "2026-02-30" }], "2026-12-18"));
+
+const followUp = buildCollectionFollowUp([
+  { ...agingBill, id: "overdue", status: "unpaid", dueDate: "2026-12-01" },
+  { ...agingBill, id: "partial", status: "partial", dueDate: "2026-12-10" },
+  { ...agingBill, id: "pending", status: "verification", dueDate: "2026-12-01" },
+  { ...agingBill, id: "today", status: "unpaid", dueDate: "2026-12-18" },
+  { ...agingBill, id: "undated", status: "unpaid" },
+  { ...agingBill, id: "paid", status: "paid", paidAmount: 100, dueDate: "2026-12-01" },
+], "2026-12-18");
+assert.deepEqual(followUp.map(row => [row.id, row.days, row.outstanding]), [["overdue", 17, 80], ["partial", 8, 80]]);
+assert.throws(() => buildCollectionFollowUp([{ ...agingBill, status: "unpaid", dueDate: "2026-02-30" }], "2026-12-18"));
 
 const installmentDates = ["2027-01-10", "2027-02-10", "2027-03-10"];
 const installmentItems = buildFinanceInstallments(["a", "b"], "fee", "Semester 1", 100, installmentDates);

@@ -23,7 +23,7 @@ const bundle = await build({
     import { academicReportCardTable } from "./src/lib/academicReportExport";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
-    const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,dueDate:"2026-12-01"};
+    const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,status:"unpaid",dueDate:"2026-12-01"};
     const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
     const card=academicReportCardTable({studentName:"Santri Uji",nis:"123",className:"VII",status:"published",comment:"Baik",
@@ -95,11 +95,11 @@ try {
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
   for (const [section, stem] of [["aging", "umur-piutang-"], ["collection", "penerimaan-tagihan-"],
-    ["attendance", "rekap-kehadiran-pegawai-"], ["ranking", "peringkat-tahfidz-"], ["academic", "rapor-akademik-test"], ["boarding", "rekap-kehadiran-asrama-"]]) {
+    ["attendance", "rekap-kehadiran-pegawai-"], ["ranking", "peringkat-tahfidz-"], ["academic", "rapor-akademik-test"], ["boarding", "rekap-kehadiran-asrama-"], ["followup", "tindak-lanjut-tagihan-"]]) {
     for (const format of ["pdf", "xlsx"]) {
       const label = format === "pdf" ? "PDF" : "Excel";
-      await evaluate(`(() => {const root=document.querySelector("#${section}"); const detail=root.querySelector("details"); if(detail) detail.open=true;
-        const button=[...root.querySelectorAll("button")].find(b=>b.textContent.includes("${label}")); if(!button) throw Error("Tombol hilang"); button.click();})()`);
+      await evaluate(`(() => {const root=document.querySelector("#${section === "followup" ? "aging" : section}"); const detail=root.querySelector("details"); if(detail) detail.open=true;
+        const button=[...root.querySelectorAll("button")].find(b=>b.textContent.includes("${label}") && ${section === "followup" ? 'b.textContent.includes("tindak lanjut")' : 'true'}); if(!button) throw Error("Tombol hilang"); button.click();})()`);
       const filename = section === "academic" ? stem + "." + format : section === "attendance"
         ? stem + "2026-12-01-2026-12-18." + format : stem + "2026-12-18." + format;
       const file = path.join(profile, filename);
