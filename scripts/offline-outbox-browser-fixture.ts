@@ -3,6 +3,7 @@ import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOffl
   readOfflineReference, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineTahfidz, writeOfflineReference,
   replayDisposition, retryDelay, retryDelayWithJitter } from "../src/lib/offlineOutbox";
 import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
+import { clearOfflineTahfidzRoster, loadOfflineTahfidzRoster, saveOfflineTahfidzRoster } from "../src/lib/offlineTahfidzRoster";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
@@ -44,6 +45,17 @@ async function run() {
   assert(await loadOfflineSchedule({ ...teacher, modulePermissions: { "academic.tab.schedule": false } }) === null, "schedule permission revoked");
   assert(scheduleAccessFingerprint({ ...teacher, modulePermissions: { b: true, a: false } })
     === scheduleAccessFingerprint({ ...teacher, modulePermissions: { a: false, b: true } }), "stable permissions");
+  const tahfidzUser = { ...teacher, modulePermissions: { "tahfidz.action.record-setoran": true } };
+  await saveOfflineTahfidzRoster(tahfidzUser, [{ id: "student-1", name: "Santri Uji", nis: "001", halaqahId: "group-1", privateNote: "jangan simpan" }]);
+  const tahfidzRoster = await loadOfflineTahfidzRoster(tahfidzUser);
+  assert(tahfidzRoster?.[0].name === "Santri Uji" && !("privateNote" in tahfidzRoster[0]), "Tahfidz projection");
+  assert(await loadOfflineTahfidzRoster({ ...tahfidzUser, uid: other.actorId }) === null, "Tahfidz account isolation");
+  assert(await loadOfflineTahfidzRoster({ ...tahfidzUser, unitId: "unit-b" }) === null, "Tahfidz unit change");
+  assert(await loadOfflineTahfidzRoster({ ...tahfidzUser, organizationUnitId: "org-b" }) === null, "Tahfidz organization change");
+  assert(await loadOfflineTahfidzRoster({ ...tahfidzUser, modulePermissions: { "tahfidz.action.record-setoran": false } }) === null, "Tahfidz permission revoked");
+  assert(await loadOfflineTahfidzRoster({ ...tahfidzUser, modulePermissions: { ...tahfidzUser.modulePermissions, "tahfidz.field.student": false } }) === null, "Tahfidz field scope changed");
+  await clearOfflineTahfidzRoster(tahfidzUser);
+  assert(await loadOfflineTahfidzRoster(tahfidzUser) === null, "Tahfidz cache cleared");
   const librarian = { ...teacher, modulePermissions: { "library.tab.catalog": true } };
   const books = [{ id: "book-1", title: "Buku Uji", author: "Penulis", category: "Fikih", categoryReferenceId: "cat-1",
     isbn: "123", shelf: "A1", totalCopies: 4, availableCopies: 3, studentName: "jangan simpan" }];
