@@ -160,6 +160,17 @@ try {
   assert.equal(final.expenses.find((row) => row.id === created.expenseId)?.status, 'approved');
   assert.equal(final.ledger.filter((row) => row.sourceId === billId && row.type === 'income').length, 1);
   assert.equal(final.ledger.filter((row) => row.sourceId === created.expenseId && row.type === 'expense' && row.unitId === unit.data.id).length, 1);
+  const discounted = { clientRequestId: randomUUID(), items: [{ ...batch.items[0], period: 'UAT Beasiswa', amount: 100000 }],
+    discount: { amount: 25000, reason: 'scholarship' } };
+  const issued = await json(await request('/api/finance/bills', owner.token, 'POST', { batch: discounted }), 201, 'Scholarship issued.');
+  assert.equal(issued.created, 1);
+  assert.deepEqual(await json(await request('/api/finance/bills', owner.token, 'POST', { batch: discounted }), 201, 'Scholarship replayed.'), issued);
+  await denied(await request('/api/finance/bills', owner.token, 'POST', { batch: { ...discounted, discount: { amount: 20000, reason: 'scholarship' } } }), 409, 'Changed scholarship rejected.');
+  await denied(await request('/api/finance/bills', owner.token, 'POST', { batch: { ...discounted, clientRequestId: randomUUID(), discount: { amount: 100000, reason: 'discount' } } }), 400, 'Invalid discount rejected.');
+  const withDiscount = await json(await request('/api/finance/snapshot', owner.token), 200, 'Scholarship read back.');
+  const discountedBill = withDiscount.bills.find((row) => row.period === 'UAT Beasiswa');
+  assert.equal(discountedBill?.amount, 75000);
+  assert.deepEqual(discountedBill?.discount, { grossAmount: 100000, amount: 25000, reason: 'scholarship' });
   const lock = { locked: true, clientRequestId: randomUUID() };
   await json(await request('/api/finance/lock', owner.token, 'POST', { lock }), 200, 'Finance locked.');
   await denied(await request('/api/finance/expenses', owner.token, 'POST', { expense: { ...expense, clientRequestId: randomUUID() } }), 423, 'Locked book rejected write.');
