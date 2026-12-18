@@ -155,4 +155,4 @@ Jurnal KBM dapat masuk antrean terenkripsi dengan cakupan akun dan unit, sedangk
 
 Pada PPDB, pratinjau seleksi menandai seluruh peserta dengan nilai seri yang melintasi batas kuota sebagai perlu ditinjau. Sistem tidak menetapkan hasil penerimaan dari pratinjau. Perhitungan dan pengujian tersedia di `src/lib/ppdbSelectionPreview.ts` dan `scripts/test-ppdb-selection-preview.ts`.
 
-Register penggajian terhubung ke pegawai SDM dan jurnal akuntansi melalui `src/components/PayrollRegister.tsx` serta migrasi `20270526000000_payroll_register_journal.sql`. Pengajuan, persetujuan terpisah, dan ekspor mendukung proses internal. Iuran pemberi kerja dan transfer bank belum tercakup.
+Register penggajian terhubung ke pegawai SDM dan jurnal akuntansi melalui `src/components/PayrollRegister.tsx` serta migrasi `20270526000000` dan `20270527000000`. Pengajuan, persetujuan terpisah, ekspor, dan pencatatan total iuran pemberi kerja mendukung proses internal. Penghitungan tarif, alokasi iuran per pegawai dan transfer bank belum tercakup.

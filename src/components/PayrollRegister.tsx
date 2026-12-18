@@ -25,6 +25,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
   const [unit, setUnit] = useState("");
   const [month, setMonth] = useState("");
   const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [employerAmount, setEmployerAmount] = useState("0");
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [data, setData] = useState<{ employees: Row[]; runs: Row[] }>({ employees: [], runs: [] });
   const [detail, setDetail] = useState<Row | null>(null);
@@ -42,7 +43,9 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
   }, [entity, unit, request]);
   const updateLine = (i: number, key: keyof Line, value: string) => setLines(old => old.map((l, n) => n === i ? { ...l, [key]: value } : l));
   const selected = new Set(lines.map(l => l.employeeId).filter(Boolean));
-  const valid = Boolean(unit && month && ["expenseAccountId", "payableAccountId", "taxAccountId", "deductionAccountId"].every(k => mapping[k])
+  const validEmployer = /^\d{1,14}$/.test(employerAmount) && (BigInt(employerAmount) === 0n || Boolean(mapping.employerExpenseAccountId
+    && mapping.employerLiabilityAccountId && ![mapping.payableAccountId, mapping.taxAccountId, mapping.deductionAccountId].includes(mapping.employerLiabilityAccountId)));
+  const valid = Boolean(unit && month && validEmployer && ["expenseAccountId", "payableAccountId", "taxAccountId", "deductionAccountId"].every(k => mapping[k])
     && new Set([mapping.payableAccountId, mapping.taxAccountId, mapping.deductionAccountId]).size === 3
     && selected.size === lines.length && lines.every(validLine)
     && lines.reduce((sum, l) => sum + BigInt(l.basic || "0") + BigInt(l.allowance || "0") + BigInt(l.bonus || "0"), 0n) <= 99999999999999n);
@@ -52,7 +55,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
       const full = { ...payload, entityId: entity };
       const lease = await pendingMutationIds.acquire("erp:payroll:" + payload.action, { tenant: user?.tenantId, actor: user?.uid, payload: full });
       await request("payroll-mutations", { requestId: lease.requestId, payload: full });
-      lease.clear(); setLines([emptyLine()]); setReason(""); setDetail(null);
+      lease.clear(); setLines([emptyLine()]); setEmployerAmount("0"); setReason(""); setDetail(null);
       const r = await request("payroll?" + new URLSearchParams({ entity, ...(unit ? { unit } : {}) }));
       setData({ employees: r.employees || [], runs: r.runs || [] }); await onChanged();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
@@ -67,7 +70,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
     setError("");
     try {
       const lines = employeeId ? detail.items.filter((x: Row) => x.employeeId === employeeId) : detail.items;
-      const table = payrollReportTable(lines, detail.month, units.find(u => u.id === detail.unit_id)?.name || "Unit", Boolean(employeeId));
+      const table = payrollReportTable(lines, detail.month, units.find(u => u.id === detail.unit_id)?.name || "Unit", Boolean(employeeId), detail.employerAmount);
       const name = (employeeId ? "slip" : "register") + "-penggajian-" + detail.month.slice(0, 7) + "." + format;
       if (format === "pdf") await downloadAccountingPdf(table, name);
       else downloadAccountingWorkbook(table, name);
@@ -91,6 +94,10 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
       <div className="flex flex-wrap gap-3">{accountSelect("expenseAccountId", "Akun beban gaji", "expense")}
         {accountSelect("payableAccountId", "Utang gaji bersih", "liability")}{accountSelect("taxAccountId", "Utang pajak", "liability")}
         {accountSelect("deductionAccountId", "Utang potongan lain", "liability")}</div>
+      <label className="grid gap-1 text-sm">Total iuran pemberi kerja (Rp)<input className={input} inputMode="numeric" value={employerAmount} onChange={e => setEmployerAmount(e.target.value)} /></label>
+      {/^\d{1,14}$/.test(employerAmount) && BigInt(employerAmount) > 0n && <div className="flex flex-wrap gap-3">
+        {accountSelect("employerExpenseAccountId", "Beban iuran pemberi kerja", "expense")}
+        {accountSelect("employerLiabilityAccountId", "Utang iuran pemberi kerja", "liability")}</div>}
       <div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr><th>Pegawai</th>{fields.map(([k, label]) => <th key={k}>{label}</th>)}<th>Aksi</th></tr></thead>
         <tbody>{lines.map((l, i) => <tr key={i}><td><select className={input} value={l.employeeId} onChange={e => updateLine(i, "employeeId", e.target.value)}>
           <option value="">Pilih pegawai</option>{data.employees.filter(x => x.id === l.employeeId || !selected.has(x.id)).map(x =>
@@ -100,7 +107,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
           <td><button className={input} disabled={lines.length === 1} onClick={() => setLines(old => old.filter((_, n) => n !== i))}>Hapus</button></td></tr>)}</tbody></table></div>
       <div className="flex flex-wrap gap-2"><button className={input} disabled={lines.length >= 500 || selected.size >= data.employees.length}
         onClick={() => setLines(old => [...old, emptyLine()])}>Tambah pegawai</button>
-        <button className={action} disabled={busy || !valid} onClick={() => void mutate({ action: "submit", unitId: unit, month: month + "-01", ...mapping, items: lines })}>Ajukan</button></div>
+        <button className={action} disabled={busy || !valid} onClick={() => void mutate({ action: "submit", unitId: unit, month: month + "-01", ...mapping, employerAmount, items: lines })}>Ajukan</button></div>
     </div>}
     <div className={panel}><h3 className="font-semibold">Daftar penggajian</h3>
       {data.runs.length === 200 && <p>Daftar menampilkan 200 penggajian terbaru. Pilih unit untuk mempersempit.</p>}
@@ -109,7 +116,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
         <span>{r.month} · {units.find(u => u.id === r.unit_id)?.name || "Unit"} · {r.employee_count} pegawai · {money(r.net)}</span>
         <span>{{ pending: "Menunggu pemeriksaan", approved: "Disetujui", rejected: "Ditolak" }[r.status as string] || r.status}</span>
         <button className={input} disabled={busy} onClick={() => void openRun(r.id)}>Rincian</button></div>)}
-      {detail && <div className="space-y-3"><div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr><th>Pegawai</th>{fields.map(([k, label]) => <th key={k}>{label}</th>)}<th>Bersih</th>{can("hris.action.export-payroll") && <th>Aksi</th>}</tr></thead>
+      {detail && <div className="space-y-3">{BigInt(detail.employerAmount || "0") > 0n && <p>Iuran pemberi kerja: {money(detail.employerAmount)}</p>}<div className="overflow-x-auto"><table className="text-left text-sm"><thead><tr><th>Pegawai</th>{fields.map(([k, label]) => <th key={k}>{label}</th>)}<th>Bersih</th>{can("hris.action.export-payroll") && <th>Aksi</th>}</tr></thead>
         <tbody>{(detail.items || []).map((x: Row) => <tr key={x.employeeId}><td>{x.number} · {x.name}</td>
           {fields.map(([k]) => <td key={k}>{money(x[k])}</td>)}<td>{money(x.net)}</td>
           {can("hris.action.export-payroll") && <td><button className={input} onClick={() => void exportRun("pdf", x.employeeId)}>Slip PDF</button></td>}</tr>)}</tbody></table></div>
