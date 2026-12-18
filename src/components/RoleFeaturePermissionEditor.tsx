@@ -59,6 +59,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "map-legacy-unit": "Memetakan rencana lama ke unit",
   "export-budget-realization": "Mengekspor realisasi anggaran",
   "export-cashflow": "Mengekspor arus kas tercatat",
+  "export-tax-register": "Mengekspor register pajak",
   transfers: "Transfer dan pengeluaran antar-unit",
   billing: "Tagihan antar-unit",
   registry: "Registri unit",

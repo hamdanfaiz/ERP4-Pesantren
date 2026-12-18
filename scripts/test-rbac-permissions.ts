@@ -1339,6 +1339,10 @@ for (const permissionId of [
 assert.equal(isRolePermissionAllowed("Admin", "enterprise.action.manage-units", { "enterprise.tab.registry": false }), false, "unit mutations require the registry tab");
 assert.equal(isRolePermissionAllowed("Admin", "erp.action.approve-plans", { "erp.tab.approvals": false }), false, "budget approval requires the approvals tab");
 assert.equal(isRolePermissionAllowed("Admin", "erp.action.approve-plans", { "erp.field.budget-allocations": false }), false, "budget approval requires access to allocations");
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-tax-register", { "erp.field.accounting-amounts": false }), false, "tax export requires accounting amounts");
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-cashflow", { "erp.field.finance-ledger": false }), false, "cashflow export requires ledger access");
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-budget-realization", { "erp.field.budget-actuals": false }), false, "budget export requires actuals access");
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("erp.action.export-tax-register"));
 assert.equal(isRolePermissionAllowed("Ustadz", "enterprise.tab.registry", { "enterprise.tab.registry": true }), false, "enterprise grants cannot elevate Ustadz above the role ceiling");
 
 const dashboardLimited = getDashboardReadAccess("Admin", {

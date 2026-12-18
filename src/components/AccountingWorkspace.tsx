@@ -404,7 +404,7 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function exportRegister(format: "pdf" | "xlsx") {
-    if (!data) return;
+    if (!data || busy || !can("erp.action.export-tax-register") || !can("erp.field.accounting-amounts")) return;
     setBusy(true); setError("");
     try {
       if (data.count > 10000) throw new Error("Persempit periode hingga maksimal 10.000 catatan.");
@@ -445,15 +445,17 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
   return <div className="space-y-4"><div className={panel}><h3 className="font-semibold">Register perpajakan</h3>
     <p className="text-sm text-slate-500">Catatan pajak ditautkan ke jurnal terposting. Dasar dan perlakuan pajak ditinjau sesuai status badan hukum dan ketentuan yang berlaku.</p>
     <div className="flex flex-wrap items-end gap-2">
-      <label className="grid gap-1">Mulai<input className={field} type="date" value={starts} onChange={e => { setStarts(e.target.value); setData(null); }} /></label>
-      <label className="grid gap-1">Sampai<input className={field} type="date" value={ends} onChange={e => { setEnds(e.target.value); setData(null); }} /></label>
+      <label className="grid gap-1">Mulai<input className={field} type="date" disabled={busy} value={starts} onChange={e => { setStarts(e.target.value); setData(null); }} /></label>
+      <label className="grid gap-1">Sampai<input className={field} type="date" disabled={busy} value={ends} onChange={e => { setEnds(e.target.value); setData(null); }} /></label>
       <button className={button} disabled={busy || !entity || !starts || !ends} onClick={() => void load(0)}>Tampilkan</button>
     </div>
     {data && <><div className="flex flex-wrap gap-2">
       <button className={field} disabled={busy || !offset} onClick={() => void load(Math.max(0, offset - 100))}>Sebelumnya</button>
       <button className={field} disabled={busy || offset + 100 >= data.count} onClick={() => void load(offset + 100)}>Berikutnya</button>
-      <button className={field} disabled={busy} onClick={() => void exportRegister("pdf")}>Unduh PDF</button>
-      <button className={field} disabled={busy} onClick={() => void exportRegister("xlsx")}>Unduh Excel</button>
+      {can("erp.action.export-tax-register") && <>
+        <button className={field} disabled={busy} onClick={() => void exportRegister("pdf")}>Unduh PDF</button>
+        <button className={field} disabled={busy} onClick={() => void exportRegister("xlsx")}>Unduh Excel</button>
+      </>}
     </div>
     {entries.map(e => <div key={e.id} className="flex flex-wrap items-center gap-2 text-sm">
       <span>{e.tax_date} · {taxTypes.find(t => t.id === e.tax_type)?.name} · {e.direction === "payable" ? "Utang" : "Piutang"}
