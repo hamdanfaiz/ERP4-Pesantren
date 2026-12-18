@@ -4671,7 +4671,11 @@ async function startServer() {
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadMasterDataActor(uid, "boarding");
       requireActorRolePermission(actor, "boarding.action.mark-attendance");
-      return res.json(await setSupabaseBoardingAttendance(actor, req.body));
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
+      return res.json(await setSupabaseBoardingAttendance(actor, req.body, scope !== undefined));
     } catch (error) { return masterDataRouteError(res, error); }
   });
 

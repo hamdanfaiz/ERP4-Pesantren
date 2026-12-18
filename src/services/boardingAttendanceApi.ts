@@ -9,6 +9,9 @@ export type BoardingAttendanceImportReport = {
   alreadyImported: number; imported: number; unchanged: number; canApply: boolean;
   issues: Array<{ sourceId: string; reason: string }>; warnings: Array<{ sourceId: string; reason: string }>;
 };
+export class BoardingAttendanceHttpError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getAccessToken();
@@ -17,9 +20,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   headers.set("Authorization", "Bearer " + token);
   headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const response = await fetch(path, { ...init, headers, cache: "no-store" });
+  const response = await fetch(path, { ...init, headers, cache: "no-store", signal: init.signal || AbortSignal.timeout(12000) });
   const payload: any = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Permintaan kehadiran asrama belum dapat diproses.");
+  if (!response.ok) throw new BoardingAttendanceHttpError(payload.error || "Permintaan kehadiran asrama belum dapat diproses.", response.status);
   return payload as T;
 }
 

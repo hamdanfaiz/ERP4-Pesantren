@@ -1,11 +1,12 @@
 // The queue contains encrypted payloads only. Authorization is checked again by the server on replay.
 export type OfflineScope = { tenantId: string; actorId: string };
 export type OutboxState = "pending" | "leased" | "blocked";
+export type OfflineOperation = "tahfidz" | "boarding-attendance";
 type Entry = {
   id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number;
-  state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number;
+  state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number; kind?: OfflineOperation;
 };
-export type OutboxSummary = Pick<Entry, "id" | "createdAt" | "state" | "attempts">;
+export type OutboxSummary = Pick<Entry, "id" | "createdAt" | "state" | "attempts"> & { kind: OfflineOperation };
 export const OUTBOX_CHANGED = "erp4:outbox-changed";
 export const OUTBOX_SYNCED = "erp4:outbox-synced";
 const DB = "erp4-offline-v1";
@@ -77,7 +78,7 @@ export function setOfflineDeviceEnabled(scope: OfflineScope, enabled: boolean) {
   if (enabled) localStorage.setItem(key, "1"); else localStorage.removeItem(key);
   window.dispatchEvent(new Event(OFFLINE_PREF_CHANGED));
 }
-type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile";
+type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | `boarding-attendance:${string}`;
 export async function writeOfflineReference(scope: OfflineScope, name: ReferenceName, data: unknown) {
   if (!offlineDeviceEnabled(scope)) return;
   const key = offlineScopeKey(scope), id = key + ":" + name;
@@ -104,26 +105,44 @@ export async function readOfflineReference<T>(scope: OfflineScope, name: Referen
 export async function clearOfflineReferences(scope: OfflineScope) {
   const key = offlineScopeKey(scope);
   await transact<void>("references", "readwrite", (store, done) => {
-    store.delete(key + ":tahfidz-roster"); store.delete(key + ":tahfidz-surahs"); store.delete(key + ":profile"); done();
+    store.delete(IDBKeyRange.bound(key + ":", key + ":\uffff")); done();
   });
 }
-export async function enqueueTahfidz(scope: OfflineScope, id: string, record: Record<string, unknown>): Promise<void> {
+export async function enqueueOffline(scope: OfflineScope, id: string, kind: OfflineOperation, record: Record<string, unknown>): Promise<void> {
   const key = offlineScopeKey(scope);
+  if (!offlineDeviceEnabled(scope)) throw new Error("Mode offline belum diaktifkan.");
+  if (!["tahfidz", "boarding-attendance"].includes(kind)) throw new Error("Jenis antrean tidak valid.");
   if (!uuid.test(id) || record.clientRequestId !== id) throw new Error("Kunci setoran tidak valid.");
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(key, id) },
     await scopeKey(key, true), new TextEncoder().encode(JSON.stringify(record)));
-  const entry: Entry = { id, scope: key, iv, ciphertext, createdAt: Date.now(), state: "pending", attempts: 0, nextAttempt: 0 };
+  const entry: Entry = { id, kind, scope: key, iv, ciphertext, createdAt: Date.now(), state: "pending", attempts: 0, nextAttempt: 0 };
   await transact<void>("entries", "readwrite", (store, done) => { store.add(entry); done(); });
   changed();
+}
+export function enqueueTahfidz(scope: OfflineScope, id: string, record: Record<string, unknown>) {
+  return enqueueOffline(scope, id, "tahfidz", record);
 }
 export async function listOfflineEntries(scope: OfflineScope): Promise<OutboxSummary[]> {
   const key = offlineScopeKey(scope);
   return transact("entries", "readonly", (store, done) => {
     const q = store.index("scope").getAll(key);
     q.onsuccess = () => done((q.result as Entry[]).sort((a, b) => a.createdAt - b.createdAt)
-      .map(({ id, createdAt, state, attempts }) => ({ id, createdAt, state, attempts })));
+      .map(({ id, createdAt, state, attempts, kind }) => ({ id, createdAt, state, attempts, kind: kind || "tahfidz" })));
   });
+}
+export async function readQueuedOffline(scope: OfflineScope, kind: OfflineOperation) {
+  const key = offlineScopeKey(scope);
+  const entries = await transact<Entry[]>("entries", "readonly", (store, done) => {
+    const q = store.index("scope").getAll(key); q.onsuccess = () => done(q.result as Entry[]);
+  });
+  const matching = entries.filter(e => (e.kind || "tahfidz") === kind);
+  if (!matching.length) return [];
+  const secret = await scopeKey(key, false);
+  return Promise.all(matching.map(async e => {
+    const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(e.iv), additionalData: aad(key, e.id) }, secret, e.ciphertext);
+    return { id: e.id, state: e.state, record: JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown> };
+  }));
 }
 async function claim(scope: string, now: number): Promise<Entry | null> {
   return transact("entries", "readwrite", (store, done) => {
@@ -153,8 +172,8 @@ async function settle(entry: Entry, outcome: "done" | "retry" | "auth" | "block"
   });
   changed();
 }
-export async function syncOfflineTahfidz(scope: OfflineScope,
-  send: (record: Record<string, unknown>, scope: OfflineScope) => Promise<number>): Promise<void> {
+export async function syncOfflineOperations(scope: OfflineScope,
+  send: (kind: OfflineOperation, record: Record<string, unknown>, scope: OfflineScope) => Promise<number>): Promise<void> {
   const key = offlineScopeKey(scope);
   for (let n = 0; n < 100; n++) {
     const entry = await claim(key, Date.now());
@@ -168,13 +187,19 @@ export async function syncOfflineTahfidz(scope: OfflineScope,
       catch { await settle(entry, "block"); continue; }
       const record = JSON.parse(new TextDecoder().decode(decoded)) as Record<string, unknown>;
       if (record.clientRequestId !== entry.id) { await settle(entry, "block"); continue; }
-      const status = await send(record, scope);
+      const kind = entry.kind || "tahfidz";
+      if (kind !== "tahfidz" && kind !== "boarding-attendance") { await settle(entry, "block"); continue; }
+      const status = await send(kind, record, scope);
       outcome = status >= 200 && status < 300 ? "done" : replayDisposition(status);
     } catch { /* Network failure or an unavailable session remains retryable. */ }
     await settle(entry, outcome);
     if (outcome === "done") window.dispatchEvent(new Event(OUTBOX_SYNCED));
     if (outcome === "auth" || outcome === "retry") return;
   }
+}
+export function syncOfflineTahfidz(scope: OfflineScope,
+  send: (record: Record<string, unknown>, scope: OfflineScope) => Promise<number>) {
+  return syncOfflineOperations(scope, (kind, record, currentScope) => kind === "tahfidz" ? send(record, currentScope) : Promise.resolve(503));
 }
 // A blocked entry can be retried after the operator has resolved its cause.
 export async function retryBlockedOffline(scope: OfflineScope, id: string): Promise<void> {
