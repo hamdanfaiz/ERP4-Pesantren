@@ -2,6 +2,7 @@ import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOffl
   enqueueOffline, readQueuedOffline, syncOfflineOperations,
   readOfflineReference, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineTahfidz, writeOfflineReference,
   replayDisposition, retryDelay } from "../src/lib/offlineOutbox";
+import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -17,6 +18,19 @@ async function run() {
   await writeOfflineReference(scope, "tahfidz-roster", [{ name: "Santri sintetis" }]);
   assert((await readOfflineReference<any[]>(scope, "tahfidz-roster"))?.[0].name === "Santri sintetis", "reference");
   assert(await readOfflineReference(other, "tahfidz-roster") === null, "reference isolation");
+  const teacher = { tenantId: scope.tenantId, uid: scope.actorId, role: "Ustadz" as const,
+    unitId: "unit-a", modulePermissions: { "academic.tab.schedule": true } };
+  const schedule = [{ id: "schedule-1", subject: "Matematika", day: "Senin", time: "07:00 - 08:00",
+    className: "A", teacherName: "Pengajar", room: "R1", organizationUnitName: "Unit A", secret: "jangan simpan" }];
+  assert(!("secret" in projectOfflineSchedule(schedule)[0]), "schedule projection");
+  await saveOfflineSchedule(teacher, schedule, true);
+  const saved = await loadOfflineSchedule(teacher);
+  assert(saved?.partial && saved.rows[0].subject === "Matematika", "schedule cache");
+  assert(await loadOfflineSchedule({ ...teacher, uid: other.actorId }) === null, "schedule isolation");
+  assert(await loadOfflineSchedule({ ...teacher, unitId: "unit-b" }) === null, "schedule unit change");
+  assert(await loadOfflineSchedule({ ...teacher, modulePermissions: { "academic.tab.schedule": false } }) === null, "schedule permission revoked");
+  assert(scheduleAccessFingerprint({ ...teacher, modulePermissions: { b: true, a: false } })
+    === scheduleAccessFingerprint({ ...teacher, modulePermissions: { a: false, b: true } }), "stable permissions");
   await enqueueTahfidz(scope, id, record);
   assert((await listOfflineEntries(other)).length === 0, "queue isolation");
   const stored = await new Promise<any>((resolve, reject) => {

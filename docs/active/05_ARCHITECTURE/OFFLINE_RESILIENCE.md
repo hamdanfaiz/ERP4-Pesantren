@@ -14,9 +14,12 @@ Tab bersaing memperoleh lease melalui transaksi IndexedDB. Lease memiliki batas 
 
 Shell dan konfigurasi publik saja dicache oleh service worker. API dan berkas privat tidak dicache oleh worker. Versi baru menunggu siklus aktivasi service worker browser. Buka aplikasi saat daring sebelum menggunakan mode luring dan pastikan versi terbaru telah dimuat.
 
+Jadwal KBM juga dapat dibaca tanpa koneksi setelah halaman Akademik berhasil dimuat saat perangkat offline diaktifkan. Cache hanya memuat kolom tampilan dari halaman pertama (maksimal 50 jadwal), dibatasi pengguna, tenant, unit, dan izin yang terakhir diketahui. Tampilan menandai hasil parsial dan waktu penyimpanan. Perubahan jadwal tetap memerlukan koneksi. Penolakan akses daring menghapus cache jadwal.
+
 ## Validasi dan penerapan
 
 - `node scripts/test-offline-outbox-browser.mjs` menguji IndexedDB, enkripsi, isolasi, kehilangan respons, percobaan ulang, dan klaim bersamaan di Chrome.
+- Uji browser yang sama memeriksa proyeksi jadwal, isolasi akun, perubahan unit, dan pencabutan izin.
 - Setelah build, `node scripts/test-offline-outbox-browser.mjs --shell` juga menguji shell saat server mati dan pembatasan konfigurasi yang disimpan.
 - Uji staging perlu mencakup login daring, aktivasi perangkat, setoran saat koneksi putus, pemulihan koneksi, pengulangan dari beberapa tab, pembatalan hak, sesi kedaluwarsa, dan pemeriksaan satu catatan di server. Gunakan data sintetis serta hapus fixture setelah uji.
 - Untuk kehadiran, uji perubahan bersamaan, pengiriman ulang setelah respons hilang, serta konflik status dan waktu. Pengujian basis data ada di `supabase/tests/boarding_offline_attendance_guard.test.sql`.

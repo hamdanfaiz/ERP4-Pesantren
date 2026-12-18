@@ -37,7 +37,8 @@ export function OfflineSyncStatus() {
     (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_TAHFIDZ_RUNTIME_ENABLED"))
       && isRolePermissionAllowed(role, "tahfidz.action.record-setoran", user.modulePermissions))
     || (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_ATTENDANCE_RUNTIME_ENABLED"))
-      && isRolePermissionAllowed(role, "boarding.action.mark-attendance", user.modulePermissions))));
+      && isRolePermissionAllowed(role, "boarding.action.mark-attendance", user.modulePermissions))
+    || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)));
   const tenantId = user?.tenantId || "", actorId = user?.uid || "";
   useEffect(() => {
     if (!tenantId || !actorId) { setEntries([]); setError(""); return; }
@@ -80,7 +81,7 @@ export function OfflineSyncStatus() {
   }
   async function toggleOffline() {
     const scope = { tenantId, actorId };
-    if (!enabled && !window.confirm("Aktifkan penggunaan offline pada perangkat tepercaya ini? Daftar santri yang diizinkan disimpan terenkripsi di browser selama paling lama 4 jam.")) return;
+    if (!enabled && !window.confirm("Aktifkan penggunaan offline pada perangkat tepercaya ini? Data yang diizinkan disimpan terenkripsi di browser selama paling lama 4 jam.")) return;
     try {
       setOfflineDeviceEnabled(scope, !enabled);
       setEnabled(!enabled);
