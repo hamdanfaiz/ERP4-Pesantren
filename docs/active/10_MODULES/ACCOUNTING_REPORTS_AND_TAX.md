@@ -96,3 +96,7 @@ Pada formulir pengajuan, Bantuan estimasi PPh 21 dapat mengisi potongan satu peg
 Migrasi menambah tabel dan fungsi akuntansi. Jalankan pemeriksaan ledger dan dry-run pada target yang benar sebelum penerapan. Pertahankan cadangan yang dapat dipulihkan, uji pada staging, lalu tinjau hasil rekonsiliasi dengan penanggung jawab basis data. Tidak ada migrasi otomatis atau perubahan transaksi lama melalui ekspor laporan.
 
 Pengujian mencakup transaksi sintetis, isolasi tenant, persetujuan terpisah, pembalikan, rekonsiliasi pajak, perbandingan laporan, dan unduhan PDF serta Excel. Gunakan `npm run test:accounting-report-export` untuk uji ekspor dan alur CI Supabase untuk uji skema.
+
+## Analisis arus kas bulanan
+
+Pada Pusat Data Analitik → Tren Keuangan, periksa perubahan arus kas bulan yang sudah berakhir. Arus kas mencakup pendapatan serta titipan masuk, dikurangi pengeluaran. Penggunaan titipan tidak dihitung lagi sebagai pengeluaran kas. Rata-rata pembanding memerlukan tiga bulan berturut-turut sebelumnya. Selisih terhadap rata-rata nol tidak dinyatakan sebagai persentase. Izin ekspor buku besar diperlukan untuk mengunduh PDF atau Excel.

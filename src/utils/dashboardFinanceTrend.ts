@@ -55,3 +55,27 @@ export function getCompletedDashboardFinanceTrend(
     });
 }
 
+function monthIndex(month: string) {
+  const [year, number] = month.split("-").map(Number);
+  return year * 12 + number - 1;
+}
+
+/** Compare closed months only. Missing months never become zero-valued observations. */
+export function analyzeDashboardFinanceTrend(points: DashboardFinanceTrendPoint[]) {
+  const sorted = [...points].sort((a, b) => a.month.localeCompare(b.month));
+  const unique = new Set(sorted.map(p => p.month));
+  if (unique.size !== sorted.length) return [];
+  return sorted.map((point, index) => {
+    const previous = sorted[index - 1];
+    const consecutive = previous && monthIndex(point.month) - monthIndex(previous.month) === 1;
+    const prior = sorted.slice(Math.max(0, index - 3), index);
+    const complete = prior.length === 3 && prior.every((p, i) => monthIndex(point.month) - monthIndex(p.month) === 3 - i);
+    const average = complete ? prior.reduce((sum, p) => sum + p.netCashflow, 0) / 3 : null;
+    const difference = average === null ? null : point.netCashflow - average;
+    const variancePercent = average === null || average === 0 ? null : difference! / Math.abs(average) * 100;
+    return { ...point, change: consecutive ? point.netCashflow - previous.netCashflow : null,
+      priorThreeMonthAverage: average, variancePercent,
+      review: point.netCashflow < 0 || (variancePercent !== null && Math.abs(variancePercent) >= 20) };
+  });
+}
+

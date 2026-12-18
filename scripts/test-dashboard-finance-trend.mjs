@@ -12,7 +12,7 @@ const compiled = ts.transpileModule(source, {
   fileName: sourcePath,
 }).outputText;
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`;
-const { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity } = await import(moduleUrl);
+const { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity, analyzeDashboardFinanceTrend } = await import(moduleUrl);
 const now = new Date("2026-11-15T01:00:00.000Z");
 
 assert.deepEqual(
@@ -42,6 +42,17 @@ assert.deepEqual(getCompletedDashboardFinanceTrend([], new Date("invalid")), [],
 assert.equal(hasDashboardFinanceActivity(Array.from({ length: 12 }, (_, index) => ({ month: `2026-${String(index + 1).padStart(2, "0")}`, income: 0, expense: 0, walletDeposits: 0, walletRedemptions: 0 }))), false, "generated empty months do not appear as financial activity");
 assert.equal(hasDashboardFinanceActivity([{ month: "2026-10", walletDeposits: 50 }]), true, "wallet receipts count as activity");
 assert.equal(hasDashboardFinanceActivity([{ month: "2026-10", income: "NaN", expense: 0 }]), false, "invalid aggregates do not create a false activity chart");
+const analysis = analyzeDashboardFinanceTrend(getCompletedDashboardFinanceTrend([
+  { month: "2026-06", income: 100 }, { month: "2026-07", income: 100 },
+  { month: "2026-08", income: 100 }, { month: "2026-09", income: 130 },
+  { month: "2026-10", income: 0, expense: 10 },
+], now));
+assert.equal(analysis[3].priorThreeMonthAverage, 100);
+assert.equal(analysis[3].variancePercent, 30);
+assert.equal(analysis[3].review, true);
+assert.equal(analysis[4].review, true);
+assert.equal(analyzeDashboardFinanceTrend([analysis[0], analysis[2]])[1].change, null, "missing month is not zero");
+assert.deepEqual(analyzeDashboardFinanceTrend([analysis[0], analysis[0]]), [], "duplicate months are ambiguous");
 
 const dashboardPage = fs.readFileSync(path.join(root, "src", "pages", "SupabaseDashboardOverview.tsx"), "utf8");
 assert.doesNotMatch(dashboardPage, /from\s+["']recharts["']/, "dashboard overview does not eagerly import the charting library");

@@ -8,6 +8,7 @@ import { BulkBillStudents } from "../components/BulkBillStudents";
 import { FinanceInstallmentForm } from "../components/FinanceInstallmentForm";
 import { FinanceReceivableAging } from "../components/FinanceReceivableAging";
 import { FinanceCollectionReport } from "../components/FinanceCollectionReport";
+import { FinanceDiscountReport } from "../components/FinanceDiscountReport";
 import { FinanceBillReceipt } from "../components/FinanceBillReceipt";
 import { buildFinanceInstallments } from "../lib/financeInstallments";
 import { buildGuardianBillReminders } from "../lib/financeCollectionFollowUp";
@@ -334,6 +335,8 @@ export function SupabaseFinanceManager() {
       {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "bills" && !loading && !error &&
         <FinanceReceivableAging bills={visibleBills} date={today(user?.tenantTimeZone)} unit={selectedUnitLabel}
           ledger={canReadFinanceLedger ? snapshot.ledger : undefined} timeZone={normalizeTenantTimeZone(user?.tenantTimeZone)} />}
+      {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "bills" && !loading && !error &&
+        <FinanceDiscountReport bills={visibleBills} date={today(user?.tenantTimeZone)} unit={selectedUnitLabel} />}
       {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "ledger" && !loading && !error &&
         <FinanceCollectionReport ledger={visibleLedger} bills={snapshot.bills} date={today(user?.tenantTimeZone)}
           timeZone={user?.tenantTimeZone} unit={selectedUnitLabel} />}

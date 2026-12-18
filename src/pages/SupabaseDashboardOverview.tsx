@@ -7,6 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { calculateDashboardNetCashflow } from "../utils/dashboardCashflow";
 import { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity } from "../utils/dashboardFinanceTrend";
+import { FinanceTrendAnalysis } from "../components/FinanceTrendAnalysis";
 import { ERPTabs } from "../components/ERPDesignSystem";
 
 const SupabaseDashboardBarChart = React.lazy(() => import("../components/SupabaseDashboardBarChart").then((module) => ({ default: module.SupabaseDashboardBarChart })));
@@ -14,10 +15,10 @@ const SupabaseDashboardBarChart = React.lazy(() => import("../components/Supabas
 type DashboardPeriod = "today" | "week" | "month" | "year";
 type IntelligenceTab = "executive" | "predictive" | "tahfidz-ai" | "warehouse" | "knowledge";
 const INTELLIGENCE_TABS: Array<{ id: IntelligenceTab; label: string }> = [
-  { id: "executive", label: "Dasbor Eksekutif" },
+  { id: "executive", label: "Ringkasan Eksekutif" },
   { id: "predictive", label: "Tren Keuangan" },
   { id: "tahfidz-ai", label: "Capaian Tahfidz" },
-  { id: "warehouse", label: "Ringkasan Data" },
+  { id: "warehouse", label: "Cakupan Data" },
   { id: "knowledge", label: "Pencarian Dokumen" },
 ];
 type DashboardSnapshot = {
@@ -309,21 +310,20 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
 
     {isIntelligence && effectiveIntelligenceTab !== "executive" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <div>
-        <h2 className="font-semibold text-slate-900 dark:text-white">{({ predictive: "Analitik Prediktif", "tahfidz-ai": "Mesin AI Tahfidz", warehouse: "Gudang Data", knowledge: "Pusat Pengetahuan" } as Record<Exclude<IntelligenceTab, "executive">, string>)[effectiveIntelligenceTab as Exclude<IntelligenceTab, "executive">]}</h2>
+        <h2 className="font-semibold text-slate-900 dark:text-white">{({ predictive: "Tren Keuangan", "tahfidz-ai": "Capaian Tahfidz", warehouse: "Cakupan Data", knowledge: "Pencarian Dokumen" } as Record<Exclude<IntelligenceTab, "executive">, string>)[effectiveIntelligenceTab as Exclude<IntelligenceTab, "executive">]}</h2>
         <p className="mt-1 text-sm text-slate-500">{({
-          predictive: "Tren operasional berdasarkan ringkasan data. Ini bukan prediksi AI.",
+          predictive: "Perubahan arus kas dan indikator tinjauan dari bulan yang sudah berakhir.",
           "tahfidz-ai": "Ringkasan ini menggunakan aturan yang jelas dari data operasional.",
           warehouse: "Ringkasan dihitung dari data operasional yang tersedia.",
-          knowledge: "Sinyal operasional yang tersedia dari modul berizin; indeks dokumen pengetahuan belum terpasang.",
+          knowledge: "Cari dokumen berdasarkan nomor atau pokok surat sesuai hak akses.",
         } as Record<Exclude<IntelligenceTab, "executive">, string>)[effectiveIntelligenceTab as Exclude<IntelligenceTab, "executive">]}</p>
       </div>
-      {permission("intelligence.field.operational-metrics") && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {effectiveIntelligenceTab === "warehouse" && permission("intelligence.field.operational-metrics") && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {canReadStudents && <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"} caption="Data Induk" icon={Users} />}
         {canReadAdmissions && <MetricCard title="Pendaftar proses" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.pending || 0) : "—"} caption="PPDB" icon={Activity} accent="blue" />}
         {canReadFinance && <MetricCard title="Tagihan terbuka" value={loading ? "—" : finance.enabled ? String(finance.openBillCount || 0) : "—"} caption={finance.enabled ? rupiah(finance.outstandingAmount || 0) : "—"} icon={Wallet} accent="amber" />}
         {canReadFinance && <MetricCard title={`Arus kas · ${periodLabel[period]}`} value={loading ? "—" : finance.enabled ? rupiah(netCashflow) : "—"} caption="Data operasional pesantren" icon={TrendingUp} accent={netCashflow < 0 ? "rose" : "emerald"} />}
       </div>}
-      {canReadSignals && (loading ? <p className="text-sm text-slate-500">Memuat sinyal…</p> : operationalSignals.length ? <ul className="grid gap-3 md:grid-cols-2">{operationalSignals.map((signal) => <li key={signal.title} className={`rounded-lg border p-4 ${signal.tone === "rose" ? "border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/20" : signal.tone === "amber" ? "border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/20" : "border-blue-200 bg-blue-50 dark:border-blue-900/60 dark:bg-blue-950/20"}`}><p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{signal.title}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{signal.detail}</p></li>)}</ul> : <p className="text-sm text-slate-500">Belum ada sinyal operasional pada rentang dan izin modul saat ini.</p>)}
       {effectiveIntelligenceTab === "knowledge" && canSearchDocuments && <section className="space-y-3">
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="intelligence-document-search">Cari dokumen pesantren</label>
         <input id="intelligence-document-search" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" value={documentSearchQuery} onChange={(event) => setDocumentSearchQuery(event.target.value)} placeholder="Masukkan nomor atau pokok surat…" />
@@ -338,11 +338,16 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       </section>}
     </section> : <>
 
-    {isIntelligence && canReadSignals && <section aria-labelledby="operational-signals-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+    {isIntelligence && (effectiveIntelligenceTab === "executive" || effectiveIntelligenceTab === "warehouse") && canReadSignals && <section aria-labelledby="operational-signals-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex items-start justify-between gap-3"><div><h2 id="operational-signals-heading" className="font-semibold text-slate-900 dark:text-white">Hal yang perlu diperhatikan</h2><p className="mt-1 text-xs text-slate-500">Antrian dan tagihan menunjukkan kondisi saat ini; arus kas mengikuti rentang yang dipilih.</p></div><Activity className="h-5 w-5 text-emerald-600 dark:text-emerald-300" /></div>
       {loading ? <p className="mt-5 text-sm text-slate-500">Menghitung indikator…</p> : operationalSignals.length > 0 ? <ul className="mt-4 grid gap-3 md:grid-cols-2">{operationalSignals.map((signal) => <li key={signal.title} className={`rounded-lg border p-4 ${signal.tone === "rose" ? "border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/20" : signal.tone === "amber" ? "border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/20" : "border-blue-200 bg-blue-50 dark:border-blue-900/60 dark:bg-blue-950/20"}`}><p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{signal.title}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{signal.detail}</p></li>)}</ul> : <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">Belum ada hal yang memerlukan tindak lanjut pada data dan modul yang dapat Anda lihat.</p>}
     </section>}
 
+    {isIntelligence && effectiveIntelligenceTab === "predictive" && canReadFinance && finance.enabled && !loading && !error &&
+      <FinanceTrendAnalysis points={financeTrend} canExport={permission("finance.action.export-ledger")
+        && permission("finance.field.ledger") && user?.modulePermissions?.finance !== false} />}
+
+    {(!isIntelligence || effectiveIntelligenceTab === "executive") && <>
     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Indikator utama">
       {canReadAdmissions && <MetricCard title="Total pendaftar PPDB" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.total || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : snapshot.ppdb.enabled ? `${snapshot.ppdb.accepted || 0} diterima · ${snapshot.ppdb.pending || 0} masih dalam proses` : error ? "Data PPDB belum dapat dimuat." : "Izin modul PPDB tidak diberikan"} icon={Users} accent="blue" />}
       {canReadStudents && <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : snapshot.masterData.enabled ? `${snapshot.masterData.maleStudents || 0} putra · ${snapshot.masterData.femaleStudents || 0} putri` : error ? "Data Induk belum dapat dimuat." : "Izin Data Induk tidak diberikan"} icon={BookOpen} />}
@@ -376,6 +381,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     {canReadFinance && finance.enabled && <section className="grid gap-4 sm:grid-cols-3">
       {[{ label: "Belum dibayar", value: finance.unpaidCount || 0 }, { label: "Pembayaran sebagian", value: finance.partialCount || 0 }, { label: "Menunggu verifikasi", value: finance.verificationCount || 0 }].map((item) => <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"><p className="text-xs font-medium text-slate-500">{item.label}</p><p className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">{loading ? "—" : item.value}</p></div>)}
     </section>}
+    </>}
     </>}
   </main>;
 }
