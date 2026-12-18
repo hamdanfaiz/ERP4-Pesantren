@@ -422,6 +422,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "cbt.action.manage-questions": ["Admin", "SuperAdmin"],
   "cbt.action.manage-exams": ["Admin", "SuperAdmin"],
   "cbt.action.manage-assignments": ["Admin", "SuperAdmin"],
+  "cbt.action.print-participant-cards": ["Admin", "SuperAdmin"],
   "cbt.action.manage-settings": ["Admin", "SuperAdmin"],
   "cbt.action.start-exam": ["Santri"],
   "cbt.action.save-answer": ["Santri"],
@@ -819,6 +820,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "cbt.action.manage-questions": ["cbt.tab.questions"],
   "cbt.action.manage-exams": ["cbt.tab.exams"],
   "cbt.action.manage-assignments": ["cbt.tab.exams"],
+  "cbt.action.print-participant-cards": ["cbt.tab.results"],
   "cbt.action.manage-settings": ["cbt.tab.settings"],
   "cbt.action.start-exam": ["cbt.tab.student-exam"],
   "cbt.action.save-answer": ["cbt.tab.student-exam"],
@@ -938,6 +940,7 @@ export function getRolePermissionParentTabs(permissionId: string): readonly Role
 
 /** Additional data permissions required before an action is usable. */
 export const ROLE_PERMISSION_REQUIRED_PARENTS = {
+  "cbt.action.print-participant-cards": ["cbt.field.participant-results", "cbt.field.student-roster"],
   "boarding.action.record-audit": ["boarding.field.facility-audits"],
   "enterprise.action.manage-units": ["enterprise.field.unit-directory", "enterprise.field.unit-location"],
   "enterprise.action.map-master-data": ["enterprise.field.master-data-records", "enterprise.field.unit-directory"],
@@ -1351,6 +1354,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "cbt.action.manage-questions",
   "cbt.action.manage-exams",
   "cbt.action.manage-assignments",
+  "cbt.action.print-participant-cards",
   "cbt.action.manage-settings",
   "cbt.action.start-exam",
   "cbt.action.save-answer",

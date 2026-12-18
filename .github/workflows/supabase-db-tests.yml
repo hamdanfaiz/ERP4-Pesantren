@@ -263,6 +263,12 @@ jobs:
       - name: Verify secure read-only CBT participant preview
         run: npm run test:cbt-participant-preview
 
+      - name: Verify CBT participant cards
+        run: npm run test:cbt-participant-cards
+
+      - name: Verify CBT participant cards in isolated Chrome
+        run: npm run test:cbt-cards-browser
+
       - name: Verify ordered CBT answer autosave and deadline submission
         run: npm run test:cbt-answer-sync
 

@@ -249,6 +249,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   journal: "Jurnal mengajar",
   ledger: "Buku besar",
   "manage-assignments": "Pengelolaan tugas",
+  "print-participant-cards": "Cetak kartu peserta ujian",
   "manage-catalog": "Pengelolaan katalog",
   "manage-categories": "Pengelolaan kategori",
   "manage-circulation": "Pengelolaan sirkulasi",
