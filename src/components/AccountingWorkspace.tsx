@@ -15,6 +15,7 @@ import { PpnEstimator } from "./PpnEstimator";
 import { prepareAccountingTaxDraft, type PreparedTaxType } from "../lib/accountingTaxDraft";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
 import { emkmComparativeTable, emkmReportTable } from "../utils/accountingEmkmReports";
+import { privateEntityComparativeTable, privateEntityReport } from "../utils/accountingPrivateEntityReports";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
@@ -1723,29 +1724,36 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
 }
 const reportSectionLabels: Record<string, string> = Object.fromEntries(
   [...Object.values(reportSections).flat().map((s) => [s.id, s.name]),
-    ["equity", "Ekuitas"], ["income", "Pendapatan"], ["expense", "Beban"]],
+    ["equity", "Ekuitas"], ["income", "Pendapatan"], ["expense", "Beban"], ["oci", "Penghasilan komprehensif lain"]],
 );
 const emkmSections: Record<string, Row[]> = {
   asset: [{ id: "asset", name: "Aset" }], liability: [{ id: "liability", name: "Liabilitas" }],
   net_asset: [{ id: "equity", name: "Ekuitas" }], income: [{ id: "income", name: "Pendapatan" }],
   expense: [{ id: "expense", name: "Beban" }],
 };
+const privateSections: Record<string, Row[]> = {
+  ...emkmSections,
+  income: [...emkmSections.income, { id: "oci", name: "Penghasilan komprehensif lain" }],
+  expense: [...emkmSections.expense, { id: "oci", name: "Penghasilan komprehensif lain" }],
+};
 function EmkmExports({ snapshot, notes, onNotes, archived, scope }: {
   snapshot: NonprofitSnapshot & { profile?: string }; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string;
 }) {
   const [error, setError] = useState("");
   let table: ExportTable;
-  try { table = emkmReportTable(snapshot, notes, scope); }
-  catch { return <p role="alert">Pemetaan laporan EMKM belum dapat ditampilkan.</p>; }
+  const isPrivate = snapshot.profile === "sak_ep";
+  try { table = isPrivate ? privateEntityReport(snapshot, notes, scope) : emkmReportTable(snapshot, notes, scope); }
+  catch { return <p role="alert">Pemetaan laporan belum dapat ditampilkan.</p>; }
   async function exportReport(format: "pdf" | "xlsx") {
     try {
       setError("");
-      if (format === "pdf") await downloadAccountingPdf(table, "laporan-emkm.pdf");
-      else downloadAccountingWorkbook(table, "laporan-emkm.xlsx");
+      const name = isPrivate ? "laporan-entitas-privat" : "laporan-emkm";
+      if (format === "pdf") await downloadAccountingPdf(table, name + ".pdf");
+      else downloadAccountingWorkbook(table, name + ".xlsx");
     } catch { setError("Laporan belum dapat diunduh."); }
   }
   return <div className={panel}>
-    <h4 className="font-semibold">Penyajian SAK EMKM</h4>
+    <h4 className="font-semibold">{isPrivate ? "Penyajian SAK Entitas Privat" : "Penyajian SAK EMKM"}</h4>
     <p className="text-sm text-slate-500">Gunakan setelah kelayakan standar dan pemetaan akun ditinjau oleh penyusun laporan.</p>
     <p role="status" className="text-sm">{table.summary?.[0]}</p>
     {!archived && <label className="grid gap-1 text-sm">Catatan atas laporan keuangan
@@ -1813,7 +1821,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const [data, setData] = useState<Row>({ templates: [], mappings: [], runs: [] });
   const [template, setTemplate] = useState("");
-  const [profile, setProfile] = useState<"pesantren_2024" | "sak_emkm">("pesantren_2024");
+  const [profile, setProfile] = useState<"pesantren_2024" | "sak_emkm" | "sak_ep">("pesantren_2024");
   const [unit, setUnit] = useState("");
   const [fund, setFund] = useState("");
   const [name, setName] = useState("");
@@ -1883,6 +1891,8 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
       const prior = previous as NonprofitComparisonSnapshot & { profile?: string };
       if (project.profile === "sak_emkm" && prior.profile === "sak_emkm") {
         setNonprofitComparison(emkmComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope));
+      } else if (project.profile === "sak_ep" && prior.profile === "sak_ep") {
+        setNonprofitComparison(privateEntityComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope));
       } else if (project.profile === "pesantren_2024" && prior.profile === "pesantren_2024") {
         setNonprofitComparison(nonprofitComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope));
       }
@@ -1903,10 +1913,12 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
     m.template_id === template && m.account_id === a.id && m.is_cash));
   function exportTable(): ExportTable | null {
     if (!result) return null;
-    if (result.profile === "sak_emkm") {
+    if (result.profile === "sak_emkm" || result.profile === "sak_ep") {
       const scope = (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
         + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana");
-      return emkmReportTable(result as NonprofitSnapshot & { profile?: string }, archived ? archivedNotes : notes, scope);
+      const snapshot = result as NonprofitSnapshot & { profile?: string };
+      return result.profile === "sak_ep" ? privateEntityReport(snapshot, archived ? archivedNotes : notes, scope)
+        : emkmReportTable(snapshot, archived ? archivedNotes : notes, scope);
     }
     const cell = (value: unknown, numeric = false) => ({ text: String(value ?? ""), numeric });
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
@@ -1962,7 +1974,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         key={[entity, template, period, unit, fund].join(":")} entity={entity} template={template} period={period}
         unit={unit} fund={fund} accounts={cashAccounts} />}
       {result && <>
-        {result.profile === "sak_emkm" ? <EmkmExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+        {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={(result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
             + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />
         : <NonprofitExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
@@ -1970,10 +1982,10 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
             (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit") + " · " +
             (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />}
         <p className="font-semibold">{archived ? "Laporan tersimpan" : "Pratinjau"} · {result.startsOn} – {result.endsOn}</p>
-        <p>Aset {money(result.assets)} · Liabilitas {money(result.liabilities)} · {result.profile === "sak_emkm" ? "Ekuitas" : "Aset neto"} {money(result.netAssetsIncludingResult)}</p>
+        <p>Aset {money(result.assets)} · Liabilitas {money(result.liabilities)} · {result.profile === "sak_emkm" || result.profile === "sak_ep" ? "Ekuitas" : "Aset neto"} {money(result.netAssetsIncludingResult)}</p>
         <p>Penghasilan {money(result.periodIncome)} · Beban {money(result.periodExpense)}</p>
         <p>Kas awal {money(result.openingCash)} · Arus kas terklasifikasi {money(result.classifiedCashFlow)} · Kas akhir {money(result.closingCash)}</p>
-        {(result.profile === "sak_emkm" ? [] : [...financialStatementSections(result.rows || []), cashFlowSection(result.cashFlows || [])]).map(section =>
+        {(result.profile === "sak_emkm" || result.profile === "sak_ep" ? [] : [...financialStatementSections(result.rows || []), cashFlowSection(result.cashFlows || [])]).map(section =>
           <div key={section.title} className="overflow-x-auto"><table className="w-full text-left text-sm">
             <caption className="text-left font-semibold">{section.title}</caption>
             <thead><tr>{section.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
@@ -2064,6 +2076,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         }}>
           <option value="pesantren_2024">Pedoman Pesantren · nonlaba</option>
           <option value="sak_emkm">SAK EMKM · jika memenuhi syarat</option>
+          <option value="sak_ep">SAK Entitas Privat · jika memenuhi syarat</option>
         </select>
       </label>
       {maps.map((m, i) => {
@@ -2071,7 +2084,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         return <div key={i} className="flex flex-wrap items-center gap-2">
           <Select value={m.accountId} onChange={(v) => changeMap(i, { accountId: v, section: "", isCash: false,
             label: accounts.find((a) => a.id === v)?.name || "" })} items={accounts} placeholder="Akun" />
-          <Select value={m.section} onChange={(v) => changeMap(i, { section: v })} items={(profile === "sak_emkm" ? emkmSections : reportSections)[account?.kind] || []} placeholder="Kelompok laporan" />
+          <Select value={m.section} onChange={(v) => changeMap(i, { section: v })} items={(profile === "sak_emkm" ? emkmSections : profile === "sak_ep" ? privateSections : reportSections)[account?.kind] || []} placeholder="Kelompok laporan" />
           <input className={field} value={m.label} onChange={(e) => changeMap(i, { label: e.target.value })} placeholder="Nama laporan" />
           {account?.kind === "asset" && <label><input type="checkbox" checked={m.isCash} onChange={(e) => changeMap(i, { isCash: e.target.checked })} /> Akun kas</label>}
           {maps.length > 1 && <button className={field} onClick={() => setMaps((old) => old.filter((_, n) => n !== i))}>Hapus</button>}

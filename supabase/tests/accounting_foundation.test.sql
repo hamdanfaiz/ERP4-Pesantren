@@ -192,6 +192,33 @@ BEGIN
   IF snapshot->>'profile'<>'sak_emkm' OR NOT (snapshot->>'balanced')::boolean OR (snapshot->>'periodIncome')::numeric<>0
     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(snapshot->'rows') x WHERE x->>'section'='income') THEN
     RAISE EXCEPTION 'EMKM report reconciliation invalid: %',snapshot; END IF;
+  -- Test a signed OCI movement in a subtransaction, leaving the existing report fixture unchanged.
+  DECLARE ep_template uuid; oci_account uuid; oci_journal uuid;
+  BEGIN
+    oci_account:=(public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create_account',
+      'entityId',ent,'code','4199','name','Penghasilan komprehensif lain','kind','income','normalSide','credit','postingAllowed',true))->>'id')::uuid;
+    payload:=jsonb_build_object('action','create_template','entityId',ent,'name','Templat EP uji','profile','sak_ep',
+      'mappings',jsonb_build_array(jsonb_build_object('accountId',cash,'section','asset','label','Kas','isCash',true),
+        jsonb_build_object('accountId',revenue,'section','income','label','Pendapatan'),
+        jsonb_build_object('accountId',oci_account,'section','oci','label','Penghasilan komprehensif lain')));
+    ep_template:=(public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),payload)->>'id')::uuid;
+    PERFORM public.accounting_report_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','approve_template','entityId',ent,'id',ep_template));
+    oci_journal:=(public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create_journal',
+      'entityId',ent,'date','2026-11-05','description','OCI uji','lines',jsonb_build_array(
+        jsonb_build_object('accountId',cash,'debit','250','credit','0'),
+        jsonb_build_object('accountId',oci_account,'debit','0','credit','250'))))->>'id')::uuid;
+    PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','post_journal','entityId',ent,'id',oci_journal));
+    PERFORM public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','tag_cashflow','entityId',ent,'journalId',oci_journal,'lineNo',1,'category','operating','reason','Uji OCI'));
+    snapshot:=public.accounting_report_preview(t,maker,'admin',ent,ep_template,period,NULL,NULL);
+    IF snapshot->>'profile'<>'sak_ep' OR NOT (snapshot->>'balanced')::boolean OR NOT (snapshot->>'cashReconciled')::boolean
+      OR (SELECT (x->>'movement')::numeric FROM jsonb_array_elements(snapshot->'rows') x WHERE x->>'section'='oci') IS DISTINCT FROM 250 THEN
+      RAISE EXCEPTION 'EP report reconciliation invalid: %',snapshot; END IF;
+    RAISE EXCEPTION USING ERRCODE='PZ001', MESSAGE='Rollback EP fixture';
+  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+  END;
   result := public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create','entityId',ent,
     'accountId',cash,'reference','Rekening uji','startsOn','2026-11-01','endsOn','2026-11-30','opening','0','closing','0',
     'lines',jsonb_build_array(jsonb_build_object('date','2026-11-01','description','Masuk','amount','1500000'),
