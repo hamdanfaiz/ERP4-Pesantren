@@ -30,7 +30,7 @@ INSERT INTO public.tenant_reference_items (
   'c9100000-0000-4000-8000-000000000011','c9100000-0000-4000-8000-000000000011'
 );
 SELECT is((SELECT count(*)::INTEGER FROM public.tenant_naming_series
-  WHERE tenant_id='c9100000-0000-4000-8000-000000000001'), 15,
+  WHERE tenant_id='c9100000-0000-4000-8000-000000000001'), 16,
   'tenant baru memperoleh seri identitas untuk seluruh modul operasional');
 SELECT ok(EXISTS (
   SELECT 1 FROM pg_constraint
