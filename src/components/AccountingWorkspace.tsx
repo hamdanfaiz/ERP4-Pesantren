@@ -1794,6 +1794,9 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
   const [records, setRecords] = useState<Row[]>([]);
   const [selected, setSelected] = useState("");
   const [detail, setDetail] = useState<Row | null>(null);
+  const [statement, setStatement] = useState<Row | null>(null);
+  const [statementError, setStatementError] = useState("");
+  const loadSequence = useRef(0);
   const [form, setForm] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Row[]>([{ date: "", description: "", amount: "" }]);
   const [matches, setMatches] = useState<Record<number, string>>({});
@@ -1806,10 +1809,26 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
     const list = await request("bank?" + new URLSearchParams({ entity }));
     setRecords(list.reconciliations || []);
   }, [entity]);
-  useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+  useEffect(() => {
+    ++loadSequence.current;
+    setSelected(""); setDetail(null); setStatement(null); setStatementError(""); setError(""); setRecords([]);
+    refresh().catch((e) => setError(e.message));
+    return () => { ++loadSequence.current; };
+  }, [refresh]);
   const load = useCallback(async (id: string) => {
-    setSelected(id); setDetail(null); setMatches({}); setGroups({});
-    if (id) setDetail(await request("bank?" + new URLSearchParams({ entity, id })));
+    const sequence = ++loadSequence.current;
+    setSelected(id); setDetail(null); setStatement(null); setStatementError(""); setMatches({}); setGroups({});
+    if (!id) return;
+    const query = new URLSearchParams({ entity, id });
+    const result = await request("bank?" + query);
+    if (sequence !== loadSequence.current) return;
+    setDetail(result);
+    try {
+      const report = await request("bank-statement?" + query);
+      if (sequence === loadSequence.current) setStatement(report);
+    } catch (e) {
+      if (sequence === loadSequence.current) setStatementError((e as Error).message);
+    }
   }, [entity]);
   async function mutate(payload: Row) {
     setBusy(true); setError(""); setNotice("");
@@ -1837,6 +1856,8 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
         placeholder="Pilih pencocokan" />
       {detail && <>
         <p>{detail.reference} · Saldo awal {money(detail.opening)} · Saldo akhir {money(detail.closing)}</p>
+        {statementError && <p role="alert">{statementError}</p>}
+        {statement && <BankStatementReport statement={statement} />}
         <ReportDownloads filename="pencocokan-bank" table={tabularReport("Pencocokan kas dan bank", String(detail.reference),
           [["Tanggal", "line_date"], ["Uraian", "description"], ["Nominal", "amount", true], ["Jurnal", "matchStatus"]],
           (detail.lines || []).map((l: Row) => ({ ...l, matchStatus: l.journal_id ? "Terhubung" : "Belum terhubung" })))} />
@@ -1901,6 +1922,31 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
         onClick={() => mutate({ action: "create", ...form, lines })}>Simpan rancangan</button>
     </div>}
   </div>;
+}
+
+function BankStatementReport({ statement: s }: { statement: Row }) {
+  const rows = [
+    { name: "Saldo awal", bank: s.bankOpening, book: s.bookOpening },
+    { name: "Saldo akhir", bank: s.bankClosing, book: s.bookClosing },
+    { name: "Mutasi belum cocok", bank: s.bankUnmatched, book: s.bookUnmatched },
+    { name: "Saldo setelah simulasi", bank: s.adjustedBank, book: s.adjustedBook },
+  ];
+  const table = tabularReport("Laporan pencocokan bank", `${s.reference} · ${s.startsOn} – ${s.endsOn}`,
+    [["Keterangan", "name"], ["Bank", "bank", true], ["Buku besar", "book", true]], rows);
+  table.notes = "Mutasi belum cocok diasumsikan sebagai selisih waktu untuk simulasi. Periksa bukti sebelum membuat penyesuaian.";
+  table.summary = ["Selisih simulasi: " + money(s.difference),
+    "Belum cocok: " + s.bankUnmatchedCount + " baris bank dan " + s.bookUnmatchedCount + " baris buku besar"];
+  return <section className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
+    <h4 className="font-semibold">Laporan pencocokan bank</h4>
+    <p className="text-sm">{table.notes}</p>
+    <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+      <thead><tr><th>Keterangan</th><th>Bank</th><th>Buku besar</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.name}><td>{row.name}</td><td>{money(row.bank)}</td><td>{row.book ? money(row.book) : "—"}</td></tr>)}</tbody>
+    </table></div>
+    <p className="text-sm">Selisih simulasi · {money(s.difference)}</p>
+    <p className="text-sm">Belum cocok · {s.bankUnmatchedCount} baris bank · {s.bookUnmatchedCount} baris buku besar</p>
+    <ReportDownloads filename="laporan-rekonsiliasi-bank" table={table} />
+  </section>;
 }
 const reportSectionLabels: Record<string, string> = Object.fromEntries(
   [...Object.values(reportSections).flat().map((s) => [s.id, s.name]),

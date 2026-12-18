@@ -217,7 +217,7 @@ import {
   mutateSupabaseFinanceBudget,
   SupabaseFinanceBudgetError,
 } from "./src/server/supabaseFinanceBudget";
-import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxReconciliation, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
+import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxReconciliation, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, accountingBankStatement, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
 import { accountingIndirectList, accountingIndirectPreview, mutateAccountingIndirect, accountingManagementMeasures, mutateAccountingManagementMeasure, studentSavingsSnapshot, mutateStudentSavings,
   studentSavingsClassOptions, submitStudentSavingsBulk } from "./src/server/supabaseAccounting";
 import {
@@ -3991,6 +3991,14 @@ async function startServer() {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       accountingPermission(actor, "erp.field.accounting-amounts");
       return res.json(await accountingBank(actor, req.query.entity, req.query.id));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/bank-statement", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingBankStatement(actor, req.query.entity, req.query.id));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/bank-mutations", requireAuth, async (req, res) => {

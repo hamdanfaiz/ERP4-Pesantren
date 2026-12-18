@@ -298,6 +298,11 @@ export async function accountingBank(actor: Actor, entity: unknown, reconciliati
   const auth = args(actor);
   return rpc("accounting_bank_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, rec: optionalId(reconciliation) });
 }
+export async function accountingBankStatement(actor: Actor, entity: unknown, reconciliation: unknown) {
+  if (!isAccountingId(entity) || !isAccountingId(reconciliation)) throw new AccountingError(400, "Pilih rekonsiliasi bank.");
+  const auth = args(actor);
+  return rpc("accounting_bank_statement", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, rec: reconciliation });
+}
 export async function mutateAccountingBank(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan rekonsiliasi tidak valid.");

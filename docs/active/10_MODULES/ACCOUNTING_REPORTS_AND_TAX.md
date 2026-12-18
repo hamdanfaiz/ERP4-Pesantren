@@ -118,3 +118,6 @@ Laporan ini mendukung pencocokan internal dengan jurnal dan bukti pajak. Pelapor
 Pada Akuntansi → Penyajian PSAK 118, pilih badan hukum, periode tertutup, kebijakan penyajian dan templat nonlaba yang disetujui. Tinjau surplus operasi dan arus kas langsung, lalu masukkan penyesuaian nonkas, modal kerja atau reklasifikasi beserta referensi bukti. Simpan rancangan untuk ditinjau pengguna lain. Persetujuan memerlukan selisih nol terhadap arus kas operasi dan sumber yang belum berubah. Laporan disetujui dapat diekspor ke PDF dan Excel sesuai izin nominal.
 
 Penyesuaian laporan tidak membuat jurnal. Cakupan laporan adalah badan hukum penuh. Penilaian akhir penyajian tetap memerlukan peninjauan akuntan. Sumber menggunakan migrasi 20270617000000 dan pengujian supabase/tests/accounting_indirect_cashflow.test.sql.
+### Laporan rekonsiliasi bank
+
+Pada Akuntansi → Pencocokan kas dan bank, pilih rekonsiliasi untuk melihat saldo awal dan akhir bank serta buku besar, mutasi yang belum cocok, dan selisih simulasi. Unduhan PDF dan Excel memuat ringkasan yang sama. Buku besar mencakup jurnal terposting sampai akhir periode pada akun terpilih. Mutasi yang belum cocok diasumsikan sebagai selisih waktu untuk simulasi dan perlu ditelaah sebelum penyesuaian. Laporan ini tidak membuat jurnal atau mengubah persetujuan rekonsiliasi.

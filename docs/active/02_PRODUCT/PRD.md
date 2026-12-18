@@ -181,3 +181,4 @@ Admin berizin dapat menjadwalkan pengingat untuk Wali aktif dengan relasi santri
 ### Kunjungan Wali Asrama
 
 Wali mengajukan jadwal untuk santri yang terhubung dengan akunnya dan mencantumkan satu hingga empat pengunjung. Petugas berizin menyetujui atau menolak dengan alasan, lalu mencatat kedatangan dan selesai. Jadwal yang bertumpang tindih untuk santri yang sama ditolak. Ustadz hanya memproses santri dalam penugasan aktif. Riwayat perubahan disimpan. Jadwal berlaku paling lama empat jam dan dapat diajukan hingga 90 hari sebelumnya. Pemesanan ruangan fisik belum dicakup.
+> Laporan rekonsiliasi bank menyajikan saldo bank dan buku besar, mutasi belum cocok, dan selisih simulasi dalam tampilan serta ekspor PDF dan Excel. Penyesuaian memerlukan penelaahan bukti.
