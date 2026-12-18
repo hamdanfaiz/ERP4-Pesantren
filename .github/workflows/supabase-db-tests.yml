@@ -94,6 +94,8 @@ jobs:
         run: npm run test:pph23
       - name: Verify final rent income tax estimates
         run: npm run test:pph-final-rent
+      - name: Verify encrypted offline queue and concurrent replay in Chrome
+        run: node scripts/test-offline-outbox-browser.mjs
       - name: Verify VAT estimates
         run: npm run test:ppn
 
@@ -318,6 +320,9 @@ jobs:
 
       - name: Build client and server
         run: bun run build
+
+      - name: Verify built offline shell when the server is unavailable
+        run: node scripts/test-offline-outbox-browser.mjs --shell
 
       - name: Match build fingerprint to checkout
         run: node scripts/build-source-fingerprint.mjs --check

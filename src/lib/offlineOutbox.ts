@@ -1,0 +1,203 @@
+// The queue contains encrypted payloads only. Authorization is checked again by the server on replay.
+export type OfflineScope = { tenantId: string; actorId: string };
+export type OutboxState = "pending" | "leased" | "blocked";
+type Entry = {
+  id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number;
+  state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number;
+};
+export type OutboxSummary = Pick<Entry, "id" | "createdAt" | "state" | "attempts">;
+export const OUTBOX_CHANGED = "erp4:outbox-changed";
+export const OUTBOX_SYNCED = "erp4:outbox-synced";
+const DB = "erp4-offline-v1";
+export const OFFLINE_PREF_CHANGED = "erp4:offline-pref-changed";
+const REFERENCE_TTL = 4 * 60 * 60 * 1000;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export function offlineScopeKey(scope: OfflineScope): string {
+  if (!uuid.test(scope.tenantId) || !uuid.test(scope.actorId)) throw new Error("Identitas antrean tidak valid.");
+  return scope.tenantId.toLowerCase() + ":" + scope.actorId.toLowerCase();
+}
+export function retryDelay(attempt: number): number {
+  return Math.min(300000, 2000 * 2 ** Math.min(8, Math.max(0, attempt - 1)));
+}
+export function replayDisposition(status: number): "retry" | "auth" | "block" {
+  if (status === 401) return "auth";
+  if (status === 408 || status === 429 || status >= 500 || status === 0) return "retry";
+  return "block";
+}
+function changed() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(OUTBOX_CHANGED));
+}
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB || !globalThis.crypto?.subtle) { reject(new Error("Penyimpanan offline tidak tersedia.")); return; }
+    const request = indexedDB.open(DB, 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("keys")) db.createObjectStore("keys");
+      if (!db.objectStoreNames.contains("entries")) db.createObjectStore("entries", { keyPath: "id" }).createIndex("scope", "scope");
+      if (!db.objectStoreNames.contains("references")) db.createObjectStore("references");
+    };
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Penyimpanan offline sedang digunakan versi lain."));
+    request.onsuccess = () => { request.result.onversionchange = () => request.result.close(); resolve(request.result); };
+  });
+}
+// All reads and writes in a transaction are scheduled synchronously from request callbacks.
+async function transact<T>(store: "keys" | "entries" | "references", mode: IDBTransactionMode,
+  work: (s: IDBObjectStore, done: (value: T) => void) => void): Promise<T> {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    let value: T;
+    tx.oncomplete = () => { db.close(); resolve(value); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error("Transaksi antrean gagal.")); };
+    try { work(tx.objectStore(store), v => { value = v; }); }
+    catch (error) { try { tx.abort(); } catch { /* already closed */ } db.close(); reject(error); }
+  });
+}
+async function scopeKey(scope: string, create: boolean): Promise<CryptoKey> {
+  const candidate = create ? await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]) : null;
+  const key = await transact<CryptoKey | undefined>("keys", create ? "readwrite" : "readonly", (store, done) => {
+    const get = store.get(scope);
+    get.onsuccess = () => {
+      const existing = get.result as CryptoKey | undefined;
+      if (existing || !candidate) { done(existing); return; }
+      store.put(candidate, scope); done(candidate);
+    };
+  });
+  if (!key) throw new Error("Kunci antrean lokal tidak tersedia.");
+  return key;
+}
+const aad = (scope: string, id: string) => new TextEncoder().encode(scope + ":" + id);
+export function offlineDeviceEnabled(scope: OfflineScope): boolean {
+  try { return localStorage.getItem("erp4.offline-enabled." + offlineScopeKey(scope)) === "1"; } catch { return false; }
+}
+export function setOfflineDeviceEnabled(scope: OfflineScope, enabled: boolean) {
+  const key = "erp4.offline-enabled." + offlineScopeKey(scope);
+  if (enabled) localStorage.setItem(key, "1"); else localStorage.removeItem(key);
+  window.dispatchEvent(new Event(OFFLINE_PREF_CHANGED));
+}
+type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile";
+export async function writeOfflineReference(scope: OfflineScope, name: ReferenceName, data: unknown) {
+  if (!offlineDeviceEnabled(scope)) return;
+  const key = offlineScopeKey(scope), id = key + ":" + name;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(key, name) },
+    await scopeKey(key, true), new TextEncoder().encode(JSON.stringify(data)));
+  if (!offlineDeviceEnabled(scope)) return;
+  await transact<void>("references", "readwrite", (store, done) => {
+    store.put({ iv, ciphertext, expiresAt: Date.now() + REFERENCE_TTL }, id); done();
+  });
+}
+export async function readOfflineReference<T>(scope: OfflineScope, name: ReferenceName): Promise<T | null> {
+  if (!offlineDeviceEnabled(scope)) return null;
+  const key = offlineScopeKey(scope);
+  const value = await transact<{iv: Uint8Array; ciphertext: ArrayBuffer; expiresAt: number} | undefined>(
+    "references", "readonly", (store, done) => {
+      const q = store.get(key + ":" + name); q.onsuccess = () => done(q.result);
+    });
+  if (!value || value.expiresAt <= Date.now()) return null;
+  const decoded = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(value.iv),
+    additionalData: aad(key, name) }, await scopeKey(key, false), value.ciphertext);
+  return JSON.parse(new TextDecoder().decode(decoded)) as T;
+}
+export async function clearOfflineReferences(scope: OfflineScope) {
+  const key = offlineScopeKey(scope);
+  await transact<void>("references", "readwrite", (store, done) => {
+    store.delete(key + ":tahfidz-roster"); store.delete(key + ":tahfidz-surahs"); store.delete(key + ":profile"); done();
+  });
+}
+export async function enqueueTahfidz(scope: OfflineScope, id: string, record: Record<string, unknown>): Promise<void> {
+  const key = offlineScopeKey(scope);
+  if (!uuid.test(id) || record.clientRequestId !== id) throw new Error("Kunci setoran tidak valid.");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(key, id) },
+    await scopeKey(key, true), new TextEncoder().encode(JSON.stringify(record)));
+  const entry: Entry = { id, scope: key, iv, ciphertext, createdAt: Date.now(), state: "pending", attempts: 0, nextAttempt: 0 };
+  await transact<void>("entries", "readwrite", (store, done) => { store.add(entry); done(); });
+  changed();
+}
+export async function listOfflineEntries(scope: OfflineScope): Promise<OutboxSummary[]> {
+  const key = offlineScopeKey(scope);
+  return transact("entries", "readonly", (store, done) => {
+    const q = store.index("scope").getAll(key);
+    q.onsuccess = () => done((q.result as Entry[]).sort((a, b) => a.createdAt - b.createdAt)
+      .map(({ id, createdAt, state, attempts }) => ({ id, createdAt, state, attempts })));
+  });
+}
+async function claim(scope: string, now: number): Promise<Entry | null> {
+  return transact("entries", "readwrite", (store, done) => {
+    const q = store.index("scope").getAll(scope);
+    q.onsuccess = () => {
+      const entries = q.result as Entry[];
+      if (entries.some(e => e.state === "leased" && (e.leaseUntil || 0) > now)) { done(null); return; }
+      const next = entries.filter(e => e.state !== "blocked" && e.nextAttempt <= now)
+        .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))[0];
+      if (!next) { done(null); return; }
+      const leased: Entry = { ...next, state: "leased", lease: crypto.randomUUID(), leaseUntil: now + 60000, attempts: next.attempts + 1 };
+      store.put(leased); done(leased);
+    };
+  });
+}
+async function settle(entry: Entry, outcome: "done" | "retry" | "auth" | "block"): Promise<void> {
+  await transact<void>("entries", "readwrite", (store, done) => {
+    const q = store.get(entry.id);
+    q.onsuccess = () => {
+      const current = q.result as Entry | undefined;
+      if (!current || current.scope !== entry.scope || current.lease !== entry.lease) { done(); return; }
+      if (outcome === "done") store.delete(entry.id);
+      else store.put({ ...current, state: outcome === "block" ? "blocked" : "pending", lease: undefined,
+        leaseUntil: undefined, nextAttempt: Date.now() + (outcome === "auth" ? 60000 : retryDelay(current.attempts)) });
+      done();
+    };
+  });
+  changed();
+}
+export async function syncOfflineTahfidz(scope: OfflineScope,
+  send: (record: Record<string, unknown>, scope: OfflineScope) => Promise<number>): Promise<void> {
+  const key = offlineScopeKey(scope);
+  for (let n = 0; n < 100; n++) {
+    const entry = await claim(key, Date.now());
+    if (!entry) return;
+    let outcome: "done" | "retry" | "auth" | "block" = "retry";
+    try {
+      const secret = await scopeKey(key, false);
+      let decoded: ArrayBuffer;
+      try { decoded = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(entry.iv),
+        additionalData: aad(key, entry.id) }, secret, entry.ciphertext); }
+      catch { await settle(entry, "block"); continue; }
+      const record = JSON.parse(new TextDecoder().decode(decoded)) as Record<string, unknown>;
+      if (record.clientRequestId !== entry.id) { await settle(entry, "block"); continue; }
+      const status = await send(record, scope);
+      outcome = status >= 200 && status < 300 ? "done" : replayDisposition(status);
+    } catch { /* Network failure or an unavailable session remains retryable. */ }
+    await settle(entry, outcome);
+    if (outcome === "done") window.dispatchEvent(new Event(OUTBOX_SYNCED));
+    if (outcome === "auth" || outcome === "retry") return;
+  }
+}
+// A blocked entry can be retried after the operator has resolved its cause.
+export async function retryBlockedOffline(scope: OfflineScope, id: string): Promise<void> {
+  const key = offlineScopeKey(scope);
+  await transact<void>("entries", "readwrite", (store, done) => {
+    const q = store.get(id);
+    q.onsuccess = () => {
+      const e = q.result as Entry | undefined;
+      if (e?.scope === key && e.state === "blocked") store.put({ ...e, state: "pending", nextAttempt: 0 });
+      done();
+    };
+  });
+  changed();
+}
+export async function discardBlockedOffline(scope: OfflineScope, id: string): Promise<void> {
+  const key = offlineScopeKey(scope);
+  await transact<void>("entries", "readwrite", (store, done) => {
+    const q = store.get(id);
+    q.onsuccess = () => {
+      const e = q.result as Entry | undefined;
+      if (e?.scope === key && e.state === "blocked") store.delete(id);
+      done();
+    };
+  });
+  changed();
+}

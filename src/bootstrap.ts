@@ -14,6 +14,11 @@ async function loadApplication() {
   const configuration = await response.json() as Partial<Record<PublicClientRuntimeConfigKey, string>>;
   window.__ERP4_RUNTIME_CONFIG__ = Object.freeze(configuration);
   await import("./main");
+  if (import.meta.env.PROD && "serviceWorker" in navigator && window.isSecureContext) {
+    void navigator.serviceWorker.register("/offline-sw.js").catch(() => {
+      // The online application remains available when service workers are disabled.
+    });
+  }
 }
 
 void loadApplication().catch((error: unknown) => {

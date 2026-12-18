@@ -82,6 +82,10 @@ Donasi dan Wakaf menyediakan simulasi zakat mal dan zakat fitrah dalam uang. Sim
 
 Laporan penerimaan donasi mengelompokkan transaksi terkonfirmasi menurut bulan dan jenis dana. Pengguna dengan izin ekspor dan akses nominal dapat mengunduh PDF atau Excel tanpa identitas donatur.
 
+## Penggunaan saat koneksi terputus
+
+Tahfidz mendukung antrean setoran lokal pada perangkat tepercaya yang diaktifkan oleh pengguna berizin saat daring. Daftar awal santri dan referensi surah disimpan terenkripsi untuk paling lama empat jam. Sesi yang masih berlaku diperlukan. Saat koneksi pulih, setoran dikirim ulang dengan identitas permintaan yang sama. Server memeriksa kembali izin, penugasan, dan referensi sebelum menyimpan. Setoran yang ditolak perlu ditinjau pengguna. Modul lain tetap memerlukan koneksi sampai dukungan masing-masing diterapkan dan diuji. Rincian ada pada [Panduan mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
+
 ## 4. Keunggulan Kompetitif
 - **All-in-one Platform**: Menggabungkan fitur pendidikan (CBT, Tahfidz), operasional asrama (Laundry, Boarding), dan bisnis/enterprise (Finance, E-Commerce). PPOB merupakan roadmap lanjutan dan tidak termasuk rilis awal.
 - **Smart AI Integration**: OCR untuk form, Executive AI untuk forecasting, Semantic Hub, & Tahfidz voice simulator.

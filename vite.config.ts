@@ -4,6 +4,24 @@ import path from 'path';
 import {defineConfig, loadEnv, type Plugin} from 'vite';
 import {PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS} from './src/publicRuntimeConfigKeys';
 import { computeSourceFingerprint, computeSourceParts, fingerprintScope } from './scripts/build-source-fingerprint.mjs';
+import { offlineWorkerSource } from './src/offline/offlineWorkerSource';
+
+function erp4OfflineShell(): Plugin {
+  let root = process.cwd();
+  return {
+    name: 'erp4-offline-shell',
+    apply: 'build',
+    enforce: 'post',
+    configResolved(config) { root = config.root; },
+    generateBundle(_options, bundle) {
+      if (!bundle['index.html']) this.error('Offline shell requires index.html.');
+      const assets = Object.keys(bundle).filter(name => name === 'index.html' || /^assets\/[a-zA-Z0-9_./-]+\.(js|css|woff2?|ttf|png|svg|jpg|webp)$/.test(name))
+        .sort().map(name => '/' + name);
+      this.emitFile({ type: 'asset', fileName: 'offline-sw.js',
+        source: offlineWorkerSource(computeSourceFingerprint(root), assets, PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS) });
+    },
+  };
+}
 
 function erp4BuildFingerprint(): Plugin {
   let root = process.cwd();
@@ -60,7 +78,7 @@ function firebaseClientBundleGuard(): Plugin {
 
 export default defineConfig(() => {
   return {
-    plugins: [erp4RuntimeConfig(), erp4BuildFingerprint(), react(), tailwindcss(), firebaseClientBundleGuard()],
+    plugins: [erp4RuntimeConfig(), erp4BuildFingerprint(), react(), tailwindcss(), firebaseClientBundleGuard(), erp4OfflineShell()],
     build: {
       rollupOptions: {
         output: {
