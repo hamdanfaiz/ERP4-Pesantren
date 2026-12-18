@@ -34,7 +34,7 @@ DECLARE
   maker uuid := 'a1000000-0000-4000-8000-000000000011';
   checker uuid := 'a1000000-0000-4000-8000-000000000012';
   other_actor uuid := 'b1000000-0000-4000-8000-000000000011';
-  ent uuid; cash uuid; revenue uuid; period uuid; journal uuid; reverse_id uuid; rule_id uuid; template_id uuid; report_id uuid; bank_id uuid;
+  ent uuid; cash uuid; revenue uuid; period uuid; journal uuid; reverse_id uuid; rule_id uuid; template_id uuid; emkm_template uuid; report_id uuid; bank_id uuid;
   dim_j uuid; dim_rev uuid;
   fund_id uuid; campaign_id uuid := gen_random_uuid(); donation_id uuid := gen_random_uuid(); donation_rule uuid; donation_journal uuid; req uuid := gen_random_uuid();
   payload jsonb; result jsonb; snapshot jsonb;
@@ -180,6 +180,18 @@ BEGIN
   snapshot := public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
   IF NOT (snapshot->>'balanced')::boolean OR NOT (snapshot->>'cashReconciled')::boolean OR (snapshot->>'untaggedCash')::integer<>0 THEN
     RAISE EXCEPTION 'Report reconciliation invalid: %',snapshot; END IF;
+  payload:=jsonb_build_object('action','create_template','entityId',ent,'name','Templat EMKM uji','profile','sak_emkm',
+    'mappings',jsonb_build_array(jsonb_build_object('accountId',cash,'section','asset','label','Kas','isCash',true),
+      jsonb_build_object('accountId',revenue,'section','income_without','label','Pendapatan')));
+  PERFORM pg_temp.expect_error('23514',format('SELECT public.accounting_report_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,maker,'admin',payload));
+  payload:=jsonb_set(payload,'{mappings,1,section}','"income"');
+  result:=public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),payload);
+  emkm_template:=(result->>'id')::uuid;
+  PERFORM public.accounting_report_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','approve_template','entityId',ent,'id',emkm_template));
+  snapshot:=public.accounting_report_preview(t,maker,'admin',ent,emkm_template,period,NULL,NULL);
+  IF snapshot->>'profile'<>'sak_emkm' OR NOT (snapshot->>'balanced')::boolean OR (snapshot->>'periodIncome')::numeric<>0
+    OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(snapshot->'rows') x WHERE x->>'section'='income') THEN
+    RAISE EXCEPTION 'EMKM report reconciliation invalid: %',snapshot; END IF;
   result := public.accounting_bank_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create','entityId',ent,
     'accountId',cash,'reference','Rekening uji','startsOn','2026-11-01','endsOn','2026-11-30','opening','0','closing','0',
     'lines',jsonb_build_array(jsonb_build_object('date','2026-11-01','description','Masuk','amount','1500000'),

@@ -8,6 +8,7 @@ import { compareAccountingReports, type ReportSnapshot } from "../src/utils/acco
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
 import { payrollReportTable } from "../src/utils/payrollReports";
 import { buildBudgetRealizationReport } from "../src/lib/budgetRealizationReport";
+import { emkmComparativeTable, emkmReportTable } from "../src/utils/accountingEmkmReports";
 
 const previous: ReportSnapshot = { templateId: "t", periodId: "p1", unitId: null, fundId: null, startsOn: "2026-01-01",
   rows: [{ accountId: "a", fundId: "f", code: "001", label: "Kas & bank", section: "asset", movement: "-10", closing: "9007199254740993" }] };
@@ -43,6 +44,24 @@ const previousNonprofit: NonprofitComparisonSnapshot = { ...nonprofit, templateI
 const currentNonprofit: NonprofitComparisonSnapshot = { ...previousNonprofit, periodId: "p2", startsOn: "2027-01-01", endsOn: "2027-12-31",
   rows: previousNonprofit.rows.map(row => row.section === "asset" ? { ...row, closing: "9007199254740993" } : row) };
 const nonprofitComparison = nonprofitComparativeTable(currentNonprofit, previousNonprofit, "Catatan kini", "Catatan lalu", "Semua unit");
+const emkmRows = [
+  ["asset", "100", "0", "100"], ["liability", "20", "0", "20"], ["equity", "50", "0", "50"],
+  ["income", "30", "40", "70"], ["expense", "0", "10", "10"],
+].map(([section, opening, movement, closing], i) => ({
+  section, opening, movement, closing, code: String(i), label: section, accountId: String(i), fundId: null,
+}));
+const emkm = { ...previousNonprofit, profile: "sak_emkm", rows: emkmRows, balanced: true, cashReconciled: true, invalidInternal: 0 };
+const emkmTable = emkmReportTable(emkm, "Catatan uji", "Semua unit");
+assert.equal(emkmTable.rows.at(-1)?.at(-1)?.text, "60");
+assert.equal(emkmTable.sections?.[0].rows.at(-1)?.at(-1)?.text, "30");
+assert.match(emkmReportTable(emkm, "", "Semua unit").summary!.join(" "), /Draf/);
+assert.throws(() => emkmReportTable({ ...emkm, profile: "pesantren_2024" }, "", ""));
+assert.throws(() => emkmReportTable({ ...emkm, rows: [{ ...emkmRows[0], section: "net_with" }] }, "", ""));
+assert.throws(() => emkmReportTable({ ...emkm, rows: [{ ...emkmRows[0], closing: "101" }] }, "", ""));
+const emkmComparison = emkmComparativeTable({ ...emkm, periodId: "p2", startsOn: "2027-01-01", endsOn: "2027-12-31" },
+  emkm, "Catatan kini", "Catatan lalu", "Semua unit");
+assert.deepEqual(emkmComparison.rows[0].slice(-2).map(c => c.text), ["100", "100"]);
+assert.equal(Object.keys(unzipSync(accountingWorkbook(emkmTable))).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).length, 3);
 assert.deepEqual(nonprofitComparison.rows[0].slice(-2).map(c => c.text), ["9007199254740993", "100"]);
 assert.deepEqual(nonprofitComparison.sections?.map(s => s.title), ["Kinerja keuangan", "Perubahan aset neto", "Arus kas langsung", "Catatan atas laporan keuangan"]);
 assert.equal(nonprofitComparison.sections?.[2].rows.at(-1)?.at(-1)?.text, "100");
