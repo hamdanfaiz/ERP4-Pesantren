@@ -105,6 +105,80 @@ Pencarian teks `CREATE TABLE` dalam migrasi 202704–202705 menghasilkan 59 dekl
 
 Ledger VQE `vqemuyzveuirlkvdggjd` memuat 214 versi dan seluruh nama cocok dengan source yang diperiksa. Semua 47 nama tabel yang belum ditemukan di PTSAS juga ditemukan dalam katalog `public` VQE. Pemeriksaan ini membaca metadata saja. Kesamaan nama dan keberadaan tabel belum membuktikan kesamaan definisi atau keamanan promosi data.
 
+### Sidik katalog PTSAS dan VQE
+
+[SQL baca-saja](PTSAS_VQE_CATALOG_FINGERPRINT_READ_ONLY.sql) membandingkan sidik metadata objek non-ekstensi pada `public` dan `private`. Hasil 18 Desember tercatat di bawah. Arah tambahan mengikuti VQE.
+
+| Jenis | PTSAS | VQE | Hanya VQE | Hanya PTSAS | Nama sama, sidik berbeda |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| column | 2161 | 2628 | 467 | 0 | 0 |
+| constraint | 1789 | 2222 | 433 | 0 | 1 |
+| function | 306 | 398 | 92 | 0 | 40 |
+| index | 736 | 937 | 201 | 0 | 0 |
+| policy | 6 | 6 | 0 | 0 | 0 |
+| relation | 195 | 242 | 47 | 0 | 0 |
+| relation_privileges | 191 | 238 | 47 | 0 | 0 |
+| schema | 2 | 2 | 0 | 0 | 0 |
+| sequence | 4 | 4 | 0 | 0 | 0 |
+| trigger | 99 | 133 | 34 | 0 | 0 |
+
+Perbedaan constraint pada nama yang sama
+
+- `public.communication_announcements.communication_announcements_target_audience_check`
+
+Fungsi dengan nama yang sama dan sidik berbeda
+
+- `public.academic_report_score_snapshot(uuid, uuid, date, date, numeric)`
+- `public.assert_tenant_communication_actor(uuid, uuid)`
+- `public.assert_tenant_crm_actor(uuid, uuid, text)`
+- `public.assign_hris_shift(uuid, uuid, uuid, uuid, date, date, uuid, uuid)`
+- `public.assign_tenant_academic_class_unit(uuid, uuid, text, text, uuid, uuid)`
+- `public.assign_tenant_boarding_location_unit(uuid, uuid, text, text, text, uuid, uuid)`
+- `public.cancel_hris_shift_assignment(uuid, uuid, uuid, uuid)`
+- `public.checkout_cooperative_wallet_sale(uuid, uuid, uuid, jsonb, uuid)`
+- `public.claim_guardian_account_invitation(bytea, uuid, text)`
+- `public.communication_announcement_recipient_user_ids(uuid, text)`
+- `public.consume_finance_proof_upload_rate_limit(uuid, text, integer)`
+- `public.create_communication_direct_message(uuid, uuid, uuid, text, text, text, uuid)`
+- `public.create_communication_ticket(uuid, uuid, text, text, text, text, uuid)`
+- `public.create_healthcare_medicine(uuid, uuid, jsonb)`
+- `public.create_healthcare_visit(uuid, uuid, jsonb)`
+- `public.create_hris_shift_template(uuid, uuid, uuid, text, smallint, time without time zone, time without time zone, smallint, uuid)`
+- `public.create_tenant_finance_bills(uuid, uuid, text, jsonb, uuid)`
+- `public.deactivate_hris_shift_template(uuid, uuid, uuid, uuid)`
+- `public.get_tenant_academic_class_page(uuid, uuid, text, boolean, text, uuid, text, text, text, integer)`
+- `public.get_tenant_academic_roster_page(uuid, uuid, text, boolean, text, uuid, text, text, uuid, integer)`
+- `public.get_tenant_unmapped_academic_classes(uuid, uuid, text, integer, integer)`
+- `public.guardian_can_access_student(uuid, uuid, uuid)`
+- `public.import_legacy_ga_assets(uuid, uuid, text, jsonb)`
+- `public.import_legacy_master_data_student_with_actor(uuid, jsonb, jsonb, boolean, uuid)`
+- `public.laundry_request_fingerprint(jsonb)`
+- `public.link_existing_guardian_account(uuid, uuid, uuid, uuid)`
+- `public.list_tenant_crm_contacts_page(uuid, uuid, text, text, text, text, timestamp with time zone, uuid, integer)`
+- `public.list_tenant_crm_interactions_page(uuid, uuid, text, uuid, timestamp with time zone, uuid, integer)`
+- `public.manage_ga_facility(uuid, uuid, jsonb)`
+- `public.manage_tenant_crm_contact(uuid, uuid, text, uuid, uuid, text, jsonb)`
+- `public.record_tahfidz_daily_targets_bulk(uuid, uuid[], date, date, numeric, numeric, text, text, uuid, text, uuid)`
+- `public.record_tenant_crm_interaction(uuid, uuid, text, uuid, uuid, jsonb)`
+- `public.reject_cooperative_supplier_request_mutation()`
+- `public.reject_crm_immutable_mutation()`
+- `public.save_tenant_laundry_settings(uuid, uuid, numeric, bigint, uuid)`
+- `public.transition_communication_direct_message(uuid, uuid, uuid, text, uuid)`
+- `public.transition_communication_ticket(uuid, uuid, uuid, text, uuid)`
+- `public.transition_tenant_laundry_order(uuid, uuid, uuid, text, uuid)`
+- `public.upsert_communication_template(uuid, uuid, uuid, text, text, text, uuid)`
+- `public.validate_legacy_master_data_student_relationships(uuid, jsonb)`
+
+Sidik fungsi mencakup definisi, pemilik, dan izin eksekusi efektif untuk tiga peran. Tinjau definisi dan perilaku fungsi pada salinan terisolasi sebelum mengambil keputusan. Sidik katalog tidak membuktikan data, konfigurasi layanan, atau keberhasilan pemulihan.
+
+Dari 40 fungsi dengan sidik berbeda, seluruhnya memiliki pemilik dan izin eksekusi efektif yang sama untuk peran yang diperiksa. Setelah penggantian rangkaian spasi dengan satu spasi, 37 definisi memiliki hash sama. Normalisasi teks ini belum membuktikan kesetaraan perilaku. Tiga fungsi masih berbeda.
+
+- `public.academic_report_score_snapshot(uuid, uuid, date, date, numeric)`
+- `public.communication_announcement_recipient_user_ids(uuid, text)`
+- `public.create_tenant_finance_bills(uuid, uuid, text, jsonb, uuid)`
+
+Constraint sasaran pengumuman pada VQE menerima pola sasaran kelas tambahan. PTSAS masih memuat daftar nilai lama. Tinjau perubahan fungsi dan constraint ini bersama alur penerbitan pengumuman serta penerbitan tagihan sebelum promosi.
+
 ## Batas bukti dan langkah berikut
 
 1. Cocokkan definisi objek, grant, RLS, fungsi, dan efek data dengan source pada salinan terisolasi. Tinjau khusus tiga entri tanpa nama. Jangan mengubah ledger berdasarkan nama atau keberadaan tabel saja.
