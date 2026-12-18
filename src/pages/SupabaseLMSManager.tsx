@@ -8,6 +8,15 @@ import { useAuth } from "../contexts/AuthContext";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
 import { isRolePermissionAllowed } from "../rbac";
+import { supabase } from "../utils/supabase";
+import { readOfflineProfile } from "../lib/offlineProfile";
+import { loadOfflineLmsCatalog, saveOfflineLmsCatalog, type OfflineLmsCourse } from "../lib/offlineLmsCatalog";
+import { OFFLINE_PREF_CHANGED, removeOfflineReference } from "../lib/offlineOutbox";
+import { scheduleAccessFingerprint } from "../lib/offlineAcademicSchedule";
+
+class LmsRequestError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
 
 type Material = { id: string; title: string; material_type: "video" | "pdf" | "link" | "text"; resource_url: string; body: string; duration_seconds: number | null; display_order: number };
 type Module = { id: string; title: string; description: string; display_order: number; materials: Material[] };
@@ -44,7 +53,7 @@ async function requestLms(path: string, init: RequestInit = {}) {
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || "Layanan LMS belum dapat diproses.");
+  if (!response.ok) throw new LmsRequestError(result.error || "Layanan LMS belum dapat diproses.", response.status);
   return result;
 }
 
@@ -57,6 +66,10 @@ function lmsMaterialTypeLabel(type: string) { return ({ video: "Video", pdf: "PD
 export function SupabaseLMSManager() {
   const { role, user } = useAuth();
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [offlineCatalog, setOfflineCatalog] = useState<{ access: string; savedAt: number; partial: boolean; courses: OfflineLmsCourse[] } | null>(null);
+  const scopeRef = useRef(user ? scheduleAccessFingerprint(user) : "");
+  scopeRef.current = user ? scheduleAccessFingerprint(user) : "";
   const [tab, setTab] = useState<Tab>("dashboard");
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -94,11 +107,26 @@ export function SupabaseLMSManager() {
   const canReadSubmissionRoster = isRolePermissionAllowed(role, "lms.field.submission-roster", user?.modulePermissions);
   const selectedCourse = snapshot.courses.find((item) => item.id === selectedCourseId) || null;
 
+  const showOfflineCatalog = useCallback(async () => {
+    if (!user) return false;
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.user.id !== user.uid) return false;
+    const verified = await readOfflineProfile(user.uid, data.session?.expires_at);
+    if (!verified || scheduleAccessFingerprint(verified) !== scheduleAccessFingerprint(user)) return false;
+    const cached = await loadOfflineLmsCatalog(verified);
+    if (!cached || scopeRef.current !== cached.access) return false;
+    setSnapshot(EMPTY); setOfflineCatalog(cached); setOfflineMode(true); setError("");
+    return true;
+  }, [user]);
+
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const result = await requestLms("/api/lms/snapshot");
+      if (user && scopeRef.current !== scheduleAccessFingerprint(user)) return;
       setSnapshot({ ...EMPTY, ...result });
+      setOfflineMode(false); setOfflineCatalog(null);
+      if (user && Array.isArray(result.courses)) void saveOfflineLmsCatalog(user, result.courses).catch(() => {});
       setSelectedCourseId((current) => result.courses?.some((item: Course) => item.id === current) ? current : result.courses?.[0]?.id || "");
       if (notifyReloadRef.current) {
         setNotice("Data LMS berhasil dimuat ulang.");
@@ -106,11 +134,19 @@ export function SupabaseLMSManager() {
       }
     } catch (cause: any) {
       setSnapshot(EMPTY);
+      if (cause instanceof LmsRequestError && [401, 403].includes(cause.status)) {
+        if (user) await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "lms-catalog").catch(() => {});
+        setOfflineMode(false); setOfflineCatalog(null);
+      } else if (cause instanceof TypeError || !navigator.onLine || (cause instanceof LmsRequestError && [502, 503, 504].includes(cause.status))) {
+        if (!await showOfflineCatalog().catch(() => false)) { setOfflineMode(true); setOfflineCatalog(null); }
+        return;
+      }
+      setOfflineMode(false); setOfflineCatalog(null);
       setError(toERPUserMessage(cause, "Data LMS belum dapat dimuat."));
       notifyReloadRef.current = false;
     }
     finally { setLoading(false); }
-  }, [user?.tenantId, user?.uid]);
+  }, [user, showOfflineCatalog]);
 
   const previewLegacyImport = async () => {
     setBusy(true); setError(""); setNotice(""); setLegacyImportPreview(null);
@@ -134,6 +170,26 @@ export function SupabaseLMSManager() {
   };
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const disconnected = () => { void showOfflineCatalog().catch(() => false).then(shown => {
+      if (!shown) { setSnapshot(EMPTY); setOfflineCatalog(null); setOfflineMode(true); }
+    }); };
+    const connected = () => { void refresh(); };
+    const preferenceChanged = () => { if (offlineMode) disconnected(); };
+    window.addEventListener("offline", disconnected); window.addEventListener("online", connected);
+    window.addEventListener(OFFLINE_PREF_CHANGED, preferenceChanged);
+    return () => { window.removeEventListener("offline", disconnected); window.removeEventListener("online", connected);
+      window.removeEventListener(OFFLINE_PREF_CHANGED, preferenceChanged); };
+  }, [refresh, showOfflineCatalog, offlineMode]);
+  useEffect(() => {
+    if (!offlineMode || !offlineCatalog) return;
+    const timer = window.setInterval(() => {
+      void showOfflineCatalog().catch(() => false).then(valid => {
+        if (!valid) { setSnapshot(EMPTY); setOfflineCatalog(null); }
+      });
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [offlineMode, offlineCatalog, showOfflineCatalog]);
 
   const catalogWrite = async (action: string, item: Record<string, any>, message: string, lease?: { clear: () => void }) => {
     const permissionByAction: Record<string, string> = {
@@ -394,6 +450,21 @@ export function SupabaseLMSManager() {
   }, [snapshot.comments, snapshot.courses]);
 
   if (!["Admin", "SuperAdmin", "Ustadz", "Santri"].includes(role || "")) return <div className="mx-auto max-w-3xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">LMS tersedia bagi Admin, Ustadz, dan Santri yang memiliki izin akses.</div>;
+
+  if (offlineMode) {
+    const cache = user && offlineCatalog?.access === scheduleAccessFingerprint(user) ? offlineCatalog : null;
+    return <main className="mx-auto max-w-7xl space-y-4 p-4 sm:p-7">
+      <h1 className="text-xl font-semibold">Katalog Kursus LMS</h1>
+      <p role="status" className="rounded-lg border border-amber-300 p-3 text-sm">
+        {cache ? `Salinan luring · ${new Date(cache.savedAt).toLocaleString("id-ID")}. ${cache.partial ? "Daftar terbatas pada 500 kursus pertama. " : ""}` : "Salinan luring belum tersedia. "}
+        Materi, tugas dan perubahan kursus memerlukan koneksi.
+      </p>
+      {cache?.courses.map(c => <article key={c.id} className="rounded-xl border border-slate-300 p-4 dark:border-slate-700">
+        <h2 className="font-semibold">{c.title}</h2><p className="text-sm text-slate-500">{c.grade} · {c.category} · {lmsStatusLabel(c.status)}</p>
+      </article>)}
+      <button type="button" disabled={loading} onClick={() => void refresh()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Coba hubungkan kembali</button>
+    </main>;
+  }
 
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-7">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><div className="mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 dark:bg-indigo-400/10 dark:text-indigo-200"><ShieldCheck className="h-3.5 w-3.5" />Data pesantren</div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">Pembelajaran Digital (LMS)</h1><p className="mt-1 text-sm text-slate-500">Kursus, materi, progres, tugas, dan penilaian terhubung ke daftar santri pesantren.</p></div><button type="button" onClick={() => { notifyReloadRef.current = true; setNotice(""); void refresh(); }} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />Muat ulang</button></header>

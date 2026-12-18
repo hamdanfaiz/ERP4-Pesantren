@@ -5,6 +5,7 @@ import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOffl
 import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
+import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
@@ -49,6 +50,18 @@ async function run() {
   await saveOfflineLibraryCatalog(librarian, Array.from({ length: 501 }, () => books[0]));
   const libraryCache = await loadOfflineLibraryCatalog(librarian);
   assert(libraryCache?.partial && libraryCache.books.length === 500, "library bound");
+  const lmsUser = { ...teacher, modulePermissions: { "lms.tab.courses": true } };
+  const courses = [{ id: "course-1", title: "Fikih", grade: "Kelas A", category: "Diniyah", status: "published",
+    modules: [{ materials: ["private"] }], studentName: "jangan simpan" }];
+  assert(!("modules" in projectOfflineLmsCatalog(courses)[0]) && !("studentName" in projectOfflineLmsCatalog(courses)[0]), "LMS projection");
+  await saveOfflineLmsCatalog(lmsUser, courses);
+  assert((await loadOfflineLmsCatalog(lmsUser))?.courses[0].title === "Fikih", "LMS cache");
+  assert(await loadOfflineLmsCatalog({ ...lmsUser, uid: other.actorId }) === null, "LMS isolation");
+  assert(await loadOfflineLmsCatalog({ ...lmsUser, unitId: "unit-b" }) === null, "LMS unit change");
+  assert(await loadOfflineLmsCatalog({ ...lmsUser, modulePermissions: { "lms.tab.courses": false } }) === null, "LMS permission revoked");
+  await saveOfflineLmsCatalog(lmsUser, Array.from({ length: 501 }, () => courses[0]));
+  const lmsCache = await loadOfflineLmsCatalog(lmsUser);
+  assert(lmsCache?.partial && lmsCache.courses.length === 500, "LMS bound");
   assert(canQueueJournal(teacher), "journal permission");
   await saveOfflineJournal(teacher, { unitsEnabled: true, unitId: "unit-a", unitName: "Unit A",
     classes: [{ id: "class-a", name: "Kelas A", organizationUnitId: "unit-a", secret: "private" },
