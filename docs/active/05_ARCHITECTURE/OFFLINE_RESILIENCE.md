@@ -12,6 +12,8 @@ Payload antrean dan referensi dienkripsi dengan AES-GCM menggunakan kunci non-ek
 
 Tab bersaing memperoleh lease melalui transaksi IndexedDB. Lease memiliki batas waktu dan token untuk mencegah tab lama menghapus pekerjaan yang telah diambil tab lain. Permintaan menggunakan UUID yang tetap pada percobaan ulang. Server memeriksa identitas tenant dan pengguna, hak akses, penugasan, dan referensi serta menggunakan mekanisme idempotensi. Kehadiran Asrama membandingkan status dan waktu penandaan dalam transaksi terkunci. Perubahan dari perangkat lain menimbulkan konflik yang perlu ditinjau. Kegagalan jaringan, 408, 429 dan 5xx dicoba ulang dengan jeda bertambah hingga lima menit. Sesi kedaluwarsa memerlukan login kembali. Penolakan lain ditahan untuk ditinjau, dicoba ulang, atau dihapus secara sadar setelah riwayat diperiksa.
 
+Antrean mempertahankan urutan penerimaan pada perangkat yang sama, termasuk saat beberapa tab menulis bersamaan. Percobaan ulang yang masih tertunda menahan pengiriman catatan berikutnya. Catatan yang ditolak tetap tersedia untuk ditinjau secara terpisah.
+
 Shell dan konfigurasi publik saja dicache oleh service worker. API dan berkas privat tidak dicache oleh worker. Versi baru menunggu siklus aktivasi service worker browser. Buka aplikasi saat daring sebelum menggunakan mode luring dan pastikan versi terbaru telah dimuat.
 
 Jadwal KBM juga dapat dibaca tanpa koneksi setelah halaman Akademik berhasil dimuat saat perangkat offline diaktifkan. Cache hanya memuat kolom tampilan dari halaman pertama (maksimal 50 jadwal), dibatasi pengguna, tenant, unit, dan izin yang terakhir diketahui. Tampilan menandai hasil parsial dan waktu penyimpanan. Perubahan jadwal tetap memerlukan koneksi. Penolakan akses daring menghapus cache jadwal.
