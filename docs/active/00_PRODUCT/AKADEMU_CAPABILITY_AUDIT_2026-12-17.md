@@ -94,7 +94,7 @@ Perhitungan ada di `src/lib/financeReceivableAging.ts` dan tampilan di `src/comp
 
 Di bagian Daftar tindak lanjut, Admin berizin dapat mengunduh tagihan lewat jatuh tempo yang belum lunas sebagai PDF atau Excel. Tagihan yang sedang menunggu verifikasi, sudah lunas, atau tidak memiliki jatuh tempo dikecualikan. Daftar ini tidak mengirim pengingat. Perhitungan berada di `src/lib/financeCollectionFollowUp.ts`.
 
-Wali melihat pemberitahuan jumlah tagihan yang melewati jatuh tempo ketika membuka Keuangan. Pemberitahuan dihitung dari tagihan yang terhubung dengan akun Wali. Pengiriman pengingat terjadwal melalui kanal eksternal belum tersedia.
+Wali melihat pengingat tagihan yang jatuh tempo dalam tiga hari, hari ini, atau telah menunggak ketika membuka Keuangan. Pemberitahuan dihitung dari tagihan terhubung yang belum lunas dan mengecualikan pembayaran yang menunggu verifikasi. Pengiriman pengingat terjadwal melalui kanal eksternal belum tersedia.
 
 ### Laporan penerimaan tagihan
 

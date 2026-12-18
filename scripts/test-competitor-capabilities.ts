@@ -9,7 +9,7 @@ import { estimateZakatFitrah } from "../src/lib/zakatFitrahEstimate";
 import { buildDonationReceiptReport } from "../src/lib/donationReceiptReport";
 import { buildFinanceInstallments } from "../src/lib/financeInstallments";
 import { buildReceivableAging } from "../src/lib/financeReceivableAging";
-import { buildCollectionFollowUp } from "../src/lib/financeCollectionFollowUp";
+import { buildCollectionFollowUp, buildGuardianBillReminders } from "../src/lib/financeCollectionFollowUp";
 import { buildFinanceCollections } from "../src/lib/financeCollections";
 
 const collections = buildFinanceCollections([
@@ -49,6 +49,18 @@ const followUp = buildCollectionFollowUp([
   { ...agingBill, id: "paid", status: "paid", paidAmount: 100, dueDate: "2026-12-01" },
 ], "2026-12-18");
 assert.deepEqual(followUp.map(row => [row.id, row.days, row.outstanding]), [["overdue", 17, 80], ["partial", 8, 80]]);
+const reminders = buildGuardianBillReminders([
+  { ...agingBill, id: "late", status: "partial", dueDate: "2026-12-17" },
+  { ...agingBill, id: "today", status: "unpaid", dueDate: "2026-12-18" },
+  { ...agingBill, id: "soon", status: "unpaid", dueDate: "2026-12-21" },
+  { ...agingBill, id: "later", status: "unpaid", dueDate: "2026-12-22" },
+  { ...agingBill, id: "pending", status: "verification", dueDate: "2026-12-18" },
+  { ...agingBill, id: "paid", status: "paid", paidAmount: 100, dueDate: "2026-12-18" },
+  { ...agingBill, id: "undated", status: "unpaid" },
+], "2026-12-18");
+assert.deepEqual(reminders.map(row => [row.id, row.phase, row.daysUntilDue]),
+  [["late", "overdue", -1], ["today", "due_today", 0], ["soon", "due_soon", 3]]);
+assert.throws(() => buildGuardianBillReminders([{ ...agingBill, status: "unpaid", dueDate: "2026-02-30" }], "2026-12-18"));
 assert.throws(() => buildCollectionFollowUp([{ ...agingBill, status: "unpaid", dueDate: "2026-02-30" }], "2026-12-18"));
 
 const installmentDates = ["2027-01-10", "2027-02-10", "2027-03-10"];
