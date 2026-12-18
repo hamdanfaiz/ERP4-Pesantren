@@ -200,7 +200,9 @@ Pada tab Tagihan, Admin dengan izin ekspor buku besar dapat membuka Laporan poto
 
 ## Pusat Data Analitik
 
-Ringkasan Eksekutif mempertahankan indikator utama. Tren Keuangan memisahkan analisis perubahan bulanan, rata-rata tiga bulan dan penanda tinjauan dari ringkasan tersebut. Perhitungan berada di `src/utils/dashboardFinanceTrend.ts` dan ekspor di `src/components/FinanceTrendAnalysis.tsx`. Penanda menggunakan ambang tetap 20% atau arus kas negatif. Data bulan berjalan tidak dianggap sebagai bulan lengkap. Model prediksi terlatih dan proyeksi otomatis memerlukan data historis serta validasi tersendiri.
+Ringkasan Eksekutif mempertahankan indikator utama. Tren Keuangan memisahkan analisis perubahan bulanan, rata-rata tiga bulan dan penanda tinjauan dari ringkasan tersebut. Perhitungan berada di `src/utils/dashboardFinanceTrend.ts` dan ekspor di `src/components/FinanceTrendAnalysis.tsx`. Penanda menggunakan ambang tetap 20% atau arus kas negatif. Data bulan berjalan tidak dianggap sebagai bulan lengkap.
+
+Proyeksi arus kas tiga bulan membandingkan tren linear dengan rata-rata tiga bulan melalui pengujian bergulir pada maksimal tiga bulan historis. Proyeksi memerlukan enam bulan lengkap berturut-turut sejak aktivitas pertama. Metode dan kesalahan absolut historis ditampilkan bersama hasil. Proyeksi belum memperhitungkan perubahan kebijakan atau pola musiman. Uji perhitungan tersedia di `scripts/test-dashboard-finance-trend.mjs`.
 
 ## Rekap keterlambatan izin Asrama
 
