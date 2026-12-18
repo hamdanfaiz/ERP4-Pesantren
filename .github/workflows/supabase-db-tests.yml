@@ -92,6 +92,8 @@ jobs:
         run: npm run test:pph21-monthly
       - name: Verify PPh 23 estimates
         run: npm run test:pph23
+      - name: Verify final rent income tax estimates
+        run: npm run test:pph-final-rent
       - name: Verify VAT estimates
         run: npm run test:ppn
 
