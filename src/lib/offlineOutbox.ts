@@ -108,6 +108,18 @@ export async function clearOfflineReferences(scope: OfflineScope) {
     store.delete(IDBKeyRange.bound(key + ":", key + ":\uffff")); done();
   });
 }
+export async function pruneOfflineReferences(scope: OfflineScope) {
+  const key = offlineScopeKey(scope);
+  await transact<void>("references", "readwrite", (store, done) => {
+    const cursor = store.openCursor(IDBKeyRange.bound(key + ":", key + ":\uffff"));
+    cursor.onsuccess = () => {
+      const row = cursor.result;
+      if (!row) { done(); return; }
+      if (row.value.expiresAt <= Date.now()) row.delete();
+      row.continue();
+    };
+  });
+}
 export async function enqueueOffline(scope: OfflineScope, id: string, kind: OfflineOperation, record: Record<string, unknown>): Promise<void> {
   const key = offlineScopeKey(scope);
   if (!offlineDeviceEnabled(scope)) throw new Error("Mode offline belum diaktifkan.");

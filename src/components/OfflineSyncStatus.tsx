@@ -7,7 +7,7 @@ import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { supabaseRuntimeEnabled } from "../runtimeBackend";
 import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlineProfile";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
-  retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
+  pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
 
 async function sendOperation(kind: OfflineOperation, record: Record<string, unknown>, scope: OfflineScope): Promise<number> {
@@ -46,6 +46,7 @@ export function OfflineSyncStatus() {
     let live = true, running = false;
     const refresh = async () => {
       try {
+        await pruneOfflineReferences(scope);
         const rows = await listOfflineEntries(scope);
         if (live) setEntries(rows);
       } catch { if (live) setEntries([]); }

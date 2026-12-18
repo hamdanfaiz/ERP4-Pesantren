@@ -20,6 +20,7 @@ import {
 } from "../services/boardingAttendanceApi";
 
 const IMPORT_ENABLED = legacyArchiveImportEnabled;
+const attendanceReference = (date: string): `boarding-attendance:${string}` => `boarding-attendance:${date}`;
 function unavailable(error: unknown) {
   return error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")
     || (error instanceof BoardingAttendanceHttpError && error.status >= 500);
@@ -74,10 +75,18 @@ export function SupabaseBoardingAttendanceManager() {
   }, [tenantId, actorId, date]);
   const requestIds = useRef(new Map<string, string>());
   const refresh = useCallback(async (selectedDate = date) => {
-    const result = await listSupabaseBoardingAttendance(selectedDate);
+    let result: BoardingAttendanceSnapshot;
+    try { result = await listSupabaseBoardingAttendance(selectedDate); }
+    catch (error) {
+      if (error instanceof BoardingAttendanceHttpError && [401, 403, 404].includes(error.status)) {
+        setSnapshot({ attendanceDate: selectedDate, records: [] }); setCached(false);
+        setListError("Akses kehadiran perlu diverifikasi kembali.");
+      }
+      throw error;
+    }
     setSnapshot(result);
     setCached(false);
-    if (tenantId && actorId && canMarkAttendance) void writeOfflineReference({ tenantId, actorId }, "boarding-attendance:" + selectedDate, result).catch(() => {});
+    if (tenantId && actorId && canMarkAttendance) void writeOfflineReference({ tenantId, actorId }, attendanceReference(selectedDate), result).catch(() => {});
     setListError("");
   }, [date, tenantId, actorId, canMarkAttendance]);
 
@@ -87,11 +96,11 @@ export function SupabaseBoardingAttendanceManager() {
     listSupabaseBoardingAttendance(date).then((result) => {
       if (!active) return;
       setSnapshot(result);
-      if (tenantId && actorId && canMarkAttendance) void writeOfflineReference({ tenantId, actorId }, "boarding-attendance:" + date, result).catch(() => {});
+      if (tenantId && actorId && canMarkAttendance) void writeOfflineReference({ tenantId, actorId }, attendanceReference(date), result).catch(() => {});
     })
       .catch(async (e: any) => {
         if (unavailable(e) && tenantId && actorId && canMarkAttendance) {
-          const saved = await readOfflineReference<BoardingAttendanceSnapshot>({ tenantId, actorId }, "boarding-attendance:" + date).catch(() => null);
+          const saved = await readOfflineReference<BoardingAttendanceSnapshot>({ tenantId, actorId }, attendanceReference(date)).catch(() => null);
           if (active && saved?.attendanceDate === date) { setSnapshot(saved); setCached(true); return; }
         }
         if (active) { setSnapshot({ attendanceDate: date, records: [] }); setListError(toERPUserMessage(e, "Data kehadiran belum dapat dimuat.")); }
@@ -185,7 +194,7 @@ export function SupabaseBoardingAttendanceManager() {
     </div>
     {role === "Ustadz" && <div className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">Daftar santri dan pencatatan kehadiran Anda dibatasi otomatis ke kamar atau gedung yang masih ditugaskan oleh Admin.</div>}
     {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-400/20 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
-    {cached && <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Daftar lokal terakhir digunakan. Perubahan diperiksa kembali saat tersambung.</p>}
+    {cached && <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Daftar terakhir yang tersimpan di perangkat digunakan. Perubahan diperiksa kembali saat tersambung.</p>}
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:bg-rose-950/30 dark:border-rose-400/20 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
 
     {canImport && <section className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-400/20 dark:bg-indigo-950/30"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -1,4 +1,5 @@
 import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOfflineEntries, offlineScopeKey,
+  enqueueOffline, readQueuedOffline, syncOfflineOperations,
   readOfflineReference, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineTahfidz, writeOfflineReference,
   replayDisposition, retryDelay } from "../src/lib/offlineOutbox";
 
@@ -50,6 +51,15 @@ async function run() {
   await syncOfflineTahfidz(scope, async () => 409);
   await discardBlockedOffline(scope, blocked);
   assert((await listOfflineEntries(scope)).length === 0, "discard");
+  const attendance = crypto.randomUUID();
+  await enqueueOffline(scope, attendance, "boarding-attendance", { clientRequestId: attendance, status: "Hadir" });
+  assert((await readQueuedOffline(scope, "boarding-attendance"))[0].record.status === "Hadir", "boarding payload");
+  assert((await readQueuedOffline(other, "boarding-attendance")).length === 0, "boarding isolation");
+  await syncOfflineOperations(scope, async (kind, payload) => {
+    assert(kind === "boarding-attendance" && payload.clientRequestId === attendance, "operation routing");
+    return 200;
+  });
+  assert((await listOfflineEntries(scope)).length === 0, "boarding acknowledged");
   setOfflineDeviceEnabled(scope, false); await clearOfflineReferences(scope);
   assert(await readOfflineReference(scope, "tahfidz-roster") === null, "reference cleared");
 }
