@@ -134,3 +134,9 @@ PPDB menyimpan jalur dan kuota per jenjang serta mendukung penetapan jalur calon
 - **All-in-one Platform**: Menggabungkan fitur pendidikan (CBT, Tahfidz), operasional asrama (Laundry, Boarding), dan bisnis/enterprise (Finance, E-Commerce). PPOB merupakan roadmap lanjutan dan tidak termasuk rilis awal.
 - **Smart AI Integration**: OCR untuk form, Executive AI untuk forecasting, Semantic Hub, & Tahfidz voice simulator.
 - **Premium User Experience**: UI minimalis berkelas enterprise, kaya akan visual chart interaktif (Recharts).
+
+### Potongan tagihan dan analitik arus kas
+
+Admin berizin dapat menerbitkan tagihan baru dengan potongan tetap berupa diskon atau beasiswa. Nominal awal, potongan, alasan dan nominal bersih tersimpan untuk penelusuran. Penerbitan ulang mempertahankan transaksi lama. Rekap potongan tersedia dalam PDF dan Excel menurut tanggal penerbitan dan unit.
+
+Pusat Data Analitik membandingkan arus kas bulanan yang telah berakhir dengan bulan sebelumnya serta rata-rata tiga bulan sebelumnya. Penanda tinjauan muncul untuk arus kas negatif atau selisih minimal 20% terhadap rata-rata. Perhitungan membantu pemeriksaan dan tidak membuat keputusan atau proyeksi otomatis. Ringkasan eksekutif tetap tersedia terpisah dari tampilan analisis.

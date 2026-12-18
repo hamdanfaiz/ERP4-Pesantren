@@ -187,3 +187,9 @@ Bantuan masa terakhir pada register Desember memakai penghitungan tahunan yang s
 Pada Keuangan dan Tagihan → Terbitkan tagihan, Admin dapat memilih Diskon atau Beasiswa dan memasukkan potongan per santri. Nominal harus lebih dari nol dan lebih kecil dari nominal awal. Daftar tagihan menampilkan nominal bersih, potongan, dan nominal awal. Penerbitan banyak santri memakai potongan yang sama untuk setiap santri terpilih.
 
 Potongan berlaku untuk tagihan baru. Tagihan yang sudah ada dilewati tanpa perubahan. Pencatatan nominal awal dan alasan berlangsung dalam transaksi yang sama dengan penerbitan melalui `20270606000000_finance_bill_discounts.sql`. Pembebasan penuh dan perubahan tagihan historis memerlukan prosedur persetujuan serta koreksi tersendiri.
+
+Pada tab Tagihan, Admin dengan izin ekspor buku besar dapat membuka Laporan potongan dan beasiswa. Pilih rentang tanggal penerbitan dan unit, lalu unduh PDF atau Excel. Rekap mengelompokkan nominal awal, potongan, dan nominal bersih per bulan, unit, serta jenis tanpa identitas santri. Perhitungan tersedia di `src/lib/financeDiscountReport.ts`.
+
+## Pusat Data Analitik
+
+Ringkasan Eksekutif mempertahankan indikator utama. Tren Keuangan memisahkan analisis perubahan bulanan, rata-rata tiga bulan dan penanda tinjauan dari ringkasan tersebut. Perhitungan berada di `src/utils/dashboardFinanceTrend.ts` dan ekspor di `src/components/FinanceTrendAnalysis.tsx`. Penanda menggunakan ambang tetap 20% atau arus kas negatif. Data bulan berjalan tidak dianggap sebagai bulan lengkap. Model prediksi terlatih dan proyeksi otomatis memerlukan data historis serta validasi tersendiri.
