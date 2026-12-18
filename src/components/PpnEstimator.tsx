@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { estimatePpn, type PpnBasis } from "../lib/ppnEstimate";
 
-export function PpnEstimator() {
+export function PpnEstimator({ onPrepare, prepareDisabled = false }: {
+  onPrepare?: (base: number, tax: number, direction: "ppn_input" | "ppn_output") => void; prepareDisabled?: boolean;
+} = {}) {
   const [price, setPrice] = useState("");
   const [basis, setBasis] = useState<PpnBasis | "">("");
   const [confirmed, setConfirmed] = useState(false);
@@ -32,6 +34,12 @@ export function PpnEstimator() {
     </form>
     {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
     {result && <p role="status" className="mt-3 text-sm font-semibold">Estimasi DPP {money(result.dpp)} · PPN {money(result.tax)}</p>}
+    {result && onPrepare && <div className="mt-3 flex flex-wrap gap-2">
+      {([['ppn_input', 'Siapkan PPN masukan'], ['ppn_output', 'Siapkan PPN keluaran']] as const).map(([direction, label]) =>
+        <button key={direction} type="button" disabled={prepareDisabled} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
+          onClick={() => onPrepare(result.dpp, result.tax, direction)}>{label}</button>)}
+    </div>}
+    {result && onPrepare && prepareDisabled && <p className="mt-2 text-xs">Selesaikan atau kosongkan formulir pajak yang sedang diisi terlebih dahulu.</p>}
     <p className="mt-2 text-xs text-slate-500">Hasil dibulatkan ke bawah ke rupiah penuh. Periksa pengecualian, fasilitas, dan ketentuan faktur sebelum mencatat pajak. Hasil tidak disimpan.</p>
   </details>;
 }

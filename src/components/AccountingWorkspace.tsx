@@ -480,7 +480,8 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
     prepareDisabled={!entity || Object.values(form).some(Boolean)} />
   <PphFinalRentEstimator onPrepare={can("erp.action.manage-accounting") ? (base, tax) => prepareTax("pph_final", base, tax) : undefined}
     prepareDisabled={!entity || Object.values(form).some(Boolean)} />
-  <PpnEstimator />
+  <PpnEstimator onPrepare={can("erp.action.manage-accounting") ? (base, tax, type) => prepareTax(type, base, tax) : undefined}
+    prepareDisabled={!entity || Object.values(form).some(Boolean)} />
   <div className={panel}><h3 className="font-semibold">Kebijakan pajak</h3>
     {rules.map(r => <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm"><span>{r.name} · {r.starts_on} ·
       {r.approved_at ? " Disetujui" : " Rancangan"}</span>
@@ -497,7 +498,7 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
       </div></details>}
   </div>
   {can("erp.action.manage-accounting") && <div className={panel} ref={taxFormRef}><h3 className="font-semibold">Catat pajak atau pelunasan</h3>
-    {preparedType && <p role="status" className="text-sm">Draf {preparedType === "pph23" ? "PPh 23" : "PPh final"} disiapkan. Pilih kebijakan yang berlaku dan baris jurnal terposting yang sesuai, lalu lengkapi tanggal serta bukti.</p>}
+    {preparedType && <p role="status" className="text-sm">Draf {taxTypes.find(t => t.id === preparedType)?.name} disiapkan. Pilih kebijakan yang berlaku dan baris jurnal terposting yang sesuai, lalu lengkapi tanggal serta bukti.</p>}
     {Object.values(form).some(Boolean) && <button className={field} onClick={() => { setForm({}); setPreparedType(null); setLines([]); setSearch(""); }}>Kosongkan formulir pajak</button>}
     <div className="flex flex-wrap gap-2"><input className={field} placeholder="Nomor atau uraian jurnal" value={search} onChange={e => setSearch(e.target.value)} />
       <button className={field} disabled={busy || !search.trim()} onClick={() => void findLines()}>Cari jurnal terposting</button>

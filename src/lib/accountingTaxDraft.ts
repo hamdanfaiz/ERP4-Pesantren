@@ -1,4 +1,4 @@
-export type PreparedTaxType = "pph23" | "pph_final";
+export type PreparedTaxType = "pph23" | "pph_final" | "ppn_input" | "ppn_output";
 
 // A prepared draft carries amounts only. The user must select an approved rule,
 // a posted journal line, the date and evidence before submitting it.
