@@ -3,12 +3,12 @@
   "project_ref": "ptsasgdvgrbdtgyqieie",
   "evidence": "2026-12-15 metadata snapshot; refresh before any promotion",
   "execution": "none; review and isolated rehearsal only",
-  "source_count": 230,
-  "source_inventory_sha256": "ac5b103f517289dd101648c7305a53ee9cf594d551dc8b9a60b5655507b0874d",
+  "source_count": 231,
+  "source_inventory_sha256": "8a57b638293618f1efba2786b80b368da32df67b2cd2f94b437d3903ed9e2eb0",
   "baseline_count": 100,
   "baseline_versions_sha256": "2964726a3bf2598bbd089496aeb650c31c5555ed772f4be4677c2babd425991d",
   "high_water": "20270316000000",
-  "pending_count": 130,
+  "pending_count": 131,
   "pending_at_or_before_high_water": 49,
   "historical_statement_exceptions": [
     {
@@ -808,12 +808,18 @@
       "file": "20270607000000_payment_gateway_virtual_accounts.sql",
       "sha256": "4e2a661de614c763af5a65bf79fa074cad7f9d7a5ecedeec0d212b058881c40c",
       "at_or_before_high_water": false
+    },
+    {
+      "version": "20270608000000",
+      "file": "20270608000000_enforce_gateway_tenant_foreign_keys.sql",
+      "sha256": "c219e751e569fdef9e44ffa923b652f42af68549f5850b642294c466258ff762",
+      "at_or_before_high_water": false
     }
   ],
   "rehearsal_inputs": [
     {
       "file": "scripts/plan-ptsas-cutover-rehearsal.mjs",
-      "sha256": "05079511bb5d8eba447f55d8e17e242588b34f36c722c466327d9ce91806772c"
+      "sha256": "383a196b29d3fe6dd25005f93cb858a0ab8d4a911c920b95cf13a83d5dfe101a"
     },
     {
       "file": "scripts/diagnose-ptsas-migration-replay.mjs",
@@ -825,7 +831,7 @@
     },
     {
       "file": "scripts/lib/ptsas-strict-rehearsal.mjs",
-      "sha256": "67481d4726f2e568b3c6098e1290da14328d8f9b7b49b0dd1b1a393e03e15abb"
+      "sha256": "ac584d615b88aa70aed071862fddb8dc33b408cd1e329687014db247f2344a33"
     },
     {
       "file": "scripts/test-ptsas-strict-rehearsal-sequence.mjs",

@@ -16,6 +16,12 @@ INSERT INTO students(id,tenant_id,source_candidate_id,nis,name,gender,grade,nik_
  ('e8400000-0000-4000-8000-000000000201','e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000101','9830000002','Santri Uji','L','VII',decode(repeat('34',44),'hex'),decode(repeat('56',32),'hex'),'Active');
 SELECT ok(NOT has_function_privilege('authenticated','public.reserve_finance_gateway_intent(uuid,uuid,text,uuid,text,text)','EXECUTE'),'browser cannot reserve');
 SELECT ok(NOT has_function_privilege('anon','public.apply_finance_gateway_status(text,numeric,text,text,text,text,text)','EXECUTE'),'anonymous cannot settle');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.finance_gateway_intents'::regclass
+  AND confrelid='public.finance_bills'::regclass AND conname='finance_gateway_intents_tenant_bill_fkey'
+  AND cardinality(conkey)=2),'bill relation includes tenant');
+SELECT ok(EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.finance_gateway_intents'::regclass
+  AND confrelid='public.profiles'::regclass AND conname='finance_gateway_intents_tenant_actor_fkey'
+  AND cardinality(conkey)=2),'actor relation includes tenant');
 DO $$ BEGIN
   PERFORM create_tenant_discounted_bills('e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',
     '[{"studentId":"e8400000-0000-4000-8000-000000000201","feeType":"SPP","period":"Gateway","grossAmount":100000,"discountAmount":10000,"discountReason":"discount"}]',
