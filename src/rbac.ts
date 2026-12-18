@@ -40,7 +40,7 @@ export const ROLE_MODULES: Record<UserRole, ModuleId[]> = {
 /** Modules that can be explicitly assigned to Pegawai accounts. This is a
  * ceiling only; it does not grant default access. */
 export const ROLE_MODULE_ASSIGNMENT_CEILINGS: Partial<Record<UserRole, readonly ModuleId[]>> = {
-  Pegawai: ['hris', 'cooperative', 'laundry', 'donation'],
+  Pegawai: ['hris', 'cooperative', 'laundry', 'donation', 'finance'],
 };
 
 export function isModuleAssignableToRole(role: UserRole, moduleId: ModuleId): boolean {
@@ -200,17 +200,17 @@ export const ROLE_PERMISSION_POLICIES = {
 
   // Financial tabs and high-risk actions are intentionally separated.
   "finance.tab.bills": ["Admin", "SuperAdmin", "Walisantri"],
-  "finance.tab.expenses": ["Admin", "SuperAdmin", "Ustadz"],
+  "finance.tab.expenses": ["Admin", "SuperAdmin", "Ustadz", "Pegawai"],
   "finance.tab.ledger": ["Admin", "SuperAdmin"],
   "finance.action.issue-bill": ["Admin", "SuperAdmin"],
   "finance.action.submit-payment": ["Walisantri"],
-  "finance.action.submit-expense": ["Admin", "SuperAdmin", "Ustadz"],
+  "finance.action.submit-expense": ["Admin", "SuperAdmin", "Ustadz", "Pegawai"],
   "finance.action.review-payment": ["Admin", "SuperAdmin"],
   "finance.action.approve-expense": ["Admin", "SuperAdmin"],
   "finance.action.manage-lock": ["Admin", "SuperAdmin"],
   "finance.action.export-ledger": ["Admin", "SuperAdmin"],
   "finance.field.student-billing": ["Admin", "SuperAdmin", "Walisantri"],
-  "finance.field.expense-requests": ["Admin", "SuperAdmin", "Ustadz"],
+  "finance.field.expense-requests": ["Admin", "SuperAdmin", "Ustadz", "Pegawai"],
   "finance.field.expense-approval": ["Admin", "SuperAdmin"],
   "finance.field.ledger": ["Admin", "SuperAdmin"],
   "finance.field.admin-summary": ["Admin", "SuperAdmin"],

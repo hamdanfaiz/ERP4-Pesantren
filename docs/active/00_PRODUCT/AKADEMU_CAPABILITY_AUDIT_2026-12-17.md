@@ -138,6 +138,8 @@ Perhitungan berada di `src/lib/boardingAttendanceReport.ts` dan tombol di `src/p
 
 ## Integrasi, keamanan dan penerapan
 
+Pegawai yang ditugaskan ke unit aktif dapat mengajukan pengeluaran untuk unit tersebut jika Admin memberikan izin Keuangan, tab Pengeluaran, kolom permintaan, dan tindakan pengajuan. Pegawai hanya membaca pengajuannya sendiri. Persetujuan, tagihan, dan buku besar tetap dibatasi. Penugasan unit diatur pada Manajemen Pengguna. Pengujian SQL sintetis mencakup penolakan lintas unit, lintas tenant, izin yang tidak lengkap, dan pengulangan permintaan.
+
 - Seluruh pilihan menggunakan data tenant aktif. Pembatasan akses tetap diterapkan pada API atau fungsi database yang relevan. Uji akun lintas unit dan peran sebelum membuka akses.
 - Aturan Diniyah disimpan secara berversi. Riwayat nilai dan transaksi lama dipertahankan. Pengumuman kelas baru memakai identitas referensi kelas dan relasi Wali–Santri yang aktif.
 - Migrasi 20270517–20270521 diuji di VQE. Uji transaksi tabungan menggunakan data sintetis dalam transaksi yang dibatalkan. Uji API penjadwalan memakai tenant sintetis yang telah dibersihkan. Rubrik Tahfidz berlaku saat ujian diselesaikan dan menyimpan versi yang dipakai. Jadwal historis hasil impor tidak otomatis diterbitkan. Pengujian produksi, rekonsiliasi ledger migrasi, serta bukti pemulihan cadangan tetap menjadi bagian prosedur penerapan Production.

@@ -49,7 +49,7 @@ function isUuid(value: string) {
 }
 
 function expectedRole(role: string) {
-  const roles: Record<string, string> = { Admin: "admin", SuperAdmin: "super_admin", Ustadz: "ustadz", Walisantri: "wali_santri" };
+  const roles: Record<string, string> = { Admin: "admin", SuperAdmin: "super_admin", Ustadz: "ustadz", Pegawai: "pegawai", Walisantri: "wali_santri" };
   return roles[role] || "";
 }
 
@@ -111,7 +111,7 @@ export async function listSupabaseFinanceSnapshot(
   const tenantId = await resolveTenantId(tenantIdentifier);
   const expected = expectedRole(role);
   if (!expected || !isUuid(actorUserId)) throw new SupabaseFinanceError(403, "Akun ini tidak dapat membaca keuangan tenant.");
-  if (!["Admin", "SuperAdmin", "Ustadz", "Walisantri"].includes(role)) throw new SupabaseFinanceError(403, "Role ini belum memiliki akses Finance Supabase.");
+  if (!["Admin", "SuperAdmin", "Ustadz", "Pegawai", "Walisantri"].includes(role)) throw new SupabaseFinanceError(403, "Role ini belum memiliki akses Finance Supabase.");
   const canRead = (permissionId: string) => isRolePermissionAllowed(role as UserRole, permissionId, modulePermissions);
   const canReadBills = canRead("finance.tab.bills") && canRead("finance.field.student-billing");
   const canReadExpenses = canRead("finance.tab.expenses") && canRead("finance.field.expense-requests");
@@ -125,14 +125,15 @@ export async function listSupabaseFinanceSnapshot(
   const profiles = await request("/rest/v1/profiles?" + profileParams.toString());
   if (!Array.isArray(profiles) || profiles.length !== 1 || String(profiles[0]?.role || "").toLowerCase() !== expected) throw new SupabaseFinanceError(403, "Profil Finance Supabase tidak cocok dengan tenant aktif.");
   const isAdmin = role === "Admin" || role === "SuperAdmin";
-  const unitRows = (canReadExpenses || canReadLedger || canReadBills) && (isAdmin || role === "Ustadz")
+  const isScopedRequester = role === "Ustadz" || role === "Pegawai";
+  const unitRows = (canReadExpenses || canReadLedger || canReadBills) && (isAdmin || isScopedRequester)
     ? await tenantRows("organization_units", tenantId, "id,code,name,unit_type,status", "name.asc,code.asc,id.asc")
     : [];
   const activeUnits = unitRows.filter((unit) => String(unit.status || "").toLowerCase() === "active");
   const actorUnitKey = String(profiles[0]?.organization_unit_id || "").trim();
   const financeUnits = isAdmin
     ? activeUnits
-    : role === "Ustadz" && actorUnitKey
+    : isScopedRequester && actorUnitKey
       ? activeUnits.filter((unit) => String(unit.id) === actorUnitKey)
       : [];
   const unitNames = new Map(unitRows.map((unit) => [String(unit.id), String(unit.name || unit.code)]));
@@ -159,14 +160,14 @@ export async function listSupabaseFinanceSnapshot(
       : Promise.resolve([]),
     canReadExpenses && isAdmin
       ? tenantRows("finance_expenses", tenantId, "id,unit_id,category,description,amount,expense_date,status,department,requester_user_id,requester_name,reviewed_by_user_id,reviewed_at,rejection_reason,created_at", "expense_date.desc,id.desc")
-      : canReadExpenses && role === "Ustadz" && financeUnits.length === 1
+      : canReadExpenses && isScopedRequester && financeUnits.length === 1
         ? tenantRows("finance_expenses", tenantId, "id,unit_id,category,description,amount,expense_date,status,department,requester_user_id,requester_name,reviewed_by_user_id,reviewed_at,rejection_reason,created_at", "expense_date.desc,id.desc", { requester_user_id: "eq." + actorUserId, unit_id: "eq." + String(financeUnits[0].id) })
         : Promise.resolve([]),
     canReadLedger && isAdmin ? tenantRows("finance_ledger", tenantId, "id,unit_id,entry_type,source_type,source_id,description,amount,payment_method,receipt_no,actor_user_id,posted_at", "posted_at.desc,id.desc") : Promise.resolve([]),
     canReadBills && isAdmin && canRead("finance.action.issue-bill") ? tenantRows("students", tenantId, "id,name,grade,status,class_id", "grade.asc,name.asc,id.asc") : Promise.resolve([]),
     canRead("finance.action.manage-lock") ? request("/rest/v1/finance_controls?" + new URLSearchParams({ select: "finance_locked", tenant_id: "eq." + tenantId, limit: "2" }).toString()) : Promise.resolve([]),
     canReadBills && isAdmin && canRead("finance.action.issue-bill") ? activeReferenceItems(tenantId, "finance_fee_type") : Promise.resolve([]),
-    canReadExpenses && (isAdmin || role === "Ustadz") && canRead("finance.action.submit-expense") ? activeReferenceItems(tenantId, "finance_expense_category") : Promise.resolve([]),
+    canReadExpenses && (isAdmin || isScopedRequester) && canRead("finance.action.submit-expense") ? activeReferenceItems(tenantId, "finance_expense_category") : Promise.resolve([]),
     canReadBills && isAdmin && canRead("finance.action.issue-bill")
       ? tenantRows("master_data_records", tenantId, "id,name,status", "name.asc,id.asc", { category: "eq.Kelas" }) : Promise.resolve([]),
   ]);
@@ -266,7 +267,7 @@ export async function createSupabaseFinanceBills(tenantIdentifier: string, actor
 export async function createSupabaseFinanceExpense(tenantIdentifier: string, actorId: string, role: string, requesterName: string, actorUnitKey: string | undefined, value: unknown) {
   const tenantId = await resolveTenantId(tenantIdentifier);
   const expected = expectedRole(role);
-  if (!expected || !["admin", "super_admin", "ustadz"].includes(expected) || !value || typeof value !== "object" || Array.isArray(value)) throw new SupabaseFinanceError(403, "Role ini tidak dapat mengajukan pengeluaran.");
+  if (!expected || !["admin", "super_admin", "ustadz", "pegawai"].includes(expected) || !value || typeof value !== "object" || Array.isArray(value)) throw new SupabaseFinanceError(403, "Role ini tidak dapat mengajukan pengeluaran.");
   const item = value as Row;
   const categoryReferenceId = String(item.categoryReferenceId || "").trim();
   const description = String(item.description || "").trim();
@@ -274,7 +275,7 @@ export async function createSupabaseFinanceExpense(tenantIdentifier: string, act
   const amount = Number(item.amount);
   const expenseDate = String(item.expenseDate || "").trim();
   if (!isUuid(categoryReferenceId) || !description || description.length > 1000 || !Number.isSafeInteger(amount) || amount <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) throw new SupabaseFinanceError(400, "Kategori, uraian, unit, nominal, atau tanggal tidak valid.");
-  const unitKey = role === "Ustadz" ? String(actorUnitKey || "").trim() : requestedUnitId;
+  const unitKey = role === "Ustadz" || role === "Pegawai" ? String(actorUnitKey || "").trim() : requestedUnitId;
   if (!unitKey) throw new SupabaseFinanceError(403, "Unit kerja belum ditetapkan pada profil akun ini.");
   const unitFilter = isUuid(unitKey)
     ? { id: "eq." + unitKey }

@@ -100,12 +100,12 @@ assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai receives no module access by
 const userManagementSource = readFileSync(new URL("../src/pages/UserManagementView.tsx", import.meta.url), "utf8");
 assert.match(userManagementSource, /Admin pesantren dapat membuat akun Ustadz, Pegawai, Santri, dan Wali Santri\./, "the user form accurately names every role a pesantren Admin may create");
 assert.match(userManagementSource, /Hanya SuperAdmin yang dapat mengangkat Admin atau SuperAdmin\./, "the user form explains platform-role escalation accurately");
-for (const moduleId of ["hris", "cooperative", "laundry", "donation"] as const) {
+for (const moduleId of ["hris", "cooperative", "laundry", "donation", "finance"] as const) {
   assert.equal(isModuleAssignableToRole("Pegawai", moduleId), true, `${moduleId} is in the operational staff ceiling`);
   assert.equal(isModuleAccessible("Pegawai", moduleId), false, `${moduleId} stays off until explicitly assigned`);
   assert.equal(isModuleAccessible("Pegawai", moduleId, { [moduleId]: true }), true, `${moduleId} can be granted per account`);
 }
-for (const moduleId of ["settings", "users", "finance", "master-data", "tahfidz"] as const) {
+for (const moduleId of ["settings", "users", "master-data", "tahfidz"] as const) {
   assert.equal(isModuleAssignableToRole("Pegawai", moduleId), false, `${moduleId} is outside the operational staff ceiling`);
   assert.equal(isModuleAccessible("Pegawai", moduleId, { [moduleId]: true }), false, `${moduleId} cannot be elevated with a stale or crafted grant`);
 }
@@ -1481,8 +1481,7 @@ for (const [appRole, databaseRole] of [
   assert.deepEqual(databaseModules, [...ROLE_MODULES[appRole]].sort(), `SQL role ceiling matches the ${appRole} application baseline.`);
 }
 
-// Pegawai has no default modules, but the database role ceiling must match the
-// separate set of modules an Admin may explicitly assign to that account.
+// Finance is API-only for employees. Direct database module access stays closed.
 const pegawaiRbacMigration = readFileSync("supabase/migrations/20270410000000_pegawai_operational_rbac.sql", "utf8");
 const pegawaiRoleBlock = pegawaiRbacMigration.match(
   /WHEN 'pegawai' THEN\s+v_role_modules := ARRAY\[([\s\S]*?)\]::TEXT\[\];/,
@@ -1492,9 +1491,19 @@ const pegawaiDatabaseModules = [...pegawaiRoleBlock[1].matchAll(/'([^']+)'/g)].m
 assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai has no modules enabled by default.");
 assert.deepEqual(
   pegawaiDatabaseModules,
-  [...(ROLE_MODULE_ASSIGNMENT_CEILINGS.Pegawai || [])].sort(),
-  "SQL Pegawai module ceiling matches the app's explicit assignment ceiling.",
+  [...(ROLE_MODULE_ASSIGNMENT_CEILINGS.Pegawai || [])].filter((id) => id !== "finance").sort(),
+  "SQL Pegawai module ceiling excludes API-only finance access.",
 );
+const employeeExpenseGrants = {
+  finance: true, "finance.tab.expenses": true,
+  "finance.field.expense-requests": true, "finance.action.submit-expense": true,
+};
+assert.equal(isRolePermissionAllowed("Pegawai", "finance.action.submit-expense", employeeExpenseGrants), true);
+assert.equal(isRolePermissionAllowed("Pegawai", "finance.action.submit-expense", { ...employeeExpenseGrants, "finance.field.expense-requests": false }), false);
+assert.equal(isRolePermissionAllowed("Pegawai", "finance.action.submit-expense", { ...employeeExpenseGrants, finance: false }), false);
+assert.equal(isRolePermissionAllowed("Pegawai", "finance.action.approve-expense", { ...employeeExpenseGrants, "finance.action.approve-expense": true }), false);
+assert.equal(isRolePermissionAllowed("Pegawai", "finance.tab.ledger", { ...employeeExpenseGrants, "finance.tab.ledger": true }), false);
+assert.equal(isRolePermissionAllowed("Pegawai", "finance.tab.bills", { ...employeeExpenseGrants, "finance.tab.bills": true }), false);
 
 const pegawaiRbacDatabaseTests = readFileSync("supabase/tests/pegawai_operational_rbac.test.sql", "utf8");
 const pgTapPlan = Number(pegawaiRbacDatabaseTests.match(/SELECT plan\((\d+)\);/)?.[1]);

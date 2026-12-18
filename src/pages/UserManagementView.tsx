@@ -436,7 +436,8 @@ export function UserManagementView() {
         role: createRole,
         tempPassword: createTempPassword,
         ...(canManageUserAccess ? { modulePermissions: finalPerms, rolePermissionOverrides: finalRolePermissionOverrides } : {}),
-        organizationUnitId: createRole === 'Ustadz' ? createOrganizationUnitId : undefined,
+        organizationUnitId: createRole === 'Ustadz' || (createRole === 'Pegawai' && createOrganizationUnitId)
+          ? createOrganizationUnitId : undefined,
         linkedSantriName: createLinkedName.trim() || undefined,
         linkedSantriNis: createLinkedNis.trim() || undefined,
       };
@@ -552,7 +553,7 @@ export function UserManagementView() {
       }
       if (canChangeUserStatus) payload.status = editStatus;
       if (canUpdateUserProfile && canReadUserUnit) {
-        payload.organizationUnitId = targetRole === 'Ustadz' ? editOrganizationUnitId : null;
+        payload.organizationUnitId = targetRole === 'Ustadz' || targetRole === 'Pegawai' ? editOrganizationUnitId || null : null;
       }
       if (Object.keys(payload).length === 0) {
         setEditError('Tidak ada perubahan yang diizinkan untuk akun ini.');
@@ -908,7 +909,7 @@ export function UserManagementView() {
                           <div className="text-[10px] text-slate-400 mt-1">
                             Pesantren: <span>{item.tenantName || 'Pesantren'}</span>
                           </div>
-                          {canReadUserUnit && item.role === 'Ustadz' && (
+                          {canReadUserUnit && (item.role === 'Ustadz' || item.role === 'Pegawai') && (
                             <div className="text-[10px] text-slate-400 mt-1">
                               Unit: {organizationUnits.find((unit) => unit.id === item.organizationUnitId)?.name || (item.organizationUnitId ? 'Unit tidak aktif / tidak dimuat' : 'Belum ditugaskan')}
                             </div>
@@ -1125,7 +1126,7 @@ export function UserManagementView() {
                   </label>
                   <select
                     value={createRole}
-                    onChange={(e) => { setCreateRole(e.target.value as UserRole); setGuardianInviteLink(''); setCreateError(null); }}
+                    onChange={(e) => { setCreateRole(e.target.value as UserRole); setCreateOrganizationUnitId(''); setGuardianInviteLink(''); setCreateError(null); }}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="Ustadz">Ustadz / Tenaga Pengajar</option>
@@ -1172,16 +1173,16 @@ export function UserManagementView() {
                 )}
               </div>
 
-              {createRole === 'Ustadz' && (
+              {(createRole === 'Ustadz' || (createRole === 'Pegawai' && canReadUserUnit)) && (
                 <div className="p-3.5 bg-emerald-500/5 border border-emerald-500/20 rounded-xl space-y-2">
                   <label htmlFor="create-user-organization-unit" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    Unit organisasi penugasan <span className="text-red-500">*</span>
+                    Unit organisasi penugasan {createRole === 'Ustadz' && <span className="text-red-500">*</span>}
                   </label>
                   <select
                     id="create-user-organization-unit"
                     value={createOrganizationUnitId}
                     onChange={(event) => { setCreateOrganizationUnitId(event.target.value); setCreateError(null); }}
-                    required
+                    required={createRole === 'Ustadz'}
                     disabled={isCreating || isLoadingOrganizationUnits || Boolean(unitLoadError) || organizationUnits.length === 0}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white disabled:opacity-60"
                   >
@@ -1197,7 +1198,7 @@ export function UserManagementView() {
                   ) : organizationUnits.length === 0 ? (
                     <p className="text-[10px] text-amber-600 dark:text-amber-400">Belum ada unit aktif. Buat unit organisasi pesantren terlebih dahulu sebelum membuat akun Ustadz.</p>
                   ) : (
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Akun Ustadz hanya dapat mengajukan pengeluaran untuk unit yang ditugaskan di sini.</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Pengajuan pengeluaran dibatasi pada unit yang ditugaskan.</p>
                   )}
                 </div>
               )}
@@ -1524,6 +1525,7 @@ export function UserManagementView() {
                     onChange={(e) => {
                       const nextRole = e.target.value as UserRole;
                       setEditRole(nextRole);
+                      setEditOrganizationUnitId(nextRole === editingUser.role ? editingUser.organizationUnitId || '' : '');
                       setEditRolePermissionOverrides(nextRole === editingUser.role
                         ? getStoredRolePermissionOverrides(editingUser.role, editingUser.modulePermissions)
                         : {});
@@ -1571,16 +1573,16 @@ export function UserManagementView() {
                 </div>}
               </div>
 
-              {canUpdateUserProfile && canReadUserUnit && editRole === 'Ustadz' && (
+              {canUpdateUserProfile && canReadUserUnit && (editRole === 'Ustadz' || editRole === 'Pegawai') && (
                 <div className="p-3.5 bg-emerald-500/5 border border-emerald-500/20 rounded-xl space-y-2">
                   <label htmlFor="edit-user-organization-unit" className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    Unit organisasi penugasan <span className="text-red-500">*</span>
+                    Unit organisasi penugasan {editRole === 'Ustadz' && <span className="text-red-500">*</span>}
                   </label>
                   <select
                     id="edit-user-organization-unit"
                     value={editOrganizationUnitId}
                     onChange={(event) => { setEditOrganizationUnitId(event.target.value); setEditError(null); }}
-                    required
+                    required={editRole === 'Ustadz'}
                     disabled={isUpdating || isLoadingOrganizationUnits || Boolean(unitLoadError) || organizationUnits.length === 0}
                     className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white disabled:opacity-60"
                   >
@@ -1596,7 +1598,7 @@ export function UserManagementView() {
                   ) : organizationUnits.length === 0 ? (
                     <p className="text-[10px] text-amber-600 dark:text-amber-400">Belum ada unit aktif. Buat unit organisasi pesantren terlebih dahulu sebelum menetapkan akun Ustadz.</p>
                   ) : (
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Finance memakai unit aktif ini untuk membatasi pengajuan dan pembacaan pengeluaran Ustadz.</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Keuangan memakai unit ini untuk membatasi pengajuan dan pembacaan pengeluaran.</p>
                   )}
                 </div>
               )}
