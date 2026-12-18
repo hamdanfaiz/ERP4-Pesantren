@@ -193,6 +193,7 @@ import {
   SupabaseLaundryError,
   transitionSupabaseLaundryOrder,
 } from "./src/server/supabaseLaundry";
+import { listBoardingVisits, requestBoardingVisit, transitionBoardingVisit } from "./src/server/boardingGuardianVisits";
 import {
   listSupabaseBoardingPermits,
   requestSupabaseBoardingPermit,
@@ -4872,6 +4873,38 @@ async function startServer() {
       requireMasterDataStudentTab(actor);
       const records = await listSupabaseStudentRoomAssignmentHistory(actor.tenantId, req.params.studentId);
       return res.json({ records });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/visits", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadMasterDataActor(String((req as any).user?.uid || ""), "boarding");
+      requireActorRolePermission(actor, "boarding.tab.visits");
+      return res.json(await listBoardingVisits(actor));
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+  app.post("/api/boarding/visits", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadMasterDataActor(String((req as any).user?.uid || ""), "boarding");
+      requireActorRolePermission(actor, "boarding.tab.visits");
+      requireActorRolePermission(actor, "boarding.field.visit-contacts");
+      requireActorRolePermission(actor, "boarding.action.request-visit");
+      return res.status(201).json(await requestBoardingVisit(actor, req.body));
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+  app.post("/api/boarding/visits/:visitId/status", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadMasterDataActor(String((req as any).user?.uid || ""), "boarding");
+      requireActorRolePermission(actor, "boarding.tab.visits");
+      requireActorRolePermission(actor, "boarding.field.visit-contacts");
+      requireActorRolePermission(actor, req.body?.status === "cancelled" ? "boarding.action.request-visit" : "boarding.action.process-visit");
+      return res.json(await transitionBoardingVisit(actor, req.params.visitId, req.body));
     } catch (error) { return masterDataRouteError(res, error); }
   });
 

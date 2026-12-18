@@ -52,6 +52,12 @@ assert.deepEqual(
   "permission labels stay localized for every assignable permission",
 );
 
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visit"), true);
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.visits", { boarding: true }), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.process-visit"), false);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.process-visit", { "boarding.field.visit-contacts": false }), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visit", { "boarding.tab.visits": false }), false);
+
 const retiredModule = "ecosystem" as ModuleId;
 
 const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));

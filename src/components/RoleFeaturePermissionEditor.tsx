@@ -295,6 +295,9 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "participant-results": "Hasil peserta ujian",
   "payment-proof": "Bukti pembayaran",
   "peer-review": "Penilaian antar-santri",
+  "visit-contacts": "Identitas pengunjung",
+  "request-visit": "Pengajuan kunjungan",
+  "process-visit": "Pemrosesan kunjungan",
   "permit-identifiers": "NIS santri pada perizinan",
   permits: "Perizinan",
   "private-learning-notes": "Catatan belajar pribadi",
@@ -382,6 +385,7 @@ function humanizePermissionName(value: string): string {
 }
 
 function humanizeModulePermissionName(moduleId: string, value: string): string {
+  if (moduleId === "boarding" && value === "visits") return "Kunjungan Wali";
   if (moduleId === "users") {
     const labels: Record<string, string> = {
       directory: "Direktori akun pesantren",
