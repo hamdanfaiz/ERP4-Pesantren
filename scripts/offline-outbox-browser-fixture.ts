@@ -5,6 +5,7 @@ import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOffl
 import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
+import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -54,6 +55,49 @@ async function run() {
   await saveOfflineLibraryCatalog(librarian, Array.from({ length: 501 }, () => books[0]));
   const libraryCache = await loadOfflineLibraryCatalog(librarian);
   assert(libraryCache?.partial && libraryCache.books.length === 500, "library bound");
+  const circulationUser = { ...teacher, modulePermissions: { "library.tab.circulation": true,
+    "library.field.circulation-roster": true, "library.action.manage-circulation": true } };
+  const circulation = { id: "loan-1", bookId: "book-1", bookTitle: "Buku Uji", studentId: "student-1",
+    student: "Santri Uji", nis: "001", borrowDate: "2026-11-01", dueDate: "2026-11-15", status: "Active", secret: "jangan simpan" };
+  const circulationData = { businessDate: "2026-11-02", books, students: [{ id: "student-1", name: "Santri Uji", nis: "001", secret: "jangan simpan" }],
+    circulations: [circulation, { ...circulation, id: "returned", status: "Returned" }] };
+  assert(canQueueLibraryCirculation(circulationUser), "circulation permission");
+  assert(!canQueueLibraryCirculation({ ...circulationUser, modulePermissions: { ...circulationUser.modulePermissions,
+    "library.field.circulation-roster": false } }), "circulation roster permission");
+  const projection = projectLibraryCirculation(circulationData);
+  assert(projection.circulations.length === 1 && !("secret" in projection.students[0])
+    && !("secret" in projection.circulations[0]), "circulation projection");
+  const rejects = (operation: () => void) => { try { operation(); return false; } catch { return true; } };
+  const checkout = { bookId: "book-1", studentId: "student-1", borrowedOn: "2026-11-02", dueOn: "2026-11-16" };
+  validateQueuedLibraryCirculation(projection, "checkout", checkout, []);
+  assert(rejects(() => validateQueuedLibraryCirculation(projection, "checkout", checkout,
+    [{ action: "checkout", payload: checkout }])), "duplicate checkout blocked");
+  assert(rejects(() => validateQueuedLibraryCirculation(projection, "checkout", { ...checkout, studentId: "other" }, [])), "unknown student blocked");
+  assert(rejects(() => validateQueuedLibraryCirculation(projection, "checkout", { ...checkout, dueOn: "2027-11-16" }, [])), "due date bound");
+  const returned = { circulationId: "loan-1", returnedOn: "2026-11-02" };
+  validateQueuedLibraryCirculation(projection, "return", returned, []);
+  assert(rejects(() => validateQueuedLibraryCirculation(projection, "return", returned,
+    [{ action: "return", payload: returned }])), "duplicate return blocked");
+  assert(rejects(() => validateQueuedLibraryCirculation(projection, "return", { ...returned, returnedOn: "2026-10-01" }, [])), "return date bound");
+  await saveOfflineLibraryCirculation(circulationUser, circulationData);
+  assert((await loadOfflineLibraryCirculation(circulationUser))?.circulations[0].id === "loan-1", "circulation cache");
+  assert(await loadOfflineLibraryCirculation({ ...circulationUser, uid: other.actorId }) === null, "circulation isolation");
+  assert(await loadOfflineLibraryCirculation({ ...circulationUser, unitId: "unit-b" }) === null, "circulation unit change");
+  assert(await loadOfflineLibraryCirculation({ ...circulationUser, modulePermissions: { ...circulationUser.modulePermissions,
+    "library.action.manage-circulation": false } }) === null, "circulation permission revoked");
+  let inside = 0, maxInside = 0;
+  await Promise.all(Array.from({ length: 4 }, () => withLibraryQueueLock(scope, async () => {
+    inside++; maxInside = Math.max(maxInside, inside);
+    await new Promise(resolve => setTimeout(resolve, 10)); inside--;
+  })));
+  assert(maxInside === 1, "circulation queue serialized");
+  const loanRequest = crypto.randomUUID();
+  await enqueueOffline(scope, loanRequest, "library-circulation", { clientRequestId: loanRequest, action: "checkout",
+    payload: { clientRequestId: loanRequest, bookId: "book-1", studentId: "student-1" } });
+  await syncOfflineOperations(scope, async (kind, record) => {
+    assert(kind === "library-circulation" && record.action === "checkout", "circulation replay routing"); return 201;
+  });
+  assert((await listOfflineEntries(scope)).length === 0, "circulation acknowledged");
   const lmsUser = { ...teacher, modulePermissions: { "lms.tab.courses": true } };
   const courses = [{ id: "course-1", title: "Fikih", grade: "Kelas A", category: "Diniyah", status: "published",
     modules: [{ materials: ["private"] }], studentName: "jangan simpan" }];

@@ -3107,6 +3107,10 @@ async function startServer() {
       requireLibraryRolePermission(actor, "library.tab.circulation");
       requireLibraryRolePermission(actor, "library.field.circulation-roster");
       requireLibraryRolePermission(actor, "library.action.manage-circulation");
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       const result = await checkoutSupabaseLibraryBook(actor.tenantId, actor.uid, actor.role, req.body?.checkout);
       return res.status(result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return libraryRouteError(res, error); }
@@ -3122,6 +3126,10 @@ async function startServer() {
       requireLibraryRolePermission(actor, "library.tab.circulation");
       requireLibraryRolePermission(actor, "library.field.circulation-roster");
       requireLibraryRolePermission(actor, "library.action.manage-circulation");
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       const result = await returnSupabaseLibraryBook(actor.tenantId, actor.uid, actor.role, req.body?.return);
       return res.status(result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return libraryRouteError(res, error); }
