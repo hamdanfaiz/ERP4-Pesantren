@@ -238,6 +238,7 @@ import {
   getSupabaseAcademicSnapshot,
   applySupabaseAcademicReportAction,
   getPublishedAcademicReportCards,
+  getPublishedAcademicClassStudentIds,
   getSupabaseAcademicReportWorkspace,
   getSupabaseUnmappedAcademicClasses,
   listAcademicDiniyahRules,
@@ -1981,6 +1982,33 @@ async function startServer() {
           ? projectAcademicStudentIdentifiers(workspace.students, actor.role, actor.modulePermissions)
           : [],
       });
+    } catch (error) { return academicRouteError(res, error); }
+  });
+
+  app.get("/api/academic/class-report-export", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    const classId = typeof req.query.classId === "string" ? req.query.classId : "";
+    if (!classId || classId.length > 160 || /[\x00-\x1f\x7f]/.test(classId) || classId !== classId.trim()) {
+      return res.status(400).json({ error: "Kelas tidak valid." });
+    }
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadAcademicActor(uid);
+      if (!["academic.tab.report-card", "academic.field.student-roster", "academic.action.export-class-report"].every(
+        permission => isRolePermissionAllowed(actor.role as UserRole, permission as Parameters<typeof isRolePermissionAllowed>[1], actor.modulePermissions),
+      )) return res.status(403).json({ error: "Akun ini tidak memiliki izin mengekspor rapor kelas." });
+      const workspace = await getSupabaseAcademicReportWorkspace(actor.tenantId, actor.uid, actor.role);
+      const homerooms = Array.isArray(workspace.homerooms) ? workspace.homerooms : [];
+      const room = homerooms.find((item: any) => item.classId === classId);
+      if (!room) return res.status(403).json({ error: "Kelas tidak tersedia dalam cakupan akses Anda." });
+      if (!workspace.term?.id) return res.status(409).json({ error: "Semester terbuka belum tersedia." });
+      const publishedIds = await getPublishedAcademicClassStudentIds(actor.tenantId, workspace.term.id, classId);
+      const students = (Array.isArray(workspace.students) ? workspace.students : [])
+        .filter((item: any) => item.classId === classId && publishedIds.has(item.studentId) && item.status === "published" && Array.isArray(item.lines));
+      return res.json({ term: workspace.term, className: room.className,
+        students: projectAcademicStudentIdentifiers(students, actor.role, actor.modulePermissions) });
     } catch (error) { return academicRouteError(res, error); }
   });
 

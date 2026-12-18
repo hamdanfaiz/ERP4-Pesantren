@@ -402,7 +402,7 @@ assert.match(academicSource, /!\(\["assessment", "report-card"\]\s+as string\[\]
   'Academic tabs that expose students must remain hidden when roster access is denied.');
 assert.match(academicSource, /effectiveActiveTab === "teachers"\s*\?\s*<TeacherDirectory[\s\S]*?effectiveActiveTab === "subjects"\s*\?\s*<SubjectReferenceList[\s\S]*?effectiveActiveTab === "curricula"\s*\?\s*(?:<>\s*)?<CurriculumReferenceList/,
   'Moved academic reference tabs must render their tenant-backed views in the Academic module.');
-assert.match(academicSource, /effectiveActiveTab === "report-card"\s*\?\s*<SupabaseAcademicReportPanel\s+isAdmin=\{isAdmin\}\s*\/>/,
+assert.match(academicSource, /effectiveActiveTab === "report-card"\s*\?\s*<SupabaseAcademicReportPanel\s+isAdmin=\{isAdmin\}\s+canExportClass=\{isRolePermissionAllowed\(role, "academic\.action\.export-class-report", user\?\.modulePermissions\)\}\s*\/>/,
   'E-Rapor must render its tenant-backed report workspace.');
 const academicReportSource = fs.readFileSync(path.join(root, 'src', 'pages', 'SupabaseAcademicReportPanel.tsx'), 'utf8');
 assert.match(academicReportSource, /reportRequest\("\/api\/academic\/report-cards"/,

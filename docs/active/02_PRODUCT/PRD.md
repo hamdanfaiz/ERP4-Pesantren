@@ -10,7 +10,7 @@
 
 > Peringkat Tahfidz dapat diunduh dalam PDF dan Excel sesuai cakupan akun dan izin ekspor, hingga 5.000 peserta. Ekspor menolak hasil yang tidak lengkap.
 
-> E-Rapor Akademik terbit mendukung ekspor per santri dalam format PDF dan Excel.
+> E-Rapor Akademik terbit mendukung ekspor per santri dan rekap per kelas dalam format PDF dan Excel. Rekap kelas memerlukan izin ekspor tersendiri dan mengikuti cakupan wali kelas serta semester terbuka. Hanya rapor terbit yang masih sesuai kelas publikasinya yang disertakan.
 
 > Akuntansi mencakup program Tabungan Santri dengan persetujuan terpisah, setoran per kelas, aturan saldo minimum dan bulan penarikan, serta jurnal berpasangan. Saldo awal historis memerlukan rekonsiliasi sebelum dimasukkan.
 

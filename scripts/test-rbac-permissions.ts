@@ -942,6 +942,7 @@ assertRoutePermissions('app.get("/api/academic/students"', ["academic.tab.assess
 assertRoutePermissions('app.get("/api/academic/classes"', ["academic.tab.schedule", "academic.tab.journal"]);
 assertRoutePermissions('app.get("/api/academic/schedule-conflicts"', ["academic.tab.conflict-resolver", "academic.action.resolve-conflicts"]);
 assertRoutePermissions('app.get("/api/academic/report-cards"', ["academic.tab.report-card", "academic.field.student-roster"]);
+assertRoutePermissions('app.get("/api/academic/class-report-export"', ["academic.tab.report-card", "academic.field.student-roster", "academic.action.export-class-report"]);
 assertRoutePermissions('app.post("/api/academic/report-cards"', ["academic.tab.report-card", "academic.field.student-roster", "academic.action.manage-report-card"]);
 assertRoutePermissions('app.post("/api/academic/classes/unit-assignment"', ["academic.action.map-class-units"]);
 assertRoutePermissions('app.post("/api/academic/:kind"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment", "canReadAcademicStudentRoster"]);

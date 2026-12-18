@@ -276,6 +276,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "manage-halaqah": "Pengelolaan halaqah",
   "manage-lock": "Pengaturan penguncian periode",
   "manage-report-card": "Pengelolaan rapor",
+  "export-class-report": "Ekspor rapor kelas",
   "manage-diniyah": "Pengaturan penilaian Diniyah",
   "manage-sessions": "Pengelolaan jadwal",
   "print-certificate": "Cetak sertifikat Tahfidz",
