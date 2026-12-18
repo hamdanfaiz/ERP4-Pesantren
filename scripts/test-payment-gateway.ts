@@ -27,6 +27,13 @@ async function main() {
   assert.throws(() => validateVirtualAccountStatus({ ...response, va_numbers: [{ bank: "bni", va_number: "12345678" }] }, order, 100000, "bca", "merchant-test"));
   assert.throws(() => validateVirtualAccountStatus({ ...response, transaction_status: "settlement" }, order, 100000, "bca", "merchant-test"));
   assert.equal(validateVirtualAccountStatus({ ...response, status_code: "200", transaction_status: "settlement" }, order, 100000, "bca", "merchant-test").state, "settled");
+  const permata = { ...response, payment_type: "permata", permata_va_number: "850003072869607", va_numbers: undefined };
+  assert.equal(validateVirtualAccountStatus(permata, order, 100000, "permata", "merchant-test").virtualAccount, "850003072869607");
+  assert.equal(validateVirtualAccountStatus({ ...permata, payment_type: "bank_transfer", status_code: "200", transaction_status: "settlement" },
+    order, 100000, "permata", "merchant-test").state, "settled");
+  assert.throws(() => validateVirtualAccountStatus(permata, order, 100000, "bca", "merchant-test"));
+  assert.throws(() => validateVirtualAccountStatus({ ...response, va_numbers: undefined }, order, 100000, "bca", "merchant-test"));
+  assert.throws(() => validateVirtualAccountStatus({ ...response, currency: undefined, status_code: "200", transaction_status: "settlement" }, order, 100000, "bca", "merchant-test"));
   const original = globalThis.fetch;
   const calls: string[] = [];
   try {
@@ -38,6 +45,14 @@ async function main() {
     const result = await ensureVirtualAccount({ production: false, serverKey: "test", signatureKey: "test", tenantId: "test", merchantId: "merchant-test" }, order, 100000, "bca");
     assert.equal(result.state, "pending");
     assert.deepEqual(calls, [`https://api.sandbox.midtrans.com/v2/${order}/status`, "https://api.sandbox.midtrans.com/v2/charge"]);
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), "https://api.sandbox.midtrans.com/v2/charge");
+      assert.deepEqual(JSON.parse(String(init?.body)), { payment_type: "permata", transaction_details: { order_id: order, gross_amount: 100000 } });
+      return Response.json(permata);
+    };
+    const { chargeVirtualAccount } = await import("../src/server/midtransVirtualAccount");
+    assert.equal((await chargeVirtualAccount({ production: false, serverKey: "test", signatureKey: "test", tenantId: "test", merchantId: "merchant-test" },
+      order, 100000, "permata")).virtualAccount, "850003072869607");
   } finally { globalThis.fetch = original; }
   const saved = { ...process.env };
   try {

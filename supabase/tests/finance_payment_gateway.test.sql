@@ -79,5 +79,23 @@ DO $$ BEGIN
 END $$;
 SELECT is((SELECT status FROM finance_bills WHERE id=(SELECT bill FROM gateway_test_ids))::text,'paid','production settlement posts bill');
 SELECT is((SELECT count(*)::int FROM finance_ledger WHERE source_type='bill' AND source_id=(SELECT bill FROM gateway_test_ids)),1,'duplicate notification posts once');
+RESET ROLE;
+DO $$ BEGIN
+  PERFORM create_tenant_discounted_bills('e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',
+    '[{"studentId":"e8400000-0000-4000-8000-000000000201","feeType":"SPP","period":"Gateway Permata","grossAmount":100000,"discountAmount":10000,"discountReason":"discount"}]',
+    'e8400000-0000-4000-8000-000000000302');
+END $$;
+CREATE TEMP TABLE permata_bill AS SELECT id AS bill FROM finance_bills WHERE tenant_id='e8400000-0000-4000-8000-000000000001'
+  AND id NOT IN (SELECT bill FROM gateway_test_ids);
+GRANT ALL ON permata_bill TO service_role;
+SET LOCAL ROLE service_role;
+INSERT INTO gateway_test_intents SELECT 'permata',reserve_finance_gateway_intent(
+ 'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',bill,'permata','sandbox') FROM permata_bill;
+SELECT is((SELECT payload->>'bank' FROM gateway_test_intents WHERE env='permata'),'permata','Permata reservation accepted');
+SELECT is((SELECT reserve_finance_gateway_intent('e8400000-0000-4000-8000-000000000001',
+ 'e8400000-0000-4000-8000-000000000011','admin',bill,'permata','sandbox')->>'order_id' FROM permata_bill),
+ (SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='permata'),'Permata reservation is idempotent');
+SELECT is((SELECT apply_finance_gateway_status(payload->>'order_id',90000,'permata','sandbox','pending','850003072869607','permata-test')->>'virtual_account'
+ FROM gateway_test_intents WHERE env='permata'),'850003072869607','Permata VA stored');
 SELECT * FROM finish();
 ROLLBACK;

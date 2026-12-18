@@ -37,10 +37,10 @@ async function request(config: MidtransConfig, path: string, body?: unknown): Pr
 export async function chargeVirtualAccount(config: MidtransConfig, order: string, amount: number, bank: VaBank) {
   if (!orderValid(order) || !Number.isSafeInteger(amount) || amount < 1 || !isVaBank(bank))
     throw new Error("Permintaan pembayaran tidak valid.");
-  const result = await request(config, "/v2/charge", {
-    payment_type: "bank_transfer", transaction_details: { order_id: order, gross_amount: amount },
-    bank_transfer: { bank },
-  });
+  const details = { order_id: order, gross_amount: amount };
+  const result = await request(config, "/v2/charge", bank === "permata"
+    ? { payment_type: "permata", transaction_details: details }
+    : { payment_type: "bank_transfer", transaction_details: details, bank_transfer: { bank } });
   return validateVirtualAccountStatus(result, order, amount, bank, config.merchantId);
 }
 
@@ -66,15 +66,21 @@ export function validateVirtualAccountStatus(value: any, order: string, amount: 
   const va = Array.isArray(value?.va_numbers) ? value.va_numbers.find((item: any) => item?.bank === bank) : undefined;
   const bankTransfer = value?.bank_transfer;
   const declaredBank = bankTransfer?.bank || value?.bank;
+  const permataNumber = value?.permata_va_number;
+  const typeAllowed = value?.payment_type === "bank_transfer" || (bank === "permata" && value?.payment_type === "permata");
+  if (permataNumber != null && bank !== "permata") throw new Error("Bank pembayaran tidak sesuai dengan permintaan.");
   if ((Array.isArray(value?.va_numbers) && !va) || (declaredBank && declaredBank !== bank))
     throw new Error("Bank pembayaran tidak sesuai dengan permintaan.");
-  const number = String(va?.va_number || (declaredBank === bank ? bankTransfer?.va_number || value?.va_number || value?.payment_code || "" : ""));
-  if (!merchantId || value?.merchant_id !== merchantId || value?.order_id !== order || value?.payment_type !== "bank_transfer" ||
+  const number = String(va?.va_number || (bank === "permata" ? permataNumber || "" : "") ||
+    (declaredBank === bank ? bankTransfer?.va_number || value?.va_number || value?.payment_code || "" : ""));
+  if (!merchantId || value?.merchant_id !== merchantId || value?.order_id !== order || !typeAllowed ||
       (value?.currency && value.currency !== "IDR") || !/^\d+(?:\.0+)?$/.test(gross) ||
       BigInt(gross.split(".")[0]) !== BigInt(amount) || (number && !/^\d{5,32}$/.test(number)))
     throw new Error("Respons pembayaran tidak sesuai dengan permintaan.");
   const state = midtransState(value.transaction_status, value.fraud_status);
-  if (state === "settled" && String(value.status_code) !== "200")
+  if ((state === "pending" || state === "settled") && !number)
+    throw new Error("Identitas Virtual Account belum terverifikasi.");
+  if (state === "settled" && (String(value.status_code) !== "200" || value.currency !== "IDR"))
     throw new Error("Status pelunasan belum terverifikasi.");
   return { order, amount, bank, state,
     virtualAccount: number || null, transactionId: typeof value.transaction_id === "string" ? value.transaction_id : null };
