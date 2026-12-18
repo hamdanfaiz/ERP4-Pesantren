@@ -108,6 +108,8 @@ Di bagian Daftar tindak lanjut, Admin berizin dapat mengunduh tagihan lewat jatu
 
 Wali melihat pengingat tagihan yang jatuh tempo dalam tiga hari, hari ini, atau telah menunggak ketika membuka Keuangan. Pemberitahuan dihitung dari tagihan terhubung yang belum lunas dan mengecualikan pembayaran yang menunggu verifikasi. Pengiriman pengingat terjadwal melalui kanal eksternal belum tersedia.
 
+Pencatatan awal kehadiran pegawai mendukung antrean luring terenkripsi pada perangkat tepercaya. Salinan tanggal dan daftar pegawai dibatasi cakupan izin serta masa berlaku empat jam sejak data berhasil dimuat. Perubahan catatan yang sudah ada memerlukan koneksi. Fungsi `record_hris_attendance_offline` memeriksa konflik dalam transaksi dan mempertahankan idempotensi fungsi kehadiran yang sudah ada. Uji SQL tersedia di `supabase/tests/hris_offline_attendance.test.sql` dan uji antrean di `scripts/offline-outbox-browser-fixture.ts`.
+
 ### Laporan penerimaan tagihan
 
 Pada tab Buku Besar, Admin yang memiliki izin membaca tagihan dan mengekspor buku besar dapat membuka Laporan penerimaan tagihan. Pilih rentang tanggal dan unit, lalu unduh PDF atau Excel. Laporan mengambil penerimaan tercatat dari buku kas, mengelompokkan menurut jenis tagihan, dan mengecualikan titipan koperasi. Catatan tanpa hubungan tagihan yang tersedia ditandai tidak terpetakan. Perhitungan berada di `src/lib/financeCollections.ts`.

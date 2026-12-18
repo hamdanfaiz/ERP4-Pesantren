@@ -501,7 +501,7 @@ function timestamp(value: unknown, label: string) {
   return parsed.toISOString();
 }
 
-export async function recordSupabaseHrisAttendance(tenantIdentifier: string, actorUserIdValue: unknown, inputValue: unknown) {
+export async function recordSupabaseHrisAttendance(tenantIdentifier: string, actorUserIdValue: unknown, inputValue: unknown, offline = false) {
   const tenantId = await resolveTenantId(tenantIdentifier);
   const input = inputValue && typeof inputValue === "object" && !Array.isArray(inputValue) ? inputValue as Row : null;
   if (!input) throw new SupabaseHrisError(400, "Data kehadiran tidak valid.");
@@ -512,7 +512,7 @@ export async function recordSupabaseHrisAttendance(tenantIdentifier: string, act
   if (!isUuid(actorId) || !isUuid(employeeId) || !isUuid(requestId) || !dateOnly(workDate)) {
     throw new SupabaseHrisError(400, "Identitas atau tanggal kehadiran tidak valid.");
   }
-  const result = await request("/rest/v1/rpc/record_hris_attendance", {
+  const result = await request("/rest/v1/rpc/" + (offline ? "record_hris_attendance_offline" : "record_hris_attendance"), {
     method: "POST",
     body: JSON.stringify({
       p_tenant_id: tenantId, p_actor_user_id: actorId, p_employee_id: employeeId, p_work_date: workDate,

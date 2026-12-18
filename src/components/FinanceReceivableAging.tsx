@@ -85,7 +85,7 @@ export function FinanceReceivableAging({ bills, date, unit, ledger, timeZone }: 
             disabled={!followUp.length} onClick={() => void exportFollowUp(format)} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">Unduh {format === "pdf" ? "PDF" : "Excel"} tindak lanjut</button>)}</div>
         </>}
       </div>}
-    </> : <p role="alert" className="mt-2 text-sm text-red-600">{historical ? "Riwayat penerimaan belum cocok dengan saldo tagihan. Periksa rekonsiliasi sebelum mengunduh." : "Data piutang belum dapat dihitung dengan aman."}</p>}
+    </> : <p role="alert" className="mt-2 text-sm text-red-600">{historical ? "Riwayat penerimaan belum cocok dengan saldo tagihan. Cocokkan riwayat penerimaan dengan saldo tagihan sebelum mengunduh." : "Data piutang belum dapat dihitung dengan aman."}</p>}
     {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
   </details>;
 }

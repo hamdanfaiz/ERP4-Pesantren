@@ -5864,10 +5864,14 @@ async function startServer() {
       requireHrisPermission(actor, "hris.tab.attendance");
       requireHrisPermission(actor, "hris.field.employee-directory");
       requireHrisPermission(actor, "hris.field.attendance-records");
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       if (actor.role === "Pegawai") {
         await assertSupabaseHrisAttendanceScope(actor.tenantId, actor.uid, req.body?.employeeId);
       }
-      return res.json(await recordSupabaseHrisAttendance(actor.tenantId, actor.uid, req.body));
+      return res.json(await recordSupabaseHrisAttendance(actor.tenantId, actor.uid, req.body, scope !== undefined));
     } catch (error) { return hrisRouteError(res, error); }
   });
 
