@@ -8,6 +8,7 @@ import { isRolePermissionAllowed } from "../rbac";
 import { toERPUserMessage } from "../utils/userMessages";
 import { formatTenantDateTime, normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 import { boardingReturnDelay } from "../lib/boardingReturnTiming";
+import { BoardingDelayReport } from "../components/BoardingDelayReport";
 import {
   listSupabaseBoardingPermits,
   migrateSupabaseBoardingPermits,
@@ -200,6 +201,8 @@ export function SupabaseBoardingPermitsManager() {
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-400/20"><div className="text-xs font-medium uppercase tracking-wide text-amber-800 dark:text-amber-200">Menunggu proses</div><div className="mt-2 text-2xl font-bold text-amber-900 dark:text-amber-200">{pendingCount}</div></div>
         <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4"><div className="text-xs font-medium uppercase tracking-wide text-sky-800">Sedang di luar</div><div className="mt-2 text-2xl font-bold text-sky-900">{activeCount}</div></div>
       </div>
+
+      {canManage && canReadPermitIdentifiers && !loading && !listError && <BoardingDelayReport permits={snapshot.permits} timeZone={timeZone} canExport={isRolePermissionAllowed(role, "boarding.action.export-permit-report", user?.modulePermissions)} />}
 
       {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-400/20 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:bg-rose-950/30 dark:border-rose-400/20 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}

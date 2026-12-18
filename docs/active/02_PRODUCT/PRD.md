@@ -140,3 +140,7 @@ PPDB menyimpan jalur dan kuota per jenjang serta mendukung penetapan jalur calon
 Admin berizin dapat menerbitkan tagihan baru dengan potongan tetap berupa diskon atau beasiswa. Nominal awal, potongan, alasan dan nominal bersih tersimpan untuk penelusuran. Penerbitan ulang mempertahankan transaksi lama. Rekap potongan tersedia dalam PDF dan Excel menurut tanggal penerbitan dan unit.
 
 Pusat Data Analitik membandingkan arus kas bulanan yang telah berakhir dengan bulan sebelumnya serta rata-rata tiga bulan sebelumnya. Penanda tinjauan muncul untuk arus kas negatif atau selisih minimal 20% terhadap rata-rata. Perhitungan membantu pemeriksaan dan tidak membuat keputusan atau proyeksi otomatis. Ringkasan eksekutif tetap tersedia terpisah dari tampilan analisis.
+
+## Rekap keterlambatan Asrama
+
+Asrama menyediakan rekap waktu kembali per santri menurut rentang tanggal pesantren. Petugas dengan akses pemrosesan dan identitas izin dapat melihat jumlah kembali, jumlah terlambat dan total menit keterlambatan. Ekspor PDF dan Excel menggunakan izin khusus. Catatan tanpa waktu lengkap dikecualikan dari perhitungan.
