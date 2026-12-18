@@ -5,6 +5,7 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
 import { payrollReportTable } from "../utils/payrollReports";
 import { PayrollPph21Assistant } from "./PayrollPph21Assistant";
+import { PayrollPph21FinalAssistant } from "./PayrollPph21FinalAssistant";
 
 type Row = Record<string, any>;
 type Line = { employeeId: string; basic: string; allowance: string; bonus: string; tax: string; deduction: string };
@@ -106,8 +107,10 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
           {fields.map(([k, label]) => <td key={k}><input aria-label={label + " baris " + (i + 1)} className={input + " w-28"} inputMode="numeric"
             value={l[k]} onChange={e => updateLine(i, k, e.target.value)} /></td>)}
           <td><button className={input} disabled={lines.length === 1} onClick={() => setLines(old => old.filter((_, n) => n !== i))}>Hapus</button></td></tr>)}</tbody></table></div>
-      <PayrollPph21Assistant employees={data.employees as Array<{ id: string; full_name: string; employee_number: string }>}
-        selectedIds={[...selected]} onApply={(employeeId, tax) => setLines(old => old.map(l => l.employeeId === employeeId ? { ...l, tax } : l))} />
+      {/^\d{4}-(0[1-9]|1[01])$/.test(month) && <PayrollPph21Assistant employees={data.employees as Array<{ id: string; full_name: string; employee_number: string }>}
+        selectedIds={[...selected]} onApply={(employeeId, tax) => setLines(old => old.map(l => l.employeeId === employeeId ? { ...l, tax } : l))} />}
+      <PayrollPph21FinalAssistant employees={data.employees as Array<{ id: string; full_name: string; employee_number: string }>}
+        selectedIds={[...selected]} month={month} onApply={(employeeId, tax) => setLines(old => old.map(l => l.employeeId === employeeId ? { ...l, tax } : l))} />
       <div className="flex flex-wrap gap-2"><button className={input} disabled={lines.length >= 500 || selected.size >= data.employees.length}
         onClick={() => setLines(old => [...old, emptyLine()])}>Tambah pegawai</button>
         <button className={action} disabled={busy || !valid} onClick={() => void mutate({ action: "submit", unitId: unit, month: month + "-01", ...mapping, employerAmount, items: lines })}>Ajukan</button></div>
