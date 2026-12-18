@@ -70,6 +70,14 @@ Kami telah sukses bertransisi dari fase fundamental menuju Enterprise Architectu
 5. **Wali Santri (Parents)**: Mengecek mutabaah ibadah, akademik anak, serta memberikan feedback secara real-time via aplikasi HP.
 6. **Santri/Siswa**: Meminjam buku, mengambil materi video, mengikuti CBT, berinteraksi di library, Koperasi & Laundry.
 
+## Cakupan akuntansi dan pelaporan operasional
+
+Akuntansi mempertahankan transaksi operasional dan buku besar berpasangan. Laporan periode tertutup, rekonsiliasi, register pajak, serta peninjauan dan persetujuan terpisah dijelaskan dalam [Panduan Akuntansi](../10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md). Saldo awal dan penyesuaian historis memerlukan rekonsiliasi sebelum dicatat.
+
+Simulasi PPh 21 bulanan dan setahun, PPh 23, serta PPN membantu pemeriksaan perhitungan dalam cakupan yang dijelaskan pada panduan. Hasil simulasi tidak membuat jurnal, memotong gaji, atau mengirim pelaporan pajak. Petugas pajak menetapkan perlakuan transaksi dan memeriksa hasil.
+
+Laporan umur piutang, penerimaan tagihan, peringkat Tahfidz, rapor terbit, dan kehadiran asrama mendukung ekspor PDF dan Excel sesuai cakupan akses. Daftar tindak lanjut tagihan menampilkan tunggakan yang belum lunas dan mengecualikan pembayaran yang sedang menunggu verifikasi.
+
 ## 4. Keunggulan Kompetitif
 - **All-in-one Platform**: Menggabungkan fitur pendidikan (CBT, Tahfidz), operasional asrama (Laundry, Boarding), dan bisnis/enterprise (Finance, E-Commerce). PPOB merupakan roadmap lanjutan dan tidak termasuk rilis awal.
 - **Smart AI Integration**: OCR untuk form, Executive AI untuk forecasting, Semantic Hub, & Tahfidz voice simulator.

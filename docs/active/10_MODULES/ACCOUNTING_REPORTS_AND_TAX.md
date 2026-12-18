@@ -52,6 +52,14 @@ Referensi resmi
 - [Pengesahan PSAK 118](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_psak_118_penyajian_dan_pengungkapan_dalam_laporan_keuangan)
 - [Direktorat Jenderal Pajak](https://www.pajak.go.id/)
 
+### Simulasi PPh 23
+
+Pada bagian Perpajakan, buka Simulasi PPh 23. Pilih jenis transaksi yang telah ditetapkan sebagai objek PPh 23 dan masukkan dasar pemotongan tanpa PPN setelah pengecualian yang sah. Simulasi dibatasi untuk penerima dalam negeri dengan NPWP valid dan tanpa pengecualian atau PPh final. Tarif untuk jasa yang memenuhi ketentuan dan sewa harta selain tanah atau bangunan adalah 2%, sedangkan bunga dan royalti yang memenuhi ketentuan menggunakan 15%. Hasil tidak disimpan atau diposting. Periksa dasar dan perlakuan transaksi bersama petugas pajak berdasarkan [panduan DJP](https://www.pajak.go.id/id/pph-pasal-23).
+
+### Simulasi PPN
+
+Pada Perpajakan, buka Simulasi PPN untuk penyerahan dalam negeri yang menggunakan dasar umum PMK 131/2024. Masukkan harga sebelum PPN dan pilih dasar yang telah ditetapkan petugas pajak. Pilihan nilai lain menggunakan 11/12 harga sebagai dasar dan tarif 12%. Pilihan harga jual penuh menggunakan tarif 12% atas harga tersebut. Simulasi tidak menentukan apakah layanan pendidikan dibebaskan atau apakah transaksi memakai dasar khusus. Periksa ketentuan yang berlaku dan faktur sebelum mencatat. Hasil tidak disimpan. Rujukan [PMK 131/2024](https://www.pajak.go.id/id/peraturan/ob1jjz41VB-131-tahun-2024) dan [penjelasan DJP](https://pajak.go.id/id/siaran-pers/ppn-2025-kebijakan-baru-beban-pajak-tetap-ringan-untuk-masyarakat).
+
 ## Penerapan
 
 Migrasi menambah tabel dan fungsi akuntansi. Jalankan pemeriksaan ledger dan dry-run pada target yang benar sebelum penerapan. Pertahankan cadangan yang dapat dipulihkan, uji pada staging, lalu tinjau hasil rekonsiliasi dengan penanggung jawab basis data. Tidak ada migrasi otomatis atau perubahan transaksi lama melalui ekspor laporan.

@@ -47,6 +47,8 @@
     "test:accounting-report-comparison": "tsx scripts/test-accounting-report-comparison.ts",
     "test:accounting-report-export": "tsx scripts/test-accounting-report-export.ts",
     "test:pph21-monthly": "tsx scripts/test-pph21-monthly.ts",
+    "test:pph23": "tsx scripts/test-pph23.ts",
+    "test:ppn": "tsx scripts/test-ppn.ts",
     "test:library-legacy-import": "tsx scripts/test-library-legacy-import.ts",
     "test:business-date": "tsx scripts/test-business-date.ts",
     "test:cbt-calendar": "tsx scripts/test-cbt-calendar.ts",

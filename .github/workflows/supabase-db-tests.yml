@@ -90,6 +90,10 @@ jobs:
         run: npm run test:accounting-report-export
       - name: Verify monthly PPh 21 estimate boundaries
         run: npm run test:pph21-monthly
+      - name: Verify PPh 23 estimates
+        run: npm run test:pph23
+      - name: Verify VAT estimates
+        run: npm run test:ppn
 
       - name: Keep private RLS helpers out of the Data API
         run: npm run test:private-api-schema
@@ -160,7 +164,7 @@ jobs:
       - name: Verify PPDB board interactions in headless Chrome
         run: npm run test:ppdb-board-browser
 
-      - name: Verify synthetic PDF and Excel report downloads in headless Chrome
+      - name: Verify tax forms and synthetic report downloads in headless Chrome
         run: npm run test:report-download-browser
 
       - name: Verify module read smoke runner
