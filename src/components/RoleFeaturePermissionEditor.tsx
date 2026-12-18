@@ -301,6 +301,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "process-permit": "Pemrosesan perizinan",
   "export-permit-report": "Ekspor rekap keterlambatan izin",
   "publish-announcement": "Penerbitan pengumuman",
+  "attach-announcement": "Lampiran pengumuman",
   questions: "Bank soal",
   quran: "Al-Qur’an",
   "record-audit": "Pencatatan audit fasilitas",

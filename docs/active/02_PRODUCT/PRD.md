@@ -165,3 +165,7 @@ Petugas berizin membuat kebijakan menurut jenis tagihan dan masa berlaku, mengaj
 ### Keputusan seleksi PPDB
 
 Pada Penerimaan Santri → Peringkat seleksi, pilih jalur aktif dan bobot, lalu tampilkan peringkat. Petugas berizin dapat mengajukan hasil diterima, cadangan bernomor, atau ditolak untuk calon pada tahap wawancara dengan nilai lengkap. Pengguna lain memeriksa dan menyetujui atau menolak usulan dengan alasan. Penerimaan mengikuti kuota jalur. Perubahan nilai atau kelompok calon mengharuskan usulan diperbarui. Cadangan dapat diusulkan kembali untuk diterima setelah kuota tersedia atau bertambah. Riwayat keputusan tetap tersimpan. Calon tanpa jalur tetap memakai alur sebelumnya.
+
+### Lampiran pengumuman
+
+Pengumuman mendukung satu lampiran PDF privat hingga 3 MB. Izin Lampiran pengumuman memerlukan akses penerbitan. Penerima mengunduh melalui layanan yang memeriksa tenant dan audiens aktif. Pengumuman berulang memakai lampiran yang sama. Berkas diperiksa berdasarkan ukuran, penanda PDF dan hash, dengan unduhan paksa. Pengiriman email lampiran belum tersedia.

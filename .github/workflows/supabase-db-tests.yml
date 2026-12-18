@@ -133,6 +133,9 @@ jobs:
       - name: Verify strict shared RBAC permissions
         run: npm run test:rbac-permissions
 
+      - name: Verify private announcement attachments
+        run: npm run test:communication-attachment
+
       - name: Verify Wali santri selection stays within linked children
         run: npm run test:guardian-student-selection
 

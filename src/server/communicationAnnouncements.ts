@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getUserProfile, listTenantProfiles, type StoredUserProfile } from './identityStore';
 import { isRolePermissionAllowed, type UserRole } from '../rbac';
+import { AnnouncementAttachmentError, readAnnouncementPdf, storeAnnouncementPdf } from './communicationAttachment';
 
 export class CommunicationStoreError extends Error {
   status: number;
@@ -29,6 +30,10 @@ type AnnouncementRow = {
   client_request_id?: string | null;
   recurrence_interval?: string | null;
   recurrence_remaining?: number;
+  attachment_path?: string | null;
+  attachment_name?: string | null;
+  attachment_sha256?: string | null;
+  attachment_size?: number | null;
 };
 
 let serviceClient: SupabaseClient | null = null;
@@ -192,6 +197,7 @@ function mapAnnouncement(row: AnnouncementRow, readCount: number, totalTarget: n
     deliveryManaged: Boolean(row.delivery_managed),
     recurrenceInterval: row.recurrence_interval || null,
     recurrenceRemaining: Number(row.recurrence_remaining || 0),
+    attachment: row.attachment_name ? { name: row.attachment_name, size: row.attachment_size } : null,
     status: row.status === 'sent' ? 'Sent' : row.status === 'scheduled' ? 'Scheduled' : 'Draft',
     readCount: includeAudienceMetrics ? readCount : undefined,
     legacyReadCount: includeAudienceMetrics ? Number(row.legacy_read_count || 0) : undefined,
@@ -211,7 +217,7 @@ export async function listCommunicationAnnouncements(tenantId: string, actor: St
   const canManageAnnouncements = isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions);
   const canSeeAudienceMetrics = isRolePermissionAllowed(actor.role as UserRole, 'communication.field.audience-metrics', actor.modulePermissions);
   let rowsQuery: any = client.from('communication_announcements')
-    .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed,recurrence_interval,recurrence_remaining')
+    .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed,recurrence_interval,recurrence_remaining,attachment_name,attachment_size')
     .eq('tenant_id', tenantUuid)
   if (!canManageAnnouncements) rowsQuery = rowsQuery.eq('status', 'sent');
   const rowsResult = await rowsQuery
@@ -247,7 +253,7 @@ export async function createCommunicationAnnouncement(
   tenantId: string,
   actor: StoredUserProfile,
   input: { title: unknown; content: unknown; target: unknown; isUrgent: unknown; scheduledAt?: unknown; clientRequestId?: unknown;
-    recurrenceInterval?: unknown; recurrenceRemaining?: unknown },
+    recurrenceInterval?: unknown; recurrenceRemaining?: unknown; attachment?: unknown },
 ) {
   if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
     || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)) {
@@ -282,6 +288,17 @@ export async function createCommunicationAnnouncement(
   }
   const labels = await announcementTargetLabels(tenantUuid, [target]);
   const client = getServiceClient();
+  let attachment = {};
+  if (input.attachment != null) {
+    if (!requestId || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.attach-announcement', actor.modulePermissions)) {
+      throw new CommunicationStoreError(403, 'Akses melampirkan berkas pengumuman tidak diberikan.');
+    }
+    try { attachment = await storeAnnouncementPdf(client, tenantUuid, requestId.toLowerCase(), input.attachment); }
+    catch (error) {
+      if (error instanceof AnnouncementAttachmentError) throw new CommunicationStoreError(error.status, error.message);
+      throw new CommunicationStoreError(503, 'Lampiran belum dapat disimpan.');
+    }
+  }
   const { data, error } = await client.from('communication_announcements').insert({
     tenant_id: tenantUuid,
     title,
@@ -295,15 +312,18 @@ export async function createCommunicationAnnouncement(
     recurrence_remaining: recurrenceRemaining,
     is_urgent: input.isUrgent === true,
     created_by_user_id: actor.uid,
-  }).select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed,recurrence_interval,recurrence_remaining').single();
+    ...attachment,
+  }).select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed,recurrence_interval,recurrence_remaining,attachment_name,attachment_size').single();
   if (error?.code === '23505' && requestId) {
     const existing = await client.from('communication_announcements')
-      .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,client_request_id,delivery_managed,recurrence_interval,recurrence_remaining')
+      .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,client_request_id,delivery_managed,recurrence_interval,recurrence_remaining,attachment_path,attachment_name,attachment_sha256,attachment_size')
       .eq('tenant_id', tenantUuid).eq('client_request_id', requestId).maybeSingle();
     const row = existing.data as AnnouncementRow | null;
     if (existing.error || !row || row.created_by_user_id !== actor.uid || row.title !== title || row.body !== content
       || row.target_audience !== target || row.is_urgent !== (input.isUrgent === true)
       || (row.recurrence_interval || null) !== recurrenceInterval || Number(row.recurrence_remaining || 0) !== recurrenceRemaining
+      || (row.attachment_path || null) !== ((attachment as { attachment_path?: string }).attachment_path || null)
+      || (row.attachment_name || null) !== ((attachment as { attachment_name?: string }).attachment_name || null)
       || (row.scheduled_at ? new Date(row.scheduled_at).getTime() : null) !== (scheduledAt ? Date.parse(scheduledAt) : null)) {
       throw new CommunicationStoreError(409, 'Kunci permintaan sudah digunakan untuk pengumuman lain.');
     }
@@ -313,6 +333,28 @@ export async function createCommunicationAnnouncement(
     throw new CommunicationStoreError(503, 'Pengumuman belum dapat disimpan ke Supabase.');
   }
   return { ...mapAnnouncement(data as AnnouncementRow, Number(data.read_count || 0) + Number(data.legacy_read_count || 0), totalTarget, false, actor.name, true), targetLabel: labels.get(target) || target };
+}
+
+export async function downloadCommunicationAttachment(tenantId: string, actor: StoredUserProfile, id: string) {
+  if (!isUuid(id) || !isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)) {
+    throw new CommunicationStoreError(403, 'Akses pengumuman tidak diberikan.');
+  }
+  const tenant = await resolveTenantUuid(tenantId);
+  const client = getServiceClient();
+  const { data: row, error } = await client.from('communication_announcements')
+    .select('target_audience,status,attachment_path,attachment_name,attachment_sha256')
+    .eq('tenant_id', tenant).eq('id', id).maybeSingle();
+  if (error) throw new CommunicationStoreError(503, 'Lampiran belum dapat diperiksa.');
+  if (!row?.attachment_path || !row.attachment_name || !row.attachment_sha256) throw new CommunicationStoreError(404, 'Lampiran tidak ditemukan.');
+  const manager = isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions);
+  if (!manager && (row.status !== 'sent' || !(await announcementRecipientUserIds(tenant, row.target_audience)).has(actor.uid))) {
+    throw new CommunicationStoreError(403, 'Lampiran tidak ditujukan kepada akun Anda.');
+  }
+  try { return { name: String(row.attachment_name), bytes: await readAnnouncementPdf(client, tenant, row.attachment_path, row.attachment_sha256) }; }
+  catch (cause) {
+    if (cause instanceof AnnouncementAttachmentError) throw new CommunicationStoreError(cause.status, cause.message);
+    throw new CommunicationStoreError(503, 'Lampiran belum dapat dibuka.');
+  }
 }
 
 export async function cancelCommunicationAnnouncementSchedule(tenantId: string, actor: StoredUserProfile, id: string) {
@@ -334,7 +376,7 @@ export async function publishDueCommunicationAnnouncements(tenantFilter?: string
   const client = getServiceClient();
   if (tenantFilter && !isUuid(tenantFilter)) throw new CommunicationStoreError(400, 'Tenant tidak valid.');
   let query = client.from('communication_announcements')
-    .select('id,tenant_id,target_audience,created_by_user_id')
+    .select('id,tenant_id,target_audience,created_by_user_id,attachment_name')
     .eq('status', 'scheduled').eq('delivery_managed', true).lte('scheduled_at', new Date().toISOString());
   if (tenantFilter) query = query.eq('tenant_id', tenantFilter);
   const { data, error } = await query.order('scheduled_at').order('id').limit(100);
@@ -345,7 +387,8 @@ export async function publishDueCommunicationAnnouncements(tenantFilter?: string
       const actor = await getUserProfile(String(row.created_by_user_id));
       authorized = Boolean(actor && actor.status === 'active' && actor.tenantId === row.tenant_id
         && isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
-        && isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions));
+        && isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)
+        && (!row.attachment_name || isRolePermissionAllowed(actor.role as UserRole, 'communication.action.attach-announcement', actor.modulePermissions)));
       if (authorized) {
         await validateAnnouncementTarget(String(row.tenant_id), String(row.target_audience));
         authorized = (await announcementRecipientUserIds(String(row.tenant_id), String(row.target_audience))).size > 0;

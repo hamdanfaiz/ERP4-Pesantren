@@ -215,3 +215,7 @@ Laporan penggunaan dana per periode mencocokkan penghasilan dan beban dengan lap
 ### Keputusan seleksi per jalur
 
 Keputusan diterima, cadangan bernomor, dan ditolak memerlukan persetujuan pengguna lain. Kuota dan perubahan kelompok nilai diperiksa sebelum persetujuan. Cadangan dapat diusulkan kembali untuk diterima. Bukti ada pada migrasi 20270612000000–20270614000000, serta supabase/tests/ppdb_selection_decisions.test.sql. Calon tanpa jalur tetap mengikuti alur lama.
+
+### Pembaruan lampiran pengumuman 19 Desember
+
+Komunikasi menyediakan lampiran PDF privat pada pengumuman, termasuk jadwal berulang dan pemeriksaan penerima saat mengunduh. Bukti ada pada src/server/communicationAttachment.ts, src/server/communicationAnnouncements.ts, migrasi 20270618000000 dan pengujian terkait. Batas satu PDF 3 MB. Pengiriman email eksternal masih memerlukan integrasi tersendiri.

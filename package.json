@@ -76,6 +76,7 @@
     "test:identity-diagnostics": "tsx scripts/test-identity-diagnostics.ts",
     "test:runtime-diagnostics": "tsx scripts/test-runtime-diagnostics.ts",
     "test:rbac-permissions": "tsx scripts/test-rbac-permissions.ts",
+    "test:communication-attachment": "tsx scripts/test-communication-attachment.ts",
     "test:auth-recovery-redirect": "tsx scripts/test-auth-recovery-redirect.ts",
     "test:document-list-filters": "tsx scripts/test-document-list-filters.ts",
     "test:guardian-invitation-verification": "tsx scripts/test-guardian-invitation-verification.ts",
