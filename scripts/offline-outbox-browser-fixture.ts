@@ -8,6 +8,7 @@ import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibra
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
+import { PayrollPph21Assistant } from "../src/components/PayrollPph21Assistant";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -80,6 +81,32 @@ async function run() {
   assert(journalQueue.length === 1 && journalQueue[0].record.topic === "Materi sintetis", "offline journal form submission");
   await syncOfflineOperations(scope, async kind => { assert(kind === "academic-journal", "journal form routing"); return 201; });
   root.unmount(); host.remove();
+  const taxHost = document.createElement("div"); document.body.append(taxHost);
+  const taxRoot = createRoot(taxHost); let appliedTax = "";
+  taxRoot.render(React.createElement(PayrollPph21Assistant, {
+    employees: [{ id: "emp-1", full_name: "Pegawai Uji", employee_number: "P01" }], selectedIds: ["emp-1"],
+    onApply: (_id: string, tax: string) => { appliedTax = tax; },
+  }));
+  for (let i = 0; i < 100 && !taxHost.querySelector("select"); i++) await new Promise(resolve => setTimeout(resolve, 20));
+  const taxSelects = taxHost.querySelectorAll("select");
+  const taxChange = (el: HTMLSelectElement, value: string) => { el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); };
+  taxChange(taxSelects[0], "emp-1"); taxChange(taxSelects[1], "TK/0"); taxChange(taxSelects[2], "last");
+  const taxInput = taxHost.querySelector("input")!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(taxInput, "5500000");
+  taxInput.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise(resolve => setTimeout(resolve, 50));
+  (taxHost.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  (taxHost.querySelector("button") as HTMLButtonElement).click();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert(Boolean(taxHost.querySelector('[role="alert"]')) && !appliedTax, "payroll final period blocked");
+  taxChange(taxSelects[2], "regular"); await new Promise(resolve => setTimeout(resolve, 50));
+  (taxHost.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  (taxHost.querySelector("button") as HTMLButtonElement).click(); await new Promise(resolve => setTimeout(resolve, 50));
+  const applyTax = taxHost.querySelectorAll("button")[1] as HTMLButtonElement;
+  assert(Boolean(applyTax), "payroll estimate preview"); applyTax.click();
+  assert(appliedTax === "13750", "payroll estimate application"); taxRoot.unmount(); taxHost.remove();
   await enqueueTahfidz(scope, id, record);
   assert((await listOfflineEntries(other)).length === 0, "queue isolation");
   const stored = await new Promise<any>((resolve, reject) => {
