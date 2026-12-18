@@ -29,3 +29,7 @@ Mengelola data kepegawaian (asatidz, guru, musyrif, staf operasional) pesantren 
 ## Rencana Pengembangan Lanjutan (Firebase Migration)
 - Memindahkan state mock data dari `HRISManager.tsx` (misalnya daftar kehadiran, absensi, daftar karyawan) dan mengintegrasikannya dengan Firestore.
 - Implementasi RBAC agar staff individual bisa login untuk mem-booking cuti secara mandiri untuk di-approve HR di panel manager.
+# Percobaan ulang kehadiran dan cuti
+
+Penyimpanan kehadiran, pengajuan cuti dan keputusan cuti menggunakan kembali identitas permintaan jika respons hilang. Setelah server mengonfirmasi penyimpanan, identitas dilepas agar tindakan baru mendapat identitas baru. Perubahan isi formulir menghasilkan identitas berbeda. Server memeriksa izin dan identitas permintaan sebelum mencatat transaksi.
+

@@ -119,6 +119,7 @@ async function hrisRequest<T>(path: string, init: RequestInit = {}): Promise<T> 
 
 export function SupabaseHrisManager() {
   const { user } = useAuth();
+  const tenantId = user?.tenantId || "", actorId = user?.uid || "";
   const hrisRole: UserRole = user?.role || "Public";
   const hrisPermissions = user?.modulePermissions;
   const visibleTabIds = useMemo(() => new Set(getHrisVisibleTabIds(hrisRole, hrisPermissions, SHIFT_SCHEDULING_ENABLED)), [hrisRole, hrisPermissions]);
@@ -325,10 +326,14 @@ export function SupabaseHrisManager() {
     try {
       const checkInAt = checkIn ? new Date(`${workDate}T${checkIn}`).toISOString() : null;
       const checkOutAt = checkOut ? new Date(`${workDate}T${checkOut}`).toISOString() : null;
-      await hrisRequest("/api/hris/attendance", {
+      const payload = { employeeId, workDate, status, checkInAt, checkOutAt };
+      const lease = await pendingMutationIds.acquire(`hris-attendance:${tenantId}:${actorId}`, payload);
+      const result = await hrisRequest<{ id?: string }>("/api/hris/attendance", {
         method: "POST",
-        body: JSON.stringify({ clientRequestId: crypto.randomUUID(), employeeId, workDate, status, checkInAt, checkOutAt }),
+        body: JSON.stringify({ ...payload, clientRequestId: lease.requestId }),
       });
+      if (!result.id) throw new Error("Penyimpanan kehadiran belum dapat dikonfirmasi. Coba lagi.");
+      lease.clear();
       setNotice("Kehadiran tersimpan dan perubahannya tercatat pada riwayat."); await refresh();
     } catch (saveError: any) { setError(toERPUserMessage(saveError, "Kehadiran belum dapat disimpan.")); }
     finally { setSaving(false); }
@@ -339,10 +344,13 @@ export function SupabaseHrisManager() {
     if (!leaveDraft) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      await hrisRequest("/api/hris/leave-requests", {
+      const lease = await pendingMutationIds.acquire(`hris-leave:${tenantId}:${actorId}`, leaveDraft);
+      const result = await hrisRequest<{ id?: string }>("/api/hris/leave-requests", {
         method: "POST",
-        body: JSON.stringify({ leaveRequest: { ...leaveDraft, clientRequestId: crypto.randomUUID() } }),
+        body: JSON.stringify({ leaveRequest: { ...leaveDraft, clientRequestId: lease.requestId } }),
       });
+      if (!result.id) throw new Error("Pengajuan cuti belum dapat dikonfirmasi. Coba lagi.");
+      lease.clear();
       setLeaveDraft(null); setNotice("Catatan cuti berhasil disimpan."); await refresh();
     } catch (saveError: any) { setError(toERPUserMessage(saveError, "Catatan cuti belum dapat disimpan.")); }
     finally { setSaving(false); }
@@ -353,10 +361,14 @@ export function SupabaseHrisManager() {
     if (!reviewingLeave) return;
     setSaving(true); setError(""); setNotice("");
     try {
-      await hrisRequest(`/api/hris/leave-requests/${encodeURIComponent(reviewingLeave.id)}/review`, {
+      const payload = { leaveRequestId: reviewingLeave.id, status: leaveDecision, reviewNote };
+      const lease = await pendingMutationIds.acquire(`hris-leave-review:${tenantId}:${actorId}`, payload);
+      const result = await hrisRequest<{ id?: string }>(`/api/hris/leave-requests/${encodeURIComponent(reviewingLeave.id)}/review`, {
         method: "POST",
-        body: JSON.stringify({ status: leaveDecision, reviewNote, clientRequestId: crypto.randomUUID() }),
+        body: JSON.stringify({ status: leaveDecision, reviewNote, clientRequestId: lease.requestId }),
       });
+      if (!result.id) throw new Error("Keputusan cuti belum dapat dikonfirmasi. Coba lagi.");
+      lease.clear();
       setReviewingLeave(null); setReviewNote(""); setNotice(`Pengajuan cuti ${leaveStatusText(leaveDecision).toLocaleLowerCase("id-ID")} dan tercatat.`); await refresh();
     } catch (reviewError: any) { setError(toERPUserMessage(reviewError, "Keputusan cuti belum dapat disimpan.")); }
     finally { setSaving(false); }
