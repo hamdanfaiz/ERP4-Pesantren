@@ -92,6 +92,8 @@ jobs:
         run: npm run test:pph21-monthly
       - name: Verify PPh 23 estimates
         run: npm run test:pph23
+      - name: Verify VAT estimates
+        run: npm run test:ppn
 
       - name: Keep private RLS helpers out of the Data API
         run: npm run test:private-api-schema

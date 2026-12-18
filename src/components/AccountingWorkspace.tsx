@@ -9,6 +9,7 @@ import { compareAccountingReports, type ReportSnapshot } from "../utils/accounti
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
 import { Pph23Estimator } from "./Pph23Estimator";
+import { PpnEstimator } from "./PpnEstimator";
 import { nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
 
 type Row = Record<string, any>;
@@ -461,6 +462,7 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
   <Pph21MonthlyEstimator />
   <Pph21AnnualEstimator />
   <Pph23Estimator />
+  <PpnEstimator />
   <div className={panel}><h3 className="font-semibold">Kebijakan pajak</h3>
     {rules.map(r => <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm"><span>{r.name} · {r.starts_on} ·
       {r.approved_at ? " Disetujui" : " Rancangan"}</span>
