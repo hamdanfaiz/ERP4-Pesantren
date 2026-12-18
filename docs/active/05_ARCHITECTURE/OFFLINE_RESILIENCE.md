@@ -24,6 +24,8 @@ Saat koneksi kembali, antrean mengirim identitas permintaan yang sama ke API jur
 
 Katalog Perpustakaan dapat dibaca dari salinan terenkripsi setelah katalog berhasil dimuat saat daring pada perangkat tepercaya. Salinan memuat maksimal 500 judul beserta lokasi rak dan jumlah eksemplar terakhir. Identitas peminjam, berkas digital, dan riwayat sirkulasi tidak disimpan. Ketersediaan eksemplar perlu diperiksa kembali saat tersambung. Peminjaman dan perubahan katalog memerlukan koneksi. Salinan dibatasi izin, akun, tenant, unit, serta sesi yang masih berlaku, dengan masa maksimal empat jam. Penolakan akses daring menghapus salinan.
 
+Katalog Kursus LMS juga dapat dibaca secara luring dari salinan terakhir hingga 500 kursus yang dapat diakses akun. Salinan hanya memuat judul, jenjang, kategori dan status. Materi, identitas peserta, tugas, nilai dan perubahan kursus memerlukan koneksi. Izin dan cakupan akun diperiksa kembali sebelum salinan ditampilkan.
+
 - `node scripts/test-offline-outbox-browser.mjs` menguji IndexedDB, enkripsi, isolasi, kehilangan respons, percobaan ulang, dan klaim bersamaan di Chrome.
 - Uji browser yang sama memeriksa proyeksi jadwal, isolasi akun, perubahan unit, dan pencabutan izin.
 - Setelah build, `node scripts/test-offline-outbox-browser.mjs --shell` juga menguji shell saat server mati dan pembatasan konfigurasi yang disimpan.

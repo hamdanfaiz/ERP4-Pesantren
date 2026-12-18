@@ -100,6 +100,8 @@ Register penggajian menghubungkan pegawai SDM dengan jurnal beban dan kewajiban 
 
 Bantuan PPh 21 pada register dapat menerapkan estimasi TER bulanan setelah bruto pajak, PTKP dan cakupan pegawai dikonfirmasi. Masa pajak terakhir memerlukan penghitungan tersendiri.
 
+Katalog Kursus LMS menyediakan salinan luring terenkripsi hingga 500 kursus sesuai cakupan akun. Materi, tugas, nilai dan perubahan kursus tetap memerlukan koneksi.
+
 Pada register Desember, bantuan masa terakhir menghitung estimasi untuk pegawai tetap dalam negeri dengan satu pemberi kerja selama setahun penuh tanpa fasilitas khusus. Neto setelah pengurang yang sah dan potongan sebelumnya dimasukkan serta diperiksa pengguna. Selisih positif dapat diterapkan ke potongan register. Lebih potong memerlukan proses pengembalian terpisah.
 
 PPDB menyimpan jalur dan kuota per jenjang serta mendukung penetapan jalur calon oleh Admin berizin. Pratinjau per jalur menggunakan kuota tersimpan dan bobot yang dipilih panitia. Nilai seri pada batas kuota memerlukan peninjauan.
