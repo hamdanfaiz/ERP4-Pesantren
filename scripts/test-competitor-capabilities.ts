@@ -58,6 +58,11 @@ assert.equal(aging.total, 560);
 assert.equal(buildReceivableAging([{ ...agingBill, paidAmount: 100 }], "2026-12-18").rows.length, 0);
 assert.throws(() => buildReceivableAging([{ ...agingBill, paidAmount: 101 }], "2026-12-18"));
 assert.throws(() => buildReceivableAging([{ ...agingBill, dueDate: "2026-02-30" }], "2026-12-18"));
+const waivedBill = { ...agingBill, date: "2026-12-01", paidAmount: 0, status: "waived", waivedAt: "2026-12-19T00:00:00Z" };
+assert.equal(buildReceivableAging([waivedBill], "2026-12-20").total, 0);
+assert.equal(buildHistoricalReceivableAging([waivedBill], [], "2026-12-18", "2026-12-20", "Asia/Jakarta").total, 100);
+assert.equal(buildHistoricalReceivableAging([waivedBill], [], "2026-12-19", "2026-12-20", "Asia/Jakarta").total, 0);
+assert.throws(() => buildReceivableAging([{ ...waivedBill, waivedAt: null }], "2026-12-20"));
 
 const historicalBills = [
   { ...agingBill, id: "historic", date: "2026-12-01", paidAmount: 100 },

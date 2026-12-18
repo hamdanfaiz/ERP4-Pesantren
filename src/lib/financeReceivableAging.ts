@@ -2,7 +2,7 @@ import { isValidTenantTimeZone, tenantDate } from "./tenantTimeZone";
 
 type ReceivableBill = {
   id: string; santriName: string; type: string; period: string; amount: number;
-  paidAmount: number; dueDate?: string | null; unitName?: string; date?: string;
+  paidAmount: number; dueDate?: string | null; unitName?: string; date?: string; status?: string; waivedAt?: string | null;
 };
 
 type ReceivableLedgerEntry = { sourceType: string; sourceId: string; type: string; amount: number; date: string };
@@ -19,6 +19,10 @@ export function buildReceivableAging(bills: ReceivableBill[], businessDate: stri
   if (today === null) throw new Error("Tanggal laporan tidak valid.");
   const buckets = { undated: 0, current: 0, d1: 0, d31: 0, d61: 0, d91: 0 };
   const rows = bills.flatMap(bill => {
+    if (bill.status === "waived") {
+      if (!bill.waivedAt) throw new Error("Tanggal pembebasan belum dapat diverifikasi.");
+      return [];
+    }
     if (!Number.isSafeInteger(bill.amount) || !Number.isSafeInteger(bill.paidAmount)
       || bill.amount < 0 || bill.paidAmount < 0 || bill.paidAmount > bill.amount) throw new Error("Nominal tagihan tidak valid.");
     const outstanding = bill.amount - bill.paidAmount;
@@ -64,7 +68,12 @@ export function buildHistoricalReceivableAging(
     if (receipt.total !== bill.paidAmount || bill.paidAmount > bill.amount) {
       throw new Error("Riwayat penerimaan belum cocok dengan saldo tagihan.");
     }
-    return bill.date! > businessDate ? [] : [{ ...bill, paidAmount: receipt.atDate }];
+    if (bill.status === "waived") {
+      const waivedDate = bill.waivedAt && tenantDate(bill.waivedAt, timeZone);
+      if (!waivedDate) throw new Error("Tanggal pembebasan belum dapat diverifikasi.");
+      if (waivedDate <= businessDate) return [];
+    }
+    return bill.date! > businessDate ? [] : [{ ...bill, status: "unpaid", paidAmount: receipt.atDate }];
   });
   return buildReceivableAging(reconstructed, businessDate);
 }
