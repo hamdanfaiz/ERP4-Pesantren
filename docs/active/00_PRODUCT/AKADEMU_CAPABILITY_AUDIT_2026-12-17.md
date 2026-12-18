@@ -193,3 +193,7 @@ Pada tab Tagihan, Admin dengan izin ekspor buku besar dapat membuka Laporan poto
 ## Pusat Data Analitik
 
 Ringkasan Eksekutif mempertahankan indikator utama. Tren Keuangan memisahkan analisis perubahan bulanan, rata-rata tiga bulan dan penanda tinjauan dari ringkasan tersebut. Perhitungan berada di `src/utils/dashboardFinanceTrend.ts` dan ekspor di `src/components/FinanceTrendAnalysis.tsx`. Penanda menggunakan ambang tetap 20% atau arus kas negatif. Data bulan berjalan tidak dianggap sebagai bulan lengkap. Model prediksi terlatih dan proyeksi otomatis memerlukan data historis serta validasi tersendiri.
+
+## Rekap keterlambatan izin Asrama
+
+Pada Asrama → Perizinan, petugas berizin dapat melihat rekap per santri menurut tanggal kembali dalam zona waktu pesantren. Rekap menghitung jumlah kembali, jumlah terlambat, dan total menit keterlambatan. Catatan tanpa waktu lengkap dikecualikan. Ekspor PDF dan Excel memerlukan izin ekspor rekap. Sumbernya mengikuti cakupan izin yang sudah dimuat untuk petugas. Perhitungan berada di `src/lib/boardingLateReturnReport.ts` dan pengujian di `scripts/test-boarding-delay-report.ts`.

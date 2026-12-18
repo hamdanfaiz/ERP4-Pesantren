@@ -596,6 +596,8 @@ jobs:
       - name: Verify foundation annual reporting advisory
         run: npm run test:foundation-reporting-advisory
 
+      - name: Verify boarding delay report
+        run: npm run test:boarding-delay-report
       - name: Verify boarding return timing and timezone
         run: npm run test:boarding-return-timing
 
