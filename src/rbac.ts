@@ -264,6 +264,7 @@ export const ROLE_PERMISSION_POLICIES = {
   // location-scoped facility tickets and their own permit workflow.
   "boarding.tab.rooms": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.tab.permits": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
+  "boarding.tab.visits": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
   "boarding.tab.discipline": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.tab.attendance": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.tab.assignments": ["Admin", "SuperAdmin"],
@@ -272,6 +273,8 @@ export const ROLE_PERMISSION_POLICIES = {
   "boarding.tab.facility-tickets": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
   "boarding.action.assign-room": ["Admin", "SuperAdmin"],
   "boarding.action.request-permit": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
+  "boarding.action.request-visit": ["Walisantri"],
+  "boarding.action.process-visit": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.process-permit": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.export-permit-report": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.record-discipline": ["Admin", "SuperAdmin", "Ustadz"],
@@ -283,6 +286,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "boarding.action.resolve-facility-ticket": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.field.student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.field.permit-identifiers": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
+  "boarding.field.visit-contacts": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
   "boarding.field.facility-audits": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.field.facility-reporter": ["Admin", "SuperAdmin", "Ustadz"],
 
@@ -742,6 +746,8 @@ export const ROLE_PERMISSION_PARENT_TABS = {
 
   "boarding.action.assign-room": ["boarding.tab.rooms"],
   "boarding.action.request-permit": ["boarding.tab.permits"],
+  "boarding.action.request-visit": ["boarding.tab.visits"],
+  "boarding.action.process-visit": ["boarding.tab.visits"],
   "boarding.action.process-permit": ["boarding.tab.permits"],
   "boarding.action.export-permit-report": ["boarding.tab.permits"],
   "boarding.action.record-discipline": ["boarding.tab.discipline"],
@@ -755,6 +761,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "boarding.action.resolve-facility-ticket": ["boarding.tab.facility-tickets"],
   "boarding.field.student-identifiers": ["boarding.tab.rooms", "boarding.tab.discipline", "boarding.tab.attendance"],
   "boarding.field.permit-identifiers": ["boarding.tab.permits"],
+  "boarding.field.visit-contacts": ["boarding.tab.visits"],
   "boarding.field.facility-audits": ["boarding.tab.facility-audits"],
   "boarding.field.facility-reporter": ["boarding.tab.facility-tickets"],
 
@@ -979,6 +986,8 @@ export function getRolePermissionParentTabs(permissionId: string): readonly Role
 
 /** Additional data permissions required before an action is usable. */
 export const ROLE_PERMISSION_REQUIRED_PARENTS = {
+  "boarding.action.request-visit": ["boarding.field.visit-contacts"],
+  "boarding.action.process-visit": ["boarding.field.visit-contacts"],
   "cbt.action.print-participant-cards": ["cbt.field.participant-results", "cbt.field.student-roster"],
   "boarding.action.record-audit": ["boarding.field.facility-audits"],
   "enterprise.action.manage-units": ["enterprise.field.unit-directory", "enterprise.field.unit-location"],
@@ -1236,6 +1245,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "communication.field.admin-recipient-directory",
   "boarding.tab.rooms",
   "boarding.tab.permits",
+  "boarding.tab.visits",
   "boarding.tab.discipline",
   "boarding.tab.attendance",
   "boarding.tab.assignments",
@@ -1244,6 +1254,8 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.tab.facility-tickets",
   "boarding.action.assign-room",
   "boarding.action.request-permit",
+  "boarding.action.request-visit",
+  "boarding.action.process-visit",
   "boarding.action.process-permit",
   "boarding.action.export-permit-report",
   "boarding.action.record-discipline",
@@ -1255,6 +1267,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.action.resolve-facility-ticket",
   "boarding.field.student-identifiers",
   "boarding.field.permit-identifiers",
+  "boarding.field.visit-contacts",
   "boarding.field.facility-audits",
   "boarding.field.facility-reporter",
   "healthcare.tab.visits",

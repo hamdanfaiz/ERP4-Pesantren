@@ -177,3 +177,7 @@ Ringkasan harian dan perbandingan arus kas mengikuti zona waktu pesantren. Bulan
 ### Pengingat tagihan melalui email
 
 Admin berizin dapat menjadwalkan pengingat untuk Wali aktif dengan relasi santri dan email terverifikasi. Fitur membutuhkan konfigurasi server dan daftar tenant yang diizinkan. Antrean memeriksa kembali status tagihan dan izin sebelum pengiriman. Status penerimaan penyedia dicatat. Lihat docs/active/10_MODULES/FINANCE_BILL_EMAIL.md untuk batasan dan pengaturan.
+
+### Kunjungan Wali Asrama
+
+Wali mengajukan jadwal untuk santri yang terhubung dengan akunnya dan mencantumkan satu hingga empat pengunjung. Petugas berizin menyetujui atau menolak dengan alasan, lalu mencatat kedatangan dan selesai. Jadwal yang bertumpang tindih untuk santri yang sama ditolak. Ustadz hanya memproses santri dalam penugasan aktif. Riwayat perubahan disimpan. Jadwal berlaku paling lama empat jam dan dapat diajukan hingga 90 hari sebelumnya. Pemesanan ruangan fisik belum dicakup.

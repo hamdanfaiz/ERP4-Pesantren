@@ -51,7 +51,7 @@ async function supabaseRequest(path: string, init: RequestInit = {}) {
   }
   if (!response.ok) {
     const code = String(body?.code || "");
-    if (["23505", "23503", "23514", "55000"].includes(code) || response.status === 409) {
+    if (["23505", "23503", "23514", "23P01", "55000"].includes(code) || response.status === 409) {
       throw new SupabaseOnboardingError(409, body?.message || "Permintaan izin bertentangan dengan status atau data yang tersimpan.");
     }
     if (code === "22023" || response.status === 400) throw new SupabaseOnboardingError(400, body?.message || "Data izin tidak valid.");
@@ -564,3 +564,5 @@ export async function migrateSupabaseLegacyBoardingPermits(
     unchanged: Number(result.unchanged || 0),
   };
 }
+
+export { supabaseRequest as boardingPermitsRest };
