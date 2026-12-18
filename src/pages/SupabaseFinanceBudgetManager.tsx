@@ -10,6 +10,8 @@ import { ERPTabs } from "../components/ERPDesignSystem";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { AccountingWorkspace } from "../components/AccountingWorkspace";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
+import { buildBudgetRealizationReport } from "../lib/budgetRealizationReport";
+import { downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 
 type BudgetLine = {
   id: string;
@@ -142,6 +144,7 @@ export function SupabaseFinanceBudgetManager() {
   const [notice, setNotice] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState("");
+  const [selectedRealizationPlanId, setSelectedRealizationPlanId] = useState("");
   const [mappingUnitSelections, setMappingUnitSelections] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [financeBooks, setFinanceBooks] = useState<{ ledger: FinanceBookRow[]; bills: FinanceBillRow[]; expenses: FinanceExpenseRow[] }>({ ledger: [], bills: [], expenses: [] });
@@ -201,7 +204,27 @@ export function SupabaseFinanceBudgetManager() {
   const selectedUnit = snapshot.units.find((unit) => unit.id === selectedUnitId) || null;
   const unitPlans = useMemo(() => snapshot.plans.filter((plan) => plan.unitId === selectedUnitId), [snapshot.plans, selectedUnitId]);
   const unmappedPlans = useMemo(() => snapshot.plans.filter((plan) => !plan.unitId), [snapshot.plans]);
-  const activePlan = useMemo(() => unitPlans.find((plan) => plan.status !== "closed") || null, [unitPlans]);
+  const activePlan = useMemo(() => (effectiveView === "expenses"
+    ? unitPlans.find((plan) => plan.id === selectedRealizationPlanId && plan.status !== "closed") : null)
+    || unitPlans.find((plan) => plan.status !== "closed") || null, [unitPlans, selectedRealizationPlanId, effectiveView]);
+  async function exportRealization(format: "pdf" | "xlsx") {
+    if (!activePlan || !can("erp.action.export-budget-realization") || !canReadAllocations || !canReadActuals) return;
+    try {
+      setError("");
+      const report = buildBudgetRealizationReport(activePlan.lines);
+      const amount = (n: number) => ({ text: String(n), numeric: true });
+      const table: ExportTable = {
+        title: "Realisasi terhadap anggaran", subtitle: `${activePlan.unitName || "Unit"} · ${activePlan.periodLabel} · ${statusLabel(activePlan.status)}`,
+        notes: `${activePlan.periodStart} – ${activePlan.periodEnd}. Realisasi dari pengeluaran tercatat pada unit dan periode yang sama.`,
+        headers: ["Bagian", "Kategori", "Alokasi (Rp)", "Realisasi (Rp)", "Sisa (Rp)"],
+        rows: report.rows.map(row => [{ text: row.department }, { text: row.category }, amount(row.allocated), amount(row.actual), amount(row.remaining)]),
+        summary: [`Alokasi ${currency(report.allocated)}`, `Realisasi ${currency(report.actual)}`, `Sisa ${currency(report.remaining)}`],
+      };
+      const name = "realisasi-anggaran-" + activePlan.periodStart;
+      if (format === "pdf") await downloadAccountingPdf(table, name + ".pdf");
+      else downloadAccountingWorkbook(table, name + ".xlsx");
+    } catch (e) { setError(toERPUserMessage(e, "Laporan anggaran belum dapat diunduh.")); }
+  }
   const totals = useMemo(() => {
     const lines = activePlan?.lines || [];
     const allocated = canReadAllocations ? lines.reduce((sum, line) => sum + Number(line.allocatedAmount || 0), 0) : null;
@@ -351,6 +374,19 @@ export function SupabaseFinanceBudgetManager() {
           })}</ul>}
       </section> : effectiveView === "expenses" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
         <div><h2 className="font-semibold text-slate-900 dark:text-white">Realisasi terhadap anggaran</h2><p className="mt-1 text-sm text-slate-500">Realisasi diambil dari pengeluaran yang sudah disetujui dan tercatat pada buku Keuangan untuk unit serta periode yang sama. Catat pengeluaran baru di modul Keuangan.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm">Unit<select className={FIELD} value={selectedUnitId} onChange={e => { setSelectedUnitId(e.target.value); setSelectedRealizationPlanId(""); }}>
+            {snapshot.units.map(u => <option key={u.id} value={u.id}>{u.code} · {u.name}</option>)}
+          </select></label>
+          <label className="grid gap-1 text-sm">Rencana<select className={FIELD} value={activePlan?.id || ""} onChange={e => setSelectedRealizationPlanId(e.target.value)}>
+            {!activePlan && <option value="">Belum ada rencana</option>}
+            {unitPlans.filter(p => p.status !== "closed").map(p => <option key={p.id} value={p.id}>{p.periodLabel} · {statusLabel(p.status)}</option>)}
+          </select></label>
+        </div>
+        {activePlan?.lines.length ? can("erp.action.export-budget-realization") && canReadAllocations && canReadActuals && <div className="flex flex-wrap gap-2">
+          <button type="button" className={OUTLINE} onClick={() => void exportRealization("pdf")}>Unduh PDF</button>
+          <button type="button" className={OUTLINE} onClick={() => void exportRealization("xlsx")}>Unduh Excel</button>
+        </div> : null}
         <div className="grid gap-3 sm:grid-cols-3">{canReadAllocations && <Metric label="Alokasi aktif" value={currency(totals.allocated)} />}{canReadActuals && <Metric label="Realisasi" value={currency(totals.actual)} />}{canReadAllocations && canReadActuals && <Metric label="Sisa" value={currency(totals.remaining)} />}</div>
         {!activePlan ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada rencana aktif untuk unit terpilih.</p>
           : activePlan.lines.length === 0 ? <p className="text-sm text-slate-500">Rencana aktif belum memiliki baris alokasi.</p>
@@ -366,7 +402,7 @@ export function SupabaseFinanceBudgetManager() {
             return <tr key={plan.id}><td className="px-3 py-2.5 font-medium">{plan.periodLabel}</td><td className="px-3 py-2.5">{plan.unitCode ? `${plan.unitCode} · ${plan.unitName}` : "Belum dipetakan"}</td><td className="px-3 py-2.5">{statusLabel(plan.status)}</td>{canReadAllocations && <td className="px-3 py-2.5 text-right tabular-nums">{currency(allocated)}</td>}{canReadActuals && <td className="px-3 py-2.5 text-right tabular-nums">{currency(actual)}</td>}{canReadAllocations && canReadActuals && <td className={`px-3 py-2.5 text-right tabular-nums ${remaining != null && remaining < 0 ? "text-rose-700" : ""}`}>{currency(remaining)}</td>}</tr>;
           })}</tbody></table></div>}
       </section> : effectiveView === "books" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-        <div><h2 className="font-semibold text-slate-900 dark:text-white">Buku besar pesantren</h2><p className="mt-1 text-sm text-slate-500">Entri berasal dari modul Keuangan. Pembukuan berpasangan multi-entitas terpisah belum tersedia.</p></div>
+        <div><h2 className="font-semibold text-slate-900 dark:text-white">Buku Keuangan pesantren</h2><p className="mt-1 text-sm text-slate-500">Entri berasal dari modul Keuangan. Buku besar akuntansi tersedia pada tab Akuntansi.</p></div>
         {financeBooksError && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{financeBooksError}</div>}
         {financeBooksLoading ? <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />Memuat buku besar…</div>
           : financeBooks.ledger.length === 0 ? <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada posting buku besar.</p>

@@ -7,6 +7,7 @@ import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialS
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
 import { payrollReportTable } from "../src/utils/payrollReports";
+import { buildBudgetRealizationReport } from "../src/lib/budgetRealizationReport";
 
 const previous: ReportSnapshot = { templateId: "t", periodId: "p1", unitId: null, fundId: null, startsOn: "2026-01-01",
   rows: [{ accountId: "a", fundId: "f", code: "001", label: "Kas & bank", section: "asset", movement: "-10", closing: "9007199254740993" }] };
@@ -61,6 +62,11 @@ assert.throws(() => payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", 
 assert.equal(payrollReportTable([{ ...payrollLine, employerAllocation: "75" }], "2027-01-01", "Unit Uji", false, "75").rows[0].at(-1)?.text, "75");
 assert.throws(() => payrollReportTable([{ ...payrollLine, employerAllocation: "74" }], "2027-01-01", "Unit Uji", false, "75"));
 assert.equal(payrollReportTable([{ ...payrollLine, employerAllocation: "75" }], "2027-01-01", "Unit Uji", true, "75").rows[0].at(-1)?.text, "1000");
+const budgetLine = { department: "Pendidikan", category: "Alat", allocatedAmount: 100, actualAmount: 125 };
+assert.equal(buildBudgetRealizationReport([budgetLine]).remaining, -25);
+assert.equal(buildBudgetRealizationReport([budgetLine, { ...budgetLine, actualAmount: 0 }]).allocated, 200);
+assert.throws(() => buildBudgetRealizationReport([{ ...budgetLine, actualAmount: null }]));
+assert.throws(() => buildBudgetRealizationReport([{ ...budgetLine, allocatedAmount: 1.5 }]));
 assert.throws(() => payrollReportTable([{ ...payrollLine, net: "999" }], "2027-01-01", "Unit Uji"));
 assert.throws(() => payrollReportTable([payrollLine, payrollLine], "2027-01-01", "Unit Uji", true));
 assert.deepEqual(position.rows.slice(-3).map(row => row[3].text), ["100", "20", "80"]);
