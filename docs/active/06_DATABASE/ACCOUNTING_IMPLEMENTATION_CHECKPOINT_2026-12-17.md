@@ -101,7 +101,7 @@ PR #330 menambahkan pengujian konkurensi tersebut dan digabung pada `2717e8b420c
 
 Migrasi `20270526000000_payroll_register_journal.sql` diterapkan di VQE setelah dry-run menunjukkan satu migrasi tertunda. Ledger VQE memuat 218 versi dan dry-run berikutnya kosong. Uji SQL sintetis mencakup validasi nominal, isolasi tenant, pengajuan berulang, persetujuan terpisah, dan jurnal seimbang. Data uji dibatalkan dalam transaksi. PTSAS tidak diubah.
 
-Register terhubung dengan pegawai SDM dan menghasilkan jurnal rancangan setelah persetujuan. Penetapan potongan, iuran pemberi kerja dan pembayaran bank masih memerlukan proses terpisah. Ekspor register dan slip tunduk pada izin nominal dan ekspor. Manifest diagnostik PTSAS revisi 16 mencakup migrasi tambahan ini.
+Register terhubung dengan pegawai SDM dan menghasilkan jurnal rancangan setelah persetujuan. Migrasi `20270527000000` menambahkan total iuran pemberi kerja ke jurnal tanpa mengurangi gaji bersih. Uji rollback dan verifikasi ledger VQE lulus pada 219 versi. Penetapan tarif, potongan dan pembayaran bank tetap memerlukan proses terpisah. Ekspor register dan slip tunduk pada izin nominal dan ekspor. Manifest diagnostik PTSAS revisi 17 mencakup kedua migrasi.
 
 ## Jatuh tempo SPP
 

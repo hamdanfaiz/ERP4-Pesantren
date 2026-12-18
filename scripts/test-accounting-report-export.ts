@@ -55,6 +55,9 @@ assert.deepEqual(historicalOnly.rows[0].slice(-2).map(c => c.text), ["0", "100"]
 const payrollLine = { number: "P01", name: "Pegawai Uji", basic: "1000", allowance: "100", bonus: "50", tax: "100", deduction: "50", net: "1000" };
 assert.equal(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", true).title, "Slip penggajian");
 assert.equal(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji").rows[0].at(-1)?.text, "1000");
+assert.match(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", false, "75").subtitle || "", /Iuran pemberi kerja/);
+assert.doesNotMatch(payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", true, "75").subtitle || "", /Iuran pemberi kerja/);
+assert.throws(() => payrollReportTable([payrollLine], "2027-01-01", "Unit Uji", false, "-1"));
 assert.throws(() => payrollReportTable([{ ...payrollLine, net: "999" }], "2027-01-01", "Unit Uji"));
 assert.throws(() => payrollReportTable([payrollLine, payrollLine], "2027-01-01", "Unit Uji", true));
 assert.deepEqual(position.rows.slice(-3).map(row => row[3].text), ["100", "20", "80"]);
