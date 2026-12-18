@@ -15,13 +15,15 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 20000);
   try {
-    const path = kind === "tahfidz" ? "/api/tahfidz/records" : "/api/boarding/attendance";
-    const body = kind === "tahfidz" ? { record, offlineScope: scope } : { ...record, offlineScope: scope };
+    const path = kind === "tahfidz" ? "/api/tahfidz/records"
+      : kind === "academic-journal" ? "/api/academic/journal" : "/api/boarding/attendance";
+    const body = kind === "boarding-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
     const response = await fetch(path, { method: "POST", signal: controller.signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(body), cache: "no-store" });
     if (!response.ok) return response.status;
     const result = await response.json().catch(() => null);
+    if (kind === "academic-journal") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
     return confirmed && typeof result.recordId === "string" ? response.status : 503;
   } finally { window.clearTimeout(timeout); }
@@ -38,7 +40,8 @@ export function OfflineSyncStatus() {
       && isRolePermissionAllowed(role, "tahfidz.action.record-setoran", user.modulePermissions))
     || (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_ATTENDANCE_RUNTIME_ENABLED"))
       && isRolePermissionAllowed(role, "boarding.action.mark-attendance", user.modulePermissions))
-    || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)));
+    || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)
+    || isRolePermissionAllowed(role, "academic.action.write-journal", user.modulePermissions)));
   const tenantId = user?.tenantId || "", actorId = user?.uid || "";
   useEffect(() => {
     if (!tenantId || !actorId) { setEntries([]); setError(""); return; }

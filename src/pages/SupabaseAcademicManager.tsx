@@ -13,8 +13,10 @@ import { SupabaseAcademicReportPanel } from "./SupabaseAcademicReportPanel";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { findAcademicScheduleConflicts } from "../lib/academicScheduleConflicts";
 import { isRolePermissionAllowed } from "../rbac";
-import { OFFLINE_PREF_CHANGED, offlineDeviceEnabled, removeOfflineReference } from "../lib/offlineOutbox";
+import { OFFLINE_PREF_CHANGED, OUTBOX_SYNCED, offlineDeviceEnabled, removeOfflineReference } from "../lib/offlineOutbox";
 import { loadOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint, type OfflineSchedule } from "../lib/offlineAcademicSchedule";
+import { canQueueJournal, saveOfflineJournal } from "../lib/offlineAcademicJournal";
+import { OfflineAcademicJournal, queueAcademicJournal } from "../components/OfflineAcademicJournal";
 
 type RecordRow = Record<string, any> & { id: string };
 type Student = { id: string; name: string; nis: string; className: string; organizationUnitId?: string | null; organizationUnitName?: string | null };
@@ -362,6 +364,7 @@ export function SupabaseAcademicManager() {
       } else {
         if (loadError instanceof AcademicRequestError && ([401, 403].includes(loadError.status) || loadError.code === "FEATURE_UNAVAILABLE")) {
           await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "academic-schedule").catch(() => {});
+          await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "academic-journal").catch(() => {});
         }
         if (requestEpoch === academicRequestEpoch.current) {
           setOfflineSchedule(undefined); setSnapshot(EMPTY); setStudentRoster([]);
@@ -373,13 +376,34 @@ export function SupabaseAcademicManager() {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
+    if (!user || !canQueueJournal(user) || !navigator.onLine || offlineSchedule !== undefined
+      || !snapshot.subjects.length || !snapshot.teachers.length
+      || !offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })
+      || (snapshot.unitsEnabled && !journalUnitId)) return;
+    let active = true;
+    const prepare = async () => {
+      const query = new URLSearchParams();
+      if (snapshot.unitsEnabled && journalUnitId) query.set("unitId", journalUnitId);
+      const page = await requestAcademic(`/api/academic/classes${query.size ? "?" + query.toString() : ""}`);
+      if (!active || !Array.isArray(page.classes) || page.classes.length > 100) return;
+      await saveOfflineJournal(user, { unitsEnabled: snapshot.unitsEnabled, unitId: journalUnitId,
+        unitName: snapshot.units.find((unit) => unit.id === journalUnitId)?.name || "",
+        classes: page.classes, subjects: snapshot.subjects,
+        teachers: isAdmin && snapshot.unitsEnabled ? snapshot.teachers.filter((teacher) => teacher.organizationUnitId === journalUnitId) : snapshot.teachers,
+        moreClasses: page.hasMore === true });
+    };
+    void prepare().catch(() => {});
+    return () => { active = false; };
+  }, [user, snapshot, journalUnitId, isAdmin, offlineSchedule]);
+  useEffect(() => {
     const reload = () => { void refresh(); };
     window.addEventListener("online", reload); window.addEventListener("offline", reload);
     window.addEventListener(OFFLINE_PREF_CHANGED, reload);
+    window.addEventListener(OUTBOX_SYNCED, reload);
     const storage = (event: StorageEvent) => { if (event.key?.startsWith("erp4.offline-enabled.")) reload(); };
     window.addEventListener("storage", storage);
     return () => { window.removeEventListener("online", reload); window.removeEventListener("offline", reload);
-      window.removeEventListener(OFFLINE_PREF_CHANGED, reload); window.removeEventListener("storage", storage); };
+      window.removeEventListener(OFFLINE_PREF_CHANGED, reload); window.removeEventListener(OUTBOX_SYNCED, reload); window.removeEventListener("storage", storage); };
   }, [refresh]);
   useEffect(() => {
     if (!offlineSchedule) return;
@@ -522,6 +546,13 @@ export function SupabaseAcademicManager() {
         ...(snapshot.unitsEnabled && effectiveActiveTab === "journal" && isAdmin ? { organizationUnitId: journalUnitId } : {}),
         clientRequestId: crypto.randomUUID(),
       };
+      if (effectiveActiveTab === "journal" && user
+        && offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })) {
+        await queueAcademicJournal(user, payload);
+        setJournal((current) => ({ ...current, organizationUnitId: journalUnitId, topic: "", competency: "", attendancePresent: "", attendanceAbsent: "", attendanceExcused: "" }));
+        setNotice("Jurnal masuk antrean lokal dan akan dikirim saat koneksi tersedia.");
+        return;
+      }
       await requestAcademic(`/api/academic/${effectiveActiveTab}`, { method: "POST", body: JSON.stringify({ record: payload }) });
       setNotice(editingId ? "Jadwal berhasil diperbarui." : "Data berhasil disimpan.");
       if (effectiveActiveTab === "schedule") {
@@ -660,20 +691,22 @@ export function SupabaseAcademicManager() {
   if (!canManage) return <section className="mx-auto max-w-4xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Akses Akademik tidak tersedia untuk akun ini.</section>;
 
   if (offlineSchedule !== undefined) {
+    const canReadSchedule = isRolePermissionAllowed(role, "academic.tab.schedule", user?.modulePermissions);
     const saved = user && offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })
       && offlineSchedule?.access === scheduleAccess && Date.now() - offlineSchedule.savedAt < 4 * 60 * 60 * 1000
       && isRolePermissionAllowed(role, "academic.tab.schedule", user?.modulePermissions) ? offlineSchedule : null;
     return <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Jadwal KBM</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Akademik offline</h1>
         <button type="button" className={buttonClass} onClick={() => void refresh()} disabled={loading}>
           <RefreshCw className="h-4 w-4" />Coba muat ulang
         </button>
       </header>
-      <p role="status" className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-900 dark:text-amber-100">
+      {canReadSchedule && <p role="status" className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-900 dark:text-amber-100">
         {saved ? `Mode baca offline · Terakhir disimpan ${new Date(saved.savedAt).toLocaleString("id-ID")}. ${saved.partial ? "Sebagian jadwal ditampilkan." : ""}`
           : "Jadwal offline belum tersedia. Hubungkan kembali perangkat untuk memuat data."}
-      </p>
+      </p>}
+      {user && <OfflineAcademicJournal user={user} />}
       {saved?.rows.map((row) => <article key={row.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
         <h2 className="font-semibold text-slate-900 dark:text-white">{row.subject}</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">{row.day} · {row.time} · {row.className}</p>

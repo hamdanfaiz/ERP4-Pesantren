@@ -1,7 +1,7 @@
 // The queue contains encrypted payloads only. Authorization is checked again by the server on replay.
 export type OfflineScope = { tenantId: string; actorId: string };
 export type OutboxState = "pending" | "leased" | "blocked";
-export type OfflineOperation = "tahfidz" | "boarding-attendance";
+export type OfflineOperation = "tahfidz" | "boarding-attendance" | "academic-journal";
 type Entry = {
   id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number;
   state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number; kind?: OfflineOperation;
@@ -78,7 +78,7 @@ export function setOfflineDeviceEnabled(scope: OfflineScope, enabled: boolean) {
   if (enabled) localStorage.setItem(key, "1"); else localStorage.removeItem(key);
   window.dispatchEvent(new Event(OFFLINE_PREF_CHANGED));
 }
-type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | "academic-schedule" | `boarding-attendance:${string}`;
+type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | "academic-schedule" | "academic-journal" | `boarding-attendance:${string}`;
 export async function writeOfflineReference(scope: OfflineScope, name: ReferenceName, data: unknown) {
   if (!offlineDeviceEnabled(scope)) return;
   const key = offlineScopeKey(scope), id = key + ":" + name;
@@ -127,7 +127,7 @@ export async function pruneOfflineReferences(scope: OfflineScope) {
 export async function enqueueOffline(scope: OfflineScope, id: string, kind: OfflineOperation, record: Record<string, unknown>): Promise<void> {
   const key = offlineScopeKey(scope);
   if (!offlineDeviceEnabled(scope)) throw new Error("Mode offline belum diaktifkan.");
-  if (!["tahfidz", "boarding-attendance"].includes(kind)) throw new Error("Jenis antrean tidak valid.");
+  if (!["tahfidz", "boarding-attendance", "academic-journal"].includes(kind)) throw new Error("Jenis antrean tidak valid.");
   if (!uuid.test(id) || record.clientRequestId !== id) throw new Error("Kunci setoran tidak valid.");
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(key, id) },
@@ -204,7 +204,7 @@ export async function syncOfflineOperations(scope: OfflineScope,
       const record = JSON.parse(new TextDecoder().decode(decoded)) as Record<string, unknown>;
       if (record.clientRequestId !== entry.id) { await settle(entry, "block"); continue; }
       const kind = entry.kind || "tahfidz";
-      if (kind !== "tahfidz" && kind !== "boarding-attendance") { await settle(entry, "block"); continue; }
+      if (kind !== "tahfidz" && kind !== "boarding-attendance" && kind !== "academic-journal") { await settle(entry, "block"); continue; }
       const status = await send(kind, record, scope);
       outcome = status >= 200 && status < 300 ? "done" : replayDisposition(status);
     } catch { /* Network failure or an unavailable session remains retryable. */ }

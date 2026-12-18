@@ -713,6 +713,7 @@ async function startServer() {
           tenantTimeZone: profile.tenantTimeZone,
           tenantType: profile.tenantType,
           unitId: profile.unitId,
+          organizationUnitId: profile.organizationUnitId,
           mustChangePassword: profile.mustChangePassword,
           modulePermissions: profile.modulePermissions,
           linkedSantriId: profile.linkedSantriId,
@@ -1976,6 +1977,11 @@ async function startServer() {
       };
       const permission = permissionByKind[req.params.kind];
       const tabPermission = tabByKind[req.params.kind];
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (req.params.kind !== "journal" || !scope
+        || scope.tenantId !== actor.tenantId || scope.actorId !== uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       if (!permission || !tabPermission
         || !isRolePermissionAllowed(actor.role as UserRole, tabPermission, actor.modulePermissions)
         || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)

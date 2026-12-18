@@ -3,6 +3,10 @@ import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOffl
   readOfflineReference, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineTahfidz, writeOfflineReference,
   replayDisposition, retryDelay } from "../src/lib/offlineOutbox";
 import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
+import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -19,7 +23,7 @@ async function run() {
   assert((await readOfflineReference<any[]>(scope, "tahfidz-roster"))?.[0].name === "Santri sintetis", "reference");
   assert(await readOfflineReference(other, "tahfidz-roster") === null, "reference isolation");
   const teacher = { tenantId: scope.tenantId, uid: scope.actorId, role: "Ustadz" as const,
-    unitId: "unit-a", modulePermissions: { "academic.tab.schedule": true } };
+    unitId: "unit-a", organizationUnitId: "org-a", modulePermissions: { "academic.tab.schedule": true } };
   const schedule = [{ id: "schedule-1", subject: "Matematika", day: "Senin", time: "07:00 - 08:00",
     className: "A", teacherName: "Pengajar", room: "R1", organizationUnitName: "Unit A", secret: "jangan simpan" }];
   assert(!("secret" in projectOfflineSchedule(schedule)[0]), "schedule projection");
@@ -28,9 +32,42 @@ async function run() {
   assert(saved?.partial && saved.rows[0].subject === "Matematika", "schedule cache");
   assert(await loadOfflineSchedule({ ...teacher, uid: other.actorId }) === null, "schedule isolation");
   assert(await loadOfflineSchedule({ ...teacher, unitId: "unit-b" }) === null, "schedule unit change");
+  assert(await loadOfflineSchedule({ ...teacher, organizationUnitId: "org-b" }) === null, "schedule organization change");
   assert(await loadOfflineSchedule({ ...teacher, modulePermissions: { "academic.tab.schedule": false } }) === null, "schedule permission revoked");
   assert(scheduleAccessFingerprint({ ...teacher, modulePermissions: { b: true, a: false } })
     === scheduleAccessFingerprint({ ...teacher, modulePermissions: { a: false, b: true } }), "stable permissions");
+  assert(canQueueJournal(teacher), "journal permission");
+  await saveOfflineJournal(teacher, { unitsEnabled: true, unitId: "unit-a", unitName: "Unit A",
+    classes: [{ id: "class-a", name: "Kelas A", organizationUnitId: "unit-a", secret: "private" },
+      { id: "class-b", name: "Kelas B", organizationUnitId: "unit-b" }],
+    subjects: [{ id: "subject-a", name: "Fikih" }],
+    teachers: [{ id: scope.actorId, name: "Pengajar", organizationUnitId: "unit-a" }], moreClasses: true });
+  const journal = await loadOfflineJournal(teacher);
+  assert(journal?.partial && journal.classes.length === 1 && !("secret" in journal.classes[0]), "journal projection");
+  assert(await loadOfflineJournal({ ...teacher, uid: other.actorId }) === null, "journal isolation");
+  assert(await loadOfflineJournal({ ...teacher, unitId: "unit-b" }) === null, "journal unit change");
+  assert(await loadOfflineJournal({ ...teacher, organizationUnitId: "org-b" }) === null, "journal organization change");
+  assert(await loadOfflineJournal({ ...teacher, modulePermissions: { "academic.action.write-journal": false } }) === null, "journal permission revoked");
+  const host = document.createElement("div"); document.body.appendChild(host);
+  const root = createRoot(host);
+  root.render(React.createElement(OfflineAcademicJournal, { user: teacher as any }));
+  for (let i = 0; i < 100 && !host.querySelector("form"); i++) await new Promise(resolve => setTimeout(resolve, 20));
+  const form = host.querySelector("form");
+  assert(form, "offline journal form");
+  const selects = [...form.querySelectorAll("select")];
+  assert(selects.length === 2 && !form.textContent?.includes("Kelas B"), "offline journal choices");
+  for (const [select, value] of [[selects[0], "class-a"], [selects[1], "subject-a"]] as const) {
+    select.value = value; select.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  const topic = form.querySelector("textarea")!;
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(topic, "Materi sintetis");
+  topic.dispatchEvent(new Event("input", { bubbles: true }));
+  form.requestSubmit();
+  for (let i = 0; i < 100 && !(await listOfflineEntries(scope)).length; i++) await new Promise(resolve => setTimeout(resolve, 20));
+  const journalQueue = await readQueuedOffline(scope, "academic-journal");
+  assert(journalQueue.length === 1 && journalQueue[0].record.topic === "Materi sintetis", "offline journal form submission");
+  await syncOfflineOperations(scope, async kind => { assert(kind === "academic-journal", "journal form routing"); return 201; });
+  root.unmount(); host.remove();
   await enqueueTahfidz(scope, id, record);
   assert((await listOfflineEntries(other)).length === 0, "queue isolation");
   const stored = await new Promise<any>((resolve, reject) => {
@@ -74,6 +111,15 @@ async function run() {
     return 200;
   });
   assert((await listOfflineEntries(scope)).length === 0, "boarding acknowledged");
+  const journalId = crypto.randomUUID();
+  await enqueueOffline(scope, journalId, "academic-journal", { clientRequestId: journalId, topic: "Materi sintetis" });
+  assert((await readQueuedOffline(other, "academic-journal")).length === 0, "journal queue isolation");
+  let journalCalls = 0;
+  await Promise.all([syncOfflineOperations(scope, async (kind, payload) => {
+    assert(kind === "academic-journal" && payload.clientRequestId === journalId, "journal routing");
+    journalCalls++; return 201;
+  }), syncOfflineOperations(scope, async () => { journalCalls++; return 201; })]);
+  assert(journalCalls === 1 && (await listOfflineEntries(scope)).length === 0, "journal concurrent claim");
   setOfflineDeviceEnabled(scope, false); await clearOfflineReferences(scope);
   assert(await readOfflineReference(scope, "tahfidz-roster") === null, "reference cleared");
 }
