@@ -10,6 +10,7 @@ import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, refreshGatewayPayment } from "./src/server/financePaymentGateway";
+import { midtransConfig, verifyMidtransSignature } from "./src/server/midtransVirtualAccount";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
@@ -4130,7 +4131,13 @@ async function startServer() {
       return res.json(await refreshGatewayPayment(actor.tenantId, String(req.body?.orderId || "")));
     } catch (error) { return financeRouteError(res, error); }
   });
-  app.post("/api/finance/gateway/midtrans/notification", async (req, res) => {
+  const requireMidtransSignature: express.RequestHandler = (req, res, next) => {
+    const config = midtransConfig();
+    if (!config) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!verifyMidtransSignature(req.body || {}, config.signatureKey)) return res.status(401).json({ error: "Notifikasi tidak valid." });
+    next();
+  };
+  app.post("/api/finance/gateway/midtrans/notification", requireMidtransSignature, async (req, res) => {
     if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       await receiveMidtransNotification(req.body || {});
