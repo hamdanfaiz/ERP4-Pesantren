@@ -14,6 +14,8 @@ Referensi publik
 
 Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian halaman tersebut mengikuti informasi yang dapat dibaca dan perlu dikonfirmasi melalui demonstrasi produk. Pemeriksaan ERP4 menggunakan sumber, migrasi, pengujian otomatis, dan staging VQE sesuai bagian masing-masing. Database Production tidak diubah dalam audit ini.
 
+Halaman publik yang dapat dibaca langsung mencakup [Boarding dan Diniyah](https://www.akademu.id/boarding), [PPDB](https://www.akademu.id/ppdb), [Tahfidz](https://www.akademu.id/tahfidz), [Pengumuman](https://www.akademu.id/pengumuman), dan [Kehadiran](https://www.akademu.id/kehadiran). Alamat add-on yang tidak dapat dibuka langsung memerlukan verifikasi lanjutan. Informasi pemasaran tidak membuktikan perilaku internal produk.
+
 ## Matriks kemampuan
 
 | Area | Kemampuan ERP4 dan bukti | Hasil perbandingan |
@@ -32,6 +34,12 @@ Sebagian halaman hanya tersedia melalui indeks pencarian saat audit. Uraian hala
 | PPDB | `src/server/supabasePpdb.ts`, `src/server/supabasePublicPpdb.ts`, `src/server/supabasePpdbLegacyImport.ts`. | Pendaftaran, dokumen privat, jadwal wawancara, penilaian, onboarding dan penerbitan tagihan tersedia sesuai izin dan konfigurasi. Jalankan uji menyeluruh untuk setiap jalur penerimaan. |
 
 ## Panduan penggunaan perubahan
+
+### Pratinjau peringkat PPDB
+
+Informasi publik [PPDB Akademu](https://www.akademu.id/ppdb) mencantumkan peringkat berbobot dan kuota per jalur. ERP4 menyediakan pratinjau per jenjang aktif melalui `src/components/PpdbSelectionPreview.tsx`, `src/lib/ppdbSelectionPreview.ts`, dan `previewPpdbSelection` di `src/server/supabasePpdb.ts`. Bobot ditentukan pengguna untuk setiap pratinjau dan harus berjumlah 100%. Kelompok yang diberi bobot memerlukan seluruh nilai komponennya. Wawancara 1–5 dinormalisasi ke skala 100.
+
+Peringkat memakai nilai dua desimal. Nilai seri mendapat peringkat yang sama sehingga jumlah pada batas kuota dapat melebihi kuota. Pendaftar ditolak dikeluarkan dari pratinjau. Pratinjau tidak mengubah keputusan penerimaan. Kuota per jalur, aturan permanen, serta keputusan cadangan masih memerlukan penetapan dan pengembangan. Pemeriksaan dibatasi 5.000 pendaftar per tenant dan memerlukan izin membaca identitas serta nilai.
 
 ### Simulasi pajak sewa
 

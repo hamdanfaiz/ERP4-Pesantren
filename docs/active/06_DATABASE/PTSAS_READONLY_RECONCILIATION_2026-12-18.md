@@ -195,3 +195,20 @@ Constraint sasaran pengumuman pada VQE menerima pola sasaran kelas tambahan. PTS
 4. Jalankan preflight baca-saja ulang sebelum penerapan yang disetujui. Snapshot ini dapat berubah setelah waktu pemeriksaan.
 
 Hasil ini belum menyatakan Production siap menerima migrasi. Penggabungan kode GitHub tidak membuktikan skema Production telah diterapkan.
+
+## Bukti pemulihan lokal terisolasi
+
+Pada 18 Desember, snapshot baca-saja PostgreSQL PTSAS dibuat dalam arsip AES-GCM dengan kunci yang dilindungi Windows DPAPI. Cakupannya meliputi skema `public`, `private`, `auth`, `storage`, dan `supabase_migrations`. Sidik SHA-256 arsip terenkripsi adalah `280b194fa93b963ee74e213171229851ce538174ed70adc7db6a50a7329d8ce3`.
+
+Pemulihan ke PostgreSQL lokal terisolasi mencocokkan sidik data 229 tabel, relasi, constraint, kebijakan RLS, peran, serta definisi fungsi. Definisi kolom cocok. Sebanyak 70 posisi fisik kolom berubah setelah pemulihan karena kolom terhapus tidak dipertahankan dalam urutan fisik. Pemeriksaan ini tidak membuktikan konfigurasi layanan Auth atau pemulihan layanan Supabase secara menyeluruh.
+
+Inventaris Storage pada snapshot berisi empat bucket dan nol objek. Sidik inventaris bucket dan objek cocok dengan pembacaan ulang Production. Tidak ada isi objek untuk diuji pada snapshot ini. Cadangan dan kunci disimpan di luar repository dengan akses lokal terbatas. Pemulihan kunci DPAPI memerlukan konteks pengguna Windows yang sesuai.
+
+Tidak ada perubahan pada Production. Uji urutan migrasi dan alur aplikasi pada salinan terisolasi masih diperlukan sebelum promosi.
+# Pemeriksaan ledger PTSAS 18 Desember 2026
+
+Pembacaan melalui konektor Supabase menemukan 178 versi migrasi pada PTSAS. Pada source yang mencakup PR #349 terdapat 216 berkas migrasi. Seluruh versi ledger ditemukan pada source dan 38 versi source belum tercatat pada ledger. Nama untuk versi `20261205000000`, `20261206000000`, dan `20270118000000` tidak dikembalikan konektor sehingga kecocokan nama ketiganya belum dapat dibuktikan.
+
+Versi pertama yang belum tercatat adalah `20270417000000`. Versi terakhir source pada pemeriksaan ini adalah `20270524000000`. Kesamaan versi dan nama tidak membuktikan kesamaan DDL atau isi data. Hasil ini belum menjadi izin menerapkan migrasi.
+
+Sebelum penerapan, perbarui inventaris katalog dan kebijakan akses, tinjau urutan serta dampak setiap migrasi, dan buktikan pemulihan cadangan terenkripsi di lingkungan terisolasi termasuk cakupan Auth dan Storage. Rehearsal sintetis dalam CI tidak membuktikan pemulihan cadangan Production. Tidak ada perubahan pada PTSAS dalam pemeriksaan ini.

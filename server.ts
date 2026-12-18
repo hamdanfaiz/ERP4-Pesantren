@@ -296,6 +296,7 @@ import {
   getSupabasePpdbCandidateInterviewAppointment,
   listSupabasePpdbCandidates,
   previewSupabasePpdbCandidates,
+  previewPpdbSelection,
   saveSupabasePpdbInterviewAppointment,
   SupabasePpdbError,
   transitionSupabasePpdbInterviewAppointment,
@@ -1372,6 +1373,18 @@ async function startServer() {
       const result = await updateSupabaseAlumniEventStatus(actor.tenantId, actor.uid, actor.role, req.params.eventId, req.body?.status);
       return res.json(result);
     } catch (error) { return alumniRouteError(res, error); }
+  });
+
+  app.post("/api/ppdb/selection-preview", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!ppdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadPpdbActor(String((req as any).user?.uid || ""));
+      for (const permission of ["ppdb.tab.candidates", "ppdb.field.candidate-directory",
+        "ppdb.field.selection-status", "ppdb.field.assessment-scores"] as const) requirePpdbPermission(actor, permission);
+      if (req.body?.weights?.religious !== 0) requirePpdbPermission(actor, "ppdb.field.religious-assessment");
+      return res.json(await previewPpdbSelection(actor.tenantId, req.body));
+    } catch (error) { return ppdbRouteError(res, error); }
   });
 
   app.post("/api/ppdb/candidates/search", requireAuth, async (req, res) => {

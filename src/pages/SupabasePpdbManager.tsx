@@ -11,6 +11,7 @@ import { getEligibleSupabaseOnboardingRooms, isActiveOnboardingStructure } from 
 import { isRolePermissionAllowed } from "../rbac";
 import { applyPpdbBulkStage, PPDB_BULK_STAGE_LIMIT, PPDB_STAGES, type PpdbStage } from "../utils/ppdbBulkStage";
 import { PpdbStageBoard } from "../components/PpdbStageBoard";
+import { PpdbSelectionPreview } from "../components/PpdbSelectionPreview";
 
 type Stage = PpdbStage;
 type CandidateBill = { id: string; feeType: string; period: string; amount: number; paidAmount: number; status: string };
@@ -756,6 +757,11 @@ export function SupabasePpdbManager() {
           ? "Tagihan pendaftar dapat diterbitkan pada detail calon santri oleh pengguna yang berwenang."
           : "Penerbitan tagihan pendaftar belum tersedia."}
       </div>
+      {PPDB_RUNTIME_ENABLED && canReadCandidateDirectory && canReadSelectionStatus && can("ppdb.field.assessment-scores") &&
+        <details className="space-y-2"><summary className="cursor-pointer font-semibold">Peringkat seleksi</summary>
+          <PpdbSelectionPreview key={String(can("ppdb.field.religious-assessment"))} grades={gradeLevels}
+            religious={can("ppdb.field.religious-assessment")} request={requestPpdb} />
+        </details>}
       {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200"><CheckCircle2 className="h-4 w-4" />{notice}</div>}
 
