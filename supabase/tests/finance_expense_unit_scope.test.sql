@@ -5,7 +5,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 
-SELECT plan(21);
+SELECT plan(28);
 
 INSERT INTO public.tenants (id, slug, name, status) VALUES
   ('e5200000-0000-4000-8000-000000000001', 'finance-unit-a-test', 'Finance Unit A Test', 'active'),
@@ -42,6 +42,13 @@ INSERT INTO public.organization_units (id, tenant_id, code, name, unit_type, sta
 UPDATE public.profiles
 SET organization_unit_id = 'e5200000-0000-4000-8000-000000000101'
 WHERE user_id = 'e5200000-0000-4000-8000-000000000013';
+
+INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at) VALUES
+  ('e5200000-0000-4000-8000-000000000015', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'unit-employee@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now()),
+  ('e5200000-0000-4000-8000-000000000016', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'unit-no-grant@test.invalid', '', now(), '{"provider":"email","providers":["email"]}', '{}', now(), now());
+INSERT INTO public.profiles (user_id, tenant_id, email, display_name, role, status, organization_unit_id, module_permissions) VALUES
+  ('e5200000-0000-4000-8000-000000000015', 'e5200000-0000-4000-8000-000000000001', 'unit-employee@test.invalid', 'Unit Employee', 'pegawai', 'active', 'e5200000-0000-4000-8000-000000000101', '{"finance":true,"finance.tab.expenses":true,"finance.field.expense-requests":true,"finance.action.submit-expense":true}'),
+  ('e5200000-0000-4000-8000-000000000016', 'e5200000-0000-4000-8000-000000000001', 'unit-no-grant@test.invalid', 'Unit No Grant', 'pegawai', 'active', 'e5200000-0000-4000-8000-000000000101', '{"finance":true,"finance.tab.expenses":true}');
 
 SELECT ok(NOT has_function_privilege('service_role', 'public.create_tenant_finance_expense(uuid,uuid,text,text,text,text,numeric,date,text,uuid)', 'EXECUTE'), 'legacy unscoped expense RPC is no longer callable by the backend');
 SELECT ok(has_function_privilege('service_role', 'public.create_tenant_finance_expense_for_unit(uuid,uuid,text,uuid,text,text,text,numeric,date,text,uuid)', 'EXECUTE'), 'unit-scoped expense RPC is available to the backend');
@@ -99,6 +106,38 @@ SELECT is(public.review_tenant_finance_expense(
 )->>'status', 'approved', 'checker can approve the expense');
 SELECT is((SELECT unit_id::text FROM public.finance_ledger WHERE tenant_id = 'e5200000-0000-4000-8000-000000000001' AND source_type = 'expense' AND source_id = (SELECT id FROM public.finance_expenses WHERE tenant_id = 'e5200000-0000-4000-8000-000000000001' AND description = 'Tagihan listrik')), 'e5200000-0000-4000-8000-000000000101', 'approved ledger entry retains the expense unit');
 SELECT is((SELECT count(*)::int FROM public.finance_ledger WHERE tenant_id = 'e5200000-0000-4000-8000-000000000001' AND source_type = 'expense' AND source_id = (SELECT id FROM public.finance_expenses WHERE tenant_id = 'e5200000-0000-4000-8000-000000000001' AND description = 'Tagihan listrik')), 1, 'approval writes one ledger record');
+
+SELECT is(public.create_tenant_finance_expense_for_unit(
+  'e5200000-0000-4000-8000-000000000001', 'e5200000-0000-4000-8000-000000000015', 'pegawai',
+  'e5200000-0000-4000-8000-000000000101', 'Kegiatan', 'Biaya pegawai', 'Madrasah',
+  25000, DATE '2026-10-30', 'Unit Employee', 'e5200000-0000-4000-8000-000000000307'
+)->>'success', 'true', 'explicitly authorized employee can submit for the assigned unit');
+SELECT is(public.create_tenant_finance_expense_for_unit(
+  'e5200000-0000-4000-8000-000000000001', 'e5200000-0000-4000-8000-000000000015', 'pegawai',
+  'e5200000-0000-4000-8000-000000000101', 'Kegiatan', 'Biaya pegawai', 'Madrasah',
+  25000, DATE '2026-10-30', 'Unit Employee', 'e5200000-0000-4000-8000-000000000307'
+)->>'alreadyApplied', 'true', 'employee retry is idempotent');
+SELECT is((SELECT unit_id::text FROM public.finance_expenses WHERE tenant_id = 'e5200000-0000-4000-8000-000000000001' AND description = 'Biaya pegawai'), 'e5200000-0000-4000-8000-000000000101', 'employee expense retains assigned unit');
+SELECT throws_ok($$SELECT public.create_tenant_finance_expense_for_unit(
+  'e5200000-0000-4000-8000-000000000001', 'e5200000-0000-4000-8000-000000000015', 'pegawai',
+  'e5200000-0000-4000-8000-000000000102', 'Kegiatan', 'Lintas unit', 'Klinik',
+  25000, DATE '2026-10-30', 'Unit Employee', 'e5200000-0000-4000-8000-000000000308'
+)$$, '42501', 'Unit pengajuan tidak sesuai dengan penugasan akun', 'employee cannot submit for another unit');
+SELECT throws_ok($$SELECT public.create_tenant_finance_expense_for_unit(
+  'e5200000-0000-4000-8000-000000000001', 'e5200000-0000-4000-8000-000000000016', 'pegawai',
+  'e5200000-0000-4000-8000-000000000101', 'Kegiatan', 'Tanpa izin', 'Madrasah',
+  25000, DATE '2026-10-30', 'Unit No Grant', 'e5200000-0000-4000-8000-000000000309'
+)$$, '42501', 'Izin pengajuan pengeluaran tidak diberikan', 'employee without field and action grants is denied');
+SELECT throws_ok($$SELECT public.create_tenant_finance_expense_for_unit(
+  'e5200000-0000-4000-8000-000000000001', 'e5200000-0000-4000-8000-000000000015', 'pegawai',
+  'f5200000-0000-4000-8000-000000000201', 'Kegiatan', 'Lintas tenant', 'Pusat',
+  25000, DATE '2026-10-30', 'Unit Employee', 'e5200000-0000-4000-8000-000000000310'
+)$$, '42501', 'Unit aktif tidak ditemukan pada tenant ini', 'employee cannot submit for another tenant');
+SELECT throws_ok($$SELECT public.create_tenant_finance_expense_for_unit(
+  'e5200000-0000-4000-8000-000000000001', 'e5200000-0000-4000-8000-000000000015', 'admin',
+  'e5200000-0000-4000-8000-000000000101', 'Kegiatan', 'Role palsu', 'Madrasah',
+  25000, DATE '2026-10-30', 'Unit Employee', 'e5200000-0000-4000-8000-000000000311'
+)$$, '42501', 'Profil aktif tidak sesuai dengan pengaju atau tenant', 'employee cannot impersonate an admin');
 
 SELECT * FROM finish();
 ROLLBACK;

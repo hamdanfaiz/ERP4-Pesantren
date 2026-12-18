@@ -2906,7 +2906,7 @@ async function startServer() {
     if (!resolveUserModulePermissions(profile.role, profile.modulePermissions).finance) {
       throw new SupabaseFinanceError(403, "Akses modul keuangan tidak diberikan kepada akun ini.");
     }
-    if (!["Admin", "SuperAdmin", "Ustadz", "Walisantri"].includes(profile.role)) {
+    if (!["Admin", "SuperAdmin", "Ustadz", "Pegawai", "Walisantri"].includes(profile.role)) {
       throw new SupabaseFinanceError(403, "Role ini belum memiliki alur Finance Supabase.");
     }
     return { ...profile, uid, tenantId };
@@ -6104,11 +6104,11 @@ async function startServer() {
     if (role === "Ustadz" && (typeof organizationUnitId !== "string" || !organizationUnitId.trim())) {
       return res.status(400).json({ code: "UNIT_REQUIRED", error: "Pilih unit organisasi aktif untuk akun Ustadz." });
     }
-    if (role === "Ustadz" && !hasUserManagementPermission(actor, "users.field.organization-unit")) {
+    if ((role === "Ustadz" || (role === "Pegawai" && organizationUnitId != null)) && !hasUserManagementPermission(actor, "users.field.organization-unit")) {
       return res.status(403).json({ code: "USER_UNIT_ASSIGNMENT_DENIED", error: "Penugasan unit organisasi tidak diberikan kepada akun ini." });
     }
-    if (role !== "Ustadz" && organizationUnitId != null) {
-      return res.status(400).json({ code: "UNIT_ROLE_MISMATCH", error: "Penugasan unit organisasi hanya dapat diberikan kepada akun Ustadz." });
+    if (!["Ustadz", "Pegawai"].includes(role) && organizationUnitId != null) {
+      return res.status(400).json({ code: "UNIT_ROLE_MISMATCH", error: "Penugasan unit organisasi hanya dapat diberikan kepada akun Ustadz atau Pegawai." });
     }
     if (role === "Walisantri") {
       return res.status(400).json({ code: "WALI_INVITATION_REQUIRED", error: "Akun Wali harus dibuat melalui undangan yang terhubung ke data Wali tenant." });
@@ -6308,8 +6308,10 @@ async function startServer() {
           return res.status(400).json({ code: "UNIT_REQUIRED", error: "Pilih unit organisasi aktif untuk akun Ustadz." });
         }
         updates.organizationUnitId = nextOrganizationUnitId.trim();
+      } else if (newRole === "Pegawai") {
+        if (hasOrganizationUnit) updates.organizationUnitId = organizationUnitId || null;
       } else if (hasOrganizationUnit && organizationUnitId != null && organizationUnitId !== "") {
-        return res.status(400).json({ code: "UNIT_ROLE_MISMATCH", error: "Penugasan unit organisasi hanya dapat diberikan kepada akun Ustadz." });
+        return res.status(400).json({ code: "UNIT_ROLE_MISMATCH", error: "Penugasan unit organisasi hanya dapat diberikan kepada akun Ustadz atau Pegawai." });
       } else if (hasOrganizationUnit || role) {
         updates.organizationUnitId = null;
       }

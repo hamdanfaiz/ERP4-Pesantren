@@ -394,8 +394,8 @@ export async function createAuthUserWithProfile(input: {
   if (!databaseRole) {
     throw new IdentityConflictError("Role yang diminta tidak dapat diberikan.");
   }
-  if (input.role !== "Ustadz" && input.organizationUnitId != null) {
-    throw new IdentityConflictError("Unit organisasi hanya dapat ditetapkan pada akun Ustadz.");
+  if (!["Ustadz", "Pegawai"].includes(input.role) && input.organizationUnitId != null) {
+    throw new IdentityConflictError("Unit organisasi hanya dapat ditetapkan pada akun Ustadz atau Pegawai.");
   }
   const organizationUnitId = await resolveActiveOrganizationUnit(input.tenantId, input.organizationUnitId, input.role === "Ustadz");
   const rolePermissionOverrides = Object.fromEntries(
@@ -525,14 +525,14 @@ export async function updateUserProfile(uid: string, patch: {
     const profileResult = await supabase.from("profiles").select("tenant_id,role,organization_unit_id").eq("user_id", uid).maybeSingle();
     if (profileResult.error || !profileResult.data) throw new IdentityUnavailableError("Profil pengguna tidak dapat diverifikasi saat mengubah unit.");
     const effectiveRole = String(patch.role || profileResult.data.role || "").trim().toLowerCase();
-    if (effectiveRole !== "ustadz" && patch.organizationUnitId != null) {
-      throw new IdentityConflictError("Unit organisasi hanya dapat ditetapkan pada akun Ustadz.");
+    if (!["ustadz", "pegawai"].includes(effectiveRole) && patch.organizationUnitId != null) {
+      throw new IdentityConflictError("Unit organisasi hanya dapat ditetapkan pada akun Ustadz atau Pegawai.");
     }
     const organizationUnitId = await resolveActiveOrganizationUnit(
       String(profileResult.data.tenant_id || ""), patch.organizationUnitId, effectiveRole === "ustadz",
     );
     row.organization_unit_id = organizationUnitId;
-  } else if (patch.role && patch.role !== "Ustadz") {
+  } else if (patch.role && !["Ustadz", "Pegawai"].includes(patch.role)) {
     row.organization_unit_id = null;
   }
   const { error } = await supabase.from("profiles").update(row).eq("user_id", uid);
