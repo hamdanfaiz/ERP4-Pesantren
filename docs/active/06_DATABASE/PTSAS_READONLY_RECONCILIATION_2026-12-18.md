@@ -101,6 +101,10 @@ Pencarian teks `CREATE TABLE` dalam migrasi 202704–202705 menghasilkan 59 dekl
 - `student_savings_movements` — `20270521000000_student_savings.sql`
 - `student_savings_requests` — `20270521000000_student_savings.sql`
 
+## Pembanding staging VQE
+
+Ledger VQE `vqemuyzveuirlkvdggjd` memuat 214 versi dan seluruh nama cocok dengan source yang diperiksa. Semua 47 nama tabel yang belum ditemukan di PTSAS juga ditemukan dalam katalog `public` VQE. Pemeriksaan ini membaca metadata saja. Kesamaan nama dan keberadaan tabel belum membuktikan kesamaan definisi atau keamanan promosi data.
+
 ## Batas bukti dan langkah berikut
 
 1. Cocokkan definisi objek, grant, RLS, fungsi, dan efek data dengan source pada salinan terisolasi. Tinjau khusus tiga entri tanpa nama. Jangan mengubah ledger berdasarkan nama atau keberadaan tabel saja.
