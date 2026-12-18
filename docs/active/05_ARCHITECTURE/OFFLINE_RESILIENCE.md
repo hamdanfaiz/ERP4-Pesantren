@@ -24,7 +24,9 @@ Saat koneksi kembali, antrean mengirim identitas permintaan yang sama ke API jur
 
 ## Validasi dan penerapan
 
-Katalog Perpustakaan dapat dibaca dari salinan terenkripsi setelah katalog berhasil dimuat saat daring pada perangkat tepercaya. Salinan memuat maksimal 500 judul beserta lokasi rak dan jumlah eksemplar terakhir. Identitas peminjam, berkas digital, dan riwayat sirkulasi tidak disimpan. Ketersediaan eksemplar perlu diperiksa kembali saat tersambung. Peminjaman dan perubahan katalog memerlukan koneksi. Salinan dibatasi izin, akun, tenant, unit, serta sesi yang masih berlaku, dengan masa maksimal empat jam. Penolakan akses daring menghapus salinan.
+Katalog Perpustakaan dapat dibaca dari salinan terenkripsi setelah katalog berhasil dimuat saat daring pada perangkat tepercaya. Salinan katalog memuat maksimal 500 judul beserta lokasi rak dan jumlah eksemplar terakhir. Salinan katalog tidak memuat identitas peminjam atau berkas digital. Salinan dibatasi izin, akun, tenant, unit, serta sesi yang masih berlaku, dengan masa maksimal empat jam. Penolakan akses daring menghapus salinan.
+
+Petugas dengan izin sirkulasi, daftar peminjam, dan pencatatan dapat menyimpan salinan sirkulasi terpisah pada perangkat tepercaya. Salinan terenkripsi mencakup maksimal 500 judul, 500 santri, dan 500 pinjaman aktif selama empat jam. Berkas digital tidak disimpan. Peminjaman dan pengembalian masuk antrean dengan kunci permintaan tetap. Saat tersambung, server memeriksa kembali izin, tenant, status pinjaman, dan kapasitas eksemplar. Konflik menahan antrean untuk ditinjau. Penguncian peramban mencegah pencatatan lokal bersamaan untuk akun yang sama. Perubahan katalog tetap memerlukan koneksi.
 
 Katalog Kursus LMS juga dapat dibaca secara luring dari salinan terakhir hingga 500 kursus yang dapat diakses akun. Salinan hanya memuat judul, jenjang, kategori dan status. Materi, identitas peserta, tugas, nilai dan perubahan kursus memerlukan koneksi. Izin dan cakupan akun diperiksa kembali sebelum salinan ditampilkan.
 

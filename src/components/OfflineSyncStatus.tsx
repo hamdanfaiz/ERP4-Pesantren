@@ -23,15 +23,20 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
   return withOfflineDeadline(async (signal) => {
     const token = await getAccessToken();
     if (signal.aborted) throw new Error("Waktu sinkronisasi terlampaui.");
-    const path = kind === "tahfidz" ? "/api/tahfidz/records"
+    const libraryReturn = kind === "library-circulation" && record.action === "return";
+    const path = kind === "library-circulation" ? (libraryReturn ? "/api/library/returns" : "/api/library/checkout")
+      : kind === "tahfidz" ? "/api/tahfidz/records"
       : kind === "academic-journal" ? "/api/academic/journal"
       : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
-    const body = kind === "boarding-attendance" || kind === "hris-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
+    const body = kind === "library-circulation"
+      ? { [libraryReturn ? "return" : "checkout"]: record.payload, offlineScope: scope }
+      : kind === "boarding-attendance" || kind === "hris-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
     const response = await fetch(path, { method: "POST", signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(body), cache: "no-store" });
     if (!response.ok) return response.status;
     const result = await response.json().catch(() => null);
+    if (kind === "library-circulation") return result?.success === true && typeof result.circulationId === "string" ? response.status : 503;
     if (kind === "academic-journal" || kind === "hris-attendance") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
     return confirmed && typeof result.recordId === "string" ? response.status : 503;
@@ -54,6 +59,10 @@ export function OfflineSyncStatus() {
       && isRolePermissionAllowed(role, "hris.action.record-attendance", user.modulePermissions)
       && isRolePermissionAllowed(role, "hris.field.employee-directory", user.modulePermissions)
       && isRolePermissionAllowed(role, "hris.field.attendance-records", user.modulePermissions))
+    || (["Admin", "SuperAdmin", "Ustadz"].includes(role)
+      && isRolePermissionAllowed(role, "library.tab.circulation", user.modulePermissions)
+      && isRolePermissionAllowed(role, "library.field.circulation-roster", user.modulePermissions)
+      && isRolePermissionAllowed(role, "library.action.manage-circulation", user.modulePermissions))
     || isRolePermissionAllowed(role, "academic.action.write-journal", user.modulePermissions)));
   const tenantId = user?.tenantId || "", actorId = user?.uid || "";
   useEffect(() => {
