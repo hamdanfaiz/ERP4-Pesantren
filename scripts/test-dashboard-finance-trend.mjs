@@ -12,7 +12,7 @@ const compiled = ts.transpileModule(source, {
   fileName: sourcePath,
 }).outputText;
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`;
-const { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity, analyzeDashboardFinanceTrend } = await import(moduleUrl);
+const { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity, analyzeDashboardFinanceTrend, forecastDashboardCashflow } = await import(moduleUrl);
 const now = new Date("2026-11-15T01:00:00.000Z");
 
 assert.deepEqual(
@@ -53,6 +53,23 @@ assert.equal(analysis[3].review, true);
 assert.equal(analysis[4].review, true);
 assert.equal(analyzeDashboardFinanceTrend([analysis[0], analysis[2]])[1].change, null, "missing month is not zero");
 assert.deepEqual(analyzeDashboardFinanceTrend([analysis[0], analysis[0]]), [], "duplicate months are ambiguous");
+
+const history = getCompletedDashboardFinanceTrend(Array.from({ length: 6 }, (_, i) => ({
+  month: `2026-${String(i + 4).padStart(2, "0")}`, income: 100 + i * 10,
+})), now);
+const forecast = forecastDashboardCashflow(history);
+assert.equal(forecast.method, "linear");
+assert.equal(forecast.meanAbsoluteError, 0);
+assert.deepEqual(forecast.forecasts, [
+  { month: "2026-10", netCashflow: 160 }, { month: "2026-11", netCashflow: 170 }, { month: "2026-12", netCashflow: 180 },
+]);
+assert.equal(forecastDashboardCashflow(history.slice(1)), null, "minimum history");
+assert.equal(forecastDashboardCashflow(history.filter((_, i) => i !== 2)), null, "gaps are not treated as zero");
+assert.equal(forecastDashboardCashflow([...history, history[0]]), null, "duplicate months rejected");
+assert.equal(forecastDashboardCashflow(history.map(p => ({ ...p, income: 0, netCashflow: 0 }))), null, "empty history");
+const flat = forecastDashboardCashflow(history.map(p => ({ ...p, income: 100, netCashflow: 100 })));
+assert.equal(flat.method, "average", "prefer baseline on equal error");
+assert.equal(flat.validationCount, 3);
 
 const dashboardPage = fs.readFileSync(path.join(root, "src", "pages", "SupabaseDashboardOverview.tsx"), "utf8");
 assert.doesNotMatch(dashboardPage, /from\s+["']recharts["']/, "dashboard overview does not eagerly import the charting library");

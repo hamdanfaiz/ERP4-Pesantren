@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { analyzeDashboardFinanceTrend, type DashboardFinanceTrendPoint } from "../utils/dashboardFinanceTrend";
+import { analyzeDashboardFinanceTrend, forecastDashboardCashflow, type DashboardFinanceTrendPoint } from "../utils/dashboardFinanceTrend";
 import { downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -9,6 +9,7 @@ export function FinanceTrendAnalysis({ points, canExport }: { points: DashboardF
   const rows = useMemo(() => points.some(p => p.income || p.expense || p.walletDeposits || p.walletRedemptions)
     ? analyzeDashboardFinanceTrend(points) : [], [points]);
   const [error, setError] = useState("");
+  const forecast = useMemo(() => forecastDashboardCashflow(points), [points]);
   async function exportFile(format: "pdf" | "xlsx") {
     const table: ExportTable = {
       title: "Analisis Tren Arus Kas", subtitle: "Bulan yang sudah berakhir",
@@ -28,6 +29,14 @@ export function FinanceTrendAnalysis({ points, canExport }: { points: DashboardF
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
     <h2 className="font-semibold text-slate-900 dark:text-white">Analisis perubahan arus kas</h2>
     <p className="text-sm text-slate-500">Membandingkan bulan yang sudah berakhir dengan bulan sebelumnya dan rata-rata tiga bulan sebelumnya. Tinjau perubahan 20% atau arus kas negatif.</p>
+    <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+      <h3 className="font-semibold">Proyeksi arus kas tiga bulan</h3>
+      {forecast ? <>
+        <p className="text-sm text-slate-500">Metode {forecast.method === "linear" ? "tren linear" : "rata-rata tiga bulan"} dipilih melalui uji historis {forecast.validationCount} bulan. Rata-rata kesalahan absolut {money(forecast.meanAbsoluteError)} per bulan, dibanding {money(forecast.baselineError)} untuk rata-rata tiga bulan.</p>
+        <div className="grid gap-2 sm:grid-cols-3">{forecast.forecasts.map(p => <div key={p.month} className="rounded-lg bg-slate-100 p-3 dark:bg-slate-800"><p className="text-xs text-slate-500">{p.month}</p><p className="font-semibold">{money(p.netCashflow)}</p></div>)}</div>
+        <p className="text-xs text-slate-500">Perkiraan berdasarkan riwayat arus kas. Perubahan kebijakan dan musim dapat memengaruhi hasil.</p>
+      </> : <p className="text-sm text-slate-500">Proyeksi memerlukan sedikitnya enam bulan lengkap berturut-turut sejak aktivitas pertama tercatat.</p>}
+    </div>
     {latest ? <>
       <div className="rounded-lg bg-slate-100 p-3 text-sm dark:bg-slate-800">
         <p className="font-semibold">{latest.month} · {money(latest.netCashflow)}</p>

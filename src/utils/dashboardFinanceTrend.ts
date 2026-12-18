@@ -79,3 +79,40 @@ export function analyzeDashboardFinanceTrend(points: DashboardFinanceTrendPoint[
   });
 }
 
+/** One-step rolling validation selects a simple model using only earlier closed months. */
+export function forecastDashboardCashflow(points: DashboardFinanceTrendPoint[]) {
+  if (!Array.isArray(points) || points.length < 6) return null;
+  const sorted = [...points].sort((a, b) => a.month.localeCompare(b.month));
+  if (sorted.some((p, i) => !/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month) || !Number.isFinite(p.netCashflow)
+    || (i > 0 && monthIndex(p.month) - monthIndex(sorted[i - 1].month) !== 1))) return null;
+  // Leading zero months can predate the institution's first recorded transaction.
+  const firstActivity = sorted.findIndex(p => p.income !== 0 || p.expense !== 0 || p.walletDeposits !== 0 || p.walletRedemptions !== 0);
+  const history = firstActivity < 0 ? [] : sorted.slice(firstActivity).slice(-9);
+  if (history.length < 6) return null;
+  const values = history.map(p => p.netCashflow);
+  const average = (v: number[]) => v.slice(-3).reduce((a, b) => a + b, 0) / 3;
+  const linear = (v: number[], step: number) => {
+    const sample = v.slice(-6), n = sample.length, xMean = (n - 1) / 2;
+    const yMean = sample.reduce((a, b) => a + b, 0) / n;
+    const slope = sample.reduce((sum, y, x) => sum + (x - xMean) * (y - yMean), 0)
+      / sample.reduce((sum, _, x) => sum + (x - xMean) ** 2, 0);
+    return yMean + slope * (n - 1 + step - xMean);
+  };
+  let averageError = 0, linearError = 0;
+  const validationCount = Math.min(3, values.length - 3);
+  for (let i = values.length - validationCount; i < values.length; i++) {
+    const prior = values.slice(0, i);
+    averageError += Math.abs(average(prior) - values[i]);
+    linearError += Math.abs(linear(prior, 1) - values[i]);
+  }
+  const method = linearError < averageError ? "linear" as const : "average" as const;
+  const last = history[history.length - 1].month;
+  const forecasts = Array.from({ length: 3 }, (_, i) => {
+    const index = monthIndex(last) + i + 1;
+    const month = `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, "0")}`;
+    return { month, netCashflow: Math.round(method === "linear" ? linear(values, i + 1) : average(values)) };
+  });
+  return { method, validationCount, meanAbsoluteError: (method === "linear" ? linearError : averageError) / validationCount,
+    baselineError: averageError / validationCount, forecasts };
+}
+
