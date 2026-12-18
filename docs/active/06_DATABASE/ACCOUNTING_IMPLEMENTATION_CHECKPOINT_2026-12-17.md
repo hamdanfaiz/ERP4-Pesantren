@@ -67,6 +67,12 @@ Nama migrasi pendek pada tabel berada di `supabase/migrations/`. Aturan posting 
 | Penggajian, persediaan, konsolidasi dan saldo awal | Tetapkan sumber yang berwenang, metode penilaian, entitas dan tanggal awal. Impor saldo hanya setelah rekonsiliasi dan persetujuan. |
 | Profil pelaporan | Akuntan menentukan standar yang berlaku bagi tiap badan hukum, termasuk kebutuhan pengungkapan dan laporan komparatif. Hasil saat ini belum merupakan opini kepatuhan. |
 
+## Arus kas tidak langsung
+
+Migrasi `20270617000000_accounting_indirect_cashflow.sql` menyediakan rekonsiliasi dari surplus operasi berdasarkan kebijakan penyajian yang disetujui. Penyesuaian nonkas, modal kerja, dan reklasifikasi memerlukan uraian serta referensi bukti. Periode harus tertutup dan templat nonlaba harus disetujui. Sistem memeriksa kelengkapan pemetaan, klasifikasi kas, dan kecocokan dengan arus kas operasi tercatat sebelum persetujuan terpisah. Perubahan sumber mengharuskan rancangan baru.
+
+Ekspor PDF dan Excel memakai hasil yang disetujui. Penyesuaian ditelaah penyusun laporan dan tidak membuat jurnal. Uji sintetis mencakup piutang, penolakan persetujuan sendiri, pengulangan permintaan, dan akses langsung. Dasar rujukan [amendemen ISAK 335 dari IAI](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_amendemen_isak_335). Kesesuaian penyajian dan pengungkapan akhir tetap memerlukan penilaian akuntan.
+
 ## Prosedur promosi setelah disetujui
 
 1. Tinjau perubahan sumber dan hasil uji lokal serta VQE. Jalankan ulang pemeriksaan CI dan UAT hosting dengan peran terkait.

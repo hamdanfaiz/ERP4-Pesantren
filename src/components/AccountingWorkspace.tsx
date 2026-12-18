@@ -667,6 +667,7 @@ function PresentationReport({ entity, period, periods, accounts }: {
       <ReportDownloads table={table} filename="penyajian-psak-118" />
     </div>}
     <ManagementMeasures key={entity} entity={entity} period={period} periods={periods} policies={policies} />
+    <IndirectCashFlow key={entity} entity={entity} periods={periods} policies={policies} />
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -754,6 +755,108 @@ function ManagementMeasures({ entity, period, periods, policies }: {
   </div>;
 }
 
+function IndirectCashFlow({ entity, periods, policies }: { entity: string; periods: Row[]; policies: Row[] }) {
+  const previewSequence = useRef(0);
+  const { role, user } = useAuth();
+  const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const [templates, setTemplates] = useState<Row[]>([]);
+  const [reports, setReports] = useState<Row[]>([]);
+  const [policy, setPolicy] = useState("");
+  const [template, setTemplate] = useState("");
+  const [period, setPeriod] = useState("");
+  const [source, setSource] = useState<Row | null>(null);
+  const [items, setItems] = useState<Row[]>([]);
+  const [selected, setSelected] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const refresh = useCallback(async () => {
+    if (!entity) return;
+    const [r, t] = await Promise.all([request("indirect-cashflow?" + new URLSearchParams({ entity })),
+      request("reports?" + new URLSearchParams({ entity }))]);
+    setReports(r.reports || []);
+    setTemplates((t.templates || []).filter((x: Row) => x.status === "approved" && x.profile === "pesantren_2024"));
+  }, [entity]);
+  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  const clearPreview = () => { previewSequence.current += 1; setSource(null); setItems([]); setError(""); };
+  async function preview() {
+    setBusy(true); clearPreview();
+    const sequence = previewSequence.current;
+    try {
+      const result = await request("indirect-cashflow?" + new URLSearchParams({ entity, policy, template, period }));
+      if (sequence === previewSequence.current) setSource(result);
+    }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const update = (i: number, key: string, value: string) =>
+    setItems(old => old.map((x, n) => n === i ? { ...x, [key]: value } : x));
+  const valid = items.every(x => ["label", "reference"].every(k => String(x[k] || "").trim().length >= 3)
+    && ["noncash", "working_capital", "reclassification", "other"].includes(x.kind)
+    && /^-?\d{1,18}$/.test(String(x.amount || "")));
+  const difference = source && valid ? (BigInt(source.operatingSurplus) + items.reduce((n, x) => n + BigInt(x.amount), 0n)
+    - BigInt(source.directOperating)).toString() : null;
+  async function mutate(payload: Row) {
+    setBusy(true); setError("");
+    try {
+      const full = { ...payload, entityId: entity };
+      const lease = await pendingMutationIds.acquire("erp:accounting:indirect:" + payload.action,
+        { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
+      await request("indirect-cashflow", { requestId: lease.requestId, payload: full });
+      lease.clear(); clearPreview(); await refresh();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const chosen = reports.find(r => r.id === selected);
+  const snapshot = chosen?.snapshot;
+  const table: ExportTable | null = snapshot ? {
+    title: "Laporan arus kas metode tidak langsung", subtitle: snapshot.source.period + " · Kebijakan versi " + snapshot.source.policyVersion,
+    headers: ["Uraian", "Referensi", "Nilai"],
+    rows: [
+      [{ text: "Surplus / defisit operasi" }, { text: "" }, { text: snapshot.source.operatingSurplus, numeric: true }],
+      ...(snapshot.items || []).map((x: Row) => [{ text: x.label }, { text: x.reference }, { text: x.amount, numeric: true }]),
+      ...[["Arus kas operasi", snapshot.indirectOperating], ["Arus kas investasi", snapshot.source.investing],
+        ["Arus kas pendanaan", snapshot.source.financing], ["Kas awal", snapshot.source.openingCash],
+        ["Kas akhir", snapshot.source.closingCash]].map(([label, amount]) => [{ text: label }, { text: "" }, { text: amount, numeric: true }]),
+    ],
+  } : null;
+  return <div className={panel}><h3 className="font-semibold">Arus kas metode tidak langsung</h3>
+    <p className="text-sm text-slate-500">Mulai dari surplus operasi. Masukkan penyesuaian bertanda beserta bukti, lalu cocokkan dengan arus kas operasi tercatat.</p>
+    <div className="flex flex-wrap gap-2">
+      <Select value={policy} onChange={v => { setPolicy(v); clearPreview(); }} items={policies.filter(p => p.approved_at)} placeholder="Kebijakan disetujui" />
+      <Select value={template} onChange={v => { setTemplate(v); clearPreview(); }} items={templates} placeholder="Templat nonlaba disetujui" />
+      <Select value={period} onChange={v => { setPeriod(v); clearPreview(); }} items={periods.filter(p => p.status === "closed")} placeholder="Periode tertutup" />
+      <button className={button} disabled={busy || !policy || !template || !period} onClick={() => void preview()}>Tampilkan dasar</button>
+    </div>
+    {source && <div className="space-y-3">
+      <p>Surplus operasi {money(source.operatingSurplus)} · Arus kas operasi tercatat {money(source.directOperating)}</p>
+      {can("erp.action.manage-accounting") && <>
+        {items.map((x, i) => <div key={i} className="flex flex-wrap gap-2">
+          <Select value={x.kind || ""} onChange={v => update(i, "kind", v)} placeholder="Jenis penyesuaian" items={[
+            { id: "noncash", name: "Nonkas" }, { id: "working_capital", name: "Modal kerja" },
+            { id: "reclassification", name: "Reklasifikasi" }, { id: "other", name: "Lainnya" }]} />
+          {([["label", "Uraian"], ["reference", "Referensi bukti"], ["amount", "Nominal bertanda"]] as const).map(([k, label]) =>
+            <input key={k} className={field} placeholder={label} value={x[k] || ""} onChange={e => update(i, k, e.target.value)} />)}
+          <button className={field} onClick={() => setItems(old => old.filter((_, n) => n !== i))}>Hapus</button>
+        </div>)}
+        <button className={field} disabled={items.length >= 100} onClick={() => setItems(old => [...old, {}])}>Tambah penyesuaian</button>
+        <p>Selisih terhadap arus kas tercatat · {money(difference || undefined)}</p>
+        <button className={button} disabled={busy || difference !== "0"} onClick={() => void mutate({
+          action: "create", policyId: policy, templateId: template, periodId: period, items,
+        })}>Simpan rancangan</button>
+      </>}
+    </div>}
+    {reports.map(r => <div key={r.id} className="flex flex-wrap items-center gap-2">
+      <span>{r.snapshot.source.period} · {r.approved_at ? "Disetujui" : "Rancangan"} · {money(r.snapshot.indirectOperating)}</span>
+      <button className={field} onClick={() => setSelected(r.id)}>Lihat rincian</button>
+      {!r.approved_at && r.created_by !== user?.uid && can("erp.action.post-journal") &&
+        <button className={button} disabled={busy || r.snapshot.difference !== "0"} onClick={() => void mutate({ action: "approve", id: r.id })}>Setujui</button>}
+    </div>)}
+    {table && <div className="space-y-2">
+      <p className="font-semibold">{chosen?.approved_at ? "Laporan disetujui" : "Rancangan laporan"} · {snapshot.source.period}</p>
+      {table.rows.map((row, i) => <p key={i} className="text-sm">{row[0].text} · {row[1].text} · {money(row[2].text)}</p>)}
+      {chosen?.approved_at && <ReportDownloads table={table} filename="arus-kas-tidak-langsung" />}
+    </div>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
 function CashBook({ entity, template, period, unit, fund, accounts }: {
   entity: string; template: string; period: string; unit: string; fund: string; accounts: Row[];
 }) {

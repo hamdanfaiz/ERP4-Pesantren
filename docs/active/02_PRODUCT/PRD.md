@@ -12,6 +12,8 @@
 
 > E-Rapor Akademik terbit mendukung ekspor per santri dan rekap per kelas dalam format PDF dan Excel. Rekap kelas memerlukan izin ekspor tersendiri dan mengikuti cakupan wali kelas serta semester terbuka. Hanya rapor terbit yang masih sesuai kelas publikasinya yang disertakan.
 
+> Laporan arus kas tidak langsung untuk profil nonlaba dimulai dari surplus atau defisit operasi menurut kebijakan penyajian. Penyesuaian nonkas, modal kerja, dan reklasifikasi dicatat dengan referensi, dicocokkan dengan arus kas operasi terklasifikasi, dan disetujui pengguna lain. Ekspor PDF dan Excel memakai laporan yang disetujui pada periode tertutup.
+
 > Akuntansi mencakup program Tabungan Santri dengan persetujuan terpisah, setoran per kelas, aturan saldo minimum dan bulan penarikan, serta jurnal berpasangan. Saldo awal historis memerlukan rekonsiliasi sebelum dimasukkan.
 
 Pratinjau seleksi PPDB menghitung peringkat per jenjang aktif berdasarkan bobot ujian, wawancara, dan penilaian keagamaan yang dipilih pengguna. Pencarian memakai relasi ID jenjang aktif. Nilai seri mendapat peringkat yang sama. Kuota pada pratinjau tidak menetapkan keputusan penerimaan. Nilai yang belum lengkap ditandai untuk ditinjau.
