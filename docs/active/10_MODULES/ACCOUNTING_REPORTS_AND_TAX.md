@@ -71,6 +71,14 @@ Perhitungan berada di `src/lib/pphFinalRentEstimate.ts` dan diuji melalui `npm r
 
 ## Penerapan
 
+### Register penggajian
+
+Pada Akuntansi → Penggajian, pilih badan hukum, unit dan bulan. Pilih akun beban serta tiga akun kewajiban yang berbeda untuk gaji, pajak dan potongan lain. Tambahkan pegawai aktif dari unit tersebut dan masukkan komponen dalam rupiah penuh. Sistem menghitung nilai bersih dan menolak potongan yang melebihi bruto. Satu register per unit dan bulan dapat diajukan untuk ditinjau.
+
+Penyetuju yang berbeda memeriksa register dan menyetujui atau menolak dengan alasan. Persetujuan menghasilkan jurnal rancangan yang seimbang. Posting mengikuti prosedur buku besar yang berlaku. Register dan slip dapat diunduh oleh pengguna dengan izin ekspor. Pembatasan akses nominal dan data pegawai tetap berlaku.
+
+Komponen pajak dan potongan dimasukkan berdasarkan hasil penghitungan yang telah ditinjau. Alur ini belum menghitung iuran pemberi kerja, menjalankan transfer bank, atau mengirim pelaporan pajak. Koreksi register yang telah disetujui memerlukan proses jurnal koreksi yang ditinjau. Migrasi `20270526000000_payroll_register_journal.sql` telah diuji dan diterapkan di VQE setelah pratinjau. Pengujian SQL sintetis berada di `supabase/tests/payroll_register_journal.test.sql`.
+
 Migrasi menambah tabel dan fungsi akuntansi. Jalankan pemeriksaan ledger dan dry-run pada target yang benar sebelum penerapan. Pertahankan cadangan yang dapat dipulihkan, uji pada staging, lalu tinjau hasil rekonsiliasi dengan penanggung jawab basis data. Tidak ada migrasi otomatis atau perubahan transaksi lama melalui ekspor laporan.
 
 Pengujian mencakup transaksi sintetis, isolasi tenant, persetujuan terpisah, pembalikan, rekonsiliasi pajak, perbandingan laporan, dan unduhan PDF serta Excel. Gunakan `npm run test:accounting-report-export` untuk uji ekspor dan alur CI Supabase untuk uji skema.

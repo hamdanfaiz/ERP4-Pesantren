@@ -97,6 +97,12 @@ PR #329 digabung ke `main` pada `1f232b9fd209e9b45925edf3a5048fb47f988dec` setel
 
 PR #330 menambahkan pengujian konkurensi tersebut dan digabung pada `2717e8b420cd1e7dc905a5508b243d98b672da59`. Migrasi `20270508000000_accounting_period_serialization.sql` menyerialkan perubahan periode dan jurnal per badan hukum. Pemeriksaan tambahan mencegah periode tumpang tindih dan penutupan ketika jurnal rancangan masih ada. Migrasi diterapkan hanya pada VQE setelah dry-run. UAT API VQE untuk permintaan bersaing dan pemeriksaan manifest revisi 5 lulus. Production belum diubah.
 
+## Register penggajian
+
+Migrasi `20270526000000_payroll_register_journal.sql` diterapkan di VQE setelah dry-run menunjukkan satu migrasi tertunda. Ledger VQE memuat 218 versi dan dry-run berikutnya kosong. Uji SQL sintetis mencakup validasi nominal, isolasi tenant, pengajuan berulang, persetujuan terpisah, dan jurnal seimbang. Data uji dibatalkan dalam transaksi. PTSAS tidak diubah.
+
+Register terhubung dengan pegawai SDM dan menghasilkan jurnal rancangan setelah persetujuan. Penetapan potongan, iuran pemberi kerja dan pembayaran bank masih memerlukan proses terpisah. Ekspor register dan slip tunduk pada izin nominal dan ekspor. Manifest diagnostik PTSAS revisi 16 mencakup migrasi tambahan ini.
+
 ## Jatuh tempo SPP
 
 PR lanjutan menambahkan tanggal jatuh tempo opsional pada penerbitan tagihan dan klasifikasi eksplisit SPP. Unit diwarisi dari data santri. Tagihan SPP baru memerlukan unit santri yang sudah ditetapkan. Laporan umur piutang menghitung hari setelah jatuh tempo dan memisahkan tagihan yang belum memiliki tanggal. Data historis tidak diisi otomatis. Migrasi `20270509000000_finance_bill_due_dates.sql` diterapkan hanya ke VQE setelah pratinjau. UAT API VQE dan pengujian lokal lolos. Pengujian CI dan preview hosting masih menjadi gerbang penggabungan.

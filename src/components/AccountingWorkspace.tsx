@@ -5,6 +5,7 @@ import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPTabs } from "./ERPDesignSystem";
 import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
+import { PayrollRegister } from "./PayrollRegister";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
@@ -58,6 +59,7 @@ export function AccountingWorkspace() {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const amounts = can("erp.field.accounting-amounts");
+  const payrollAccess = amounts && ["hris.tab.payroll", "hris.field.employee-directory", "hris.field.payroll-amounts"].every(can);
   const sppAccess = amounts && can("finance.tab.bills") && can("finance.field.student-billing");
   const donationAccess = amounts && can("donation.tab.transactions") && can("donation.field.donation-amounts")
     && can("donation.field.receipt-identifiers");
@@ -182,6 +184,7 @@ export function AccountingWorkspace() {
         ...(amounts ? [{ id: "dimensions", label: "Pusat Biaya & Proyek" }] : []),
         ...(amounts ? [{ id: "presentation", label: "Penyajian PSAK 118" }] : []),
         ...(amounts ? [{ id: "tax", label: "Perpajakan" }] : []),
+        ...(payrollAccess ? [{ id: "payroll", label: "Penggajian" }] : []),
         ...(amounts ? [{ id: "payables", label: "Utang Pemasok" }] : []),
         ...(amounts ? [{ id: "funds", label: "Penggunaan Dana" }] : []),
         ...(assetAccess ? [{ id: "assets", label: "Aset Tetap" }] : []),
@@ -309,6 +312,8 @@ export function AccountingWorkspace() {
     {tab === "reports" && amounts && <FinancialReports key={entity} entity={entity} period={period}
       accounts={postingAccounts} funds={data.funds} periods={data.periods} units={data.units} />}
     {tab === "bank" && amounts && <BankReconciliation key={entity} entity={entity} accounts={postingAccounts} />}
+    {tab === "payroll" && payrollAccess && <PayrollRegister key={entity} entity={entity} accounts={postingAccounts}
+      units={data.units.filter(u => u.entityId === entity)} request={request} onChanged={reload} />}
     {tab === "savings" && sppAccess && <StudentSavingsWorkspace key={entity} entity={entity} accounts={postingAccounts} />}
     {tab === "payables" && amounts && <Payables key={entity} entity={entity} accounts={postingAccounts}
       units={data.units.filter((u) => u.entityId === entity)} funds={data.funds} onChanged={reload} />}
