@@ -20,6 +20,11 @@ export function offlineScopeKey(scope: OfflineScope): string {
 export function retryDelay(attempt: number): number {
   return Math.min(300000, 2000 * 2 ** Math.min(8, Math.max(0, attempt - 1)));
 }
+// Spread reconnecting devices over the retry window to reduce simultaneous requests.
+export function retryDelayWithJitter(attempt: number, random = Math.random()): number {
+  const fraction = Number.isFinite(random) ? Math.max(0, Math.min(1, random)) : 1;
+  return Math.floor(retryDelay(attempt) * (0.75 + 0.25 * fraction));
+}
 export function replayDisposition(status: number): "retry" | "auth" | "block" {
   if (status === 401) return "auth";
   if (status === 408 || status === 429 || status >= 500 || status === 0) return "retry";
@@ -189,7 +194,7 @@ async function settle(entry: Entry, outcome: "done" | "retry" | "auth" | "block"
       if (!current || current.scope !== entry.scope || current.lease !== entry.lease) { done(); return; }
       if (outcome === "done") store.delete(entry.id);
       else store.put({ ...current, state: outcome === "block" ? "blocked" : "pending", lease: undefined,
-        leaseUntil: undefined, nextAttempt: Date.now() + (outcome === "auth" ? 60000 : retryDelay(current.attempts)) });
+        leaseUntil: undefined, nextAttempt: Date.now() + (outcome === "auth" ? 60000 : retryDelayWithJitter(current.attempts)) });
       done();
     };
   });
