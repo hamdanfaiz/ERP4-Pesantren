@@ -4878,7 +4878,7 @@ async function startServer() {
 
   app.get("/api/boarding/visits", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadMasterDataActor(String((req as any).user?.uid || ""), "boarding");
       requireActorRolePermission(actor, "boarding.tab.visits");
@@ -4887,7 +4887,7 @@ async function startServer() {
   });
   app.post("/api/boarding/visits", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadMasterDataActor(String((req as any).user?.uid || ""), "boarding");
       requireActorRolePermission(actor, "boarding.tab.visits");
@@ -4898,7 +4898,7 @@ async function startServer() {
   });
   app.post("/api/boarding/visits/:visitId/status", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!boardingPermitsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadMasterDataActor(String((req as any).user?.uid || ""), "boarding");
       requireActorRolePermission(actor, "boarding.tab.visits");
