@@ -32,6 +32,11 @@ const ranked = rankSelection([
   { id: "d", registrationId: "04", name: "D", workflow: {} },
 ], { weights, quota: 1 });
 assert.deepEqual(ranked.map(x => [x.id, x.rank, x.group]), [
-  ["a", 1, "within"], ["b", 1, "within"], ["c", 3, "reserve"], ["d", null, "incomplete"],
+  ["a", 1, "review"], ["b", 1, "review"], ["c", 3, "reserve"], ["d", null, "incomplete"],
 ]);
+assert.deepEqual(rankSelection([
+  { id: "a", registrationId: "01", name: "A", workflow: full },
+  { id: "b", registrationId: "02", name: "B", workflow: full },
+  { id: "c", registrationId: "03", name: "C", workflow: { ...full, examScores: { ...full.examScores, math: 0 } } },
+], { weights, quota: 2 }).map(x => x.group), ["within", "within", "reserve"]);
 console.log("Pratinjau seleksi PPDB lulus.");

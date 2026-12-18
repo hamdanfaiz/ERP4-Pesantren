@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { validSelectionPolicy, type SelectionPolicy } from "../lib/ppdbSelectionPreview";
 
 type ResultRow = { id: string; registrationId: string; name: string; score: number | null; rank: number | null;
-  group: "within" | "reserve" | "incomplete" };
+  group: "within" | "reserve" | "incomplete" | "review" };
 type Props = {
   grades: Array<{ id: string; name: string }>;
   religious: boolean;
@@ -50,7 +50,7 @@ export function PpdbSelectionPreview({ grades, religious, request }: Props) {
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Peringkat</th><th>Pendaftar</th><th>Nilai</th><th>Pratinjau</th></tr></thead>
         <tbody>{rows.slice(page * 100, (page + 1) * 100).map(row => <tr key={row.id} className="border-t border-slate-200 dark:border-slate-700">
           <td className="py-2">{row.rank ?? "—"}</td><td>{row.registrationId} · {row.name}</td><td>{row.score?.toLocaleString("id-ID") ?? "—"}</td>
-          <td>{row.group === "within" ? "Dalam batas kuota" : row.group === "reserve" ? "Di luar batas kuota" : "Nilai belum lengkap"}</td>
+          <td>{row.group === "within" ? "Dalam batas kuota" : row.group === "reserve" ? "Di luar batas kuota" : row.group === "review" ? "Nilai seri pada batas kuota · perlu ditinjau" : "Nilai belum lengkap"}</td>
         </tr>)}</tbody></table></div>
       {!rows.length && <p>Belum ada pendaftar untuk jenjang ini.</p>}
       <div className="flex gap-3"><button className={field} disabled={!page} onClick={() => setPage(page - 1)}>Sebelumnya</button>
