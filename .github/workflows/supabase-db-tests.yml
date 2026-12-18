@@ -596,6 +596,9 @@ jobs:
       - name: Verify foundation annual reporting advisory
         run: npm run test:foundation-reporting-advisory
 
+      - name: Verify boarding return timing and timezone
+        run: npm run test:boarding-return-timing
+
       - name: Verify HRIS employee account links and self-service scope
         run: npm run test:hris-employee-account-scope
 

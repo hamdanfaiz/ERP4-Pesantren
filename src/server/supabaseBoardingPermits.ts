@@ -5,6 +5,7 @@ import { SupabaseOnboardingError } from "./supabaseOnboarding";
 import { filterBoardingStructuresByUnit, isBoardingStudentInUnit, requireBoardingUnitId } from "./boardingUnitScope";
 import { isOperationalBoardingStudent } from "./boardingStatus";
 import { canReadRoleField, hideStudentNis } from "./roleFieldProjection";
+import { tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 
 type JsonObject = Record<string, any>;
 type BoardingActor = {
@@ -13,6 +14,7 @@ type BoardingActor = {
   role: string;
   linkedSantriId?: string | null;
   organizationUnitId?: string | null;
+  tenantTimeZone?: string | null;
   modulePermissions?: Record<string, boolean> | null;
 };
 
@@ -192,6 +194,9 @@ function mapPermit(row: JsonObject, studentById: Map<string, JsonObject>, roomBy
     reason: String(row.reason),
     startDate: String(row.start_date),
     endDate: String(row.end_date),
+    expectedReturnAt: row.expected_return_at ? String(row.expected_return_at) : null,
+    exitedAt: row.exited_at ? String(row.exited_at) : null,
+    returnedAt: row.returned_at ? String(row.returned_at) : null,
     status: String(row.status),
     createdAt: String(row.created_at || ""),
   };
@@ -216,7 +221,7 @@ export async function listSupabaseBoardingPermits(actor: BoardingActor) {
   }
   const studentById = new Map<string, JsonObject>(students.map((student) => [String(student.id), student] as const));
   const permitRows = await listTenantRows("boarding_permits", tenantId,
-    "id,student_id,room_id,room_name_snapshot,permit_type,reason,start_date,end_date,status,requested_by_user_id,created_at",
+    "id,student_id,room_id,room_name_snapshot,permit_type,reason,start_date,end_date,status,requested_by_user_id,created_at,expected_return_at,exited_at,returned_at",
     "created_at.desc,id.desc");
   const visiblePermits = role === "santri" || role === "wali_santri" || role === "ustadz"
     ? permitRows.filter((row) => studentById.has(String(row.student_id)))
@@ -275,9 +280,17 @@ export async function requestSupabaseBoardingPermit(actor: BoardingActor, value:
   }
   const tenantId = requiredUuid(actor.tenantId, "Tenant");
   const actorId = requiredUuid(actor.uid, "Akun");
-  const result = await supabaseRequest("/rest/v1/rpc/request_boarding_permit", {
+  let expectedReturn: string | null = null;
+  if (input.returnTime != null && input.returnTime !== "") {
+    try { expectedReturn = tenantLocalDateTimeToIso(endDate + "T" + String(input.returnTime), actor.tenantTimeZone || "Asia/Jakarta"); }
+    catch { throw new SupabaseOnboardingError(400, "Waktu kembali tidak valid."); }
+  }
+  const result = await supabaseRequest("/rest/v1/rpc/" + (expectedReturn ? "request_boarding_permit_with_return" : "request_boarding_permit"), {
     method: "POST",
-    body: JSON.stringify({
+    body: JSON.stringify(expectedReturn ? {
+      t: tenantId, s: studentId, typ: permitType, reason, start_day: startDate, end_day: endDate,
+      actor: actorId, role_name: role, request_id: clientRequestId, expected: expectedReturn,
+    } : {
       p_tenant_id: tenantId,
       p_student_id: studentId,
       p_permit_type: permitType,

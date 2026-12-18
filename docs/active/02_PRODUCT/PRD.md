@@ -114,6 +114,8 @@ CBT menyediakan kartu peserta yang dapat dicetak atau disimpan sebagai PDF dari 
 
 Tahfidz, kehadiran Asrama, dan pencatatan awal kehadiran pegawai mendukung antrean lokal pada perangkat tepercaya yang diaktifkan oleh pengguna berizin saat daring. Referensi yang telah dimuat disimpan terenkripsi dengan masa berlaku empat jam. Sesi yang masih berlaku diperlukan. Saat koneksi pulih, catatan dikirim ulang dengan identitas permintaan yang sama. Server memeriksa kembali izin, penugasan, dan referensi. Kehadiran yang bertentangan dengan catatan terbaru ditahan untuk ditinjau. Perubahan kehadiran pegawai yang sudah tercatat memerlukan koneksi. Modul lain memerlukan koneksi sampai dukungan masing-masing diterapkan dan diuji. Rincian ada pada [Panduan mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
 
+Izin Asrama baru mencatat tanggal dan jam kembali sesuai zona waktu pesantren. Saat petugas mencatat keluar dan kembali, sistem menyimpan waktu server serta menghitung keterlambatan dari waktu kembali yang disetujui. Izin lama tanpa jam tetap dapat diproses dan tidak diberi angka keterlambatan.
+
 Jadwal Akademik dapat dibaca dari salinan terakhir yang tersedia. Jurnal KBM dapat dicatat melalui antrean terenkripsi dengan referensi kelas, mata pelajaran, dan pengajar yang telah dimuat saat daring. Salinan dibatasi menurut akun, pesantren, unit, izin dan masa berlaku empat jam. Server memeriksa ulang cakupan saat sinkronisasi. Formulir Akademik memakai kembali identitas permintaan ketika penyimpanan dicoba ulang setelah respons hilang.
 
 Katalog Perpustakaan dapat dibaca dari salinan terakhir hingga 500 judul pada perangkat tepercaya. Identitas peminjam dan berkas digital tidak disimpan. Peminjaman serta perubahan katalog memerlukan koneksi.

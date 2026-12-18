@@ -11,6 +11,9 @@ export type BoardingPermit = {
   reason: string;
   startDate: string;
   endDate: string;
+  expectedReturnAt?: string | null;
+  exitedAt?: string | null;
+  returnedAt?: string | null;
   status: string;
   createdAt: string;
 };
@@ -60,6 +63,7 @@ export function requestSupabaseBoardingPermit(input: {
   reason: string;
   startDate: string;
   endDate: string;
+  returnTime?: string;
 }) {
   return request<{ permitId: string; alreadyApplied: boolean }>("/api/boarding/permits", {
     method: "POST",
