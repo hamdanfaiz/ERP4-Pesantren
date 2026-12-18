@@ -387,9 +387,9 @@ function TaxReconciliation({ entity, starts, ends, canExport }: { entity: string
       else downloadAccountingWorkbook(table, "rekonsiliasi-pajak.xlsx");
     } catch (e) { setError((e as Error).message); }
   }
-  return <div className={panel}><h3 className="font-semibold">Rekonsiliasi pajak bulanan</h3>
+  return <div className={panel}><h3 className="font-semibold">Pencocokan saldo pajak bulanan</h3>
     <p className="text-sm text-slate-500">Saldo awal, pencatatan, pelunasan, koreksi, dan saldo akhir menurut tanggal efektif. Gunakan periode di atas, maksimal 366 hari.</p>
-    <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || !entity || !starts || !ends} onClick={() => void load()}>Tampilkan rekonsiliasi</button>
+    <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || !entity || !starts || !ends} onClick={() => void load()}>Tampilkan saldo pajak</button>
       {rows && canExport && <><button className={field} onClick={() => void exportReport("pdf")}>Unduh PDF</button>
         <button className={field} onClick={() => void exportReport("xlsx")}>Unduh Excel</button></>}</div>
     {error && <p role="alert">{error}</p>}
