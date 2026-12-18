@@ -82,6 +82,8 @@ Simulasi PPh 23, PPh final sewa dan PPN dapat menyiapkan nominal pada formulir r
 
 Register penggajian dapat menyimpan rincian iuran pemberi kerja per pegawai. Jumlah rincian harus sama dengan total iuran dan tidak mengurangi gaji bersih. Register PDF dan Excel menampilkan rincian bila tersedia. Riwayat lama tetap mempertahankan totalnya tanpa pembagian otomatis.
 
+Laporan realisasi anggaran dapat diunduh sebagai PDF dan Excel untuk rencana unit yang dipilih, sesuai izin ekspor dan akses nominal. Sisa dihitung dari alokasi dikurangi realisasi tercatat.
+
 Laporan umur piutang, penerimaan tagihan, peringkat Tahfidz, rapor terbit, dan kehadiran asrama mendukung ekspor PDF dan Excel sesuai cakupan akses. Daftar tindak lanjut tagihan menampilkan tunggakan yang belum lunas dan mengecualikan pembayaran yang sedang menunggu verifikasi.
 
 Paket laporan nonlaba komparatif dapat diunduh dalam PDF atau Excel dari dua laporan yang disetujui dengan templat, unit, dan dana yang sama. Paket mencakup posisi keuangan, kinerja, perubahan aset neto, arus kas langsung, dan catatan kedua periode. Penyajian serta pengungkapan tetap memerlukan penelaahan akuntan.

@@ -57,6 +57,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "approve-plans": "Menyetujui rencana anggaran",
   "close-plans": "Menutup rencana anggaran",
   "map-legacy-unit": "Memetakan rencana lama ke unit",
+  "export-budget-realization": "Mengekspor realisasi anggaran",
   transfers: "Transfer dan pengeluaran antar-unit",
   billing: "Tagihan antar-unit",
   registry: "Registri unit",
