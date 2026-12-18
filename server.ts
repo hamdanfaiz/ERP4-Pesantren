@@ -303,6 +303,7 @@ import {
   previewSupabasePpdbCandidates,
   previewPpdbSelection,
   listPpdbSelectionTracks, getPpdbCandidateTrack, mutatePpdbSelectionTrack,
+  listPpdbSelectionDecisions, mutatePpdbSelectionDecision,
   saveSupabasePpdbInterviewAppointment,
   SupabasePpdbError,
   transitionSupabasePpdbInterviewAppointment,
@@ -1412,6 +1413,47 @@ async function startServer() {
         "ppdb.field.selection-status", "ppdb.field.assessment-scores"] as const) requirePpdbPermission(actor, permission);
       if (req.body?.weights?.religious !== 0) requirePpdbPermission(actor, "ppdb.field.religious-assessment");
       return res.json(await previewPpdbSelection(actor.tenantId, req.body));
+    } catch (error) { return ppdbRouteError(res, error); }
+  });
+
+  app.post("/api/ppdb/selection-decisions/read", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!ppdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadPpdbActor(String((req as any).user?.uid || ""));
+      for (const permission of ["ppdb.tab.candidates", "ppdb.field.candidate-directory", "ppdb.field.selection-status",
+        "ppdb.field.assessment-scores"] as const) requirePpdbPermission(actor, permission);
+      if (!["ppdb.action.request-selection-decision", "ppdb.action.review-selection-decision"]
+        .some(id => isRolePermissionAllowed(actor.role as UserRole, id, actor.modulePermissions))) {
+        return res.status(403).json({ error: "Akses keputusan seleksi ditolak." });
+      }
+      const page = await listPpdbSelectionDecisions(actor.tenantId, actor.uid, actor.role, {
+        state: req.body?.state || "pending", cursor: req.body?.cursor,
+      });
+      const religious = isRolePermissionAllowed(actor.role as UserRole, "ppdb.field.religious-assessment", actor.modulePermissions);
+      return res.json({ ...page, decisions: page.decisions.filter(r => religious || !r.policy?.weights?.religious) });
+    } catch (error) { return ppdbRouteError(res, error); }
+  });
+
+  app.post("/api/ppdb/selection-decisions", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!ppdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadPpdbActor(String((req as any).user?.uid || ""));
+      for (const permission of ["ppdb.tab.candidates", "ppdb.field.candidate-directory", "ppdb.field.selection-status",
+        "ppdb.field.assessment-scores"] as const) requirePpdbPermission(actor, permission);
+      const action = req.body?.action;
+      if (action === "request") {
+        requirePpdbPermission(actor, "ppdb.action.request-selection-decision");
+        if (req.body?.weights?.religious !== 0) requirePpdbPermission(actor, "ppdb.field.religious-assessment");
+      } else if (action === "approve" || action === "decline") {
+        requirePpdbPermission(actor, "ppdb.action.review-selection-decision");
+        const page = await listPpdbSelectionDecisions(actor.tenantId, actor.uid, actor.role, { id: req.body.id });
+        const decision = page.decisions[0];
+        if (!decision) return res.status(404).json({ error: "Usulan tidak ditemukan." });
+        if (decision.policy?.weights?.religious) requirePpdbPermission(actor, "ppdb.field.religious-assessment");
+      } else return res.status(400).json({ error: "Tindakan tidak valid." });
+      return res.json(await mutatePpdbSelectionDecision(actor.tenantId, actor.uid, actor.role, req.body));
     } catch (error) { return ppdbRouteError(res, error); }
   });
 

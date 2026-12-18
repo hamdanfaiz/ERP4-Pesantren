@@ -180,6 +180,8 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "evaluate-entry-exam": "Penilaian ujian masuk",
   "evaluate-interview": "Penilaian wawancara",
   "manage-selection-tracks": "Pengaturan dan penetapan jalur seleksi",
+  "request-selection-decision": "Pengajuan keputusan seleksi",
+  "review-selection-decision": "Persetujuan keputusan seleksi",
   "manage-interviews": "Menjadwalkan dan mengubah wawancara",
   "cancel-interviews": "Membatalkan jadwal wawancara",
   "evaluate-religious": "Penilaian Al-Qur’an dan Tahfidz",

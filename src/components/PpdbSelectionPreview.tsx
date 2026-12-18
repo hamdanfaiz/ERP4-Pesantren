@@ -2,17 +2,21 @@ import React, { useEffect, useState } from "react";
 import type { PpdbSelectionTrack } from "./PpdbSelectionTracks";
 import { ppdbSelectionReport, validSelectionPolicy, type SelectionPolicy, type SelectionReportRow } from "../lib/ppdbSelectionPreview";
 import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
+import { PpdbSelectionDecisions, type DecisionPreviewRow, type DecisionScope } from "./PpdbSelectionDecisions";
 
-type ResultRow = SelectionReportRow & { id: string };
+type ResultRow = SelectionReportRow & DecisionPreviewRow;
 type Props = {
   grades: Array<{ id: string; name: string }>;
   religious: boolean;
   trackVersion: number;
   canExport: boolean;
+  actor?: string;
+  canRequestDecision: boolean;
+  canReviewDecision: boolean;
   request: (path: string, init: RequestInit) => Promise<any>;
 };
 const field = "mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white";
-export function PpdbSelectionPreview({ grades, religious, request, trackVersion, canExport }: Props) {
+export function PpdbSelectionPreview({ grades, religious, request, trackVersion, canExport, actor, canRequestDecision, canReviewDecision }: Props) {
   const [gradeId, setGradeId] = useState("");
   const [trackId, setTrackId] = useState("");
   const [tracks, setTracks] = useState<PpdbSelectionTrack[]>([]);
@@ -26,7 +30,7 @@ export function PpdbSelectionPreview({ grades, religious, request, trackVersion,
   const [policy, setPolicy] = useState<SelectionPolicy>({ weights: religious
     ? { exam: 50, interview: 25, religious: 25 } : { exam: 60, interview: 40, religious: 0 }, quota: 1 });
   const [rows, setRows] = useState<ResultRow[] | null>(null);
-  const [scope, setScope] = useState<{ grade: string; track: string; policy: SelectionPolicy } | null>(null);
+  const [scope, setScope] = useState<{ grade: string; track: string; policy: SelectionPolicy; decision: DecisionScope } | null>(null);
   const [exporting, setExporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -41,7 +45,8 @@ export function PpdbSelectionPreview({ grades, religious, request, trackVersion,
       if (!Array.isArray(result.rows) || typeof result.gradeName !== "string" || !Number.isInteger(result.quota)) throw new Error("Pratinjau belum dapat dimuat.");
       const reportPolicy = { ...policy, quota: result.quota };
       ppdbSelectionReport(result.rows, reportPolicy, result.gradeName, String(result.trackName || ""));
-      setScope({ grade: result.gradeName, track: String(result.trackName || ""), policy: reportPolicy });
+      setScope({ grade: result.gradeName, track: String(result.trackName || ""), policy: reportPolicy,
+        decision: { gradeId, trackId, trackRevision: result.trackRevision ?? null, policy: reportPolicy } });
       setRows(result.rows);
     } catch (e: any) { setError(e.message || "Pratinjau belum dapat dimuat."); } finally { setBusy(false); }
   }
@@ -56,7 +61,7 @@ export function PpdbSelectionPreview({ grades, religious, request, trackVersion,
   }
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
     <h2 className="font-semibold">Pratinjau peringkat seleksi</h2>
-    <p className="text-sm text-slate-500">Atur bobot dan kuota untuk membandingkan hasil. Peringkat ini belum menetapkan keputusan penerimaan.</p>
+    <p className="text-sm text-slate-500">Atur bobot dan kuota untuk membandingkan hasil. Keputusan jalur memerlukan pengajuan dan persetujuan terpisah.</p>
     <form onSubmit={preview} className="space-y-3">
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid text-sm">Jenjang tujuan<select required disabled={busy} className={field} value={gradeId} onChange={e => { setGradeId(e.target.value); setTrackId(""); setRows(null); setError(""); setPage(0); }}>
@@ -88,5 +93,8 @@ export function PpdbSelectionPreview({ grades, religious, request, trackVersion,
       <div className="flex gap-3"><button className={field} disabled={!page} onClick={() => setPage(page - 1)}>Sebelumnya</button>
         <button className={field} disabled={(page + 1) * 100 >= rows.length} onClick={() => setPage(page + 1)}>Berikutnya</button></div>
     </div>}
+    {(canRequestDecision || canReviewDecision) && <PpdbSelectionDecisions rows={rows} scope={rows ? scope?.decision || null : null}
+      actor={actor} canRequest={canRequestDecision} canReview={canReviewDecision} request={request}
+      onReviewed={() => { setRows(null); setScope(null); }} />}
   </section>;
 }

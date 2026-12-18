@@ -159,3 +159,7 @@ Pengguna dengan izin ekspor penggajian dapat mengunduh rekap PDF dan Excel menur
 ### Pembebasan tagihan berdasarkan kebijakan
 
 Petugas berizin membuat kebijakan menurut jenis tagihan dan masa berlaku, mengajukan pembebasan penuh atas tagihan belum dibayar, dan pengguna lain menyetujui atau menolak dengan alasan. Tagihan dengan riwayat pembayaran, gateway, atau hubungan akuntansi tidak dapat dibebaskan melalui alur ini. Catatan tetap tersedia untuk audit dan dikeluarkan dari piutang sejak tanggal pembebasan. Pembebasan tidak membuat penerimaan kas atau jurnal otomatis. Koreksi transaksi yang telah terkait jurnal memerlukan proses akuntansi tersendiri.
+
+### Keputusan seleksi PPDB
+
+Pada Penerimaan Santri → Peringkat seleksi, pilih jalur aktif dan bobot, lalu tampilkan peringkat. Petugas berizin dapat mengajukan hasil diterima, cadangan bernomor, atau ditolak untuk calon pada tahap wawancara dengan nilai lengkap. Pengguna lain memeriksa dan menyetujui atau menolak usulan dengan alasan. Penerimaan mengikuti kuota jalur. Perubahan nilai atau kelompok calon mengharuskan usulan diperbarui. Cadangan dapat diusulkan kembali untuk diterima setelah kuota tersedia atau bertambah. Riwayat keputusan tetap tersimpan. Calon tanpa jalur tetap memakai alur sebelumnya.
