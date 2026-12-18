@@ -4101,7 +4101,7 @@ async function startServer() {
   };
   app.get("/api/finance/gateway", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
       return res.json(gatewayAvailability(actor.tenantId));
@@ -4109,7 +4109,7 @@ async function startServer() {
   });
   app.post("/api/finance/gateway/payments", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
       return res.json(await createGatewayPayment(actor.tenantId, actor.uid, actor.role, req.body?.billId, req.body?.bank));
@@ -4117,7 +4117,7 @@ async function startServer() {
   });
   app.get("/api/finance/gateway/payments", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
       return res.json(await listGatewayPayments(actor.tenantId));
@@ -4125,7 +4125,7 @@ async function startServer() {
   });
   app.post("/api/finance/gateway/status", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
       return res.json(await refreshGatewayPayment(actor.tenantId, String(req.body?.orderId || "")));
@@ -4133,12 +4133,12 @@ async function startServer() {
   });
   const requireMidtransSignature: express.RequestHandler = (req, res, next) => {
     const config = midtransConfig();
-    if (!config) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!config) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     if (!verifyMidtransSignature(req.body || {}, config.signatureKey)) return res.status(401).json({ error: "Notifikasi tidak valid." });
     next();
   };
   app.post("/api/finance/gateway/midtrans/notification", requireMidtransSignature, async (req, res) => {
-    if (!financeRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       await receiveMidtransNotification(req.body || {});
       return res.status(200).json({ received: true });
