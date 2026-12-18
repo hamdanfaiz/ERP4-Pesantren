@@ -25,6 +25,8 @@ Laporan tersedia dalam PDF dan Excel dari menu Akuntansi. Pilih badan hukum dan 
 
 ## Pengendalian dan penggunaan
 
+Pada Akuntansi → Pratinjau SPP, pilih aturan disetujui, tanggal dan uraian untuk menyiapkan hingga 25 rancangan jurnal sekaligus. Pilih sumber transaksi yang belum terhubung. Setiap sumber diperiksa server dan dibuat sebagai rancangan untuk persetujuan terpisah. Jika satu sumber gagal, proses berhenti dan jumlah yang berhasil ditampilkan. Muat ulang daftar sebelum melanjutkan jika koneksi terputus. Periksa periode, aturan yang berlaku, serta hubungan sumber sebelum menyetujui posting.
+
 1. Siapkan bagan akun, periode, unit, dana, pusat biaya, dan proyek sesuai kebutuhan badan hukum. Periksa klasifikasi dan dasar pembatasan dana.
 2. Buat kebijakan penyajian dan templat laporan. Pengguna lain menyetujui kebijakan. Tinjau akun yang belum dipetakan dan arus kas yang belum diklasifikasikan.
 3. Catat transaksi melalui modul operasional atau jurnal manual yang sah. Periksa keseimbangan debit dan kredit sebelum posting. Tutup periode setelah rekonsiliasi selesai.

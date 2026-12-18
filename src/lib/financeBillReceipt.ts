@@ -1,0 +1,24 @@
+import type { ExportTable } from "../utils/accountingReportExport";
+import { normalizeTenantTimeZone, tenantDate } from "./tenantTimeZone";
+
+type ReceiptBill = {
+  santriName: string; type: string; period: string; amount: number; paidAmount: number; status: string;
+  receiptNo?: string | null; paidAt?: string | null; paymentMethod?: string | null;
+};
+
+export function buildBillReceipt(bill: ReceiptBill, institution: string, timeZone?: string): ExportTable {
+  if (bill.status !== "paid" || !bill.receiptNo || !bill.paidAt || !Number.isSafeInteger(bill.paidAmount)
+    || !Number.isSafeInteger(bill.amount) || bill.amount <= 0 || bill.paidAmount !== bill.amount
+    || !Number.isFinite(Date.parse(bill.paidAt))) throw new Error("Kuitansi pelunasan belum tersedia.");
+  const paymentDate = /^\d{4}-\d{2}-\d{2}$/.test(bill.paidAt) ? bill.paidAt
+    : tenantDate(new Date(bill.paidAt), normalizeTenantTimeZone(timeZone));
+  return {
+    title: "Kuitansi pelunasan", subtitle: institution || "Pesantren",
+    headers: ["Keterangan", "Nilai"], rows: [...[
+      ["Nomor kuitansi", bill.receiptNo], ["Santri / calon santri", bill.santriName], ["Jenis tagihan", bill.type],
+      ["Periode", bill.period], ["Tanggal pelunasan", paymentDate], ["Metode pelunasan", bill.paymentMethod || "—"],
+    ].map(([label, value]) => [{ text: label }, { text: value }]),
+      [{ text: "Total tagihan lunas (Rp)" }, { text: String(bill.paidAmount), numeric: true }],
+    ],
+  };
+}

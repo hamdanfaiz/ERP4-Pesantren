@@ -10,6 +10,7 @@ import { payrollReportTable } from "../src/utils/payrollReports";
 import { buildBudgetRealizationReport } from "../src/lib/budgetRealizationReport";
 import { emkmComparativeTable, emkmReportTable } from "../src/utils/accountingEmkmReports";
 import { privateEntityComparativeTable, privateEntityReport } from "../src/utils/accountingPrivateEntityReports";
+import { prepareAccountingDraftBatch } from "../src/lib/accountingDraftBatch";
 
 const previous: ReportSnapshot = { templateId: "t", periodId: "p1", unitId: null, fundId: null, startsOn: "2026-01-01",
   rows: [{ accountId: "a", fundId: "f", code: "001", label: "Kas & bank", section: "asset", movement: "-10", closing: "9007199254740993" }] };
@@ -147,3 +148,17 @@ for (const char of "Aالعربية") assert.ok(pdf.getFont().metadata.character
 pdf.text("Laporan العربية", 10, 10);
 assert.match(pdf.output(), /\/FontFile2/);
 console.log("Ekspor buku kerja akuntansi lulus.");
+
+async function testDraftBatch() {
+  const attempted: string[] = [];
+  const result = await prepareAccountingDraftBatch(["a", "b", "c"], async id => {
+    attempted.push(id);
+    if (id === "b") throw new Error("Konflik");
+  });
+  assert.deepEqual(attempted, ["a", "b"]);
+  assert.deepEqual(result, { completed: ["a"], failed: "b", error: "Konflik" });
+  assert.deepEqual(await prepareAccountingDraftBatch(["a"], async () => {}), { completed: ["a"] });
+  await assert.rejects(prepareAccountingDraftBatch(["a", "a"], async () => {}));
+  await assert.rejects(prepareAccountingDraftBatch(Array.from({ length: 26 }, (_, i) => String(i)), async () => {}));
+}
+void testDraftBatch();
