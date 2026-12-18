@@ -1,12 +1,14 @@
 // The queue contains encrypted payloads only. Authorization is checked again by the server on replay.
 export type OfflineScope = { tenantId: string; actorId: string };
 export type OutboxState = "pending" | "leased" | "blocked";
+export type OutboxBlockReason = "conflict" | "access" | "invalid" | "local" | "rejected";
 export type OfflineOperation = "tahfidz" | "boarding-attendance" | "academic-journal" | "hris-attendance";
 type Entry = {
   id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number; queueOrder?: number;
   state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number; kind?: OfflineOperation;
+  blockReason?: OutboxBlockReason;
 };
-export type OutboxSummary = Pick<Entry, "id" | "createdAt" | "state" | "attempts"> & { kind: OfflineOperation };
+export type OutboxSummary = Pick<Entry, "id" | "createdAt" | "state" | "attempts" | "blockReason"> & { kind: OfflineOperation };
 export const OUTBOX_CHANGED = "erp4:outbox-changed";
 export const OUTBOX_SYNCED = "erp4:outbox-synced";
 const DB = "erp4-offline-v1";
@@ -29,6 +31,12 @@ export function replayDisposition(status: number): "retry" | "auth" | "block" {
   if (status === 401) return "auth";
   if (status === 408 || status === 429 || status >= 500 || status === 0) return "retry";
   return "block";
+}
+export function replayBlockReason(status: number): OutboxBlockReason {
+  if (status === 409 || status === 412) return "conflict";
+  if (status === 403) return "access";
+  if (status === 400 || status === 422) return "invalid";
+  return "rejected";
 }
 function changed() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(OUTBOX_CHANGED));
@@ -155,7 +163,7 @@ export async function listOfflineEntries(scope: OfflineScope): Promise<OutboxSum
   return transact("entries", "readonly", (store, done) => {
     const q = store.index("scope").getAll(key);
     q.onsuccess = () => done((q.result as Entry[]).sort((a, b) => (a.queueOrder ?? a.createdAt) - (b.queueOrder ?? b.createdAt))
-      .map(({ id, createdAt, state, attempts, kind }) => ({ id, createdAt, state, attempts, kind: kind || "tahfidz" })));
+      .map(({ id, createdAt, state, attempts, kind, blockReason }) => ({ id, createdAt, state, attempts, blockReason, kind: kind || "tahfidz" })));
   });
 }
 export async function readQueuedOffline(scope: OfflineScope, kind: OfflineOperation) {
@@ -177,23 +185,22 @@ async function claim(scope: string, now: number): Promise<Entry | null> {
     q.onsuccess = () => {
       const entries = q.result as Entry[];
       if (entries.some(e => e.state === "leased" && (e.leaseUntil || 0) > now)) { done(null); return; }
-      const next = entries.filter(e => e.state !== "blocked")
-        .sort((a, b) => (a.queueOrder ?? a.createdAt) - (b.queueOrder ?? b.createdAt) || a.id.localeCompare(b.id))[0];
-      // A delayed retry must finish before a later write can overtake it.
-      if (!next || next.nextAttempt > now) { done(null); return; }
+      const next = entries.sort((a, b) => (a.queueOrder ?? a.createdAt) - (b.queueOrder ?? b.createdAt) || a.id.localeCompare(b.id))[0];
+      // Preserve causal order even when an earlier write needs human review.
+      if (!next || next.state === "blocked" || next.nextAttempt > now) { done(null); return; }
       const leased: Entry = { ...next, state: "leased", lease: crypto.randomUUID(), leaseUntil: now + 60000, attempts: next.attempts + 1 };
       store.put(leased); done(leased);
     };
   });
 }
-async function settle(entry: Entry, outcome: "done" | "retry" | "auth" | "block"): Promise<void> {
+async function settle(entry: Entry, outcome: "done" | "retry" | "auth" | "block", blockReason?: OutboxBlockReason): Promise<void> {
   await transact<void>("entries", "readwrite", (store, done) => {
     const q = store.get(entry.id);
     q.onsuccess = () => {
       const current = q.result as Entry | undefined;
       if (!current || current.scope !== entry.scope || current.lease !== entry.lease) { done(); return; }
       if (outcome === "done") store.delete(entry.id);
-      else store.put({ ...current, state: outcome === "block" ? "blocked" : "pending", lease: undefined,
+      else store.put({ ...current, state: outcome === "block" ? "blocked" : "pending", blockReason: outcome === "block" ? blockReason : undefined, lease: undefined,
         leaseUntil: undefined, nextAttempt: Date.now() + (outcome === "auth" ? 60000 : retryDelayWithJitter(current.attempts)) });
       done();
     };
@@ -207,22 +214,24 @@ export async function syncOfflineOperations(scope: OfflineScope,
     const entry = await claim(key, Date.now());
     if (!entry) return;
     let outcome: "done" | "retry" | "auth" | "block" = "retry";
+    let reason: OutboxBlockReason | undefined;
     try {
       const secret = await scopeKey(key, false);
       let decoded: ArrayBuffer;
       try { decoded = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(entry.iv),
         additionalData: aad(key, entry.id) }, secret, entry.ciphertext); }
-      catch { await settle(entry, "block"); continue; }
+      catch { await settle(entry, "block", "local"); return; }
       const record = JSON.parse(new TextDecoder().decode(decoded)) as Record<string, unknown>;
-      if (record.clientRequestId !== entry.id) { await settle(entry, "block"); continue; }
+      if (record.clientRequestId !== entry.id) { await settle(entry, "block", "local"); return; }
       const kind = entry.kind || "tahfidz";
-      if (kind !== "tahfidz" && kind !== "boarding-attendance" && kind !== "academic-journal" && kind !== "hris-attendance") { await settle(entry, "block"); continue; }
+      if (kind !== "tahfidz" && kind !== "boarding-attendance" && kind !== "academic-journal" && kind !== "hris-attendance") { await settle(entry, "block", "local"); return; }
       const status = await send(kind, record, scope);
       outcome = status >= 200 && status < 300 ? "done" : replayDisposition(status);
+      if (outcome === "block") reason = replayBlockReason(status);
     } catch { /* Network failure or an unavailable session remains retryable. */ }
-    await settle(entry, outcome);
+    await settle(entry, outcome, reason);
     if (outcome === "done") window.dispatchEvent(new Event(OUTBOX_SYNCED));
-    if (outcome === "auth" || outcome === "retry") return;
+    if (outcome !== "done") return;
   }
 }
 export function syncOfflineTahfidz(scope: OfflineScope,
@@ -236,7 +245,7 @@ export async function retryBlockedOffline(scope: OfflineScope, id: string): Prom
     const q = store.get(id);
     q.onsuccess = () => {
       const e = q.result as Entry | undefined;
-      if (e?.scope === key && e.state === "blocked") store.put({ ...e, state: "pending", nextAttempt: 0 });
+      if (e?.scope === key && e.state === "blocked") store.put({ ...e, state: "pending", blockReason: undefined, nextAttempt: 0 });
       done();
     };
   });

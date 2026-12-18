@@ -45,6 +45,12 @@ Halaman publik yang dapat dibaca langsung mencakup [Boarding dan Diniyah](https:
 
 ## Panduan penggunaan perubahan
 
+### Penyelesaian antrean offline
+
+Antrean Tahfidz, kehadiran Asrama, jurnal Akademik, dan kehadiran SDM dikirim sesuai urutan per akun dan tenant. Jika server menolak suatu catatan, catatan berikutnya menunggu sampai petugas meninjau catatan tersebut. Pesan membedakan konflik, penolakan akses, data tidak valid, dan kegagalan membaca penyimpanan lokal. Periksa riwayat di modul terkait sebelum mencoba lagi atau menghapus catatan lokal. Pengiriman ulang mempertahankan identitas permintaan untuk pemeriksaan idempotensi di server.
+
+Uji browser antrean mencakup pengiriman bersamaan, konflik yang menahan antrean, pemulihan urutan, dan isolasi akun melalui `scripts/offline-outbox-browser-fixture.ts`. Cakupan pencatatan offline tetap terbatas pada empat jenis catatan tersebut.
+
 ### Waktu kembali dan keterlambatan Asrama
 
 Halaman [Boarding Akademu](https://www.akademu.id/boarding) dan [add-on Boarding](https://www.akademu.id/addon-boarding) menyebut pencatatan gerbang serta keterlambatan dalam menit. ERP4 memakai alur izin yang sudah ada. Permohonan baru mencatat jam kembali sesuai zona waktu pesantren, lalu waktu keluar dan kembali dicatat oleh server pada perubahan status. Keterlambatan dihitung setelah waktu kembali tersedia. Izin lama tanpa jam tidak dianggap tepat waktu. Migrasi `20270605000000_boarding_return_timing.sql` menjaga kontrak permohonan lama dan memeriksa pengulangan dengan waktu yang berbeda.
