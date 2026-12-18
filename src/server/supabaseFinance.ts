@@ -47,6 +47,19 @@ async function request(path: string, init: RequestInit = {}) {
 // Server-only transport for finance RPCs using the same privileged configuration.
 export { request as financeGatewayRest };
 
+export async function financeWaiverSnapshot(tenant: string, actor: string, role: string) {
+  const t = await resolveTenantId(tenant);
+  return request("/rest/v1/rpc/finance_waiver_snapshot", { method: "POST",
+    body: JSON.stringify({ t, a: actor, r: expectedRole(role) }) });
+}
+export async function mutateFinanceWaiver(tenant: string, actor: string, role: string, requestId: unknown, payload: Row) {
+  if (typeof requestId !== "string" || !isUuid(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload))
+    throw new SupabaseFinanceError(400, "Permintaan pembebasan tidak valid.");
+  const t = await resolveTenantId(tenant);
+  return request("/rest/v1/rpc/finance_waiver_mutate", { method: "POST",
+    body: JSON.stringify({ t, a: actor, r: expectedRole(role), req: requestId, p: payload }) });
+}
+
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
@@ -156,10 +169,10 @@ export async function listSupabaseFinanceSnapshot(
   }
   const [studentBillRows, candidateBillRows, expenseRows, ledgerRows, students, controls, feeTypes, expenseCategories, classes] = await Promise.all([
     canReadBills && role === "Walisantri" && guardianStudentIds.length > 0
-      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
-      : canReadBills && isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc") : Promise.resolve([]),
+      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
+      : canReadBills && isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc") : Promise.resolve([]),
     canReadBills && role === "Walisantri" && guardianCandidateIds.length > 0
-      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "is.null", candidate_id: "in.(" + guardianCandidateIds.join(",") + ")" })
+      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "is.null", candidate_id: "in.(" + guardianCandidateIds.join(",") + ")" })
       : Promise.resolve([]),
     canReadExpenses && isAdmin
       ? tenantRows("finance_expenses", tenantId, "id,unit_id,category,description,amount,expense_date,status,department,requester_user_id,requester_name,reviewed_by_user_id,reviewed_at,rejection_reason,created_at", "expense_date.desc,id.desc")
@@ -169,7 +182,8 @@ export async function listSupabaseFinanceSnapshot(
     canReadLedger && isAdmin ? tenantRows("finance_ledger", tenantId, "id,unit_id,entry_type,source_type,source_id,description,amount,payment_method,receipt_no,actor_user_id,posted_at", "posted_at.desc,id.desc") : Promise.resolve([]),
     canReadBills && isAdmin && canRead("finance.action.issue-bill") ? tenantRows("students", tenantId, "id,name,grade,status,class_id", "grade.asc,name.asc,id.asc") : Promise.resolve([]),
     canRead("finance.action.manage-lock") ? request("/rest/v1/finance_controls?" + new URLSearchParams({ select: "finance_locked", tenant_id: "eq." + tenantId, limit: "2" }).toString()) : Promise.resolve([]),
-    canReadBills && isAdmin && canRead("finance.action.issue-bill") ? activeReferenceItems(tenantId, "finance_fee_type") : Promise.resolve([]),
+    canReadBills && isAdmin && (canRead("finance.action.issue-bill") || canRead("finance.action.manage-waiver-policy") ||
+      canRead("finance.action.request-waiver")) ? activeReferenceItems(tenantId, "finance_fee_type") : Promise.resolve([]),
     canReadExpenses && (isAdmin || isScopedRequester) && canRead("finance.action.submit-expense") ? activeReferenceItems(tenantId, "finance_expense_category") : Promise.resolve([]),
     canReadBills && isAdmin && canRead("finance.action.issue-bill")
       ? tenantRows("master_data_records", tenantId, "id,name,status", "name.asc,id.asc", { category: "eq.Kelas" }) : Promise.resolve([]),
@@ -192,7 +206,7 @@ export async function listSupabaseFinanceSnapshot(
     type: String(row.fee_type), period: String(row.period), amount: Number(row.amount), paidAmount: Number(row.paid_amount),
     ...(discountFor(row) ? { discount: { grossAmount: Number(discountFor(row)!.gross_amount),
       amount: Number(discountFor(row)!.discount_amount), reason: String(discountFor(row)!.reason) } } : {}),
-    status: String(row.status), date: String(row.bill_date), dueDate: row.due_date || null, paymentMethod: row.payment_method || null,
+    status: String(row.status), waivedAt: row.waived_at || null, date: String(row.bill_date), dueDate: row.due_date || null, paymentMethod: row.payment_method || null,
     proofFile: canRead("finance.field.payment-proof") ? row.proof_file || null : null,
     proofAvailable: canRead("finance.field.payment-proof") && row.proof_storage_provider === "supabase" && typeof row.proof_storage_path === "string",
     uploadedAt: canRead("finance.field.payment-proof") ? row.uploaded_at || null : null,

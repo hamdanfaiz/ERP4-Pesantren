@@ -155,3 +155,7 @@ Admin berizin dapat menjalankan simulator dan, setelah konfigurasi server, membu
 ### Rekap penggajian tahunan
 
 Pengguna dengan izin ekspor penggajian dapat mengunduh rekap PDF dan Excel menurut badan hukum, unit dan tahun. Rekap menggabungkan penggajian yang disetujui per pegawai, termasuk bulan tercatat, komponen gaji, pajak dipotong, potongan lain dan nilai bersih. Rekap mendukung pemeriksaan internal dan tidak menerbitkan bukti potong resmi.
+
+### Pembebasan tagihan berdasarkan kebijakan
+
+Petugas berizin membuat kebijakan menurut jenis tagihan dan masa berlaku, mengajukan pembebasan penuh atas tagihan belum dibayar, dan pengguna lain menyetujui atau menolak dengan alasan. Tagihan dengan riwayat pembayaran, gateway, atau hubungan akuntansi tidak dapat dibebaskan melalui alur ini. Catatan tetap tersedia untuk audit dan dikeluarkan dari piutang sejak tanggal pembebasan. Pembebasan tidak membuat penerimaan kas atau jurnal otomatis. Koreksi transaksi yang telah terkait jurnal memerlukan proses akuntansi tersendiri.

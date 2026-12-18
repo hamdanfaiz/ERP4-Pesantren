@@ -198,6 +198,8 @@ import {
 } from "./src/server/supabaseBoardingPermits";
 import {
   createSupabaseFinanceBills,
+  financeWaiverSnapshot,
+  mutateFinanceWaiver,
   createSupabaseFinanceExpense,
   getSupabaseFinanceBill,
   listSupabaseFinanceSnapshot,
@@ -4211,6 +4213,33 @@ async function startServer() {
     } catch (error) { return financeRouteError(res, error); }
   });
 
+  app.get("/api/finance/waivers", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadFinanceActor(String((req as any).user?.uid || ""));
+      for (const id of ["finance.tab.bills", "finance.field.student-billing"]) requireFinanceRolePermission(actor, id);
+      if (!["finance.action.manage-waiver-policy", "finance.action.request-waiver", "finance.action.review-waiver"]
+        .some(id => isRolePermissionAllowed(actor.role as UserRole, id, actor.modulePermissions))) {
+        return res.status(403).json({ error: "Akses pembebasan ditolak." });
+      }
+      return res.json(await financeWaiverSnapshot(actor.tenantId, actor.uid, actor.role));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.post("/api/finance/waivers", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadFinanceActor(String((req as any).user?.uid || ""));
+      const action = String(req.body?.payload?.action || "");
+      const permission = action === "create_policy" || action === "disable_policy" ? "finance.action.manage-waiver-policy"
+        : action === "request" ? "finance.action.request-waiver"
+        : action === "approve" || action === "reject" ? "finance.action.review-waiver" : null;
+      if (!permission) return res.status(400).json({ error: "Tindakan pembebasan tidak valid." });
+      for (const id of ["finance.tab.bills", "finance.field.student-billing", permission]) requireFinanceRolePermission(actor, id);
+      return res.json(await mutateFinanceWaiver(actor.tenantId, actor.uid, actor.role, req.body.requestId, req.body.payload));
+    } catch (error) { return financeRouteError(res, error); }
+  });
   app.post("/api/finance/bills/review", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
