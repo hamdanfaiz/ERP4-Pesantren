@@ -78,6 +78,8 @@ Simulasi PPh 21 bulanan dan setahun, PPh 23, serta PPN membantu pemeriksaan perh
 
 Laporan umur piutang, penerimaan tagihan, peringkat Tahfidz, rapor terbit, dan kehadiran asrama mendukung ekspor PDF dan Excel sesuai cakupan akses. Daftar tindak lanjut tagihan menampilkan tunggakan yang belum lunas dan mengecualikan pembayaran yang sedang menunggu verifikasi.
 
+Donasi dan Wakaf menyediakan simulasi zakat mal dan zakat fitrah dalam uang. Simulasi fitrah memakai jumlah jiwa dan nilai per jiwa yang ditetapkan amil setempat. Penerimaan diperiksa sebelum disimpan melalui formulir transaksi berizin.
+
 ## 4. Keunggulan Kompetitif
 - **All-in-one Platform**: Menggabungkan fitur pendidikan (CBT, Tahfidz), operasional asrama (Laundry, Boarding), dan bisnis/enterprise (Finance, E-Commerce). PPOB merupakan roadmap lanjutan dan tidak termasuk rilis awal.
 - **Smart AI Integration**: OCR untuk form, Executive AI untuk forecasting, Semantic Hub, & Tahfidz voice simulator.

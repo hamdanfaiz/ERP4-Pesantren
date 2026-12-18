@@ -26,6 +26,7 @@ const bundle = await build({
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
     import { Pph23Estimator } from "./src/components/Pph23Estimator";
     import { PpnEstimator } from "./src/components/PpnEstimator";
+    import { ZakatFitrahEstimator } from "./src/components/ZakatFitrahEstimator";
     const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,status:"unpaid",dueDate:"2026-12-01"};
     const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
@@ -35,6 +36,7 @@ const bundle = await build({
     createRoot(document.getElementById("root")).render(<>
       <div id="monthly"><Pph21MonthlyEstimator /></div><div id="annual"><Pph21AnnualEstimator /></div>
       <div id="pph23"><Pph23Estimator /></div><div id="ppn"><PpnEstimator /></div>
+      <div id="fitrah"><ZakatFitrahEstimator /></div>
       <div id="aging"><FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" /></div>
       <div id="collection"><FinanceCollectionReport bills={[bill]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit"
         ledger={[{id:"l",type:"income",sourceType:"bill",sourceId:"b",amount:20,date:"2026-12-18T01:00:00Z"}]} /></div>
@@ -102,8 +104,9 @@ try {
   // Exercise controlled tax forms in an isolated browser, without calling an API.
   async function exerciseTaxForm(config) {
     const root = document.querySelector("#" + config.id);
-    root.querySelector("details").open = true;
-    const inputs = [...root.querySelectorAll('input[type="number"]')];
+    const details = root.querySelector("details");
+    if (details) details.open = true;
+    const inputs = [...root.querySelectorAll('input:not([type="checkbox"])')];
     const selects = [...root.querySelectorAll("select")];
     const pause = () => new Promise(resolve => setTimeout(resolve, 30));
     const setValue = async (element, value) => {
@@ -127,6 +130,7 @@ try {
     { id: "annual", inputs: ["100000000", "0"], selects: ["TK/0"], expected: "2.300.000" },
     { id: "pph23", inputs: ["1000000"], selects: ["service"], expected: "20.000" },
     { id: "ppn", inputs: ["1000000"], selects: ["other11of12"], expected: "110.000" },
+    { id: "fitrah", inputs: ["4", "50000"], selects: [], expected: "200.000" },
   ]) {
     const result = await evaluate("(" + exerciseTaxForm.toString() + ")(" + JSON.stringify(config) + ")");
     assert.ok(result.result.includes(config.expected), config.id + ": " + result.result);
