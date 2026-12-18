@@ -2577,7 +2577,8 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     });
     assert.equal(namingSeriesResponse.status, 200, 'A tenant Admin with Master Data access can read the tenant naming-series catalog.');
     const namingSeriesPayload = await namingSeriesResponse.json();
-    assert.equal(namingSeriesPayload.records.length, 15, 'The tenant receives all configured business-number series.');
+    assert.equal(namingSeriesPayload.records.length, 16, 'The tenant receives all configured business-number series.');
+    assert.ok(namingSeriesPayload.records.some((series) => series.seriesKey === 'tahfidz_certificate'), 'The Tahfidz certificate series is available.');
     const initialNisSeries = namingSeriesPayload.records.find((series) => series.seriesKey === 'nis');
     assert.ok(initialNisSeries, 'The NIS series is present in the tenant catalog.');
     assert.equal(initialNisSeries.formatTemplate, '{{YEAR}}{{GRADE}}{{SEQ}}');
