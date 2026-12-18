@@ -169,3 +169,7 @@ Pada Penerimaan Santri → Peringkat seleksi, pilih jalur aktif dan bobot, lalu 
 ### Lampiran pengumuman
 
 Pengumuman mendukung satu lampiran PDF privat hingga 3 MB. Izin Lampiran pengumuman memerlukan akses penerbitan. Penerima mengunduh melalui layanan yang memeriksa tenant dan audiens aktif. Pengumuman berulang memakai lampiran yang sama. Berkas diperiksa berdasarkan ukuran, penanda PDF dan hash, dengan unduhan paksa. Pengiriman email lampiran belum tersedia.
+
+### Kalender analitik pesantren
+
+Ringkasan harian dan perbandingan arus kas mengikuti zona waktu pesantren. Bulan berjalan dikecualikan dari perbandingan bulan lengkap. Batas bulan mengikuti kalender lokal termasuk perubahan waktu musiman bila berlaku.

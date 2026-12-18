@@ -242,8 +242,8 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
   const hasMonthlyFinanceActivity = hasDashboardFinanceActivity(finance.monthlyTrend);
   const periodLabel: Record<DashboardPeriod, string> = { today: "Hari ini", week: "7 hari terakhir", month: "30 hari terakhir", year: "365 hari terakhir" };
   const financeTrend = useMemo(
-    () => getCompletedDashboardFinanceTrend(finance.monthlyTrend || []),
-    [finance.monthlyTrend],
+    () => getCompletedDashboardFinanceTrend(finance.monthlyTrend || [], new Date(), user?.tenantTimeZone),
+    [finance.monthlyTrend, user?.tenantTimeZone],
   );
   const financeComparison = financeTrend.length >= 2
     ? { previous: financeTrend[financeTrend.length - 2], latest: financeTrend[financeTrend.length - 1] }

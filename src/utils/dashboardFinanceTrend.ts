@@ -26,14 +26,18 @@ export function hasDashboardFinanceActivity(rows: DashboardFinanceTrendInput[] |
   );
 }
 
-/** Returns closed UTC months only, so a partial current month is not compared as if complete. */
+/** Return closed months in the tenant calendar, excluding the partial current month. */
 export function getCompletedDashboardFinanceTrend(
   rows: DashboardFinanceTrendInput[],
   now: Date = new Date(),
+  timeZone = "Asia/Jakarta",
 ): DashboardFinanceTrendPoint[] {
   if (!Array.isArray(rows) || !Number.isFinite(now.getTime())) return [];
 
-  const currentMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  let parts: Intl.DateTimeFormatPart[];
+  try { parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit" }).formatToParts(now); }
+  catch { return []; }
+  const currentMonth = parts.find(p => p.type === "year")?.value + "-" + parts.find(p => p.type === "month")?.value;
   return rows
     .filter((row) => typeof row?.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month) && row.month < currentMonth)
     .sort((left, right) => left.month.localeCompare(right.month))
