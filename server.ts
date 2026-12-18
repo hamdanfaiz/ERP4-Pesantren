@@ -9,6 +9,7 @@ import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveR
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
+import { billEmailConfig, billEmailList, cancelBillEmail, dispatchBillEmails, scheduleBillEmail } from "./src/server/financeBillEmail";
 import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
 import { midtransConfig, verifyMidtransSignature } from "./src/server/midtransVirtualAccount";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
@@ -4320,6 +4321,31 @@ async function startServer() {
     } catch (error) { return financeRouteError(res, error); }
   });
 
+  app.get("/api/finance/bill-email", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadFinanceActor(String((req as any).user?.uid || ""));
+      for (const id of ["finance.tab.bills", "finance.field.student-billing", "finance.action.schedule-bill-email"])
+        requireFinanceRolePermission(actor, id);
+      const config = billEmailConfig();
+      return res.json({ enabled: !!config?.tenants.includes(actor.tenantId.toLowerCase()), jobs: await billEmailList(actor.tenantId, actor.uid, actor.role === "SuperAdmin" ? "super_admin" : "admin") });
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.post("/api/finance/bill-email", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadFinanceActor(String((req as any).user?.uid || ""));
+      for (const id of ["finance.tab.bills", "finance.field.student-billing", "finance.action.schedule-bill-email"])
+        requireFinanceRolePermission(actor, id);
+      const role = actor.role === "SuperAdmin" ? "super_admin" : "admin";
+      if (req.body?.action === "cancel") return res.json({ cancelled: await cancelBillEmail(actor.tenantId, actor.uid, role, req.body.id) });
+      if (req.body?.action !== "schedule") return res.status(400).json({ error: "Tindakan pengingat tidak valid." });
+      return res.json(await scheduleBillEmail(actor.tenantId, actor.uid, role, req.body.billId, req.body.scheduledAt));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+
   app.get("/api/finance/waivers", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -6865,6 +6891,18 @@ async function startServer() {
       };
       void checkGateway();
       setInterval(() => void checkGateway(), 60_000).unref();
+    }
+    if (financeRuntimeEnabled && billEmailConfig() && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
+      let sending = false;
+      const dispatch = async () => {
+        if (sending) return;
+        sending = true;
+        try { await dispatchBillEmails(); }
+        catch { console.warn("Antrean email tagihan belum dapat diproses."); }
+        finally { sending = false; }
+      };
+      void dispatch();
+      setInterval(() => void dispatch(), 60_000).unref();
     }
     if (communicationRuntimeEnabled && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
       let dispatching = false;

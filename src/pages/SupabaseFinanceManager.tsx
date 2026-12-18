@@ -9,6 +9,7 @@ import { FinanceInstallmentForm } from "../components/FinanceInstallmentForm";
 import { FinanceReceivableAging } from "../components/FinanceReceivableAging";
 import { FinanceCollectionReport } from "../components/FinanceCollectionReport";
 import { FinanceDiscountReport } from "../components/FinanceDiscountReport";
+import { FinanceBillEmailSchedule } from "../components/FinanceBillEmailSchedule";
 import { FinanceWaiverManager } from "../components/FinanceWaiverManager";
 import { FinancePaymentGateway } from "../components/FinancePaymentGateway";
 import { FinanceBillReceipt } from "../components/FinanceBillReceipt";
@@ -337,6 +338,10 @@ export function SupabaseFinanceManager() {
       {snapshot.financeLocked && <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200"><Lock className="h-4 w-4" /> Buku keuangan pesantren ditutup. Pengajuan dan perubahan tagihan ditolak sampai Admin membukanya kembali.</div>}
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {toast && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">{toast}</div>}
+      {!loading && !error && isAdmin && canSeeBills && effectiveFinanceTab === "bills" &&
+        isRolePermissionAllowed(role, "finance.tab.bills", user?.modulePermissions) &&
+        isRolePermissionAllowed(role, "finance.action.schedule-bill-email", user?.modulePermissions) &&
+        <FinanceBillEmailSchedule bills={visibleBills} timeZone={normalizeTenantTimeZone(user?.tenantTimeZone)} request={requestFinance} />}
       {!loading && isAdmin && effectiveFinanceTab === "bills" && (canManageWaiver || canRequestWaiver || canReviewWaiver) &&
         <FinanceWaiverManager bills={visibleBills} fees={snapshot.feeTypes} actor={user?.uid} manage={canManageWaiver}
           submit={canRequestWaiver} review={canReviewWaiver} locked={snapshot.financeLocked} request={requestFinance} onChanged={refresh} />}

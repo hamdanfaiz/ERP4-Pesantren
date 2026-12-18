@@ -173,3 +173,7 @@ Pengumuman mendukung satu lampiran PDF privat hingga 3 MB. Izin Lampiran pengumu
 ### Kalender analitik pesantren
 
 Ringkasan harian dan perbandingan arus kas mengikuti zona waktu pesantren. Bulan berjalan dikecualikan dari perbandingan bulan lengkap. Batas bulan mengikuti kalender lokal termasuk perubahan waktu musiman bila berlaku.
+
+### Pengingat tagihan melalui email
+
+Admin berizin dapat menjadwalkan pengingat untuk Wali aktif dengan relasi santri dan email terverifikasi. Fitur membutuhkan konfigurasi server dan daftar tenant yang diizinkan. Antrean memeriksa kembali status tagihan dan izin sebelum pengiriman. Status penerimaan penyedia dicatat. Lihat docs/active/10_MODULES/FINANCE_BILL_EMAIL.md untuk batasan dan pengaturan.
