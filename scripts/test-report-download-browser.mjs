@@ -47,7 +47,8 @@ const bundle = await build({
         ledger={[{id:"l",type:"income",sourceType:"bill",sourceId:"b",amount:20,date:"2026-12-18T01:00:00Z"}]} /></div>
       <div id="attendance"><StaffAttendanceRecap employees={[{id:"e",employeeNumber:"1",fullName:"Pegawai Uji",organizationUnitId:null}]}
         records={[{employeeId:"e",workDate:"2026-12-18",status:"present"}]} units={[]} today="2026-12-18" /></div>
-      <div id="ranking"><TahfidzRankingExport ranking={ranking} /></div>
+      <div id="ranking"><TahfidzRankingExport ranking={ranking} loadRanking={async () => ({ ...ranking, hasMore:false,
+        students:[...ranking.students,{...ranking.students[0],rank:2,name:"Santri Kedua"}] })} /></div>
       <div id="boarding"><button onClick={()=>void downloadAccountingPdf(boarding,"rekap-kehadiran-asrama-2026-12-18.pdf")}>PDF</button>
         <button onClick={()=>downloadAccountingWorkbook(boarding,"rekap-kehadiran-asrama-2026-12-18.xlsx")}>Excel</button></div>
       <div id="academic"><button onClick={()=>void downloadAccountingPdf(card,"rapor-akademik-test.pdf")}>PDF</button>
