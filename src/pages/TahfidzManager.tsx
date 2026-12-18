@@ -9,6 +9,7 @@ import { ERPTabs } from "../components/ERPDesignSystem";
 import { toERPUserMessage } from "../utils/userMessages";
 import { enqueueTahfidz, offlineDeviceEnabled, OFFLINE_PREF_CHANGED, OUTBOX_SYNCED,
   readOfflineReference, writeOfflineReference } from "../lib/offlineOutbox";
+import { clearOfflineTahfidzRoster, loadOfflineTahfidzRoster, saveOfflineTahfidzRoster } from "../lib/offlineTahfidzRoster";
 import {
   Search,
   Filter,
@@ -104,6 +105,9 @@ class TahfidzHttpError extends Error {
 function isTahfidzUnavailable(error: unknown) {
   return error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")
     || (error instanceof TahfidzHttpError && error.status >= 500);
+}
+function isTahfidzAccessDenied(error: unknown) {
+  return error instanceof TahfidzHttpError && (error.status === 401 || error.status === 403);
 }
 async function requestSupabaseTahfidzApi(path: string, init: RequestInit = {}) {
   const token = await getAccessToken();
@@ -638,9 +642,12 @@ export function TahfidzManager() {
   const searchTahfidzRosterWithOffline = async (search: string, cursor?: string) => {
     try { return await searchSupabaseTahfidzRoster(search, cursor); }
     catch (error) {
+      if (user?.tenantId && user.uid && isTahfidzAccessDenied(error)) {
+        await clearOfflineTahfidzRoster(user).catch(() => {});
+      }
       if (!cursor && canRecordTahfidz && user?.tenantId && user.uid && offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })
         && isTahfidzUnavailable(error)) {
-        const cached = await readOfflineReference<any[]>({ tenantId: user.tenantId, actorId: user.uid }, "tahfidz-roster");
+        const cached = await loadOfflineTahfidzRoster(user);
         if (Array.isArray(cached)) {
           const term = search.trim().toLowerCase();
           return { students: cached.filter(s => String(s.name || "").toLowerCase().startsWith(term)
@@ -782,17 +789,25 @@ export function TahfidzManager() {
   };
   useEffect(() => {
     if (!usingOfflineReferences || !user?.tenantId || !user.uid) return;
+    let active = true;
     const recover = () => {
       if (!navigator.onLine) return;
       void requestSupabaseTahfidzApi("/api/tahfidz/snapshot").then(snapshot => {
+        if (!active) return;
         applyTahfidzSnapshot(snapshot); setUsingOfflineReferences(false);
         setSurahListAttempt(v => v + 1);
-      }).catch(() => {});
+      }).catch(async error => {
+        if (!active || !isTahfidzAccessDenied(error)) return;
+        await clearOfflineTahfidzRoster(user).catch(() => {});
+        if (!active) return;
+        setSantriList([]); setHalaqahList([]); setRecords([]); setUsingOfflineReferences(false);
+        setTahfidzError("Akses Tahfidz perlu diperiksa kembali.");
+      });
     };
     const timer = window.setInterval(recover, 30000);
     window.addEventListener("online", recover);
-    return () => { window.clearInterval(timer); window.removeEventListener("online", recover); };
-  }, [usingOfflineReferences, user?.tenantId, user?.uid]);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("online", recover); };
+  }, [usingOfflineReferences, user?.tenantId, user?.uid, user?.unitId, user?.organizationUnitId, user?.modulePermissions]);
   useEffect(() => {
     if (!SUPABASE_TAHFIDZ_RUNTIME || !user?.tenantId || !user.uid) return;
     const refresh = () => {
@@ -1095,15 +1110,17 @@ export function TahfidzManager() {
         applyTahfidzSnapshot(snapshot);
         setUsingOfflineReferences(false);
         if (user?.tenantId && user.uid && canRecordTahfidz && Array.isArray(snapshot.roster)) {
-          const roster = snapshot.roster.filter((s: any) => s.id && s.halaqahId)
-            .map((s: any) => ({ id: s.id, name: s.name, nis: s.nis, halaqahId: s.halaqahId }));
-          void writeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "tahfidz-roster", roster).catch(() => {});
+          void saveOfflineTahfidzRoster(user, snapshot.roster).catch(() => {});
         }
       })
       .catch(async (error: any) => {
         if (!active) return;
+        if (user?.tenantId && user.uid && isTahfidzAccessDenied(error)) {
+          await clearOfflineTahfidzRoster(user).catch(() => {});
+          if (!active) return;
+        }
         if (isTahfidzUnavailable(error) && user?.tenantId && user.uid && canRecordTahfidz) {
-          const cached = await readOfflineReference<any[]>({ tenantId: user.tenantId, actorId: user.uid }, "tahfidz-roster").catch(() => null);
+          const cached = await loadOfflineTahfidzRoster(user).catch(() => null);
           if (!active) return;
           if (Array.isArray(cached)) {
             setSantriList(cached.map(s => mapSupabaseTahfidzRosterStudent(s)));
@@ -1127,7 +1144,7 @@ export function TahfidzManager() {
       })
       .finally(() => { if (active) setTahfidzLoading(false); });
     return () => { active = false; };
-  }, [user?.tenantId, user?.uid, role, user?.modulePermissions?.tahfidz, offlinePreferenceVersion]);
+  }, [user?.tenantId, user?.uid, user?.unitId, user?.organizationUnitId, role, user?.modulePermissions, offlinePreferenceVersion]);
 
   const [formData, setFormData] = useState<any>(createEmptyTahfidzRecordForm);
   const displaySantri = santriList;
