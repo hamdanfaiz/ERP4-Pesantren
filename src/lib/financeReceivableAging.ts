@@ -1,7 +1,11 @@
+import { isValidTenantTimeZone, tenantDate } from "./tenantTimeZone";
+
 type ReceivableBill = {
   id: string; santriName: string; type: string; period: string; amount: number;
-  paidAmount: number; dueDate?: string | null; unitName?: string;
+  paidAmount: number; dueDate?: string | null; unitName?: string; date?: string;
 };
+
+type ReceivableLedgerEntry = { sourceType: string; sourceId: string; type: string; amount: number; date: string };
 
 const day = 86400000;
 function dateValue(value: string | null | undefined): number | null {
@@ -29,4 +33,38 @@ export function buildReceivableAging(bills: ReceivableBill[], businessDate: stri
   const total = Object.values(buckets).reduce((a, b) => a + b, 0);
   if (!Number.isSafeInteger(total)) throw new Error("Total piutang melampaui batas perhitungan aman.");
   return { rows, buckets, total };
+}
+
+/** Reconstruct only when the posted receipts reconcile to each bill's current paid amount. */
+export function buildHistoricalReceivableAging(
+  bills: ReceivableBill[], ledger: ReceivableLedgerEntry[], businessDate: string, today: string, timeZone: string,
+) {
+  if (dateValue(businessDate) === null || dateValue(today) === null || businessDate > today || !isValidTenantTimeZone(timeZone)) {
+    throw new Error("Tanggal laporan tidak valid.");
+  }
+  const billIds = new Set(bills.map(bill => bill.id));
+  if (billIds.size !== bills.length) throw new Error("Tagihan ganda tidak dapat direkonsiliasi.");
+  const receipts = new Map<string, { total: number; atDate: number }>();
+  for (const entry of ledger) {
+    if (entry.sourceType !== "bill" || !billIds.has(entry.sourceId)) continue;
+    const postedDate = tenantDate(entry.date, timeZone);
+    if (entry.type !== "income" || !Number.isSafeInteger(entry.amount) || entry.amount <= 0 || !postedDate) {
+      throw new Error("Penerimaan tagihan belum dapat direkonsiliasi.");
+    }
+    const previous = receipts.get(entry.sourceId) || { total: 0, atDate: 0 };
+    const next = { total: previous.total + entry.amount, atDate: previous.atDate + (postedDate <= businessDate ? entry.amount : 0) };
+    if (!Number.isSafeInteger(next.total)) throw new Error("Nominal penerimaan melampaui batas aman.");
+    receipts.set(entry.sourceId, next);
+  }
+  const reconstructed = bills.flatMap(bill => {
+    if (dateValue(bill.date) === null || !Number.isSafeInteger(bill.paidAmount) || bill.paidAmount < 0) {
+      throw new Error("Tanggal atau nominal tagihan belum dapat direkonsiliasi.");
+    }
+    const receipt = receipts.get(bill.id) || { total: 0, atDate: 0 };
+    if (receipt.total !== bill.paidAmount || bill.paidAmount > bill.amount) {
+      throw new Error("Riwayat penerimaan belum cocok dengan saldo tagihan.");
+    }
+    return bill.date! > businessDate ? [] : [{ ...bill, paidAmount: receipt.atDate }];
+  });
+  return buildReceivableAging(reconstructed, businessDate);
 }

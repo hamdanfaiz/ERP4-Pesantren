@@ -8,7 +8,7 @@ import { estimateZakatMal } from "../src/lib/zakatMalEstimate";
 import { estimateZakatFitrah } from "../src/lib/zakatFitrahEstimate";
 import { buildDonationReceiptReport } from "../src/lib/donationReceiptReport";
 import { buildFinanceInstallments } from "../src/lib/financeInstallments";
-import { buildReceivableAging } from "../src/lib/financeReceivableAging";
+import { buildHistoricalReceivableAging, buildReceivableAging } from "../src/lib/financeReceivableAging";
 import { buildCollectionFollowUp, buildGuardianBillReminders } from "../src/lib/financeCollectionFollowUp";
 import { buildFinanceCollections } from "../src/lib/financeCollections";
 import { buildBillReceipt } from "../src/lib/financeBillReceipt";
@@ -48,6 +48,22 @@ assert.equal(aging.total, 560);
 assert.equal(buildReceivableAging([{ ...agingBill, paidAmount: 100 }], "2026-12-18").rows.length, 0);
 assert.throws(() => buildReceivableAging([{ ...agingBill, paidAmount: 101 }], "2026-12-18"));
 assert.throws(() => buildReceivableAging([{ ...agingBill, dueDate: "2026-02-30" }], "2026-12-18"));
+
+const historicalBills = [
+  { ...agingBill, id: "historic", date: "2026-12-01", paidAmount: 100 },
+  { ...agingBill, id: "future", date: "2026-12-19", paidAmount: 0 },
+];
+const historicalLedger = [
+  { sourceType: "bill", sourceId: "historic", type: "income", amount: 40, date: "2026-12-17T18:00:00Z" },
+  { sourceType: "bill", sourceId: "historic", type: "income", amount: 60, date: "2026-12-18T18:00:00Z" },
+];
+const historic = buildHistoricalReceivableAging(historicalBills, historicalLedger, "2026-12-18", "2026-12-20", "Asia/Jakarta");
+assert.equal(historic.total, 60);
+assert.deepEqual(historic.rows.map(row => row.id), ["historic"]);
+assert.throws(() => buildHistoricalReceivableAging(historicalBills, historicalLedger.slice(0, 1), "2026-12-18", "2026-12-20", "Asia/Jakarta"));
+assert.throws(() => buildHistoricalReceivableAging(historicalBills, historicalLedger, "2026-12-21", "2026-12-20", "Asia/Jakarta"));
+assert.throws(() => buildHistoricalReceivableAging(historicalBills, [{ ...historicalLedger[0], date: "invalid" }], "2026-12-18", "2026-12-20", "Asia/Jakarta"));
+assert.throws(() => buildHistoricalReceivableAging([...historicalBills, historicalBills[0]], historicalLedger, "2026-12-18", "2026-12-20", "Asia/Jakarta"));
 
 const followUp = buildCollectionFollowUp([
   { ...agingBill, id: "overdue", status: "unpaid", dueDate: "2026-12-01" },

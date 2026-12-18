@@ -74,6 +74,8 @@ export function SupabaseFinanceManager() {
   const canApproveExpenses = isRolePermissionAllowed(role, "finance.action.approve-expense", user?.modulePermissions);
   const canManageFinanceLock = isRolePermissionAllowed(role, "finance.action.manage-lock", user?.modulePermissions);
   const canExportFinanceLedger = isRolePermissionAllowed(role, "finance.action.export-ledger", user?.modulePermissions);
+  const canReadFinanceLedger = isRolePermissionAllowed(role, "finance.tab.ledger", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "finance.field.ledger", user?.modulePermissions);
   const canReadAdminFinanceSummary = isRolePermissionAllowed(role, "finance.field.admin-summary", user?.modulePermissions);
   const canReadExpenseRequests = isRolePermissionAllowed(role, "finance.field.expense-requests", user?.modulePermissions);
   const canReadExpenseApprovalFields = isRolePermissionAllowed(role, "finance.field.expense-approval", user?.modulePermissions);
@@ -327,7 +329,8 @@ export function SupabaseFinanceManager() {
       {toast && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">{toast}</div>}
 
       {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "bills" && !loading && !error &&
-        <FinanceReceivableAging bills={visibleBills} date={today(user?.tenantTimeZone)} unit={selectedUnitLabel} />}
+        <FinanceReceivableAging bills={visibleBills} date={today(user?.tenantTimeZone)} unit={selectedUnitLabel}
+          ledger={canReadFinanceLedger ? snapshot.ledger : undefined} timeZone={normalizeTenantTimeZone(user?.tenantTimeZone)} />}
       {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "ledger" && !loading && !error &&
         <FinanceCollectionReport ledger={visibleLedger} bills={snapshot.bills} date={today(user?.tenantTimeZone)}
           timeZone={user?.tenantTimeZone} unit={selectedUnitLabel} />}
