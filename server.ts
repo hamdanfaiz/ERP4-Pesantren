@@ -4290,7 +4290,7 @@ async function startServer() {
     if (!midtransNotificationConfig(req.body || {})) return res.status(401).json({ error: "Notifikasi tidak valid." });
     next();
   };
-  app.post("/api/finance/gateway/midtrans/notification", limitExpensiveRead, requireMidtransSignature, async (req, res) => {
+  app.post("/api/finance/gateway/midtrans/notification", requireMidtransSignature, limitExpensiveRead, async (req, res) => {
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       await receiveMidtransNotification(req.body || {});
