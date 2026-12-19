@@ -169,10 +169,10 @@ export async function listSupabaseFinanceSnapshot(
   }
   const [studentBillRows, candidateBillRows, expenseRows, ledgerRows, students, controls, feeTypes, expenseCategories, classes] = await Promise.all([
     canReadBills && role === "Walisantri" && guardianStudentIds.length > 0
-      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
-      : canReadBills && isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc") : Promise.resolve([]),
+      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,last_payment_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "in.(" + guardianStudentIds.join(",") + ")" })
+      : canReadBills && isAdmin ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,last_payment_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc") : Promise.resolve([]),
     canReadBills && role === "Walisantri" && guardianCandidateIds.length > 0
-      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "is.null", candidate_id: "in.(" + guardianCandidateIds.join(",") + ")" })
+      ? tenantRows("finance_bills", tenantId, "id,student_id,candidate_id,student_name,grade,fee_type,period,amount,paid_amount,last_payment_amount,status,waived_at,bill_date,due_date,payment_method,proof_file,proof_storage_path,proof_storage_provider,uploaded_at,rejection_reason,receipt_no,paid_at,payment_type,organization_unit_id,finance_bill_discounts(gross_amount,discount_amount,reason)", "bill_date.desc,id.desc", { student_id: "is.null", candidate_id: "in.(" + guardianCandidateIds.join(",") + ")" })
       : Promise.resolve([]),
     canReadExpenses && isAdmin
       ? tenantRows("finance_expenses", tenantId, "id,unit_id,category,description,amount,expense_date,status,department,requester_user_id,requester_name,reviewed_by_user_id,reviewed_at,rejection_reason,created_at", "expense_date.desc,id.desc")
@@ -214,6 +214,7 @@ export async function listSupabaseFinanceSnapshot(
     rejectionReason: canRead("finance.field.payment-proof") ? row.rejection_reason || "" : "",
     receiptNo: canRead("finance.field.payment-proof") ? row.receipt_no || null : null,
     paidAt: canRead("finance.field.payment-proof") ? row.paid_at || null : null,
+    lastPaymentAmount: canRead("finance.field.payment-proof") && row.last_payment_amount != null ? Number(row.last_payment_amount) : null,
     paymentType: row.payment_type || null, unitId: row.organization_unit_id ? String(row.organization_unit_id) : null,
     unitName: row.organization_unit_id ? unitNames.get(String(row.organization_unit_id)) || "Unit tidak aktif" : "Belum dipetakan",
   }));
@@ -375,6 +376,23 @@ export async function settleSupabaseFinanceCashier(tenantIdentifier: string, act
   }
   return rpc("settle_tenant_finance_cashier", { p_tenant: tenantId, p_actor: actorId, p_role: expectedRole(role),
     p_bills: bills, p_tendered: tendered, p_expected_total: total, p_request: validRequestId(item.clientRequestId) });
+}
+
+export async function recordSupabaseFinanceInstallment(tenant: string, actor: string, role: string, value: unknown) {
+  const item = value && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
+  const billId = String(item.billId || ""), amount = Number(item.amount);
+  if (!isUuid(billId) || !Number.isSafeInteger(amount) || amount <= 0 || amount > 999999999999)
+    throw new SupabaseFinanceError(400, "Tagihan atau nominal pembayaran tidak valid.");
+  const t = await resolveTenantId(tenant);
+  return request("/rest/v1/rpc/record_finance_bill_installment", { method: "POST",
+    body: JSON.stringify({ t, a: actor, r: expectedRole(role), b: billId, amount_paid: amount, req: validRequestId(item.clientRequestId) }) });
+}
+
+export async function financeBillPaymentHistory(tenant: string, actor: string, role: string, billId: string) {
+  if (!isUuid(billId)) throw new SupabaseFinanceError(400, "Tagihan tidak valid.");
+  const t = await resolveTenantId(tenant);
+  return request("/rest/v1/rpc/finance_bill_payment_history", { method: "POST",
+    body: JSON.stringify({ t, a: actor, r: expectedRole(role), b: billId }) });
 }
 
 export async function setSupabaseFinanceLock(tenantIdentifier: string, actorId: string, role: string, value: unknown) {

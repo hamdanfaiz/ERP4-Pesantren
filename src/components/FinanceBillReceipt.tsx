@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Download } from "lucide-react";
-import { buildBillReceipt } from "../lib/financeBillReceipt";
+import { buildBillReceipt, buildInstallmentReceipt } from "../lib/financeBillReceipt";
 import { downloadAccountingPdf } from "../utils/accountingReportExport";
 
 export function FinanceBillReceipt({ bill, institution, timeZone }: {
@@ -11,7 +11,11 @@ export function FinanceBillReceipt({ bill, institution, timeZone }: {
   async function download() {
     try {
       setError("");
-      await downloadAccountingPdf(buildBillReceipt(bill, institution, timeZone), "kuitansi-pembayaran.pdf");
+      const receipt = bill.lastPaymentAmount && bill.receiptNo && bill.paidAt
+        ? buildInstallmentReceipt(bill, { receiptNo: bill.receiptNo, amount: bill.lastPaymentAmount,
+          method: bill.paymentMethod || null, date: bill.paidAt }, institution, timeZone)
+        : buildBillReceipt(bill, institution, timeZone);
+      await downloadAccountingPdf(receipt, "kuitansi-pembayaran.pdf");
     } catch { setError("Kuitansi belum dapat diunduh."); }
   }
   return <span className="inline-flex flex-col items-end gap-1">

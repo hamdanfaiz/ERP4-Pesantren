@@ -26,7 +26,7 @@ import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, offlineB
 import { OFFLINE_PREF_CHANGED } from "../lib/offlineOutbox";
 
 type Tab = "bills" | "expenses" | "ledger" | "gateway";
-type Bill = { id: string; santriId: string; subjectKey: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; waivedAt?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null };
+type Bill = { id: string; santriId: string; subjectKey: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; waivedAt?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null; lastPaymentAmount?: number | null };
 type FinanceUnit = { id: string; code: string; name: string; unitType: string };
 type Expense = { id: string; category: string; description: string; amount: number; date: string; status: string; department: string; unitId: string | null; unitName: string; requester: string; isOwnRequest: boolean; rejectionReason?: string };
 type Student = { id: string; name: string; grade: string; classId?: string; className?: string };
@@ -412,7 +412,16 @@ export function SupabaseFinanceManager() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {toast && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">{toast}</div>}
       {!loading && !error && isAdmin && canSeeBills && effectiveFinanceTab === "bills" &&
-        canReviewPayments && <FinanceCashier bills={visibleBills} locked={snapshot.financeLocked} settle={async payment => {
+        canReviewPayments && <FinanceCashier bills={visibleBills} locked={snapshot.financeLocked}
+        institution={user?.tenantName || "Pesantren"} timeZone={user?.tenantTimeZone}
+        record={async payment => {
+          const result = await runIdempotentFinanceMutation<{ receiptNo: string; remaining: number }>(
+            "bill-installment", user?.tenantId || "", user?.uid || "", payment, clientRequestId =>
+              requestFinance("/api/finance/bills/installment-payment", { method: "POST", body: JSON.stringify({ payment: { ...payment, clientRequestId } }) }));
+          void refresh();
+          return result;
+        }} history={billId => requestFinance("/api/finance/bills/installment-payment?billId=" + encodeURIComponent(billId))}
+        settle={async payment => {
           const result = await runIdempotentFinanceMutation("cashier", user?.tenantId || "", user?.uid || "", payment, clientRequestId =>
             requestFinance("/api/finance/bills/cashier", { method: "POST", body: JSON.stringify({ cashier: { ...payment, clientRequestId } }) }));
           void refresh();

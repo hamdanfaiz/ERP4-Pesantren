@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
 import { buildFinanceStudentStatement, financeStudentStatementTable } from "../src/lib/financeStudentStatement";
+import { buildInstallmentReceipt } from "../src/lib/financeBillReceipt";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
 import { nonprofitCategoryReport } from "../src/utils/accountingNonprofitCategories";
@@ -15,6 +16,12 @@ import { privateEntityComparativeTable, privateEntityReport } from "../src/utils
 import { prepareAccountingDraftBatch } from "../src/lib/accountingDraftBatch";
 import { reportNoteAmounts } from "../src/utils/accountingReportNoteAmounts";
 import { compareConsolidations, type ConsolidationReport } from "../src/utils/accountingConsolidationComparison";
+
+const installmentReceipt = buildInstallmentReceipt({ santriName: "Santri Uji", type: "SPP", period: "A" },
+  { receiptNo: "KWT-UJI", amount: 25000, method: "Tunai Kasir", date: "2026-12-20T10:00:00Z" }, "Pesantren", "Asia/Jakarta");
+assert.equal(installmentReceipt.rows.at(-1)?.[1].text, "25000");
+assert.throws(() => buildInstallmentReceipt({ santriName: "Santri Uji", type: "SPP", period: "A" },
+  { receiptNo: null, amount: 25000, method: null, date: "2026-12-20" }, "Pesantren"));
 
 const priorConsolidation: ConsolidationReport = {
   parent_id: "parent", status: "approved", current_source: true,

@@ -215,6 +215,8 @@ import {
   registerSupabaseFinanceProof,
   reviewSupabaseFinanceBill,
   settleSupabaseFinanceCashier,
+  recordSupabaseFinanceInstallment,
+  financeBillPaymentHistory,
   reviewSupabaseFinanceExpense,
   setSupabaseFinanceLock,
   SupabaseFinanceError,
@@ -4535,6 +4537,21 @@ async function startServer() {
       return res.json(await mutateFinanceWaiver(actor.tenantId, actor.uid, actor.role, req.body.requestId, req.body.payload));
     } catch (error) { return financeRouteError(res, error); }
   });
+  app.all("/api/finance/bills/installment-payment", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!["GET", "POST"].includes(req.method)) return res.sendStatus(405);
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadFinanceActor(uid);
+      for (const id of ["finance.tab.bills", "finance.field.student-billing", "finance.action.review-payment"])
+        requireFinanceRolePermission(actor, id);
+      if (req.method === "GET") return res.json(await financeBillPaymentHistory(actor.tenantId, actor.uid, actor.role, String(req.query.billId || "")));
+      return res.json(await recordSupabaseFinanceInstallment(actor.tenantId, actor.uid, actor.role, req.body?.payment));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+
   app.post("/api/finance/bills/cashier", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });

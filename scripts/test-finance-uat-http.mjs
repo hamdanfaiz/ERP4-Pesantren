@@ -197,6 +197,28 @@ try {
   const discountedBill = withDiscount.bills.find((row) => row.period === 'UAT Beasiswa');
   assert.equal(discountedBill?.amount, 75000);
   assert.deepEqual(discountedBill?.discount, { grossAmount: 100000, amount: 25000, reason: 'scholarship' });
+  const installment = { billId: discountedBill.id, amount: 25000, clientRequestId: randomUUID() };
+  await denied(await request('/api/finance/bills/installment-payment', student.token, 'POST', { payment: installment }), 403, 'Student cannot record payment.');
+  await denied(await request('/api/finance/bills/installment-payment', otherAdmin.token, 'POST', { payment: installment }), 404, 'Foreign installment rejected.');
+  const partial = await json(await request('/api/finance/bills/installment-payment', reviewer.token, 'POST', { payment: installment }), 200, 'Partial payment recorded.');
+  assert.equal(partial.status, 'partial');
+  assert.equal(partial.remaining, 50000);
+  assert.deepEqual(await json(await request('/api/finance/bills/installment-payment', reviewer.token, 'POST', { payment: installment }), 200, 'Payment replayed.'), partial);
+  await denied(await request('/api/finance/bills/installment-payment', reviewer.token, 'POST', { payment: { ...installment, amount: 26000 } }), 409, 'Conflicting payment rejected.');
+  const finalPayment = await json(await request('/api/finance/bills/installment-payment', reviewer.token, 'POST', {
+    payment: { ...installment, amount: 50000, clientRequestId: randomUUID() },
+  }), 200, 'Remaining payment recorded.');
+  assert.equal(finalPayment.status, 'paid');
+  const history = await json(await request('/api/finance/bills/installment-payment?billId=' + discountedBill.id, reviewer.token), 200, 'Payment history read.');
+  assert.deepEqual(history.rows.map(row => row.amount), [25000, 50000]);
+  await denied(await request('/api/finance/bills/installment-payment?billId=' + discountedBill.id, otherAdmin.token), 404, 'Foreign history rejected.');
+  const afterInstallments = await json(await request('/api/finance/snapshot', owner.token), 200, 'Installments read back.');
+  assert.equal(afterInstallments.bills.find(b => b.id === discountedBill.id)?.lastPaymentAmount, 50000);
+  assert.equal(afterInstallments.ledger.filter(l => l.sourceId === discountedBill.id).reduce((sum, l) => sum + l.amount, 0), 75000);
+  const afterStatement = buildFinanceStudentStatement(afterInstallments.bills, afterInstallments.ledger, subject,
+    '2000-01-01', businessDate, businessDate, 'Asia/Jakarta');
+  assert.equal(afterStatement.payments, 450000);
+  assert.equal(afterStatement.closing, 0);
   const lock = { locked: true, clientRequestId: randomUUID() };
   await json(await request('/api/finance/lock', owner.token, 'POST', { lock }), 200, 'Finance locked.');
   await denied(await request('/api/finance/expenses', owner.token, 'POST', { expense: { ...expense, clientRequestId: randomUUID() } }), 423, 'Locked book rejected write.');
