@@ -91,7 +91,7 @@ export function setOfflineDeviceEnabled(scope: OfflineScope, enabled: boolean) {
   if (enabled) localStorage.setItem(key, "1"); else localStorage.removeItem(key);
   window.dispatchEvent(new Event(OFFLINE_PREF_CHANGED));
 }
-type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | "academic-schedule" | "academic-journal" | "library-catalog" | "library-circulation" | "lms-catalog" | "boarding-permit-students" | `boarding-attendance:${string}` | `hris-attendance:${string}`;
+type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | "academic-schedule" | "academic-journal" | "library-catalog" | "library-circulation" | "lms-catalog" | "boarding-permit-students" | "finance-bills" | `boarding-attendance:${string}` | `hris-attendance:${string}`;
 export async function writeOfflineReference(scope: OfflineScope, name: ReferenceName, data: unknown, validUntil?: number) {
   if (!offlineDeviceEnabled(scope)) return;
   const key = offlineScopeKey(scope), id = key + ":" + name;
