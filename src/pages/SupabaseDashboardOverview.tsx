@@ -6,7 +6,7 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { calculateDashboardNetCashflow } from "../utils/dashboardCashflow";
-import { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity } from "../utils/dashboardFinanceTrend";
+import { consecutiveDashboardMonths, getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity } from "../utils/dashboardFinanceTrend";
 import { dashboardDataQuality } from "../utils/dashboardDataQuality";
 import { FinanceTrendAnalysis } from "../components/FinanceTrendAnalysis";
 import { ERPTabs } from "../components/ERPDesignSystem";
@@ -246,7 +246,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     () => getCompletedDashboardFinanceTrend(finance.monthlyTrend || [], new Date(), user?.tenantTimeZone),
     [finance.monthlyTrend, user?.tenantTimeZone],
   );
-  const financeComparison = financeTrend.length >= 2
+  const financeComparison = financeTrend.length >= 2 && consecutiveDashboardMonths(financeTrend[financeTrend.length - 2].month, financeTrend[financeTrend.length - 1].month)
     ? { previous: financeTrend[financeTrend.length - 2], latest: financeTrend[financeTrend.length - 1] }
     : null;
   const stageRows = useMemo(() => (snapshot.ppdb.stages || []).map((entry) => ({
@@ -351,7 +351,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     </section>}
 
     {isIntelligence && effectiveIntelligenceTab === "predictive" && canReadFinance && finance.enabled && !loading && !error &&
-      <FinanceTrendAnalysis points={financeTrend} canExport={permission("finance.action.export-ledger")
+      <FinanceTrendAnalysis points={financeTrend} timeZone={user?.tenantTimeZone} canExport={permission("finance.action.export-ledger")
         && permission("finance.field.ledger") && user?.modulePermissions?.finance !== false} />}
 
     {(!isIntelligence || effectiveIntelligenceTab === "executive") && <>
