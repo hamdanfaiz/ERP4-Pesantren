@@ -390,6 +390,37 @@ async function run() {
   await new Promise(resolve => setTimeout(resolve, 2200));
   await syncOfflineTahfidz(scope, send);
   assert(Number(calls) === 3 && Number(applied.size) === 2 && (await listOfflineEntries(scope)).length === 0, "ordered idempotent retry");
+  const retryScope = { tenantId: scope.tenantId, actorId: crypto.randomUUID() };
+  setOfflineDeviceEnabled(retryScope, true);
+  const retryIds = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  await enqueueOffline(retryScope, retryIds[0], "tahfidz", { clientRequestId: retryIds[0] });
+  await enqueueOffline(retryScope, retryIds[1], "tahsin", { clientRequestId: retryIds[1] });
+  await enqueueOffline(retryScope, retryIds[2], "hris-attendance", { clientRequestId: retryIds[2] });
+  const retryCalls: string[] = [];
+  await Promise.all(Array.from({ length: 4 }, () => syncOfflineOperations(retryScope, async (kind, payload) => {
+    retryCalls.push(String(payload.clientRequestId));
+    return kind === "tahfidz" ? 503 : 201;
+  })));
+  assert(retryCalls.filter(id => id === retryIds[0]).length === 1 && !retryCalls.includes(retryIds[1])
+    && retryCalls.includes(retryIds[2]), "transient failure holds its lane while unrelated domains synchronize");
+  assert((await listOfflineEntries(retryScope)).length === 2, "retry retains ordered lane");
+  await new Promise(resolve => setTimeout(resolve, 2200));
+  const recovered: string[] = [];
+  await syncOfflineOperations(retryScope, async (_kind, payload) => { recovered.push(String(payload.clientRequestId)); return 201; });
+  assert(recovered.join() === retryIds.slice(0, 2).join() && (await listOfflineEntries(retryScope)).length === 0,
+    "recovered lane resumes in order");
+  setOfflineDeviceEnabled(retryScope, false);
+  const selectiveScope = { tenantId: scope.tenantId, actorId: crypto.randomUUID() };
+  setOfflineDeviceEnabled(selectiveScope, true);
+  const selectiveStaffId = crypto.randomUUID(), tahfidzId = crypto.randomUUID();
+  await enqueueOffline(selectiveScope, selectiveStaffId, "hris-attendance", { clientRequestId: selectiveStaffId });
+  await enqueueOffline(selectiveScope, tahfidzId, "tahfidz", { clientRequestId: tahfidzId });
+  await syncOfflineTahfidz(selectiveScope, async () => 201);
+  const remaining = await listOfflineEntries(selectiveScope);
+  assert(remaining.length === 1 && remaining[0].id === selectiveStaffId && remaining[0].attempts === 0,
+    "selective sender leaves unrelated entries untouched");
+  await syncOfflineOperations(selectiveScope, async () => 201);
+  setOfflineDeviceEnabled(selectiveScope, false);
   const blocked = crypto.randomUUID();
   await enqueueTahfidz(scope, blocked, { clientRequestId: blocked });
   await syncOfflineTahfidz(scope, async () => 403);
