@@ -1415,6 +1415,7 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
     <RestrictedFundReport entity={entity} canExport={can("erp.action.export-restricted-funds")} />
+    <RestrictedFundActivity entity={entity} canExport={can("erp.action.export-restricted-funds")} />
     <div className={panel}><h3 className="font-semibold">Penggunaan dana</h3>
       <p className="text-sm text-slate-500">Penghasilan dan beban dihitung dari jurnal terposting. Nilai ini tidak menunjukkan saldo kas.</p>
       {!!data.funds.length && <ReportDownloads filename="penggunaan-dana" table={tabularReport("Penggunaan dana", "Jurnal terposting",
@@ -1444,6 +1445,81 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
       </div>)}
     </div>
   </div>;
+}
+
+function RestrictedFundActivity({ entity, canExport }: { entity: string; canExport: boolean }) {
+  const [from, setFrom] = useState(""), [to, setTo] = useState("");
+  const [report, setReport] = useState<Row | null>(null), [detail, setDetail] = useState<Row[]>([]);
+  const [fund, setFund] = useState(""), [offset, setOffset] = useState(0);
+  const [journal, setJournal] = useState(""), [journalLines, setJournalLines] = useState<Row[]>([]);
+  const [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const sequence = useRef(0);
+  useEffect(() => () => { ++sequence.current; }, []);
+  function reset() {
+    ++sequence.current; setReport(null); setDetail([]); setFund(""); setOffset(0); setJournal(""); setJournalLines([]); setError(""); setBusy(false);
+  }
+  async function load(selected = "", page = 0) {
+    const current = ++sequence.current;
+    setBusy(true); setError("");
+    try {
+      const params = new URLSearchParams({ entity, from, to, offset: String(page) });
+      if (selected) params.set("fund", selected);
+      const result = await request("restricted-fund-activity?" + params);
+      if (current !== sequence.current) return;
+      if (selected) { setDetail(result.detail || []); setFund(selected); setOffset(page); setJournal(""); setJournalLines([]); }
+      else { setReport(result); setDetail([]); setFund(""); setOffset(0); }
+    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    finally { if (current === sequence.current) setBusy(false); }
+  }
+  async function openJournal(id: string) {
+    const current = ++sequence.current;
+    setBusy(true); setError(""); setJournal(""); setJournalLines([]);
+    try {
+      const result = await request("journal?" + new URLSearchParams({ entity, id }));
+      if (current === sequence.current) { setJournal(id); setJournalLines(result.lines || []); }
+    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    finally { if (current === sequence.current) setBusy(false); }
+  }
+  const rows: Row[] = report?.rows || [];
+  const table = report && tabularReport("Mutasi aset neto dana terikat", from + " – " + to,
+    [["Kode dana","code"],["Dana","name"],["Saldo awal","opening",true],["Penghasilan","income",true],
+      ["Beban","expense",true],["Mutasi aset neto","netAssetMovement",true],["Saldo akhir","closing",true]], rows);
+  return <section className={panel}>
+    <h3 className="font-semibold">Mutasi aset neto dana terikat</h3>
+    <p className="text-sm">Rincian analitis berdasarkan akun penghasilan, beban, dan aset neto pada jurnal terposting. Mutasi aset neto mencakup penutupan dan reklasifikasi yang dicatat. Nilai ini tidak otomatis menunjukkan pelepasan pembatasan atau saldo kas.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="grid gap-1 text-sm">Mulai<input type="date" className={field} value={from} onChange={e => { reset(); setFrom(e.target.value); }} /></label>
+      <label className="grid gap-1 text-sm">Sampai<input type="date" className={field} value={to} onChange={e => { reset(); setTo(e.target.value); }} /></label>
+      <button className={button} disabled={!entity || !from || !to || from > to || busy} onClick={() => void load()}>Tampilkan</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {report && !rows.length && <p>Belum ada jurnal dana terikat dalam cakupan laporan.</p>}
+    {!!rows.length && <>
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
+        {["Dana","Saldo awal","Penghasilan","Beban","Mutasi aset neto","Saldo akhir","Rincian"].map(h => <th key={h} className="p-2">{h}</th>)}
+      </tr></thead><tbody>{rows.map(r => <tr key={r.id} className="border-t border-slate-300 dark:border-white/10">
+        <td className="p-2">{r.code} · {r.name}</td>
+        {["opening","income","expense","netAssetMovement","closing"].map(k => <td key={k} className="p-2">{money(r[k])}</td>)}
+        <td className="p-2"><button className={field} disabled={busy} onClick={() => void load(r.id)}>Jurnal</button></td>
+      </tr>)}</tbody></table></div>
+      {canExport && table && <ReportDownloads filename="mutasi-aset-neto-dana-terikat" table={table} />}
+    </>}
+    {fund && <div className="space-y-2"><h4 className="font-semibold">Rincian jurnal · {rows.find(r => r.id === fund)?.name}</h4>
+      {detail.slice(0,100).map(r => <div key={r.journal_id + ":" + r.line_no} className="flex flex-wrap items-center gap-2 text-sm">
+        <span>{r.date} · Jurnal {r.number} · {r.account_code} {r.account_name} · Debit {money(r.debit)} · Kredit {money(r.credit)}</span>
+        <button className={field} disabled={busy} onClick={() => void openJournal(r.journal_id)}>Lihat jurnal</button>
+      </div>)}
+      {!detail.length && <p>Belum ada mutasi pada periode ini.</p>}
+      <div className="flex gap-2">
+        <button className={field} disabled={busy || !offset} onClick={() => void load(fund, Math.max(0,offset-100))}>Sebelumnya</button>
+        <button className={field} disabled={busy || detail.length <= 100 || offset >= 1000000} onClick={() => void load(fund,offset+100)}>Berikutnya</button>
+      </div>
+      {journal && <div className="space-y-1 rounded-lg border border-slate-300 p-3 dark:border-white/15">
+        <h4 className="font-semibold">Rincian jurnal</h4>
+        {journalLines.map((l, i) => <p key={i} className="text-sm">{l.code} · {l.name} · Debit {money(l.debit)} · Kredit {money(l.credit)}</p>)}
+      </div>}
+    </div>}
+  </section>;
 }
 
 function RestrictedFundReport({ entity, canExport }: { entity: string; canExport: boolean }) {

@@ -377,6 +377,18 @@ export async function accountingRestrictedFundReport(actor: Actor, entity: unkno
   const auth = args(actor);
   return rpc("accounting_restricted_fund_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, cutoff });
 }
+export async function accountingRestrictedFundActivity(actor: Actor, query: Record<string, unknown>) {
+  const offset = Number(query.offset || 0);
+  const date = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  if (!isAccountingId(query.entity) || !date(query.from) || !date(query.to)
+    || (query.fund !== undefined && !isAccountingId(query.fund))
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) {
+    throw new AccountingError(400, "Parameter laporan dana tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_restricted_fund_activity", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, from_on: query.from, to_on: query.to, fund: query.fund || null, skip: offset });
+}
 export async function accountingConsolidation(actor: Actor, entity: unknown, run: unknown) {
   if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum induk.");
   const auth = args(actor);

@@ -94,6 +94,20 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
       await pause(800);
       await wait(() => evaluate(`Boolean(document.querySelector("main") && !document.querySelector("main").innerText.includes("Fitur ini belum tersedia"))`),
         'Konten tab belum tersedia: ' + label);
+      if (label === 'Penggunaan Dana') {
+        const section = `Array.from(document.querySelectorAll('section')).find(s => s.querySelector('h3')?.textContent === 'Mutasi aset neto dana terikat')`;
+        await wait(() => evaluate(`Boolean(${section})`), 'Laporan mutasi dana tidak tersedia.');
+        for (const [index, value] of [[0, '2027-06-01'], [1, '2027-06-30']]) {
+          await evaluate(`(() => { const el = (${section}).querySelectorAll('input[type=date]')[${index}];
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+            el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        }
+        await evaluate(`Array.from((${section}).querySelectorAll('button')).find(b => b.textContent.trim() === 'Tampilkan').click()`);
+        await wait(() => evaluate(`Boolean((${section})?.querySelector('tbody button'))`), 'Ringkasan dana tidak tampil.');
+        await evaluate(`(${section}).querySelector('tbody button').click()`);
+        await wait(() => evaluate(`Boolean(Array.from((${section}).querySelectorAll('button')).find(b => b.textContent.trim() === 'Lihat jurnal'))`),
+          'Rincian jurnal dana tidak tampil.');
+      }
       if (label === 'Konsolidasi') {
         await wait(() => evaluate('document.querySelector("main").innerText.includes("Neraca saldo konsolidasi")'),
           'Formulir konsolidasi tidak tersedia.');
