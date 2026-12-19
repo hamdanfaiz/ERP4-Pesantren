@@ -1,5 +1,7 @@
 # Product Requirements Document (PRD) - PesantrenOS Enterprise
 
+> [Penelusuran penerimaan tujuan](../00_PRODUCT/GOAL_ACCEPTANCE_2026-12-20.md) menghubungkan kebutuhan, bukti implementasi, dan batas verifikasi.
+
 > Panduan operasional [Keuangan dan Akuntansi](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md) mencakup tagihan, loket, VA, jurnal, laporan dan peninjauan pajak. Penyajian kategori nonlaba membandingkan dua laporan yang disetujui memakai satu kebijakan kategori. Pemilihan kebijakan dan pelaporan resmi memerlukan peninjauan pihak berwenang.
 
 > Penelusuran pengembangan dibandingkan Akademu tersedia dalam [audit kemampuan dan panduan operasional 17 Desember 2026](../00_PRODUCT/AKADEMU_CAPABILITY_AUDIT_2026-12-17.md). Gunakan bukti implementasi dan batas verifikasi pada audit tersebut untuk menyusun manual pengguna.
