@@ -44,15 +44,25 @@ async function main() {
     };
     const result = await ensureVirtualAccount({ production: false, serverKey: "test", signatureKey: "test", tenantId: "test", merchantId: "merchant-test" }, order, 100000, "bca");
     assert.equal(result.state, "pending");
-    assert.deepEqual(calls, [`https://api.sandbox.midtrans.com/v2/${order}/status`, "https://api.sandbox.midtrans.com/v2/charge"]);
+    assert.deepEqual(calls, [`https://api.sandbox.midtrans.com/v2/${order}/status`, "https://api.sandbox.midtrans.com/v2/charge",
+      `https://api.sandbox.midtrans.com/v2/${order}/status`]);
+    const { merchant_id: _merchant, ...withoutMerchant } = response;
+    assert.throws(() => validateVirtualAccountStatus(withoutMerchant, order, 100000, "bca", "merchant-test"));
+    assert.throws(() => validateVirtualAccountStatus({ ...response, merchant_id: "other" }, order, 100000, "bca", "merchant-test", { authenticatedStatus: true }));
+    const authenticatedCalls: string[] = [];
     globalThis.fetch = async (url, init) => {
-      assert.equal(String(url), "https://api.sandbox.midtrans.com/v2/charge");
-      assert.deepEqual(JSON.parse(String(init?.body)), { payment_type: "permata", transaction_details: { order_id: order, gross_amount: 100000 } });
-      return Response.json(permata);
+      authenticatedCalls.push(String(url));
+      assert.equal(new Headers(init?.headers).get("Authorization"), "Basic " + Buffer.from("test:").toString("base64"));
+      if (String(url).endsWith("/charge")) {
+        assert.deepEqual(JSON.parse(String(init?.body)), { payment_type: "permata", transaction_details: { order_id: order, gross_amount: 100000 } });
+      }
+      const { merchant_id: _id, ...result } = permata;
+      return Response.json(result);
     };
     const { chargeVirtualAccount } = await import("../src/server/midtransVirtualAccount");
     assert.equal((await chargeVirtualAccount({ production: false, serverKey: "test", signatureKey: "test", tenantId: "test", merchantId: "merchant-test" },
       order, 100000, "permata")).virtualAccount, "850003072869607");
+    assert.deepEqual(authenticatedCalls, ["https://api.sandbox.midtrans.com/v2/charge", `https://api.sandbox.midtrans.com/v2/${order}/status`]);
   } finally { globalThis.fetch = original; }
   const saved = { ...process.env };
   try {

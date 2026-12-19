@@ -2,7 +2,7 @@
 
 Keuangan → Gateway Pembayaran menyediakan simulator tanpa penyimpanan dan pembayaran Midtrans untuk BCA, BNI, BRI, CIMB, dan Permata. Simulator memakai nominal sintetis dan tidak menghubungi bank atau memposting jurnal.
 
-Admin dengan izin tab gateway, tindakan gateway, tab tagihan, dan identitas tagihan dapat membuat serta memeriksa pembayaran. Tagihan harus belum dibayar dan buku keuangan terbuka. Permintaan ulang memakai order yang sama selama pembayaran aktif. Setelah verifikasi notifikasi, server membaca status langsung dari Midtrans serta mencocokkan merchant, order, bank, mata uang dan nominal. Pelunasan produksi memakai alur pelunasan keuangan yang ada. Konflik dengan pembayaran manual atau buku tertutup memerlukan peninjauan. Sandbox tidak mengubah tagihan maupun buku besar.
+Admin dengan izin tab gateway, tindakan gateway, tab tagihan, dan identitas tagihan dapat membuat serta memeriksa pembayaran. Tagihan harus belum dibayar dan buku keuangan terbuka. Permintaan ulang memakai order yang sama selama pembayaran aktif. Setelah pembuatan VA atau verifikasi notifikasi, server membaca status langsung dari Midtrans menggunakan kunci server merchant terkait. Respons status dapat tidak memuat identitas merchant. Jika tersedia, identitas tersebut harus cocok. Order, bank dan nominal tetap diperiksa, serta mata uang IDR diwajibkan untuk pelunasan. Pelunasan produksi memakai alur pelunasan keuangan yang ada. Konflik dengan pembayaran manual atau buku tertutup memerlukan peninjauan. Sandbox tidak mengubah tagihan maupun buku besar.
 
 ## Konfigurasi server
 
@@ -14,7 +14,7 @@ Atur hanya pada lingkungan server. Nilai kunci tidak boleh masuk Git atau variab
 | `MIDTRANS_IS_PRODUCTION` | `false` untuk sandbox |
 | `MIDTRANS_ALLOW_PRODUCTION` | Persetujuan teknis tambahan, bawaan nonaktif |
 | `MIDTRANS_TENANT_ID` | UUID tenant yang memiliki merchant ini |
-| `MIDTRANS_MERCHANT_ID` | Identitas merchant yang harus cocok pada respons |
+| `MIDTRANS_MERCHANT_ID` | Identitas merchant untuk pencocokan bila tersedia pada respons status |
 | `MIDTRANS_SERVER_KEY` | Server Key dengan izin Core API baca/tulis |
 | `MIDTRANS_SIGNATURE_SECRET_KEY` | Signature Secret Key untuk notifikasi |
 

@@ -64,16 +64,19 @@ export async function chargeVirtualAccount(config: MidtransConfig, order: string
   if (!orderValid(order) || !Number.isSafeInteger(amount) || amount < 1 || !isVaBank(bank))
     throw new Error("Permintaan pembayaran tidak valid.");
   const details = { order_id: order, gross_amount: amount };
-  const result = await request(config, "/v2/charge", bank === "permata"
+  await request(config, "/v2/charge", bank === "permata"
     ? { payment_type: "permata", transaction_details: details }
     : { payment_type: "bank_transfer", transaction_details: details, bank_transfer: { bank } });
-  return validateVirtualAccountStatus(result, order, amount, bank, config.merchantId);
+  // Charge responses can omit merchant_id. Read status using this merchant's
+  // server key before exposing the VA or treating the payment as settled.
+  return virtualAccountStatus(config, order, amount, bank);
 }
 
 export async function virtualAccountStatus(config: MidtransConfig, order: string, amount: number, bank: VaBank) {
   if (!orderValid(order) || !Number.isSafeInteger(amount) || amount < 1 || !isVaBank(bank))
     throw new Error("Permintaan pembayaran tidak valid.");
-  return validateVirtualAccountStatus(await request(config, "/v2/" + encodeURIComponent(order) + "/status"), order, amount, bank, config.merchantId);
+  const result = await request(config, "/v2/" + encodeURIComponent(order) + "/status");
+  return validateVirtualAccountStatus(result, order, amount, bank, config.merchantId, { authenticatedStatus: true });
 }
 
 export async function ensureVirtualAccount(config: MidtransConfig, order: string, amount: number, bank: VaBank) {
@@ -87,7 +90,8 @@ export async function ensureVirtualAccount(config: MidtransConfig, order: string
   }
 }
 
-export function validateVirtualAccountStatus(value: any, order: string, amount: number, bank: VaBank, merchantId: string) {
+export function validateVirtualAccountStatus(value: any, order: string, amount: number, bank: VaBank, merchantId: string,
+  options: { authenticatedStatus?: boolean } = {}) {
   const gross = String(value?.gross_amount ?? "");
   const va = Array.isArray(value?.va_numbers) ? value.va_numbers.find((item: any) => item?.bank === bank) : undefined;
   const bankTransfer = value?.bank_transfer;
@@ -99,7 +103,9 @@ export function validateVirtualAccountStatus(value: any, order: string, amount: 
     throw new Error("Bank pembayaran tidak sesuai dengan permintaan.");
   const number = String(va?.va_number || (bank === "permata" ? permataNumber || "" : "") ||
     (declaredBank === bank ? bankTransfer?.va_number || value?.va_number || value?.payment_code || "" : ""));
-  if (!merchantId || value?.merchant_id !== merchantId || value?.order_id !== order || !typeAllowed ||
+  const merchantMatches = value?.merchant_id === merchantId ||
+    (options.authenticatedStatus === true && value?.merchant_id == null);
+  if (!merchantId || !merchantMatches || value?.order_id !== order || !typeAllowed ||
       (value?.currency && value.currency !== "IDR") || !/^\d+(?:\.0+)?$/.test(gross) ||
       BigInt(gross.split(".")[0]) !== BigInt(amount) || (number && !/^\d{5,32}$/.test(number)))
     throw new Error("Respons pembayaran tidak sesuai dengan permintaan.");
