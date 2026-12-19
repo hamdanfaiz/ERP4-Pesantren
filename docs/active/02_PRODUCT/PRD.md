@@ -220,6 +220,10 @@ Petugas berizin dapat mengantrekan catatan pelanggaran baru dari daftar santri t
 
 Tiket baru dapat disimpan pada antrean terenkripsi di perangkat tepercaya dan dikirim setelah koneksi pulih. Izin serta identitas permintaan diperiksa kembali saat pengiriman. Perubahan status tetap memerlukan koneksi.
 
+### Peninjauan konflik sinkronisasi
+
+Panel antrean menampilkan jenis dan alasan penolakan. Pengguna dapat melihat tanggal yang tersedia serta referensi permintaan miliknya sebelum memeriksa riwayat modul, mencoba kembali, atau menghapus salinan lokal. Catatan berikutnya menunggu selama konflik belum diselesaikan.
+
 ### Pengungkapan pelepasan dana terikat
 
 Laporan nonlaba memuat pelepasan dana terikat yang disetujui dan pembalikannya

@@ -1,8 +1,9 @@
-import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOfflineEntries, offlineScopeKey,
+import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOfflineEntries, offlineScopeKey, readBlockedOffline,
   enqueueOffline, readQueuedOffline, syncOfflineOperations,
   readOfflineReference, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineTahfidz, writeOfflineReference,
   replayDisposition, retryDelay, retryDelayWithJitter } from "../src/lib/offlineOutbox";
 import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
+import { describeOfflineConflict } from "../src/lib/offlineConflictReview";
 import { clearOfflineTahfidzRoster, loadOfflineTahfidzRoster, saveOfflineTahfidzRoster } from "../src/lib/offlineTahfidzRoster";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
 import { canQueueAssessment, loadOfflineAssessment, saveOfflineAssessment } from "../src/lib/offlineAcademicAssessment";
@@ -360,12 +361,22 @@ async function run() {
   await retryBlockedOffline(scope, blocked);
   await syncOfflineTahfidz(scope, async () => 409);
   assert((await listOfflineEntries(scope))[0].blockReason === "conflict", "conflict reason");
+  assert(await readBlockedOffline(other, blocked) === null, "blocked review scope isolation");
+  const blockedReview = await readBlockedOffline(scope, blocked);
+  assert(blockedReview?.kind === "tahfidz" && blockedReview.record.clientRequestId === blocked, "blocked review decrypts own entry");
+  const safeReview = describeOfflineConflict("boarding-attendance", {
+    attendanceDate: "2026-11-01", studentId: "private", notes: "private",
+  });
+  assert(safeReview.date === "2026-11-01" && !JSON.stringify(safeReview).includes("private"), "review excludes private fields");
+  assert(describeOfflineConflict("hris-attendance", { workDate: "2026-02-30" }).date === null, "review rejects invalid dates");
+  assert(await readBlockedOffline(scope, "invalid") === null, "invalid review id");
   const afterConflict = crypto.randomUUID();
   await enqueueTahfidz(scope, afterConflict, { clientRequestId: afterConflict });
   let overtook = false;
   await Promise.all(Array.from({ length: 4 }, () => syncOfflineTahfidz(scope, async () => { overtook = true; return 201; })));
   assert(!overtook && (await listOfflineEntries(scope)).length === 2, "blocked write prevents overtaking");
   await retryBlockedOffline(scope, blocked);
+  assert(await readBlockedOffline(scope, blocked) === null, "pending entry is not reviewable");
   const deliveredAfterReview: string[] = [];
   await syncOfflineTahfidz(scope, async payload => { deliveredAfterReview.push(String(payload.clientRequestId)); return 201; });
   assert(deliveredAfterReview.join(",") === [blocked, afterConflict].join(","), "resume in order after review");

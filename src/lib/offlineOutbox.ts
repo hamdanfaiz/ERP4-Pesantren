@@ -180,6 +180,22 @@ export async function readQueuedOffline(scope: OfflineScope, kind: OfflineOperat
     return { id: e.id, state: e.state, record: JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown> };
   }));
 }
+/** Read one blocked entry only within the signed-in account and tenant. */
+export async function readBlockedOffline(scope: OfflineScope, id: string) {
+  const key = offlineScopeKey(scope);
+  if (!uuid.test(id)) return null;
+  const entry = await transact<Entry | undefined>("entries", "readonly", (store, done) => {
+    const q = store.get(id); q.onsuccess = () => done(q.result as Entry | undefined);
+  });
+  if (!entry || entry.scope !== key || entry.state !== "blocked") return null;
+  const kind = entry.kind || "tahfidz";
+  if (!offlineOperations.has(kind)) return null;
+  const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(entry.iv),
+    additionalData: aad(key, id) }, await scopeKey(key, false), entry.ciphertext);
+  const record = JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>;
+  if (!record || record.clientRequestId !== id) throw new Error("Catatan lokal tidak dapat diverifikasi.");
+  return { kind, record };
+}
 async function claim(scope: string, now: number): Promise<Entry | null> {
   return transact("entries", "readwrite", (store, done) => {
     const q = store.index("scope").getAll(scope);
