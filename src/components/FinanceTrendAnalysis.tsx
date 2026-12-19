@@ -5,11 +5,11 @@ import { downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } f
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 const percent = (value: number) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(value) + "%";
 
-export function FinanceTrendAnalysis({ points, canExport }: { points: DashboardFinanceTrendPoint[]; canExport: boolean }) {
+export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: DashboardFinanceTrendPoint[]; canExport: boolean; timeZone?: string }) {
   const rows = useMemo(() => points.some(p => p.income || p.expense || p.walletDeposits || p.walletRedemptions)
     ? analyzeDashboardFinanceTrend(points) : [], [points]);
   const [error, setError] = useState("");
-  const forecast = useMemo(() => forecastDashboardCashflow(points), [points]);
+  const forecast = useMemo(() => forecastDashboardCashflow(points, new Date(), timeZone), [points, timeZone]);
   async function exportFile(format: "pdf" | "xlsx") {
     const table: ExportTable = {
       title: "Analisis Tren Arus Kas", subtitle: "Bulan yang sudah berakhir",
@@ -35,7 +35,7 @@ export function FinanceTrendAnalysis({ points, canExport }: { points: DashboardF
         <p className="text-sm text-slate-500">Metode {forecast.method === "linear" ? "tren linear" : "rata-rata tiga bulan"} dipilih melalui uji historis {forecast.validationCount} bulan. Rata-rata kesalahan absolut {money(forecast.meanAbsoluteError)} per bulan, dibanding {money(forecast.baselineError)} untuk rata-rata tiga bulan.</p>
         <div className="grid gap-2 sm:grid-cols-3">{forecast.forecasts.map(p => <div key={p.month} className="rounded-lg bg-slate-100 p-3 dark:bg-slate-800"><p className="text-xs text-slate-500">{p.month}</p><p className="font-semibold">{money(p.netCashflow)}</p></div>)}</div>
         <p className="text-xs text-slate-500">Perkiraan berdasarkan riwayat arus kas. Perubahan kebijakan dan musim dapat memengaruhi hasil.</p>
-      </> : <p className="text-sm text-slate-500">Proyeksi memerlukan sedikitnya enam bulan lengkap berturut-turut sejak aktivitas pertama tercatat.</p>}
+      </> : <p className="text-sm text-slate-500">Proyeksi memerlukan sedikitnya enam bulan lengkap berturut-turut dan data hingga bulan terakhir yang telah berakhir.</p>}
     </div>
     {latest ? <>
       <div className="rounded-lg bg-slate-100 p-3 text-sm dark:bg-slate-800">

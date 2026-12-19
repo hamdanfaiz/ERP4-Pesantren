@@ -20,6 +20,15 @@ function finiteAmount(value: unknown): number {
   return Number.isFinite(amount) ? amount : 0;
 }
 
+export function dashboardTenantMonth(now: Date, timeZone = "Asia/Jakarta"): string | null {
+  if (!Number.isFinite(now.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit" }).formatToParts(now);
+    const key = parts.find(p => p.type === "year")?.value + "-" + parts.find(p => p.type === "month")?.value;
+    return /^\d{4}-(0[1-9]|1[0-2])$/.test(key) ? key : null;
+  } catch { return null; }
+}
+
 export function hasDashboardFinanceActivity(rows: DashboardFinanceTrendInput[] | undefined): boolean {
   return Array.isArray(rows) && rows.some((row) =>
     [row?.income, row?.expense, row?.walletDeposits, row?.walletRedemptions].some((value) => finiteAmount(value) !== 0),
@@ -32,12 +41,8 @@ export function getCompletedDashboardFinanceTrend(
   now: Date = new Date(),
   timeZone = "Asia/Jakarta",
 ): DashboardFinanceTrendPoint[] {
-  if (!Array.isArray(rows) || !Number.isFinite(now.getTime())) return [];
-
-  let parts: Intl.DateTimeFormatPart[];
-  try { parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit" }).formatToParts(now); }
-  catch { return []; }
-  const currentMonth = parts.find(p => p.type === "year")?.value + "-" + parts.find(p => p.type === "month")?.value;
+  const currentMonth = dashboardTenantMonth(now, timeZone);
+  if (!Array.isArray(rows) || !currentMonth) return [];
   return rows
     .filter((row) => typeof row?.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(row.month) && row.month < currentMonth)
     .sort((left, right) => left.month.localeCompare(right.month))
@@ -64,6 +69,11 @@ function monthIndex(month: string) {
   return year * 12 + number - 1;
 }
 
+export function consecutiveDashboardMonths(previous: string, current: string) {
+  const valid = (month: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+  return valid(previous) && valid(current) && monthIndex(current) - monthIndex(previous) === 1;
+}
+
 /** Compare closed months only. Missing months never become zero-valued observations. */
 export function analyzeDashboardFinanceTrend(points: DashboardFinanceTrendPoint[]) {
   const sorted = [...points].sort((a, b) => a.month.localeCompare(b.month));
@@ -84,11 +94,14 @@ export function analyzeDashboardFinanceTrend(points: DashboardFinanceTrendPoint[
 }
 
 /** One-step rolling validation selects a simple model using only earlier closed months. */
-export function forecastDashboardCashflow(points: DashboardFinanceTrendPoint[]) {
+export function forecastDashboardCashflow(points: DashboardFinanceTrendPoint[], now = new Date(), timeZone = "Asia/Jakarta") {
   if (!Array.isArray(points) || points.length < 6) return null;
   const sorted = [...points].sort((a, b) => a.month.localeCompare(b.month));
   if (sorted.some((p, i) => !/^\d{4}-(0[1-9]|1[0-2])$/.test(p.month) || !Number.isFinite(p.netCashflow)
     || (i > 0 && monthIndex(p.month) - monthIndex(sorted[i - 1].month) !== 1))) return null;
+  const currentMonth = dashboardTenantMonth(now, timeZone);
+  // A stale series would otherwise label already completed months as future projections.
+  if (!currentMonth || !consecutiveDashboardMonths(sorted[sorted.length - 1].month, currentMonth)) return null;
   // Leading zero months can predate the institution's first recorded transaction.
   const firstActivity = sorted.findIndex(p => p.income !== 0 || p.expense !== 0 || p.walletDeposits !== 0 || p.walletRedemptions !== 0);
   const history = firstActivity < 0 ? [] : sorted.slice(firstActivity).slice(-9);
