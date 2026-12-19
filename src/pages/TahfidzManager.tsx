@@ -56,6 +56,7 @@ import {
 import { GamificationProfile } from "../components/GamificationManager";
 import { SupabaseTahfidzSessions } from "./SupabaseTahfidzSessions";
 import { SupabaseTahfidzPeerReview } from "../components/SupabaseTahfidzPeerReview";
+import { SupabaseTahsinProgress } from "../components/SupabaseTahsinProgress";
 import { legacyArchiveImportEnabled, supabaseRuntimeEnabled } from "../runtimeBackend";
 import { normalizeTenantTimeZone, tenantDate, tenantLocalDateTimeToIso, tenantTime } from "../lib/tenantTimeZone";
 import { resolveGuardianStudentId } from "../lib/guardianStudentSelection";
@@ -4199,6 +4200,10 @@ export function TahfidzManager() {
       {renderedTahfidzTab === "dashboard" && (SUPABASE_TAHFIDZ_RUNTIME ? renderSupabaseDashboard() : canViewUnscopedTahfidzDemo ? renderDashboard() : renderScopedTahfidzUnavailable("Ringkasan Tahfidz"))}
       {renderedTahfidzTab === "halaqah" && (SUPABASE_TAHFIDZ_RUNTIME || canViewUnscopedTahfidzDemo ? renderHalaqahManagement() : renderScopedTahfidzUnavailable("Data halaqah"))}
       {renderedTahfidzTab === "records" && (SUPABASE_TAHFIDZ_RUNTIME || canViewUnscopedTahfidzDemo ? renderRecords() : renderScopedTahfidzUnavailable("Riwayat setoran"))}
+      {renderedTahfidzTab === "records" && SUPABASE_TAHFIDZ_RUNTIME && <SupabaseTahsinProgress
+        key={tahfidzStudentScopeKey} scopeKey={tahfidzStudentScopeKey} canRecord={canRecordTahfidz}
+        students={selectableSantri} timeZone={user?.tenantTimeZone}
+        searchStudents={searchTahfidzRosterWithOffline} request={requestSupabaseTahfidzApi} />}
       {renderedTahfidzTab === "targets" && (SUPABASE_TAHFIDZ_RUNTIME ? renderSupabaseTargets() : canViewUnscopedTahfidzDemo ? renderTargets() : renderScopedTahfidzUnavailable("Target Tahfidz"))}
       {renderedTahfidzTab === "talaqqi" && !SUPABASE_TAHFIDZ_RUNTIME && (canViewUnscopedTahfidzDemo ? renderTalaqqiCalendar() : renderScopedTahfidzUnavailable("Jadwal talaqqi"))}
       {renderedTahfidzTab === "exams" && !SUPABASE_TAHFIDZ_RUNTIME && (canViewUnscopedTahfidzDemo ? renderExams() : renderScopedTahfidzUnavailable("Ujian Tahfidz"))}

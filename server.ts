@@ -93,6 +93,8 @@ import {
   listSupabaseTahfidzSnapshot,
   listSupabaseTahfidzPeerReviews,
   listSupabaseTahfidzRecordPage,
+  listSupabaseTahsinProgress,
+  recordSupabaseTahsinProgress,
   moderateSupabaseTahfidzPeerReview,
   mutateSupabaseTahfidzSession,
   recordSupabaseTahfidzSetoran,
@@ -5398,6 +5400,35 @@ async function startServer() {
       if (error instanceof SupabaseDashboardError) return dashboardRouteError(res, error);
       return tahfidzRouteError(res, error);
     }
+  });
+
+  app.get("/api/tahfidz/tahsin", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      if (req.query.cursor !== undefined && typeof req.query.cursor !== "string") {
+        return res.status(400).json({ error: "Kursor tahsin tidak valid." });
+      }
+      const actor = await loadTahfidzActor(uid);
+      requireTahfidzRolePermission(actor, "tahfidz.tab.records");
+      return res.json(await listSupabaseTahsinProgress(actor.tenantId, actor.uid, actor.role, req.query.cursor));
+    } catch (error) { return tahfidzRouteError(res, error); }
+  });
+
+  app.post("/api/tahfidz/tahsin", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!tahfidzRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadTahfidzActor(uid);
+      requireTahfidzRolePermission(actor, "tahfidz.tab.records");
+      requireTahfidzRolePermission(actor, "tahfidz.action.record-setoran");
+      const result = await recordSupabaseTahsinProgress(actor.tenantId, actor.uid, actor.role, req.body);
+      return res.status(result.alreadyRecorded ? 200 : 201).json(result);
+    } catch (error) { return tahfidzRouteError(res, error); }
   });
 
   app.get("/api/tahfidz/records", requireAuth, async (req, res) => {
