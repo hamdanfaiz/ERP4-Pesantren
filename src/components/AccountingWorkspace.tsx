@@ -21,6 +21,7 @@ import { emkmComparativeTable, emkmReportTable } from "../utils/accountingEmkmRe
 import { compareConsolidations, type ConsolidationReport } from "../utils/accountingConsolidationComparison";
 import { privateEntityComparativeTable, privateEntityReport } from "../utils/accountingPrivateEntityReports";
 import { prepareAccountingDraftBatch } from "../lib/accountingDraftBatch";
+import { planAccountingAccruals } from "../lib/accountingAccrualPlan";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
@@ -2202,6 +2203,32 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
   const sourceKind = selectedRule?.event === "accrual" ? "bill" : "ledger";
   const eventName = (event: string) => scenarios.find((s) => s.id === event)?.name || event;
   const availableSources = sources.filter((s) => s.source_kind === sourceKind && !s.linked);
+  const accrualPlan = planAccountingAccruals(
+    rules.map(r => ({ id: String(r.id), event: String(r.event), status: String(r.status), effective_on: String(r.effective_on) })),
+    sources.map(s => ({ source_id: String(s.source_id), source_kind: String(s.source_kind), source_date: String(s.source_date), linked: Boolean(s.linked) })),
+  );
+  const [showAccrualPlan, setShowAccrualPlan] = useState(false);
+  async function prepareAccruals() {
+    if (busy || !accrualPlan.drafts.length) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const plans = new Map(accrualPlan.drafts.map(d => [d.sourceId, d]));
+      const outcome = await prepareAccountingDraftBatch([...plans.keys()], async sourceId => {
+        const draft = plans.get(sourceId)!;
+        const payload = { action: "create_from_source", entityId: entity, ruleId: draft.ruleId,
+          sourceId, date: draft.date, description: "Akrual SPP " + sourceId.slice(0, 8) };
+        const lease = await pendingMutationIds.acquire("erp:accounting:spp:create_from_source",
+          { tenantId: user?.tenantId, actorId: user?.uid, payload });
+        await request("spp-mutations", { requestId: lease.requestId, payload });
+        lease.clear();
+      });
+      setNotice(outcome.completed.length + " rancangan akrual disiapkan untuk ditinjau.");
+      if (outcome.failed) setError("Sumber " + outcome.failed.slice(0, 8) + " belum selesai. " + (outcome.error || ""));
+      setShowAccrualPlan(false);
+      await refresh(); await onChanged();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
   async function prepareBatch() {
     if (busy || !form.ruleId || !form.date || !form.description || !batchSources.length) return;
     setBusy(true); setError(""); setNotice("");
@@ -2239,6 +2266,22 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
       {r.status === "draft" && can("erp.action.post-journal") && r.created_by !== user?.uid &&
         <button className={button} disabled={busy} onClick={() => mutate({ action: "approve_rule", id: r.id })}>Setujui aturan</button>}
     </div>)}
+    {can("erp.action.create-journal") && <div className="space-y-2">
+      <h4 className="font-semibold">Persiapan akrual berdasarkan tanggal tagihan</h4>
+      <p className="text-sm text-slate-500">Gunakan aturan disetujui yang berlaku pada tanggal setiap tagihan. Maksimal 25 rancangan per proses, dengan posting terpisah.</p>
+      <button type="button" className={button} disabled={busy} onClick={() => setShowAccrualPlan(v => !v)}>
+        {showAccrualPlan ? "Tutup pratinjau" : "Tinjau usulan akrual"}
+      </button>
+      {showAccrualPlan && <div className="space-y-2">
+        {accrualPlan.drafts.length ? <ul className="max-h-56 overflow-y-auto text-sm">
+          {accrualPlan.drafts.map(d => <li key={d.sourceId}>{d.date} · {d.sourceId.slice(0, 8)} · Versi {rules.find(r => r.id === d.ruleId)?.version}</li>)}
+        </ul> : <p className="text-sm">Tidak ada tagihan yang memenuhi aturan akrual.</p>}
+        {accrualPlan.remaining > 0 && <p className="text-sm">{accrualPlan.remaining} sumber lain dapat ditinjau setelah proses ini.</p>}
+        <button type="button" className={button} disabled={busy || !accrualPlan.drafts.length} onClick={() => void prepareAccruals()}>
+          Siapkan {accrualPlan.drafts.length} rancangan
+        </button>
+      </div>}
+    </div>}
     {can("erp.action.create-journal") && <div className="flex flex-wrap items-end gap-2">
       <Select value={form.ruleId || ""} onChange={(v) => { setForm({ ruleId: v }); setBatchSources([]); }} items={rules.filter((r) => r.status === "approved")
         .map((r) => ({ id: r.id, name: eventName(r.event) + " · Versi " + r.version }))} placeholder="Aturan disetujui" />
