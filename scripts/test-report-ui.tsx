@@ -3,6 +3,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FinanceReceivableAging } from "../src/components/FinanceReceivableAging";
 import { FinanceCollectionReport } from "../src/components/FinanceCollectionReport";
+import { FinanceStudentStatement } from "../src/components/FinanceStudentStatement";
 import { TahfidzRankingExport } from "../src/components/TahfidzRankingExport";
 import { academicClassReportTable, academicReportCardTable } from "../src/lib/academicReportExport";
 import { boardingAttendanceReport } from "../src/lib/boardingAttendanceReport";
@@ -43,6 +44,12 @@ const collections = renderToStaticMarkup(<FinanceCollectionReport ledger={[
 ]} bills={[bill]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit" />);
 assert.match(collections, /Laporan penerimaan tagihan/);
 assert.match(collections, /SPP/);
+const statement = renderToStaticMarkup(<FinanceStudentStatement bills={[
+  { ...bill, subjectKey: "student:a", date: "2026-12-01", status: "unpaid", paidAmount: 0 },
+]} ledger={[]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit" />);
+assert.match(statement, /Mutasi tagihan per santri/);
+assert.match(statement, /Santri Uji/);
+assert.doesNotMatch(statement, /Unduh PDF/);
 const rankingData = {
   rankingMode: "lifetime_hafalan" as const, periodStart: null, businessDate: "2026-12-18", hasMore: true,
   students: [{ rank: 1, name: "Santri Uji", grade: "VII", halaqah: "A", hafalanAyahs: 100, ziyadahAyahs: null, ziyadahRecords: 2, ziyadahActiveDays: 2 }],

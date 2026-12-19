@@ -11,6 +11,8 @@ Pembayaran sebagian baru belum termasuk dalam loket. Uji SQL dan HTTP
 tersedia pada `supabase/tests/finance_cashier_settlement.test.sql` dan
 `scripts/test-finance-uat-http.mjs`.
 
+Pada Tagihan, Admin dengan izin membaca dan mengekspor buku besar dapat mengunduh mutasi per santri atau calon santri. Laporan PDF dan Excel memperlihatkan saldo awal, penerbitan, penerimaan, pembebasan dan saldo akhir sesuai rentang serta unit. Penerimaan harus cocok dengan saldo tagihan saat ini. Data yang belum dapat direkonsiliasi menahan ekspor. Perhitungan ada di `src/lib/financeStudentStatement.ts`.
+
 ## Tujuan dan batas pemeriksaan
 
 Audit ini membandingkan informasi publik Akademu dengan sumber ERP4 Pesantren. Penelusuran mencakup halaman utama, Tagihan, Akuntansi, Akademik, Diniyah, Tahfidz, Pengumuman, Kehadiran, dan lima add-on. Fitur internal Akademu, konfigurasi pelanggan, dan rincian yang tidak tersedia pada halaman publik belum dapat diverifikasi. Klaim kesetaraan penuh memerlukan demonstrasi dan pengujian tambahan.

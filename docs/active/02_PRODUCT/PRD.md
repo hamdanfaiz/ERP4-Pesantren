@@ -208,6 +208,10 @@ Ujian yang sudah dimulai secara daring dapat menyimpan draf jawaban terenkripsi 
 
 Petugas berizin dapat mengantrekan penilaian baru dari referensi terakhir pada perangkat tepercaya. Sinkronisasi memeriksa ulang kelas, unit, izin, ambang dan versi aturan. Penilaian sejenis yang sudah tercatat ditahan untuk ditinjau. Rincian tersedia pada [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
 
+### Mutasi tagihan per santri
+
+Admin berizin membaca dan mengekspor buku besar dapat melihat mutasi tagihan per peserta dan unit untuk rentang tanggal hingga hari ini. Laporan memuat saldo awal, penerbitan, penerimaan, pembebasan dan saldo akhir dalam PDF atau Excel. Riwayat penerimaan harus sesuai dengan saldo tagihan sebelum laporan dapat diunduh.
+
 ### Catatan kedisiplinan Asrama luring
 
 Petugas berizin dapat mengantrekan catatan pelanggaran baru dari daftar santri terakhir pada perangkat tepercaya. Server memeriksa ulang izin dan penugasan saat sinkronisasi. Bukti, tindak lanjut, riwayat dan penyelesaian memerlukan koneksi. Batas penyimpanan dijelaskan dalam [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).

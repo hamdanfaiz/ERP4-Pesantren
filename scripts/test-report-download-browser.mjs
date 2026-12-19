@@ -18,6 +18,7 @@ const bundle = await build({
     import React from "react"; import { createRoot } from "react-dom/client";
     import { FinanceReceivableAging } from "./src/components/FinanceReceivableAging";
     import { FinanceCollectionReport } from "./src/components/FinanceCollectionReport";
+    import { FinanceStudentStatement } from "./src/components/FinanceStudentStatement";
     import { StaffAttendanceRecap } from "./src/components/StaffAttendanceRecap";
     import { TahfidzRankingExport } from "./src/components/TahfidzRankingExport";
     import { academicReportCardTable } from "./src/lib/academicReportExport";
@@ -45,6 +46,9 @@ const bundle = await build({
       <div id="aging"><FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" /></div>
       <div id="collection"><FinanceCollectionReport bills={[bill]} date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit"
         ledger={[{id:"l",type:"income",sourceType:"bill",sourceId:"b",amount:20,date:"2026-12-18T01:00:00Z"}]} /></div>
+      <div id="student-statement"><FinanceStudentStatement bills={[{...bill,subjectKey:"student:a",date:"2026-12-01",paidAmount:100,status:"paid"}]}
+        date="2026-12-18" timeZone="Asia/Jakarta" unit="Semua unit"
+        ledger={[{id:"l",type:"income",sourceType:"bill",sourceId:"b",amount:100,date:"2026-12-18T01:00:00Z",receiptNo:"R-1"}]} /></div>
       <div id="attendance"><StaffAttendanceRecap employees={[{id:"e",employeeNumber:"1",fullName:"Pegawai Uji",organizationUnitId:null}]}
         records={[{employeeId:"e",workDate:"2026-12-18",status:"present"}]} units={[]} today="2026-12-18" /></div>
       <div id="ranking"><TahfidzRankingExport ranking={ranking} loadRanking={async () => ({ ...ranking, hasMore:false,
@@ -154,6 +158,20 @@ try {
       const sheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
       assert.match(sheet, /Zakat/); assert.match(sheet, /100.25/);
     }
+  }
+  await evaluate(`(() => { const root=document.querySelector("#student-statement"); root.querySelector("details").open=true;
+    const select=root.querySelector("select"); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(select,"student:a");
+    select.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await wait(() => evaluate('Boolean(document.querySelector("#student-statement button"))'), "mutasi tagihan");
+  for (const format of ["pdf", "xlsx"]) {
+    const label = format === "pdf" ? "PDF" : "Excel";
+    await evaluate(`(() => { const root=document.querySelector("#student-statement");
+      [...root.querySelectorAll("button")].find(b=>b.textContent.includes("${label}")).click(); })()`);
+    const file = path.join(profile, "mutasi-tagihan-2026-12-18." + format);
+    await wait(() => existsSync(file) && readFileSync(file).length > 100, "mutasi tagihan " + format);
+    const bytes = readFileSync(file);
+    if (format === "pdf") assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
+    else { const sheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]); assert.match(sheet, /R-1/); assert.match(sheet, /Saldo akhir/); }
   }
   for (const [section, stem] of [["aging", "umur-piutang-"], ["collection", "penerimaan-tagihan-"],
     ["attendance", "rekap-kehadiran-pegawai-"], ["ranking", "peringkat-tahfidz-"], ["academic", "rapor-akademik-test"], ["boarding", "rekap-kehadiran-asrama-"], ["followup", "tindak-lanjut-tagihan-"]]) {
