@@ -3,12 +3,12 @@ import { spawn } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
-import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
 // Explicitly opt-in VQE-only test. Audit rows remain in suspended synthetic tenants.
 const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
-assert.equal(target, 'staging', 'This test requires explicitly enabled VQE staging.');
+assertSyntheticUatTarget(target, url);
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, serviceKey, options);
 const tenantIds = [];
@@ -53,6 +53,13 @@ async function makeStudent(tenant) {
     status: 'active', nis_grade_code: '07', created_by_user_id: tenant.uid, updated_by_user_id: tenant.uid,
   }).select('id').single();
   if (grade.error) throw new Error('Synthetic grade creation failed.');
+  const classId = 'K-' + suffix;
+  const roomId = 'R-' + suffix;
+  const references = await admin.from('master_data_records').insert([
+    { tenant_id: tenant.id, category: 'Kelas', id: classId, name: 'Kelas UAT', grade: 'VII', grade_level_reference_id: grade.data.id },
+    { tenant_id: tenant.id, category: 'Kamar', id: roomId, name: 'Kamar UAT', capacity: 10 },
+  ]);
+  if (references.error) throw new Error('Synthetic class creation failed.');
   const identity = () => ({ nik_ciphertext: `\\x${randomBytes(44).toString('hex')}`,
     nik_fingerprint: `\\x${randomBytes(32).toString('hex')}` });
   const candidateId = randomUUID();
@@ -64,9 +71,9 @@ async function makeStudent(tenant) {
   const student = await admin.from('students').insert({ id: studentId, tenant_id: tenant.id,
     source_candidate_id: candidateId, nis: String(randomInt(1000000000, 2000000000)),
     name: 'Santri UAT LMS', gender: 'L', grade: 'VII', grade_level_reference_id: grade.data.id,
-    status: 'Active', ...identity() });
+    class_id: classId, room_id: roomId, status: 'Active', ...identity() });
   if (student.error) throw new Error('Synthetic student creation failed.');
-  return { studentId, gradeId: grade.data.id };
+  return { studentId, gradeId: grade.data.id, classId };
 }
 
 
@@ -92,7 +99,7 @@ async function makeAccount(tenant, role, linkedSantriId) {
 try {
   const owner = await makeTenant();
   const teacher = await makeAccount(owner, 'ustadz');
-  const { studentId, gradeId } = await makeStudent(owner);
+  const { studentId, gradeId, classId } = await makeStudent(owner);
   const learner = await makeAccount(owner, 'santri', studentId);
   const other = await makeTenant();
   const port = await availablePort();
@@ -149,7 +156,19 @@ try {
     title: 'Tugas UAT', instructions: 'Jawab secara sintetis', status: 'published', maxScore: 100 }, teacher.token);
   await denied(await request('/api/lms/catalog/enroll', teacher.token, 'POST',
     { item: { courseId: course.id, studentId } }), 'Teacher enrollment rejected.', 403);
-  await catalog('enroll', { courseId: course.id, studentId });
+  const classItem = { courseId: course.id, classId, apply: false };
+  const classPreview = await catalog('enroll-class', classItem, owner.token, 200);
+  assert.equal(classPreview.newCount, 1);
+  await denied(await request('/api/lms/catalog/enroll-class', teacher.token, 'POST',
+    { item: classItem }), 'Teacher bulk enrollment rejected.', 403);
+  await denied(await request('/api/lms/catalog/enroll-class', other.token, 'POST',
+    { item: classItem }), 'Cross-tenant bulk enrollment rejected.');
+  await denied(await request('/api/lms/catalog/enroll-class', owner.token, 'POST',
+    { item: { ...classItem, apply: true, fingerprint: '0'.repeat(32) } }), 'Stale roster rejected.', 409);
+  const classApply = await catalog('enroll-class', { ...classItem, apply: true, fingerprint: classPreview.fingerprint }, owner.token, 200);
+  assert.equal(classApply.added, 1);
+  const classReplay = await catalog('enroll-class', { ...classItem, apply: true, fingerprint: classPreview.fingerprint }, owner.token, 200);
+  assert.equal(classReplay.added, 0);
   await denied(await request('/api/lms/catalog/module', other.token, 'POST',
     { item: { clientRequestId: randomUUID(), courseId: course.id, title: 'Modul luar' } }), 'Cross-tenant course rejected.');
   await denied(await request('/api/lms/catalog/category', learner.token, 'POST',

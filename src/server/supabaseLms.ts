@@ -219,7 +219,7 @@ export async function getSupabaseLmsSnapshot(tenantIdentifier: string, actorId: 
   const classRows = classIds.length ? await rows("/rest/v1/master_data_records?" + new URLSearchParams({ select: "id,name", tenant_id: "eq." + tenantId, id: inText(classIds, "student class"), category: "eq.Kelas", limit: "501" }).toString(), 500, "classes") : [];
   const classNames = new Map<string, string>(classRows.map((row): [string, string] => [String(row.id), String(row.name || "")]));
   const students = studentRows.filter((row) => !["archived","alumni","graduated","inactive","nonaktif","dikeluarkan"].includes(String(row.status || "").toLowerCase()))
-    .map((row) => ({ id: String(row.id), name: String(row.name || ""), grade: String(row.grade || ""), className: classNames.get(String(row.class_id || "")) || "" }));
+    .map((row) => ({ id: String(row.id), name: String(row.name || ""), grade: String(row.grade || ""), classId: String(row.class_id || ""), className: classNames.get(String(row.class_id || "")) || "" }));
   const studentById = new Map<string, Row>(students.map((row): [string, Row] => [row.id, row]));
   const materialsByModule = new Map<string, Row[]>();
   for (const material of materialRows) materialsByModule.set(String(material.module_id), [...(materialsByModule.get(String(material.module_id)) || []), material]);
@@ -271,8 +271,20 @@ async function activeGradeLevelName(tenantId: string, referenceIdValue: unknown)
 
 export async function manageSupabaseLmsCatalog(tenantId: string, actorId: string, action: string, item: unknown) {
   if (!uuid(tenantId) || !uuid(actorId) || !item || typeof item !== "object" || Array.isArray(item)) throw new SupabaseLmsError(400, "Data LMS tidak valid.");
-  if (!["category","course","module","material","assignment","enroll"].includes(action)) throw new SupabaseLmsError(400, "Aksi katalog LMS tidak didukung.");
+  if (!["category","course","module","material","assignment","enroll","enroll-class"].includes(action)) throw new SupabaseLmsError(400, "Aksi katalog LMS tidak didukung.");
   const payload = { ...(item as Row) };
+  if (action === "enroll-class") {
+    const classId = typeof payload.classId === "string" ? payload.classId : "";
+    if (!uuid(payload.courseId) || !classId.trim() || classId.length > 160
+      || typeof payload.apply !== "boolean"
+      || (payload.apply && (typeof payload.fingerprint !== "string" || !/^[a-f0-9]{32}$/.test(payload.fingerprint)))) {
+      throw new SupabaseLmsError(400, "Pilihan kursus atau kelas tidak valid.");
+    }
+    return request("/rest/v1/rpc/enroll_lms_class", { method: "POST", body: JSON.stringify({
+      p_tenant_id: tenantId, p_actor_user_id: actorId, p_course_id: payload.courseId,
+      p_class_id: classId, p_apply: payload.apply, p_expected_fingerprint: payload.apply ? payload.fingerprint : null,
+    }) });
+  }
   if (action === "category") {
     const name = typeof payload.name === "string" ? payload.name.trim() : "";
     const description = typeof payload.description === "string" ? payload.description.trim() : "";
