@@ -2366,7 +2366,7 @@ function DonationLedgerReconciliation({ entity, canExport }: { entity: string; c
       ["Bruto","gross",true],["Dibalik","reversed",true],["Neto","net",true],["Perlu ditinjau","reviewCount",true]],
     groups.map(r => ({ ...r, fundLabel: donationFundLabels[r.fund] || r.fund })));
   return <section className={panel}>
-    <h3 className="font-semibold">Rekonsiliasi jurnal donasi</h3>
+    <h3 className="font-semibold">Ringkasan penerimaan dan pembalikan</h3>
     <p className="text-sm">Ringkasan penerimaan dan pembalikan berdasarkan tanggal jurnal terposting yang terhubung ke badan hukum. Penerimaan yang belum ditautkan tidak termasuk.</p>
     <div className="flex flex-wrap items-end gap-2">
       {([["Mulai",from,setFrom],["Sampai",to,setTo]] as const).map(([label,value,set]) =>
