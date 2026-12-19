@@ -188,6 +188,10 @@ export const ROLE_PERMISSION_POLICIES = {
   // Academic staff workspace; learner/guardian roles use their own portal.
   // Ustadz can view only schedules assigned to their own account; schedule mutations stay Admin-only.
   "academic.tab.schedule": ["Admin", "SuperAdmin", "Ustadz"],
+  "academic.tab.attendance": ["Admin", "SuperAdmin", "Ustadz"],
+  "academic.action.record-attendance": ["Admin", "SuperAdmin", "Ustadz"],
+  "academic.action.lock-attendance": ["Admin", "SuperAdmin"],
+  "academic.field.attendance-roster": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.tab.journal": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.tab.assessment": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.tab.report-card": ["Admin", "SuperAdmin", "Ustadz"],
@@ -699,6 +703,9 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "lms.field.student-submission-feedback": ["lms.tab.submissions"],
 
   "academic.action.map-class-units": ["academic.tab.subjects"],
+  "academic.action.record-attendance": ["academic.tab.attendance"],
+  "academic.action.lock-attendance": ["academic.tab.attendance"],
+  "academic.field.attendance-roster": ["academic.tab.attendance"],
   "academic.action.write-schedule": ["academic.tab.schedule"],
   "academic.action.write-journal": ["academic.tab.journal"],
   "academic.action.write-assessment": ["academic.tab.assessment"],
@@ -992,6 +999,8 @@ export function getRolePermissionParentTabs(permissionId: string): readonly Role
 
 /** Additional data permissions required before an action is usable. */
 export const ROLE_PERMISSION_REQUIRED_PARENTS = {
+  "academic.action.record-attendance": ["academic.field.attendance-roster"],
+  "academic.action.lock-attendance": ["academic.field.attendance-roster"],
   "boarding.action.request-visit": ["boarding.field.visit-contacts"],
   "boarding.action.process-visit": ["boarding.field.visit-contacts"],
   "cbt.action.print-participant-cards": ["cbt.field.participant-results", "cbt.field.student-roster"],
@@ -1220,6 +1229,10 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "lms.field.private-learning-notes",
   "lms.field.student-submission-feedback",
   "academic.tab.schedule",
+  "academic.tab.attendance",
+  "academic.action.record-attendance",
+  "academic.action.lock-attendance",
+  "academic.field.attendance-roster",
   "academic.tab.journal",
   "academic.tab.assessment",
   "academic.tab.report-card",
@@ -1739,6 +1752,9 @@ export function isRolePermissionAllowed(
     && userPermissions && Object.prototype.hasOwnProperty.call(userPermissions, permissionId)) {
     return userPermissions[permissionId] === true;
   }
+  // Existing customized academic accounts must explicitly opt into the new tab.
+  if (permissionId === "academic.tab.attendance" && userPermissions
+    && Object.keys(userPermissions).some(key => key.startsWith("academic."))) return false;
   // Pegawai access is opt-in at both module and feature level.
   if (role === "Pegawai") return false;
   return true;

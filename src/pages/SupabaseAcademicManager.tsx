@@ -10,6 +10,7 @@ import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
 import { DiniyahRuleSettings, DiniyahScoreFields, type DiniyahRule } from "../components/DiniyahRuleSettings";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { SupabaseAcademicReportPanel } from "./SupabaseAcademicReportPanel";
+import { AcademicClassAttendance } from "../components/AcademicClassAttendance";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { findAcademicScheduleConflicts } from "../lib/academicScheduleConflicts";
 import { isRolePermissionAllowed } from "../rbac";
@@ -31,7 +32,7 @@ type UnmappedAcademicClassSnapshot = { classes: UnmappedAcademicClass[]; classCo
 type PageableAcademicKind = "schedule" | "journal" | "assessment";
 type AcademicRecordPageMeta = { hasMore: boolean; nextCursor: string | null };
 type Snapshot = { schedules: RecordRow[]; journals: RecordRow[]; assessments: RecordRow[]; recordPages: Record<PageableAcademicKind, AcademicRecordPageMeta>; students: Student[]; studentPage: AcademicRecordPageMeta; teachers: Teacher[]; subjects: AcademicReference[]; curricula: AcademicReference[]; assessmentTypes: AcademicReference[]; facilities: AcademicReference[]; units: Unit[]; unitsEnabled: boolean };
-type Tab = "schedule" | "journal" | "assessment" | "report-card" | "conflict-resolver" | "teachers" | "subjects" | "curricula";
+type Tab = "schedule" | "attendance" | "journal" | "assessment" | "report-card" | "conflict-resolver" | "teachers" | "subjects" | "curricula";
 type SubjectReference = { name: string; schedules: number; journals: number; assessments: number };
 type CurriculumReference = { name: string; schedules: number };
 
@@ -47,6 +48,7 @@ type AcademicImportPreview = {
   canApply: boolean;
 };
 const TABS: Array<{ id: Tab; label: string; icon: React.ElementType }> = [
+  { id: "attendance", label: "Kehadiran Kelas", icon: CalendarDays },
   { id: "schedule", label: "Jadwal KBM", icon: CalendarDays },
   { id: "journal", label: "Jurnal KBM", icon: ClipboardList },
   { id: "assessment", label: "Penilaian", icon: BookOpen },
@@ -194,6 +196,7 @@ export function SupabaseAcademicManager() {
   const [activeTab, setActiveTab] = useState<Tab>("schedule");
   const canReadStudentRoster = isRolePermissionAllowed(role, "academic.field.student-roster", user?.modulePermissions);
   const visibleAcademicTabs = TABS.filter((tab) => isRolePermissionAllowed(role, `academic.tab.${tab.id}`, user?.modulePermissions)
+    && (tab.id !== "attendance" || isRolePermissionAllowed(role, "academic.field.attendance-roster", user?.modulePermissions))
     && (!(["assessment", "report-card"] as string[]).includes(tab.id) || canReadStudentRoster));
   const effectiveActiveTab = visibleAcademicTabs.some((tab) => tab.id === activeTab) ? activeTab : (visibleAcademicTabs[0]?.id || "journal");
   const canWriteSchedule = isRolePermissionAllowed(role, "academic.action.write-schedule", user?.modulePermissions);
@@ -827,6 +830,7 @@ export function SupabaseAcademicManager() {
     </section> : effectiveActiveTab === "teachers" ? <TeacherDirectory loading={loading} teachers={snapshot.teachers} />
       : effectiveActiveTab === "subjects" ? <SubjectReferenceList loading={loading} items={subjectReferences} />
       : effectiveActiveTab === "curricula" ? <><CurriculumReferenceList loading={loading} items={curriculumReferences} /><DiniyahRuleSettings subjects={snapshot.subjects} curricula={snapshot.curricula} rules={diniyahRules} canManage={isRolePermissionAllowed(role, "academic.action.manage-diniyah", user?.modulePermissions)} error={diniyahError} onSave={saveDiniyahRule} /></>
+      : effectiveActiveTab === "attendance" ? <AcademicClassAttendance />
       : <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.8fr)]">
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900">
         <div className="border-b border-slate-200 px-5 py-4 dark:border-white/10"><h2 className="font-semibold text-slate-900 dark:text-white">{effectiveActiveTab === "schedule" ? "Jadwal tersimpan" : effectiveActiveTab === "journal" ? "Jurnal terbaru" : "Penilaian terbaru"}</h2></div>

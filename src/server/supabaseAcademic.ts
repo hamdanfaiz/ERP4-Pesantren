@@ -58,7 +58,7 @@ async function request(path: string, init: RequestInit = {}) {
   if (raw) { try { body = JSON.parse(raw); } catch { body = null; } }
   if (!response.ok) {
     const code = String(body?.code || "");
-    if (["23505", "23503", "23514", "23P01", "40001"].includes(code) || response.status === 409) throw new SupabaseAcademicError(409, body?.message || "Data akademik bertentangan dengan record tenant.");
+    if (["23505", "23503", "23514", "23P01", "40001", "55000"].includes(code) || response.status === 409) throw new SupabaseAcademicError(409, body?.message || "Data akademik bertentangan dengan catatan pesantren.");
     if (code === "P0002" || response.status === 404) throw new SupabaseAcademicError(404, body?.message || "Data akademik tidak ditemukan pada tenant.");
     if (code === "42501" || response.status === 403) throw new SupabaseAcademicError(403, "Operasi akademik ditolak oleh kebijakan tenant.");
     if (code === "22023" || response.status === 400) throw new SupabaseAcademicError(400, body?.message || "Data akademik tidak valid.");
@@ -1001,4 +1001,47 @@ export async function getPublishedAcademicReportCards(tenantId: string, studentI
 }
 
 export { request as academicSupabaseRequest, resolveTenantId as resolveAcademicTenantId };
+
+type AttendanceActor = { tenantId: string; uid: string; role: string };
+function attendanceArguments(actor: AttendanceActor, date: unknown) {
+  const role = ({ Admin: "admin", SuperAdmin: "super_admin", Ustadz: "ustadz" } as Record<string, string>)[actor.role];
+  if (!role || !isUuid(actor.tenantId) || !isUuid(actor.uid)) throw new SupabaseAcademicError(403, "Akses kehadiran ditolak.");
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    || !Number.isFinite(Date.parse(date + "T00:00:00Z")) || new Date(date + "T00:00:00Z").toISOString().slice(0, 10) !== date)
+    throw new SupabaseAcademicError(400, "Tanggal kehadiran tidak valid.");
+  return { t: actor.tenantId, a: actor.uid, r: role, d: date };
+}
+function attendanceClass(value: unknown) {
+  if (typeof value !== "string" || !value.trim() || value.length > 160 || /[\x00-\x1f]/.test(value))
+    throw new SupabaseAcademicError(400, "Kelas tidak valid.");
+  return value;
+}
+export async function listAcademicAttendanceClasses(actor: AttendanceActor, date: unknown) {
+  const result = await request("/rest/v1/rpc/list_academic_attendance_classes", {
+    method: "POST", body: JSON.stringify(attendanceArguments(actor, date)),
+  });
+  if (!Array.isArray(result)) throw new SupabaseAcademicError(503, "Daftar kelas belum dapat dimuat.");
+  return result;
+}
+export async function getAcademicClassAttendance(actor: AttendanceActor, date: unknown, classId: unknown) {
+  const result = await request("/rest/v1/rpc/get_academic_class_attendance", {
+    method: "POST", body: JSON.stringify({ ...attendanceArguments(actor, date), c: attendanceClass(classId) }),
+  });
+  if (!result || !Array.isArray(result.students) || !Number.isInteger(result.revision))
+    throw new SupabaseAcademicError(503, "Kehadiran belum dapat dimuat.");
+  return result;
+}
+export async function saveAcademicClassAttendance(actor: AttendanceActor, input: Record<string, unknown>) {
+  const args = attendanceArguments(actor, input.date);
+  if (!Number.isInteger(input.revision) || Number(input.revision) < 0 || typeof input.requestId !== "string" || !isUuid(input.requestId)
+    || !["mark", "lock", "unlock"].includes(String(input.action)) || !Array.isArray(input.changes) || input.changes.length > 500
+    || (input.reason != null && (typeof input.reason !== "string" || input.reason.length > 500)))
+    throw new SupabaseAcademicError(400, "Perubahan kehadiran tidak valid.");
+  const result = await request("/rest/v1/rpc/save_academic_class_attendance", {
+    method: "POST", body: JSON.stringify({ ...args, c: attendanceClass(input.classId), expected: input.revision,
+      req: input.requestId, changes: input.changes, action: input.action, reason: input.reason ?? null }),
+  });
+  if (!result || !Number.isInteger(result.revision)) throw new SupabaseAcademicError(503, "Perubahan belum dapat dikonfirmasi.");
+  return result;
+}
 

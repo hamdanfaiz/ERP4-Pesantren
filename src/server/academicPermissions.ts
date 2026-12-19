@@ -1,7 +1,7 @@
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 
 type AcademicPage = { hasMore: boolean; nextCursor: string | null };
-type AcademicTab = "schedule" | "journal" | "assessment" | "report-card" | "conflict-resolver" | "teachers" | "subjects" | "curricula";
+type AcademicTab = "schedule" | "attendance" | "journal" | "assessment" | "report-card" | "conflict-resolver" | "teachers" | "subjects" | "curricula";
 type AcademicSnapshot = {
   schedules: unknown[];
   journals: unknown[];
@@ -21,7 +21,7 @@ type AcademicSnapshot = {
 
 const EMPTY_PAGE: AcademicPage = { hasMore: false, nextCursor: null };
 const WORKSPACE_TABS: readonly AcademicTab[] = [
-  "schedule", "journal", "assessment", "report-card", "conflict-resolver", "teachers", "subjects", "curricula",
+  "schedule", "attendance", "journal", "assessment", "report-card", "conflict-resolver", "teachers", "subjects", "curricula",
 ];
 
 function can(role: string, permissions: Record<string, boolean> | null | undefined, permission: string): boolean {
@@ -30,6 +30,7 @@ function can(role: string, permissions: Record<string, boolean> | null | undefin
 
 export function hasAcademicWorkspaceAccess(role: string, permissions?: Record<string, boolean> | null): boolean {
   return WORKSPACE_TABS.some((tab) => can(role, permissions, `academic.tab.${tab}`)
+    && (tab !== "attendance" || can(role, permissions, "academic.field.attendance-roster"))
     && (!["assessment", "report-card"].includes(tab) || canReadAcademicStudentRoster(role, permissions)));
 }
 

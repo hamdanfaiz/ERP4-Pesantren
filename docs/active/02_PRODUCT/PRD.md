@@ -243,3 +243,10 @@ sisa tagihan dicatat dalam satu transaksi dengan kuitansi per tagihan.
 Saldo diperiksa kembali sebelum pencatatan. Pembayaran sebagian baru
 memerlukan pengembangan tersendiri. Rincian tersedia di
 [Panduan loket](../10_MODULES/FINANCE_CASHIER.md).
+
+### Kehadiran kelas
+
+Akademik Formal menyediakan pencatatan kehadiran harian per santri dan kelas,
+penugasan wali kelas, koreksi beralasan, serta penguncian oleh Admin.
+Permintaan berulang dan perubahan bersamaan diperiksa di database.
+[Panduan kehadiran kelas](../10_MODULES/ACADEMIC_CLASS_ATTENDANCE.md).

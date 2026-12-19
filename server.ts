@@ -4,6 +4,7 @@ import path from "path";
 import dotenv from "dotenv";
 import { PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS } from "./src/publicRuntimeConfigKeys";
 import { createHash, randomUUID } from "node:crypto";
+import { listAcademicAttendanceClasses, getAcademicClassAttendance, saveAcademicClassAttendance } from "./src/server/supabaseAcademic";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
 import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
@@ -1828,6 +1829,26 @@ async function startServer() {
         return res.status(403).json({ error: "Akses penilaian tidak diberikan." });
       }
       return res.json({ threshold: await academicKktpThreshold(actor.tenantId) });
+    } catch (error) { return academicRouteError(res, error); }
+  });
+
+  app.all("/api/academic/class-attendance", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!["GET", "POST"].includes(req.method)) return res.sendStatus(405);
+    try {
+      const actor = await loadAcademicActor(String((req as any).user?.uid || ""));
+      const allowed = (permission: string) => isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions);
+      if (!allowed("academic.tab.attendance") || !allowed("academic.field.attendance-roster"))
+        return res.status(403).json({ error: "Akses kehadiran kelas tidak diberikan." });
+      if (req.method === "GET") {
+        if (req.query.classId === undefined) return res.json({ classes: await listAcademicAttendanceClasses(actor, req.query.date) });
+        return res.json(await getAcademicClassAttendance(actor, req.query.date, req.query.classId));
+      }
+      if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) return res.status(400).json({ error: "Permintaan tidak valid." });
+      const permission = req.body.action === "mark" ? "academic.action.record-attendance" : "academic.action.lock-attendance";
+      if (!allowed(permission)) return res.status(403).json({ error: "Tindakan kehadiran tidak diberikan." });
+      return res.json(await saveAcademicClassAttendance(actor, req.body));
     } catch (error) { return academicRouteError(res, error); }
   });
 
