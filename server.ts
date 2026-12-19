@@ -2322,7 +2322,7 @@ async function startServer() {
       const actor = await loadCbtStudentActor(uid);
       requireCbtRolePermission(actor, "cbt.tab.student-exam");
       requireCbtRolePermission(actor, "cbt.action.save-answer");
-      return res.json(await saveSupabaseCbtAttemptAnswers(actor.tenantId, actor.uid, req.params.attemptId, req.body?.answers));
+      return res.json(await saveSupabaseCbtAttemptAnswers(actor.tenantId, actor.uid, req.params.attemptId, req.body?.answers, req.body?.expectedAnswers));
     } catch (error) { return cbtRouteError(res, error); }
   });
 
@@ -2335,7 +2335,7 @@ async function startServer() {
       const actor = await loadCbtStudentActor(uid);
       requireCbtRolePermission(actor, "cbt.tab.student-exam");
       requireCbtRolePermission(actor, "cbt.action.submit-exam");
-      return res.json(await submitSupabaseCbtAttempt(actor.tenantId, actor.uid, req.params.attemptId));
+      return res.json(await submitSupabaseCbtAttempt(actor.tenantId, actor.uid, req.params.attemptId, req.body?.expectedAnswers));
     } catch (error) { return cbtRouteError(res, error); }
   });
 

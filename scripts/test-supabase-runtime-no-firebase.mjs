@@ -612,6 +612,7 @@ const sessionStorageAllowlist = new Set([
   'src/utils/pendingMutationId.ts',
   'src/utils/supabase.ts',
   'src/lib/offlineProfile.ts', // Session-scoped account pointer only, never profile payloads.
+  'src/lib/offlineCbtDraft.ts', // Random tab identifier only, never answers.
 ]);
 function isBrowserStorageObject(node, storageName) {
   return (ts.isIdentifier(node) && node.text === storageName)
@@ -684,6 +685,11 @@ assert.match(offlineProfileSource, /sessionStorage\.setItem\(POINTER, JSON\.stri
   'The offline session pointer must contain only the account scope.');
 assert.doesNotMatch(offlineProfileSource.replace(/sessionStorage\.(?:setItem\(POINTER, JSON\.stringify\(scope\)\)|getItem\(POINTER\)|removeItem\(POINTER\))/g, ''), /\bsessionStorage\b/,
   'The offline profile must never persist payloads in sessionStorage.');
+const cbtDraftSource = fs.readFileSync(path.join(root, 'src/lib/offlineCbtDraft.ts'), 'utf8');
+assert.match(cbtDraftSource, /const tabKey = "erp4\.cbt-draft-tab"/);
+assert.match(cbtDraftSource, /const candidates = \[\.\.\.\(previous && uuid\.test\(previous\) \? \[previous\] : \[\]\), crypto\.randomUUID\(\)\]/);
+assert.doesNotMatch(cbtDraftSource.replace(/sessionStorage\.(?:getItem\(tabKey\)|setItem\(tabKey, id\))/g, ''), /\bsessionStorage\b/,
+  'CBT sessionStorage may contain only the random tab pointer, never answers.');
 const structureRegistrationSource = fs.readFileSync(path.join(root, 'src/components/StructureRegistrationForm.tsx'), 'utf8');
 assert.doesNotMatch(structureRegistrationSource, /Runtime Supabase Master Data|berhasil disimpan ke Supabase|Diterbitkan backend saat disimpan/,
   'Customer-facing structure forms must not expose provider or implementation details.');

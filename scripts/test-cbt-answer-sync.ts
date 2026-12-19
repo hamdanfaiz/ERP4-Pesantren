@@ -26,6 +26,9 @@ releaseFirst();
 await Promise.all([firstWrite, secondWrite, flush]);
 assert.deepEqual(order, ["first-start", "first-finish", "second"]);
 assert.equal(queue.isPersisted({ questionA: 2 }), true, "The latest successful snapshot is the persisted state.");
+const exposed = queue.getPersisted() as Record<string, number>;
+exposed.questionA = 99;
+assert.deepEqual(queue.getPersisted(), { questionA: 2 }, "The confirmed baseline cannot be mutated by callers.");
 
 const failedWrite = queue.enqueue({ questionA: 3 }, async () => {
   throw new Error("simulated network failure");
@@ -33,6 +36,7 @@ const failedWrite = queue.enqueue({ questionA: 3 }, async () => {
 await assert.rejects(failedWrite, /simulated network failure/);
 assert.equal(queue.isPersisted({ questionA: 2 }), true, "A failed request must not be reported as persisted.");
 assert.equal(queue.isPersisted({ questionA: 3 }), false);
+assert.deepEqual(queue.getPersisted(), { questionA: 2 }, "A failed save cannot advance the concurrency baseline.");
 
 let recovered = false;
 await queue.enqueue({ questionA: 4 }, async () => { recovered = true; });

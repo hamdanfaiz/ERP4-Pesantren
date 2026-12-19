@@ -2,6 +2,8 @@ import { toERPUserMessage } from "../utils/userMessages";
 import { displayCbtQuestionText } from "../utils/cbtQuestionText";
 import { areCbtAnswerSnapshotsEqual, createCbtAnswerSyncQueue, flushCbtAnswerSnapshot } from "../lib/cbtAnswerSync";
 import { withCbtRequestTimeout } from "../lib/cbtRequestTimeout";
+import { offlineDeviceEnabled, type OfflineScope } from "../lib/offlineOutbox";
+import { clearCbtDraft, loadCbtDraft, openCbtDraftTab, resolveCbtDraft, saveCbtDraft, type CbtDraftTab } from "../lib/offlineCbtDraft";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, Play, RefreshCw, ShieldCheck, Send } from "lucide-react";
 import { getAccessToken } from "../authSession";
@@ -21,6 +23,12 @@ type Attempt = {
 };
 type AnswerSyncState = "pending" | "saving" | "saved" | "unsaved";
 
+class CbtRequestError extends Error {
+  constructor(message: string, readonly status: number) { super(message); }
+}
+const isCbtSnapshotConflict = (cause: unknown) => cause instanceof CbtRequestError
+  && cause.status === 409 && cause.message.startsWith("Jawaban berubah di perangkat lain.");
+
 async function requestCbt(path: string, init: RequestInit = {}) {
   const token = await getAccessToken();
   if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
@@ -33,7 +41,7 @@ async function requestCbt(path: string, init: RequestInit = {}) {
     const result = await response.json().catch(() => ({}));
     return { response, result };
   }, init.signal);
-  if (!response.ok) throw new Error(result.error || "Layanan ujian belum dapat diproses.");
+  if (!response.ok) throw new CbtRequestError(result.error || "Layanan ujian belum dapat diproses.", response.status);
   return result;
 }
 
@@ -60,6 +68,27 @@ export function SupabaseCBTStudentDashboard() {
   const latestAnswers = useRef<Record<string, number>>({});
   const restoreComplete = useRef(false);
   const attemptDeadline = useRef(0);
+  const conflict = useRef(false);
+  const [hasConflict, setHasConflict] = useState(false);
+  const draftTab = useRef<CbtDraftTab | null>(null);
+  const draftContext = useRef<{ scope: OfflineScope; attemptId: string; tabId: string; validUntil: number } | null>(null);
+  const draftWrites = useRef<Promise<void>>(Promise.resolve());
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; draftTab.current?.close(); draftTab.current = null; };
+  }, []);
+  const queueDraft = (base: Readonly<Record<string, number>>, values: Record<string, number> | null) => {
+    const context = draftContext.current;
+    if (!context) return Promise.resolve();
+    const stableBase = { ...base }, stableValues = values && { ...values };
+    const operation = draftWrites.current.then(() => stableValues
+      ? saveCbtDraft(context.scope, context.attemptId, context.tabId, stableBase, stableValues, context.validUntil)
+      : clearCbtDraft(context.scope, context.attemptId, context.tabId));
+    // Local storage failures must not prevent online submission.
+    draftWrites.current = operation.catch(() => {});
+    return draftWrites.current;
+  };
 
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
@@ -92,12 +121,35 @@ export function SupabaseCBTStudentDashboard() {
       attemptDeadline.current = responseReceivedAt + remainingMs;
       const restoredAnswers = { ...(nextAttempt.answers || {}) };
       await answerSaveQueue.current.reset(restoredAnswers);
-      latestAnswers.current = restoredAnswers;
+      conflict.current = false;
+      setHasConflict(false);
+      draftContext.current = null;
+      const scope = user?.tenantId && user?.uid ? { tenantId: user.tenantId, actorId: user.uid } : null;
+      let draftResolution: ReturnType<typeof resolveCbtDraft> = { state: "none" };
+      if (scope && canTakeExam && remainingMs > 0 && offlineDeviceEnabled(scope)) {
+        if (!draftTab.current) {
+          const tab = await openCbtDraftTab();
+          if (!mounted.current) { tab?.close(); return; }
+          draftTab.current = tab;
+        }
+        if (draftTab.current) {
+          draftContext.current = { scope, attemptId: nextAttempt.attemptId, tabId: draftTab.current.id, validUntil: Date.now() + remainingMs };
+          try {
+            await draftWrites.current;
+            draftResolution = resolveCbtDraft(restoredAnswers, await loadCbtDraft(scope, nextAttempt.attemptId, draftTab.current.id));
+          } catch { /* Online operation remains available if local storage fails. */ }
+        }
+      }
+      const localAnswers = draftResolution.state === "restore" || draftResolution.state === "conflict"
+        ? draftResolution.answers : restoredAnswers;
+      if (draftResolution.state === "conflict") { conflict.current = true; setHasConflict(true); }
+      if (draftResolution.state === "synced") void queueDraft(restoredAnswers, null);
+      latestAnswers.current = localAnswers;
       setAttempt(nextAttempt);
-      setAnswers(restoredAnswers);
+      setAnswers(localAnswers);
       setCurrentIndex(0);
       setTimeLeft(Math.ceil(remainingMs / 1000));
-      setAnswerSyncState("saved");
+      setAnswerSyncState(conflict.current ? "unsaved" : draftResolution.state === "restore" ? "pending" : "saved");
       restoreComplete.current = true;
       if (nextAttempt.expired || remainingMs <= 0) {
         await submitAttempt(nextAttempt.attemptId, true);
@@ -109,13 +161,24 @@ export function SupabaseCBTStudentDashboard() {
   const persistAnswersInOrder = (attemptId: string, snapshot: Record<string, number>) => {
     const stableSnapshot = { ...snapshot };
     const save = answerSaveQueue.current.enqueue(stableSnapshot, async (orderedSnapshot) => {
+      if (conflict.current) throw new CbtRequestError("Jawaban berubah di perangkat lain.", 409);
       setAnswerSyncState("saving");
-      return requestCbt("/api/cbt/attempts/" + encodeURIComponent(attemptId) + "/answers", {
-        method: "PUT", body: JSON.stringify({ answers: orderedSnapshot }),
-      });
+      try {
+        return await requestCbt("/api/cbt/attempts/" + encodeURIComponent(attemptId) + "/answers", {
+          method: "PUT", body: JSON.stringify({ answers: orderedSnapshot, expectedAnswers: answerSaveQueue.current.getPersisted() }),
+        });
+      } catch (cause) {
+        if (isCbtSnapshotConflict(cause)) {
+          conflict.current = true;
+          setHasConflict(true);
+        }
+        throw cause;
+      }
     });
     void save.then(() => {
       if (areCbtAnswerSnapshotsEqual(latestAnswers.current, stableSnapshot)) setAnswerSyncState("saved");
+      void queueDraft(answerSaveQueue.current.getPersisted(),
+        areCbtAnswerSnapshotsEqual(latestAnswers.current, stableSnapshot) ? null : latestAnswers.current);
     }, () => {
       if (areCbtAnswerSnapshotsEqual(latestAnswers.current, stableSnapshot)) setAnswerSyncState("unsaved");
     });
@@ -123,16 +186,17 @@ export function SupabaseCBTStudentDashboard() {
   };
 
   const updateAnswer = (questionId: string, optionIndex: number) => {
-    if (submitLock.current) return;
+    if (submitLock.current || conflict.current) return;
     const nextAnswers = { ...latestAnswers.current, [questionId]: optionIndex };
     latestAnswers.current = nextAnswers;
     setAnswers(nextAnswers);
+    void queueDraft(answerSaveQueue.current.getPersisted(), nextAnswers);
     setAnswerSyncState("pending");
     setError("");
   };
 
   const submitAttempt = async (attemptId = attempt?.attemptId || "", automatic = false) => {
-    if (!attemptId || submitLock.current) return;
+    if (!attemptId || submitLock.current || conflict.current) return;
     submitLock.current = true; setBusy(true); setError(""); setNotice("");
     try {
       const finalAnswers = { ...latestAnswers.current };
@@ -142,13 +206,17 @@ export function SupabaseCBTStudentDashboard() {
         async (orderedSnapshot) => {
           setAnswerSyncState("saving");
           return requestCbt("/api/cbt/attempts/" + encodeURIComponent(attemptId) + "/answers", {
-            method: "PUT", body: JSON.stringify({ answers: orderedSnapshot }),
+            method: "PUT", body: JSON.stringify({ answers: orderedSnapshot, expectedAnswers: answerSaveQueue.current.getPersisted() }),
           });
         },
         () => performance.now() < attemptDeadline.current,
       );
       setAnswerSyncState(answersPersisted ? "saved" : "unsaved");
-      const result = await requestCbt("/api/cbt/attempts/" + encodeURIComponent(attemptId) + "/submit", { method: "POST" });
+      const result = await requestCbt("/api/cbt/attempts/" + encodeURIComponent(attemptId) + "/submit", {
+        method: "POST", body: JSON.stringify({ expectedAnswers: answerSaveQueue.current.getPersisted() }),
+      });
+      await queueDraft(answerSaveQueue.current.getPersisted(), null);
+      draftContext.current = null;
       const syncWarning = answersPersisted ? "" : " Perubahan terakhir belum tersinkron; nilai dihitung dari jawaban yang tersimpan.";
       setNotice((automatic ? "Waktu habis. Ujian dikumpulkan otomatis." : "Ujian selesai.")
         + syncWarning + " Nilai " + Number(result.score || 0) + " — " + (result.passed ? "Lulus." : "Belum lulus."));
@@ -157,7 +225,13 @@ export function SupabaseCBTStudentDashboard() {
       await answerSaveQueue.current.reset({});
       setAnswerSyncState("saved");
       await refresh();
-    } catch (cause: any) { setError(toERPUserMessage(cause, "Jawaban belum dapat dikumpulkan.")); }
+    } catch (cause: any) {
+      if (isCbtSnapshotConflict(cause)) {
+        conflict.current = true;
+        setHasConflict(true);
+      }
+      setError(toERPUserMessage(cause, "Jawaban belum dapat dikumpulkan."));
+    }
     finally { setBusy(false); submitLock.current = false; }
   };
 
@@ -173,6 +247,17 @@ export function SupabaseCBTStudentDashboard() {
     }, 250);
     return () => clearTimeout(saveTimer);
   }, [answers, attempt?.attemptId, attempt?.expiresAt, busy]);
+
+  useEffect(() => {
+    if (!attempt || answerSyncState !== "unsaved" || hasConflict) return;
+    const retry = () => {
+      if (submitLock.current || conflict.current || performance.now() >= attemptDeadline.current) return;
+      void persistAnswersInOrder(attempt.attemptId, latestAnswers.current).catch(() => {});
+    };
+    const timer = window.setInterval(retry, 5000);
+    window.addEventListener("online", retry);
+    return () => { clearInterval(timer); window.removeEventListener("online", retry); };
+  }, [attempt?.attemptId, answerSyncState, hasConflict]);
 
   useEffect(() => {
     if (!attempt) return;
@@ -205,6 +290,14 @@ export function SupabaseCBTStudentDashboard() {
       <div className={"flex items-center gap-2 rounded-xl border px-3 py-2 font-mono text-lg font-bold " + (timeLeft < 300 ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200" : "border-slate-200 text-slate-700 dark:border-white/10 dark:text-slate-200")}><Clock className="h-4 w-4" />{formatTime(timeLeft)}</div>
     </header>
     {error && <div role="alert" className="m-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200">{error}</div>}
+    {hasConflict && <div role="alert" className="m-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm">
+      Jawaban telah berubah di perangkat lain. Periksa jawaban yang tersimpan sebelum melanjutkan.
+      <button type="button" className="ml-3 font-semibold underline" onClick={() => {
+        if (window.confirm("Muat jawaban terakhir? Perubahan yang belum tersimpan di tab ini akan diganti.")) {
+          void queueDraft(answerSaveQueue.current.getPersisted(), null).then(() => startExam(attempt.examId));
+        }
+      }}>Muat jawaban terakhir</button>
+    </div>}
     <section className="mx-auto w-full max-w-4xl flex-1 overflow-y-auto p-4 sm:p-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{answeredCount} jawaban dipilih</span><span role="status" aria-live="polite">{answerSyncState === "pending" ? "Menunggu penyimpanan…" : answerSyncState === "saving" ? "Menyimpan jawaban…" : answerSyncState === "unsaved" ? "Perubahan terakhir belum tersinkron" : "Jawaban tersimpan"}</span><span>{attempt.questions.length} soal</span></div>
       <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900 sm:p-8">

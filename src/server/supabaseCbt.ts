@@ -1179,16 +1179,18 @@ export async function startSupabaseCbtAttempt(tenantId: string, actorId: string,
   });
 }
 
-export async function saveSupabaseCbtAttemptAnswers(tenantId: string, actorId: string, attemptId: string, answers: unknown) {
-  if (!isUuid(attemptId) || !answers || typeof answers !== "object" || Array.isArray(answers)) throw new SupabaseCbtError(400, "Jawaban ujian tidak valid.");
-  return request("/rest/v1/rpc/save_cbt_attempt_answers", {
-    method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_attempt_id: attemptId, p_answers: answers }),
+export async function saveSupabaseCbtAttemptAnswers(tenantId: string, actorId: string, attemptId: string, answers: unknown, expected: unknown) {
+  if (!isUuid(attemptId) || !answers || typeof answers !== "object" || Array.isArray(answers)
+    || !expected || typeof expected !== "object" || Array.isArray(expected)) throw new SupabaseCbtError(400, "Jawaban ujian tidak valid. Muat ulang ujian.");
+  return request("/rest/v1/rpc/save_cbt_attempt_answers_guarded", {
+    method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_attempt_id: attemptId, p_answers: answers, p_expected_answers: expected }),
   });
 }
 
-export async function submitSupabaseCbtAttempt(tenantId: string, actorId: string, attemptId: string) {
-  if (!isUuid(attemptId)) throw new SupabaseCbtError(400, "ID pengerjaan ujian tidak valid.");
-  return request("/rest/v1/rpc/submit_cbt_attempt", {
-    method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_attempt_id: attemptId }),
+export async function submitSupabaseCbtAttempt(tenantId: string, actorId: string, attemptId: string, expected: unknown) {
+  if (!isUuid(attemptId) || !expected || typeof expected !== "object" || Array.isArray(expected))
+    throw new SupabaseCbtError(400, "Data pengerjaan ujian tidak valid. Muat ulang ujian.");
+  return request("/rest/v1/rpc/submit_cbt_attempt_guarded", {
+    method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_attempt_id: attemptId, p_expected_answers: expected }),
   });
 }

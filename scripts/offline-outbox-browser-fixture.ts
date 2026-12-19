@@ -11,6 +11,7 @@ import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog 
 import { canQueueLmsSubmission, loadOfflineLmsSubmissions, projectOfflineLmsAssignments, saveOfflineLmsSubmissions } from "../src/lib/offlineLmsSubmissions";
 import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
 import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
+import { clearCbtDraft, loadCbtDraft, openCbtDraftTab, resolveCbtDraft, saveCbtDraft } from "../src/lib/offlineCbtDraft";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
@@ -29,6 +30,21 @@ async function run() {
   assert(retryDelayWithJitter(1, 0) === 1500 && retryDelayWithJitter(1, 1) === 2000
     && retryDelayWithJitter(100, 1) === 300000, "jitter bounds");
   setOfflineDeviceEnabled(scope, true);
+  const tab = await openCbtDraftTab();
+  assert(tab, "CBT draft tab lock");
+  const duplicated = await openCbtDraftTab();
+  assert(duplicated && duplicated.id !== tab.id, "duplicated tabs isolate drafts");
+  const attemptId = crypto.randomUUID(), questionId = crypto.randomUUID();
+  await saveCbtDraft(scope, attemptId, tab.id, {}, { [questionId]: 1 }, Date.now() + 60000);
+  const draft = await loadCbtDraft(scope, attemptId, tab.id);
+  assert(resolveCbtDraft({}, draft).state === "restore", "restore unsynced CBT draft");
+  assert(resolveCbtDraft({ [questionId]: 1 }, draft).state === "synced", "CBT response replay");
+  assert(resolveCbtDraft({ [questionId]: 0 }, draft).state === "conflict", "CBT remote change detected");
+  assert(await loadCbtDraft(other, attemptId, tab.id) === null, "CBT draft account isolation");
+  assert(await loadCbtDraft(scope, attemptId, duplicated.id) === null, "CBT draft tab isolation");
+  await clearCbtDraft(scope, attemptId, tab.id);
+  assert(await loadCbtDraft(scope, attemptId, tab.id) === null, "CBT draft removed");
+  tab.close(); duplicated.close();
   await writeOfflineReference(scope, "tahfidz-roster", [{ name: "Santri sintetis" }]);
   assert((await readOfflineReference<any[]>(scope, "tahfidz-roster"))?.[0].name === "Santri sintetis", "reference");
   assert(await readOfflineReference(other, "tahfidz-roster") === null, "reference isolation");

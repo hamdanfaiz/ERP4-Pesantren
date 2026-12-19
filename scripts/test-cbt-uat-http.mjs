@@ -172,26 +172,43 @@ try {
   const resumed = await json(await request('/api/cbt/exams/' + created.id + '/start', student.token, 'POST'), 200, 'Attempt resumed.');
   assert.equal(resumed.attemptId, started.attemptId);
   const attempt = '/api/cbt/attempts/' + started.attemptId;
-  await denied(await request(attempt + '/answers', peer.token, 'PUT', { answers: { [first.id]: 0 } }), 404, 'Peer save rejected.');
-  await denied(await request(attempt + '/submit', peer.token, 'POST'), 404, 'Peer submission rejected.');
-  await denied(await request(attempt + '/answers', student.token, 'PUT', { answers: { [randomUUID()]: 0 } }), 400, 'Unknown question rejected.');
-  await denied(await request(attempt + '/answers', student.token, 'PUT', { answers: { [first.id]: 9 } }), 400, 'Invalid option rejected.');
+  await denied(await request(attempt + '/answers', peer.token, 'PUT', { answers: { [first.id]: 0 }, expectedAnswers: {} }), 404, 'Peer save rejected.');
+  await denied(await request(attempt + '/submit', peer.token, 'POST', { expectedAnswers: {} }), 404, 'Peer submission rejected.');
+  await denied(await request(attempt + '/answers', student.token, 'PUT', { answers: { [randomUUID()]: 0 }, expectedAnswers: {} }), 400, 'Unknown question rejected.');
+  await denied(await request(attempt + '/answers', student.token, 'PUT', { answers: { [first.id]: 9 }, expectedAnswers: {} }), 400, 'Invalid option rejected.');
+  const competing = await Promise.all([0, 1].map((option) =>
+    request(attempt + '/answers', student.token, 'PUT', { answers: { [first.id]: option }, expectedAnswers: {} })));
+  assert.deepEqual(competing.map((response) => response.status).sort(), [200, 409], 'Only one competing device may save.');
+  const winningOption = competing[0].status === 200 ? 0 : 1;
+  const winningAnswers = { [first.id]: winningOption };
+  const finalAnswers = { [first.id]: 0, [second.id]: 1 };
   const saved = await json(await request(attempt + '/answers', student.token, 'PUT',
-    { answers: { [first.id]: 0, [second.id]: 1 } }), 200, 'Answers saved.');
+    { answers: finalAnswers, expectedAnswers: winningAnswers }), 200, 'Answers saved.');
   assert.equal(saved.saved, true);
+  await json(await request(attempt + '/answers', student.token, 'PUT',
+    { answers: finalAnswers, expectedAnswers: winningAnswers }), 200, 'Lost response replay is safe.');
+  await denied(await request(attempt + '/answers', student.token, 'PUT',
+    { answers: { [first.id]: 1 }, expectedAnswers: {} }), 409, 'Stale device save rejected.');
+  await denied(await request(attempt + '/submit', student.token, 'POST', { expectedAnswers: {} }), 409, 'Stale submission rejected.');
   const restored = await json(await request('/api/cbt/exams/' + created.id + '/start', student.token, 'POST'), 200, 'Saved answers restored.');
   assert.deepEqual(restored.answers, { [first.id]: 0, [second.id]: 1 });
-  const submitted = await json(await request(attempt + '/submit', student.token, 'POST'), 200, 'Attempt submitted.');
+  const [resuming, submitting] = await Promise.all([
+    request('/api/cbt/exams/' + created.id + '/start', student.token, 'POST'),
+    request(attempt + '/submit', student.token, 'POST', { expectedAnswers: finalAnswers }),
+  ]);
+  assert.ok([200, 409].includes(resuming.status), 'Concurrent resume returns an active or closed attempt.');
+  await resuming.body?.cancel();
+  const submitted = await json(submitting, 200, 'Attempt submitted without a lock-order conflict.');
   assert.equal(submitted.submitted, true);
   assert.equal(Number(submitted.score), 50);
   assert.equal(submitted.passed, false);
   assert.equal(submitted.correct, 1);
   assert.equal(submitted.wrong, 1);
   assert.equal(submitted.blank, 0);
-  const resubmitted = await json(await request(attempt + '/submit', student.token, 'POST'), 200, 'Submission replayed.');
+  const resubmitted = await json(await request(attempt + '/submit', student.token, 'POST', { expectedAnswers: finalAnswers }), 200, 'Submission replayed.');
   assert.deepEqual(resubmitted, submitted);
   await denied(await request(attempt + '/answers', student.token, 'PUT',
-    { answers: { [first.id]: 0 } }), 409, 'Submitted attempt cannot be changed.');
+    { answers: { [first.id]: 0 }, expectedAnswers: finalAnswers }), 409, 'Submitted attempt cannot be changed.');
   const final = await json(await request('/api/cbt/student', student.token), 200, 'Result read back.');
   const result = final.exams.find((row) => row.id === created.id);
   assert.ok(result && result.status === 'completed' && result.submittedAt);
