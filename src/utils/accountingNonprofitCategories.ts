@@ -1,5 +1,6 @@
 import type { ExportTable } from "./accountingReportExport";
-import type { NonprofitSnapshot } from "./accountingNonprofitReports";
+import type { NonprofitComparisonSnapshot, NonprofitSnapshot } from "./accountingNonprofitReports";
+import { compareAccountingReports } from "./accountingReportComparison";
 
 const categories = [
   ["operating", "Operasi"], ["investing", "Investasi"], ["financing", "Pendanaan"],
@@ -81,4 +82,36 @@ export function nonprofitCategoryReport(source: Source, mappings: Mapping[], pol
     notes: "Penyajian turunan dari laporan terpilih dengan kebijakan kategori versi " + policyVersion +
       ". Beban mengurangi surplus. Tinjau kebijakan dan pengungkapan sebelum penerbitan.",
     headers: ["Kode", "Akun", "Kategori", "Tanpa pembatasan", "Dengan pembatasan", "Total"], rows };
+}
+
+// Apply one approved policy to both approved snapshots with identical scope.
+export function nonprofitCategoryComparativeReport(current: NonprofitComparisonSnapshot, previous: NonprofitComparisonSnapshot,
+  mappings: Mapping[], policyVersion: number, scope: string): ExportTable {
+  compareAccountingReports(current, previous);
+  if (current.startsOn <= previous.startsOn) throw new Error("Periode pembanding harus lebih awal.");
+  const a = nonprofitCategoryReport(current, mappings, policyVersion, scope);
+  const b = nonprofitCategoryReport(previous, mappings, policyVersion, scope);
+  const key = (row: ExportTable["rows"][number]) => JSON.stringify(
+    row[0].text ? ["account", row[0].text, row[2].text] : ["subtotal", row[1].text, row[2].text]);
+  const left = new Map(a.rows.map(row => [key(row), row]));
+  const right = new Map(b.rows.map(row => [key(row), row]));
+  const before = new Map<string, string[]>(), trailing: string[] = [];
+  let next: string | undefined;
+  for (const k of [...right.keys()].reverse()) {
+    if (left.has(k)) { next = k; continue; }
+    if (next === undefined) trailing.push(k);
+    else { const list = before.get(next) || []; list.push(k); before.set(next, list); }
+  }
+  const keys = [...left.keys()].flatMap(k => [...(before.get(k) || []).reverse(), k]).concat(trailing.reverse());
+  const rows: ExportTable["rows"] = keys.flatMap(k => {
+    const l = left.get(k), r = right.get(k), label = (l || r)!.slice(0, 3);
+    return ["Tanpa pembatasan", "Dengan pembatasan", "Total"].map((restriction, i) => {
+      const x = BigInt(l?.[i + 3].text || "0"), y = BigInt(r?.[i + 3].text || "0");
+      return [...label, { text: restriction }, ...[x, y, x - y].map(n => ({ text: n.toString(), numeric: true }))];
+    });
+  });
+  return { title: "Kinerja nonlaba komparatif menurut kategori",
+    subtitle: current.startsOn + " – " + current.endsOn + " dibanding " + previous.startsOn + " – " + previous.endsOn + " · " + scope,
+    notes: "Kedua periode menggunakan kebijakan kategori versi " + policyVersion + ".",
+    headers: ["Kode", "Akun", "Kategori", "Pembatasan", "Utama", "Pembanding", "Selisih"], rows };
 }

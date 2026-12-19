@@ -247,3 +247,14 @@ memerlukan penilaian akuntan. Rujukan tersedia pada
 [pengesahan PSAK 118](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_psak_118_penyajian_dan_pengungkapan_dalam_laporan_keuangan)
 dan [amendemen ISAK 335](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_amendemen_isak_335).
 Pengujian tersedia melalui `npm run test:accounting-donation-plan`.
+
+### Perbandingan kategori nonlaba
+
+Dua laporan nonlaba yang telah disetujui dengan templat, unit, dan dana
+yang sama dapat dibandingkan memakai satu kebijakan kategori yang disetujui.
+Tampilan dan ekspor PDF/Excel menyajikan nilai kedua periode dan selisihnya
+per akun, kategori, dan pembatasan. Akun yang hanya ada pada periode terdahulu
+tetap ditampilkan. Penyajian ini tidak mengubah laporan yang disimpan.
+Pemetaan yang belum lengkap menghentikan penyajian kategori.
+
+Pengujian tersedia melalui `npm run test:accounting-report-export`.

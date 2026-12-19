@@ -16,7 +16,7 @@ import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
 import { PpnEstimator } from "./PpnEstimator";
 import { prepareAccountingTaxDraft, type PreparedTaxType } from "../lib/accountingTaxDraft";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, nonprofitReleaseSection, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
-import { nonprofitCategoryReport } from "../utils/accountingNonprofitCategories";
+import { nonprofitCategoryReport, nonprofitCategoryComparativeReport } from "../utils/accountingNonprofitCategories";
 import { emkmComparativeTable, emkmReportTable } from "../utils/accountingEmkmReports";
 import { compareConsolidations, type ConsolidationReport } from "../utils/accountingConsolidationComparison";
 import { privateEntityComparativeTable, privateEntityReport } from "../utils/accountingPrivateEntityReports";
@@ -2751,6 +2751,52 @@ function NonprofitCategoryView({ entity, snapshot, scope }: { entity: string; sn
   </div>;
 }
 
+function NonprofitCategoryComparison({ entity, current, previous, scope }: {
+  entity: string; current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string;
+}) {
+  const [policies, setPolicies] = useState<Row[]>([]);
+  const [policy, setPolicy] = useState("");
+  const [table, setTable] = useState<ExportTable | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  useEffect(() => {
+    let active = true;
+    request("presentation?" + new URLSearchParams({ entity })).then(r => {
+      if (active) setPolicies((r.policies || []).filter((p: Row) => p.approved_at));
+    }).catch(e => { if (active) setError(e.message); });
+    return () => { active = false; generation.current++; };
+  }, [entity]);
+  async function show() {
+    if (!policy || !current.periodId || !previous.periodId) return;
+    const id = ++generation.current;
+    setBusy(true); setError(""); setTable(null);
+    try {
+      const result = await request("presentation?" + new URLSearchParams({
+        entity, policy, period: current.periodId, previous: previous.periodId
+      }));
+      if (id !== generation.current) return;
+      if (result.policy?.id !== policy || !result.policy?.approved_at || !Array.isArray(result.rows))
+        throw new Error("Kebijakan penyajian belum dapat diverifikasi.");
+      setTable(nonprofitCategoryComparativeReport(current, previous, result.rows, Number(result.policy.version), scope));
+    } catch (e) { if (id === generation.current) setError((e as Error).message); }
+    finally { if (id === generation.current) setBusy(false); }
+  }
+  return <div className={panel}>
+    <h4 className="font-semibold">Perbandingan kategori nonlaba</h4>
+    <p className="text-sm text-slate-500">Gunakan satu kebijakan yang disetujui untuk kedua periode laporan.</p>
+    <Select value={policy} onChange={v => { generation.current++; setBusy(false); setPolicy(v); setTable(null); setError(""); }}
+      items={policies.map(p => ({ id: p.id, name: p.name + " · Versi " + p.version }))} placeholder="Kebijakan disetujui" />
+    <button className={button} disabled={!policy || busy} onClick={() => void show()}>Tampilkan perbandingan kategori</button>
+    {table && <><div className="overflow-x-auto"><table className="w-full text-left text-sm">
+      <thead><tr>{table.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+      <tbody>{table.rows.map((row, i) => <tr key={i} className="border-t border-slate-300 dark:border-slate-700">
+        {row.map((cell, j) => <td key={j} className="p-2">{cell.numeric ? money(cell.text) : cell.text}</td>)}
+      </tr>)}</tbody></table></div><ReportDownloads table={table} filename="perbandingan-kategori-nonlaba" /></>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
 function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity }: {
   snapshot: NonprofitSnapshot; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; entity: string;
 }) {
@@ -2826,6 +2872,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   const [comparison, setComparison] = useState<ReturnType<typeof compareAccountingReports> | null>(null);
   const [comparisonScope, setComparisonScope] = useState<Parameters<typeof comparativeReportTable>[1] | null>(null);
   const [nonprofitComparison, setNonprofitComparison] = useState<ExportTable | null>(null);
+  const [categoryPair, setCategoryPair] = useState<{ current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string } | null>(null);
   const [comparing, setComparing] = useState(false);
   const refresh = useCallback(async () => {
     if (entity) setData(await request("reports?" + new URLSearchParams({ entity })));
@@ -2857,7 +2904,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
     catch (e) { setError((e as Error).message); }
   }
   async function compareRuns() {
-    setError(""); setComparison(null); setNonprofitComparison(null); setComparing(true);
+    setError(""); setComparison(null); setNonprofitComparison(null); setCategoryPair(null); setComparing(true);
     try {
       const runs = await Promise.all([comparisonCurrent, comparisonPrevious].map((id) =>
         request("report-run?" + new URLSearchParams({ entity, id }))));
@@ -2879,6 +2926,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         setNonprofitComparison(privateEntityComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope));
       } else if (project.profile === "pesantren_2024" && prior.profile === "pesantren_2024") {
         setNonprofitComparison(nonprofitComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope));
+        setCategoryPair({ current: project, previous: prior, scope });
       }
     } catch (e) { setError((e as Error).message); }
     finally { setComparing(false); }
@@ -3008,10 +3056,10 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         <h3 className="font-semibold">Perbandingan laporan</h3>
         <p className="text-sm text-slate-500">Bandingkan dua laporan yang telah disetujui dengan templat, unit, dan dana yang sama.</p>
         <fieldset disabled={comparing} className="flex flex-wrap gap-2">
-          <Select value={comparisonCurrent} onChange={(v) => { setComparisonCurrent(v); setComparisonPrevious(""); setComparison(null); setNonprofitComparison(null); }}
+          <Select value={comparisonCurrent} onChange={(v) => { setComparisonCurrent(v); setComparisonPrevious(""); setComparison(null); setNonprofitComparison(null); setCategoryPair(null); }}
             items={(data.runs || []).filter((r: Row) => r.approved_at).map((r: Row) => ({ id: r.id,
               name: (periods.find((p) => p.id === r.period_id)?.name || r.period_id) + " · " + r.created_at }))} placeholder="Laporan utama" />
-          <Select value={comparisonPrevious} onChange={(v) => { setComparisonPrevious(v); setComparison(null); setNonprofitComparison(null); }}
+          <Select value={comparisonPrevious} onChange={(v) => { setComparisonPrevious(v); setComparison(null); setNonprofitComparison(null); setCategoryPair(null); }}
             items={(data.runs || []).filter((r: Row) => {
               const current = (data.runs || []).find((x: Row) => x.id === comparisonCurrent);
               return current && r.approved_at && r.period_id !== current.period_id && r.template_id === current.template_id &&
@@ -3036,6 +3084,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
             catch { setError("Perbandingan PDF belum dapat diunduh."); }
           }}>Ekspor perbandingan PDF</button>
         </div>}</>}
+        {categoryPair && <NonprofitCategoryComparison key={entity + ":" + comparisonCurrent + ":" + comparisonPrevious} entity={entity} {...categoryPair} />}
         {nonprofitComparison && <div className="flex flex-wrap gap-2">
           <button className={field} onClick={() => {
             try { downloadAccountingWorkbook(nonprofitComparison, "laporan-komparatif.xlsx"); }

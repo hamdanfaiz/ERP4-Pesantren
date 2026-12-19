@@ -8,7 +8,7 @@ import { buildFinanceStudentStatement, financeStudentStatementTable } from "../s
 import { buildInstallmentReceipt } from "../src/lib/financeBillReceipt";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
-import { nonprofitCategoryReport } from "../src/utils/accountingNonprofitCategories";
+import { nonprofitCategoryReport, nonprofitCategoryComparativeReport } from "../src/utils/accountingNonprofitCategories";
 import { payrollReportTable } from "../src/utils/payrollReports";
 import { buildBudgetRealizationReport } from "../src/lib/budgetRealizationReport";
 import { emkmComparativeTable, emkmReportTable } from "../src/utils/accountingEmkmReports";
@@ -114,6 +114,19 @@ const previousNonprofit: NonprofitComparisonSnapshot = { ...nonprofit, templateI
   rows: nonprofit.rows.map((row, i) => ({ ...row, accountId: String(i), fundId: null })) };
 const currentNonprofit: NonprofitComparisonSnapshot = { ...previousNonprofit, periodId: "p2", startsOn: "2027-01-01", endsOn: "2027-12-31",
   rows: previousNonprofit.rows.map(row => row.section === "asset" ? { ...row, closing: "9007199254740993" } : row) };
+const categoryComparison = nonprofitCategoryComparativeReport(currentNonprofit, previousNonprofit, categoryMappings, 2, "Semua unit");
+assert.deepEqual(categoryComparison.rows.find(r => r[1].text === "Surplus / defisit operasi" && r[3].text === "Total")
+  ?.slice(-3).map(c => c.text), ["40", "40", "0"]);
+const changedCategory = { ...currentNonprofit, rows: currentNonprofit.rows.map(r => r.section === "income_with"
+  ? { ...r, label: "Nama baru", movement: "60" } : r) };
+const changedComparison = nonprofitCategoryComparativeReport(changedCategory, previousNonprofit, categoryMappings, 2, "");
+assert.deepEqual(changedComparison.rows.find(r => r[1].text === "Nama baru" && r[3].text === "Total")
+  ?.slice(-3).map(c => c.text), ["60", "40", "20"]);
+assert.equal(changedComparison.rows.filter(r => r[0].text === "income_with").length, 3);
+assert.throws(() => nonprofitCategoryComparativeReport(currentNonprofit, { ...previousNonprofit, unitId: "other" }, categoryMappings, 2, ""));
+assert.throws(() => nonprofitCategoryComparativeReport(previousNonprofit, currentNonprofit, categoryMappings, 2, ""));
+assert.throws(() => nonprofitCategoryComparativeReport(currentNonprofit, previousNonprofit, categoryMappings.slice(0, 1), 2, ""));
+assert.match(strFromU8(unzipSync(accountingWorkbook(changedComparison))["xl/worksheets/sheet1.xml"]), /<v>20<\/v>/);
 const nonprofitComparison = nonprofitComparativeTable(currentNonprofit, previousNonprofit, "Catatan kini", "Catatan lalu", "Semua unit");
 const emkmRows = [
   ["asset", "100", "0", "100"], ["liability", "20", "0", "20"], ["equity", "50", "0", "50"],
