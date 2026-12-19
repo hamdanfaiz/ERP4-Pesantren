@@ -413,6 +413,15 @@ async function run() {
   let overtook = false;
   await Promise.all(Array.from({ length: 4 }, () => syncOfflineTahfidz(scope, async () => { overtook = true; return 201; })));
   assert(!overtook && (await listOfflineEntries(scope)).length === 2, "blocked write prevents overtaking");
+  const academic = crypto.randomUUID(), boarding = crypto.randomUUID();
+  await enqueueOffline(scope, academic, "academic-journal", { clientRequestId: academic });
+  await enqueueOffline(scope, boarding, "boarding-permit", { clientRequestId: boarding });
+  const independent: string[] = [];
+  await Promise.all(Array.from({ length: 8 }, () => syncOfflineOperations(scope, async (_kind, record) => {
+    independent.push(String(record.clientRequestId)); return 201;
+  })));
+  assert(independent.join(",") === [academic, boarding].join(",") && (await listOfflineEntries(scope)).length === 2,
+    "unrelated domains sync once while blocked domain retains order");
   await retryBlockedOffline(scope, blocked);
   assert(await readBlockedOffline(scope, blocked) === null, "pending entry is not reviewable");
   const deliveredAfterReview: string[] = [];

@@ -4,6 +4,15 @@ export type OutboxState = "pending" | "leased" | "blocked";
 export type OutboxBlockReason = "conflict" | "access" | "invalid" | "local" | "rejected";
 export type OfflineOperation = "tahfidz" | "tahsin" | "boarding-attendance" | "boarding-permit" | "boarding-discipline" | "academic-journal" | "academic-assessment" | "academic-class-attendance" | "hris-attendance" | "library-circulation" | "lms-submission" | "communication-ticket";
 const offlineOperations: ReadonlySet<string> = new Set(["tahfidz", "tahsin", "boarding-attendance", "boarding-permit", "boarding-discipline", "academic-journal", "academic-assessment", "academic-class-attendance", "hris-attendance", "library-circulation", "lms-submission", "communication-ticket"]);
+
+// Preserve order within each operational domain. A review in one domain
+// should not prevent unrelated records from reaching the server.
+export function offlineOperationLane(kind: OfflineOperation): string {
+  if (kind === "tahfidz" || kind === "tahsin") return "tahfidz";
+  if (kind.startsWith("boarding-")) return "boarding";
+  if (kind.startsWith("academic-")) return "academic";
+  return kind;
+}
 type Entry = {
   id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number; queueOrder?: number;
   state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number; kind?: OfflineOperation;
@@ -202,9 +211,15 @@ async function claim(scope: string, now: number): Promise<Entry | null> {
     q.onsuccess = () => {
       const entries = q.result as Entry[];
       if (entries.some(e => e.state === "leased" && (e.leaseUntil || 0) > now)) { done(null); return; }
-      const next = entries.sort((a, b) => (a.queueOrder ?? a.createdAt) - (b.queueOrder ?? b.createdAt) || a.id.localeCompare(b.id))[0];
-      // Preserve causal order even when an earlier write needs human review.
-      if (!next || next.state === "blocked" || next.nextAttempt > now) { done(null); return; }
+      entries.sort((a, b) => (a.queueOrder ?? a.createdAt) - (b.queueOrder ?? b.createdAt) || a.id.localeCompare(b.id));
+      const seen = new Set<string>();
+      const next = entries.find(e => {
+        const lane = offlineOperationLane(e.kind || "tahfidz");
+        if (seen.has(lane)) return false;
+        seen.add(lane);
+        return e.state !== "blocked" && e.nextAttempt <= now;
+      });
+      if (!next) { done(null); return; }
       const leased: Entry = { ...next, state: "leased", lease: crypto.randomUUID(), leaseUntil: now + 60000, attempts: next.attempts + 1 };
       store.put(leased); done(leased);
     };
@@ -237,18 +252,18 @@ export async function syncOfflineOperations(scope: OfflineScope,
       let decoded: ArrayBuffer;
       try { decoded = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(entry.iv),
         additionalData: aad(key, entry.id) }, secret, entry.ciphertext); }
-      catch { await settle(entry, "block", "local"); return; }
+      catch { await settle(entry, "block", "local"); continue; }
       const record = JSON.parse(new TextDecoder().decode(decoded)) as Record<string, unknown>;
-      if (record.clientRequestId !== entry.id) { await settle(entry, "block", "local"); return; }
+      if (record.clientRequestId !== entry.id) { await settle(entry, "block", "local"); continue; }
       const kind = entry.kind || "tahfidz";
-      if (!offlineOperations.has(kind)) { await settle(entry, "block", "local"); return; }
+      if (!offlineOperations.has(kind)) { await settle(entry, "block", "local"); continue; }
       const status = await send(kind, record, scope);
       outcome = status >= 200 && status < 300 ? "done" : replayDisposition(status);
       if (outcome === "block") reason = replayBlockReason(status);
     } catch { /* Network failure or an unavailable session remains retryable. */ }
     await settle(entry, outcome, reason);
     if (outcome === "done") window.dispatchEvent(new Event(OUTBOX_SYNCED));
-    if (outcome !== "done") return;
+    if (outcome !== "done" && outcome !== "block") return;
   }
 }
 export function syncOfflineTahfidz(scope: OfflineScope,

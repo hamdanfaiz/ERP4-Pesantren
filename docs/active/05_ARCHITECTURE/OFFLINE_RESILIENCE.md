@@ -23,7 +23,7 @@ Payload antrean dan referensi dienkripsi dengan AES-GCM menggunakan kunci non-ek
 
 Tab bersaing memperoleh lease melalui transaksi IndexedDB. Lease memiliki batas waktu dan token untuk mencegah tab lama menghapus pekerjaan yang telah diambil tab lain. Permintaan menggunakan UUID yang tetap pada percobaan ulang. Server memeriksa identitas tenant dan pengguna, hak akses, penugasan, dan referensi serta menggunakan mekanisme idempotensi. Kehadiran Asrama membandingkan status dan waktu penandaan dalam transaksi terkunci. Perubahan dari perangkat lain menimbulkan konflik yang perlu ditinjau. Kegagalan jaringan, 408, 429 dan 5xx dicoba ulang dengan jeda bertambah hingga lima menit. Sesi kedaluwarsa memerlukan login kembali. Penolakan lain ditahan untuk ditinjau, dicoba ulang, atau dihapus secara sadar setelah riwayat diperiksa.
 
-Antrean mempertahankan urutan penerimaan pada perangkat yang sama, termasuk saat beberapa tab menulis bersamaan. Percobaan ulang yang masih tertunda menahan pengiriman catatan berikutnya. Catatan yang ditolak tetap tersedia untuk ditinjau secara terpisah.
+Antrean mempertahankan urutan penerimaan dalam modul terkait, termasuk saat beberapa tab menulis bersamaan. Catatan Tahfidz dan Tahsin berbagi urutan, demikian pula seluruh catatan Asrama dan seluruh catatan Akademik. Konflik menahan catatan berikutnya dalam kelompok tersebut. Kelompok lain tetap dapat disinkronkan. Gangguan jaringan atau sesi menunda percobaan ulang. Catatan yang ditolak tetap tersedia untuk ditinjau.
 
 Shell dan konfigurasi publik saja dicache oleh service worker. API dan berkas privat tidak dicache oleh worker. Versi baru menunggu siklus aktivasi service worker browser. Buka aplikasi saat daring sebelum menggunakan mode luring dan pastikan versi terbaru telah dimuat.
 
@@ -100,7 +100,7 @@ Kontrak pengulangan diuji di `supabase/tests/communication_ticket_replay.test.sq
 
 Saat sinkronisasi ditahan, panel antrean menampilkan jenis catatan dan alasan penolakan. Pilih Lihat rincian untuk melihat tanggal catatan bila tersedia serta referensi permintaan. Rincian dibaca dari antrean terenkripsi milik akun dan pesantren yang sedang digunakan. Uraian bebas dan identitas pribadi tidak ditampilkan pada panel ini.
 
-Periksa riwayat pada modul terkait sebelum mencoba kembali atau menghapus salinan lokal. Jika data perlu dikoreksi, masukkan melalui modul setelah memeriksa apakah permintaan sebelumnya sudah tercatat. Catatan berikutnya tetap menunggu sampai catatan yang ditahan diselesaikan. Uji isolasi dan proyeksi tersedia di `scripts/offline-outbox-browser-fixture.ts`.
+Periksa riwayat pada modul terkait sebelum mencoba kembali atau menghapus salinan lokal. Jika data perlu dikoreksi, masukkan melalui modul setelah memeriksa apakah permintaan sebelumnya sudah tercatat. Catatan berikutnya dalam kelompok yang sama menunggu sampai catatan yang ditahan diselesaikan. Uji isolasi dan proyeksi tersedia di `scripts/offline-outbox-browser-fixture.ts`.
 
 ## Catatan kedisiplinan Asrama saat luring
 
