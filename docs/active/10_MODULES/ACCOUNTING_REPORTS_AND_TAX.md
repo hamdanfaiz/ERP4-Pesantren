@@ -204,3 +204,18 @@ Daftar menggunakan sumber terbaru yang dimuat pada halaman. Penerimaan dan
 klasifikasi uang muka tetap memerlukan peninjauan tersendiri. Perhitungan usulan
 tersedia di `src/lib/accountingAccrualPlan.ts`; server memeriksa kembali aturan,
 periode dan tautan sumber melalui jalur jurnal yang sudah ada.
+
+### Persiapan jurnal donasi
+
+Pada Akuntansi → Jurnal donasi, buka Tinjau usulan jurnal donasi. Pratinjau
+memilih penerimaan terkonfirmasi yang belum memiliki jurnal dan aturan
+disetujui yang berlaku pada tanggal penerimaan di Asia/Jakarta. Periksa
+kampanye, nominal dan versi aturan sebelum menyiapkan maksimal 25 rancangan.
+Setiap rancangan memakai jalur jurnal donasi yang ada dan diperiksa ulang
+oleh server. Posting tetap memerlukan persetujuan terpisah. Jika proses
+berhenti, tinjau hasil dan muat ulang sebelum mencoba sumber yang tersisa.
+
+Daftar sumber dibatasi pada 200 penerimaan terbaru. Penerimaan pecahan rupiah,
+aturan ambigu, dan penerimaan yang dibatalkan tidak diusulkan. Pembalikan
+donasi yang sudah terposting tetap memerlukan peninjauan jurnal pembalik.
+Pengujian tersedia melalui `npm run test:accounting-donation-plan`.
