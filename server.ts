@@ -9,7 +9,7 @@ import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveR
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
-import { billEmailConfig, billEmailList, cancelBillEmail, dispatchBillEmails, scheduleBillEmail } from "./src/server/financeBillEmail";
+import { billEmailConfig, billEmailList, cancelBillEmail, cancelBillEmailSeries, dispatchBillEmails, scheduleBillEmail, scheduleBillEmailSeries } from "./src/server/financeBillEmail";
 import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
 import { midtransConfigs, midtransNotificationConfig } from "./src/server/midtransVirtualAccount";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
@@ -4380,6 +4380,9 @@ async function startServer() {
         requireFinanceRolePermission(actor, id);
       const role = actor.role === "SuperAdmin" ? "super_admin" : "admin";
       if (req.body?.action === "cancel") return res.json({ cancelled: await cancelBillEmail(actor.tenantId, actor.uid, role, req.body.id) });
+      if (req.body?.action === "cancel-series") return res.json({ cancelled: await cancelBillEmailSeries(actor.tenantId, actor.uid, role, req.body.id) });
+      if (req.body?.action === "schedule-series") return res.json(await scheduleBillEmailSeries(actor.tenantId, actor.uid, role,
+        req.body.billIds, req.body.scheduledAt, req.body.stepDays, req.body.repeatCount));
       if (req.body?.action !== "schedule") return res.status(400).json({ error: "Tindakan pengingat tidak valid." });
       return res.json(await scheduleBillEmail(actor.tenantId, actor.uid, role, req.body.billId, req.body.scheduledAt));
     } catch (error) { return financeRouteError(res, error); }

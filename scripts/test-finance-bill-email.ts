@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { billEmailConfig, deliverBillEmail, dispatchBillEmails } from "../src/server/financeBillEmail";
+import { billEmailConfig, deliverBillEmail, dispatchBillEmails, scheduleBillEmailSeries, cancelBillEmailSeries } from "../src/server/financeBillEmail";
 
 const original = { ...process.env };
 const tenant = "00000000-0000-4000-8000-000000000001";
@@ -17,6 +17,11 @@ try {
   process.env.BILL_EMAIL_TENANTS = tenant + "," + tenant;
   const config = billEmailConfig()!;
   assert.deepEqual(config.tenants, [tenant]);
+  await assert.rejects(scheduleBillEmailSeries(tenant, id, "admin", [id, id], "2026-12-20T00:00:00Z", 7, 2));
+  await assert.rejects(scheduleBillEmailSeries(tenant, id, "admin", [id], "invalid", 7, 2));
+  await assert.rejects(scheduleBillEmailSeries(tenant, id, "admin", [id], "2026-12-20T00:00:00Z", 7, 5));
+  await assert.rejects(scheduleBillEmailSeries("other", id, "admin", [id], "2026-12-20T00:00:00Z", 7, 2));
+  await assert.rejects(cancelBillEmailSeries(tenant, id, "admin", "invalid"));
   const job = { id, email: "wali@example.invalid" };
   let last: RequestInit | undefined;
   const fetchResult = (status: number, body: object) => (async (_url: any, init: any) => {

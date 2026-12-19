@@ -28,6 +28,22 @@ export async function cancelBillEmail(tenant: string, actor: string, role: strin
   if (typeof id !== "string" || !uuid.test(id)) throw new SupabaseFinanceError(400, "Pengingat tidak valid.");
   return rpcWith(financeGatewayRest, "cancel_finance_bill_email", { t: tenant, a: actor, r: role, j: id });
 }
+export async function scheduleBillEmailSeries(tenant: string, actor: string, role: string,
+  bills: unknown, when: unknown, step: unknown, count: unknown) {
+  if (!billEmailConfig()?.tenants.includes(tenant.toLowerCase())) throw new SupabaseFinanceError(503, "Pengiriman email belum diaktifkan untuk pesantren ini.");
+  if (!Array.isArray(bills) || bills.length < 1 || bills.length > 50 ||
+    bills.some(b => typeof b !== "string" || !uuid.test(b)) || new Set(bills.map(b => b.toLowerCase())).size !== bills.length ||
+    typeof when !== "string" || !Number.isFinite(Date.parse(when)) ||
+    !Number.isInteger(step) || ![7, 14, 21].includes(step as number) ||
+    !Number.isInteger(count) || (count as number) < 1 || (count as number) > 4)
+    throw new SupabaseFinanceError(400, "Jadwal pengingat berulang tidak valid.");
+  return rpcWith(financeGatewayRest, "schedule_finance_bill_email_series",
+    { t: tenant, a: actor, r: role, bills, when_at: when, step_days: step, repeat_count: count });
+}
+export async function cancelBillEmailSeries(tenant: string, actor: string, role: string, id: unknown) {
+  if (typeof id !== "string" || !uuid.test(id)) throw new SupabaseFinanceError(400, "Rangkaian pengingat tidak valid.");
+  return rpcWith(financeGatewayRest, "cancel_finance_bill_email_series", { t: tenant, a: actor, r: role, s: id });
+}
 
 // Provider acceptance is recorded only after a successful response. An ambiguous
 // response is retried with the same key while the database's 23-hour window holds.
