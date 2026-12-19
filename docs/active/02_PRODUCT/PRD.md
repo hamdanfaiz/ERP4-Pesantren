@@ -211,3 +211,19 @@ Petugas berizin dapat mengantrekan penilaian baru dari referensi terakhir pada p
 ### Tiket bantuan luring
 
 Tiket baru dapat disimpan pada antrean terenkripsi di perangkat tepercaya dan dikirim setelah koneksi pulih. Izin serta identitas permintaan diperiksa kembali saat pengiriman. Perubahan status tetap memerlukan koneksi.
+
+### Pengungkapan pelepasan dana terikat
+
+Laporan nonlaba memuat pelepasan dana terikat yang disetujui dan pembalikannya
+sesuai periode serta cakupan laporan. Pengungkapan tersedia pada catatan,
+perubahan aset neto, dan ekspor PDF atau Excel. Snapshot yang sudah disetujui
+dipertahankan. Perubahan sumber mengharuskan peninjauan rancangan baru.
+
+### Loket pembayaran tunai
+
+Petugas berizin dapat memilih hingga 25 tagihan milik satu santri atau calon
+santri, memasukkan uang diterima, dan melihat kembalian. Pelunasan seluruh
+sisa tagihan dicatat dalam satu transaksi dengan kuitansi per tagihan.
+Saldo diperiksa kembali sebelum pencatatan. Pembayaran sebagian baru
+memerlukan pengembangan tersendiri. Rincian tersedia di
+[Panduan loket](../10_MODULES/FINANCE_CASHIER.md).
