@@ -154,7 +154,7 @@ export function OfflineSyncStatus() {
     };
   }, [tenantId, actorId, allowed]);
   async function handle(id: string, discard: boolean) {
-    if (discard && !window.confirm("Hapus salinan lokal yang ditolak ini? Periksa riwayat server terlebih dahulu karena permintaan mungkin sudah tercatat.")) return;
+    if (discard && !window.confirm("Hapus salinan lokal yang ditolak ini? Periksa riwayat pada modul terkait karena permintaan mungkin sudah tercatat.")) return;
     try {
       await (discard ? discardBlockedOffline : retryBlockedOffline)({ tenantId, actorId }, id);
       setError("");
