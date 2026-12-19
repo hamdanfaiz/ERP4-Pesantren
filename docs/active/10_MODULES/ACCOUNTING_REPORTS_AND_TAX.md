@@ -1,5 +1,13 @@
 # Akuntansi dan perpajakan pesantren
 
+## Pengungkapan pelepasan pembatasan dana
+
+Pada Akuntansi → Penggunaan Dana, pilih periode hingga 366 hari dan tampilkan pengungkapan. Pilih jurnal reklasifikasi yang telah terposting, isi dasar pelepasan, lalu ajukan. Pemeriksa lain menyetujui atau menolak. Ringkasan yang disetujui dapat diekspor ke PDF atau Excel sesuai izin. Pembalikan terposting dihitung pada tanggal pembalikan.
+
+Pemilihan tersedia untuk jurnal dua baris akun aset neto dengan debit pada dana berpembatasan eksternal dan kredit pada dana tanpa pembatasan. Pengungkapan tidak membuat atau mengubah jurnal. Transfer dengan lebih banyak baris memerlukan penelaahan dan belum dapat ditandai melalui alur ini. Penetapan dasar pelepasan tetap menjadi keputusan penyusun laporan.
+
+Sumber accounting_release_report dan accounting_release_mutate berada pada migrasi 20270703000000. Uji tersedia di supabase/tests/accounting_restricted_release.test.sql dan scripts/uat-accounting-vqe.mjs.
+
 ## Mutasi aset neto dana terikat
 
 Pada Akuntansi → Penggunaan Dana, pilih rentang hingga 366 hari. Laporan menampilkan saldo awal, penghasilan, beban, mutasi akun aset neto dan saldo akhir per dana terikat dari jurnal terposting. Rincian menampilkan baris jurnal periode dan dapat dibuka untuk menelusuri akun lawan. Pengguna berizin dapat mengekspor ringkasan PDF atau Excel.

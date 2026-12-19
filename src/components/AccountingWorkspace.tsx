@@ -1416,6 +1416,7 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
     {error && <p role="alert">{error}</p>}
     <RestrictedFundReport entity={entity} canExport={can("erp.action.export-restricted-funds")} />
     <RestrictedFundActivity entity={entity} canExport={can("erp.action.export-restricted-funds")} />
+    <RestrictedReleaseDisclosure entity={entity} can={can} />
     <div className={panel}><h3 className="font-semibold">Penggunaan dana</h3>
       <p className="text-sm text-slate-500">Penghasilan dan beban dihitung dari jurnal terposting. Nilai ini tidak menunjukkan saldo kas.</p>
       {!!data.funds.length && <ReportDownloads filename="penggunaan-dana" table={tabularReport("Penggunaan dana", "Jurnal terposting",
@@ -1445,6 +1446,75 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
       </div>)}
     </div>
   </div>;
+}
+
+function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id: string) => boolean }) {
+  const { user } = useAuth();
+  const [from, setFrom] = useState(""), [to, setTo] = useState("");
+  const [data, setData] = useState<Row | null>(null), [journal, setJournal] = useState(""), [evidence, setEvidence] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const sequence = useRef(0);
+  useEffect(() => () => { ++sequence.current; }, []);
+  function reset() { ++sequence.current; setData(null); setJournal(""); setEvidence(""); setError(""); setBusy(false); }
+  async function load() {
+    const current = ++sequence.current;
+    setBusy(true); setError("");
+    try {
+      const result = await request("restricted-releases?" + new URLSearchParams({ entity, from, to }));
+      if (current === sequence.current) setData(result);
+    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    finally { if (current === sequence.current) setBusy(false); }
+  }
+  async function save(payload: Row) {
+    setBusy(true); setError("");
+    try {
+      const full = { ...payload, entityId: entity };
+      const lease = await pendingMutationIds.acquire("erp:accounting:release:" + payload.action,
+        { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
+      await request("restricted-release-mutations", { requestId: lease.requestId, payload: full });
+      lease.clear(); setJournal(""); setEvidence(""); await load();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const events: Row[] = [];
+  for (const r of data?.entries || []) {
+    if (r.status !== "approved") continue;
+    if (r.date >= from && r.date <= to) events.push({ ...r, event_date: r.date, movement: "Pelepasan", value: r.amount });
+    if (r.reversal_date && r.reversal_date >= from && r.reversal_date <= to)
+      events.push({ ...r, event_date: r.reversal_date, movement: "Pembalikan", value: (-BigInt(r.amount)).toString() });
+  }
+  events.sort((a, b) => String(a.event_date).localeCompare(String(b.event_date)));
+  const total = events.reduce((sum, r) => sum + BigInt(r.value), 0n).toString();
+  const table = tabularReport("Pelepasan pembatasan dana", from + " – " + to,
+    [["Tanggal","event_date"],["Jurnal","number"],["Dari dana","from_fund"],["Ke dana","to_fund"],
+      ["Jenis","movement"],["Nominal","value",true],["Dasar","evidence"]], events);
+  return <section className={panel}>
+    <h3 className="font-semibold">Pengungkapan pelepasan pembatasan dana</h3>
+    <p className="text-sm">Tandai jurnal pemindahan aset neto yang telah terposting dan memiliki dasar pelepasan. Persetujuan pengungkapan tidak mengubah jurnal. Pembalikan terposting diperhitungkan pada tanggal pembalikan.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="grid gap-1 text-sm">Mulai<input type="date" className={field} value={from} onChange={e => { reset(); setFrom(e.target.value); }} /></label>
+      <label className="grid gap-1 text-sm">Sampai<input type="date" className={field} value={to} onChange={e => { reset(); setTo(e.target.value); }} /></label>
+      <button className={button} disabled={busy || !entity || !from || !to || from > to} onClick={() => void load()}>Tampilkan pengungkapan</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {data && <>
+      <p className="font-semibold">Pelepasan bersih {money(total)}</p>
+      {!!events.length && can("erp.action.export-restricted-funds") && <ReportDownloads filename="pelepasan-dana" table={table} />}
+      {!events.length && <p>Belum ada pelepasan yang disetujui pada periode ini.</p>}
+      {events.map(r => <p key={r.id + r.movement} className="text-sm">{r.event_date} · Jurnal {r.number} · {r.from_fund} → {r.to_fund} · {r.movement} {money(r.value)}</p>)}
+      {can("erp.action.manage-accounting") && <div className="flex flex-wrap items-end gap-2">
+        <Select value={journal} onChange={setJournal} placeholder="Jurnal reklasifikasi"
+          items={(data.candidates || []).map((r: Row) => ({ id: r.journal_id, name: r.number + " · " + r.date + " · " + r.from_fund + " → " + r.to_fund }))} />
+        <label className="grid gap-1 text-sm">Dasar pelepasan<input className={field} value={evidence} maxLength={1000} onChange={e => setEvidence(e.target.value)} /></label>
+        <button className={button} disabled={busy || !journal || evidence.trim().length < 3} onClick={() => void save({ action: "create", journalId: journal, evidence })}>Ajukan pengungkapan</button>
+      </div>}
+      {(data.entries || []).filter((r: Row) => r.status === "draft").map((r: Row) => <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
+        <span>Menunggu pemeriksaan · Jurnal {r.number} · {r.evidence}</span>
+        {can("erp.action.post-journal") && <><button className={button} disabled={busy || r.created_by === user?.uid}
+          onClick={() => void save({ action: "approve", id: r.id })}>Setujui</button>
+          <button className={field} disabled={busy || r.created_by === user?.uid} onClick={() => void save({ action: "discard", id: r.id })}>Tolak</button></>}
+      </div>)}
+    </>}
+  </section>;
 }
 
 function RestrictedFundActivity({ entity, canExport }: { entity: string; canExport: boolean }) {

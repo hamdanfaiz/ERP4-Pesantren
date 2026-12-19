@@ -95,6 +95,17 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
       await wait(() => evaluate(`Boolean(document.querySelector("main") && !document.querySelector("main").innerText.includes("Fitur ini belum tersedia"))`),
         'Konten tab belum tersedia: ' + label);
       if (label === 'Penggunaan Dana') {
+        const release = `Array.from(document.querySelectorAll('section')).find(s => s.querySelector('h3')?.textContent === 'Pengungkapan pelepasan pembatasan dana')`;
+        await wait(() => evaluate(`Boolean(${release})`), 'Pengungkapan pelepasan tidak tersedia.');
+        for (const [index, value] of [[0, '2027-06-01'], [1, '2027-06-30']]) {
+          await evaluate(`(() => { const el = (${release}).querySelectorAll('input[type=date]')[${index}];
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, ${JSON.stringify(value)});
+            el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        }
+        await evaluate(`Array.from((${release}).querySelectorAll('button')).find(b => b.textContent.trim() === 'Tampilkan pengungkapan').click()`);
+        await wait(() => evaluate(`Boolean((${release})?.innerText.includes('Pelepasan bersih'))`), 'Laporan pelepasan tidak tampil.');
+        await wait(() => evaluate(`Boolean((${release})?.innerText.includes('Bebas') || (${release})?.innerText.includes('bebas'))`),
+          'Jurnal pelepasan tidak tampil.');
         const section = `Array.from(document.querySelectorAll('section')).find(s => s.querySelector('h3')?.textContent === 'Mutasi aset neto dana terikat')`;
         await wait(() => evaluate(`Boolean(${section})`), 'Laporan mutasi dana tidak tersedia.');
         for (const [index, value] of [[0, '2027-06-01'], [1, '2027-06-30']]) {
