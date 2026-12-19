@@ -11,6 +11,8 @@ import { isRolePermissionAllowed } from "../rbac";
 import { supabase } from "../utils/supabase";
 import { readOfflineProfile } from "../lib/offlineProfile";
 import { loadOfflineLmsCatalog, saveOfflineLmsCatalog, type OfflineLmsCourse } from "../lib/offlineLmsCatalog";
+import { loadOfflineLmsSubmissions, saveOfflineLmsSubmissions } from "../lib/offlineLmsSubmissions";
+import { OfflineLmsSubmissions } from "../components/OfflineLmsSubmissions";
 import { OFFLINE_PREF_CHANGED, removeOfflineReference } from "../lib/offlineOutbox";
 import { scheduleAccessFingerprint } from "../lib/offlineAcademicSchedule";
 
@@ -67,6 +69,7 @@ export function SupabaseLMSManager() {
   const { role, user } = useAuth();
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY);
   const [offlineMode, setOfflineMode] = useState(false);
+  const [offlineAssignments, setOfflineAssignments] = useState(false);
   const [offlineCatalog, setOfflineCatalog] = useState<{ access: string; savedAt: number; partial: boolean; courses: OfflineLmsCourse[] } | null>(null);
   const scopeRef = useRef(user ? scheduleAccessFingerprint(user) : "");
   scopeRef.current = user ? scheduleAccessFingerprint(user) : "";
@@ -113,9 +116,9 @@ export function SupabaseLMSManager() {
     if (data.session?.user.id !== user.uid) return false;
     const verified = await readOfflineProfile(user.uid, data.session?.expires_at);
     if (!verified || scheduleAccessFingerprint(verified) !== scheduleAccessFingerprint(user)) return false;
-    const cached = await loadOfflineLmsCatalog(verified);
-    if (!cached || scopeRef.current !== cached.access) return false;
-    setSnapshot(EMPTY); setOfflineCatalog(cached); setOfflineMode(true); setError("");
+    const [cached, assignments] = await Promise.all([loadOfflineLmsCatalog(verified), loadOfflineLmsSubmissions(verified)]);
+    if ((!cached && !assignments) || scopeRef.current !== scheduleAccessFingerprint(verified)) return false;
+    setSnapshot(EMPTY); setOfflineCatalog(cached); setOfflineAssignments(!!assignments); setOfflineMode(true); setError("");
     return true;
   }, [user]);
 
@@ -125,8 +128,10 @@ export function SupabaseLMSManager() {
       const result = await requestLms("/api/lms/snapshot");
       if (user && scopeRef.current !== scheduleAccessFingerprint(user)) return;
       setSnapshot({ ...EMPTY, ...result });
-      setOfflineMode(false); setOfflineCatalog(null);
+      setOfflineMode(false); setOfflineCatalog(null); setOfflineAssignments(false);
       if (user && Array.isArray(result.courses)) void saveOfflineLmsCatalog(user, result.courses).catch(() => {});
+      if (user && Array.isArray(result.assignments) && Array.isArray(result.submissions))
+        void saveOfflineLmsSubmissions(user, result.assignments, result.submissions).catch(() => {});
       setSelectedCourseId((current) => result.courses?.some((item: Course) => item.id === current) ? current : result.courses?.[0]?.id || "");
       if (notifyReloadRef.current) {
         setNotice("Data LMS berhasil dimuat ulang.");
@@ -135,13 +140,14 @@ export function SupabaseLMSManager() {
     } catch (cause: any) {
       setSnapshot(EMPTY);
       if (cause instanceof LmsRequestError && [401, 403].includes(cause.status)) {
-        if (user) await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "lms-catalog").catch(() => {});
-        setOfflineMode(false); setOfflineCatalog(null);
+        if (user) await Promise.all(["lms-catalog", "lms-submissions"].map(name =>
+          removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, name as "lms-catalog" | "lms-submissions").catch(() => {})));
+        setOfflineMode(false); setOfflineCatalog(null); setOfflineAssignments(false);
       } else if (cause instanceof TypeError || !navigator.onLine || (cause instanceof LmsRequestError && [502, 503, 504].includes(cause.status))) {
-        if (!await showOfflineCatalog().catch(() => false)) { setOfflineMode(true); setOfflineCatalog(null); }
+        if (!await showOfflineCatalog().catch(() => false)) { setOfflineMode(true); setOfflineCatalog(null); setOfflineAssignments(false); }
         return;
       }
-      setOfflineMode(false); setOfflineCatalog(null);
+      setOfflineMode(false); setOfflineCatalog(null); setOfflineAssignments(false);
       setError(toERPUserMessage(cause, "Data LMS belum dapat dimuat."));
       notifyReloadRef.current = false;
     }
@@ -172,7 +178,7 @@ export function SupabaseLMSManager() {
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     const disconnected = () => { void showOfflineCatalog().catch(() => false).then(shown => {
-      if (!shown) { setSnapshot(EMPTY); setOfflineCatalog(null); setOfflineMode(true); }
+      if (!shown) { setSnapshot(EMPTY); setOfflineCatalog(null); setOfflineAssignments(false); setOfflineMode(true); }
     }); };
     const connected = () => { void refresh(); };
     const preferenceChanged = () => { if (offlineMode) disconnected(); };
@@ -182,14 +188,14 @@ export function SupabaseLMSManager() {
       window.removeEventListener(OFFLINE_PREF_CHANGED, preferenceChanged); };
   }, [refresh, showOfflineCatalog, offlineMode]);
   useEffect(() => {
-    if (!offlineMode || !offlineCatalog) return;
+    if (!offlineMode || (!offlineCatalog && !offlineAssignments)) return;
     const timer = window.setInterval(() => {
       void showOfflineCatalog().catch(() => false).then(valid => {
-        if (!valid) { setSnapshot(EMPTY); setOfflineCatalog(null); }
+        if (!valid) { setSnapshot(EMPTY); setOfflineCatalog(null); setOfflineAssignments(false); }
       });
     }, 60_000);
     return () => window.clearInterval(timer);
-  }, [offlineMode, offlineCatalog, showOfflineCatalog]);
+  }, [offlineMode, offlineCatalog, offlineAssignments, showOfflineCatalog]);
 
   const catalogWrite = async (action: string, item: Record<string, any>, message: string, lease?: { clear: () => void }) => {
     const permissionByAction: Record<string, string> = {
@@ -457,8 +463,9 @@ export function SupabaseLMSManager() {
       <h1 className="text-xl font-semibold">Katalog Kursus LMS</h1>
       <p role="status" className="rounded-lg border border-amber-300 p-3 text-sm">
         {cache ? `Salinan luring · ${new Date(cache.savedAt).toLocaleString("id-ID")}. ${cache.partial ? "Daftar terbatas pada 500 kursus pertama. " : ""}` : "Salinan luring belum tersedia. "}
-        Materi, tugas dan perubahan kursus memerlukan koneksi.
+        Materi dan perubahan kursus memerlukan koneksi.
       </p>
+      {offlineAssignments && user && <OfflineLmsSubmissions key={user.uid + scheduleAccessFingerprint(user)} user={user} />}
       {cache?.courses.map(c => <article key={c.id} className="rounded-xl border border-slate-300 p-4 dark:border-slate-700">
         <h2 className="font-semibold">{c.title}</h2><p className="text-sm text-slate-500">{c.grade} · {c.category} · {lmsStatusLabel(c.status)}</p>
       </article>)}

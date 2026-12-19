@@ -8,6 +8,7 @@ import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { supabaseRuntimeEnabled } from "../runtimeBackend";
 import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlineProfile";
 import { canReadOfflineBills } from "../lib/offlineFinanceBills";
+import { canQueueLmsSubmission } from "../lib/offlineLmsSubmissions";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
   pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
@@ -25,12 +26,14 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
     const token = await getAccessToken();
     if (signal.aborted) throw new Error("Waktu sinkronisasi terlampaui.");
     const libraryReturn = kind === "library-circulation" && record.action === "return";
-    const path = kind === "boarding-permit" ? "/api/boarding/permits"
+    const path = kind === "lms-submission" ? "/api/lms/assignments/" + encodeURIComponent(String(record.assignmentId || "")) + "/submissions"
+      : kind === "boarding-permit" ? "/api/boarding/permits"
       : kind === "library-circulation" ? (libraryReturn ? "/api/library/returns" : "/api/library/checkout")
       : kind === "tahfidz" ? "/api/tahfidz/records"
       : kind === "academic-journal" ? "/api/academic/journal"
       : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
-    const body = kind === "library-circulation"
+    const body = kind === "lms-submission" ? { requestId: record.clientRequestId, responseText: record.responseText, resourceUrl: record.resourceUrl, offlineScope: scope }
+      : kind === "library-circulation"
       ? { [libraryReturn ? "return" : "checkout"]: record.payload, offlineScope: scope }
       : kind === "boarding-attendance" || kind === "boarding-permit" || kind === "hris-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
     const response = await fetch(path, { method: "POST", signal,
@@ -38,6 +41,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
       body: JSON.stringify(body), cache: "no-store" });
     if (!response.ok) return response.status;
     const result = await response.json().catch(() => null);
+    if (kind === "lms-submission") return typeof result?.id === "string" ? response.status : 503;
     if (kind === "boarding-permit") return typeof result?.permitId === "string" ? response.status : 503;
     if (kind === "library-circulation") return result?.success === true && typeof result.circulationId === "string" ? response.status : 503;
     if (kind === "academic-journal" || kind === "hris-attendance") return typeof result?.id === "string" ? response.status : 503;
@@ -60,6 +64,7 @@ export function OfflineSyncStatus() {
     || (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_PERMITS_RUNTIME_ENABLED"))
       && isRolePermissionAllowed(role, "boarding.tab.permits", user.modulePermissions)
       && isRolePermissionAllowed(role, "boarding.action.request-permit", user.modulePermissions))
+    || canQueueLmsSubmission(user)
     || canReadOfflineBills(user)
     || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)
     || (isRolePermissionAllowed(role, "hris.tab.attendance", user.modulePermissions)

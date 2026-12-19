@@ -8,6 +8,7 @@ import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
+import { canQueueLmsSubmission, loadOfflineLmsSubmissions, projectOfflineLmsAssignments, saveOfflineLmsSubmissions } from "../src/lib/offlineLmsSubmissions";
 import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
 import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
 import React from "react";
@@ -161,6 +162,21 @@ async function run() {
   await saveOfflineLmsCatalog(lmsUser, Array.from({ length: 501 }, () => courses[0]));
   const lmsCache = await loadOfflineLmsCatalog(lmsUser);
   assert(lmsCache?.partial && lmsCache.courses.length === 500, "LMS bound");
+  const learner = { ...teacher, role: "Santri" as const, modulePermissions: { lms: true } };
+  const assignment = { id: crypto.randomUUID(), title: "Tugas uji", instructions: "Uraikan", status: "published", secret: "private" };
+  assert(canQueueLmsSubmission(learner) && !canQueueLmsSubmission(teacher), "LMS offline role");
+  assert(projectOfflineLmsAssignments([assignment], [{ assignmentId: assignment.id }]).length === 0, "existing submission excluded");
+  assert(!("secret" in projectOfflineLmsAssignments([assignment], [])[0]), "LMS assignment projection");
+  await saveOfflineLmsSubmissions(learner, [assignment], []);
+  assert((await loadOfflineLmsSubmissions(learner))?.assignments[0].id === assignment.id, "LMS assignment cache");
+  assert(await loadOfflineLmsSubmissions({ ...learner, uid: other.actorId }) === null, "LMS assignment isolation");
+  assert(await loadOfflineLmsSubmissions({ ...learner, modulePermissions: { lms: false } }) === null, "LMS assignment permission");
+  const submissionId = crypto.randomUUID();
+  await enqueueOffline(scope, submissionId, "lms-submission", { clientRequestId: submissionId, assignmentId: assignment.id, responseText: "Jawaban", resourceUrl: "" });
+  await syncOfflineOperations(scope, async (kind, record) => {
+    assert(kind === "lms-submission" && record.assignmentId === assignment.id, "LMS submission replay"); return 201;
+  });
+  assert((await listOfflineEntries(scope)).length === 0, "LMS submission acknowledged");
   assert(canQueueJournal(teacher), "journal permission");
   await saveOfflineJournal(teacher, { unitsEnabled: true, unitId: "unit-a", unitName: "Unit A",
     classes: [{ id: "class-a", name: "Kelas A", organizationUnitId: "unit-a", secret: "private" },

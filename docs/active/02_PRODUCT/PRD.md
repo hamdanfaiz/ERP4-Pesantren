@@ -196,3 +196,7 @@ Petugas, Santri, atau Wali yang berizin dapat mengajukan izin dari daftar santri
 ### Tagihan luring
 
 Admin dan Wali berizin dapat membaca tagihan tersimpan pada perangkat tepercaya ketika koneksi terganggu. Waktu penyimpanan dan batas daftar ditampilkan. Pembayaran dan perubahan tagihan memerlukan koneksi. Rincian ada di [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
+
+### Pengumpulan tugas LMS luring
+
+Santri berizin dapat menyimpan jawaban teks pertama dari tugas yang dimuat saat daring ke antrean terenkripsi pada perangkat tepercaya. Server memeriksa kembali pendaftaran, status tugas dan tenggat ketika sinkronisasi. Jawaban yang sudah tersimpan tidak ditimpa oleh antrean lama. Perubahan jawaban dan pengiriman tautan memerlukan koneksi.

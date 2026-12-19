@@ -322,7 +322,8 @@ export async function addSupabaseLmsLearningRecord(tenantId: string, actorId: st
 
 export async function submitSupabaseLmsAssignment(tenantId: string, actorId: string, assignmentId: string, item: any) {
   if (!uuid(assignmentId) || !uuid(item?.requestId) || typeof item?.responseText !== "string" || typeof item?.resourceUrl !== "string") throw new SupabaseLmsError(400, "Jawaban tugas LMS tidak valid.");
-  return request("/rest/v1/rpc/submit_lms_assignment", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_request_id: item.requestId, p_assignment_id: assignmentId, p_text: item.responseText, p_url: item.resourceUrl }) });
+  const rpc = item.offlineScope === undefined ? "submit_lms_assignment" : "submit_lms_offline_assignment";
+  return request("/rest/v1/rpc/" + rpc, { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_request_id: item.requestId, p_assignment_id: assignmentId, p_text: item.responseText, p_url: item.resourceUrl }) });
 }
 
 export async function gradeSupabaseLmsSubmission(tenantId: string, actorId: string, submissionId: string, item: any) {
