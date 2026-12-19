@@ -38,7 +38,7 @@ async function request(path: string, init: RequestInit = {}) {
       });
     }
     const stateConflict = code === "23514" && /assignment deadline has passed|graded LMS submission cannot be replaced|legacy lms record changed after import preview/i.test(message);
-    if (["23505", "23503"].includes(code) || response.status === 409 || stateConflict) throw new SupabaseLmsError(409, message || "Data LMS bertentangan dengan record tenant.");
+    if (["23505", "23503", "55000"].includes(code) || response.status === 409 || stateConflict) throw new SupabaseLmsError(409, message || "Data LMS bertentangan dengan record tenant.");
     if (code === "P0002" || response.status === 404) throw new SupabaseLmsError(404, body?.message || "Record LMS tidak ditemukan.");
     if (code === "42501" || response.status === 403) throw new SupabaseLmsError(403, "Operasi LMS ditolak oleh kebijakan role atau tenant.");
     if (["22023", "22P02", "23514"].includes(code) || response.status === 400) throw new SupabaseLmsError(400, message || "Data LMS tidak valid.");
@@ -236,7 +236,7 @@ export async function getSupabaseLmsSnapshot(tenantIdentifier: string, actorId: 
     categoryId: row.category_id || null, category: String(row.category_name || categoryById.get(String(row.category_id || "")) || "Umum"),
     instructorUserId: String(row.instructor_user_id), status: String(row.status), color: String(row.color || "indigo"),
     modules: modulesByCourse.get(String(row.id)) || [],
-    enrollmentCount: enrollmentRows.filter((enrollment) => String(enrollment.course_id) === String(row.id)).length,
+    enrollmentCount: enrollmentRows.filter((enrollment) => String(enrollment.course_id) === String(row.id) && enrollment.status === "active").length,
   }));
   const assignments = assignmentRows.map((row) => ({ ...row, id: String(row.id), courseId: String(row.course_id), moduleId: row.module_id || null,
     title: String(row.title), instructions: String(row.instructions || ""), dueAt: row.due_at || null, allowLate: Boolean(row.allow_late), maxScore: Number(row.max_score), status: String(row.status) }));
@@ -274,8 +274,19 @@ async function activeGradeLevelName(tenantId: string, referenceIdValue: unknown)
 
 export async function manageSupabaseLmsCatalog(tenantId: string, actorId: string, action: string, item: unknown) {
   if (!uuid(tenantId) || !uuid(actorId) || !item || typeof item !== "object" || Array.isArray(item)) throw new SupabaseLmsError(400, "Data LMS tidak valid.");
-  if (!["category","course","module","material","assignment","enroll","enroll-class","class-rule"].includes(action)) throw new SupabaseLmsError(400, "Aksi katalog LMS tidak didukung.");
+  if (!["category","course","module","material","assignment","enroll","enroll-class","class-rule","enrollment-status"].includes(action)) throw new SupabaseLmsError(400, "Aksi katalog LMS tidak didukung.");
   const payload = { ...(item as Row) };
+  if (action === "enrollment-status") {
+    if (!uuid(payload.enrollmentId) || !uuid(payload.requestId) || !["active", "withdrawn", "completed"].includes(payload.status)
+      || typeof payload.expectedUpdatedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(payload.expectedUpdatedAt)
+      || typeof payload.reason !== "string" || payload.reason.trim().length < 5 || payload.reason.trim().length > 500) {
+      throw new SupabaseLmsError(400, "Perubahan status pendaftaran tidak valid.");
+    }
+    return request("/rest/v1/rpc/set_lms_enrollment_status", { method: "POST", body: JSON.stringify({
+      t: tenantId, a: actorId, enrollment: payload.enrollmentId, target: payload.status,
+      expected: payload.expectedUpdatedAt, why: payload.reason.trim(), req: payload.requestId,
+    }) });
+  }
   if (action === "class-rule") {
     const classId = typeof payload.classId === "string" ? payload.classId : "";
     if (!uuid(payload.courseId) || !classId.trim() || classId.length > 160
@@ -320,6 +331,29 @@ export async function manageSupabaseLmsCatalog(tenantId: string, actorId: string
     delete payload.categoryName;
   }
   return request("/rest/v1/rpc/manage_lms_catalog", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_action: action, p_item: payload }) });
+}
+
+export async function getLmsEnrollmentHistory(tenantId: string, courseId: unknown, offset: unknown) {
+  const skip = typeof offset === "string" && /^\d{1,6}$/.test(offset) ? Number(offset) : NaN;
+  if (!uuid(tenantId) || !uuid(courseId) || !Number.isSafeInteger(skip) || skip > 100000)
+    throw new SupabaseLmsError(400, "Pilihan kursus atau halaman tidak valid.");
+  const course = await request("/rest/v1/lms_courses?" + new URLSearchParams({
+    select: "id", tenant_id: "eq." + tenantId, id: "eq." + courseId, limit: "1",
+  }));
+  if (!Array.isArray(course) || !course.length) throw new SupabaseLmsError(404, "Kursus tidak ditemukan.");
+  const page = await request("/rest/v1/lms_enrollments?" + new URLSearchParams({
+    select: "id,student_id,status,updated_at", tenant_id: "eq." + tenantId, course_id: "eq." + courseId,
+    order: "id.asc", offset: String(skip), limit: "101",
+  }));
+  if (!Array.isArray(page)) throw new SupabaseLmsError(503, "Riwayat pendaftaran belum tersedia.");
+  const selected = (page as Row[]).slice(0, 100);
+  const ids = [...new Set(selected.map(row => String(row.student_id)))];
+  const students = ids.length ? await rows("/rest/v1/students?" + new URLSearchParams({
+    select: "id,name", tenant_id: "eq." + tenantId, id: inUuid(ids, "enrollment history"), limit: "101",
+  }), 100, "riwayat santri") : [];
+  const names = new Map(students.map(row => [String(row.id), String(row.name)]));
+  return { rows: selected.map(row => ({ id: String(row.id), studentName: names.get(String(row.student_id)) || "Santri diarsipkan",
+    status: String(row.status), updatedAt: String(row.updated_at) })), hasMore: page.length > 100 };
 }
 
 export async function saveSupabaseLmsProgress(tenantId: string, actorId: string, item: any) {

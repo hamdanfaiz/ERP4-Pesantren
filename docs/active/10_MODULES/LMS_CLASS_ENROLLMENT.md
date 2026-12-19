@@ -14,3 +14,20 @@ pratinjau. Gunakan **Nonaktifkan** untuk menghentikan pendaftaran otomatis.
 Perpindahan kelas tidak menghapus pendaftaran lama. Riwayat selesai atau
 keluar tetap dipertahankan. Periksa pendaftaran secara terpisah bila peserta
 perlu keluar dari kursus. Batas pendaftaran sekaligus adalah 500 santri.
+
+## Peninjauan status pendaftaran
+
+Pada Kursus & Materi → Status pendaftaran kursus, Admin dengan izin daftar
+santri dan pengelolaan pendaftaran dapat meninjau status per kursus.
+Pendaftaran aktif dapat ditarik atau ditandai selesai dengan alasan.
+Pendaftaran yang ditarik dapat diaktifkan kembali jika kursus terbit dan
+santri masih aktif. Status selesai bersifat final. Sistem menyimpan petugas,
+alasan, status lama dan baru. Jika data berubah setelah dibuka, muat ulang
+sebelum menyimpan. Pengulangan permintaan yang sama tidak menggandakan catatan.
+
+Pindah kelas tidak otomatis menarik pendaftaran. Admin meninjau keputusan
+tersebut berdasarkan kebijakan lembaga. Pendaftaran manual yang diulang juga
+tidak mengaktifkan kembali status selesai atau ditarik.
+
+Sumbernya migrasi `20270718000000_lms_enrollment_lifecycle.sql` dan uji
+`supabase/tests/lms_enrollment_lifecycle.test.sql`.
