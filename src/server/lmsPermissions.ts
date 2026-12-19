@@ -137,7 +137,7 @@ export function projectLmsSnapshotForPermissions(
       ? snapshot.instructors.map((item) => ({ id: String(item.id || ""), name: String(item.name || "") }))
       : [],
     students: canReadStudentRoster && (dashboard || coursesTab || submissionsTab)
-      ? snapshot.students.map((item) => ({ id: String(item.id || ""), name: String(item.name || ""), grade: String(item.grade || ""), classId: String(item.classId || ""), className: String(item.className || "") }))
+      ? snapshot.students.map((item) => ({ id: String(item.id || ""), name: String(item.name || ""), grade: String(item.grade || ""), className: String(item.className || "") }))
       : [],
     enrollments: coursesTab || dashboard
       ? snapshot.enrollments.map((item) => ({

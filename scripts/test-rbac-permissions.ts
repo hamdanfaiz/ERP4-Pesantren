@@ -729,6 +729,7 @@ assert.deepEqual(academicWithoutRoster.students, []);
 assert.deepEqual(academicWithoutRoster.assessments, [], "assessment records that contain student identities are withheld with the roster permission");
 
 const lmsSnapshot = {
+  classes: [{ id: "class-1", name: "VII-A" }],
   courses: [{ id: "course-1", title: "Fiqih", description: "Deskripsi rahasia kursus", grade: "VII", gradeLevelReferenceId: "grade-1", categoryId: "category-1", category: "Fiqih", instructorUserId: "teacher-1", status: "published", color: "emerald", enrollmentCount: 1, modules: [{ id: "module-1", title: "Thaharah", description: "Modul", display_order: 0, materials: [{ id: "material-1", title: "Video", material_type: "video", resource_url: "https://example.invalid/private", body: "Isi lengkap", duration_seconds: 60, display_order: 0 }] }] }],
   categories: [{ id: "category-1", name: "Fiqih", description: "Deskripsi kategori" }],
   gradeLevels: [{ id: "grade-1", name: "VII", description: "Jenjang" }],
@@ -744,6 +745,10 @@ const lmsSnapshot = {
 assert.equal(isRolePermissionAllowed("Ustadz", "lms.field.student-roster"), true, "Ustadz may read the roster scoped to courses assigned to them");
 assert.equal(isRolePermissionAllowed("Santri", "lms.field.student-roster"), false, "a Santri account cannot read another learner's roster");
 const teacherLmsRoster = projectLmsSnapshotForPermissions(lmsSnapshot, "Ustadz");
+assert.deepEqual(teacherLmsRoster.classes, [], "teachers cannot configure class enrollment rules");
+assert.deepEqual(projectLmsSnapshotForPermissions(lmsSnapshot, "Admin").classes, lmsSnapshot.classes);
+assert.deepEqual(projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", { "lms.field.student-roster": false }).classes, []);
+assert.deepEqual(projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", { "lms.action.manage-enrollments": false }).classes, []);
 assert.deepEqual(teacherLmsRoster.students, lmsSnapshot.students, "the teacher snapshot keeps enrolled learners for assigned-course workflows");
 assert.equal(teacherLmsRoster.enrollments[0].student_id, "student-1", "the teacher snapshot keeps enrolled student IDs for assigned-course workflows");
 const teacherLmsWithoutRoster = projectLmsSnapshotForPermissions(lmsSnapshot, "Ustadz", { "lms.field.student-roster": false });
@@ -760,7 +765,7 @@ assert.equal(dashboardOnlyLms.submissions[0].studentId, "", "dashboard responses
 const privateDiscussionLms = projectLmsSnapshotForPermissions(lmsSnapshot, "Santri", { "lms.field.material-comments": false });
 assert.deepEqual(privateDiscussionLms.comments, [], "denying discussion data excludes comments from the service response");
 assert.deepEqual(projectLmsSnapshotForPermissions(lmsSnapshot, "Admin", { "lms.tab.courses": false, "lms.tab.dashboard": false, "lms.tab.categories": false, "lms.tab.video-library": false, "lms.tab.assessments": false, "lms.tab.submissions": false, "lms.tab.peer-review": false, "lms.tab.instructor": false }), {
-  courses: [], categories: [], gradeLevels: [], instructors: [], students: [], enrollments: [], assignments: [], submissions: [], progress: [], notes: [], comments: [],
+  courses: [], categories: [], gradeLevels: [], classes: [], instructors: [], students: [], enrollments: [], assignments: [], submissions: [], progress: [], notes: [], comments: [],
 }, "denied LMS tabs return no module data");
 
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.journal"), true);
