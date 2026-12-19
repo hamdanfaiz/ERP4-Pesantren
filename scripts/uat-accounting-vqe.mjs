@@ -502,6 +502,28 @@ try {
   assert.equal(activity.detail.length, 1);
   await api(activityQuery, outsider, null, 404);
   await api(activityQuery.replace('2027-06-30', '2027-05-30'), maker, null, 400);
+  const netAsset = (await mutate('mutations', maker, base({ action: 'create_account', code: '3101',
+    name: 'Aset neto uji', kind: 'net_asset', normalSide: 'credit', postingAllowed: true }))).id;
+  const freeFund = (await mutate('mutations', maker, base({ action: 'create_fund', code: 'UAT-B',
+    name: 'Dana bebas uji', restriction: 'unrestricted' }))).id;
+  const releaseJournal = (await mutate('mutations', maker, base({ action: 'create_journal', kind: 'adjustment',
+    date: '2027-06-10', description: 'Reklasifikasi uji', lines: [
+      { accountId: netAsset, fundId: fund, debit: '50', credit: '0' },
+      { accountId: netAsset, fundId: freeFund, debit: '0', credit: '50' }] }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: releaseJournal }));
+  const releaseQuery = 'restricted-releases?' + new URLSearchParams({ entity, from: '2027-06-01', to: '2027-06-30' });
+  assert.ok((await api(releaseQuery, maker)).candidates.some(c => c.journal_id === releaseJournal));
+  await api(releaseQuery, outsider, null, 404);
+  const release = (await mutate('restricted-release-mutations', maker, base({ action: 'create',
+    journalId: releaseJournal, evidence: 'Bukti pelepasan uji' }))).id;
+  await mutate('restricted-release-mutations', maker, base({ action: 'approve', id: release }), 409);
+  await mutate('restricted-release-mutations', checker, base({ action: 'approve', id: release }));
+  assert.equal((await api(releaseQuery, maker)).entries.find(r => r.id === release).status, 'approved');
+  const releaseReversal = (await mutate('mutations', maker, base({ action: 'reverse_journal', id: releaseJournal,
+    date: '2027-07-01', description: 'Pembalikan uji' }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: releaseReversal }));
+  const nextReleaseQuery = 'restricted-releases?' + new URLSearchParams({ entity, from: '2027-07-01', to: '2027-07-31' });
+  assert.equal((await api(nextReleaseQuery, maker)).entries.find(r => r.id === release).reversal_date, '2027-07-01');
   const overLimit = (await mutate('mutations', maker, base({ action: 'create_journal', date: '2027-06-02',
     description: 'Beban melebihi batas uji', lines: [{ accountId: expense, fundId: fund, debit: '200', credit: '0' },
       { accountId: cash, debit: '0', credit: '200' }] }))).id;

@@ -389,6 +389,21 @@ export async function accountingRestrictedFundActivity(actor: Actor, query: Reco
   return rpc("accounting_restricted_fund_activity", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
     e: query.entity, from_on: query.from, to_on: query.to, fund: query.fund || null, skip: offset });
 }
+export async function accountingReleaseReport(actor: Actor, query: Record<string, unknown>) {
+  const date = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  if (!isAccountingId(query.entity) || !date(query.from) || !date(query.to)) {
+    throw new AccountingError(400, "Pilih badan hukum dan periode laporan.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_release_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, from_on: query.from, to_on: query.to });
+}
+export async function mutateAccountingRelease(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)
+    || !isAccountingId(payload.entityId)) throw new AccountingError(400, "Permintaan pengungkapan dana tidak valid.");
+  const auth = args(actor);
+  return rpc("accounting_release_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
 export async function accountingConsolidation(actor: Actor, entity: unknown, run: unknown) {
   if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum induk.");
   const auth = args(actor);

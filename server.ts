@@ -16,6 +16,7 @@ import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
 import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mutateAccountingFixedAsset,
+  accountingReleaseReport, mutateAccountingRelease,
   accountingBudget, mutateAccountingBudget, accountingFunds, accountingRestrictedFundReport, accountingRestrictedFundActivity, mutateAccountingFund, accountingConsolidation, mutateAccountingConsolidation,
   accountingExpenses, mutateAccountingExpense, accountingCooperative, mutateAccountingCooperative,
   accountingInventory, mutateAccountingInventory, payrollSnapshot, payrollRunDetail, payrollAnnualRegister, mutatePayroll } from "./src/server/supabaseAccounting";
@@ -3944,6 +3945,26 @@ async function startServer() {
       if (!permission) return res.status(400).json({ error: "Tindakan konsolidasi tidak valid." });
       for (const id of ["erp.field.accounting-amounts", "erp.field.consolidation-data", permission]) accountingPermission(actor, id);
       return res.json(await mutateAccountingConsolidation(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/restricted-releases", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingReleaseReport(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/restricted-release-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create: "erp.action.manage-accounting",
+        approve: "erp.action.post-journal", discard: "erp.action.post-journal" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan pengungkapan tidak valid." });
+      for (const id of ["erp.field.accounting-amounts", permission]) accountingPermission(actor, id);
+      return res.json(await mutateAccountingRelease(actor, req.body.payload, req.body.requestId));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.get("/api/erp/accounting/restricted-fund-activity", limitExpensiveRead, requireAuth, async (req, res) => {
