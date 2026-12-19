@@ -1834,7 +1834,7 @@ async function startServer() {
 
   app.all("/api/academic/class-attendance", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!academicRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     if (!["GET", "POST"].includes(req.method)) return res.sendStatus(405);
     try {
       const actor = await loadAcademicActor(String((req as any).user?.uid || ""));
