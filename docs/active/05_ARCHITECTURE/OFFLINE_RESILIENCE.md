@@ -82,3 +82,9 @@ Uji basis data tersedia di `supabase/tests/offline_academic_assessment.test.sql`
 Pengguna berizin dapat membuat tiket bantuan pada perangkat tepercaya yang sudah mengaktifkan mode luring. Subjek, kategori, dan uraian disimpan dalam antrean terenkripsi sesuai akun dan pesantren. Jika respons server hilang, pengiriman ulang memakai kunci yang sama. Server memeriksa kembali izin dan cakupan akun. Kunci yang dipakai dengan pemilik atau isi berbeda ditolak untuk ditinjau. Perubahan status tiket memerlukan koneksi.
 
 Kontrak pengulangan diuji di `supabase/tests/communication_ticket_replay.test.sql`.
+
+## Catatan kedisiplinan Asrama saat luring
+
+Petugas berizin pada perangkat tepercaya dapat mengantrekan catatan baru dari daftar santri terakhir yang berhasil dimuat. Salinan terenkripsi memuat ID dan nama hingga 500 santri selama empat jam. Salinan terikat akun, pesantren, peran, unit dan izin terakhir. Riwayat, bukti, rencana tindak lanjut dan penyelesaian memerlukan koneksi.
+
+Saat tersambung, server memeriksa kembali izin dan penugasan petugas terhadap santri. Pengiriman ulang dengan identitas dan isi yang sama menghasilkan catatan yang sama. Isi berbeda dengan identitas yang sama ditahan sebagai konflik. Uji proyeksi dan isolasi tersedia di `scripts/offline-outbox-browser-fixture.ts`, sedangkan uji API VQE tersedia di `scripts/test-boarding-uat-http.mjs`.

@@ -130,7 +130,7 @@ Estimasi rekayasa untuk cakupan inti sekitar 85%. Ini penilaian cakupan, bukan p
 | Kehadiran staf | Tersedia | `src/server/supabaseHris.ts`, `src/components/StaffAttendanceRecap.tsx`. |
 | Analitik | Tersedia | `src/utils/dashboardDataQuality.ts`, `src/utils/dashboardFinanceTrend.ts`. Kualitas data dan tren terpisah dari ringkasan. |
 | Add-on | Sebagian | Matriks di `docs/active/00_PRODUCT/AKADEMU_CAPABILITY_AUDIT_2026-12-17.md`. Fungsi inti Asrama, LMS, ZISWAF, CBT dan PPDB tersedia, sebagian perilaku kompetitor tidak dipublikasikan. |
-| Offline | Sebagian | `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`, `src/lib/offlineOutbox.ts`. Antrean dan konflik mencakup delapan jenis operasi. Modul lain memerlukan perluasan bila dibutuhkan. |
+| Offline | Sebagian | `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`, `src/lib/offlineOutbox.ts`. Antrean dan konflik mencakup sembilan jenis operasi, termasuk catatan kedisiplinan Asrama. Modul lain memerlukan perluasan bila dibutuhkan. |
 | Gateway | Sebagian | `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md`, `src/server/midtransVirtualAccount.ts`. Simulator dan adaptor dengan konfigurasi per tenant tersedia. Uji penyedia dengan kredensial merchant sah belum dilakukan. |
 | Pajak dan kepatuhan | Sebagian | `docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md`. Register dan simulasi tersedia. Penetapan kebijakan, penelaahan profesional dan pelaporan resmi memerlukan pemeriksaan tersendiri. |
 
@@ -139,7 +139,7 @@ PR #410 menambah konsolidasi, #411 perbandingan periode, #412 kualitas data anal
 PR #426–#428 menambahkan pengungkapan pelepasan dana terikat, alokasi sebagian
 dan pembalikan pada snapshot laporan nonlaba. PR #429 menambahkan loket
 multi-tagihan dengan kembalian. Migrasi dan pengujian dilakukan di VQE.
-Status penggabungan PR #429 mengikuti pemeriksaan CI pada head terbaru.
+PR #429 digabung ke `main` pada `43889e2aedc99151ba5c8f50f3ba3c3170039360`.
 
 ### Gerbang yang masih terbuka
 
