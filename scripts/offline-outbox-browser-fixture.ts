@@ -12,6 +12,7 @@ import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibra
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
 import { canQueueLmsSubmission, loadOfflineLmsSubmissions, projectOfflineLmsAssignments, saveOfflineLmsSubmissions } from "../src/lib/offlineLmsSubmissions";
 import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
+import { canQueueBoardingDiscipline, loadOfflineDisciplineStudents, projectDisciplineStudents, saveOfflineDisciplineStudents } from "../src/lib/offlineBoardingDiscipline";
 import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
 import { clearCbtDraft, loadCbtDraft, openCbtDraftTab, resolveCbtDraft, saveCbtDraft } from "../src/lib/offlineCbtDraft";
 import React from "react";
@@ -108,6 +109,31 @@ async function run() {
     return 200;
   });
   assert(permitSent === 1, "permit replay");
+  const disciplineUser = { ...teacher, modulePermissions: {
+    "boarding.tab.discipline": true, "boarding.action.record-discipline": true,
+  } };
+  assert(canQueueBoardingDiscipline(disciplineUser), "discipline permission");
+  assert(!canQueueBoardingDiscipline({ ...disciplineUser, role: "Santri" }), "discipline role");
+  assert(!canQueueBoardingDiscipline({ ...disciplineUser, modulePermissions: {
+    ...disciplineUser.modulePermissions, "boarding.action.record-discipline": false } }), "discipline action revoked");
+  assert(!("nis" in projectDisciplineStudents([student])[0]) && !("privateNote" in projectDisciplineStudents([student])[0]), "discipline projection");
+  assert(projectDisciplineStudents([{ ...student, id: "invalid" }]).length === 0, "discipline invalid identity");
+  await saveOfflineDisciplineStudents(disciplineUser, [student]);
+  assert((await loadOfflineDisciplineStudents(disciplineUser))?.students[0].id === student.id, "discipline cache");
+  assert(await loadOfflineDisciplineStudents({ ...disciplineUser, uid: other.actorId }) === null, "discipline account isolation");
+  assert(await loadOfflineDisciplineStudents({ ...disciplineUser, organizationUnitId: "org-b" }) === null, "discipline unit isolation");
+  assert(await loadOfflineDisciplineStudents({ ...disciplineUser, modulePermissions: {
+    ...disciplineUser.modulePermissions, "boarding.tab.discipline": false } }) === null, "discipline permission revoked");
+  await saveOfflineDisciplineStudents(disciplineUser, Array.from({ length: 501 }, () => student));
+  assert((await loadOfflineDisciplineStudents(disciplineUser))?.partial, "discipline bound");
+  const disciplineId = crypto.randomUUID();
+  await enqueueOffline(scope, disciplineId, "boarding-discipline", { clientRequestId: disciplineId, studentId: student.id, offense: "Uji" });
+  let disciplineSent = 0;
+  await syncOfflineOperations(scope, async (kind, payload) => {
+    if (kind === "boarding-discipline") { assert(payload.clientRequestId === disciplineId, "discipline request id"); disciplineSent++; }
+    return 200;
+  });
+  assert(disciplineSent === 1, "discipline replay");
   const financeUser = { ...teacher, role: "Admin" as const, modulePermissions: {
     "finance.tab.bills": true, "finance.field.student-billing": true,
   } };

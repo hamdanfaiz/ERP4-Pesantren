@@ -12,6 +12,9 @@ export type BoardingDisciplineImportReport = {
   imported: number; unchanged: number; canApply: boolean;
   issues: Array<{ sourceId: string; reason: string }>; warnings: Array<{ sourceId: string; reason: string }>;
 };
+export class BoardingDisciplineHttpError extends Error {
+  constructor(public status: number, message: string, public code?: string) { super(message); }
+}
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await getAccessToken();
@@ -22,12 +25,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
   const payload: any = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Permintaan kedisiplinan asrama belum dapat diproses.");
+  if (!response.ok) throw new BoardingDisciplineHttpError(response.status,
+    payload.error || "Permintaan kedisiplinan asrama belum dapat diproses.", payload.code);
   return payload as T;
 }
 
 export function listSupabaseBoardingDiscipline() {
-  return request<BoardingDisciplineSnapshot>("/api/boarding/discipline");
+  return request<BoardingDisciplineSnapshot>("/api/boarding/discipline", { signal: AbortSignal.timeout(10000) });
 }
 
 export function createSupabaseBoardingDiscipline(input: {

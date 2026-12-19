@@ -11,6 +11,7 @@ import { canReadOfflineBills } from "../lib/offlineFinanceBills";
 import { canQueueLmsSubmission } from "../lib/offlineLmsSubmissions";
 import { canQueueAssessment } from "../lib/offlineAcademicAssessment";
 import { canQueueCommunicationTicket } from "../lib/offlineCommunicationTickets";
+import { canQueueBoardingDiscipline } from "../lib/offlineBoardingDiscipline";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
   pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
@@ -30,6 +31,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
     const libraryReturn = kind === "library-circulation" && record.action === "return";
     const path = kind === "lms-submission" ? "/api/lms/assignments/" + encodeURIComponent(String(record.assignmentId || "")) + "/submissions"
       : kind === "boarding-permit" ? "/api/boarding/permits"
+      : kind === "boarding-discipline" ? "/api/boarding/discipline"
       : kind === "library-circulation" ? (libraryReturn ? "/api/library/returns" : "/api/library/checkout")
       : kind === "tahfidz" ? "/api/tahfidz/records"
       : kind === "academic-journal" ? "/api/academic/journal"
@@ -40,7 +42,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
       : kind === "lms-submission" ? { requestId: record.clientRequestId, responseText: record.responseText, resourceUrl: record.resourceUrl, offlineScope: scope }
       : kind === "library-circulation"
       ? { [libraryReturn ? "return" : "checkout"]: record.payload, offlineScope: scope }
-      : kind === "boarding-attendance" || kind === "boarding-permit" || kind === "hris-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
+      : kind === "boarding-attendance" || kind === "boarding-permit" || kind === "boarding-discipline" || kind === "hris-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
     const response = await fetch(path, { method: "POST", signal,
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(body), cache: "no-store" });
@@ -48,6 +50,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
     const result = await response.json().catch(() => null);
     if (kind === "lms-submission") return typeof result?.id === "string" ? response.status : 503;
     if (kind === "boarding-permit") return typeof result?.permitId === "string" ? response.status : 503;
+    if (kind === "boarding-discipline") return typeof result?.incidentId === "string" ? response.status : 503;
     if (kind === "library-circulation") return result?.success === true && typeof result.circulationId === "string" ? response.status : 503;
     if (kind === "academic-journal" || kind === "academic-assessment" || kind === "hris-attendance" || kind === "communication-ticket") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
@@ -72,6 +75,7 @@ export function OfflineSyncStatus() {
     || canQueueLmsSubmission(user)
     || canQueueAssessment(user)
     || canQueueCommunicationTicket(user)
+    || canQueueBoardingDiscipline(user)
     || canReadOfflineBills(user)
     || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)
     || (isRolePermissionAllowed(role, "hris.tab.attendance", user.modulePermissions)

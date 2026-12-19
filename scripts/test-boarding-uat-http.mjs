@@ -172,9 +172,19 @@ try {
   assert.equal(day.records.find((row) => row.studentId === studentId)?.status, 'Hadir');
 
   const incident = { studentId, offense: 'Catatan UAT', category: 'Ringan', points: 5, incidentDate: '2026-12-15', clientRequestId: randomUUID() };
-  const recorded = await json(await request('/api/boarding/discipline', owner.token, 'POST', incident), 201, 'Discipline recorded.');
-  const incidentAgain = await json(await request('/api/boarding/discipline', owner.token, 'POST', incident), 200, 'Discipline replayed.');
+  const scopedIncident = { ...incident, offlineScope: { tenantId: tenant.id, actorId: owner.uid } };
+  await denied(await request('/api/boarding/discipline', owner.token, 'POST', {
+    ...scopedIncident, offlineScope: { tenantId: other.id, actorId: owner.uid },
+  }), 403, 'Discipline rejects another tenant queue.');
+  await denied(await request('/api/boarding/discipline', owner.token, 'POST', {
+    ...scopedIncident, offlineScope: { tenantId: tenant.id, actorId: student.uid },
+  }), 403, 'Discipline rejects another actor queue.');
+  const recorded = await json(await request('/api/boarding/discipline', owner.token, 'POST', scopedIncident), 201, 'Discipline recorded.');
+  const incidentAgain = await json(await request('/api/boarding/discipline', owner.token, 'POST', scopedIncident), 200, 'Discipline replayed.');
   assert.ok(recorded.incidentId && incidentAgain.incidentId === recorded.incidentId && incidentAgain.alreadyApplied);
+  await denied(await request('/api/boarding/discipline', owner.token, 'POST', {
+    ...scopedIncident, offense: 'Catatan UAT berbeda',
+  }), 409, 'Discipline rejects conflicting replay.');
   await denied(await request('/api/boarding/discipline', student.token, 'POST', incident), 403, 'Student cannot record discipline.');
   const resolved = await json(await request('/api/boarding/discipline/' + recorded.incidentId + '/resolve', owner.token, 'POST', { clientRequestId: randomUUID() }), 200, 'Discipline resolved.');
   assert.equal(resolved.resolved, true);
