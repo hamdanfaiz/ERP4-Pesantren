@@ -7,8 +7,8 @@ const groups: Record<string, string> = {
   expense_without: "Beban tanpa pembatasan", expense_with: "Beban dengan pembatasan",
 };
 
-// These amounts come from the same approved snapshot as the statements.
-export function reportNoteAmounts(rows: StatementRow[], period?: string): ExportSection {
+// These amounts come from the same snapshot as the statements.
+export function reportNoteAmounts(rows: Array<StatementRow & { fundId?: string | null }>, period?: string): ExportSection {
   const text = (value: string) => ({ text: value });
   const amount = (value: string) => {
     if (!/^-?\d+$/.test(value)) throw new Error("Nominal catatan laporan belum valid.");
@@ -16,9 +16,10 @@ export function reportNoteAmounts(rows: StatementRow[], period?: string): Export
   };
   return {
     title: "Rincian angka catatan" + (period ? " · " + period : ""),
-    headers: ["Kode", "Akun", "Kelompok", "Awal", "Mutasi", "Akhir"],
+    headers: ["Kode", "Akun", "Kelompok", "ID dana", "Awal", "Mutasi", "Akhir"],
     rows: rows.filter(r => [r.opening, r.movement, r.closing].some(v => !/^-?0+$/.test(v)))
       .map(r => [text(r.code), text(r.label), text(groups[r.section] || "Kelompok lain"),
+        text(r.fundId === undefined ? "Tidak tercatat" : r.fundId || "Tanpa dana"),
         amount(r.opening), amount(r.movement), amount(r.closing)]),
   };
 }

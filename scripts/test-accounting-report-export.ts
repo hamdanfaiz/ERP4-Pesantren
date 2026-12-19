@@ -70,6 +70,8 @@ assert.match(strFromU8(nonprofitBook["xl/worksheets/sheet6.xml"]), /Rincian angk
 assert.equal(reportNoteAmounts([{ section: "asset", code: "1", label: "Kas", opening: "0", movement: "9007199254740993", closing: "9007199254740993" },
   { section: "asset", code: "2", label: "Kosong", opening: "0", movement: "0", closing: "0" }]).rows.length, 1);
 assert.throws(() => reportNoteAmounts([{ section: "asset", code: "1", label: "Kas", opening: "0", movement: "1.5", closing: "1.5" }]));
+assert.equal(reportNoteAmounts([{ section: "asset", code: "1", label: "Kas", fundId: "dana-1",
+  opening: "0", movement: "1", closing: "1" }]).rows[0][3].text, "dana-1");
 assert.match(nonprofitReportTable({ ...nonprofit, unmapped: 1 }, "", "position", "Semua unit").summary!.join(" "), /Draf/);
 const previousNonprofit: NonprofitComparisonSnapshot = { ...nonprofit, templateId: "t", periodId: "p1", unitId: null, fundId: null,
   rows: nonprofit.rows.map((row, i) => ({ ...row, accountId: String(i), fundId: null })) };
