@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import { PUBLIC_CLIENT_RUNTIME_CONFIG_KEYS } from "./src/publicRuntimeConfigKeys";
 import { createHash, randomUUID } from "node:crypto";
 import { listAcademicAttendanceClasses, getAcademicClassAttendance, saveAcademicClassAttendance } from "./src/server/supabaseAcademic";
+import { academicClassAttendanceTrend } from "./src/server/supabaseAcademic";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
 import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
@@ -1836,6 +1837,18 @@ async function startServer() {
     } catch (error) { return academicRouteError(res, error); }
   });
 
+  app.get("/api/academic/class-attendance-trend", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadAcademicActor(String((req as any).user?.uid || ""));
+      if (!["academic.tab.attendance", "academic.field.attendance-roster"].every(p =>
+        isRolePermissionAllowed(actor.role as UserRole, p, actor.modulePermissions))) {
+        return res.status(403).json({ error: "Akses kehadiran kelas tidak diberikan." });
+      }
+      return res.json(await academicClassAttendanceTrend(actor, req.query.from, req.query.to, req.query.classId));
+    } catch (error) { return academicRouteError(res, error); }
+  });
   app.all("/api/academic/class-attendance", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });

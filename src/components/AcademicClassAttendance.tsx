@@ -8,6 +8,7 @@ import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/acco
 import { OfflineAcademicClassAttendance, CLASS_ATTENDANCE_REFERENCE_CHANGED } from "./OfflineAcademicClassAttendance";
 import { saveOfflineClassAttendance } from "../lib/offlineAcademicClassAttendance";
 import { OFFLINE_PREF_CHANGED, OUTBOX_SYNCED, removeOfflineReference } from "../lib/offlineOutbox";
+import { AcademicClassAttendanceTrend } from "./AcademicClassAttendanceTrend";
 
 const STATUSES = ["Hadir", "Sakit", "Izin", "Alfa", "Terlambat"] as const;
 type Status = typeof STATUSES[number];
@@ -140,6 +141,8 @@ export function AcademicClassAttendance() {
     </div>
     {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
     {notice && <p role="status" className="text-sm text-emerald-600">{notice}</p>}
+    {classId && classes.some(c => c.id === classId) && <AcademicClassAttendanceTrend key={classId + ":" + date}
+      classId={classId} className={classes.find(c => c.id === classId)?.name || ""} date={date} canExport={canExport} />}
     {snapshot && <>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm">{snapshot.students.filter(s => s.status).length}/{snapshot.students.length} tercatat{snapshot.locked ? " · Terkunci" : ""}</span>

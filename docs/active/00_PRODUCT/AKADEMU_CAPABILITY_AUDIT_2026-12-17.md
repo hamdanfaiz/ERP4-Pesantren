@@ -326,3 +326,8 @@ Petugas dapat mencatat tahsin baru pada perangkat tepercaya yang telah
 menyimpan daftar santri dan halaqah saat daring. Server memeriksa kembali
 izin serta keanggotaan saat sinkronisasi. Riwayat tetap memerlukan koneksi.
 Lihat `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`.
+
+Pembaruan 19 Desember 2026: tren kehadiran akademik lintas tanggal tersedia
+pada kelas berizin dengan ekspor agregat dan batas rentang 31 hari. Hari tanpa
+catatan ditampilkan terpisah. Kontrak diuji melalui
+`academic_class_attendance_trends.test.sql`.
