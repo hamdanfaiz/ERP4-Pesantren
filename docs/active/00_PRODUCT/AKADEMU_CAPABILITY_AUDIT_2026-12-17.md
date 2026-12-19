@@ -272,3 +272,20 @@ kelompok. Peringkat individu tetap tersedia di modul Tahfidz.
 Analisis dibatasi 500 halaqah dan mengikuti izin modul serta tab. Sumbernya
 migrasi `20270709000000`, dengan pengujian di
 `supabase/tests/tahfidz_cohort_analytics.test.sql`.
+
+### Pendaftaran LMS per kelas
+
+Halaman [LMS Akademu](https://www.akademu.id/addon-lms) menjelaskan
+pendaftaran otomatis dari kelas dan penugasan pengajar. ERP4 menyediakan
+pendaftaran sekaligus dari daftar santri aktif kelas melalui Kursus & Materi.
+Admin meninjau jumlah peserta baru sebelum menyimpan. Fungsi
+`enroll_lms_class` memeriksa tenant, kursus terbit, kelas aktif, dan perubahan
+daftar. Riwayat yang sudah ada dipertahankan, termasuk status selesai dan
+keluar. Batas satu proses adalah 500 santri.
+
+Pendaftaran ini dijalankan atas permintaan. Sinkronisasi berkelanjutan saat
+mutasi kelas, penarikan peserta, serta penugasan pengajar otomatis masih
+memerlukan keputusan kebijakan dan pengembangan lanjutan. Bukti tersedia di
+`supabase/migrations/20270710000000_lms_class_enrollment.sql`,
+`supabase/tests/lms_class_enrollment.test.sql` dan
+`scripts/test-lms-uat-http.mjs`.
