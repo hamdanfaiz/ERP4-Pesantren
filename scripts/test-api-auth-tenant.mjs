@@ -4209,6 +4209,13 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(academicScheduleRow?.subject_reference_id, academicSubjectId);
     assert.equal(academicScheduleRow?.curriculum_reference_id, academicCurriculumId);
 
+    const mismatchedClassAttendance = await fetch(`${referenceApiBase}/api/academic/class-attendance`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'mark', requestId: randomUUID(), clientRequestId: randomUUID(),
+        offlineScope: { tenantId: tenantIds[1], actorId: users[0].uid } }),
+    });
+    assert.equal(mismatchedClassAttendance.status, 403, 'Class attendance must reject a foreign offline scope.');
     const adminAcademicSchedules = await fetch(`${referenceApiBase}/api/academic/records?kind=schedule`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });

@@ -17,8 +17,10 @@ kehadiran asrama dan jumlah kehadiran pada jurnal KBM.
 Izin tab, daftar santri, pencatatan dan penguncian dapat diatur per akun.
 Akun dengan pengaturan Akademik yang sudah dikustomisasi perlu mengaktifkan
 tab dan izin ekspor baru secara eksplisit. Wali kelas memerlukan penugasan semester dan unit
-yang sesuai. Pencatatan ini memerlukan koneksi. Antrean luring jurnal tetap
-menggunakan alurnya sendiri.
+yang sesuai. Pada perangkat tepercaya, kelas dan tanggal terakhir dapat
+digunakan untuk mencatat santri yang belum ditandai melalui salinan luring.
+Koreksi dan penguncian memerlukan koneksi. Lihat
+[mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
 
 Kontrak database berada pada migrasi `20270707000000_academic_class_attendance.sql`
 dan `20270708000000_academic_attendance_permission_opt_in.sql`. Perubahan

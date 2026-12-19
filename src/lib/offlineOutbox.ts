@@ -2,8 +2,8 @@
 export type OfflineScope = { tenantId: string; actorId: string };
 export type OutboxState = "pending" | "leased" | "blocked";
 export type OutboxBlockReason = "conflict" | "access" | "invalid" | "local" | "rejected";
-export type OfflineOperation = "tahfidz" | "boarding-attendance" | "boarding-permit" | "boarding-discipline" | "academic-journal" | "academic-assessment" | "hris-attendance" | "library-circulation" | "lms-submission" | "communication-ticket";
-const offlineOperations: ReadonlySet<string> = new Set(["tahfidz", "boarding-attendance", "boarding-permit", "boarding-discipline", "academic-journal", "academic-assessment", "hris-attendance", "library-circulation", "lms-submission", "communication-ticket"]);
+export type OfflineOperation = "tahfidz" | "boarding-attendance" | "boarding-permit" | "boarding-discipline" | "academic-journal" | "academic-assessment" | "academic-class-attendance" | "hris-attendance" | "library-circulation" | "lms-submission" | "communication-ticket";
+const offlineOperations: ReadonlySet<string> = new Set(["tahfidz", "boarding-attendance", "boarding-permit", "boarding-discipline", "academic-journal", "academic-assessment", "academic-class-attendance", "hris-attendance", "library-circulation", "lms-submission", "communication-ticket"]);
 type Entry = {
   id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number; queueOrder?: number;
   state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number; kind?: OfflineOperation;
@@ -92,7 +92,7 @@ export function setOfflineDeviceEnabled(scope: OfflineScope, enabled: boolean) {
   if (enabled) localStorage.setItem(key, "1"); else localStorage.removeItem(key);
   window.dispatchEvent(new Event(OFFLINE_PREF_CHANGED));
 }
-type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | "academic-schedule" | "academic-journal" | "academic-assessment" | "library-catalog" | "library-circulation" | "lms-catalog" | "lms-submissions" | "boarding-permit-students" | "boarding-discipline-students" | "finance-bills" | `boarding-attendance:${string}` | `hris-attendance:${string}` | `cbt-draft:${string}`;
+type ReferenceName = "tahfidz-roster" | "tahfidz-surahs" | "profile" | "academic-schedule" | "academic-journal" | "academic-assessment" | "academic-class-attendance" | "library-catalog" | "library-circulation" | "lms-catalog" | "lms-submissions" | "boarding-permit-students" | "boarding-discipline-students" | "finance-bills" | `boarding-attendance:${string}` | `hris-attendance:${string}` | `cbt-draft:${string}`;
 export async function writeOfflineReference(scope: OfflineScope, name: ReferenceName, data: unknown, validUntil?: number) {
   if (!offlineDeviceEnabled(scope)) return;
   const key = offlineScopeKey(scope), id = key + ":" + name;

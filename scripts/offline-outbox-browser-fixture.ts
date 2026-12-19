@@ -7,6 +7,7 @@ import { describeOfflineConflict } from "../src/lib/offlineConflictReview";
 import { clearOfflineTahfidzRoster, loadOfflineTahfidzRoster, saveOfflineTahfidzRoster } from "../src/lib/offlineTahfidzRoster";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
 import { canQueueAssessment, loadOfflineAssessment, saveOfflineAssessment } from "../src/lib/offlineAcademicAssessment";
+import { canQueueClassAttendance, loadOfflineClassAttendance, queueOfflineClassAttendance, saveOfflineClassAttendance } from "../src/lib/offlineAcademicClassAttendance";
 import { canQueueCommunicationTicket, queueCommunicationTicket } from "../src/lib/offlineCommunicationTickets";
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
@@ -57,6 +58,31 @@ async function run() {
   assert(await readOfflineReference(scope, "hris-attendance:2026-11-01") === null, "staff reference expiry");
   const teacher = { tenantId: scope.tenantId, uid: scope.actorId, role: "Ustadz" as const,
     unitId: "unit-a", organizationUnitId: "org-a", modulePermissions: { "academic.tab.schedule": true } };
+  const attendanceUser = { ...teacher, modulePermissions: { "academic.tab.attendance": true,
+    "academic.field.attendance-roster": true, "academic.action.record-attendance": true } };
+  const attendanceStudent = crypto.randomUUID();
+  const attendanceInput = { date: "2026-11-01", classId: "KELAS-A", className: "Kelas A", revision: 3, locked: false,
+    students: [{ id: attendanceStudent, name: "Santri Uji", status: null },
+      { id: crypto.randomUUID(), name: "Sudah Dicatat", status: "Hadir" as const }] };
+  assert(canQueueClassAttendance(attendanceUser), "class attendance permission");
+  await saveOfflineClassAttendance(attendanceUser, attendanceInput);
+  const classRef = await loadOfflineClassAttendance(attendanceUser);
+  assert(classRef?.students.length === 1 && classRef.students[0].id === attendanceStudent && classRef.revision === 3, "unmarked class projection");
+  assert(await loadOfflineClassAttendance({ ...attendanceUser, uid: other.actorId }) === null, "class account isolation");
+  assert(await loadOfflineClassAttendance({ ...attendanceUser, unitId: "unit-b" }) === null, "class unit isolation");
+  assert(await loadOfflineClassAttendance({ ...attendanceUser, modulePermissions: { ...attendanceUser.modulePermissions,
+    "academic.action.record-attendance": false } }) === null, "class permission revoked");
+  const queuedClass = await Promise.allSettled([
+    queueOfflineClassAttendance(attendanceUser, { [attendanceStudent]: "Hadir" }),
+    queueOfflineClassAttendance(attendanceUser, { [attendanceStudent]: "Izin" }),
+  ]);
+  assert(queuedClass.filter(r => r.status === "fulfilled").length === 1, "class concurrent queue lock");
+  const classQueue = await readQueuedOffline(scope, "academic-class-attendance");
+  assert(classQueue.length === 1 && classQueue[0].record.requestId === classQueue[0].record.clientRequestId
+    && classQueue[0].record.revision === 3, "class stable request and revision");
+  await syncOfflineOperations(scope, async kind => { assert(kind === "academic-class-attendance", "class routing"); return 409; });
+  assert((await readQueuedOffline(scope, "academic-class-attendance"))[0].state === "blocked", "class conflict held");
+  await discardBlockedOffline(scope, classQueue[0].id);
   const schedule = [{ id: "schedule-1", subject: "Matematika", day: "Senin", time: "07:00 - 08:00",
     className: "A", teacherName: "Pengajar", room: "R1", organizationUnitName: "Unit A", secret: "jangan simpan" }];
   assert(!("secret" in projectOfflineSchedule(schedule)[0]), "schedule projection");

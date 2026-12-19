@@ -10,6 +10,7 @@ import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlinePr
 import { canReadOfflineBills } from "../lib/offlineFinanceBills";
 import { canQueueLmsSubmission } from "../lib/offlineLmsSubmissions";
 import { canQueueAssessment } from "../lib/offlineAcademicAssessment";
+import { canQueueClassAttendance } from "../lib/offlineAcademicClassAttendance";
 import { canQueueCommunicationTicket } from "../lib/offlineCommunicationTickets";
 import { canQueueBoardingDiscipline } from "../lib/offlineBoardingDiscipline";
 import { describeOfflineConflict, offlineOperationLabels } from "../lib/offlineConflictReview";
@@ -69,9 +70,10 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
       : kind === "tahfidz" ? "/api/tahfidz/records"
       : kind === "academic-journal" ? "/api/academic/journal"
       : kind === "academic-assessment" ? "/api/academic/assessment"
+      : kind === "academic-class-attendance" ? "/api/academic/class-attendance"
       : kind === "communication-ticket" ? "/api/communication/tickets"
       : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
-    const body = kind === "communication-ticket" ? { ...record, offlineScope: scope }
+    const body = kind === "communication-ticket" || kind === "academic-class-attendance" ? { ...record, offlineScope: scope }
       : kind === "lms-submission" ? { requestId: record.clientRequestId, responseText: record.responseText, resourceUrl: record.resourceUrl, offlineScope: scope }
       : kind === "library-circulation"
       ? { [libraryReturn ? "return" : "checkout"]: record.payload, offlineScope: scope }
@@ -81,6 +83,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
       body: JSON.stringify(body), cache: "no-store" });
     if (!response.ok) return response.status;
     const result = await response.json().catch(() => null);
+    if (kind === "academic-class-attendance") return Number.isSafeInteger(result?.revision) ? response.status : 503;
     if (kind === "lms-submission") return typeof result?.id === "string" ? response.status : 503;
     if (kind === "boarding-permit") return typeof result?.permitId === "string" ? response.status : 503;
     if (kind === "boarding-discipline") return typeof result?.incidentId === "string" ? response.status : 503;
@@ -107,6 +110,7 @@ export function OfflineSyncStatus() {
       && isRolePermissionAllowed(role, "boarding.action.request-permit", user.modulePermissions))
     || canQueueLmsSubmission(user)
     || canQueueAssessment(user)
+    || canQueueClassAttendance(user)
     || canQueueCommunicationTicket(user)
     || canQueueBoardingDiscipline(user)
     || canReadOfflineBills(user)

@@ -5,6 +5,9 @@ import { isRolePermissionAllowed } from "../rbac";
 import { toERPUserMessage } from "../utils/userMessages";
 import { academicClassAttendanceReport } from "../lib/academicClassAttendanceReport";
 import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
+import { OfflineAcademicClassAttendance, CLASS_ATTENDANCE_REFERENCE_CHANGED } from "./OfflineAcademicClassAttendance";
+import { saveOfflineClassAttendance } from "../lib/offlineAcademicClassAttendance";
+import { OFFLINE_PREF_CHANGED, OUTBOX_SYNCED, removeOfflineReference } from "../lib/offlineOutbox";
 
 const STATUSES = ["Hadir", "Sakit", "Izin", "Alfa", "Terlambat"] as const;
 type Status = typeof STATUSES[number];
@@ -29,7 +32,7 @@ async function api(query: URLSearchParams, body?: unknown) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Kehadiran belum dapat diproses.");
+  if (!response.ok) throw Object.assign(new Error(data.error || "Kehadiran belum dapat diproses."), { status: response.status });
   return data;
 }
 export function AcademicClassAttendance() {
@@ -50,6 +53,15 @@ export function AcademicClassAttendance() {
   const [refresh, setRefresh] = useState(0);
   const pending = useRef<{ fingerprint: string; id: string } | null>(null);
   useEffect(() => {
+    const reload = () => {
+      if (Object.keys(draft).length) { setNotice("Data mungkin berubah. Simpan atau muat ulang setelah meninjau perubahan."); return; }
+      setRefresh(v => v + 1);
+    };
+    window.addEventListener(OFFLINE_PREF_CHANGED, reload);
+    window.addEventListener(OUTBOX_SYNCED, reload);
+    return () => { window.removeEventListener(OFFLINE_PREF_CHANGED, reload); window.removeEventListener(OUTBOX_SYNCED, reload); };
+  }, [draft]);
+  useEffect(() => {
     let live = true;
     setClasses([]); setClassId(""); setSnapshot(null); setDraft({}); setReason(""); setError(""); setBusy(true);
     api(new URLSearchParams({ date })).then(data => {
@@ -68,11 +80,22 @@ export function AcademicClassAttendance() {
     setSnapshot(null); setDraft({}); setReason(""); setError("");
     if (!classId) return () => { live = false; };
     setBusy(true);
-    load().then(data => { if (live && data) setSnapshot(data); })
-      .catch(e => { if (live) setError(toERPUserMessage(e, "Kehadiran belum dapat dimuat.")); })
+    load().then(data => {
+      if (!live || !data) return;
+      setSnapshot(data);
+      const selected = classes.find(c => c.id === classId);
+      if (user && selected) void saveOfflineClassAttendance(user, { ...data, date, classId, className: selected.name })
+        .then(() => window.dispatchEvent(new Event(CLASS_ATTENDANCE_REFERENCE_CHANGED))).catch(() => {});
+    })
+      .catch(e => {
+        if (live) setError(toERPUserMessage(e, "Kehadiran belum dapat dimuat."));
+        if (user && [401, 403, 404].includes(e?.status)) void removeOfflineReference(
+          { tenantId: user.tenantId, actorId: user.uid }, "academic-class-attendance")
+          .then(() => window.dispatchEvent(new Event(CLASS_ATTENDANCE_REFERENCE_CHANGED))).catch(() => {});
+      })
       .finally(() => { if (live) setBusy(false); });
     return () => { live = false; };
-  }, [load, classId, refresh]);
+  }, [load, classId, refresh, classes, user]);
   const save = async (action: "mark" | "lock" | "unlock") => {
     if (!snapshot || busy) return;
     const changes = action === "mark" ? Object.entries(draft).map(([id, status]) => ({ id, status })).sort((a,b) => a.id.localeCompare(b.id)) : [];
@@ -82,6 +105,8 @@ export function AcademicClassAttendance() {
     setBusy(true); setError(""); setNotice("");
     try {
       await api(new URLSearchParams(), { ...payload, requestId: pending.current.id });
+      if (user) void removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "academic-class-attendance")
+        .then(() => window.dispatchEvent(new Event(CLASS_ATTENDANCE_REFERENCE_CHANGED))).catch(() => {});
       pending.current = null;
       setNotice(action === "mark" ? "Kehadiran tersimpan." : action === "lock" ? "Kehadiran dikunci." : "Kunci dibuka.");
       setRefresh(v => v + 1);
@@ -105,6 +130,7 @@ export function AcademicClassAttendance() {
   const correction = Boolean(snapshot?.students.some(s => s.status && draft[s.id] && draft[s.id] !== s.status));
   const complete = Boolean(snapshot?.students.length && snapshot.students.every(s => s.status));
   return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+    {user && <OfflineAcademicClassAttendance user={user} />}
     <div><h2 className="text-lg font-semibold">Kehadiran Kelas</h2><p className="text-sm text-slate-500">Catat kehadiran harian per santri. Wali kelas mengakses kelas yang ditugaskan.</p></div>
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="grid gap-1 text-sm">Tanggal<input type="date" className={field} value={date} disabled={busy} onChange={e => { if (e.target.value && discardDraft()) { setNotice(""); setDate(e.target.value); } }} /></label>
