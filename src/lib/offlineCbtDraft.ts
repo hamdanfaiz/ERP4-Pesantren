@@ -6,7 +6,7 @@ export type CbtDraftTab = { id: string; close: () => void };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const tabKey = "erp4.cbt-draft-tab";
 
-// A duplicated tab can inherit sessionStorage. Hold an exclusive lock for the
+// A duplicated tab can inherit its pointer. Hold an exclusive lock for the
 // lifetime of the tab so that two tabs never write the same local draft.
 export async function openCbtDraftTab(): Promise<CbtDraftTab | null> {
   if (!navigator.locks || !globalThis.crypto?.randomUUID) return null;
