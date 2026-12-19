@@ -15,7 +15,7 @@ import { Pph23Estimator } from "./Pph23Estimator";
 import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
 import { PpnEstimator } from "./PpnEstimator";
 import { prepareAccountingTaxDraft, type PreparedTaxType } from "../lib/accountingTaxDraft";
-import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
+import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, nonprofitReleaseSection, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
 import { emkmComparativeTable, emkmReportTable } from "../utils/accountingEmkmReports";
 import { compareConsolidations, type ConsolidationReport } from "../utils/accountingConsolidationComparison";
 import { privateEntityComparativeTable, privateEntityReport } from "../utils/accountingPrivateEntityReports";
@@ -2429,7 +2429,9 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope }: {
   const [report, setReport] = useState<NonprofitReport>("bundle");
   const [error, setError] = useState("");
   const sections = nonprofitSections(snapshot, notes);
-  const visible = report === "bundle" ? Object.values(sections) : [sections[report]];
+  const releases = nonprofitReleaseSection(snapshot);
+  const visible = report === "bundle" ? [...Object.values(sections), ...(releases ? [releases] : [])]
+    : [sections[report], ...((report === "notes" || report === "changes") && releases ? [releases] : [])];
   async function exportReport(format: "pdf" | "xlsx") {
     setError("");
     try {

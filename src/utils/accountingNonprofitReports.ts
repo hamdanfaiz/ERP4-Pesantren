@@ -7,6 +7,8 @@ export type NonprofitSnapshot = {
   rows: StatementRow[]; cashFlows: { category: string; receipt: string; payment: string }[];
   openingCash: string; closingCash: string; unmapped: number; untaggedCash: number;
   balanced?: boolean; cashReconciled?: boolean; invalidInternal?: number;
+  releaseDisclosures?: Array<{ id: string; number: number; date: string; fromFund: string; toFund: string;
+    evidence: string; amount: string; movement: string }>;
 };
 export const nonprofitReports = [
   { id: "bundle", name: "Paket laporan nonlaba" },
@@ -19,6 +21,13 @@ export const nonprofitReports = [
 export type NonprofitReport = typeof nonprofitReports[number]["id"];
 const text = (value: string): ExportCell => ({ text: value });
 const amount = (value: bigint): ExportCell => ({ text: value.toString(), numeric: true });
+
+export function nonprofitReleaseSection(snapshot: NonprofitSnapshot): ExportSection | null {
+  if (!snapshot.releaseDisclosures?.length) return null;
+  return { title: "Pengungkapan pelepasan dana", headers: ["Tanggal", "Jurnal", "Dari dana", "Ke dana", "Jenis", "Nominal", "Dasar"],
+    rows: snapshot.releaseDisclosures.map(r => [text(r.date), text(String(r.number)), text(r.fromFund), text(r.toFund),
+      text(r.movement), amount(BigInt(r.amount)), text(r.evidence)]) };
+}
 
 // Presentation uses the approved account and fund mappings in the report snapshot.
 export function nonprofitSections(snapshot: NonprofitSnapshot, notes: string): Record<Exclude<NonprofitReport, "bundle">, ExportSection> {
@@ -64,6 +73,7 @@ export function nonprofitSections(snapshot: NonprofitSnapshot, notes: string): R
 
 export function nonprofitReportTable(snapshot: NonprofitSnapshot, notes: string, report: NonprofitReport, scope: string): ExportTable {
   const sections = nonprofitSections(snapshot, notes);
+  const releases = nonprofitReleaseSection(snapshot);
   const selected = report === "bundle" ? sections.position : sections[report];
   return {
     title: report === "bundle" ? "Paket laporan nonlaba" : selected.title,
@@ -72,8 +82,9 @@ export function nonprofitReportTable(snapshot: NonprofitSnapshot, notes: string,
       ...(snapshot.unmapped || snapshot.untaggedCash || snapshot.invalidInternal || snapshot.balanced === false || snapshot.cashReconciled === false
         ? ["Draf: pemetaan, keseimbangan atau rekonsiliasi perlu diperiksa."] : [])],
     headers: selected.headers, rows: selected.rows,
-    sections: report === "bundle" ? [sections.performance, sections.changes, sections.cash, sections.notes, reportNoteAmounts(snapshot.rows)]
-      : report === "notes" ? [reportNoteAmounts(snapshot.rows)] : [],
+    sections: report === "bundle" ? [sections.performance, sections.changes, sections.cash, sections.notes, reportNoteAmounts(snapshot.rows), ...(releases ? [releases] : [])]
+      : report === "notes" ? [reportNoteAmounts(snapshot.rows), ...(releases ? [releases] : [])]
+      : report === "changes" && releases ? [releases] : [],
     separateSheets: report === "bundle" || report === "notes",
   };
 }
@@ -132,8 +143,10 @@ export function nonprofitComparativeTable(current: NonprofitComparisonSnapshot, 
   const notes: ExportSection = { title: "Catatan atas laporan keuangan", headers: ["Periode", "Catatan"],
     rows: [[text(current.startsOn), text(currentNotes || "Catatan belum diisi.")],
       [text(previous.startsOn), text(previousNotes || "Catatan belum diisi.")]] };
+  const releases: ExportSection = { title: "Pelepasan dana komparatif", headers: ["Periode", "Tanggal", "Jurnal", "Dari dana", "Ke dana", "Jenis", "Nominal", "Dasar"],
+    rows: [current, previous].flatMap(s => (nonprofitReleaseSection(s)?.rows || []).map(row => [text(s.startsOn), ...row])) };
   return { title: "Laporan nonlaba komparatif", subtitle: `${current.startsOn} – ${current.endsOn} dibanding ${previous.startsOn} – ${previous.endsOn} · ${scope}`,
     summary: ["Penyajian nonlaba · ISAK 335"], headers: position.headers, rows: position.rows,
     sections: [performance, changes, cash, notes, reportNoteAmounts(current.rows, current.endsOn),
-      reportNoteAmounts(previous.rows, previous.endsOn)], separateSheets: true };
+      reportNoteAmounts(previous.rows, previous.endsOn), ...(releases.rows.length ? [releases] : [])], separateSheets: true };
 }

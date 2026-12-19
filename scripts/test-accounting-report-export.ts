@@ -63,6 +63,13 @@ const nonprofitParts = nonprofitSections(nonprofit, "Kebijakan uji");
 assert.equal(nonprofitParts.performance.rows.at(-1)?.at(-1)?.text, "30");
 assert.deepEqual(nonprofitParts.cash.rows.slice(-2).map(r => r.at(-1)?.text), ["70", "100"]);
 const nonprofitBook = unzipSync(accountingWorkbook(nonprofitReportTable(nonprofit, "Kebijakan uji", "bundle", "Semua unit")));
+const disclosedNonprofit = { ...nonprofit, releaseDisclosures: [
+  { id: "r1", number: 12, date: "2026-06-01", fromFund: "Terikat", toFund: "Bebas", evidence: "Bukti uji", amount: "60", movement: "Pelepasan" },
+  { id: "r1", number: 12, date: "2026-07-01", fromFund: "Terikat", toFund: "Bebas", evidence: "Koreksi uji", amount: "-60", movement: "Pembalikan" },
+] };
+const disclosedBook = unzipSync(accountingWorkbook(nonprofitReportTable(disclosedNonprofit, "Catatan", "bundle", "Semua unit")));
+assert.match(strFromU8(disclosedBook["xl/workbook.xml"]), /Pengungkapan pelepasan dana/);
+assert.ok(nonprofitReportTable(disclosedNonprofit, "", "changes", "").sections?.[0].rows.some(r => r[5].text === "-60"));
 assert.equal(Object.keys(nonprofitBook).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).length, 6);
 assert.match(strFromU8(nonprofitBook["xl/workbook.xml"]), /Catatan atas laporan keuangan/);
 assert.match(strFromU8(nonprofitBook["xl/worksheets/sheet5.xml"]), /Kebijakan uji/);
