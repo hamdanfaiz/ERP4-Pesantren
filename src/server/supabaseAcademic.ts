@@ -1031,6 +1031,16 @@ export async function getAcademicClassAttendance(actor: AttendanceActor, date: u
     throw new SupabaseAcademicError(503, "Kehadiran belum dapat dimuat.");
   return result;
 }
+export async function academicClassAttendanceTrend(actor: AttendanceActor, from: unknown, to: unknown, classId: unknown) {
+  const start = attendanceArguments(actor, from), end = attendanceArguments(actor, to);
+  const days = (Date.parse(String(end.d)) - Date.parse(String(start.d))) / 86400000;
+  if (days < 0 || days > 30) throw new SupabaseAcademicError(400, "Rentang maksimal 31 hari.");
+  const result = await request("/rest/v1/rpc/academic_class_attendance_trend", {
+    method: "POST", body: JSON.stringify({ t: start.t, a: start.a, r: start.r, c: attendanceClass(classId), starts: start.d, ends: end.d }),
+  });
+  if (!result || !Array.isArray(result.rows)) throw new SupabaseAcademicError(503, "Tren kehadiran belum dapat dimuat.");
+  return result;
+}
 export async function saveAcademicClassAttendance(actor: AttendanceActor, input: Record<string, unknown>) {
   const args = attendanceArguments(actor, input.date);
   if (!Number.isInteger(input.revision) || Number(input.revision) < 0 || typeof input.requestId !== "string" || !isUuid(input.requestId)

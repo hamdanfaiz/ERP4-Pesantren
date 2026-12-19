@@ -28,3 +28,15 @@ memakai revisi dan ID permintaan untuk menolak konflik dan mengulang permintaan
 yang sama secara aman. Riwayat perubahan disimpan pada tabel peristiwa.
 Uji transaksi dan isolasi tersedia di
 `supabase/tests/academic_class_attendance.test.sql`.
+
+### Tren lintas tanggal
+
+Pilih kelas, lalu tentukan rentang hingga 31 hari pada Tren Kehadiran Kelas.
+Persentase menghitung Hadir dan Terlambat terhadap seluruh status yang tercatat.
+Hari tanpa catatan tidak dianggap alfa. Ekspor PDF dan Excel tersedia bagi
+pengguna dengan izin ekspor. Wali kelas hanya dapat membaca kelas dan unit yang
+diizinkan pada setiap tanggal dalam rentang.
+
+API: `GET /api/academic/class-attendance-trend`. Kontrak dan pengujian isolasi
+tersedia di `supabase/migrations/20270714000000_academic_class_attendance_trends.sql`
+dan `supabase/tests/academic_class_attendance_trends.test.sql`.
