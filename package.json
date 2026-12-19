@@ -87,6 +87,7 @@
     "test:foundation-reporting-advisory": "tsx scripts/test-foundation-reporting-advisory.ts",
     "test:fund-period-report": "tsx scripts/test-fund-period-report.ts",
     "test:finance-bill-email": "tsx scripts/test-finance-bill-email.ts",
+    "test:communication-email": "tsx scripts/test-communication-email.ts",
     "test:payment-gateway": "tsx scripts/test-payment-gateway.ts",
     "test:payment-gateway-browser": "node scripts/test-payment-gateway-browser.mjs",
     "test:offline-deadline": "tsx scripts/test-offline-deadline.ts",

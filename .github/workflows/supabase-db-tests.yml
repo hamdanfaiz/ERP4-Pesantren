@@ -615,6 +615,8 @@ jobs:
         run: npm run test:fund-period-report
       - name: Verify scheduled billing email with a synthetic provider
         run: npm run test:finance-bill-email
+      - name: Test announcement email delivery
+        run: npm run test:communication-email
       - name: Verify payment gateway adapter and simulator
         run: npm run test:payment-gateway
       - name: Verify payment gateway in Chrome with synthetic responses

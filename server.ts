@@ -12,6 +12,7 @@ import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { billEmailConfig, billEmailList, cancelBillEmail, cancelBillEmailSeries, dispatchBillEmails, scheduleBillEmail, scheduleBillEmailSeries } from "./src/server/financeBillEmail";
+import { communicationEmailConfig, dispatchCommunicationEmails } from "./src/server/communicationEmail";
 import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
 import { midtransConfigs, midtransNotificationConfig } from "./src/server/midtransVirtualAccount";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
@@ -5752,7 +5753,9 @@ async function startServer() {
         return res.status(403).json({ error: "Akses ke bagian pengumuman tidak diberikan kepada akun Anda." });
       }
       const announcements = await listCommunicationAnnouncements(actor.tenantId, actor);
-      return res.json({ announcements });
+      const emailAvailable = Boolean(communicationEmailConfig()?.tenants.includes(actor.tenantId.toLowerCase())
+        && isRolePermissionAllowed(actor.role as UserRole, "communication.action.send-announcement-email", actor.modulePermissions));
+      return res.json({ announcements, emailAvailable });
     } catch (error) {
       return communicationRouteError(res, error);
     }
@@ -7219,6 +7222,18 @@ async function startServer() {
       };
       void dispatch();
       setInterval(() => void dispatch(), 60_000).unref();
+      if (communicationEmailConfig()) {
+        let sending = false;
+        const send = async () => {
+          if (sending) return;
+          sending = true;
+          try { await dispatchCommunicationEmails(); }
+          catch { console.warn("Antrean email pengumuman belum dapat diproses."); }
+          finally { sending = false; }
+        };
+        void send();
+        setInterval(() => void send(), 60_000).unref();
+      }
     }
   });
 }

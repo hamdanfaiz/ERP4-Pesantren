@@ -331,3 +331,12 @@ Pembaruan 19 Desember 2026: tren kehadiran akademik lintas tanggal tersedia
 pada kelas berizin dengan ekspor agregat dan batas rentang 31 hari. Hari tanpa
 catatan ditampilkan terpisah. Kontrak diuji melalui
 `academic_class_attendance_trends.test.sql`.
+
+### Pemberitahuan email pengumuman
+
+Penerbit berizin dapat memilih pemberitahuan email saat menerbitkan atau
+menjadwalkan pengumuman. Antrean memeriksa kembali penerima dan izin penerbit.
+Pengiriman memakai konfigurasi server per pesantren dan penyedia Resend.
+Lihat [panduan](../10_MODULES/COMMUNICATION_ANNOUNCEMENT_EMAIL.md) dan
+`communication_announcement_email.test.sql`. Pengiriman nyata memerlukan
+konfigurasi penyedia yang sah.

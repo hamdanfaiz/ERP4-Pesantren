@@ -255,6 +255,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "communication.tab.templates": ["Admin", "SuperAdmin"],
   "communication.action.publish-announcement": ["Admin", "SuperAdmin"],
   "communication.action.attach-announcement": ["Admin", "SuperAdmin"],
+  "communication.action.send-announcement-email": ["Admin", "SuperAdmin"],
   "communication.action.manage-templates": ["Admin", "SuperAdmin"],
   "communication.action.acknowledge-announcement": ["Walisantri"],
   "communication.action.create-ticket": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
@@ -746,6 +747,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
 
   "communication.action.publish-announcement": ["communication.tab.announcements"],
   "communication.action.attach-announcement": ["communication.tab.announcements"],
+  "communication.action.send-announcement-email": ["communication.tab.announcements"],
   "communication.action.manage-templates": ["communication.tab.templates"],
   "communication.action.acknowledge-announcement": ["communication.tab.announcements"],
   "communication.action.create-ticket": ["communication.tab.helpdesk"],
@@ -1256,6 +1258,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "academic.field.student-identifiers",
   "communication.action.publish-announcement",
   "communication.action.attach-announcement",
+  "communication.action.send-announcement-email",
   "communication.action.manage-templates",
   "communication.action.acknowledge-announcement",
   "communication.action.create-ticket",
