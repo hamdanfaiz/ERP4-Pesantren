@@ -9,6 +9,7 @@ import { supabaseRuntimeEnabled } from "../runtimeBackend";
 import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlineProfile";
 import { canReadOfflineBills } from "../lib/offlineFinanceBills";
 import { canQueueLmsSubmission } from "../lib/offlineLmsSubmissions";
+import { canQueueAssessment } from "../lib/offlineAcademicAssessment";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
   pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
@@ -31,6 +32,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
       : kind === "library-circulation" ? (libraryReturn ? "/api/library/returns" : "/api/library/checkout")
       : kind === "tahfidz" ? "/api/tahfidz/records"
       : kind === "academic-journal" ? "/api/academic/journal"
+      : kind === "academic-assessment" ? "/api/academic/assessment"
       : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
     const body = kind === "lms-submission" ? { requestId: record.clientRequestId, responseText: record.responseText, resourceUrl: record.resourceUrl, offlineScope: scope }
       : kind === "library-circulation"
@@ -44,7 +46,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
     if (kind === "lms-submission") return typeof result?.id === "string" ? response.status : 503;
     if (kind === "boarding-permit") return typeof result?.permitId === "string" ? response.status : 503;
     if (kind === "library-circulation") return result?.success === true && typeof result.circulationId === "string" ? response.status : 503;
-    if (kind === "academic-journal" || kind === "hris-attendance") return typeof result?.id === "string" ? response.status : 503;
+    if (kind === "academic-journal" || kind === "academic-assessment" || kind === "hris-attendance") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
     return confirmed && typeof result.recordId === "string" ? response.status : 503;
   });
@@ -65,6 +67,7 @@ export function OfflineSyncStatus() {
       && isRolePermissionAllowed(role, "boarding.tab.permits", user.modulePermissions)
       && isRolePermissionAllowed(role, "boarding.action.request-permit", user.modulePermissions))
     || canQueueLmsSubmission(user)
+    || canQueueAssessment(user)
     || canReadOfflineBills(user)
     || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)
     || (isRolePermissionAllowed(role, "hris.tab.attendance", user.modulePermissions)

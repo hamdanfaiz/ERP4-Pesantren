@@ -754,6 +754,7 @@ export async function saveSupabaseAcademicRecord(
   value: unknown,
   unitsEnabled = false,
   actorUnitId?: string,
+  offlineFirst = false,
 ) {
   const tenantId = await resolveTenantId(tenantIdentifier);
   if (!isUuid(actorId)) throw new SupabaseAcademicError(403, "Akun Supabase tidak valid.");
@@ -764,6 +765,7 @@ export async function saveSupabaseAcademicRecord(
   const id = item.id == null || item.id === "" ? null : String(item.id).trim();
   const requestId = String(item.clientRequestId || "").trim();
   if ((id && !isUuid(id)) || !isUuid(requestId)) throw new SupabaseAcademicError(400, "ID record atau kunci idempotensi tidak valid.");
+  if (offlineFirst && (kind !== "assessment" || id)) throw new SupabaseAcademicError(400, "Antrean hanya dapat menambahkan penilaian baru.");
   if (!["Admin", "SuperAdmin", "Ustadz"].includes(role)) throw new SupabaseAcademicError(403, "Role ini tidak dapat mengelola data akademik.");
 
   let record: Row;
@@ -833,8 +835,16 @@ export async function saveSupabaseAcademicRecord(
       studentClassName = String(studentClass.name || studentClassName);
       scopedReferences.push(studentClass);
     }
+    if (offlineFirst && (typeof item.expectedClassName !== "string" || item.expectedClassName !== studentClassName
+      || String(item.expectedUnitId || "") !== relationshipUnitId)) {
+      throw new SupabaseAcademicError(409, "Kelas atau unit santri telah berubah. Tinjau penilaian sebelum mencatat ulang.");
+    }
     let score = Number(item.score);
     let kktpThreshold = await academicKktpThreshold(tenantId);
+    if (offlineFirst && !item.diniyahRuleId && (typeof item.expectedThreshold !== "number" || item.expectedThreshold !== kktpThreshold))
+      throw new SupabaseAcademicError(409, "Ambang penilaian telah berubah. Tinjau penilaian sebelum mencatat ulang.");
+    if (offlineFirst && !item.diniyahRuleId && (item.score == null || String(item.score).trim() === ""))
+      throw new SupabaseAcademicError(400, "Nilai wajib diisi.");
     let diniyah: Row = {};
     if (item.diniyahRuleId) {
       const ruleId = String(item.diniyahRuleId);
@@ -846,6 +856,14 @@ export async function saveSupabaseAcademicRecord(
         throw new SupabaseAcademicError(400, "Aturan Diniyah tidak sesuai dengan mata pelajaran.");
       }
       const rule = diniyahRuleRow(rows[0]);
+      if (offlineFirst) {
+        const latest = await request("/rest/v1/academic_diniyah_rules?" + new URLSearchParams({
+          select: "id", tenant_id: "eq." + tenantId, subject_id: "eq." + subjectReference.id,
+          curriculum_id: "eq." + rule.curriculumId, order: "version.desc", limit: "1",
+        }).toString());
+        if (!Array.isArray(latest) || latest[0]?.id !== rule.id)
+          throw new SupabaseAcademicError(409, "Aturan Diniyah telah berubah. Tinjau penilaian sebelum mencatat ulang.");
+      }
       const curriculum = await activeAcademicReference(tenantId, rule.curriculumId, "academic_curriculum", "kurikulum");
       scopedReferences.push(curriculum);
       const scores = item.diniyahScores as DiniyahComponents;
@@ -866,6 +884,7 @@ export async function saveSupabaseAcademicRecord(
       ...(student.class_id ? { classReferenceId: String(student.class_id) } : {}),
       teacherName: String(teacher.display_name),
       category, score, remedialStatus: score < kktpThreshold ? "Needed" : "None", ...diniyah,
+      ...(offlineFirst ? { _offlineFirst: true } : {}),
     };
   }
   if (unitsEnabled) {

@@ -246,6 +246,7 @@ import {
   getSupabaseUnmappedAcademicClasses,
   listAcademicDiniyahRules,
   saveAcademicDiniyahRule,
+  academicKktpThreshold,
   saveSupabaseAcademicRecord,
   SupabaseAcademicError,
 } from "./src/server/supabaseAcademic";
@@ -1814,6 +1815,20 @@ async function startServer() {
     } catch (error) { return academicRouteError(res, error); }
   });
 
+  app.get("/api/academic/offline-assessment-reference", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadAcademicActor(String((req as any).user?.uid || ""));
+      if (!canReadAcademicStudentRoster(actor.role, actor.modulePermissions)
+        || !["academic.tab.assessment", "academic.action.write-assessment"].every(p =>
+          isRolePermissionAllowed(actor.role as UserRole, p, actor.modulePermissions))) {
+        return res.status(403).json({ error: "Akses penilaian tidak diberikan." });
+      }
+      return res.json({ threshold: await academicKktpThreshold(actor.tenantId) });
+    } catch (error) { return academicRouteError(res, error); }
+  });
+
   app.get("/api/academic/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -2078,7 +2093,7 @@ async function startServer() {
       const permission = permissionByKind[req.params.kind];
       const tabPermission = tabByKind[req.params.kind];
       const scope = req.body?.offlineScope;
-      if (scope !== undefined && (req.params.kind !== "journal" || !scope
+      if (scope !== undefined && (!["journal", "assessment"].includes(req.params.kind) || !scope
         || scope.tenantId !== actor.tenantId || scope.actorId !== uid)) {
         return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
       }
@@ -2090,7 +2105,7 @@ async function startServer() {
       }
       const result = await saveSupabaseAcademicRecord(
         actor.tenantId, actor.uid, actor.role, req.params.kind, req.body?.record,
-        enterpriseUnitsRuntimeEnabled, actor.organizationUnitId,
+        enterpriseUnitsRuntimeEnabled, actor.organizationUnitId, scope !== undefined && req.params.kind === "assessment",
       );
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return academicRouteError(res, error); }

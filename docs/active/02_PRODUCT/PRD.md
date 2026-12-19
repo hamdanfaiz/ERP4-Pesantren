@@ -204,3 +204,6 @@ Santri berizin dapat menyimpan jawaban teks pertama dari tugas yang dimuat saat 
 ### Pemulihan jawaban CBT
 
 Ujian yang sudah dimulai secara daring dapat menyimpan draf jawaban terenkripsi pada perangkat tepercaya yang mendukung penyimpanan browser. Setelah koneksi pulih, jawaban disinkronkan selama tenggat masih berlaku. Penyimpanan dan pengumpulan membandingkan jawaban terakhir untuk mencegah tab atau perangkat lain menimpa perubahan. Konflik memerlukan peninjauan dan pemuatan jawaban server. Lihat [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md) untuk batas pemulihan.
+### Penilaian Akademik luring
+
+Petugas berizin dapat mengantrekan penilaian baru dari referensi terakhir pada perangkat tepercaya. Sinkronisasi memeriksa ulang kelas, unit, izin, ambang dan versi aturan. Penilaian sejenis yang sudah tercatat ditahan untuk ditinjau. Rincian tersedia pada [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).

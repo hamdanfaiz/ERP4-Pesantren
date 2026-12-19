@@ -130,6 +130,26 @@ async function main() {
     const assessment = await call(manager, '/api/academic/assessment', { record: { clientRequestId: randomUUID(),
       studentId, teacherUserId: teacher.uid, subjectReferenceId: subjectId, assessmentTypeReferenceId: assessmentId,
       category: 'Formative', score: 85 } }, 201);
+    const threshold = await admin.rpc('academic_kktp_threshold', { p_tenant_id: tenant });
+    if (threshold.error) throw new Error('Academic threshold fixture failed (' + safeCode(threshold.error) + ').');
+    const offlineScope = { tenantId: tenant, actorId: manager.uid };
+    const offline = { offlineScope, record: { clientRequestId: randomUUID(), studentId, teacherUserId: teacher.uid,
+      subjectReferenceId: subjectId, assessmentTypeReferenceId: assessmentId, category: 'Summative', score: 90,
+      expectedClassName: 'Kelas Uji', expectedUnitId: '', expectedThreshold: Number(threshold.data) } };
+    await call(manager, '/api/academic/assessment', { ...offline, offlineScope: { ...offlineScope, actorId: teacher.uid } }, 403);
+    await call(manager, '/api/academic/assessment', { ...offline, record: { ...offline.record, expectedClassName: 'Kelas Lama' } }, 409);
+    await call(manager, '/api/academic/assessment', { ...offline, record: { ...offline.record, expectedThreshold: Number(threshold.data) === 0 ? 1 : 0 } }, 409);
+    const competing = { ...offline, record: { ...offline.record, clientRequestId: randomUUID() } };
+    const sendOffline = async body => {
+      const response = await fetch(origin + '/api/academic/assessment', { method: 'POST',
+        headers: { Authorization: 'Bearer ' + manager.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { status: response.status, data: await response.json() };
+    };
+    const concurrent = await Promise.all([sendOffline(offline), sendOffline(competing)]);
+    assert.deepEqual(concurrent.map(r => r.status).sort(), [201, 409], 'Concurrent offline assessments');
+    const winner = concurrent[0].status === 201 ? offline : competing;
+    const offlineReplay = await call(manager, '/api/academic/assessment', winner, 200);
+    assert.equal(offlineReplay.id, concurrent.find(r => r.status === 201).data.id, 'Offline assessment replay');
     const stored = await admin.from('academic_records').select('id,kind,student_id,teacher_user_id')
       .eq('tenant_id', tenant).in('id', [created.id, journal.id, assessment.id]);
     assert.ok(!stored.error && stored.data?.length === 3 && stored.data.some(row =>
