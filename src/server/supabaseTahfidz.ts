@@ -7,6 +7,7 @@ import { buildTahfidzRecordPageParams, encodeTahfidzRecordCursor, TAHFIDZ_RECORD
 import { normalizeTahfidzRosterCursor, normalizeTahfidzRosterSearch, TAHFIDZ_ROSTER_PAGE_SIZE } from "../lib/tahfidzRosterPagination";
 import { buildTahfidzSessionPageParams, encodeTahfidzSessionCursor, TAHFIDZ_SESSION_PAGE_SIZE } from "../lib/tahfidzSessionPagination";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
+import { withTahfidzCertificate } from "./tahfidzAutomaticCertificate";
 
 type JsonObject = Record<string, any>;
 
@@ -820,7 +821,8 @@ export async function mutateSupabaseTahfidzSession(
   tenantIdentifier: string,
   actorSupabaseUid: string,
   role: string,
-  value: unknown
+  value: unknown,
+  permissions?: PermissionMap
 ) {
   const tenantId = await resolveTenantId(tenantIdentifier);
   const expectedRole = legacySupabaseRole(role);
@@ -837,6 +839,11 @@ export async function mutateSupabaseTahfidzSession(
   const score = item.score == null || item.score === "" ? null : Number(item.score);
   const outcome = item.outcome == null || item.outcome === "" ? null : String(item.outcome);
   const notes = boundedText(item.notes, 2000, "Catatan");
+  const attachCertificate = (result: JsonObject, examOutcome: unknown, actorId: string) =>
+    sessionId && kind === "exam" && status === "completed"
+      ? withTahfidzCertificate(result, examOutcome, role, permissions, () => supabaseRequest("/rest/v1/rpc/issue_tahfidz_certificate", {
+        method: "POST", signal: AbortSignal.timeout(10000), body: JSON.stringify({ p_tenant: tenantId, p_actor: actorId, p_session: sessionId }),
+      })) : result;
   if (item.componentScores != null) {
     if (!sessionId || kind !== "exam" || status !== "completed" || !isUuid(sessionId) || !item.componentScores
       || typeof item.componentScores !== "object" || Array.isArray(item.componentScores)) {
@@ -844,10 +851,11 @@ export async function mutateSupabaseTahfidzSession(
     }
     const expectedRole = legacySupabaseRole(role);
     const actorId = await resolveSupabaseTahfidzActor(tenantId, actorSupabaseUid, expectedRole);
-    return supabaseRequest("/rest/v1/rpc/complete_tahfidz_scored_exam", { method: "POST", body: JSON.stringify({
+    const result = await supabaseRequest("/rest/v1/rpc/complete_tahfidz_scored_exam", { method: "POST", body: JSON.stringify({
       p_tenant: tenantId, p_actor: actorId, p_role: expectedRole, p_session: sessionId, p_request: requestId,
       p_scores: item.componentScores, p_notes: notes || null,
     }) });
+    return attachCertificate(result, result?.outcome, actorId);
   }
   let payload: JsonObject;
   if (sessionId) {
@@ -923,7 +931,7 @@ export async function mutateSupabaseTahfidzSession(
   if (!result || typeof result !== "object" || result.success !== true) {
     throw new SupabaseTahfidzError(503, "Backend belum mengonfirmasi perubahan sesi Tahfidz.");
   }
-  return result as JsonObject;
+  return attachCertificate(result as JsonObject, outcome, actorId);
 }
 
 export async function listTahfidzExamRubrics(tenantIdentifier: string) {

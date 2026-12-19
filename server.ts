@@ -5404,7 +5404,7 @@ async function startServer() {
       else if (sessionKind === "talaqqi") requireTahfidzRolePermission(actor, "tahfidz.tab.talaqqi");
       else return res.status(400).json({ error: "Jenis sesi Tahfidz tidak valid." });
       requireTahfidzRolePermission(actor, "tahfidz.action.manage-sessions");
-      const result = await mutateSupabaseTahfidzSession(actor.tenantId, actor.uid, actor.role, req.body?.session);
+      const result = await mutateSupabaseTahfidzSession(actor.tenantId, actor.uid, actor.role, req.body?.session, actor.modulePermissions);
       return res.status(req.body?.session?.sessionId || result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return tahfidzRouteError(res, error); }
   });
