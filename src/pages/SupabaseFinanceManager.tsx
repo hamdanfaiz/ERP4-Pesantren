@@ -20,8 +20,8 @@ import { normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { FINANCE_ALL_UNITS, filterFinanceRowsByUnit, getFinanceUnitFilterOptions } from "../lib/financeUnitFilter";
 import { isRolePermissionAllowed } from "../rbac";
-import { canReadOfflineBills, loadOfflineBills, offlineBillAccess, saveOfflineBills } from "../lib/offlineFinanceBills";
-import { OFFLINE_PREF_CHANGED, removeOfflineReference } from "../lib/offlineOutbox";
+import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, offlineBillAccess, saveOfflineBills } from "../lib/offlineFinanceBills";
+import { OFFLINE_PREF_CHANGED } from "../lib/offlineOutbox";
 
 type Tab = "bills" | "expenses" | "ledger" | "gateway";
 type Bill = { id: string; santriId: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null };
@@ -140,7 +140,7 @@ export function SupabaseFinanceManager() {
       }
       if (user && error instanceof FinanceHttpError
         && ([401, 403, 404].includes(error.status) || error.code === "FEATURE_UNAVAILABLE")) {
-        await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "finance-bills").catch(() => {});
+        await invalidateOfflineBills(user).catch(() => {});
       }
       if (generation !== refreshGeneration.current) return;
       setOfflineBills(null);
@@ -186,7 +186,7 @@ export function SupabaseFinanceManager() {
   }, [refresh]);
   useEffect(() => {
     if (!offlineBills) return;
-    const timer = window.setInterval(() => { void refresh(true).catch(() => {}); }, 30000);
+    const timer = window.setInterval(() => { void refresh(true).catch(e => setError(toERPUserMessage(e, "Data keuangan belum dapat dimuat."))); }, 30000);
     return () => window.clearInterval(timer);
   }, [offlineBills, refresh]);
 

@@ -9,7 +9,7 @@ import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibra
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
 import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
-import { canReadOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
+import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
@@ -82,6 +82,8 @@ async function run() {
   assert(await loadOfflineBills({ ...financeUser, uid: other.actorId }) === null, "bill account isolation");
   assert(await loadOfflineBills({ ...financeUser, organizationUnitId: "org-b" }) === null, "bill unit isolation");
   assert(await loadOfflineBills({ ...financeUser, modulePermissions: { ...financeUser.modulePermissions, "finance.tab.bills": false } }) === null, "bill access revoked");
+  await Promise.all([saveOfflineBills(financeUser, [bill]), invalidateOfflineBills(financeUser)]);
+  assert(await loadOfflineBills(financeUser) === null, "bill invalidation follows pending cache writes");
   const tahfidzUser = { ...teacher, modulePermissions: { "tahfidz.action.record-setoran": true } };
   await saveOfflineTahfidzRoster(tahfidzUser, [{ id: "student-1", name: "Santri Uji", nis: "001", halaqahId: "group-1", privateNote: "jangan simpan" }]);
   const tahfidzRoster = await loadOfflineTahfidzRoster(tahfidzUser);
