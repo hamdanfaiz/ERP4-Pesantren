@@ -236,4 +236,14 @@ rekonsiliasi internal dan tidak menggantikan laporan kepatuhan ZISWAF.
 
 Sumbernya `20270719000000_accounting_donation_reconciliation.sql` dan
 `supabase/tests/accounting_donation_reconciliation.test.sql`.
+
+### Subtotal kinerja nonlaba
+
+Ekspor kinerja menurut kategori menampilkan surplus atau defisit operasi
+serta subtotal sebelum pendanaan dan pajak penghasilan. Subtotal dihitung
+dari kategori operasi dan investasi pada kebijakan yang disetujui, dengan
+pemisahan pembatasan dana. Klasifikasi dan keberlakuan penyajian tetap
+memerlukan penilaian akuntan. Rujukan tersedia pada
+[pengesahan PSAK 118](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_psak_118_penyajian_dan_pengungkapan_dalam_laporan_keuangan)
+dan [amendemen ISAK 335](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_amendemen_isak_335).
 Pengujian tersedia melalui `npm run test:accounting-donation-plan`.
