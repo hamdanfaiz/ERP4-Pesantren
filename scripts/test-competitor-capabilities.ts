@@ -14,6 +14,14 @@ import { buildFinanceCollections } from "../src/lib/financeCollections";
 import { buildFinanceStudentStatement, financeStudentStatementTable } from "../src/lib/financeStudentStatement";
 import { buildBillReceipt } from "../src/lib/financeBillReceipt";
 import { ppdbSelectionReport } from "../src/lib/ppdbSelectionPreview";
+import { academicClassAttendanceReport } from "../src/lib/academicClassAttendanceReport";
+
+const attendanceReport = academicClassAttendanceReport([
+  { status: "Hadir" }, { status: "Hadir" }, { status: "Sakit" }, { status: "Izin" },
+  { status: "Alfa" }, { status: "Terlambat" }, { status: null },
+], "2026-12-19", "Kelas A");
+assert.deepEqual(attendanceReport.rows[0].map(cell => cell.text), ["2", "1", "1", "1", "1", "1", "7"]);
+assert.ok(attendanceReport.rows[0].every(cell => cell.numeric));
 
 const statementBills = [
   { id: "a", subjectKey: "student:a", type: "SPP", period: "November", amount: 100, paidAmount: 100, date: "2026-11-01", status: "paid" },

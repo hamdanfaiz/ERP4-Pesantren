@@ -85,6 +85,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   attendance: "Kehadiran",
   "attendance-roster": "Daftar santri untuk kehadiran kelas",
   "lock-attendance": "Mengunci dan membuka kehadiran kelas",
+  "export-attendance": "Mengunduh rekap kehadiran kelas",
   "audience-metrics": "Statistik jangkauan",
   badges: "Pencapaian Tahfidz",
   bills: "Tagihan",

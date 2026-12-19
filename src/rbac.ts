@@ -191,6 +191,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "academic.tab.attendance": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.action.record-attendance": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.action.lock-attendance": ["Admin", "SuperAdmin"],
+  "academic.action.export-attendance": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.field.attendance-roster": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.tab.journal": ["Admin", "SuperAdmin", "Ustadz"],
   "academic.tab.assessment": ["Admin", "SuperAdmin", "Ustadz"],
@@ -705,6 +706,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "academic.action.map-class-units": ["academic.tab.subjects"],
   "academic.action.record-attendance": ["academic.tab.attendance"],
   "academic.action.lock-attendance": ["academic.tab.attendance"],
+  "academic.action.export-attendance": ["academic.tab.attendance"],
   "academic.field.attendance-roster": ["academic.tab.attendance"],
   "academic.action.write-schedule": ["academic.tab.schedule"],
   "academic.action.write-journal": ["academic.tab.journal"],
@@ -1001,6 +1003,7 @@ export function getRolePermissionParentTabs(permissionId: string): readonly Role
 export const ROLE_PERMISSION_REQUIRED_PARENTS = {
   "academic.action.record-attendance": ["academic.field.attendance-roster"],
   "academic.action.lock-attendance": ["academic.field.attendance-roster"],
+  "academic.action.export-attendance": ["academic.field.attendance-roster"],
   "boarding.action.request-visit": ["boarding.field.visit-contacts"],
   "boarding.action.process-visit": ["boarding.field.visit-contacts"],
   "cbt.action.print-participant-cards": ["cbt.field.participant-results", "cbt.field.student-roster"],
@@ -1232,6 +1235,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "academic.tab.attendance",
   "academic.action.record-attendance",
   "academic.action.lock-attendance",
+  "academic.action.export-attendance",
   "academic.field.attendance-roster",
   "academic.tab.journal",
   "academic.tab.assessment",
@@ -1753,7 +1757,7 @@ export function isRolePermissionAllowed(
     return userPermissions[permissionId] === true;
   }
   // Existing customized academic accounts must explicitly opt into the new tab.
-  if (permissionId === "academic.tab.attendance" && userPermissions
+  if (["academic.tab.attendance", "academic.action.export-attendance"].includes(permissionId) && userPermissions
     && Object.keys(userPermissions).some(key => key.startsWith("academic."))) return false;
   // Pegawai access is opt-in at both module and feature level.
   if (role === "Pegawai") return false;

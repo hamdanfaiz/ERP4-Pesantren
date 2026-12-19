@@ -3,6 +3,8 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { toERPUserMessage } from "../utils/userMessages";
+import { academicClassAttendanceReport } from "../lib/academicClassAttendanceReport";
+import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
 
 const STATUSES = ["Hadir", "Sakit", "Izin", "Alfa", "Terlambat"] as const;
 type Status = typeof STATUSES[number];
@@ -34,6 +36,7 @@ export function AcademicClassAttendance() {
   const { role, user } = useAuth();
   const canMark = isRolePermissionAllowed(role, "academic.action.record-attendance", user?.modulePermissions);
   const canLock = isRolePermissionAllowed(role, "academic.action.lock-attendance", user?.modulePermissions);
+  const canExport = isRolePermissionAllowed(role, "academic.action.export-attendance", user?.modulePermissions);
   const [date, setDate] = useState(() => localDate(user?.tenantTimeZone));
   const [classes, setClasses] = useState<Class[]>([]);
   const [classId, setClassId] = useState("");
@@ -41,6 +44,7 @@ export function AcademicClassAttendance() {
   const [draft, setDraft] = useState<Record<string, Status>>({});
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -86,6 +90,18 @@ export function AcademicClassAttendance() {
   };
   const changed = Object.keys(draft).length;
   const discardDraft = () => !changed || window.confirm("Perubahan kehadiran belum disimpan. Abaikan perubahan?");
+  const exportReport = async (format: "pdf" | "xlsx") => {
+    const selected = classes.find(c => c.id === classId);
+    if (!canExport || !snapshot || !selected || busy || exporting || changed || !snapshot.students.length) return;
+    setExporting(true); setError("");
+    try {
+      const table = academicClassAttendanceReport(snapshot.students, date, selected.name);
+      const filename = "rekap-kehadiran-kelas-" + date;
+      if (format === "pdf") await downloadAccountingPdf(table, filename + ".pdf");
+      else downloadAccountingWorkbook(table, filename + ".xlsx");
+    } catch { setError("Laporan belum dapat diunduh. Silakan coba kembali."); }
+    finally { setExporting(false); }
+  };
   const correction = Boolean(snapshot?.students.some(s => s.status && draft[s.id] && draft[s.id] !== s.status));
   const complete = Boolean(snapshot?.students.length && snapshot.students.every(s => s.status));
   return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
@@ -102,6 +118,9 @@ export function AcademicClassAttendance() {
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm">{snapshot.students.filter(s => s.status).length}/{snapshot.students.length} tercatat{snapshot.locked ? " · Terkunci" : ""}</span>
         <button type="button" className={button} disabled={busy} onClick={() => { if (discardDraft()) { setNotice(""); setRefresh(v => v + 1); } }}>Muat ulang</button>
+        {canExport && (["pdf", "xlsx"] as const).map(format => <button key={format} type="button" className={button}
+          disabled={busy || exporting || Boolean(changed) || !snapshot.students.length} onClick={() => void exportReport(format)}>
+          Unduh {format === "pdf" ? "PDF" : "Excel"}</button>)}
         {canMark && !snapshot.locked && <button type="button" className={button} disabled={busy} onClick={() => setDraft(old => {
           const next = { ...old }; for (const s of snapshot.students) if (!s.status && !next[s.id]) next[s.id] = "Hadir"; return next;
         })}>Tandai yang belum diisi hadir</button>}
