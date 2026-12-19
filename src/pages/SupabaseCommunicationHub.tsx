@@ -8,6 +8,8 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { ERPFeatureStatus, ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
 import { isRolePermissionAllowed } from "../rbac";
+import { canQueueCommunicationTicket, queueCommunicationTicket, TICKET_CATEGORIES } from "../lib/offlineCommunicationTickets";
+import { offlineDeviceEnabled } from "../lib/offlineOutbox";
 
 type CommunicationTab = "announcements" | "helpdesk" | "messages" | "permits" | "templates";
 const COMMUNICATION_TABS: Array<{ id: CommunicationTab; label: string }> = [
@@ -128,7 +130,8 @@ async function requestCommunication(path: string, init: RequestInit = {}) {
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Data komunikasi belum dapat dimuat. Silakan coba lagi.");
+  if (!response.ok) throw Object.assign(new Error(payload.error || "Data komunikasi belum dapat dimuat. Silakan coba lagi."),
+    { status: response.status, code: payload.code });
   return payload;
 }
 
@@ -165,6 +168,8 @@ export function SupabaseCommunicationHub() {
   const [migrationPreview, setMigrationPreview] = useState<any>(null);
   const [migrationBusy, setMigrationBusy] = useState(false);
   const [ticketDraft, setTicketDraft] = useState({ subject: "", category: "Lainnya", description: "" });
+  const ticketRequest = useRef<{ signature: string; id: string } | null>(null);
+  const [online, setOnline] = useState(() => navigator.onLine);
   const [messageDraft, setMessageDraft] = useState({ toUserId: "", body: "" });
   const [templateDraft, setTemplateDraft] = useState({ id: "", name: "", content: "" });
   const canManage = isRolePermissionAllowed(role, "communication.action.publish-announcement", user?.modulePermissions);
@@ -184,6 +189,12 @@ export function SupabaseCommunicationHub() {
   ));
   const effectiveTab = visibleCommunicationTabs.some((item) => item.id === tab) ? tab : (visibleCommunicationTabs[0]?.id || null);
   const activeTabLabel = COMMUNICATION_TABS.find((item) => item.id === effectiveTab)?.label || "Pengumuman";
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update); window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
 
   useEffect(() => {
     if (!composeOpen || !canManage || !canReadAnnouncements) return;
@@ -237,6 +248,7 @@ export function SupabaseCommunicationHub() {
   }, []);
 
   useEffect(() => {
+    if (!online) { setAnnouncements([]); setLoading(false); return; }
     if (!canReadAnnouncements) {
       setAnnouncements([]);
       setLoading(false);
@@ -251,10 +263,11 @@ export function SupabaseCommunicationHub() {
       .catch((loadError: any) => { if (active) setError(toERPUserMessage(loadError, "Pengumuman belum dapat dimuat.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [canReadAnnouncements, role, user?.tenantId, user?.uid]);
+  }, [canReadAnnouncements, role, user?.tenantId, user?.uid, online]);
 
   useEffect(() => {
     if (!effectiveTab || !["helpdesk", "messages", "templates"].includes(effectiveTab)) return;
+    if (!online) { setTickets([]); setMessages([]); setTemplates([]); setDirectory([]); setOpsLoading(false); return; }
     let active = true;
     setOpsLoading(true);
     setError("");
@@ -263,7 +276,7 @@ export function SupabaseCommunicationHub() {
       .catch((loadError: any) => { if (active) setError(toERPUserMessage(loadError, "Data operasional komunikasi belum dapat dimuat.")); })
       .finally(() => { if (active) setOpsLoading(false); });
     return () => { active = false; };
-  }, [effectiveTab, refreshOps, role]);
+  }, [effectiveTab, refreshOps, role, online, user?.tenantId, user?.uid]);
 
   useEffect(() => {
     if (effectiveTab !== "permits") return;
@@ -357,14 +370,31 @@ export function SupabaseCommunicationHub() {
     event.preventDefault();
     if (!canCreateTicket) { setError("Akun ini tidak memiliki izin membuat tiket."); return; }
     setBusy(true); setError(""); setNotice("");
+    const signature = JSON.stringify(ticketDraft);
+    if (ticketRequest.current?.signature !== signature) ticketRequest.current = { signature, id: crypto.randomUUID() };
+    const id = ticketRequest.current.id;
+    const canQueue = Boolean(user && canQueueCommunicationTicket(user)
+      && offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid }));
     try {
-      await requestCommunication("/api/communication/tickets", {
-        method: "POST",
-        body: JSON.stringify({ ...ticketDraft, clientRequestId: crypto.randomUUID() }),
-      });
+      let queued = false;
+      if (!navigator.onLine && canQueue && user) {
+        await queueCommunicationTicket(user, id, ticketDraft); queued = true;
+      } else {
+        try {
+          const result = await requestCommunication("/api/communication/tickets", {
+            method: "POST", body: JSON.stringify({ ...ticketDraft, clientRequestId: id }),
+          });
+          if (typeof result.id !== "string") throw Object.assign(new Error("Respons tiket belum terkonfirmasi."), { status: 502 });
+        } catch (cause) {
+          const failure = cause as { status?: number; code?: string };
+          if (!canQueue || !user || !(cause instanceof TypeError || ([502, 503, 504].includes(failure.status || 0) && failure.code !== "FEATURE_UNAVAILABLE"))) throw cause;
+          await queueCommunicationTicket(user, id, ticketDraft); queued = true;
+        }
+      }
+      ticketRequest.current = null;
       setTicketDraft({ subject: "", category: "Lainnya", description: "" });
-      setNotice("Tiket bantuan tercatat.");
-      await refreshOps();
+      setNotice(queued ? "Tiket masuk antrean lokal dan akan dikirim saat koneksi tersedia." : "Tiket bantuan tercatat.");
+      if (!queued) await refreshOps().catch(() => {});
     } catch (cause: any) {
       setError(toERPUserMessage(cause, "Tiket belum dapat disimpan."));
     } finally { setBusy(false); }
@@ -524,7 +554,7 @@ export function SupabaseCommunicationHub() {
         {canCreateTicket && <form onSubmit={(event) => void submitTicket(event)} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold text-slate-900 dark:text-white">Buat tiket</h2>
           <label className="block text-sm font-medium">Subjek<input required maxLength={180} value={ticketDraft.subject} onChange={(e) => setTicketDraft({ ...ticketDraft, subject: e.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label>
-          <label className="block text-sm font-medium">Kategori<select value={ticketDraft.category} onChange={(e) => setTicketDraft({ ...ticketDraft, category: e.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700"><option>Teknis</option><option>Akademik</option><option>Asrama</option><option>Keuangan</option><option>Lainnya</option></select></label>
+          <label className="block text-sm font-medium">Kategori<select value={ticketDraft.category} onChange={(e) => setTicketDraft({ ...ticketDraft, category: e.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700">{TICKET_CATEGORIES.map(category => <option key={category}>{category}</option>)}</select></label>
           <label className="block text-sm font-medium">Uraian<textarea required maxLength={4000} rows={5} value={ticketDraft.description} onChange={(e) => setTicketDraft({ ...ticketDraft, description: e.target.value })} className="mt-1.5 w-full rounded-lg border border-slate-200 bg-transparent p-2.5 text-sm dark:border-slate-700" /></label>
           <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}Kirim tiket</button>
         </form>}

@@ -209,6 +209,13 @@ async function main() {
     const ticketCreated = await call(manager, '/api/communication/tickets', ticket, 201);
     const ticketReplay = await call(manager, '/api/communication/tickets', ticket, 200);
     assert.equal(ticketCreated.id, ticketReplay.id, 'Ticket replay');
+    const ticketScope = { tenantId: tenant, actorId: manager.uid };
+    const offlineTicket = { ...ticket, clientRequestId: randomUUID(), offlineScope: ticketScope };
+    await call(manager, '/api/communication/tickets', { ...offlineTicket, offlineScope: { ...ticketScope, actorId: teacher.uid } }, 403);
+    const offlineCreated = await call(manager, '/api/communication/tickets', offlineTicket, 201);
+    const offlineReplayed = await call(manager, '/api/communication/tickets', offlineTicket, 200);
+    assert.equal(offlineCreated.id, offlineReplayed.id, 'Offline ticket replay');
+    await call(manager, '/api/communication/tickets', { ...offlineTicket, description: 'Uraian berubah' }, 409);
     await call(manager, '/api/communication/tickets/' + ticketCreated.id + '/status',
       { status: 'in_progress', clientRequestId: randomUUID() }, 200);
     const ops = await call(manager, '/api/communication/ops', undefined, 200);

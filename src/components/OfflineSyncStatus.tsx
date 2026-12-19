@@ -10,6 +10,7 @@ import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlinePr
 import { canReadOfflineBills } from "../lib/offlineFinanceBills";
 import { canQueueLmsSubmission } from "../lib/offlineLmsSubmissions";
 import { canQueueAssessment } from "../lib/offlineAcademicAssessment";
+import { canQueueCommunicationTicket } from "../lib/offlineCommunicationTickets";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
   pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
@@ -33,8 +34,10 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
       : kind === "tahfidz" ? "/api/tahfidz/records"
       : kind === "academic-journal" ? "/api/academic/journal"
       : kind === "academic-assessment" ? "/api/academic/assessment"
+      : kind === "communication-ticket" ? "/api/communication/tickets"
       : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
-    const body = kind === "lms-submission" ? { requestId: record.clientRequestId, responseText: record.responseText, resourceUrl: record.resourceUrl, offlineScope: scope }
+    const body = kind === "communication-ticket" ? { ...record, offlineScope: scope }
+      : kind === "lms-submission" ? { requestId: record.clientRequestId, responseText: record.responseText, resourceUrl: record.resourceUrl, offlineScope: scope }
       : kind === "library-circulation"
       ? { [libraryReturn ? "return" : "checkout"]: record.payload, offlineScope: scope }
       : kind === "boarding-attendance" || kind === "boarding-permit" || kind === "hris-attendance" ? { ...record, offlineScope: scope } : { record, offlineScope: scope };
@@ -46,7 +49,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
     if (kind === "lms-submission") return typeof result?.id === "string" ? response.status : 503;
     if (kind === "boarding-permit") return typeof result?.permitId === "string" ? response.status : 503;
     if (kind === "library-circulation") return result?.success === true && typeof result.circulationId === "string" ? response.status : 503;
-    if (kind === "academic-journal" || kind === "academic-assessment" || kind === "hris-attendance") return typeof result?.id === "string" ? response.status : 503;
+    if (kind === "academic-journal" || kind === "academic-assessment" || kind === "hris-attendance" || kind === "communication-ticket") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
     return confirmed && typeof result.recordId === "string" ? response.status : 503;
   });
@@ -68,6 +71,7 @@ export function OfflineSyncStatus() {
       && isRolePermissionAllowed(role, "boarding.action.request-permit", user.modulePermissions))
     || canQueueLmsSubmission(user)
     || canQueueAssessment(user)
+    || canQueueCommunicationTicket(user)
     || canReadOfflineBills(user)
     || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)
     || (isRolePermissionAllowed(role, "hris.tab.attendance", user.modulePermissions)

@@ -6,6 +6,7 @@ import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, sched
 import { clearOfflineTahfidzRoster, loadOfflineTahfidzRoster, saveOfflineTahfidzRoster } from "../src/lib/offlineTahfidzRoster";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
 import { canQueueAssessment, loadOfflineAssessment, saveOfflineAssessment } from "../src/lib/offlineAcademicAssessment";
+import { canQueueCommunicationTicket, queueCommunicationTicket } from "../src/lib/offlineCommunicationTickets";
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
@@ -358,6 +359,17 @@ async function run() {
   });
   assert((await listOfflineEntries(scope)).length === 0, "boarding acknowledged");
   const journalId = crypto.randomUUID();
+  const ticketUser = { ...teacher, modulePermissions: { "communication.tab.helpdesk": true, "communication.action.create-ticket": true } };
+  assert(canQueueCommunicationTicket(ticketUser), "ticket permission");
+  assert(!canQueueCommunicationTicket({ ...ticketUser, modulePermissions: { ...ticketUser.modulePermissions, "communication.action.create-ticket": false } }), "ticket permission revoked");
+  const ticketId = crypto.randomUUID();
+  await queueCommunicationTicket(ticketUser, ticketId, { subject: "Koneksi", category: "Teknis", description: "Uji sintetis" });
+  assert((await readQueuedOffline(other, "communication-ticket")).length === 0, "ticket queue isolation");
+  await Promise.all([syncOfflineOperations(scope, async (kind, payload) => {
+    assert(kind === "communication-ticket" && payload.clientRequestId === ticketId && payload.category === "Teknis", "ticket routing");
+    return 201;
+  }), syncOfflineOperations(scope, async () => 503)]);
+  assert((await listOfflineEntries(scope)).length === 0, "ticket acknowledged");
   await enqueueOffline(scope, journalId, "academic-journal", { clientRequestId: journalId, topic: "Materi sintetis" });
   assert((await readQueuedOffline(other, "academic-journal")).length === 0, "journal queue isolation");
   let journalCalls = 0;
