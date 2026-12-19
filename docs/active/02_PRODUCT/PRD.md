@@ -200,3 +200,7 @@ Admin dan Wali berizin dapat membaca tagihan tersimpan pada perangkat tepercaya 
 ### Pengumpulan tugas LMS luring
 
 Santri berizin dapat menyimpan jawaban teks pertama dari tugas yang dimuat saat daring ke antrean terenkripsi pada perangkat tepercaya. Server memeriksa kembali pendaftaran, status tugas dan tenggat ketika sinkronisasi. Jawaban yang sudah tersimpan tidak ditimpa oleh antrean lama. Perubahan jawaban dan pengiriman tautan memerlukan koneksi.
+
+### Pemulihan jawaban CBT
+
+Ujian yang sudah dimulai secara daring dapat menyimpan draf jawaban terenkripsi pada perangkat tepercaya yang mendukung penyimpanan browser. Setelah koneksi pulih, jawaban disinkronkan selama tenggat masih berlaku. Penyimpanan dan pengumpulan membandingkan jawaban terakhir untuk mencegah tab atau perangkat lain menimpa perubahan. Konflik memerlukan peninjauan dan pemuatan jawaban server. Lihat [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md) untuk batas pemulihan.

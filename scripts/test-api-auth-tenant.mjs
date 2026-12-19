@@ -3413,18 +3413,19 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
 
     const cbtInvalidAnswer = await fetch(`${referenceApiBase}/api/cbt/attempts/${encodeURIComponent(cbtAttempt.attemptId)}/answers`, {
       method: 'PUT', headers: { Authorization: `Bearer ${santriToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers: { [cbtQuestion.id]: 99 } }),
+      body: JSON.stringify({ answers: { [cbtQuestion.id]: 99 }, expectedAnswers: {} }),
     });
     assert.equal(cbtInvalidAnswer.status, 400, 'CBT rejects answers that reference an option outside the question.');
     const cbtAnswerSave = await fetch(`${referenceApiBase}/api/cbt/attempts/${encodeURIComponent(cbtAttempt.attemptId)}/answers`, {
       method: 'PUT', headers: { Authorization: `Bearer ${santriToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers: { [cbtQuestion.id]: 1 } }),
+      body: JSON.stringify({ answers: { [cbtQuestion.id]: 1 }, expectedAnswers: {} }),
     });
     assert.equal(cbtAnswerSave.status, 200, 'A valid student answer persists through the server API.');
     assert.equal((await cbtAnswerSave.json()).saved, true);
 
     const cbtSubmit = await fetch(`${referenceApiBase}/api/cbt/attempts/${encodeURIComponent(cbtAttempt.attemptId)}/submit`, {
-      method: 'POST', headers: { Authorization: `Bearer ${santriToken}` },
+      method: 'POST', headers: { Authorization: `Bearer ${santriToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expectedAnswers: { [cbtQuestion.id]: 1 } }),
     });
     assert.equal(cbtSubmit.status, 200, 'The student can submit an active attempt for server-side scoring.');
     const cbtResult = await cbtSubmit.json();
@@ -3432,7 +3433,8 @@ assert.match(guardianActivationToken || '', /^[A-Za-z0-9_-]{43}$/, 'The activati
     assert.equal(cbtResult.passed, true);
     assert.equal(cbtResult.correct, 1);
     const cbtSubmitRetry = await fetch(`${referenceApiBase}/api/cbt/attempts/${encodeURIComponent(cbtAttempt.attemptId)}/submit`, {
-      method: 'POST', headers: { Authorization: `Bearer ${santriToken}` },
+      method: 'POST', headers: { Authorization: `Bearer ${santriToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expectedAnswers: { [cbtQuestion.id]: 1 } }),
     });
     assert.equal(cbtSubmitRetry.status, 200, 'Retrying submission returns the already persisted result.');
     assert.deepEqual(await cbtSubmitRetry.json(), cbtResult);

@@ -28,6 +28,9 @@ export function createCbtAnswerSyncQueue(initialSnapshot: CbtAnswerSnapshot = {}
     isPersisted(snapshot: CbtAnswerSnapshot) {
       return areCbtAnswerSnapshotsEqual(persistedSnapshot, snapshot);
     },
+    getPersisted(): CbtAnswerSnapshot {
+      return copySnapshot(persistedSnapshot);
+    },
     async reset(snapshot: CbtAnswerSnapshot = {}) {
       await pendingWrites;
       persistedSnapshot = copySnapshot(snapshot);

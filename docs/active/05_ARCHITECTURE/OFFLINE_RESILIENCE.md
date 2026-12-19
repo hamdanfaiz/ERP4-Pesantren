@@ -61,3 +61,11 @@ Permohonan masuk antrean dengan identitas permintaan tetap. Saat koneksi pulih, 
 Pada perangkat tepercaya, akun Admin atau Wali dengan izin membaca tagihan dapat melihat salinan hingga 500 tagihan yang terakhir berhasil dimuat. Salinan terenkripsi berlaku maksimal empat jam dan mengikuti akun, pesantren, unit, peran serta izin terakhir. Nama, jenis, periode, nominal, status, dan jatuh tempo disimpan untuk tampilan. Berkas bukti dan nomor kuitansi tidak disimpan dalam salinan ini.
 
 Status dapat berubah selama perangkat terputus. Penerbitan, pembayaran, verifikasi, dan ekspor tetap memerlukan koneksi. Penolakan akses atau penonaktifan fitur menghapus salinan. Setelah koneksi pulih, halaman memuat data terbaru. Hasil yang melebihi batas ditandai sebagian.
+
+## Draf ujian CBT dan konflik perangkat
+
+Ujian harus dimulai atau dilanjutkan secara daring. Pada perangkat tepercaya dengan penyimpanan dan penguncian browser yang tersedia, perubahan jawaban disimpan sebagai draf terenkripsi per akun, pesantren, ujian, dan tab. Soal serta kunci jawaban tidak disimpan dalam draf. Draf berlaku sampai batas waktu ujian dan maksimal empat jam. Setelah koneksi pulih, tab mencoba menyimpan kembali selama waktu ujian masih tersedia.
+
+Saat halaman dibuka ulang, aplikasi memerlukan koneksi untuk memuat ujian dan memeriksa jawaban server. Draf dipulihkan jika jawaban server masih sama dengan dasar penyimpanan terakhir. Bila perangkat lain telah mengubah jawaban, aplikasi menahan penyimpanan dan meminta pengguna memuat jawaban server. Memuat jawaban server mengganti perubahan lokal yang belum tersimpan setelah konfirmasi.
+
+API membandingkan jawaban di bawah kunci transaksi saat menyimpan dan mengumpulkan. Pengulangan dengan jawaban yang sama aman ketika respons sebelumnya hilang. Batas waktu dan izin tetap diperiksa di server. Pengumpulan setelah waktu habis menggunakan jawaban yang telah tersimpan di server. Perangkat tanpa dukungan penyimpanan lokal tetap dapat menggunakan penyimpanan daring dan percobaan ulang selama halaman terbuka. Migrasi `20270627000000` dan `20270628000000` mengatur pemeriksaan jawaban dan urutan penguncian. Uji basis data tersedia di `supabase/tests/cbt_guarded_answer_sync.test.sql`.
