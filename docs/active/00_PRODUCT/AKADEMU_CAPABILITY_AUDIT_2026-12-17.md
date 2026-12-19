@@ -294,3 +294,19 @@ kebijakan lanjutan. Bukti tersedia di
 `supabase/tests/lms_class_enrollment.test.sql`,
 `supabase/tests/lms_class_enrollment_rules.test.sql` dan
 `scripts/test-lms-uat-http.mjs`.
+
+### Tahsin dan riwayat bacaan
+
+Tahfidz → Riwayat Setoran menyediakan pencatatan tahsin untuk Iqra,
+Qiroati, Tilawati, dan Ummi. Petugas memilih santri yang sudah berada dalam
+halaqah, buku, jilid, rentang halaman, serta hasil Lanjut, Ulang, atau Tuntas.
+Riwayat mengikuti cakupan akun. Catatan tahsin tidak menambah jumlah ayat
+hafalan pada peringkat. Batas jilid dan halaman merupakan batas input teknis,
+belum katalog halaman per edisi buku.
+
+Izin mengikuti tab Riwayat Setoran dan tindakan pencatatan setoran. Ustadz
+dibatasi pada halaqah tugasnya. Penyimpanan ulang dengan kunci yang sama
+mengembalikan catatan yang sama. Pencatatan tahsin memerlukan koneksi.
+Sumbernya migrasi `20270712000000`, `src/server/supabaseTahfidz.ts`,
+`src/components/SupabaseTahsinProgress.tsx`, serta pengujian
+`supabase/tests/tahsin_reading_progress.test.sql`.

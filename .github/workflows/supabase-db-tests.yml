@@ -698,6 +698,9 @@ jobs:
       - name: Verify local synthetic UAT pendaftaran LMS per kelas
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-lms-uat-http.mjs
 
+      - name: Verify local synthetic UAT pencatatan Tahsin
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-tahsin-uat-http.mjs
+
       - name: Verify all module navigation and standard tabs in isolated Chrome
         run: node scripts/test-module-navigation-browser-uat.mjs
 

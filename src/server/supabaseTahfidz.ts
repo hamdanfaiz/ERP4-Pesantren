@@ -1080,6 +1080,89 @@ export async function recordSupabaseTahfidzSetoran(
   return result as JsonObject;
 }
 
+export async function listSupabaseTahsinProgress(
+  tenantIdentifier: string, uid: string, role: string, cursor?: unknown,
+) {
+  if (!["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"].includes(role)) {
+    throw new SupabaseTahfidzError(403, "Akses riwayat tahsin ditolak.");
+  }
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const actorId = await resolveSupabaseTahfidzActor(tenantId, uid, legacySupabaseRole(role));
+  const scope = await resolveTahfidzRecordPageScope(tenantId, actorId, role);
+  let params: URLSearchParams | null;
+  try {
+    params = buildTahfidzRecordPageParams({
+      tenantId, role, cursor, pageSize: 50,
+      halaqahIds: scope.halaqahs.map(row => String(row.id)),
+      studentIds: scope.roster.map(row => String(row.id)),
+    });
+  } catch {
+    throw new SupabaseTahfidzError(400, "Kursor riwayat tahsin tidak valid.");
+  }
+  if (!params) return { records: [], nextCursor: null };
+  params.set("select", "id,student_id,halaqah_id,book_code,volume,page_start,page_end,result,performed_at");
+  const rows = await supabaseRequest("/rest/v1/tahsin_reading_progress?" + params.toString());
+  if (!Array.isArray(rows)) throw new SupabaseTahfidzError(503, "Riwayat tahsin belum dapat dimuat.");
+  const page = rows.slice(0, 50);
+  const studentIds = [...new Set(page.map(row => String(row.student_id)))];
+  if (studentIds.some(id => !isUuid(id))) throw new SupabaseTahfidzError(503, "Referensi santri tidak valid.");
+  const students = studentIds.length ? await supabaseRequest("/rest/v1/students?" + new URLSearchParams({
+    select: "id,name,nis", tenant_id: "eq." + tenantId, id: "in.(" + studentIds.join(",") + ")",
+    limit: String(studentIds.length),
+  }).toString()) : [];
+  if (!Array.isArray(students)) throw new SupabaseTahfidzError(503, "Referensi santri belum dapat dimuat.");
+  const names = new Map(students.map(row => [String(row.id), row]));
+  const last = page.at(-1);
+  return {
+    records: page.map(row => ({
+      id: row.id, studentId: row.student_id, studentName: names.get(String(row.student_id))?.name || "Santri",
+      nis: names.get(String(row.student_id))?.nis || "", halaqahId: row.halaqah_id,
+      bookCode: row.book_code, volume: row.volume, pageStart: row.page_start,
+      pageEnd: row.page_end, result: row.result, performedAt: row.performed_at,
+    })),
+    nextCursor: rows.length > 50 && last
+      ? encodeTahfidzRecordCursor({ id: String(last.id), performedAt: String(last.performed_at) }) : null,
+  };
+}
+
+export async function recordSupabaseTahsinProgress(
+  tenantIdentifier: string, uid: string, role: string, value: unknown,
+) {
+  const expectedRole = legacySupabaseRole(role);
+  if (!["admin", "super_admin", "ustadz"].includes(expectedRole)) {
+    throw new SupabaseTahfidzError(403, "Akses pencatatan tahsin ditolak.");
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new SupabaseTahfidzError(400, "Data tahsin tidak valid.");
+  }
+  const p = value as JsonObject;
+  const studentId = String(p.studentId || ""), halaqahId = String(p.halaqahId || "");
+  const requestId = String(p.clientRequestId || "");
+  if (![studentId, halaqahId, requestId].every(isUuid)
+    || !["iqra", "qiroati", "tilawati", "ummi"].includes(p.bookCode)
+    || !Number.isInteger(p.volume) || p.volume < 1 || p.volume > 30
+    || !Number.isInteger(p.pageStart) || p.pageStart < 1 || p.pageStart > 1000
+    || !Number.isInteger(p.pageEnd) || p.pageEnd < p.pageStart || p.pageEnd > 1000
+    || !["lanjut", "ulang", "tuntas"].includes(p.result)
+    || typeof p.performedAt !== "string" || !Number.isFinite(Date.parse(p.performedAt))) {
+    throw new SupabaseTahfidzError(400, "Pilihan buku, halaman, atau data tahsin tidak valid.");
+  }
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const actorId = await resolveSupabaseTahfidzActor(tenantId, uid, expectedRole);
+  const result = await supabaseRequest("/rest/v1/rpc/record_tahsin_progress", {
+    method: "POST", body: JSON.stringify({
+      p_tenant_id: tenantId, p_student_id: studentId, p_halaqah_id: halaqahId,
+      p_book_code: p.bookCode, p_volume: p.volume, p_page_start: p.pageStart, p_page_end: p.pageEnd,
+      p_result: p.result, p_performed_at: new Date(p.performedAt).toISOString(), p_actor_id: actorId,
+      p_expected_role: expectedRole, p_client_request_id: requestId,
+    }),
+  });
+  if (!result || !isUuid(String(result.recordId || "")) || typeof result.alreadyRecorded !== "boolean") {
+    throw new SupabaseTahfidzError(503, "Pencatatan tahsin belum terkonfirmasi.");
+  }
+  return result as { recordId: string; alreadyRecorded: boolean };
+}
+
 export async function listSupabaseTahfidzPeerReviews(
   tenantIdentifier: string,
   actorSupabaseUid: string,
