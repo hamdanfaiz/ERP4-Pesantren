@@ -2845,6 +2845,7 @@ async function startServer() {
         assignment: "lms.action.manage-assignments",
         enroll: "lms.action.manage-enrollments",
         "enroll-class": "lms.action.manage-enrollments",
+        "class-rule": "lms.action.manage-enrollments",
       };
       const tabByAction: Record<string, string> = {
         category: "lms.tab.categories",
@@ -2854,18 +2855,19 @@ async function startServer() {
         assignment: "lms.tab.assessments",
         enroll: "lms.tab.courses",
         "enroll-class": "lms.tab.courses",
+        "class-rule": "lms.tab.courses",
       };
       const permission = permissionByAction[req.params.action];
       const tabPermission = tabByAction[req.params.action];
       if (!permission || !tabPermission
         || !isRolePermissionAllowed(actor.role as UserRole, tabPermission, actor.modulePermissions)
         || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)
-        || (["enroll","enroll-class"].includes(req.params.action) && !isRolePermissionAllowed(actor.role as UserRole, "lms.field.student-roster", actor.modulePermissions))
-        || (req.params.action === "enroll-class" && !["Admin","SuperAdmin"].includes(actor.role))) {
+        || (["enroll","enroll-class","class-rule"].includes(req.params.action) && !isRolePermissionAllowed(actor.role as UserRole, "lms.field.student-roster", actor.modulePermissions))
+        || (["enroll-class","class-rule"].includes(req.params.action) && !["Admin","SuperAdmin"].includes(actor.role))) {
         return res.status(403).json({ error: "Akun ini tidak memiliki izin untuk mengelola bagian LMS tersebut." });
       }
       const result = await manageSupabaseLmsCatalog(actor.tenantId, actor.uid, req.params.action, req.body?.item);
-      return res.status(req.params.action === "enroll-class" || result?.alreadyApplied ? 200 : 201).json(result);
+      return res.status(["enroll-class","class-rule"].includes(req.params.action) || result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return lmsRouteError(res, error); }
   });
 

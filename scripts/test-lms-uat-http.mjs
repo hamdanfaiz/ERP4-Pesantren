@@ -157,6 +157,10 @@ try {
   await denied(await request('/api/lms/catalog/enroll', teacher.token, 'POST',
     { item: { courseId: course.id, studentId } }), 'Teacher enrollment rejected.', 403);
   const classItem = { courseId: course.id, classId, apply: false };
+  const adminSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200, 'Admin class options.');
+  assert.ok(adminSnapshot.classes.some(item => item.id === classId));
+  const teacherSnapshot = await json(await request('/api/lms/snapshot', teacher.token), 200, 'Teacher class options.');
+  assert.equal(teacherSnapshot.classes.length, 0);
   const classPreview = await catalog('enroll-class', classItem, owner.token, 200);
   assert.equal(classPreview.newCount, 1);
   await denied(await request('/api/lms/catalog/enroll-class', teacher.token, 'POST',
@@ -169,6 +173,21 @@ try {
   assert.equal(classApply.added, 1);
   const classReplay = await catalog('enroll-class', { ...classItem, apply: true, fingerprint: classPreview.fingerprint }, owner.token, 200);
   assert.equal(classReplay.added, 0);
+  const automaticCourse = await catalog('course', { ...courseItem, clientRequestId: randomUUID(), title: 'Kursus Otomatis UAT' });
+  const rule = { courseId: automaticCourse.id, classId, enabled: null };
+  assert.equal((await catalog('class-rule', rule, owner.token, 200)).enabled, false);
+  await denied(await request('/api/lms/catalog/class-rule', teacher.token, 'POST',
+    { item: { ...rule, enabled: true } }), 'Teacher cannot configure class rule.', 403);
+  assert.equal((await catalog('class-rule', { ...rule, enabled: true }, owner.token, 200)).enabled, true);
+  for (const status of ['inactive', 'active']) {
+    const update = await admin.from('students').update({ status }).eq('tenant_id', owner.id).eq('id', studentId);
+    assert.equal(update.error, null, 'Synthetic class status update.');
+  }
+  const automaticEnrollment = await admin.from('lms_enrollments').select('status')
+    .eq('tenant_id', owner.id).eq('course_id', automaticCourse.id).eq('student_id', studentId).single();
+  assert.equal(automaticEnrollment.error, null);
+  assert.equal(automaticEnrollment.data.status, 'active');
+  assert.equal((await catalog('class-rule', { ...rule, enabled: false }, owner.token, 200)).enabled, false);
   await denied(await request('/api/lms/catalog/module', other.token, 'POST',
     { item: { clientRequestId: randomUUID(), courseId: course.id, title: 'Modul luar' } }), 'Cross-tenant course rejected.');
   await denied(await request('/api/lms/catalog/category', learner.token, 'POST',

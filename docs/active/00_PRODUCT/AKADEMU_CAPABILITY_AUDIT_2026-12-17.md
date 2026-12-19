@@ -283,9 +283,14 @@ Admin meninjau jumlah peserta baru sebelum menyimpan. Fungsi
 daftar. Riwayat yang sudah ada dipertahankan, termasuk status selesai dan
 keluar. Batas satu proses adalah 500 santri.
 
-Pendaftaran ini dijalankan atas permintaan. Sinkronisasi berkelanjutan saat
-mutasi kelas, penarikan peserta, serta penugasan pengajar otomatis masih
-memerlukan keputusan kebijakan dan pengembangan lanjutan. Bukti tersedia di
+Admin dapat mengaktifkan aturan kursus dan kelas untuk mendaftarkan santri
+yang masuk atau kembali aktif. Aturan berlaku untuk kedatangan berikutnya.
+Gunakan pratinjau untuk peserta yang sudah berada di kelas. Aturan tidak
+menarik peserta dari kursus lama atau mengubah riwayat selesai dan keluar.
+Penarikan otomatis serta penugasan pengajar otomatis masih memerlukan
+kebijakan lanjutan. Bukti tersedia di
 `supabase/migrations/20270710000000_lms_class_enrollment.sql`,
-`supabase/tests/lms_class_enrollment.test.sql` dan
+`supabase/migrations/20270711000000_lms_class_enrollment_rules.sql`,
+`supabase/tests/lms_class_enrollment.test.sql`,
+`supabase/tests/lms_class_enrollment_rules.test.sql` dan
 `scripts/test-lms-uat-http.mjs`.

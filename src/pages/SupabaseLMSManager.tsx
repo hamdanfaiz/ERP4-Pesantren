@@ -27,11 +27,11 @@ type Course = { id: string; title: string; description: string; grade: string; g
 type Assignment = { id: string; courseId: string; moduleId: string | null; title: string; instructions: string; dueAt: string | null; allowLate: boolean; maxScore: number; status: string };
 type Submission = { id: string; assignmentId: string; assignmentTitle: string; studentId: string; studentName: string; responseText: string; resourceUrl: string; submittedAt: string; score: number | null; feedback: string; gradedAt: string | null };
 type ProgressRow = { materialId: string; studentId?: string; positionSeconds: number; completedAt: string | null };
-type Snapshot = { courses: Course[]; categories: Array<{ id: string; name: string; description: string }>; gradeLevels: Array<{ id: string; name: string; description: string }>; instructors: Array<{ id: string; name: string }>; students: Array<{ id: string; name: string; grade: string; classId: string; className: string }>; enrollments: Array<{ course_id: string; student_id: string; status: string }>; assignments: Assignment[]; submissions: Submission[]; progress: ProgressRow[]; notes: Array<{ id: string; materialId: string; timestampSeconds: number; note: string; createdAt: string }>; comments: Array<{ id: string; materialId: string; studentName: string; timestampSeconds: number; comment: string; createdAt: string }> };
+type Snapshot = { classes: Array<{ id: string; name: string }>; courses: Course[]; categories: Array<{ id: string; name: string; description: string }>; gradeLevels: Array<{ id: string; name: string; description: string }>; instructors: Array<{ id: string; name: string }>; students: Array<{ id: string; name: string; grade: string; classId: string; className: string }>; enrollments: Array<{ course_id: string; student_id: string; status: string }>; assignments: Assignment[]; submissions: Submission[]; progress: ProgressRow[]; notes: Array<{ id: string; materialId: string; timestampSeconds: number; note: string; createdAt: string }>; comments: Array<{ id: string; materialId: string; studentName: string; timestampSeconds: number; comment: string; createdAt: string }> };
 type Tab = "dashboard" | "courses" | "categories" | "video-library" | "assessments" | "submissions" | "peer-review" | "instructor";
 type ImportPreview = { snapshotFingerprint: string; counts: Record<string, number>; issues: Array<{ code: string; recordRef: string; severity: string }>; issueCount: number; blockingCount: number; canApply: boolean };
 
-const EMPTY: Snapshot = { courses: [], categories: [], gradeLevels: [], instructors: [], students: [], enrollments: [], assignments: [], submissions: [], progress: [], notes: [], comments: [] };
+const EMPTY: Snapshot = { classes: [], courses: [], categories: [], gradeLevels: [], instructors: [], students: [], enrollments: [], assignments: [], submissions: [], progress: [], notes: [], comments: [] };
 const LMS_TABS: Array<{ id: Tab; label: string }> = [
   { id: "dashboard", label: "Dashboard" },
   { id: "courses", label: "Kursus & Materi" },
@@ -547,9 +547,10 @@ export function SupabaseLMSManager() {
           {canManageEnrollments && <form onSubmit={enrollStudent} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><h2 className="font-semibold">Tugaskan santri ke kursus</h2><select required className={INPUT} value={enrollment.courseId} onChange={(e) => setEnrollment({ ...enrollment, courseId: e.target.value })}><option value="">Pilih kursus</option>{snapshot.courses.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select><select required className={INPUT} value={enrollment.studentId} onChange={(e) => setEnrollment({ ...enrollment, studentId: e.target.value })}><option value="">Pilih santri</option>{snapshot.students.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.className || item.grade}</option>)}</select><button disabled={busy || !snapshot.students.length} className={PRIMARY}><Users className="h-4 w-4" />Tugaskan</button></form>}
           {isAdmin && canManageEnrollments && <LmsClassEnrollment
             courses={snapshot.courses}
-            classes={Array.from(new Map(snapshot.students.filter(s => s.classId && s.className).map(s => [s.classId, { id: s.classId, name: s.className }])).values()).sort((a,b) => a.name.localeCompare(b.name, "id"))}
+            classes={snapshot.classes}
             disabled={busy || loading}
             request={item => requestLms("/api/lms/catalog/enroll-class", { method: "POST", body: JSON.stringify({ item }) })}
+            rule={item => requestLms("/api/lms/catalog/class-rule", { method: "POST", body: JSON.stringify({ item }) })}
             onApplied={async added => { setNotice(added + " santri berhasil didaftarkan."); await refresh(); }}
           />}
         </aside>}
