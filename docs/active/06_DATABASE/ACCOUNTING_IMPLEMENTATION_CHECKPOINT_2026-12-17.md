@@ -112,3 +112,34 @@ Register terhubung dengan pegawai SDM dan menghasilkan jurnal rancangan setelah 
 ## Jatuh tempo SPP
 
 PR lanjutan menambahkan tanggal jatuh tempo opsional pada penerbitan tagihan dan klasifikasi eksplisit SPP. Unit diwarisi dari data santri. Tagihan SPP baru memerlukan unit santri yang sudah ditetapkan. Laporan umur piutang menghitung hari setelah jatuh tempo dan memisahkan tagihan yang belum memiliki tanggal. Data historis tidak diisi otomatis. Migrasi `20270509000000_finance_bill_due_dates.sql` diterapkan hanya ke VQE setelah pratinjau. UAT API VQE dan pengujian lokal lolos. Pengujian CI dan preview hosting masih menjadi gerbang penggabungan.
+
+
+## Checkpoint progres 19 Desember 2026
+
+Estimasi rekayasa untuk cakupan inti sekitar 85%. Ini penilaian cakupan, bukan persentase seluruh fitur kompetitor atau sertifikasi. Dari 13 kelompok di bawah, 9 memiliki implementasi inti yang dapat ditelusuri dan 4 masih memiliki batas penting. Estimasi memberi bobot setara pada kelompok dan menilai kelompok terbatas sebagai setengah selesai (11 dari 13). Pengelompokan ini bersifat perkiraan dan tidak mengukur kesiapan produksi.
+
+| Kelompok | Status cakupan inti | Bukti dan batas |
+| --- | --- | --- |
+| Buku besar | Tersedia | `supabase/migrations/20270417000000_accounting_foundation.sql`, `src/server/supabaseAccounting.ts`. Jurnal berpasangan, persetujuan dan periode. |
+| Tagihan | Tersedia | `src/server/supabaseFinance.ts`, `src/components/FinanceBillReceipt.tsx`. Tagihan, pembayaran, kuitansi dan potongan. |
+| Pelaporan | Tersedia | `src/utils/accountingNonprofitReports.ts`, `src/utils/accountingPrivateEntityReports.ts`, `src/utils/accountingReportNoteAmounts.ts`. Profil laporan, ekspor, catatan angka, konsolidasi dan perbandingan. Pemilihan standar dan pengungkapan tetap perlu peninjauan. |
+| Akademik | Tersedia | `src/server/supabaseAcademic.ts`, jadwal, jurnal, penilaian dan rapor. |
+| Diniyah | Tersedia | `src/components/DiniyahRuleSettings.tsx`, `src/lib/diniyahScoring.ts`, aturan penilaian berversi. |
+| Tahfidz | Tersedia | `src/server/supabaseTahfidz.ts`, setoran, peringkat dan sertifikat. |
+| Komunikasi | Tersedia | `src/server/communicationAnnouncements.ts`, jadwal, audiens dan konfirmasi baca. |
+| Kehadiran staf | Tersedia | `src/server/supabaseHris.ts`, `src/components/StaffAttendanceRecap.tsx`. |
+| Analitik | Tersedia | `src/utils/dashboardDataQuality.ts`, `src/utils/dashboardFinanceTrend.ts`. Kualitas data dan tren terpisah dari ringkasan. |
+| Add-on | Sebagian | Matriks di `docs/active/00_PRODUCT/AKADEMU_CAPABILITY_AUDIT_2026-12-17.md`. Fungsi inti Asrama, LMS, ZISWAF, CBT dan PPDB tersedia, sebagian perilaku kompetitor tidak dipublikasikan. |
+| Offline | Sebagian | `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`. Antrean dan konflik mencakup lima jenis operasi, termasuk sirkulasi perpustakaan. Modul lain memerlukan perluasan bila dibutuhkan. |
+| Gateway | Sebagian | `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md`. Simulator dan adaptor tersedia. Uji penyedia dengan kredensial merchant sah belum dilakukan. Konfigurasi banyak merchant memerlukan pengembangan. |
+| Pajak dan kepatuhan | Sebagian | `docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md`. Register dan simulasi tersedia. Penetapan kebijakan, penelaahan profesional dan pelaporan resmi memerlukan pemeriksaan tersendiri. |
+
+PR #410 menambah konsolidasi, #411 perbandingan periode, #412 kualitas data analitik, dan #413 rincian angka CaLK. Migrasi konsolidasi diuji dan diterapkan hanya di VQE. Pemeriksaan CI PR #413 lulus sebelum penggabungan ke `main`. Tidak ada perubahan langsung ke PTSAS dalam rangkaian ini.
+
+### Gerbang yang masih terbuka
+
+- Tinjau kebijakan pengakuan, kelayakan profil ISAK 335/PSAK 118, pengungkapan dan pajak bersama akuntan yang berwenang.
+- Verifikasi layanan Midtrans dengan merchant sandbox yang disetujui sebelum penggunaan nyata.
+- Verifikasi versi hosting yang benar-benar melayani build terbaru dan jalankan UAT terkait bila akses tersedia.
+- Audit fitur kompetitor yang tidak dipublikasikan memerlukan demonstrasi atau dokumentasi tambahan.
+- Rekonsiliasi migrasi dan bukti pemulihan PTSAS tetap menjadi tanggung jawab proses rilis yang disetujui. Penggabungan GitHub tidak membuktikan deployment atau migrasi PTSAS.
