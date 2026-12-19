@@ -8,6 +8,7 @@ export const offlineOperationLabels: Record<OfflineOperation, string> = {
   "boarding-discipline": "Kedisiplinan Asrama",
   "academic-journal": "Jurnal Akademik",
   "academic-assessment": "Penilaian Akademik",
+  "academic-class-attendance": "Kehadiran Kelas",
   "hris-attendance": "Kehadiran Pegawai",
   "library-circulation": "Sirkulasi Perpustakaan",
   "lms-submission": "Pengumpulan Tugas",
@@ -18,7 +19,7 @@ export const offlineOperationLabels: Record<OfflineOperation, string> = {
 export function describeOfflineConflict(kind: OfflineOperation, record: Record<string, unknown>) {
   const fields: Partial<Record<OfflineOperation, string>> = {
     "boarding-attendance": "attendanceDate", "boarding-permit": "startDate",
-    "boarding-discipline": "incidentDate", "academic-journal": "date", "hris-attendance": "workDate",
+    "boarding-discipline": "incidentDate", "academic-journal": "date", "academic-class-attendance": "date", "hris-attendance": "workDate",
   };
   const field = fields[kind];
   const date = field && isCalendarDate(record[field]) ? record[field] as string : null;

@@ -1846,6 +1846,10 @@ async function startServer() {
         return res.json(await getAcademicClassAttendance(actor, req.query.date, req.query.classId));
       }
       if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) return res.status(400).json({ error: "Permintaan tidak valid." });
+      const scope = req.body.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== actor.uid
+        || req.body.action !== "mark" || req.body.reason != null || req.body.clientRequestId !== req.body.requestId))
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
       const permission = req.body.action === "mark" ? "academic.action.record-attendance" : "academic.action.lock-attendance";
       if (!allowed(permission)) return res.status(403).json({ error: "Tindakan kehadiran tidak diberikan." });
       return res.json(await saveAcademicClassAttendance(actor, req.body));

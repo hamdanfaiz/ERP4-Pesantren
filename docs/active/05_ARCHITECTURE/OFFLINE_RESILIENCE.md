@@ -1,5 +1,16 @@
 # Mode luring dan pemulihan koneksi
 
+## Kehadiran kelas saat luring
+
+Kehadiran kelas dapat dicatat untuk santri yang belum ditandai pada kelas dan
+tanggal terakhir yang dibuka saat daring. Salinan terenkripsi berlaku empat jam
+di perangkat tepercaya dan terikat akun, unit, serta izin. Koreksi dan
+penguncian memerlukan koneksi. Satu batch menunggu per akun. Saat sinkronisasi,
+server memeriksa kembali cakupan dan revisi. Perubahan dari perangkat lain
+menahan batch untuk ditinjau. Pengulangan setelah respons hilang memakai ID
+permintaan yang sama. Uji antrean dan konflik tersedia di
+`scripts/offline-outbox-browser-fixture.ts`.
+
 ## Cakupan
 
 Build produksi menyediakan shell aplikasi tersimpan melalui service worker pada HTTPS atau localhost. Pengguna berizin dapat mengaktifkan offline pada perangkat tepercaya saat layanan tersedia. Referensi dan operasi yang didukung dijelaskan pada bagian berikut. Salinan referensi berlaku maksimal empat jam. Pencatatan yang didukung masuk antrean lokal. Alur lain tetap membutuhkan layanan daring sampai mendapat dukungan dan pengujian tersendiri.
