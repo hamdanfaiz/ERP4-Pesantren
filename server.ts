@@ -2882,6 +2882,7 @@ async function startServer() {
         "enroll-class": "lms.action.manage-enrollments",
         "class-rule": "lms.action.manage-enrollments",
         "enrollment-status": "lms.action.manage-enrollments",
+        "instructor-link": "lms.action.manage-courses",
       };
       const tabByAction: Record<string, string> = {
         category: "lms.tab.categories",
@@ -2893,6 +2894,7 @@ async function startServer() {
         "enroll-class": "lms.tab.courses",
         "class-rule": "lms.tab.courses",
         "enrollment-status": "lms.tab.courses",
+        "instructor-link": "lms.tab.courses",
       };
       const permission = permissionByAction[req.params.action];
       const tabPermission = tabByAction[req.params.action];
@@ -2903,8 +2905,12 @@ async function startServer() {
         || (["enroll-class","class-rule","enrollment-status"].includes(req.params.action) && !["Admin","SuperAdmin"].includes(actor.role))) {
         return res.status(403).json({ error: "Akun ini tidak memiliki izin untuk mengelola bagian LMS tersebut." });
       }
+      if (req.params.action === "instructor-link" && (!academicRuntimeEnabled || !["Admin","SuperAdmin"].includes(actor.role)
+        || !isRolePermissionAllowed(actor.role as UserRole, "academic.tab.schedule", actor.modulePermissions))) {
+        return res.status(403).json({ error: "Akses jadwal Akademik dan pengelolaan kursus diperlukan." });
+      }
       const result = await manageSupabaseLmsCatalog(actor.tenantId, actor.uid, req.params.action, req.body?.item);
-      return res.status(["enroll-class","class-rule"].includes(req.params.action) || result?.alreadyApplied ? 200 : 201).json(result);
+      return res.status(["enroll-class","class-rule","instructor-link"].includes(req.params.action) || result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return lmsRouteError(res, error); }
   });
 

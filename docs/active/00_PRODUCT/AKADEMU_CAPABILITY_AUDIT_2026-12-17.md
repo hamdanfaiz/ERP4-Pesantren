@@ -343,3 +343,12 @@ Pengiriman memakai konfigurasi server per pesantren dan penyedia Resend.
 Lihat [panduan](../10_MODULES/COMMUNICATION_ANNOUNCEMENT_EMAIL.md) dan
 `communication_announcement_email.test.sql`. Pengiriman nyata memerlukan
 konfigurasi penyedia yang sah.
+
+### Pengajar LMS dari jadwal akademik
+
+Admin dapat menghubungkan kursus ke satu jadwal akademik secara eksplisit.
+Perubahan pengajar jadwal memperbarui pengajar kursus yang terhubung.
+Perubahan manual atau pembatalan jadwal menandai hubungan untuk ditinjau.
+Pendaftaran peserta tetap dipertahankan. Lihat
+`supabase/migrations/20270720000000_lms_schedule_instructor_sync.sql` dan
+`supabase/tests/lms_schedule_instructor_sync.test.sql`.
