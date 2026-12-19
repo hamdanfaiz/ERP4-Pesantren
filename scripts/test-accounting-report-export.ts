@@ -74,6 +74,17 @@ const categoryMappings = [{ code: "income_with", category: "operating" }, { code
 const categoryReport = nonprofitCategoryReport(categorySource, categoryMappings, 2, "Semua unit");
 assert.deepEqual(categoryReport.rows.at(-1)?.slice(3).map(c => c.text), ["0", "30", "30"]);
 assert.equal(categoryReport.rows.find(r => r[1].text === "Jumlah Pendanaan")?.at(-1)?.text, "-10");
+assert.deepEqual(categoryReport.rows.find(r => r[1].text === "Surplus / defisit operasi")?.slice(3).map(c => c.text),
+  ["0", "40", "40"]);
+assert.deepEqual(categoryReport.rows.find(r => r[1].text === "Surplus / defisit sebelum pendanaan dan pajak penghasilan")
+  ?.slice(3).map(c => c.text), ["0", "40", "40"]);
+const investingSource = { ...categorySource, rows: [...categorySource.rows, {
+  section: "income_without", code: "investing", label: "Investasi", opening: "0", movement: "7", closing: "7",
+}], periodIncome: "47" };
+const investing = nonprofitCategoryReport(investingSource, [...categoryMappings, { code: "investing", category: "investing" }], 2, "");
+assert.deepEqual(investing.rows.find(r => r[1].text === "Surplus / defisit sebelum pendanaan dan pajak penghasilan")
+  ?.slice(3).map(c => c.text), ["7", "40", "47"]);
+assert.deepEqual(investing.rows.at(-1)?.slice(3).map(c => c.text), ["7", "30", "37"]);
 assert.match(strFromU8(unzipSync(accountingWorkbook(categoryReport))["xl/worksheets/sheet1.xml"]), /Kinerja Nonlaba/);
 assert.throws(() => nonprofitCategoryReport(categorySource, categoryMappings.slice(0, 1), 2, ""));
 assert.throws(() => nonprofitCategoryReport({ ...categorySource, periodIncome: "41" }, categoryMappings, 2, ""));

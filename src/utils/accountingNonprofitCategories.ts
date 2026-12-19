@@ -57,12 +57,23 @@ export function nonprofitCategoryReport(source: Source, mappings: Mapping[], pol
     [text(code), text(label), text(category), amount(v.without), amount(v.with), amount(v.without + v.with)];
   const rows: ExportTable["rows"] = [];
   const grand = zero();
+  const beforeFinancing = zero();
   for (const [category, label] of categories) {
     for (const entry of [...accounts.values()].filter(a => a.category === category).sort((a, b) => a.code.localeCompare(b.code))) {
       rows.push(rowFor(entry.code, entry.label, label, entry.amounts));
     }
     const subtotal = totals.get(category)!;
     rows.push(rowFor("", "Jumlah " + label, label, subtotal));
+    if (category === "operating") {
+      rows.push(rowFor("", "Surplus / defisit operasi", "", subtotal));
+    }
+    if (category === "operating" || category === "investing") {
+      beforeFinancing.without += subtotal.without;
+      beforeFinancing.with += subtotal.with;
+    }
+    if (category === "investing") {
+      rows.push(rowFor("", "Surplus / defisit sebelum pendanaan dan pajak penghasilan", "", beforeFinancing));
+    }
     grand.without += subtotal.without; grand.with += subtotal.with;
   }
   rows.push(rowFor("", "Total surplus / defisit", "", grand));
