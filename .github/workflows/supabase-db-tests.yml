@@ -296,6 +296,8 @@ jobs:
 
       - name: Verify operational data quality calculations
         run: npm run test:dashboard-data-quality
+      - name: Verify Tahfidz cohort analysis
+        run: npm run test:tahfidz-cohort-analysis
 
       - name: Verify header notification projection
         run: npm run test:header-notifications

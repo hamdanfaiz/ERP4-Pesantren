@@ -9,6 +9,7 @@ import { calculateDashboardNetCashflow } from "../utils/dashboardCashflow";
 import { consecutiveDashboardMonths, getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity } from "../utils/dashboardFinanceTrend";
 import { dashboardDataQuality } from "../utils/dashboardDataQuality";
 import { FinanceTrendAnalysis } from "../components/FinanceTrendAnalysis";
+import { TahfidzCohortAnalysis } from "../components/TahfidzCohortAnalysis";
 import { ERPTabs } from "../components/ERPDesignSystem";
 
 const SupabaseDashboardBarChart = React.lazy(() => import("../components/SupabaseDashboardBarChart").then((module) => ({ default: module.SupabaseDashboardBarChart })));
@@ -27,13 +28,6 @@ type DashboardSnapshot = {
   masterData: { enabled: boolean; activeStudents?: number; maleStudents?: number; femaleStudents?: number };
   operationalSignals?: Array<"pending-admissions" | "payment-verification" | "open-bills" | "negative-cashflow">;
   finance: { enabled: boolean; openBillCount?: number; outstandingAmount?: number; unpaidCount?: number; partialCount?: number; verificationCount?: number; periodIncome?: number; periodExpense?: number; periodWalletDeposits?: number; periodWalletRedemptions?: number; walletLiability?: number; monthlyTrend?: Array<{ month: string; income: number; expense: number; walletDeposits?: number; walletRedemptions?: number }> };
-};
-type TahfidzLeaderboard = {
-  businessDate: string;
-  rankingMode: "lifetime_hafalan" | "monthly_ziyadah";
-  periodStart: string | null;
-  students: Array<{ id: string; rank: number; name: string; grade: string; halaqah: string; ziyadahRecords: number; hafalanAyahs: number | null; ziyadahAyahs: number | null; ziyadahActiveDays: number }>;
-  hasMore: boolean;
 };
 type DocumentSearchResult = {
   id: string;
@@ -83,23 +77,6 @@ async function loadDashboard(period: DashboardPeriod, surface: "dashboard" | "in
   return payload as DashboardSnapshot;
 }
 
-async function loadTahfidzLeaderboard(limit: 5 | 20, signal?: AbortSignal): Promise<TahfidzLeaderboard> {
-  const token = await getAccessToken();
-  if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
-  const response = await fetch(`/api/tahfidz/leaderboard?limit=${limit}&surface=intelligence`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    cache: "no-store",
-    signal,
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Capaian Tahfidz belum dapat dimuat.");
-  if (!payload || !Array.isArray(payload.students) || typeof payload.businessDate !== "string"
-    || !["lifetime_hafalan", "monthly_ziyadah"].includes(payload.rankingMode)) {
-    throw new Error("Format capaian Tahfidz tidak valid.");
-  }
-  return payload as TahfidzLeaderboard;
-}
-
 function MetricCard({ title, value, caption, icon: Icon, accent = "emerald" }: {
   title: string; value: string; caption: string; icon: LucideIcon; accent?: "emerald" | "blue" | "amber" | "rose";
 }) {
@@ -142,11 +119,6 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
   const effectiveIntelligenceTab = intelligenceTabs.some((tab) => tab.id === intelligenceTab)
     ? intelligenceTab
     : intelligenceTabs[0]?.id || "executive";
-  const [tahfidzLeaderboard, setTahfidzLeaderboard] = useState<TahfidzLeaderboard | null>(null);
-  const [tahfidzLeaderboardLoading, setTahfidzLeaderboardLoading] = useState(false);
-  const [tahfidzLeaderboardError, setTahfidzLeaderboardError] = useState("");
-  const [tahfidzLeaderboardLimit, setTahfidzLeaderboardLimit] = useState<5 | 20>(5);
-  const [tahfidzReloadVersion, setTahfidzReloadVersion] = useState(0);
   const [documentSearchQuery, setDocumentSearchQuery] = useState("");
   const [documentSearchResults, setDocumentSearchResults] = useState<DocumentSearchResult[]>([]);
   const [documentSearchLoading, setDocumentSearchLoading] = useState(false);
@@ -180,26 +152,6 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [canViewDashboard, effectiveIntelligenceTab, intelligenceTabs.length, isIntelligence, period, reloadVersion, role, surface, user?.tenantId, user?.uid]);
-
-  useEffect(() => {
-    if (!isIntelligence || effectiveIntelligenceTab !== "tahfidz-ai" || !canViewTahfidz) {
-      setTahfidzLeaderboard(null);
-      setTahfidzLeaderboardError("");
-      setTahfidzLeaderboardLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    setTahfidzLeaderboard(null);
-    setTahfidzLeaderboardError("");
-    setTahfidzLeaderboardLoading(true);
-    loadTahfidzLeaderboard(tahfidzLeaderboardLimit, controller.signal)
-      .then((result) => { if (!controller.signal.aborted) setTahfidzLeaderboard(result); })
-      .catch((loadError: any) => {
-        if (!controller.signal.aborted) setTahfidzLeaderboardError(toERPUserMessage(loadError, "Capaian Tahfidz belum dapat dimuat."));
-      })
-      .finally(() => { if (!controller.signal.aborted) setTahfidzLeaderboardLoading(false); });
-    return () => controller.abort();
-  }, [canViewTahfidz, effectiveIntelligenceTab, isIntelligence, tahfidzLeaderboardLimit, tahfidzReloadVersion, user?.tenantId, user?.uid]);
 
   useEffect(() => {
     const query = documentSearchQuery.trim();
@@ -338,11 +290,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
         {documentSearchLoading && <p role="status" className="text-sm text-slate-500">Mencari dokumen…</p>}
         {documentSearchResults.length > 0 && <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">{documentSearchResults.map((item) => <li key={item.id} className="p-3"><p className="font-medium text-slate-900 dark:text-white">{item.documentNumber} · {item.subject}</p><p className="mt-1 text-xs text-slate-500">{item.documentDate} · {item.direction === "incoming" ? "Surat masuk" : item.direction === "outgoing" ? "Surat keluar" : "Surat internal"} · {item.status}</p></li>)}</ul>}
       </section>}
-      {effectiveIntelligenceTab === "tahfidz-ai" && canViewTahfidz && <section className="overflow-hidden rounded-xl border border-amber-200 dark:border-amber-900/50">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-950/20"><div><h3 className="font-semibold text-slate-900 dark:text-white">Peringkat capaian hafalan</h3><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Urutan santri berdasarkan jumlah ayat hafalan yang tercatat.</p></div><div className="flex gap-2"><select aria-label="Jumlah santri pada peringkat" className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900" value={tahfidzLeaderboardLimit} onChange={(event) => setTahfidzLeaderboardLimit(Number(event.target.value) as 5 | 20)}><option value={5}>5 santri</option><option value={20}>20 santri</option></select><button type="button" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-slate-700" onClick={() => setTahfidzReloadVersion((value) => value + 1)} disabled={tahfidzLeaderboardLoading}>Muat ulang</button></div></div>
-        {tahfidzLeaderboardError && <p role="alert" className="p-4 text-sm text-rose-700 dark:text-rose-300">{tahfidzLeaderboardError}</p>}
-        {tahfidzLeaderboardLoading ? <p role="status" className="p-6 text-center text-sm text-slate-500">Memuat peringkat…</p> : tahfidzLeaderboard?.students.length ? <div className="overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950"><tr><th className="px-4 py-3">Peringkat</th><th className="px-4 py-3">Santri</th><th className="px-4 py-3">Kelas</th><th className="px-4 py-3">Halaqah</th><th className="px-4 py-3 text-right">Ayat hafalan</th></tr></thead><tbody className="divide-y divide-slate-200 dark:divide-slate-800">{tahfidzLeaderboard.students.map((student) => <tr key={student.id}><td className="px-4 py-3 font-semibold">#{student.rank}</td><td className="px-4 py-3">{student.name}</td><td className="px-4 py-3">{student.grade || "—"}</td><td className="px-4 py-3">{student.halaqah || "—"}</td><td className="px-4 py-3 text-right tabular-nums">{student.hafalanAyahs ?? student.ziyadahAyahs ?? 0}</td></tr>)}</tbody></table></div> : <p className="p-6 text-center text-sm text-slate-500">Belum ada setoran Tahfidz pada cakupan yang dapat dilihat.</p>}
-      </section>}
+      {effectiveIntelligenceTab === "tahfidz-ai" && canViewTahfidz && <TahfidzCohortAnalysis scopeKey={String(user?.tenantId) + ":" + String(user?.uid)} />}
     </section> : <>
 
     {isIntelligence && (effectiveIntelligenceTab === "executive" || effectiveIntelligenceTab === "warehouse") && canReadSignals && <section aria-labelledby="operational-signals-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

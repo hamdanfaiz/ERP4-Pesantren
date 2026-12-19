@@ -3,6 +3,7 @@ import { findSupabaseQuranSurah, isValidSupabaseQuranAyahRange, listSupabaseQura
 import { createHash } from "node:crypto";
 import { isValidTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 import { normalizeTahfidzLeaderboardResult } from "../lib/tahfidzLeaderboardResponse.mjs";
+import { normalizeTahfidzCohortAnalysis } from "../lib/tahfidzCohortAnalysis";
 import { buildTahfidzRecordPageParams, encodeTahfidzRecordCursor, TAHFIDZ_RECORD_PAGE_SIZE } from "../lib/tahfidzRecordPagination";
 import { normalizeTahfidzRosterCursor, normalizeTahfidzRosterSearch, TAHFIDZ_ROSTER_PAGE_SIZE } from "../lib/tahfidzRosterPagination";
 import { buildTahfidzSessionPageParams, encodeTahfidzSessionCursor, TAHFIDZ_SESSION_PAGE_SIZE } from "../lib/tahfidzSessionPagination";
@@ -463,6 +464,30 @@ export async function listSupabaseTahfidzLeaderboard(
   if (forExport && (normalized.hasMore || normalized.students.length !== normalized.participants)) {
     throw new SupabaseTahfidzError(409, "Peringkat melebihi batas 5.000 peserta. Hubungi administrator untuk menyiapkan laporan terpisah.");
   }
+  return normalized;
+}
+
+export async function analyzeSupabaseTahfidzHalaqahs(
+  tenantIdentifier: string, actorSupabaseUid: string, role: string,
+) {
+  if (!["Admin", "SuperAdmin", "Ustadz"].includes(role)) {
+    throw new SupabaseTahfidzError(403, "Akses analisis Tahfidz ditolak.");
+  }
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const expectedRole = legacySupabaseRole(role);
+  const actorId = await resolveSupabaseTahfidzActor(tenantId, actorSupabaseUid, expectedRole);
+  const businessDate = await getTahfidzBusinessDate(tenantId);
+  const result = await supabaseRequest("/rest/v1/rpc/analyze_tahfidz_halaqah_months", {
+    method: "POST", body: JSON.stringify({
+      p_tenant_id: tenantId, p_actor_user_id: actorId,
+      p_expected_role: expectedRole, p_business_date: businessDate,
+    }),
+  });
+  if (result?.tooManyGroups === true) {
+    throw new SupabaseTahfidzError(409, "Jumlah halaqah melebihi batas analisis 500 kelompok.");
+  }
+  const normalized = normalizeTahfidzCohortAnalysis(result);
+  if (!normalized) throw new SupabaseTahfidzError(503, "Format analisis Tahfidz tidak valid.");
   return normalized;
 }
 

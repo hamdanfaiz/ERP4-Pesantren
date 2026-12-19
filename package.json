@@ -43,6 +43,7 @@
     "test:dashboard-cashflow": "node scripts/test-dashboard-cashflow.mjs",
     "test:dashboard-finance-trend": "node scripts/test-dashboard-finance-trend.mjs",
     "test:dashboard-data-quality": "tsx scripts/test-dashboard-data-quality.ts",
+    "test:tahfidz-cohort-analysis": "tsx scripts/test-tahfidz-cohort-analysis.ts",
     "test:supabase-finance-unit-scope": "tsx scripts/test-supabase-finance-unit-scope.ts",
     "test:finance-unit-filter": "tsx scripts/test-finance-unit-filter.ts",
     "test:finance-discount-report": "tsx scripts/test-finance-discount-report.ts",
