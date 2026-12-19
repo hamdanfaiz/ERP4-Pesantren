@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { applySimulatedGatewayEvent, simulateVirtualAccount, midtransState } from "../src/lib/paymentGateway";
-import { ensureVirtualAccount, midtransConfig, validateVirtualAccountStatus, verifyMidtransSignature } from "../src/server/midtransVirtualAccount";
-import { reconcileDueGatewayPayments } from "../src/server/financePaymentGateway";
+import { ensureVirtualAccount, midtransConfig, midtransConfigs, midtransNotificationConfig, validateVirtualAccountStatus, verifyMidtransSignature } from "../src/server/midtransVirtualAccount";
+import { gatewayAvailability, receiveMidtransNotification, reconcileDueGatewayPayments } from "../src/server/financePaymentGateway";
 
 async function main() {
   assert.equal(simulateVirtualAccount("bca", 100, "settled").synthetic, true);
@@ -88,6 +88,53 @@ async function main() {
     process.env.MIDTRANS_ENABLED = "false";
     assert.deepEqual(await reconcileDueGatewayPayments(), { claimed: 0, completed: 0, failed: 0 });
   } finally { globalThis.fetch = originalFetch; process.env = saved; }
-  console.log("Simulasi, validasi, tanda tangan, dan adaptor Virtual Account lulus.");
+  const previousEnv = { ...process.env }, previousFetch = globalThis.fetch;
+  try {
+    const configs = Array.from({ length: 5 }, (_, i) => ({
+      tenantId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
+      merchantId: "merchant-" + i, serverKey: "server-" + i, signatureKey: "signature-" + i, production: false,
+    }));
+    process.env.MIDTRANS_ENABLED = "true";
+    process.env.MIDTRANS_TENANT_CONFIGS_JSON = JSON.stringify(configs);
+    process.env.SUPABASE_URL = "https://database.example.invalid"; process.env.SUPABASE_SECRET_KEY = "test";
+    assert.equal(midtransConfigs().length, 5);
+    assert.equal(midtransConfig(), null, "ambiguous configuration cannot be selected");
+    assert.equal(gatewayAvailability(configs[1].tenantId).enabled, true);
+    assert.equal(gatewayAvailability("unknown").enabled, false);
+    assert.equal(midtransNotificationConfig(notification), null);
+    const signed = { ...notification, signature_key: createHash("sha512").update(order + "200" + "100000.00" + configs[1].signatureKey).digest("hex") };
+    assert.equal(midtransNotificationConfig(signed)?.tenantId, configs[1].tenantId);
+    const calls: string[] = [];
+    globalThis.fetch = async (url, init) => {
+      const path = String(url); calls.push(path);
+      if (path.includes("/finance_gateway_intents?")) {
+        assert.equal(new URL(path).searchParams.get("tenant_id"), "eq." + configs[1].tenantId);
+        return Response.json([{ id: "intent", tenant_id: configs[1].tenantId, bill_id: "bill", order_id: order,
+          environment: "sandbox", bank: "bca", amount: 100000, state: "pending" }]);
+      }
+      if (path.includes("api.sandbox.midtrans.com")) {
+        assert.equal(new Headers(init?.headers).get("Authorization"), "Basic " + Buffer.from("server-1:").toString("base64"));
+        return Response.json({ ...response, merchant_id: "merchant-1", status_code: "200", transaction_status: "settlement" });
+      }
+      if (path.endsWith("/apply_finance_gateway_status")) return Response.json({ id: "intent" });
+      if (path.endsWith("/claim_finance_gateway_checks")) return Response.json([]);
+      throw new Error("Unexpected request");
+    };
+    await assert.rejects(receiveMidtransNotification(notification));
+    assert.equal(calls.length, 0, "invalid signature makes no external request");
+    await receiveMidtransNotification(signed);
+    assert.equal(calls.length, 3, "notification uses only the matching tenant and merchant");
+    calls.length = 0;
+    await reconcileDueGatewayPayments(); await reconcileDueGatewayPayments();
+    assert.equal(calls.filter(p => p.endsWith("/claim_finance_gateway_checks")).length, 8, "bounded rotating batches");
+    process.env.MIDTRANS_TENANT_CONFIGS_JSON = JSON.stringify([configs[0], { ...configs[1], signatureKey: configs[0].signatureKey }]);
+    assert.equal(midtransConfigs().length, 0, "ambiguous signature fails closed");
+    process.env.MIDTRANS_TENANT_CONFIGS_JSON = "{invalid";
+    assert.equal(midtransConfigs().length, 0, "invalid configuration does not fall back");
+    process.env.MIDTRANS_TENANT_CONFIGS_JSON = JSON.stringify([{ ...configs[0], production: true }]);
+    process.env.MIDTRANS_ALLOW_PRODUCTION = "false";
+    assert.equal(midtransConfigs().length, 0, "production requires explicit enablement");
+  } finally { globalThis.fetch = previousFetch; process.env = previousEnv; }
+  console.log("Simulasi, validasi, isolasi merchant, tanda tangan, dan adaptor Virtual Account lulus.");
 }
 void main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -1,14 +1,15 @@
 import { isVaBank, type VaBank } from "../lib/paymentGateway";
 import { financeGatewayRest, SupabaseFinanceError } from "./supabaseFinance";
-import { ensureVirtualAccount, midtransConfig, virtualAccountStatus, verifyMidtransSignature } from "./midtransVirtualAccount";
+import { ensureVirtualAccount, midtransConfig, midtransConfigs, midtransNotificationConfig, virtualAccountStatus } from "./midtransVirtualAccount";
 
 type Intent = { id: string; tenant_id: string; bill_id: string; order_id: string; environment: string;
   bank: VaBank; amount: number | string; state: string; virtual_account: string | null;
   last_checked_at?: string | null; check_failures?: number };
 const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const fail = (status: number, message: string): never => { throw new SupabaseFinanceError(status, message); };
-function configuration() {
-  return midtransConfig() || fail(503, "Gateway pembayaran belum diaktifkan.");
+function configuration(tenant: string) {
+  if (!midtransConfigs().length) return fail(503, "Gateway pembayaran belum diaktifkan.");
+  return midtransConfig(tenant) || fail(403, "Gateway pembayaran tidak tersedia untuk tenant ini.");
 }
 function environment(production: boolean) { return production ? "production" : "sandbox"; }
 function publicIntent(i: Intent) {
@@ -33,21 +34,18 @@ async function apply(i: Intent, result: Awaited<ReturnType<typeof virtualAccount
     p_env: i.environment, p_state: result.state, p_va: result.virtualAccount, p_transaction: result.transactionId });
 }
 export function gatewayAvailability(tenant: string) {
-  const config = midtransConfig();
-  const allowed = config && config.tenantId.toLowerCase() === tenant.toLowerCase();
-  return { enabled: !!allowed, environment: allowed ? environment(config.production) : null };
+  const config = midtransConfig(tenant);
+  return { enabled: !!config, environment: config ? environment(config.production) : null };
 }
 export async function listGatewayPayments(tenant: string) {
-  const config = configuration();
-  if (config.tenantId.toLowerCase() !== tenant.toLowerCase()) return fail(403, "Gateway tidak tersedia untuk tenant ini.");
+  const config = configuration(tenant);
   const query = new URLSearchParams({ select: "id,tenant_id,bill_id,order_id,environment,bank,amount,state,virtual_account",
     tenant_id: "eq." + tenant, environment: "eq." + environment(config.production), order: "created_at.desc,id.desc", limit: "100" });
   const rows = await financeGatewayRest("/rest/v1/finance_gateway_intents?" + query);
   return Array.isArray(rows) ? (rows as Intent[]).map(publicIntent) : [];
 }
 export async function createGatewayPayment(tenant: string, actor: string, role: string, bill: unknown, bank: unknown) {
-  const config = configuration();
-  if (config.tenantId.toLowerCase() !== tenant.toLowerCase()) return fail(403, "Gateway tidak tersedia untuk tenant ini.");
+  const config = configuration(tenant);
   if (!uuid(bill) || !isVaBank(bank)) return fail(400, "Tagihan atau bank tidak valid.");
   const expectedRole = role === "Admin" ? "admin" : role === "SuperAdmin" ? "super_admin" : "";
   if (!expectedRole) return fail(403, "Akses gateway ditolak.");
@@ -63,8 +61,7 @@ export async function createGatewayPayment(tenant: string, actor: string, role: 
   }
 }
 export async function refreshGatewayPayment(tenant: string, order: string) {
-  const config = configuration();
-  if (config.tenantId.toLowerCase() !== tenant.toLowerCase()) return fail(403, "Gateway tidak tersedia untuk tenant ini.");
+  const config = configuration(tenant);
   const intent = await findIntent(order, tenant);
   if (intent.environment !== environment(config.production)) return fail(409, "Lingkungan pembayaran berbeda.");
   try { return publicIntent(await apply(intent, await virtualAccountStatus(config, order, Number(intent.amount), intent.bank))); }
@@ -74,9 +71,10 @@ export async function refreshGatewayPayment(tenant: string, order: string) {
   }
 }
 export async function receiveMidtransNotification(payload: Record<string, unknown>) {
-  const config = configuration();
-  if (!verifyMidtransSignature(payload, config.signatureKey)) return fail(401, "Notifikasi tidak valid.");
-  const intent = await findIntent(String(payload.order_id));
+  if (!midtransConfigs().length) return fail(503, "Gateway pembayaran belum diaktifkan.");
+  const config = midtransNotificationConfig(payload);
+  if (!config) return fail(401, "Notifikasi tidak valid.");
+  const intent = await findIntent(String(payload.order_id), config.tenantId);
   if (intent.tenant_id.toLowerCase() !== config.tenantId.toLowerCase() || intent.environment !== environment(config.production)) return fail(409, "Lingkungan pembayaran berbeda.");
   try {
     const verified = await virtualAccountStatus(config, intent.order_id, Number(intent.amount), intent.bank);
@@ -90,9 +88,7 @@ export async function receiveMidtransNotification(payload: Record<string, unknow
 type GatewayCheck = { order_id: string; amount: number | string; bank: VaBank; lease: string };
 
 /** Recheck existing orders only. A lost notification never triggers a new charge. */
-export async function reconcileDueGatewayPayments() {
-  const config = midtransConfig();
-  if (!config) return { claimed: 0, completed: 0, failed: 0 };
+async function reconcileTenantGatewayPayments(config: NonNullable<ReturnType<typeof midtransConfig>>) {
   const checks = await financeGatewayRest("/rest/v1/rpc/claim_finance_gateway_checks", { method: "POST", signal: AbortSignal.timeout(20000),
     body: JSON.stringify({ t: config.tenantId, env: environment(config.production) }) }) as GatewayCheck[];
   if (!Array.isArray(checks)) throw new Error("Antrean pemeriksaan pembayaran tidak valid.");
@@ -109,4 +105,21 @@ export async function reconcileDueGatewayPayments() {
     } catch { return false; } // An expired lease can be reclaimed by another worker.
   }));
   return { claimed: checks.length, completed: results.filter(Boolean).length, failed: results.filter(x => !x).length };
+}
+
+let nextTenant = 0;
+/** Bound work per pass and rotate tenants so an empty or busy tenant cannot starve others. */
+export async function reconcileDueGatewayPayments() {
+  const configs = midtransConfigs();
+  if (!configs.length) return { claimed: 0, completed: 0, failed: 0 };
+  const count = Math.min(4, configs.length);
+  const batch = Array.from({ length: count }, (_, i) => configs[(nextTenant + i) % configs.length]);
+  nextTenant = (nextTenant + count) % configs.length;
+  const results = await Promise.allSettled(batch.map(reconcileTenantGatewayPayments));
+  return results.reduce((total, result) => {
+    if (result.status === "fulfilled") {
+      total.claimed += result.value.claimed; total.completed += result.value.completed; total.failed += result.value.failed;
+    } else total.failed++;
+    return total;
+  }, { claimed: 0, completed: 0, failed: 0 });
 }
