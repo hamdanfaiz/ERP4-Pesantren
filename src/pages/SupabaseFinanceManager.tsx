@@ -20,6 +20,8 @@ import { normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { FINANCE_ALL_UNITS, filterFinanceRowsByUnit, getFinanceUnitFilterOptions } from "../lib/financeUnitFilter";
 import { isRolePermissionAllowed } from "../rbac";
+import { canReadOfflineBills, loadOfflineBills, offlineBillAccess, saveOfflineBills } from "../lib/offlineFinanceBills";
+import { OFFLINE_PREF_CHANGED, removeOfflineReference } from "../lib/offlineOutbox";
 
 type Tab = "bills" | "expenses" | "ledger" | "gateway";
 type Bill = { id: string; santriId: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null };
@@ -32,6 +34,9 @@ type Snapshot = { bills: Bill[]; units: FinanceUnit[]; expenses: Expense[]; stud
 
 const emptySnapshot: Snapshot = { bills: [], units: [], expenses: [], students: [], ledger: [], feeTypes: [], expenseCategories: [], financeLocked: false };
 const today = (timeZone?: string) => tenantDate(new Date(), normalizeTenantTimeZone(timeZone));
+class FinanceHttpError extends Error {
+  constructor(public status: number, message: string, public code?: string) { super(message); }
+}
 
 async function runIdempotentFinanceMutation<T>(
   operation: string,
@@ -55,7 +60,7 @@ async function requestFinance(path: string, init: RequestInit = {}) {
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, { ...init, headers, cache: "no-store" });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Layanan Finance belum dapat diproses.");
+  if (!response.ok) throw new FinanceHttpError(response.status, payload.error || "Layanan Finance belum dapat diproses.", payload.code);
   return payload;
 }
 
@@ -93,6 +98,10 @@ export function SupabaseFinanceManager() {
   const isParent = role === "Walisantri";
   const isSupportedRole = ["Admin", "SuperAdmin", "Walisantri", "Ustadz"].includes(role) || (role === "Pegawai" && canRequestExpense);
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
+  const [offlineBills, setOfflineBills] = useState<Awaited<ReturnType<typeof loadOfflineBills>>>(null);
+  const [offlineQuery, setOfflineQuery] = useState("");
+  const [preferenceVersion, setPreferenceVersion] = useState(0);
+  const refreshGeneration = useRef(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -116,8 +125,31 @@ export function SupabaseFinanceManager() {
     catch { return []; }
   }, [isParent, loading, error, snapshot.bills, user?.tenantTimeZone]);
 
-  const refresh = useCallback(async () => {
-    const result = await requestFinance("/api/finance/snapshot");
+  const refresh = useCallback(async (allowOffline = false) => {
+    const generation = ++refreshGeneration.current;
+    let result: any;
+    try {
+      result = await requestFinance("/api/finance/snapshot", { signal: AbortSignal.timeout(15000) });
+    } catch (error) {
+      const unavailable = error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")
+        || (error instanceof FinanceHttpError && [502, 503, 504].includes(error.status) && error.code !== "FEATURE_UNAVAILABLE");
+      if (allowOffline && unavailable && user && canReadOfflineBills(user)) {
+        const saved = await loadOfflineBills(user).catch(() => null);
+        if (generation !== refreshGeneration.current) return;
+        if (saved) { setSnapshot(emptySnapshot); setOfflineBills(saved); setError(""); return; }
+      }
+      if (user && error instanceof FinanceHttpError
+        && ([401, 403, 404].includes(error.status) || error.code === "FEATURE_UNAVAILABLE")) {
+        await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "finance-bills").catch(() => {});
+      }
+      if (generation !== refreshGeneration.current) return;
+      setOfflineBills(null);
+      if (allowOffline) setSnapshot(emptySnapshot);
+      throw error;
+    }
+    if (generation !== refreshGeneration.current) return;
+    setOfflineBills(null);
+    setError("");
     setSnapshot({
       bills: Array.isArray(result.bills) ? result.bills : [],
       units: Array.isArray(result.units) ? result.units : [],
@@ -128,17 +160,35 @@ export function SupabaseFinanceManager() {
       expenseCategories: Array.isArray(result.expenseCategories) ? result.expenseCategories : [],
       financeLocked: result.financeLocked === true,
     });
-  }, []);
+    if (user && canReadOfflineBills(user) && Array.isArray(result.bills)) void saveOfflineBills(user, result.bills).catch(() => {});
+  }, [user]);
 
   useEffect(() => {
     let active = true;
     setLoading(true); setError("");
-    requestFinance("/api/finance/snapshot")
-      .then((result) => { if (active) setSnapshot({ bills: Array.isArray(result.bills) ? result.bills : [], units: Array.isArray(result.units) ? result.units : [], expenses: Array.isArray(result.expenses) ? result.expenses : [], students: Array.isArray(result.students) ? result.students : [], ledger: Array.isArray(result.ledger) ? result.ledger : [], feeTypes: Array.isArray(result.feeTypes) ? result.feeTypes : [], expenseCategories: Array.isArray(result.expenseCategories) ? result.expenseCategories : [], financeLocked: result.financeLocked === true }); })
+    refresh(true)
       .catch((loadError: any) => { if (active) setError(toERPUserMessage(loadError, "Data keuangan belum dapat dimuat.")); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [user?.tenantId, user?.uid]);
+    return () => { active = false; refreshGeneration.current++; };
+  }, [refresh, preferenceVersion]);
+
+  useEffect(() => {
+    const reload = () => { void refresh(true).catch(e => setError(toERPUserMessage(e, "Data keuangan belum dapat dimuat."))); };
+    const preference = () => setPreferenceVersion(v => v + 1);
+    window.addEventListener("online", reload);
+    window.addEventListener("offline", reload);
+    window.addEventListener(OFFLINE_PREF_CHANGED, preference);
+    return () => {
+      window.removeEventListener("online", reload);
+      window.removeEventListener("offline", reload);
+      window.removeEventListener(OFFLINE_PREF_CHANGED, preference);
+    };
+  }, [refresh]);
+  useEffect(() => {
+    if (!offlineBills) return;
+    const timer = window.setInterval(() => { void refresh(true).catch(() => {}); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [offlineBills, refresh]);
 
   useEffect(() => {
     if (role === "Walisantri") setTab("bills");
@@ -325,6 +375,27 @@ export function SupabaseFinanceManager() {
   ].filter((item) => isRolePermissionAllowed(role, `finance.tab.${item.id}`, user?.modulePermissions));
   const effectiveFinanceTab = financeTabs.some((item) => item.id === tab) ? tab : (financeTabs[0]?.id || "bills");
   if (!isSupportedRole) return <main className="mx-auto max-w-5xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-100">Akses Keuangan tidak diberikan untuk akun ini.</main>;
+  if (offlineBills && user && canReadOfflineBills(user) && offlineBills.access === offlineBillAccess(user)) {
+    const term = offlineQuery.trim().toLocaleLowerCase("id-ID");
+    const rows = offlineBills.bills.filter(b => !term || [b.santriName, b.type, b.period, b.unitName]
+      .some(value => value.toLocaleLowerCase("id-ID").includes(term)));
+    return <main className="mx-auto max-w-7xl space-y-4 pb-10">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Tagihan tersimpan</h1>
+        <button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-sm" onClick={() => void refresh(true).catch(e => setError(toERPUserMessage(e, "Tagihan belum dapat dimuat.")))}>Muat ulang</button>
+      </header>
+      <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Mode baca luring · Disimpan {new Date(offlineBills.savedAt).toLocaleString("id-ID")}. Status dapat berubah. Pembayaran, bukti, dan perubahan memerlukan koneksi.{offlineBills.partial && " Daftar ini sebagian."}</p>
+      <input aria-label="Cari tagihan tersimpan" placeholder="Cari santri, jenis atau periode" value={offlineQuery} onChange={e => setOfflineQuery(e.target.value)}
+        className="w-full rounded-lg border border-slate-400 bg-transparent px-3 py-2 text-sm" />
+      <div className="overflow-x-auto rounded-xl border border-slate-400/40"><table className="w-full text-left text-sm">
+        <thead><tr>{["Santri", "Tagihan", "Periode", "Nominal", "Dibayar", "Status", "Jatuh tempo"].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead>
+        <tbody>{rows.map(b => <tr key={b.id} className="border-t border-slate-400/30"><td className="p-3">{b.santriName}</td><td className="p-3">{b.type}</td>
+          <td className="p-3">{b.period}</td><td className="p-3">{currency(b.amount)}</td><td className="p-3">{currency(b.paidAmount)}</td>
+          <td className="p-3">{statusText(b.status)}</td><td className="p-3">{b.dueDate || "—"}</td></tr>)}</tbody>
+      </table>{!rows.length && <p className="p-4 text-sm">Tidak ada tagihan yang cocok dalam salinan tersimpan.</p>}</div>
+      {error && <p role="alert">{error}</p>}
+    </main>;
+  }
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 pb-10">

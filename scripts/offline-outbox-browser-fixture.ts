@@ -9,6 +9,7 @@ import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibra
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
 import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
+import { canReadOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
@@ -66,6 +67,21 @@ async function run() {
     return 200;
   });
   assert(permitSent === 1, "permit replay");
+  const financeUser = { ...teacher, role: "Admin" as const, modulePermissions: {
+    "finance.tab.bills": true, "finance.field.student-billing": true,
+  } };
+  const bill = { id: "55555555-5555-4555-8555-555555555555", santriName: "Santri Uji", type: "SPP",
+    period: "Desember", amount: 100000, paidAmount: 20000, status: "partial", dueDate: "2026-12-31",
+    unitName: "SMP", proofFile: "private.pdf", receiptNo: "secret" };
+  assert(canReadOfflineBills(financeUser) && !canReadOfflineBills({ ...financeUser,
+    modulePermissions: { ...financeUser.modulePermissions, "finance.field.student-billing": false } }), "bill permission");
+  assert(!("proofFile" in projectOfflineBills([bill])[0]) && !("receiptNo" in projectOfflineBills([bill])[0]), "bill projection");
+  assert(projectOfflineBills([{ ...bill, paidAmount: 200000 }, { ...bill, amount: NaN }]).length === 0, "bill invalid amounts");
+  await saveOfflineBills(financeUser, [bill]);
+  assert((await loadOfflineBills(financeUser))?.bills[0].amount === 100000, "bill cache");
+  assert(await loadOfflineBills({ ...financeUser, uid: other.actorId }) === null, "bill account isolation");
+  assert(await loadOfflineBills({ ...financeUser, organizationUnitId: "org-b" }) === null, "bill unit isolation");
+  assert(await loadOfflineBills({ ...financeUser, modulePermissions: { ...financeUser.modulePermissions, "finance.tab.bills": false } }) === null, "bill access revoked");
   const tahfidzUser = { ...teacher, modulePermissions: { "tahfidz.action.record-setoran": true } };
   await saveOfflineTahfidzRoster(tahfidzUser, [{ id: "student-1", name: "Santri Uji", nis: "001", halaqahId: "group-1", privateNote: "jangan simpan" }]);
   const tahfidzRoster = await loadOfflineTahfidzRoster(tahfidzUser);

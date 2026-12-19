@@ -192,3 +192,7 @@ Wali mengajukan jadwal untuk santri yang terhubung dengan akunnya dan mencantumk
 ## Pengajuan izin Asrama secara luring
 
 Petugas, Santri, atau Wali yang berizin dapat mengajukan izin dari daftar santri tersimpan pada perangkat tepercaya. Antrean dikirim saat koneksi pulih dan diperiksa ulang oleh server. Persetujuan dan pencatatan gerbang tetap memerlukan koneksi. Lihat [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md) untuk batas penyimpanan dan pemulihan.
+
+### Tagihan luring
+
+Admin dan Wali berizin dapat membaca tagihan tersimpan pada perangkat tepercaya ketika koneksi terganggu. Waktu penyimpanan dan batas daftar ditampilkan. Pembayaran dan perubahan tagihan memerlukan koneksi. Rincian ada di [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).

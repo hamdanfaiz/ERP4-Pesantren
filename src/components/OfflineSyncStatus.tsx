@@ -7,6 +7,7 @@ import { supabase } from "../utils/supabase";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { supabaseRuntimeEnabled } from "../runtimeBackend";
 import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlineProfile";
+import { canReadOfflineBills } from "../lib/offlineFinanceBills";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
   pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
@@ -59,6 +60,7 @@ export function OfflineSyncStatus() {
     || (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_PERMITS_RUNTIME_ENABLED"))
       && isRolePermissionAllowed(role, "boarding.tab.permits", user.modulePermissions)
       && isRolePermissionAllowed(role, "boarding.action.request-permit", user.modulePermissions))
+    || canReadOfflineBills(user)
     || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)
     || (isRolePermissionAllowed(role, "hris.tab.attendance", user.modulePermissions)
       && isRolePermissionAllowed(role, "hris.action.record-attendance", user.modulePermissions)

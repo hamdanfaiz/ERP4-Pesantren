@@ -51,3 +51,9 @@ Daftar santri Tahfidz yang tersimpan dibatasi 500 baris dan hanya memuat identit
 Pada perangkat tepercaya yang telah mengaktifkan mode offline, daftar santri untuk pengajuan izin disimpan terenkripsi maksimal empat jam setelah halaman berhasil dimuat. Daftar dibatasi oleh akun, pesantren, peran, unit, tautan santri dan izin terakhir. Penolakan akses atau penonaktifan fitur menghapus salinan. Riwayat, persetujuan, pencatatan keluar dan kembali memerlukan koneksi.
 
 Permohonan masuk antrean dengan identitas permintaan tetap. Saat koneksi pulih, API memeriksa kembali akun, izin tab dan tindakan, serta hubungan santri dan penugasan petugas. Fungsi database memeriksa pengulangan dan data permintaan sebelum membuat izin. Konflik dan penolakan memerlukan peninjauan. Uji browser mencakup proyeksi minimum, isolasi akun, perubahan izin, dan pengiriman ulang antrean.
+
+## Tagihan Keuangan saat luring
+
+Pada perangkat tepercaya, akun Admin atau Wali dengan izin membaca tagihan dapat melihat salinan hingga 500 tagihan yang terakhir berhasil dimuat. Salinan terenkripsi berlaku maksimal empat jam dan mengikuti akun, pesantren, unit, peran serta izin terakhir. Nama, jenis, periode, nominal, status, dan jatuh tempo disimpan untuk tampilan. Berkas bukti dan nomor kuitansi tidak disimpan dalam salinan ini.
+
+Status dapat berubah selama perangkat terputus. Penerbitan, pembayaran, verifikasi, dan ekspor tetap memerlukan koneksi. Penolakan akses atau penonaktifan fitur menghapus salinan. Setelah koneksi pulih, halaman memuat data terbaru. Hasil yang melebihi batas ditandai sebagian.
