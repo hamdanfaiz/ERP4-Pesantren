@@ -22,6 +22,7 @@ import { compareConsolidations, type ConsolidationReport } from "../utils/accoun
 import { privateEntityComparativeTable, privateEntityReport } from "../utils/accountingPrivateEntityReports";
 import { prepareAccountingDraftBatch } from "../lib/accountingDraftBatch";
 import { planAccountingAccruals } from "../lib/accountingAccrualPlan";
+import { planAccountingDonations } from "../lib/accountingDonationPlan";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
@@ -2348,6 +2349,7 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
   const refresh = useCallback(async () => {
     if (entity) setData(await request("donations?" + new URLSearchParams({ entity })));
   }, [entity]);
@@ -2366,6 +2368,27 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
   const rule = (data.rules || []).find((r: Row) => r.id === form.ruleId);
   const receipts = (data.receipts || []).filter((d: Row) => d.status === "confirmed" && !d.linked &&
     d.campaign_id === rule?.campaign_id && d.payment_method === rule?.payment_method);
+  const plan = planAccountingDonations(data.rules || [], data.receipts || [], data.campaigns || []);
+  async function prepareDonations() {
+    if (busy || !entity || !plan.drafts.length) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const drafts = new Map(plan.drafts.map(d => [d.sourceId, d]));
+      const outcome = await prepareAccountingDraftBatch([...drafts.keys()], async sourceId => {
+        const draft = drafts.get(sourceId)!;
+        const payload = { action: "create_journal", entityId: entity, ruleId: draft.ruleId, sourceId };
+        const lease = await pendingMutationIds.acquire("erp:accounting:donation:create_journal",
+          { tenantId: user?.tenantId, actorId: user?.uid, payload });
+        await request("donation-mutations", { requestId: lease.requestId, payload });
+        lease.clear();
+      });
+      setNotice(outcome.completed.length + " rancangan jurnal donasi disiapkan untuk ditinjau.");
+      if (outcome.failed) setError("Sumber " + outcome.failed.slice(0, 8) + " belum selesai. " + (outcome.error || ""));
+      setShowPlan(false);
+      await refresh();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
   return <div className={panel}>
     <h3 className="font-semibold">Jurnal donasi</h3>
     <p className="text-sm text-slate-500">Hubungkan penerimaan kampanye ke badan hukum dan dana melalui aturan yang disetujui. Jurnal dibuat sebagai rancangan.</p>
@@ -2396,6 +2419,27 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
         id: d.id, name: d.receipt_number + " · " + donationMoney(d.amount),
       }))} placeholder="Penerimaan donasi" />
       <button className={button} disabled={busy || !form.ruleId || !form.sourceId} onClick={() => mutate({ action: "create_journal", ruleId: form.ruleId, sourceId: form.sourceId })}>Buat rancangan jurnal</button>
+    </div>}
+    {can("erp.action.create-journal") && <div className="space-y-2">
+      <h4 className="font-semibold">Persiapan jurnal donasi</h4>
+      <p className="text-sm text-slate-500">Tinjau penerimaan terkonfirmasi dengan aturan yang berlaku pada tanggal penerimaan. Maksimal 25 rancangan per proses. Posting memerlukan persetujuan terpisah.</p>
+      <button type="button" className={button} disabled={busy} onClick={() => setShowPlan(v => !v)}>
+        {showPlan ? "Tutup pratinjau" : "Tinjau usulan jurnal donasi"}
+      </button>
+      {showPlan && <>
+        {plan.drafts.length ? <ul className="max-h-56 overflow-y-auto text-sm">
+          {plan.drafts.map(d => {
+            const receipt = (data.receipts || []).find((r: Row) => r.id === d.sourceId);
+            const rule = (data.rules || []).find((r: Row) => r.id === d.ruleId);
+            const campaign = (data.campaigns || []).find((c: Row) => c.id === receipt?.campaign_id);
+            return <li key={d.sourceId}>{d.date} · {campaign?.name} · {receipt?.receipt_number} · {donationMoney(receipt?.amount || "0")} · Versi {rule?.version}</li>;
+          })}
+        </ul> : <p className="text-sm">Tidak ada penerimaan yang memenuhi aturan.</p>}
+        {plan.remaining > 0 && <p className="text-sm">{plan.remaining} sumber lain dapat ditinjau setelah proses ini.</p>}
+        <button type="button" className={button} disabled={busy || !plan.drafts.length} onClick={() => void prepareDonations()}>
+          Siapkan {plan.drafts.length} rancangan
+        </button>
+      </>}
     </div>}
     <p className="text-xs text-slate-500">Maksimal 200 penerimaan terbaru ditampilkan. Donasi yang dibatalkan setelah posting memerlukan jurnal pembalik yang ditinjau.</p>
   </div>;

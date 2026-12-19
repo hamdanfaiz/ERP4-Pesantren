@@ -90,6 +90,8 @@ jobs:
         run: npm run test:accounting-report-export
       - name: Verify dated tuition accrual planning
         run: npm run test:accounting-accrual-plan
+      - name: Verify donation journal planning
+        run: npm run test:accounting-donation-plan
       - name: Verify annual payroll report
         run: npm run test:payroll-annual-report
       - name: Verify monthly PPh 21 estimate boundaries
