@@ -153,6 +153,27 @@ export async function mutateAccountingPresentation(actor: Actor, payload: Row, r
   const auth = args(actor);
   return rpc("accounting_presentation_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
 }
+export async function accountingExpenseNatureList(actor: Actor, entity: unknown) {
+  if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
+  const auth = args(actor);
+  return rpc("accounting_expense_nature_list", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
+}
+export async function accountingExpenseNaturePreview(actor: Actor, payload: Row) {
+  if (!payload || ![payload.entityId, payload.policyId, payload.periodId].every(isAccountingId) ||
+    !payload.configuration || typeof payload.configuration !== "object" || Array.isArray(payload.configuration)) {
+    throw new AccountingError(400, "Parameter pengungkapan beban tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_expense_nature_source", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: payload.entityId, pol: payload.policyId, per: payload.periodId, prev: optionalId(payload.previousId), cfg: payload.configuration });
+}
+export async function mutateAccountingExpenseNature(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new AccountingError(400, "Permintaan pengungkapan beban tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_expense_nature_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
 export async function accountingManagementMeasures(actor: Actor, entity: unknown) {
   if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
   const auth = args(actor);

@@ -310,3 +310,12 @@ mengembalikan catatan yang sama. Pencatatan tahsin memerlukan koneksi.
 Sumbernya migrasi `20270712000000`, `src/server/supabaseTahfidz.ts`,
 `src/components/SupabaseTahsinProgress.tsx`, serta pengujian
 `supabase/tests/tahsin_reading_progress.test.sql`.
+
+### Pengungkapan beban menurut sifat
+
+Penyajian PSAK 118 mendukung pemetaan akun dan pusat biaya, perbandingan
+periode tertutup, serta tambahan kapitalisasi berbukti. Rancangan memerlukan
+persetujuan pengguna lain. Sumber dan batas penilaian tercatat dalam
+`docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md` dan
+`supabase/migrations/20270713000000_accounting_expense_nature_disclosure.sql`.
+Pemetaan dan kelengkapan pengungkapan tetap perlu ditinjau akuntan.

@@ -312,7 +312,7 @@ export function AccountingWorkspace() {
     {tab === "consolidation" && amounts && can("erp.field.consolidation-data") && entity && <ConsolidationWorkspace key={entity + ":" + period} parent={entity}
       entities={data.entities} accounts={data.accounts} period={data.periods.find(p => p.id === period)} />}
     {tab === "presentation" && amounts && <PresentationReport key={entity} entity={entity} period={period}
-      periods={data.periods} accounts={postingAccounts} />}
+      periods={data.periods} accounts={postingAccounts} dimensions={data.dimensions} />}
     {tab === "tax" && amounts && <TaxRegister key={entity + ":" + period} entity={entity}
       period={data.periods.find(p => p.id === period)} />}
     {tab === "spp" && sppAccess && <div className="space-y-4">
@@ -578,8 +578,8 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
   </div>}
   </div>;
 }
-function PresentationReport({ entity, period, periods, accounts }: {
-  entity: string; period: string; periods: Row[]; accounts: Row[];
+function PresentationReport({ entity, period, periods, accounts, dimensions }: {
+  entity: string; period: string; periods: Row[]; accounts: Row[]; dimensions: Row[];
 }) {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
@@ -671,8 +671,149 @@ function PresentationReport({ entity, period, periods, accounts }: {
         {previous && <> · Pembanding {money(r.previous_amount)}</>}</p>)}
       <ReportDownloads table={table} filename="penyajian-psak-118" />
     </div>}
+    {entity && <ExpenseNatureNotes key={[entity, policy, period, previous].join(":")} entity={entity} policy={policy}
+      period={period} previous={previous} accounts={accounts} dimensions={dimensions} />}
     <ManagementMeasures key={entity} entity={entity} period={period} periods={periods} policies={policies} />
     <IndirectCashFlow key={entity} entity={entity} periods={periods} policies={policies} />
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+const expenseNatures: Row[] = [
+  { id: "depreciation", name: "Penyusutan" }, { id: "amortisation", name: "Amortisasi" },
+  { id: "employee_benefits", name: "Imbalan kerja" }, { id: "impairment", name: "Penurunan nilai" },
+  { id: "inventory_write_down", name: "Penurunan nilai persediaan" }, { id: "other", name: "Lainnya" },
+];
+const expenseModes = [{ id: "nature", name: "Menurut sifat" }, { id: "function", name: "Menurut fungsi" }];
+function ExpenseNatureNotes({ entity, policy, period, previous, accounts, dimensions }: {
+  entity: string; policy: string; period: string; previous: string; accounts: Row[]; dimensions: Row[];
+}) {
+  const { role, user } = useAuth();
+  const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const [notes, setNotes] = useState<Row[]>([]);
+  const [mappings, setMappings] = useState<Row[]>([]);
+  const [supplements, setSupplements] = useState<Row[]>([]);
+  const [explanation, setExplanation] = useState("");
+  const [preview, setPreview] = useState<Row | null>(null);
+  const [selected, setSelected] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const expenses = accounts.filter(a => a.kind === "expense");
+  const centers = dimensions.filter(d => d.kind === "cost_center");
+  const refresh = useCallback(async () => {
+    setNotes((await request("expense-nature?" + new URLSearchParams({ entity }))).notes || []);
+  }, [entity]);
+  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  const updateMapping = (index: number, changes: Row) => {
+    setMappings(old => old.map((m, i) => i === index ? { ...m, ...changes } : m)); setPreview(null);
+  };
+  const updateSupplement = (index: number, changes: Row) => {
+    setSupplements(old => old.map((m, i) => i === index ? { ...m, ...changes } : m)); setPreview(null);
+  };
+  const config = () => ({ explanation, mappings: mappings.filter(m => m.nature), supplements });
+  const payload = () => ({ entityId: entity, policyId: policy, periodId: period, previousId: previous || null, configuration: config() });
+  async function show() {
+    setBusy(true); setError(""); setSelected("");
+    try { setPreview(await request("expense-nature-preview", payload())); }
+    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  async function mutate(p: Row) {
+    setBusy(true); setError("");
+    try {
+      const lease = await pendingMutationIds.acquire("erp:accounting:expense-nature:" + p.action,
+        { tenantId: user?.tenantId, actorId: user?.uid, payload: p });
+      const result = await request("expense-nature-mutations", { requestId: lease.requestId, payload: p });
+      lease.clear(); setSelected(result.id); setPreview(null); await refresh();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const visible = notes.filter(n => n.policy_id === policy && n.period_id === period && (n.previous_id || "") === previous);
+  const chosen = visible.find(n => n.id === selected);
+  const snap = preview || chosen?.snapshot;
+  const complete = snap && !Number(snap.current?.unmapped || 0) && !Number(snap.previous?.unmapped || 0);
+  const natureName = (id: string) => expenseNatures.find(n => n.id === id)?.name || id;
+  const modeName = (id: string) => expenseModes.find(n => n.id === id)?.name || id;
+  const categoryName = (id: string) => presentationCategories.find(n => n.id === id)?.name || id;
+  const detail = (snap?.current?.rows || []).map((r: Row) => ({ ...r, natureName: natureName(r.nature), modeName: modeName(r.mode) }));
+  const comparison: Row[] = snap?.previous?.rows || [];
+  const key = (r: Row) => JSON.stringify([r.category, r.nature, r.mode, r.line]);
+  const detailRows = [...detail, ...comparison.filter(r => !detail.some((d: Row) => key(d) === key(r)))
+    .map(r => ({ ...r, amount: "0", natureName: natureName(r.nature), modeName: modeName(r.mode) }))]
+    .map(r => ({ ...r, previousAmount: comparison.find(p => key(p) === key(r))?.amount || "0" }));
+  const totals = expenseNatures.filter(n => n.id !== "other").map(n => {
+    const sum = (rows: Row[]) => rows.filter(r => r.category === "operating" && r.nature === n.id)
+      .reduce((a, r) => a + BigInt(r.amount), 0n);
+    const extra = (which: string) => (snap?.supplements || []).filter((s: Row) => s.nature === n.id && s.period === which)
+      .reduce((a: bigint, s: Row) => a + BigInt(s.amount), 0n);
+    return { name: n.name, current: sum(detail).toString(), previous: sum(comparison).toString(),
+      currentExtra: extra("current").toString(), previousExtra: extra("previous").toString(),
+      currentTotal: (sum(detail) + extra("current")).toString(), previousTotal: (sum(comparison) + extra("previous")).toString() };
+  });
+  const report = tabularReport("Pengungkapan beban menurut sifat", "Kategori operasi · " + (snap?.current?.periodName || ""),
+    [["Sifat", "name"], ["Beban operasi", "current", true], ["Tambahan kapitalisasi", "currentExtra", true], ["Jumlah", "currentTotal", true],
+      ...(previous ? [["Beban pembanding", "previous", true], ["Tambahan pembanding", "previousExtra", true], ["Jumlah pembanding", "previousTotal", true]] as Column[] : [])], totals);
+  report.notes = snap?.explanation;
+  report.summary = (snap?.supplements || []).map((s: Row) => natureName(s.nature) + " · " + s.period + " · " + s.evidence);
+  const breakdown = tabularReport("Rincian pengungkapan beban", snap?.current?.periodName || "",
+    [["Kategori", "categoryName"], ["Pos", "line"], ["Sifat", "natureName"], ["Penyajian", "modeName"],
+      ["Periode", "amount", true], ...(previous ? [["Pembanding", "previousAmount", true] as Column] : [])],
+    detailRows.map(r => ({ ...r, categoryName: categoryName(r.category) })));
+  breakdown.notes = snap?.explanation;
+  return <div className={panel}><h3 className="font-semibold">Pengungkapan beban menurut sifat</h3>
+    <p className="text-sm text-slate-500">Pilih kebijakan dan periode tertutup. Pemetaan akun dapat diperinci menurut pusat biaya. Tambahan kapitalisasi memerlukan bukti.</p>
+    {(!policy || !period) && <p className="text-sm">Pilih kebijakan dan periode di atas.</p>}
+    {policy && period && can("erp.action.manage-accounting") && <details><summary className="cursor-pointer">Susun pengungkapan</summary>
+      <div className="space-y-3 pt-3">
+        <textarea className={field} placeholder="Penjelasan sifat dan fungsi beban" value={explanation}
+          onChange={e => { setExplanation(e.target.value); setPreview(null); }} />
+        {expenses.map(a => {
+          const index = mappings.findIndex(m => m.accountId === a.id && !m.costCenterId);
+          const m = mappings[index] || {};
+          const change = (changes: Row) => index < 0
+            ? (setMappings(old => [...old, { accountId: a.id, mode: "function", line: a.name, ...changes }]), setPreview(null))
+            : updateMapping(index, changes);
+          return <div key={a.id} className="flex flex-wrap items-center gap-2"><span>{a.code} · {a.name}</span>
+            <Select value={m.nature || ""} onChange={v => change({ nature: v })} items={expenseNatures} placeholder="Pilih sifat" />
+            <Select value={m.mode || "function"} onChange={v => change({ mode: v })} items={expenseModes} placeholder="Penyajian" />
+            <input className={field} aria-label="Nama pos" value={m.line ?? a.name} onChange={e => change({ line: e.target.value })} /></div>;
+        })}
+        {mappings.map((m, i) => m.costCenterId !== undefined && <div key={i} className="flex flex-wrap gap-2">
+          <Select value={m.accountId || ""} onChange={v => updateMapping(i, { accountId: v })} items={expenses} placeholder="Akun beban" />
+          <Select value={m.costCenterId || ""} onChange={v => updateMapping(i, { costCenterId: v })} items={centers} placeholder="Pusat biaya" />
+          <Select value={m.nature || ""} onChange={v => updateMapping(i, { nature: v })} items={expenseNatures} placeholder="Sifat" />
+          <Select value={m.mode || ""} onChange={v => updateMapping(i, { mode: v })} items={expenseModes} placeholder="Penyajian" />
+          <input className={field} placeholder="Nama pos" value={m.line || ""} onChange={e => updateMapping(i, { line: e.target.value })} />
+          <button className={field} onClick={() => { setMappings(old => old.filter((_, j) => i !== j)); setPreview(null); }}>Hapus</button>
+        </div>)}
+        <button className={field} disabled={!centers.length} onClick={() => { setMappings(old => [...old, { accountId: "", costCenterId: "", nature: "", mode: "function", line: "" }]); setPreview(null); }}>Tambah rincian pusat biaya</button>
+        {supplements.map((s, i) => <div key={i} className="flex flex-wrap gap-2">
+          <Select value={s.nature || ""} onChange={v => updateSupplement(i, { nature: v })} items={expenseNatures.filter(n => ["depreciation", "employee_benefits"].includes(n.id))} placeholder="Sifat" />
+          <Select value={s.period || ""} onChange={v => updateSupplement(i, { period: v })} items={[{ id: "current", name: "Periode berjalan" }, ...(previous ? [{ id: "previous", name: "Pembanding" }] : [])]} placeholder="Periode" />
+          <input className={field} placeholder="Jumlah rupiah" value={s.amount || ""} onChange={e => updateSupplement(i, { amount: e.target.value })} />
+          <input className={field} placeholder="Referensi bukti" value={s.evidence || ""} onChange={e => updateSupplement(i, { evidence: e.target.value })} />
+          <button className={field} onClick={() => { setSupplements(old => old.filter((_, j) => i !== j)); setPreview(null); }}>Hapus</button>
+        </div>)}
+        <button className={field} onClick={() => { setSupplements(old => [...old, { nature: "depreciation", period: "current", amount: "", evidence: "" }]); setPreview(null); }}>Tambah biaya dikapitalisasi</button>
+        <button className={button} disabled={busy || explanation.trim().length < 3 || !mappings.some(m => m.nature)} onClick={() => void show()}>Pratinjau</button>
+        {preview && <button className={button} disabled={busy || !complete || mappings.some(m => m.costCenterId !== undefined && (!m.costCenterId || !m.accountId || !m.nature || !m.line))}
+          onClick={() => void mutate({ action: "create", ...payload() })}>Simpan rancangan</button>}
+      </div></details>}
+    {visible.map(n => <div key={n.id} className="flex flex-wrap gap-2 items-center">
+      <span>{n.approved_at ? "Disetujui" : "Rancangan"} · {new Date(n.created_at).toLocaleString("id-ID")}</span>
+      <button className={field} onClick={() => { setSelected(n.id); setPreview(null); }}>Lihat</button>
+      {!n.approved_at && n.created_by !== user?.uid && can("erp.action.post-journal") &&
+        <button className={button} disabled={busy} onClick={() => void mutate({ action: "approve", entityId: entity, id: n.id })}>Setujui</button>}
+    </div>)}
+    {snap && <div className="space-y-2"><p>{preview ? "Pratinjau" : chosen?.approved_at ? "Pengungkapan disetujui" : "Rancangan"} · {snap.explanation}</p>
+      {!complete && <p role="status">Pemetaan belum lengkap. Periksa akun dan pusat biaya pada jurnal periode terpilih.</p>}
+      {totals.map(n => <p key={n.name}>{n.name} · {money(n.currentTotal)} {previous && <> · Pembanding {money(n.previousTotal)}</>}</p>)}
+      <details><summary className="cursor-pointer">Rincian pos dan bukti</summary>
+        {detailRows.map((r, i) => <p key={i}>{categoryName(r.category)} · {r.line} · {r.natureName} · {r.modeName} · {money(r.amount)}
+          {previous && <> · {money(r.previousAmount)}</>}</p>)}
+        {(snap.supplements || []).map((s: Row, i: number) => <p key={i}>{natureName(s.nature)} · {money(s.amount)} · {s.evidence}</p>)}
+      </details>
+      {chosen?.approved_at && <><ReportDownloads table={report} filename="pengungkapan-beban" />
+        <ReportDownloads table={breakdown} filename="rincian-pengungkapan-beban" /></>}
+    </div>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
