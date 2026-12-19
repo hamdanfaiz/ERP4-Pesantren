@@ -106,6 +106,17 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
         await wait(() => evaluate(`Boolean((${release})?.innerText.includes('Pelepasan bersih'))`), 'Laporan pelepasan tidak tampil.');
         await wait(() => evaluate(`Boolean((${release})?.innerText.includes('Bebas') || (${release})?.innerText.includes('bebas'))`),
           'Jurnal pelepasan tidak tampil.');
+        const choice = `(${release}).querySelector('select')`;
+        await wait(() => evaluate(`Boolean(Array.from((${choice}).options).find(o => o.textContent.includes('Baris 1/2')))`),
+          'Pasangan baris majemuk tidak tersedia.');
+        await evaluate(`(() => { const s = ${choice}; const o = Array.from(s.options).find(o => o.textContent.includes('Baris 1/2'));
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value);
+          s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        await evaluate(`(() => { const el = Array.from((${release}).querySelectorAll('input:not([type=date])')).at(-1);
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, 'Bukti browser uji');
+          el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        await evaluate(`Array.from((${release}).querySelectorAll('button')).find(b => b.textContent.trim() === 'Ajukan pengungkapan').click()`);
+        await wait(() => evaluate(`Boolean((${release}).innerText.includes('Bukti browser uji'))`), 'Pengajuan alokasi browser gagal.');
         const section = `Array.from(document.querySelectorAll('section')).find(s => s.querySelector('h3')?.textContent === 'Mutasi aset neto dana terikat')`;
         await wait(() => evaluate(`Boolean(${section})`), 'Laporan mutasi dana tidak tersedia.');
         for (const [index, value] of [[0, '2027-06-01'], [1, '2027-06-30']]) {

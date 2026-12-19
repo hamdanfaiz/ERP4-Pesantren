@@ -524,6 +524,20 @@ try {
   await mutate('mutations', checker, base({ action: 'post_journal', id: releaseReversal }));
   const nextReleaseQuery = 'restricted-releases?' + new URLSearchParams({ entity, from: '2027-07-01', to: '2027-07-31' });
   assert.equal((await api(nextReleaseQuery, maker)).entries.find(r => r.id === release).reversal_date, '2027-07-01');
+  const compound = (await mutate('mutations', maker, base({ action: 'create_journal', kind: 'adjustment',
+    date: '2027-06-12', description: 'Reklasifikasi majemuk uji', lines: [
+      { accountId: netAsset, fundId: fund, debit: '100', credit: '0' },
+      { accountId: netAsset, fundId: freeFund, debit: '0', credit: '40' },
+      { accountId: netAsset, fundId: freeFund, debit: '0', credit: '60' }] }))).id;
+  await mutate('mutations', checker, base({ action: 'post_journal', id: compound }));
+  const allocation = base({ action: 'create', journalId: compound, debitLine: 1, creditLine: 2,
+    amount: '30', evidence: 'Bukti alokasi uji' });
+  const reserved = await compete('restricted-release-mutations', maker, allocation);
+  await mutate('restricted-release-mutations', checker, base({ action: 'approve', id: reserved.id }));
+  const remaining = (await api(releaseQuery, maker)).allocation_candidates
+    .find(r => r.journal_id === compound && r.debit_line_no === 1 && r.credit_line_no === 2);
+  assert.equal(remaining.amount, '10');
+  await mutate('restricted-release-mutations', maker, { ...allocation, amount: '11' }, 409);
   const overLimit = (await mutate('mutations', maker, base({ action: 'create_journal', date: '2027-06-02',
     description: 'Beban melebihi batas uji', lines: [{ accountId: expense, fundId: fund, debit: '200', credit: '0' },
       { accountId: cash, debit: '0', credit: '200' }] }))).id;

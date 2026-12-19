@@ -4,9 +4,9 @@
 
 Pada Akuntansi → Penggunaan Dana, pilih periode hingga 366 hari dan tampilkan pengungkapan. Pilih jurnal reklasifikasi yang telah terposting, isi dasar pelepasan, lalu ajukan. Pemeriksa lain menyetujui atau menolak. Ringkasan yang disetujui dapat diekspor ke PDF atau Excel sesuai izin. Pembalikan terposting dihitung pada tanggal pembalikan.
 
-Pemilihan tersedia untuk jurnal dua baris akun aset neto dengan debit pada dana berpembatasan eksternal dan kredit pada dana tanpa pembatasan. Pengungkapan tidak membuat atau mengubah jurnal. Transfer dengan lebih banyak baris memerlukan penelaahan dan belum dapat ditandai melalui alur ini. Penetapan dasar pelepasan tetap menjadi keputusan penyusun laporan.
+Pemilihan tersedia untuk pasangan baris akun aset neto dengan debit pada dana berpembatasan eksternal dan kredit pada dana tanpa pembatasan, termasuk jurnal majemuk. Isi nominal sebagian atau seluruhnya. Alokasi tidak boleh melampaui sisa pada masing-masing baris. Pengungkapan tidak membuat atau mengubah jurnal. Penetapan dasar pelepasan tetap menjadi keputusan penyusun laporan.
 
-Sumber accounting_release_report dan accounting_release_mutate berada pada migrasi 20270703000000. Uji tersedia di supabase/tests/accounting_restricted_release.test.sql dan scripts/uat-accounting-vqe.mjs.
+Sumber accounting_release_report dan accounting_release_mutate berada pada migrasi 20270703000000 dan 20270704000000. Uji tersedia di supabase/tests/accounting_restricted_release.test.sql, supabase/tests/accounting_release_allocations.test.sql dan scripts/uat-accounting-vqe.mjs.
 
 ## Mutasi aset neto dana terikat
 

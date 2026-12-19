@@ -1452,10 +1452,11 @@ function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id
   const { user } = useAuth();
   const [from, setFrom] = useState(""), [to, setTo] = useState("");
   const [data, setData] = useState<Row | null>(null), [journal, setJournal] = useState(""), [evidence, setEvidence] = useState("");
+  const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const sequence = useRef(0);
   useEffect(() => () => { ++sequence.current; }, []);
-  function reset() { ++sequence.current; setData(null); setJournal(""); setEvidence(""); setError(""); setBusy(false); }
+  function reset() { ++sequence.current; setData(null); setJournal(""); setEvidence(""); setAmount(""); setError(""); setBusy(false); }
   async function load() {
     const current = ++sequence.current;
     setBusy(true); setError("");
@@ -1472,10 +1473,16 @@ function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id
       const lease = await pendingMutationIds.acquire("erp:accounting:release:" + payload.action,
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("restricted-release-mutations", { requestId: lease.requestId, payload: full });
-      lease.clear(); setJournal(""); setEvidence(""); await load();
+      lease.clear(); setJournal(""); setEvidence(""); setAmount(""); await load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   const events: Row[] = [];
+  const choices: Row[] = (data?.allocation_candidates || []).map((r: Row) => ({ ...r,
+    id: [r.journal_id, r.debit_line_no, r.credit_line_no].join(":"),
+    name: r.number + " · " + r.date + " · " + r.from_fund + " → " + r.to_fund
+      + " · Baris " + r.debit_line_no + "/" + r.credit_line_no + " · " + money(r.amount) }));
+  const selected = choices.find(r => r.id === journal);
+  const validAmount = Boolean(selected && /^\d{1,20}$/.test(amount) && BigInt(amount) > 0n && BigInt(amount) <= BigInt(selected.amount));
   for (const r of data?.entries || []) {
     if (r.status !== "approved") continue;
     if (r.date >= from && r.date <= to) events.push({ ...r, event_date: r.date, movement: "Pelepasan", value: r.amount });
@@ -1485,11 +1492,11 @@ function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id
   events.sort((a, b) => String(a.event_date).localeCompare(String(b.event_date)));
   const total = events.reduce((sum, r) => sum + BigInt(r.value), 0n).toString();
   const table = tabularReport("Pelepasan pembatasan dana", from + " – " + to,
-    [["Tanggal","event_date"],["Jurnal","number"],["Dari dana","from_fund"],["Ke dana","to_fund"],
+    [["Tanggal","event_date"],["Jurnal","number"],["Baris debit","debit_line_no"],["Baris kredit","credit_line_no"],["Dari dana","from_fund"],["Ke dana","to_fund"],
       ["Jenis","movement"],["Nominal","value",true],["Dasar","evidence"]], events);
   return <section className={panel}>
     <h3 className="font-semibold">Pengungkapan pelepasan pembatasan dana</h3>
-    <p className="text-sm">Tandai jurnal pemindahan aset neto yang telah terposting dan memiliki dasar pelepasan. Persetujuan pengungkapan tidak mengubah jurnal. Pembalikan terposting diperhitungkan pada tanggal pembalikan.</p>
+    <p className="text-sm">Pilih pasangan baris aset neto pada jurnal terposting dan tentukan nominal pelepasan. Nominal tersedia memperhitungkan alokasi yang masih diperiksa dan yang disetujui. Persetujuan tidak mengubah jurnal. Pembalikan terposting diperhitungkan pada tanggal pembalikan.</p>
     <div className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-sm">Mulai<input type="date" className={field} value={from} onChange={e => { reset(); setFrom(e.target.value); }} /></label>
       <label className="grid gap-1 text-sm">Sampai<input type="date" className={field} value={to} onChange={e => { reset(); setTo(e.target.value); }} /></label>
@@ -1500,12 +1507,15 @@ function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id
       <p className="font-semibold">Pelepasan bersih {money(total)}</p>
       {!!events.length && can("erp.action.export-restricted-funds") && <ReportDownloads filename="pelepasan-dana" table={table} />}
       {!events.length && <p>Belum ada pelepasan yang disetujui pada periode ini.</p>}
-      {events.map(r => <p key={r.id + r.movement} className="text-sm">{r.event_date} · Jurnal {r.number} · {r.from_fund} → {r.to_fund} · {r.movement} {money(r.value)}</p>)}
+      {events.map(r => <p key={r.id + r.movement} className="text-sm">{r.event_date} · Jurnal {r.number} · Baris {r.debit_line_no}/{r.credit_line_no} · {r.from_fund} → {r.to_fund} · {r.movement} {money(r.value)}</p>)}
       {can("erp.action.manage-accounting") && <div className="flex flex-wrap items-end gap-2">
-        <Select value={journal} onChange={setJournal} placeholder="Jurnal reklasifikasi"
-          items={(data.candidates || []).map((r: Row) => ({ id: r.journal_id, name: r.number + " · " + r.date + " · " + r.from_fund + " → " + r.to_fund }))} />
+        <Select value={journal} onChange={v => { setJournal(v); setAmount(choices.find(r => r.id === v)?.amount || ""); }}
+          placeholder="Pasangan baris jurnal" items={choices} />
+        <label className="grid gap-1 text-sm">Nominal pelepasan<input className={field} inputMode="numeric" value={amount} onChange={e => setAmount(e.target.value)} /></label>
         <label className="grid gap-1 text-sm">Dasar pelepasan<input className={field} value={evidence} maxLength={1000} onChange={e => setEvidence(e.target.value)} /></label>
-        <button className={button} disabled={busy || !journal || evidence.trim().length < 3} onClick={() => void save({ action: "create", journalId: journal, evidence })}>Ajukan pengungkapan</button>
+        <button className={button} disabled={busy || !validAmount || evidence.trim().length < 3} onClick={() => selected && void save({
+          action: "create", journalId: selected.journal_id, debitLine: selected.debit_line_no, creditLine: selected.credit_line_no, amount, evidence
+        })}>Ajukan pengungkapan</button>
       </div>}
       {(data.entries || []).filter((r: Row) => r.status === "draft").map((r: Row) => <div key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
         <span>Menunggu pemeriksaan · Jurnal {r.number} · {r.evidence}</span>
