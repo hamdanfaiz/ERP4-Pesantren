@@ -3,6 +3,7 @@ import { isCalendarDate } from "../utils/businessDate";
 
 export const offlineOperationLabels: Record<OfflineOperation, string> = {
   tahfidz: "Setoran Tahfidz",
+  tahsin: "Catatan Tahsin",
   "boarding-attendance": "Kehadiran Asrama",
   "boarding-permit": "Permohonan Izin Asrama",
   "boarding-discipline": "Kedisiplinan Asrama",

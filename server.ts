@@ -5455,6 +5455,10 @@ async function startServer() {
       const actor = await loadTahfidzActor(uid);
       requireTahfidzRolePermission(actor, "tahfidz.tab.records");
       requireTahfidzRolePermission(actor, "tahfidz.action.record-setoran");
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== actor.uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       const result = await recordSupabaseTahsinProgress(actor.tenantId, actor.uid, actor.role, req.body);
       return res.status(result.alreadyRecorded ? 200 : 201).json(result);
     } catch (error) { return tahfidzRouteError(res, error); }

@@ -4202,6 +4202,7 @@ export function TahfidzManager() {
       {renderedTahfidzTab === "records" && (SUPABASE_TAHFIDZ_RUNTIME || canViewUnscopedTahfidzDemo ? renderRecords() : renderScopedTahfidzUnavailable("Riwayat setoran"))}
       {renderedTahfidzTab === "records" && SUPABASE_TAHFIDZ_RUNTIME && <SupabaseTahsinProgress
         key={tahfidzStudentScopeKey} scopeKey={tahfidzStudentScopeKey} canRecord={canRecordTahfidz}
+        offlineScope={user?.tenantId && user.uid ? { tenantId: user.tenantId, actorId: user.uid } : undefined}
         students={selectableSantri} timeZone={user?.tenantTimeZone}
         searchStudents={searchTahfidzRosterWithOffline} request={requestSupabaseTahfidzApi} />}
       {renderedTahfidzTab === "targets" && (SUPABASE_TAHFIDZ_RUNTIME ? renderSupabaseTargets() : canViewUnscopedTahfidzDemo ? renderTargets() : renderScopedTahfidzUnavailable("Target Tahfidz"))}

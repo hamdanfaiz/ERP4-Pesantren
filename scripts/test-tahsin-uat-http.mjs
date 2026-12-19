@@ -155,6 +155,15 @@ try {
   }));
   assert.equal(replies[0].recordId, replies[1].recordId);
   assert.deepEqual(replies.map(row => row.alreadyRecorded).sort(), [false, true]);
+  const scopedReplay = { ...payload, offlineScope: { tenantId: owner.id, actorId: teacher.uid } };
+  const replay = await json(await request('/api/tahfidz/tahsin', teacher.token, 'POST', scopedReplay), 200, 'Scoped replay.');
+  assert.equal(replay.recordId, replies[0].recordId);
+  await denied(await request('/api/tahfidz/tahsin', teacher.token, 'POST', {
+    ...scopedReplay, offlineScope: { tenantId: other.id, actorId: teacher.uid },
+  }), 'Wrong offline tenant denied.', 403);
+  await denied(await request('/api/tahfidz/tahsin', teacher.token, 'POST', {
+    ...scopedReplay, offlineScope: { tenantId: owner.id, actorId: learner.uid },
+  }), 'Wrong offline actor denied.', 403);
   await denied(await request('/api/tahfidz/tahsin', teacher.token, 'POST', { ...payload, pageEnd: 6 }), 'Conflicting replay.', 409);
   await denied(await request('/api/tahfidz/tahsin', learner.token, 'POST', payload), 'Student write denied.', 403);
   await denied(await request('/api/tahfidz/tahsin', other.token, 'POST', payload), 'Cross-tenant write denied.');

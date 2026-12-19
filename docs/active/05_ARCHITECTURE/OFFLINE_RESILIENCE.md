@@ -105,3 +105,18 @@ Periksa riwayat pada modul terkait sebelum mencoba kembali atau menghapus salina
 Petugas berizin pada perangkat tepercaya dapat mengantrekan catatan baru dari daftar santri terakhir yang berhasil dimuat. Salinan terenkripsi memuat ID dan nama hingga 500 santri selama empat jam. Salinan terikat akun, pesantren, peran, unit dan izin terakhir. Riwayat, bukti, rencana tindak lanjut dan penyelesaian memerlukan koneksi.
 
 Saat tersambung, server memeriksa kembali izin dan penugasan petugas terhadap santri. Pengiriman ulang dengan identitas dan isi yang sama menghasilkan catatan yang sama. Isi berbeda dengan identitas yang sama ditahan sebagai konflik. Uji proyeksi dan isolasi tersedia di `scripts/offline-outbox-browser-fixture.ts`, sedangkan uji API VQE tersedia di `scripts/test-boarding-uat-http.mjs`.
+
+## Tahsin saat luring
+
+Pada perangkat tepercaya, aktifkan mode luring dan buka Tahfidz saat daring
+agar daftar santri dan halaqah tersimpan terenkripsi. Salinan mengikuti izin
+terakhir dan berlaku maksimal empat jam. Petugas dapat mengantrekan catatan
+tahsin baru menggunakan pilihan santri yang tersimpan. Riwayat lengkap
+memerlukan koneksi.
+
+Saat sinkronisasi, server memeriksa akun, pesantren, izin dan keanggotaan
+halaqah kembali. Identitas permintaan tetap dipakai untuk pengulangan.
+Penolakan ditahan untuk ditinjau pada panel sinkronisasi. Tahsin tidak
+menambah peringkat hafalan. Uji antrean tersedia di
+`scripts/offline-outbox-browser-fixture.ts` dan uji API di
+`scripts/test-tahsin-uat-http.mjs`.
