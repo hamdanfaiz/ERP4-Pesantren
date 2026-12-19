@@ -218,4 +218,22 @@ berhenti, tinjau hasil dan muat ulang sebelum mencoba sumber yang tersisa.
 Daftar sumber dibatasi pada 200 penerimaan terbaru. Penerimaan pecahan rupiah,
 aturan ambigu, dan penerimaan yang dibatalkan tidak diusulkan. Pembalikan
 donasi yang sudah terposting tetap memerlukan peninjauan jurnal pembalik.
+
+### Rekonsiliasi jurnal donasi
+
+Pada Akuntansi → Jurnal Donasi, pilih rentang hingga 366 hari dan tampilkan
+rekonsiliasi. Ringkasan mengelompokkan penerimaan serta pembalikan terposting
+menurut bulan dan jenis dana, memakai tanggal jurnal. Rincian menunjukkan
+nomor kuitansi dan jurnal tanpa nama donatur. Unduhan PDF dan Excel mengikuti
+izin ekspor buku besar serta donasi.
+
+Tanda tinjau menunjukkan penerimaan yang telah dibatalkan sampai akhir
+periode tanpa pembalikan terposting pada tanggal batas, atau pembalikan
+atas sumber yang belum dibatalkan pada batas tersebut. Laporan hanya mencakup
+jurnal yang tertaut ke badan hukum. Penerimaan tanpa tautan dan jurnal
+rancangan perlu ditinjau melalui alur persiapan jurnal. Laporan ini membantu
+rekonsiliasi internal dan tidak menggantikan laporan kepatuhan ZISWAF.
+
+Sumbernya `20270719000000_accounting_donation_reconciliation.sql` dan
+`supabase/tests/accounting_donation_reconciliation.test.sql`.
 Pengujian tersedia melalui `npm run test:accounting-donation-plan`.

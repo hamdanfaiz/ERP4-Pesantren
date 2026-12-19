@@ -347,6 +347,18 @@ export async function accountingDonations(actor: Actor, entity: unknown) {
   const auth = args(actor);
   return rpc("accounting_donation_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
 }
+
+export async function accountingDonationReconciliation(actor: Actor, query: Record<string, unknown>) {
+  const day = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const offset = query.offset === undefined ? 0 : Number(query.offset);
+  if (!isAccountingId(query.entity) || !day(query.from) || !day(query.to)
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) {
+    throw new AccountingError(400, "Badan hukum, tanggal atau halaman tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_donation_reconciliation", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, starts: query.from, ends: query.to, page_offset: offset });
+}
 export async function mutateAccountingDonation(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan donasi tidak valid.");

@@ -2341,6 +2341,59 @@ function donationMoney(value: string) {
   const [whole, fraction] = String(value).split(".");
   return money(whole) + (fraction && /[1-9]/.test(fraction) ? "," + fraction : "");
 }
+const donationFundLabels: Record<string, string> = { zakat: "Zakat", infaq: "Infak", sadaqah: "Sedekah",
+  waqf: "Wakaf", education: "Pendidikan", infrastructure: "Infrastruktur", other: "Lainnya" };
+
+function DonationLedgerReconciliation({ entity, canExport }: { entity: string; canExport: boolean }) {
+  const [from, setFrom] = useState(""), [to, setTo] = useState("");
+  const [report, setReport] = useState<Row | null>(null), [offset, setOffset] = useState(0);
+  const [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const sequence = useRef(0);
+  useEffect(() => () => { ++sequence.current; }, []);
+  function reset() { ++sequence.current; setReport(null); setOffset(0); setError(""); setBusy(false); }
+  async function load(page = 0) {
+    const current = ++sequence.current;
+    setBusy(true); setError("");
+    try {
+      const result = await request("donation-reconciliation?" + new URLSearchParams({ entity, from, to, offset: String(page) }));
+      if (current === sequence.current) { setReport(result); setOffset(page); }
+    } catch (e) { if (current === sequence.current) { setReport(null); setError((e as Error).message); } }
+    finally { if (current === sequence.current) setBusy(false); }
+  }
+  const groups: Row[] = report?.groups || [];
+  const table = report && tabularReport("Rekonsiliasi jurnal donasi", report.from + " – " + report.to,
+    [["Bulan","month"],["Jenis dana","fundLabel"],["Penerimaan","receipts",true],["Pembalikan","reversals",true],
+      ["Bruto","gross",true],["Dibalik","reversed",true],["Neto","net",true],["Perlu ditinjau","reviewCount",true]],
+    groups.map(r => ({ ...r, fundLabel: donationFundLabels[r.fund] || r.fund })));
+  return <section className={panel}>
+    <h3 className="font-semibold">Ringkasan penerimaan dan pembalikan</h3>
+    <p className="text-sm">Ringkasan penerimaan dan pembalikan berdasarkan tanggal jurnal terposting yang terhubung ke badan hukum. Penerimaan yang belum ditautkan tidak termasuk.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      {([["Mulai",from,setFrom],["Sampai",to,setTo]] as const).map(([label,value,set]) =>
+        <label key={label} className="grid gap-1 text-sm">{label}<input type="date" className={field} value={value}
+          onChange={e => { reset(); set(e.target.value); }} /></label>)}
+      <button className={button} disabled={!entity || !from || !to || from > to || busy} onClick={() => void load()}>Tampilkan laporan</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {report && <><p className="text-sm">{report.count} pergerakan · {report.reviewCount} perlu ditinjau</p>
+      {!groups.length && <p>Belum ada jurnal terkait pada periode ini.</p>}
+      {!!groups.length && <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+        <thead><tr>{["Bulan","Jenis dana","Penerimaan","Pembalikan","Bruto","Dibalik","Neto","Tinjau"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+        <tbody>{groups.map(r => <tr key={r.month + r.fund} className="border-t border-slate-300 dark:border-slate-700">
+          <td className="p-2">{r.month}</td><td className="p-2">{donationFundLabels[r.fund] || r.fund}</td>
+          <td className="p-2">{r.receipts}</td><td className="p-2">{r.reversals}</td>
+          <td className="p-2">{money(r.gross)}</td><td className="p-2">{money(r.reversed)}</td>
+          <td className="p-2">{money(r.net)}</td><td className="p-2">{r.reviewCount}</td>
+        </tr>)}</tbody></table></div>}
+      {canExport && table && <ReportDownloads filename="rekonsiliasi-jurnal-donasi" table={table} />}
+      <h4 className="font-semibold">Rincian jurnal</h4>
+      {(report.rows || []).map((r: Row) => <p key={r.journalId} className="text-sm">{r.date} · {r.receipt} · Jurnal {r.number} ·
+        {" "}{r.movement === "receipt" ? "Penerimaan" : "Pembalikan"} · {money(r.amount)}{r.review ? " · Perlu ditinjau" : ""}</p>)}
+      <div className="flex gap-2"><button className={field} disabled={busy || !offset} onClick={() => void load(Math.max(0, offset-100))}>Sebelumnya</button>
+        <button className={field} disabled={busy || offset+100 >= report.count || offset >= 1000000} onClick={() => void load(offset+100)}>Berikutnya</button></div>
+    </>}
+  </section>;
+}
 function DonationPosting({ entity, accounts, funds }: { entity: string; accounts: Row[]; funds: Row[] }) {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
@@ -2442,6 +2495,7 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
       </>}
     </div>}
     <p className="text-xs text-slate-500">Maksimal 200 penerimaan terbaru ditampilkan. Donasi yang dibatalkan setelah posting memerlukan jurnal pembalik yang ditinjau.</p>
+    <DonationLedgerReconciliation entity={entity} canExport={can("erp.action.export-ledger") && can("donation.action.export-report")} />
   </div>;
 }
 function BankReconciliation({ entity, accounts }: { entity: string; accounts: Row[] }) {
