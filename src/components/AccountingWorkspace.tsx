@@ -17,6 +17,7 @@ import { PpnEstimator } from "./PpnEstimator";
 import { prepareAccountingTaxDraft, type PreparedTaxType } from "../lib/accountingTaxDraft";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
 import { emkmComparativeTable, emkmReportTable } from "../utils/accountingEmkmReports";
+import { compareConsolidations, type ConsolidationReport } from "../utils/accountingConsolidationComparison";
 import { privateEntityComparativeTable, privateEntityReport } from "../utils/accountingPrivateEntityReports";
 import { prepareAccountingDraftBatch } from "../lib/accountingDraftBatch";
 
@@ -933,6 +934,8 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
   const [runs, setRuns] = useState<Row[]>([]);
   const [run, setRun] = useState<Row | null>(null);
   const [selected, setSelected] = useState("");
+  const [previous, setPrevious] = useState("");
+  const [comparison, setComparison] = useState<ReturnType<typeof compareConsolidations> | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingMembers, setLoadingMembers] = useState<string[]>([]);
@@ -949,10 +952,26 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
   }, [refresh]);
   async function selectRun(id: string) {
     const current = ++sequence.current;
+    setPrevious(""); setComparison(null);
     setSelected(id); setRun(null);
     if (!id) return;
     const result = await request("consolidation?" + new URLSearchParams({ entity: parent, id }));
     if (current === sequence.current) setRun(result);
+  }
+  async function compare(format?: "pdf" | "xlsx") {
+    if (!selected || !previous) return;
+    const current = ++sequence.current;
+    setBusy(true); setError("");
+    try {
+      const [main, prior] = await Promise.all([selected, previous].map(id =>
+        request("consolidation?" + new URLSearchParams({ entity: parent, id }))));
+      if (current !== sequence.current) return;
+      const table = compareConsolidations(main as ConsolidationReport, prior as ConsolidationReport);
+      setComparison(table);
+      if (format === "pdf") await downloadAccountingPdf(table, "konsolidasi-komparatif.pdf");
+      if (format === "xlsx") downloadAccountingWorkbook(table, "konsolidasi-komparatif.xlsx");
+    } catch (e) { setComparison(null); setError((e as Error).message); }
+    finally { setBusy(false); }
   }
   async function toggleMember(id: string, checked: boolean) {
     setError("");
@@ -1090,6 +1109,26 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
         {run.status === "approved" && run.current_source && can("erp.action.export-consolidation") &&
           <div className="flex gap-2"><button className={field} disabled={busy} onClick={() => void download("pdf")}>Unduh PDF</button>
             <button className={field} disabled={busy} onClick={() => void download("xlsx")}>Unduh Excel</button></div>}
+        {run.status === "approved" && run.current_source && <div className="space-y-3 border-t border-slate-400/40 pt-3">
+          <h4 className="font-semibold">Perbandingan konsolidasi</h4>
+          <Select value={previous} onChange={id => { ++sequence.current; setPrevious(id); setComparison(null); }}
+            items={runs.filter(r => r.id !== selected && r.status === "approved").map(r => ({ id: r.id, name: r.title }))}
+            placeholder="Pilih laporan pembanding" />
+          <button className={field} disabled={busy || !previous} onClick={() => void compare()}>Bandingkan</button>
+          {comparison && <>
+            <p className="text-sm">{comparison.subtitle}</p>
+            <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+              <thead><tr>{comparison.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+              <tbody>{comparison.rows.map((row, i) => <tr key={i} className="border-t border-slate-400/40">
+                {row.map((cell, j) => <td key={j} className="p-2">{cell.numeric ? money(cell.text) : cell.text}</td>)}
+              </tr>)}</tbody>
+            </table></div>
+            {can("erp.action.export-consolidation") && <div className="flex gap-2">
+              <button className={field} disabled={busy} onClick={() => void compare("pdf")}>Unduh perbandingan PDF</button>
+              <button className={field} disabled={busy} onClick={() => void compare("xlsx")}>Unduh perbandingan Excel</button>
+            </div>}
+          </>}
+        </div>}
       </>}
     </section>
   </div>;

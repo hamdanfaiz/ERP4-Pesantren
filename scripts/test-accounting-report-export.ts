@@ -11,6 +11,31 @@ import { buildBudgetRealizationReport } from "../src/lib/budgetRealizationReport
 import { emkmComparativeTable, emkmReportTable } from "../src/utils/accountingEmkmReports";
 import { privateEntityComparativeTable, privateEntityReport } from "../src/utils/accountingPrivateEntityReports";
 import { prepareAccountingDraftBatch } from "../src/lib/accountingDraftBatch";
+import { compareConsolidations, type ConsolidationReport } from "../src/utils/accountingConsolidationComparison";
+
+const priorConsolidation: ConsolidationReport = {
+  parent_id: "parent", status: "approved", current_source: true,
+  config: { members: ["parent", "child"], mappings: [{ entity_id: "child", account_id: "c", target_id: "a" }] },
+  snapshot: { starts_on: "2025-01-01", ends_on: "2025-12-31", rows: [
+    { account_id: "a", code: "01", name: "Kas", opening: "0", debit: "9007199254740993", credit: "0", closing: "9007199254740993" },
+  ] },
+};
+const currentConsolidation: ConsolidationReport = {
+  ...priorConsolidation, config: { ...priorConsolidation.config, members: ["child", "parent"] },
+  snapshot: { starts_on: "2026-01-01", ends_on: "2026-12-31", rows: [
+    { ...priorConsolidation.snapshot.rows[0], opening: "9007199254740993", debit: "5", closing: "9007199254740998" },
+  ] },
+};
+const consolidatedComparison = compareConsolidations(currentConsolidation, priorConsolidation);
+assert.equal(consolidatedComparison.rows[0][4].text, "5");
+assert.equal(consolidatedComparison.sections?.[0].rows[0][4].text, "5");
+const consolidatedSheets = unzipSync(accountingWorkbook(consolidatedComparison));
+assert.match(strFromU8(consolidatedSheets["xl/worksheets/sheet1.xml"]), /9007199254740998/);
+assert.match(strFromU8(consolidatedSheets["xl/worksheets/sheet2.xml"]), /9007199254740993/);
+assert.throws(() => compareConsolidations({ ...currentConsolidation, current_source: false }, priorConsolidation));
+assert.throws(() => compareConsolidations({ ...currentConsolidation, status: "draft" }, priorConsolidation));
+assert.throws(() => compareConsolidations({ ...currentConsolidation, config: { ...currentConsolidation.config, mappings: [] } }, priorConsolidation));
+assert.throws(() => compareConsolidations(priorConsolidation, currentConsolidation));
 
 const previous: ReportSnapshot = { templateId: "t", periodId: "p1", unitId: null, fundId: null, startsOn: "2026-01-01",
   rows: [{ accountId: "a", fundId: "f", code: "001", label: "Kas & bank", section: "asset", movement: "-10", closing: "9007199254740993" }] };
