@@ -148,3 +148,11 @@ PR #429 digabung ke `main` pada `43889e2aedc99151ba5c8f50f3ba3c3170039360`.
 - Verifikasi versi hosting yang benar-benar melayani build terbaru dan jalankan UAT terkait bila akses tersedia.
 - Audit fitur kompetitor yang tidak dipublikasikan memerlukan demonstrasi atau dokumentasi tambahan.
 - Rekonsiliasi migrasi dan bukti pemulihan PTSAS tetap menjadi tanggung jawab proses rilis yang disetujui. Penggabungan GitHub tidak membuktikan deployment atau migrasi PTSAS.
+
+### Pengungkapan beban menurut sifat
+
+Migrasi `20270713000000` menambahkan pengungkapan berbasis jurnal terposting,
+pemetaan akun dan pusat biaya, bukti kapitalisasi, serta persetujuan terpisah.
+Pengujian sintetis di VQE mencakup perbandingan, pemetaan, sumber berubah,
+idempotensi dan akses. Migrasi diterapkan hanya di VQE. Produksi memerlukan
+proses rekonsiliasi dan pemulihan yang disetujui sebelum migrasi.

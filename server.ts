@@ -224,6 +224,7 @@ import {
   SupabaseFinanceBudgetError,
 } from "./src/server/supabaseFinanceBudget";
 import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxReconciliation, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, accountingBankStatement, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
+import { accountingExpenseNatureList, accountingExpenseNaturePreview, mutateAccountingExpenseNature } from "./src/server/supabaseAccounting";
 import { accountingIndirectList, accountingIndirectPreview, mutateAccountingIndirect, accountingManagementMeasures, mutateAccountingManagementMeasure, studentSavingsSnapshot, mutateStudentSavings,
   studentSavingsClassOptions, submitStudentSavingsBulk } from "./src/server/supabaseAccounting";
 import {
@@ -3738,6 +3739,34 @@ async function startServer() {
       accountingPermission(actor, action === "create" ? "erp.action.manage-accounting" : "erp.action.post-journal");
       accountingPermission(actor, "erp.field.accounting-amounts");
       return res.json(await mutateAccountingManagementMeasure(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/expense-nature", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingExpenseNatureList(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/expense-nature-preview", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      accountingPermission(actor, "erp.action.manage-accounting");
+      return res.json(await accountingExpenseNaturePreview(actor, req.body));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/expense-nature-mutations", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      const action = req.body?.payload?.action;
+      if (!["create", "approve"].includes(action)) return res.status(400).json({ error: "Tindakan tidak valid." });
+      accountingPermission(actor, action === "create" ? "erp.action.manage-accounting" : "erp.action.post-journal");
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await mutateAccountingExpenseNature(actor, req.body.payload, req.body.requestId));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.get("/api/erp/accounting/presentation", limitExpensiveRead, requireAuth, async (req, res) => {

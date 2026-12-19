@@ -102,6 +102,35 @@ try {
   }
   const base = payload => ({ ...payload, entityId: entity });
   await api('snapshot', null, null, 401);
+  const natureEntity = (await mutate('mutations', maker, { action: 'create_entity', code: 'NAT', name: 'Entitas pengungkapan uji' })).id;
+  const natureBase = p => ({ ...p, entityId: natureEntity });
+  const natureAccount = async (code, name, kind, normalSide) => (await mutate('mutations', maker,
+    natureBase({ action: 'create_account', code, name, kind, normalSide, postingAllowed: true }))).id;
+  const natureCash = await natureAccount('1', 'Kas', 'asset', 'debit');
+  const natureExpense = await natureAccount('5', 'Beban penyusutan', 'expense', 'debit');
+  const naturePeriod = (await mutate('mutations', maker, natureBase({ action: 'create_period', name: '2026',
+    startsOn: '2026-01-01', endsOn: '2026-12-31' }))).id;
+  const natureJournal = (await mutate('mutations', maker, natureBase({ action: 'create_journal', date: '2026-06-01',
+    description: 'Pengungkapan uji', lines: [{ accountId: natureExpense, debit: '100', credit: '0' },
+      { accountId: natureCash, debit: '0', credit: '100' }] }))).id;
+  await mutate('mutations', checker, natureBase({ action: 'post_journal', id: natureJournal }));
+  const naturePolicy = (await mutate('presentation-mutations', maker, natureBase({ action: 'create', name: 'Kebijakan uji',
+    rationale: 'Dasar uji', mappings: [{ accountId: natureExpense, category: 'operating' }] }))).id;
+  await mutate('presentation-mutations', checker, natureBase({ action: 'approve', id: naturePolicy }));
+  await mutate('mutations', maker, natureBase({ action: 'close_period', id: naturePeriod, reason: 'Tutup uji' }));
+  const naturePayload = natureBase({ policyId: naturePolicy, periodId: naturePeriod, previousId: null,
+    configuration: { explanation: 'Beban uji', mappings: [{ accountId: natureExpense, nature: 'depreciation',
+      mode: 'function', line: 'Administrasi' }], supplements: [] } });
+  const naturePreview = await api('expense-nature-preview', maker, naturePayload);
+  assert.equal(naturePreview.current.unmapped, 0);
+  assert.equal(naturePreview.current.rows[0].amount, '100');
+  const natureNote = (await mutate('expense-nature-mutations', maker, { action: 'create', ...naturePayload })).id;
+  await mutate('expense-nature-mutations', maker, natureBase({ action: 'approve', id: natureNote }), 409);
+  await mutate('expense-nature-mutations', checker, natureBase({ action: 'approve', id: natureNote }));
+  const natureList = 'expense-nature?' + new URLSearchParams({ entity: natureEntity });
+  assert.equal((await api(natureList, maker)).notes[0].id, natureNote);
+  assert.ok((await api(natureList, maker)).notes[0].approved_at);
+  await api(natureList, outsider, null, 404);
   const dimEntity = (await mutate('mutations', maker, { action: 'create_entity', code: 'DIM', name: 'Entitas dimensi uji' })).id;
   const dimBase = payload => ({ ...payload, entityId: dimEntity });
   const cc = (await mutate('mutations', maker, dimBase({ action: 'create_dimension', dimensionKind: 'cost_center', code: 'CC', name: 'Pusat biaya uji' }))).id;

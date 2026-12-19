@@ -165,3 +165,23 @@ Untuk membandingkan periode, pilih laporan konsolidasi yang telah disetujui lalu
 Pada Laporan keuangan, tampilkan laporan dengan templat pesantren lalu pilih kebijakan penyajian yang telah disetujui. Tampilkan kategori untuk melihat operasi, investasi, pendanaan, pajak penghasilan, dan operasi dihentikan menurut pembatasan dana. Beban mengurangi surplus. Laporan turunan dapat diunduh dalam PDF atau Excel.
 
 Hasil memakai mutasi dari laporan terpilih dan versi kebijakan yang dipilih. Akun yang belum dipetakan atau total yang tidak cocok menahan penyajian. Laporan turunan tidak mengubah arsip. Pengungkapan dan pemilihan kebijakan tetap perlu ditinjau akuntan. [Amendemen ISAK 335](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_amendemen_isak_335) menjelaskan hubungan kategori penyajian dengan PSAK 118.
+
+### Pengungkapan beban menurut sifat
+
+Pada Akuntansi → Penyajian PSAK 118, pilih badan hukum, periode tertutup dan
+kebijakan yang disetujui. Pilih periode pembanding bila diperlukan. Susun
+pengungkapan dengan memetakan akun beban ke sifat dan pos penyajian. Pemetaan
+pusat biaya mengesampingkan pemetaan akun untuk pusat biaya tersebut.
+Pratinjau memakai jurnal terposting dan menunjukkan pemetaan yang belum
+lengkap. Tambahan penyusutan atau imbalan kerja yang dikapitalisasi dicatat
+terpisah dengan referensi bukti. Hindari penghitungan ganda dengan beban operasi.
+
+Simpan rancangan dan mintakan persetujuan pengguna lain. Perubahan sumber
+sebelum persetujuan memerlukan rancangan baru. Pengungkapan yang disetujui
+menyimpan snapshot dan dapat diunduh sebagai PDF atau Excel, termasuk
+rincian pos. Buat pengungkapan baru jika sumber berubah setelah persetujuan.
+Proses ini tidak membuat atau mengubah jurnal. Penilaian sifat, pos fungsi,
+kelengkapan bukti dan kesesuaian akhir PSAK 118 tetap memerlukan akuntan.
+Lihat migrasi `20270713000000` dan
+`supabase/tests/accounting_expense_nature_disclosure.test.sql`.
+Rujukan [pengesahan PSAK 118 oleh IAI](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_psak_118_penyajian_dan_pengungkapan_dalam_laporan_keuangan).
