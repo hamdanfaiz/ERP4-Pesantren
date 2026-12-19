@@ -293,10 +293,10 @@ export function SupabaseCBTStudentDashboard() {
     {hasConflict && <div role="alert" className="m-4 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm">
       Jawaban telah berubah di perangkat lain. Periksa jawaban yang tersimpan sebelum melanjutkan.
       <button type="button" className="ml-3 font-semibold underline" onClick={() => {
-        if (window.confirm("Muat jawaban server? Perubahan yang belum tersimpan di tab ini akan diganti.")) {
+        if (window.confirm("Muat jawaban terakhir? Perubahan yang belum tersimpan di tab ini akan diganti.")) {
           void queueDraft(answerSaveQueue.current.getPersisted(), null).then(() => startExam(attempt.examId));
         }
-      }}>Muat jawaban server</button>
+      }}>Muat jawaban terakhir</button>
     </div>}
     <section className="mx-auto w-full max-w-4xl flex-1 overflow-y-auto p-4 sm:p-8">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500"><span>{answeredCount} jawaban dipilih</span><span role="status" aria-live="polite">{answerSyncState === "pending" ? "Menunggu penyimpanan…" : answerSyncState === "saving" ? "Menyimpan jawaban…" : answerSyncState === "unsaved" ? "Perubahan terakhir belum tersinkron" : "Jawaban tersimpan"}</span><span>{attempt.questions.length} soal</span></div>
