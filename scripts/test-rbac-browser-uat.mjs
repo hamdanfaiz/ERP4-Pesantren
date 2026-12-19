@@ -119,7 +119,7 @@ async function connectPage(debugPort, origin, { email, password }) {
     await evaluate(`${notificationButton}.click()`);
   };
   return { hasButton, click, hasNotifications, clickNotifications, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`),
-    hasTableText: (value) => evaluate(`Array.from(document.querySelectorAll('td')).some(td => td.textContent.includes(${JSON.stringify(value)}))`), focus: async () => {
+    hasTableText: (value) => evaluate(`Array.from(document.querySelectorAll('td,th')).some(td => td.textContent.includes(${JSON.stringify(value)}))`), focus: async () => {
     await command('Page.bringToFront');
     await waitFor(() => evaluate('document.visibilityState === "visible"'), 'Browser tab did not become visible.');
     await evaluate('window.dispatchEvent(new Event("focus"))');
@@ -331,8 +331,11 @@ try {
   await waitFor(() => dashboardPage.hasText('Ringkasan eksekutif pesantren'), 'Dashboard did not render.');
   await dashboardPage.click('Pusat Data Analitik');
   await dashboardPage.click('Capaian Tahfidz');
-  await waitFor(() => dashboardPage.hasText('Peringkat capaian hafalan'), 'Analytics leaderboard did not render.');
-  await waitFor(() => dashboardPage.hasTableText('Santri UAT Browser'), 'Analytics leaderboard did not show the synthetic student.');
+  await waitFor(() => dashboardPage.hasText('Tren hafalan per halaqah'), 'Tahfidz cohort analysis did not render.');
+  await waitFor(() => dashboardPage.hasTableText('Halaqah UAT Browser'), 'Tahfidz cohort analysis did not show the synthetic group.');
+  await waitFor(() => dashboardPage.hasTableText('Ayat baru tercatat'),
+    'Tahfidz monthly details did not render.');
+  assert.equal(await dashboardPage.hasTableText('Santri UAT Browser'), false, 'Cohort analysis must not expose individual students.');
   await dashboardPage.close();
   await verifyRecorderProjection(teacher, studentId, recorderName, origin);
   const messages = await admin.from('communication_direct_messages').insert([
@@ -373,7 +376,7 @@ try {
   await guardianPage.close();
   await verifyLearnerScope(learner, studentId, otherStudentId, origin);
   await verifyLearnerScope(guardian, studentId, otherStudentId, origin);
-  console.log(`Browser UAT passed (${target}): dashboard, analytics leaderboard, RBAC, focus refresh, linked roster and write denial.`);
+  console.log(`Browser UAT passed (${target}): dashboard, Tahfidz cohort analysis, RBAC, focus refresh, linked roster and write denial.`);
 } finally {
   for (const socket of sockets) socket.close();
   browser?.kill();
