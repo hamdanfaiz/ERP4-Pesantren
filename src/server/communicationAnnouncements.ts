@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { getUserProfile, listTenantProfiles, type StoredUserProfile } from './identityStore';
 import { isRolePermissionAllowed, type UserRole } from '../rbac';
 import { AnnouncementAttachmentError, readAnnouncementPdf, storeAnnouncementPdf } from './communicationAttachment';
+import { communicationEmailConfig } from './communicationEmail';
 
 export class CommunicationStoreError extends Error {
   status: number;
@@ -34,6 +35,7 @@ type AnnouncementRow = {
   attachment_name?: string | null;
   attachment_sha256?: string | null;
   attachment_size?: number | null;
+  email_notify?: boolean;
 };
 
 let serviceClient: SupabaseClient | null = null;
@@ -253,7 +255,7 @@ export async function createCommunicationAnnouncement(
   tenantId: string,
   actor: StoredUserProfile,
   input: { title: unknown; content: unknown; target: unknown; isUrgent: unknown; scheduledAt?: unknown; clientRequestId?: unknown;
-    recurrenceInterval?: unknown; recurrenceRemaining?: unknown; attachment?: unknown },
+    recurrenceInterval?: unknown; recurrenceRemaining?: unknown; attachment?: unknown; notifyEmail?: unknown },
 ) {
   if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
     || !isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)) {
@@ -267,6 +269,12 @@ export async function createCommunicationAnnouncement(
     throw new CommunicationStoreError(400, 'Judul, isi, atau target pengumuman tidak valid.');
   }
   const tenantUuid = await resolveTenantUuid(tenantId);
+  if (input.notifyEmail === true) {
+    if (!isRolePermissionAllowed(actor.role as UserRole, 'communication.action.send-announcement-email', actor.modulePermissions))
+      throw new CommunicationStoreError(403, 'Akses pemberitahuan email tidak diberikan.');
+    if (!communicationEmailConfig()?.tenants.includes(tenantUuid.toLowerCase()))
+      throw new CommunicationStoreError(503, 'Pemberitahuan email belum diaktifkan untuk pesantren ini.');
+  }
   const scheduledAt = input.scheduledAt == null || input.scheduledAt === '' ? null : String(input.scheduledAt);
   const requestId = input.clientRequestId == null ? null : String(input.clientRequestId);
   const recurrenceRemaining = input.recurrenceRemaining == null ? 0 : Number(input.recurrenceRemaining);
@@ -311,16 +319,17 @@ export async function createCommunicationAnnouncement(
     recurrence_interval: recurrenceInterval,
     recurrence_remaining: recurrenceRemaining,
     is_urgent: input.isUrgent === true,
+    email_notify: input.notifyEmail === true,
     created_by_user_id: actor.uid,
     ...attachment,
   }).select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,delivery_managed,recurrence_interval,recurrence_remaining,attachment_name,attachment_size').single();
   if (error?.code === '23505' && requestId) {
     const existing = await client.from('communication_announcements')
-      .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,client_request_id,delivery_managed,recurrence_interval,recurrence_remaining,attachment_path,attachment_name,attachment_sha256,attachment_size')
+      .select('id,tenant_id,title,body,target_audience,status,is_urgent,read_count,legacy_read_count,created_by_user_id,created_at,scheduled_at,client_request_id,delivery_managed,recurrence_interval,recurrence_remaining,attachment_path,attachment_name,attachment_sha256,attachment_size,email_notify')
       .eq('tenant_id', tenantUuid).eq('client_request_id', requestId).maybeSingle();
     const row = existing.data as AnnouncementRow | null;
     if (existing.error || !row || row.created_by_user_id !== actor.uid || row.title !== title || row.body !== content
-      || row.target_audience !== target || row.is_urgent !== (input.isUrgent === true)
+      || row.target_audience !== target || row.is_urgent !== (input.isUrgent === true) || Boolean(row.email_notify) !== (input.notifyEmail === true)
       || (row.recurrence_interval || null) !== recurrenceInterval || Number(row.recurrence_remaining || 0) !== recurrenceRemaining
       || (row.attachment_path || null) !== ((attachment as { attachment_path?: string }).attachment_path || null)
       || (row.attachment_name || null) !== ((attachment as { attachment_name?: string }).attachment_name || null)
@@ -376,7 +385,7 @@ export async function publishDueCommunicationAnnouncements(tenantFilter?: string
   const client = getServiceClient();
   if (tenantFilter && !isUuid(tenantFilter)) throw new CommunicationStoreError(400, 'Tenant tidak valid.');
   let query = client.from('communication_announcements')
-    .select('id,tenant_id,target_audience,created_by_user_id,attachment_name')
+    .select('id,tenant_id,target_audience,created_by_user_id,attachment_name,email_notify')
     .eq('status', 'scheduled').eq('delivery_managed', true).lte('scheduled_at', new Date().toISOString());
   if (tenantFilter) query = query.eq('tenant_id', tenantFilter);
   const { data, error } = await query.order('scheduled_at').order('id').limit(100);
@@ -388,7 +397,8 @@ export async function publishDueCommunicationAnnouncements(tenantFilter?: string
       authorized = Boolean(actor && actor.status === 'active' && actor.tenantId === row.tenant_id
         && isRolePermissionAllowed(actor.role as UserRole, 'communication.tab.announcements', actor.modulePermissions)
         && isRolePermissionAllowed(actor.role as UserRole, 'communication.action.publish-announcement', actor.modulePermissions)
-        && (!row.attachment_name || isRolePermissionAllowed(actor.role as UserRole, 'communication.action.attach-announcement', actor.modulePermissions)));
+        && (!row.attachment_name || isRolePermissionAllowed(actor.role as UserRole, 'communication.action.attach-announcement', actor.modulePermissions))
+        && (!row.email_notify || isRolePermissionAllowed(actor.role as UserRole, 'communication.action.send-announcement-email', actor.modulePermissions)));
       if (authorized) {
         await validateAnnouncementTarget(String(row.tenant_id), String(row.target_audience));
         authorized = (await announcementRecipientUserIds(String(row.tenant_id), String(row.target_audience))).size > 0;

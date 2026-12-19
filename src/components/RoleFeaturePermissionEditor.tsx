@@ -311,6 +311,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "export-permit-report": "Ekspor rekap keterlambatan izin",
   "publish-announcement": "Penerbitan pengumuman",
   "attach-announcement": "Lampiran pengumuman",
+  "send-announcement-email": "Kirim pemberitahuan email pengumuman",
   questions: "Bank soal",
   quran: "Al-Qur’an",
   "record-audit": "Pencatatan audit fasilitas",
