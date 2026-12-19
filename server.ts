@@ -11,7 +11,7 @@ import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, pr
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { billEmailConfig, billEmailList, cancelBillEmail, dispatchBillEmails, scheduleBillEmail } from "./src/server/financeBillEmail";
 import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
-import { midtransConfig, verifyMidtransSignature } from "./src/server/midtransVirtualAccount";
+import { midtransConfigs, midtransNotificationConfig } from "./src/server/midtransVirtualAccount";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
@@ -4286,12 +4286,11 @@ async function startServer() {
     } catch (error) { return financeRouteError(res, error); }
   });
   const requireMidtransSignature: express.RequestHandler = (req, res, next) => {
-    const config = midtransConfig();
-    if (!config) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
-    if (!verifyMidtransSignature(req.body || {}, config.signatureKey)) return res.status(401).json({ error: "Notifikasi tidak valid." });
+    if (!midtransConfigs().length) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!midtransNotificationConfig(req.body || {})) return res.status(401).json({ error: "Notifikasi tidak valid." });
     next();
   };
-  app.post("/api/finance/gateway/midtrans/notification", requireMidtransSignature, async (req, res) => {
+  app.post("/api/finance/gateway/midtrans/notification", requireMidtransSignature, limitExpensiveRead, async (req, res) => {
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       await receiveMidtransNotification(req.body || {});
@@ -6948,7 +6947,7 @@ async function startServer() {
 
   app.listen(PORT, HOST, () => {
     console.log(`Server listening on ${HOST}:${PORT}`);
-    if (midtransConfig() && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
+    if (midtransConfigs().length && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
       let checkingGateway = false;
       const checkGateway = async () => {
         if (checkingGateway) return;

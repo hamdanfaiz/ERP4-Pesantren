@@ -3,16 +3,42 @@ import { isVaBank, midtransState, type VaBank } from "../lib/paymentGateway";
 
 export type MidtransConfig = { production: boolean; serverKey: string; signatureKey: string; tenantId: string; merchantId: string };
 
-export function midtransConfig(): MidtransConfig | null {
-  if (process.env.MIDTRANS_ENABLED !== "true") return null;
-  const serverKey = (process.env.MIDTRANS_SERVER_KEY || "").trim();
-  const signatureKey = (process.env.MIDTRANS_SIGNATURE_SECRET_KEY || "").trim();
-  const tenantId = (process.env.MIDTRANS_TENANT_ID || "").trim();
-  const merchantId = (process.env.MIDTRANS_MERCHANT_ID || "").trim();
-  if (!serverKey || !signatureKey || !merchantId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) return null;
-  const production = process.env.MIDTRANS_IS_PRODUCTION === "true";
-  if (production && process.env.MIDTRANS_ALLOW_PRODUCTION !== "true") return null;
-  return { production, serverKey, signatureKey, tenantId, merchantId };
+export function midtransConfigs(): MidtransConfig[] {
+  if (process.env.MIDTRANS_ENABLED !== "true") return [];
+  const json = process.env.MIDTRANS_TENANT_CONFIGS_JSON?.trim();
+  let rows: unknown;
+  if (json) {
+    try { rows = JSON.parse(json); } catch { return []; }
+  } else {
+    rows = [{ serverKey: process.env.MIDTRANS_SERVER_KEY, signatureKey: process.env.MIDTRANS_SIGNATURE_SECRET_KEY,
+      tenantId: process.env.MIDTRANS_TENANT_ID, merchantId: process.env.MIDTRANS_MERCHANT_ID,
+      production: process.env.MIDTRANS_IS_PRODUCTION === "true" }];
+  }
+  if (!Array.isArray(rows) || !rows.length || rows.length > 50) return [];
+  const configs: MidtransConfig[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object" || typeof row.production !== "boolean"
+      || ![row.serverKey, row.signatureKey, row.tenantId, row.merchantId].every(v => typeof v === "string" && v.trim())) return [];
+    const { production } = row;
+    const serverKey = row.serverKey.trim(), signatureKey = row.signatureKey.trim();
+    const tenantId = row.tenantId.trim().toLowerCase(), merchantId = row.merchantId.trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)
+      || (production && process.env.MIDTRANS_ALLOW_PRODUCTION !== "true")
+      || configs.some(c => c.tenantId === tenantId || c.merchantId === merchantId || c.signatureKey === signatureKey)) return [];
+    configs.push({ production, serverKey, signatureKey, tenantId, merchantId });
+  }
+  return configs;
+}
+
+export function midtransConfig(tenantId?: string): MidtransConfig | null {
+  const configs = midtransConfigs();
+  if (tenantId) return configs.find(c => c.tenantId === tenantId.toLowerCase()) || null;
+  return configs.length === 1 ? configs[0] : null;
+}
+
+export function midtransNotificationConfig(payload: Record<string, unknown>): MidtransConfig | null {
+  const matches = midtransConfigs().filter(c => verifyMidtransSignature(payload, c.signatureKey));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function orderValid(order: string) { return /^[A-Za-z0-9_-]{1,50}$/.test(order); }
