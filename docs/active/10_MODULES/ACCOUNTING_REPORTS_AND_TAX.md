@@ -8,6 +8,10 @@ Pemilihan tersedia untuk pasangan baris akun aset neto dengan debit pada dana be
 
 Sumber accounting_release_report dan accounting_release_mutate berada pada migrasi 20270703000000 dan 20270704000000. Uji tersedia di supabase/tests/accounting_restricted_release.test.sql, supabase/tests/accounting_release_allocations.test.sql dan scripts/uat-accounting-vqe.mjs.
 
+Laporan nonlaba menambahkan pengungkapan yang disetujui ke paket, catatan, dan perubahan aset neto. Data disimpan dalam snapshot laporan beserta periode dan cakupannya. Perubahan pengungkapan setelah penyimpanan rancangan mengharuskan laporan dibuat ulang sebelum disetujui. Laporan lama yang sudah disetujui tetap memakai snapshot semula. Nomor pada pembalikan merujuk jurnal asal.
+
+Pengungkapan juga tersedia pada ekspor komparatif kedua periode. Sumber snapshot berada pada migrasi 20270705000000 dan uji supabase/tests/nonprofit_release_disclosures.test.sql.
+
 ## Mutasi aset neto dana terikat
 
 Pada Akuntansi → Penggunaan Dana, pilih rentang hingga 366 hari. Laporan menampilkan saldo awal, penghasilan, beban, mutasi akun aset neto dan saldo akhir per dana terikat dari jurnal terposting. Rincian menampilkan baris jurnal periode dan dapat dibuka untuk menelusuri akun lawan. Pengguna berizin dapat mengekspor ringkasan PDF atau Excel.

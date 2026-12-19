@@ -538,6 +538,14 @@ try {
     .find(r => r.journal_id === compound && r.debit_line_no === 1 && r.credit_line_no === 2);
   assert.equal(remaining.amount, '10');
   await mutate('restricted-release-mutations', maker, { ...allocation, amount: '11' }, 409);
+  const releaseTemplate = (await mutate('report-mutations', maker, base({ action: 'create_template', name: 'Nonlaba pelepasan uji',
+    profile: 'pesantren_2024', mappings: [
+      { accountId: cash, section: 'asset', label: 'Kas', isCash: true },
+      { accountId: netAsset, fundId: fund, section: 'net_with', label: 'Terikat' },
+      { accountId: netAsset, fundId: freeFund, section: 'net_without', label: 'Bebas' }] }))).id;
+  await mutate('report-mutations', checker, base({ action: 'approve_template', id: releaseTemplate }));
+  const releasePreview = await api('report-preview?' + new URLSearchParams({ entity, template: releaseTemplate, period: nextPeriod }), maker);
+  assert.deepEqual(releasePreview.releaseDisclosures.map(r => r.amount).sort(), ['-50', '30', '50']);
   const overLimit = (await mutate('mutations', maker, base({ action: 'create_journal', date: '2027-06-02',
     description: 'Beban melebihi batas uji', lines: [{ accountId: expense, fundId: fund, debit: '200', credit: '0' },
       { accountId: cash, debit: '0', credit: '200' }] }))).id;
