@@ -491,6 +491,17 @@ try {
   await mutate('mutations', checker, base({ action: 'post_journal', id: restrictedJournal }));
   const fundData = await api('funds?' + new URLSearchParams({ entity }), maker);
   assert.equal(fundData.funds.find(f => f.id === fund).expense, '200');
+  const activityQuery = 'restricted-fund-activity?' + new URLSearchParams({
+    entity, from: '2027-06-01', to: '2027-06-30', fund, offset: '0',
+  });
+  const activity = await api(activityQuery, maker);
+  const activityRow = activity.rows.find(r => r.id === fund);
+  assert.deepEqual([activityRow.opening, activityRow.income, activityRow.expense,
+    activityRow.netAssetMovement, activityRow.closing], ['125', '0', '200', '0', '-75']);
+  assert.equal(activity.detail[0].journal_id, restrictedJournal);
+  assert.equal(activity.detail.length, 1);
+  await api(activityQuery, outsider, null, 404);
+  await api(activityQuery.replace('2027-06-30', '2027-05-30'), maker, null, 400);
   const overLimit = (await mutate('mutations', maker, base({ action: 'create_journal', date: '2027-06-02',
     description: 'Beban melebihi batas uji', lines: [{ accountId: expense, fundId: fund, debit: '200', credit: '0' },
       { accountId: cash, debit: '0', credit: '200' }] }))).id;

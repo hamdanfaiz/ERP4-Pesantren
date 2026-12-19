@@ -16,7 +16,7 @@ import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
 import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mutateAccountingFixedAsset,
-  accountingBudget, mutateAccountingBudget, accountingFunds, accountingRestrictedFundReport, mutateAccountingFund, accountingConsolidation, mutateAccountingConsolidation,
+  accountingBudget, mutateAccountingBudget, accountingFunds, accountingRestrictedFundReport, accountingRestrictedFundActivity, mutateAccountingFund, accountingConsolidation, mutateAccountingConsolidation,
   accountingExpenses, mutateAccountingExpense, accountingCooperative, mutateAccountingCooperative,
   accountingInventory, mutateAccountingInventory, payrollSnapshot, payrollRunDetail, payrollAnnualRegister, mutatePayroll } from "./src/server/supabaseAccounting";
 import {
@@ -3944,6 +3944,14 @@ async function startServer() {
       if (!permission) return res.status(400).json({ error: "Tindakan konsolidasi tidak valid." });
       for (const id of ["erp.field.accounting-amounts", "erp.field.consolidation-data", permission]) accountingPermission(actor, id);
       return res.json(await mutateAccountingConsolidation(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/restricted-fund-activity", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingRestrictedFundActivity(actor, req.query));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.get("/api/erp/accounting/restricted-fund-report", limitExpensiveRead, requireAuth, async (req, res) => {

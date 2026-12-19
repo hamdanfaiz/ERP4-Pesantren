@@ -229,3 +229,8 @@ Penjadwalan email pengingat per tagihan dan rangkaian terbatas untuk beberapa ta
 ### Kunjungan Wali
 
 Halaman [Boarding Akademu](https://www.akademu.id/boarding) menampilkan pemesanan kunjungan dengan maksimal empat pengunjung dan persetujuan petugas. ERP4 menyediakan Asrama → Kunjungan Wali melalui `src/pages/SupabaseBoardingVisitsManager.tsx`, `src/server/boardingGuardianVisits.ts` dan migrasi `20270622000000_boarding_guardian_visits.sql`. Wali mengajukan jadwal untuk santri yang terhubung. Admin dan Ustadz dalam penugasan memproses sesuai izin. Konflik jadwal per santri diperiksa dalam transaksi. Kunjungan memiliki riwayat persetujuan dan kedatangan. Pengaturan kapasitas ruang serta integrasi reservasi fasilitas fisik memerlukan pengembangan tersendiri. Uji SQL sintetis berada di `supabase/tests/boarding_guardian_visits.test.sql`.
+## Tindak lanjut dana terikat 19 Desember
+
+Laporan Penggunaan Dana menambahkan saldo awal, penghasilan, beban, mutasi aset neto dan saldo akhir dari baris jurnal terposting yang ditandai dana terikat. Rincian dapat dibuka ke jurnal. Ringkasan dapat diekspor sesuai izin. Laporan ini melengkapi pertanggungjawaban batas belanja, serta belum mengidentifikasi pelepasan pembatasan secara otomatis.
+
+Sumber `accounting_restricted_fund_activity`, migrasi `20270702000000`, dan `supabase/tests/accounting_restricted_fund_activity.test.sql`. Rujukan kebijakan tetap [Pedoman Akuntansi Pesantren 2024](https://web.iaiglobal.or.id/assets/files/file_berita/Pedoman%20Pesantren%202024.pdf). Penetapan dan persetujuan pelepasan memerlukan kebijakan lembaga.

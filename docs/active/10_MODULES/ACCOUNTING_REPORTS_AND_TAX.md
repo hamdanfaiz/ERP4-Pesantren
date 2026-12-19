@@ -1,5 +1,13 @@
 # Akuntansi dan perpajakan pesantren
 
+## Mutasi aset neto dana terikat
+
+Pada Akuntansi → Penggunaan Dana, pilih rentang hingga 366 hari. Laporan menampilkan saldo awal, penghasilan, beban, mutasi akun aset neto dan saldo akhir per dana terikat dari jurnal terposting. Rincian menampilkan baris jurnal periode dan dapat dibuka untuk menelusuri akun lawan. Pengguna berizin dapat mengekspor ringkasan PDF atau Excel.
+
+Saldo merupakan mutasi analitis akun penghasilan, beban dan aset neto yang diberi dimensi dana. Jurnal penutupan dan reklasifikasi termasuk dalam mutasi akun terkait. Laporan tidak mengidentifikasi pelepasan pembatasan secara otomatis dan tidak menghitung saldo kas. Periksa kebijakan serta penandaan dana bersama penyusun laporan.
+
+Sumber baca `accounting_restricted_fund_activity` pada migrasi `20270702000000`. Uji mencakup saldo awal, mutasi, pengecualian rancangan, pembatasan akses dan rincian jurnal.
+
 ## Indikator laporan tahunan yayasan
 
 Pada Akuntansi → Laporan Keuangan, pilih badan hukum dan periode. Jika entitas berbentuk yayasan, buka indikator laporan tahunan dan masukkan tanggal penutupan tahun buku serta nilai bantuan dan kekayaan di luar harta wakaf yang telah dikonfirmasi. Indikator menampilkan perkiraan batas penyusunan dan ambang untuk peninjauan publikasi serta audit berdasarkan UU 16/2001 Pasal 49 dan UU 28/2004 Pasal 52. Isian bersifat simulasi dan tidak disimpan. Nilai tidak otomatis diambil dari saldo aset karena cakupan harta wakaf serta bantuan perlu dikonfirmasi. Penanggung jawab perlu memeriksa penerapan ketentuan dan kewajiban lain.
