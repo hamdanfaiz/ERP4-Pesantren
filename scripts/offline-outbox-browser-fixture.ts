@@ -5,6 +5,7 @@ import { clearOfflineReferences, discardBlockedOffline, enqueueTahfidz, listOffl
 import { loadOfflineSchedule, projectOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint } from "../src/lib/offlineAcademicSchedule";
 import { clearOfflineTahfidzRoster, loadOfflineTahfidzRoster, saveOfflineTahfidzRoster } from "../src/lib/offlineTahfidzRoster";
 import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/lib/offlineAcademicJournal";
+import { canQueueAssessment, loadOfflineAssessment, saveOfflineAssessment } from "../src/lib/offlineAcademicAssessment";
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
@@ -15,6 +16,7 @@ import { clearCbtDraft, loadCbtDraft, openCbtDraftTab, resolveCbtDraft, saveCbtD
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
+import { OfflineAcademicAssessment } from "../src/components/OfflineAcademicAssessment";
 import { PayrollPph21Assistant } from "../src/components/PayrollPph21Assistant";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -64,6 +66,27 @@ async function run() {
   assert(await loadOfflineSchedule({ ...teacher, modulePermissions: { "academic.tab.schedule": false } }) === null, "schedule permission revoked");
   assert(scheduleAccessFingerprint({ ...teacher, modulePermissions: { b: true, a: false } })
     === scheduleAccessFingerprint({ ...teacher, modulePermissions: { a: false, b: true } }), "stable permissions");
+  const assessor = { ...teacher, modulePermissions: { "academic.tab.assessment": true,
+    "academic.field.student-roster": true, "academic.action.write-assessment": true } };
+  const studentId = crypto.randomUUID(), subjectId = crypto.randomUUID(), typeId = crypto.randomUUID();
+  const assessmentData = { unitsEnabled: false, threshold: 75, partial: true,
+    students: [{ id: studentId, name: "Santri Uji", className: "VII", privateNote: "rahasia" }],
+    teachers: [], subjects: [{ id: subjectId, name: "Matematika" }], types: [{ id: typeId, name: "Kuis" }], rules: [] };
+  assert(canQueueAssessment(assessor), "assessment permission");
+  await saveOfflineAssessment(assessor, assessmentData);
+  const assessmentRef = await loadOfflineAssessment(assessor);
+  assert(assessmentRef?.partial && assessmentRef.threshold === 75 && assessmentRef.students[0].id === studentId
+    && !("privateNote" in assessmentRef.students[0]), "assessment projection");
+  assert(await loadOfflineAssessment({ ...assessor, uid: other.actorId }) === null, "assessment isolation");
+  assert(await loadOfflineAssessment({ ...assessor, modulePermissions: { ...assessor.modulePermissions, "academic.action.write-assessment": false } }) === null, "assessment permission revoked");
+  const assessmentId = crypto.randomUUID();
+  await enqueueOffline(scope, assessmentId, "academic-assessment", { clientRequestId: assessmentId, studentId });
+  let assessmentSent = 0;
+  await syncOfflineOperations(scope, async (kind, payload) => {
+    if (kind === "academic-assessment") { assert(payload.clientRequestId === assessmentId, "assessment replay identity"); assessmentSent++; }
+    return 200;
+  });
+  assert(assessmentSent === 1, "assessment replay");
   const permitUser = { ...teacher, linkedSantriId: "student-link", modulePermissions: {
     "boarding.tab.permits": true, "boarding.action.request-permit": true,
   } };
@@ -225,6 +248,28 @@ async function run() {
   assert(journalQueue.length === 1 && journalQueue[0].record.topic === "Materi sintetis", "offline journal form submission");
   await syncOfflineOperations(scope, async kind => { assert(kind === "academic-journal", "journal form routing"); return 201; });
   root.unmount(); host.remove();
+  const gradeHost = document.createElement("div"); document.body.appendChild(gradeHost);
+  const gradeRoot = createRoot(gradeHost);
+  gradeRoot.render(React.createElement(OfflineAcademicAssessment, { user: assessor as any }));
+  for (let i = 0; i < 100 && !gradeHost.querySelector("form"); i++) await new Promise(resolve => setTimeout(resolve, 20));
+  const gradeForm = gradeHost.querySelector("form");
+  assert(gradeForm, "offline assessment form");
+  for (const [index, value] of [[0, studentId], [1, subjectId], [2, typeId]] as const) {
+    const select = gradeForm.querySelectorAll("select")[index];
+    select.value = value; select.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 30));
+  }
+  const gradeInput = gradeForm.querySelector("input")!;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(gradeInput, "88");
+  gradeInput.dispatchEvent(new Event("input", { bubbles: true }));
+  await new Promise(resolve => setTimeout(resolve, 30));
+  gradeForm.requestSubmit();
+  for (let i = 0; i < 100 && !(await listOfflineEntries(scope)).length; i++) await new Promise(resolve => setTimeout(resolve, 20));
+  const gradeQueue = await readQueuedOffline(scope, "academic-assessment");
+  assert(gradeQueue.length === 1 && gradeQueue[0].record.studentId === studentId
+    && gradeQueue[0].record.expectedClassName === "VII" && gradeQueue[0].record.score === "88", "assessment form queue");
+  await syncOfflineOperations(scope, async kind => { assert(kind === "academic-assessment", "assessment route"); return 201; });
+  gradeRoot.unmount(); gradeHost.remove();
   const taxHost = document.createElement("div"); document.body.append(taxHost);
   const taxRoot = createRoot(taxHost); let appliedTax = "";
   taxRoot.render(React.createElement(PayrollPph21Assistant, {

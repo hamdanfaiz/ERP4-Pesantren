@@ -17,6 +17,8 @@ import { OFFLINE_PREF_CHANGED, OUTBOX_SYNCED, offlineDeviceEnabled, removeOfflin
 import { loadOfflineSchedule, saveOfflineSchedule, scheduleAccessFingerprint, type OfflineSchedule } from "../lib/offlineAcademicSchedule";
 import { canQueueJournal, saveOfflineJournal } from "../lib/offlineAcademicJournal";
 import { OfflineAcademicJournal, queueAcademicJournal } from "../components/OfflineAcademicJournal";
+import { OfflineAcademicAssessment } from "../components/OfflineAcademicAssessment";
+import { canQueueAssessment, saveOfflineAssessment } from "../lib/offlineAcademicAssessment";
 
 type RecordRow = Record<string, any> & { id: string };
 type Student = { id: string; name: string; nis: string; className: string; organizationUnitId?: string | null; organizationUnitName?: string | null };
@@ -365,6 +367,7 @@ export function SupabaseAcademicManager() {
         if (loadError instanceof AcademicRequestError && ([401, 403].includes(loadError.status) || loadError.code === "FEATURE_UNAVAILABLE")) {
           await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "academic-schedule").catch(() => {});
           await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "academic-journal").catch(() => {});
+          await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "academic-assessment").catch(() => {});
         }
         if (requestEpoch === academicRequestEpoch.current) {
           setOfflineSchedule(undefined); setSnapshot(EMPTY); setStudentRoster([]);
@@ -375,6 +378,24 @@ export function SupabaseAcademicManager() {
   }, [canManage, canMapClassUnits, isAdmin, refreshUnmappedClasses, user, scheduleAccess, unitFilter]);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!user || !canQueueAssessment(user) || effectiveActiveTab !== "assessment" || !navigator.onLine
+      || offlineSchedule !== undefined || !studentRoster.length || !snapshot.subjects.length
+      || !snapshot.assessmentTypes.length || !offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })) return;
+    let active = true;
+    const prepare = async () => {
+      const [settings, ruleData] = await Promise.all([
+        requestAcademic("/api/academic/offline-assessment-reference"),
+        requestAcademic("/api/academic/diniyah-rules"),
+      ]);
+      if (!active || typeof settings.threshold !== "number" || !Array.isArray(ruleData.rules)) return;
+      await saveOfflineAssessment(user, { unitsEnabled: snapshot.unitsEnabled, threshold: settings.threshold,
+        students: studentRoster, teachers: snapshot.teachers, subjects: snapshot.subjects,
+        types: snapshot.assessmentTypes, rules: ruleData.rules, partial: studentRosterPage.hasMore || !!studentSearch });
+    };
+    void prepare().catch(() => {});
+    return () => { active = false; };
+  }, [user, effectiveActiveTab, offlineSchedule, studentRoster, studentRosterPage.hasMore, studentSearch, snapshot]);
   useEffect(() => {
     if (!user || !canQueueJournal(user) || !navigator.onLine || offlineSchedule !== undefined
       || !snapshot.subjects.length || !snapshot.teachers.length
@@ -713,6 +734,7 @@ export function SupabaseAcademicManager() {
           : "Jadwal offline belum tersedia. Hubungkan kembali perangkat untuk memuat data."}
       </p>}
       {user && <OfflineAcademicJournal user={user} />}
+      {user && <OfflineAcademicAssessment user={user} />}
       {saved?.rows.map((row) => <article key={row.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
         <h2 className="font-semibold text-slate-900 dark:text-white">{row.subject}</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">{row.day} · {row.time} · {row.className}</p>

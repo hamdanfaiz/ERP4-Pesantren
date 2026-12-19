@@ -224,7 +224,7 @@ Komunikasi menyediakan lampiran PDF privat pada pengumuman, termasuk jadwal beru
 
 ## Tindak lanjut pengingat tagihan
 
-Penjadwalan email pengingat per tagihan kini tersedia melalui antrean server dan penyedia Resend yang harus diaktifkan secara eksplisit. Relasi Wali, izin, dan status tagihan diperiksa kembali saat pengiriman. Pengujian menggunakan penyedia sintetis dan transaksi staging. Pengiriman nyata serta kebijakan pengingat massal atau berulang masih memerlukan verifikasi terpisah. Lihat docs/active/10_MODULES/FINANCE_BILL_EMAIL.md.
+Penjadwalan email pengingat per tagihan dan rangkaian terbatas untuk beberapa tagihan tersedia melalui antrean server dan penyedia Resend yang harus diaktifkan secara eksplisit. Relasi Wali, izin, dan status tagihan diperiksa kembali saat pengiriman. Pengujian menggunakan penyedia sintetis dan transaksi staging. Pengiriman nyata masih memerlukan verifikasi penyedia. Lihat docs/active/10_MODULES/FINANCE_BILL_EMAIL.md.
 
 ### Kunjungan Wali
 
