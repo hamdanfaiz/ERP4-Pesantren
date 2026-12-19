@@ -31,3 +31,19 @@ tidak mengaktifkan kembali status selesai atau ditarik.
 
 Sumbernya migrasi `20270718000000_lms_enrollment_lifecycle.sql` dan uji
 `supabase/tests/lms_enrollment_lifecycle.test.sql`.
+
+## Pengajar dari jadwal akademik
+
+Pada Kursus & Materi, Admin dengan izin pengelolaan kursus dan jadwal
+akademik dapat memilih jadwal sumber untuk kursus. Muat jadwal, pilih jadwal
+yang memiliki pengajar aktif, lalu tekan **Hubungkan jadwal**. Pengajar kursus
+akan mengikuti perubahan pengajar pada jadwal tersebut.
+
+Satu kursus dapat dihubungkan ke satu jadwal. Hubungan dibuat secara eksplisit
+dan tidak mengubah pendaftaran peserta. Jika jadwal dibatalkan atau pengajar
+kursus diubah secara manual, hubungan ditandai untuk ditinjau dan pengajar
+kursus dipertahankan. Admin dapat menghubungkan kembali atau melepaskannya.
+Melepas hubungan mempertahankan pengajar kursus saat itu.
+
+Sumbernya `supabase/migrations/20270720000000_lms_schedule_instructor_sync.sql`
+dan `supabase/tests/lms_schedule_instructor_sync.test.sql`.

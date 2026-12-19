@@ -274,8 +274,19 @@ async function activeGradeLevelName(tenantId: string, referenceIdValue: unknown)
 
 export async function manageSupabaseLmsCatalog(tenantId: string, actorId: string, action: string, item: unknown) {
   if (!uuid(tenantId) || !uuid(actorId) || !item || typeof item !== "object" || Array.isArray(item)) throw new SupabaseLmsError(400, "Data LMS tidak valid.");
-  if (!["category","course","module","material","assignment","enroll","enroll-class","class-rule","enrollment-status"].includes(action)) throw new SupabaseLmsError(400, "Aksi katalog LMS tidak didukung.");
+  if (!["category","course","module","material","assignment","enroll","enroll-class","class-rule","enrollment-status","instructor-link"].includes(action)) throw new SupabaseLmsError(400, "Aksi katalog LMS tidak didukung.");
   const payload = { ...(item as Row) };
+  if (action === "instructor-link") {
+    if (!uuid(payload.courseId) || !["inspect","enable","disable"].includes(payload.operation)
+      || (payload.operation === "enable" && (!uuid(payload.scheduleId) || typeof payload.expectedUpdatedAt !== "string"
+        || !/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(payload.expectedUpdatedAt)))) {
+      throw new SupabaseLmsError(400, "Pilihan jadwal pengajar tidak valid.");
+    }
+    return request("/rest/v1/rpc/manage_lms_schedule_instructor", { method: "POST", body: JSON.stringify({
+      t: tenantId, a: actorId, c: payload.courseId, s: payload.operation === "enable" ? payload.scheduleId : null,
+      operation: payload.operation, expected: payload.operation === "enable" ? payload.expectedUpdatedAt : null,
+    }) });
+  }
   if (action === "enrollment-status") {
     if (!uuid(payload.enrollmentId) || !uuid(payload.requestId) || !["active", "withdrawn", "completed"].includes(payload.status)
       || typeof payload.expectedUpdatedAt !== "string" || !/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(payload.expectedUpdatedAt)

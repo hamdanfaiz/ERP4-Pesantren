@@ -34,7 +34,7 @@ lain tidak tersedia dari halaman pemasaran.
 | Tahfidz | `src/server/supabaseTahfidz.ts`, `src/pages/SupabaseTahfidzSessions.tsx` | Peringkat mengikuti hafalan yang tercatat dan cakupan izin. |
 | Komunikasi dan kehadiran staf | `src/server/communicationAnnouncements.ts`, `src/components/StaffAttendanceRecap.tsx` | Pengiriman email bergantung pada penyedia yang dikonfigurasi. |
 | Asrama | `src/pages/SupabaseBoardingVisitsManager.tsx`, `src/server/supabaseBoardingPermits.ts` | Kapasitas ruang kunjungan masih memerlukan kebijakan reservasi. |
-| LMS | `src/server/supabaseLms.ts`, `supabase/migrations/20270711000000_lms_class_enrollment_rules.sql` | Pendaftaran santri otomatis dapat diaktifkan. Penugasan pengajar otomatis dari jadwal akademik memerlukan pemetaan eksplisit. |
+| LMS | `src/server/supabaseLms.ts`, `supabase/migrations/20270720000000_lms_schedule_instructor_sync.sql` | Pendaftaran santri otomatis dapat diaktifkan. Pengajar dapat disinkronkan dari satu jadwal akademik yang dipilih secara eksplisit. |
 | ZISWAF | `src/server/supabaseDonation.ts`, `src/lib/zakatMalEstimate.ts` | Penilaian zakat dan pengungkapan ditinjau amil serta akuntan. |
 | CBT dan PPDB | `src/server/supabaseCbt.ts`, `src/server/supabasePpdb.ts` | Pengunci perangkat dan kebijakan penerimaan memerlukan pengujian lingkungan terkait. |
 
