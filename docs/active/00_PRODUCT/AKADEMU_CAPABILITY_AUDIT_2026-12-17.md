@@ -1,5 +1,15 @@
 # Audit kemampuan ERP4 Pesantren dan Akademu
 
+## Kehadiran kelas
+
+Peninjauan halaman [Kehadiran Akademu](https://www.akademu.id/kehadiran)
+menunjukkan pencatatan per santri dan penguncian kelas harian. ERP4 menambahkan
+Kehadiran Kelas pada Akademik Formal dengan status per santri, penugasan wali
+kelas, koreksi beralasan, penguncian, dan pemeriksaan konflik. Jurnal KBM lama
+tetap menyimpan ringkasan dan kehadiran asrama tetap terpisah. Lihat
+[panduan](../10_MODULES/ACADEMIC_CLASS_ATTENDANCE.md). Tren kelas lintas tanggal
+dan ekspor rekap masih memerlukan pengembangan.
+
 ## Tindak lanjut loket pembayaran
 
 Alur loket yang ditampilkan pada halaman Keuangan Akademu kini tersedia melalui

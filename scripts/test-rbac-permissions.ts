@@ -689,6 +689,14 @@ assert.deepEqual(journalOnlyAcademic.students, [], "a hidden Academic assessment
 assert.deepEqual(journalOnlyAcademic.recordPages.assessment, { hasMore: false, nextCursor: null }, "a hidden Academic tab does not leak pagination state");
 assert.deepEqual(journalOnlyAcademic.facilities, [], "schedule-only reference data is not returned to a journal-only account");
 assert.equal(canReadAcademicStudentRoster("Ustadz", { "academic.field.student-roster": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.attendance"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.tab.attendance", { "academic.tab.journal": true }), false,
+  "existing customized accounts must opt in to the attendance tab");
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.record-attendance", {
+  "academic.tab.attendance": true, "academic.field.attendance-roster": false,
+}), false, "recording requires roster access");
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.lock-attendance", { "academic.tab.attendance": true }), false);
+assert.equal(isRolePermissionAllowed("Admin", "academic.action.lock-attendance", { "academic.tab.attendance": true }), true);
 assert.equal(hasAcademicWorkspaceAccess("Ustadz", {
   "academic.tab.schedule": false, "academic.tab.journal": false, "academic.tab.assessment": true,
   "academic.tab.report-card": false, "academic.tab.conflict-resolver": false, "academic.tab.teachers": false,
