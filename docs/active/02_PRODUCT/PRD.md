@@ -188,3 +188,7 @@ Wali mengajukan jadwal untuk santri yang terhubung dengan akunnya dan mencantumk
 > Laporan rekonsiliasi bank menyajikan saldo bank dan buku besar, mutasi belum cocok, dan selisih simulasi dalam tampilan serta ekspor PDF dan Excel. Penyesuaian memerlukan penelaahan bukti.
 > Pertanggungjawaban dana terikat merangkum batas disetujui, beban terposting dan sisa batas per akun sampai tanggal pilihan. Beban tanpa aturan ditandai untuk penelaahan. Ekspor PDF dan Excel mengikuti izin khusus.
 > Konsolidasi menyusun neraca saldo lintas badan hukum dalam satu organisasi dengan pemetaan akun eksplisit, eliminasi seimbang, persetujuan terpisah, pemeriksaan perubahan sumber, dan ekspor PDF/Excel.
+
+## Pengajuan izin Asrama secara luring
+
+Petugas, Santri, atau Wali yang berizin dapat mengajukan izin dari daftar santri tersimpan pada perangkat tepercaya. Antrean dikirim saat koneksi pulih dan diperiksa ulang oleh server. Persetujuan dan pencatatan gerbang tetap memerlukan koneksi. Lihat [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md) untuk batas penyimpanan dan pemulihan.

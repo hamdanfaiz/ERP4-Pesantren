@@ -8,9 +8,12 @@ import { isRolePermissionAllowed } from "../rbac";
 import { toERPUserMessage } from "../utils/userMessages";
 import { formatTenantDateTime, normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 import { boardingReturnDelay } from "../lib/boardingReturnTiming";
+import { enqueueOffline, offlineDeviceEnabled, OFFLINE_PREF_CHANGED, OUTBOX_SYNCED, removeOfflineReference } from "../lib/offlineOutbox";
+import { canQueueBoardingPermit, loadOfflinePermitStudents, saveOfflinePermitStudents } from "../lib/offlineBoardingPermits";
 import { BoardingDelayReport } from "../components/BoardingDelayReport";
 import {
   listSupabaseBoardingPermits,
+  BoardingPermitHttpError,
   migrateSupabaseBoardingPermits,
   requestSupabaseBoardingPermit,
   transitionSupabaseBoardingPermit,
@@ -57,20 +60,50 @@ export function SupabaseBoardingPermitsManager() {
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
   const [listError, setListError] = useState("");
+  const [cached, setCached] = useState(false);
+  const [preferenceVersion, setPreferenceVersion] = useState(0);
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [importBusy, setImportBusy] = useState(false);
   const [importReport, setImportReport] = useState<BoardingPermitsImportReport | null>(null);
   const createRequestId = useRef<string | null>(null);
+  const refreshGeneration = useRef(0);
   const statusRequestIds = useRef(new Map<string, string>());
   const today = tenantDate(new Date(), timeZone);
   const [form, setForm] = useState({ studentId: "", type: PERMIT_TYPES[0].value, reason: "", startDate: today, endDate: today, returnTime: "" });
 
   const refresh = useCallback(async () => {
+    const generation = ++refreshGeneration.current;
     setError("");
-    const result = await listSupabaseBoardingPermits();
+    let result: BoardingPermitsSnapshot;
+    try {
+      result = await listSupabaseBoardingPermits();
+    } catch (error) {
+      const networkFailure = error instanceof TypeError
+        || (error instanceof DOMException && error.name === "TimeoutError")
+        || (error instanceof BoardingPermitHttpError && [502, 503, 504].includes(error.status) && error.code !== "FEATURE_UNAVAILABLE");
+      if (networkFailure && user && canQueueBoardingPermit(user)) {
+        const saved = await loadOfflinePermitStudents(user).catch(() => null);
+        if (generation !== refreshGeneration.current) return;
+        if (saved) {
+          setSnapshot({ permits: [], students: saved.students, canRequest: true, canManage: false, canFinalize: false });
+          setForm(current => ({ ...current, studentId: saved.students.some(s => s.id === current.studentId) ? current.studentId : saved.students[0]?.id || "" }));
+          setCached(true); setListError(""); return;
+        }
+      }
+      if (user && error instanceof BoardingPermitHttpError && ([401, 403, 404].includes(error.status) || error.code === "FEATURE_UNAVAILABLE")) {
+        await removeOfflineReference({ tenantId: user.tenantId, actorId: user.uid }, "boarding-permit-students").catch(() => {});
+      }
+      if (generation !== refreshGeneration.current) return;
+      setCached(false);
+      setSnapshot({ permits: [], students: [], canRequest: false, canManage: false, canFinalize: false });
+      throw error;
+    }
+    if (generation !== refreshGeneration.current) return;
     setSnapshot(result);
+    setCached(false);
+    if (user && result.canRequest) void saveOfflinePermitStudents(user, result.students).catch(() => {});
     setListError("");
     setForm((current) => ({
       ...current,
@@ -78,22 +111,38 @@ export function SupabaseBoardingPermitsManager() {
         ? current.studentId
         : result.students[0]?.id || "",
     }));
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setListError("");
-    listSupabaseBoardingPermits()
-      .then((result) => {
-        if (!active) return;
-        setSnapshot(result);
-        setForm((current) => ({ ...current, studentId: result.students[0]?.id || "" }));
-      })
+    refresh()
       .catch((loadError) => { if (active) setListError(toERPUserMessage(loadError, "Data izin belum dapat dimuat.")); })
       .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, []);
+    return () => { active = false; refreshGeneration.current++; };
+  }, [refresh, preferenceVersion]);
+
+  useEffect(() => {
+    const preference = () => setPreferenceVersion(v => v + 1);
+    const reload = () => { void refresh().catch(() => {}); };
+    window.addEventListener(OFFLINE_PREF_CHANGED, preference);
+    window.addEventListener("online", reload);
+    window.addEventListener("offline", reload);
+    window.addEventListener(OUTBOX_SYNCED, reload);
+    return () => {
+      window.removeEventListener(OFFLINE_PREF_CHANGED, preference);
+      window.removeEventListener("online", reload);
+      window.removeEventListener("offline", reload);
+      window.removeEventListener(OUTBOX_SYNCED, reload);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!cached) return;
+    const timer = window.setInterval(() => { void refresh().catch(() => {}); }, 30000);
+    return () => window.clearInterval(timer);
+  }, [cached, refresh]);
 
   const visiblePermits = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase("id-ID");
@@ -110,7 +159,8 @@ export function SupabaseBoardingPermitsManager() {
     setError("");
     setNotice("");
     try {
-      await requestSupabaseBoardingPermit({
+      if (!user || !canQueueBoardingPermit(user)) throw new Error("Hak pengajuan izin tidak tersedia.");
+      const payload = {
         clientRequestId: createRequestId.current || (createRequestId.current = crypto.randomUUID()),
         studentId: form.studentId,
         type: form.type,
@@ -118,9 +168,23 @@ export function SupabaseBoardingPermitsManager() {
         startDate: form.startDate,
         endDate: form.endDate,
         returnTime: form.returnTime,
-      });
-      await refresh();
-      setNotice("Permohonan izin berhasil dikirim dan menunggu persetujuan.");
+      };
+      const scope = { tenantId: user.tenantId, actorId: user.uid };
+      if (offlineDeviceEnabled(scope)) {
+        let reference = await loadOfflinePermitStudents(user);
+        if (!reference && !cached) {
+          await refresh();
+          reference = await loadOfflinePermitStudents(user);
+        }
+        if (!reference?.students.some(s => s.id === payload.studentId)) throw new Error("Muat ulang daftar santri saat terhubung sebelum mengantrekan izin.");
+        await enqueueOffline(scope, payload.clientRequestId, "boarding-permit", payload);
+        setNotice("Permohonan masuk antrean lokal dan akan dikirim saat koneksi tersedia.");
+      } else {
+        if (cached) throw new Error("Aktifkan mode offline pada perangkat tepercaya terlebih dahulu.");
+        await requestSupabaseBoardingPermit(payload);
+        setNotice("Permohonan izin berhasil dikirim dan menunggu persetujuan.");
+        try { await refresh(); } catch { setError("Permohonan tersimpan, tetapi daftar belum dapat dimuat ulang."); }
+      }
       setIsFormOpen(false);
       createRequestId.current = null;
       setForm((current) => ({ ...current, reason: "", startDate: today, endDate: today, returnTime: "" }));
@@ -196,11 +260,12 @@ export function SupabaseBoardingPermitsManager() {
         </div>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      {cached && <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Daftar santri tersimpan tersedia. Permohonan akan dikirim saat koneksi pulih. Riwayat dan persetujuan memerlukan koneksi.</p>}
+      {!cached && <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900"><div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Total permohonan</div><div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">{snapshot.permits.length}</div></div>
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-400/20"><div className="text-xs font-medium uppercase tracking-wide text-amber-800 dark:text-amber-200">Menunggu proses</div><div className="mt-2 text-2xl font-bold text-amber-900 dark:text-amber-200">{pendingCount}</div></div>
         <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4"><div className="text-xs font-medium uppercase tracking-wide text-sky-800">Sedang di luar</div><div className="mt-2 text-2xl font-bold text-sky-900">{activeCount}</div></div>
-      </div>
+      </div>}
 
       {canManage && canReadPermitIdentifiers && !loading && !listError && <BoardingDelayReport permits={snapshot.permits} timeZone={timeZone} canExport={isRolePermissionAllowed(role, "boarding.action.export-permit-report", user?.modulePermissions)} />}
 
@@ -208,7 +273,7 @@ export function SupabaseBoardingPermitsManager() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:bg-rose-950/30 dark:border-rose-400/20 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
 
 
-      {SUPABASE_BOARDING_PERMITS_IMPORT && ["Admin", "SuperAdmin"].includes(role) && <section className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-400/20 dark:bg-indigo-950/30">
+      {!cached && SUPABASE_BOARDING_PERMITS_IMPORT && ["Admin", "SuperAdmin"].includes(role) && <section className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-400/20 dark:bg-indigo-950/30">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div><h2 className="font-semibold text-indigo-950">Impor riwayat izin</h2><p className="mt-1 text-sm text-indigo-800 dark:text-indigo-200">Pratinjau mencocokkan data santri dan menampilkan catatan yang perlu ditinjau sebelum diterapkan.</p></div>
           <button type="button" onClick={() => void runLegacyImport(false)} disabled={importBusy} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50 dark:bg-slate-900 dark:text-indigo-200">{importBusy ? "Memproses…" : "Pratinjau impor"}</button>
@@ -221,7 +286,7 @@ export function SupabaseBoardingPermitsManager() {
         </div>}
       </section>}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
+      {!cached && <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
           <div><h2 className="font-semibold text-slate-900 dark:text-slate-100">Daftar izin</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{canManage ? "Daftar ini memuat permohonan dari pesantren Anda." : "Hanya permohonan milik santri yang tertaut pada akun Anda."}</p></div>
           <input aria-label="Cari permohonan izin" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari santri, NIS, kamar…" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 sm:max-w-xs dark:border-white/15" />
@@ -252,13 +317,13 @@ export function SupabaseBoardingPermitsManager() {
                 </tr>)}
               </tbody>
             </table></div>}
-      </div>
+      </div>}
 
       {isFormOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && saving !== "new") setIsFormOpen(false); }}>
         <form onSubmit={(event) => void submitPermit(event)} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900" aria-label="Form permohonan izin">
           <div className="flex items-start justify-between"><div><h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Ajukan izin asrama</h2><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Permohonan masuk ke alur persetujuan petugas.</p></div><button type="button" onClick={() => setIsFormOpen(false)} disabled={saving === "new"} aria-label="Tutup" className="rounded-md p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400"><X className="h-5 w-5" /></button></div>
-          {(role === "Admin" || role === "SuperAdmin" || role === "Ustadz") && <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Santri<select required value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-white/15 dark:bg-slate-900"><option value="" disabled>Pilih santri</option>{snapshot.students.map((student: BoardingPermitStudent) => <option key={student.id} value={student.id}>{student.name} ({student.nis || "tanpa NIS"})</option>)}</select></label>}
-          {!(role === "Admin" || role === "SuperAdmin" || role === "Ustadz") && <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{snapshot.students[0]?.name || "Santri tertaut"}</div>}
+          {(snapshot.students.length > 1 || role === "Admin" || role === "SuperAdmin" || role === "Ustadz") && <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Santri<select required value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-white/15 dark:bg-slate-900"><option value="" disabled>Pilih santri</option>{snapshot.students.map((student: BoardingPermitStudent) => <option key={student.id} value={student.id}>{student.name} ({student.nis || "tanpa NIS"})</option>)}</select></label>}
+          {snapshot.students.length <= 1 && !(role === "Admin" || role === "SuperAdmin" || role === "Ustadz") && <div className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-300">{snapshot.students[0]?.name || "Santri tertaut"}</div>}
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Jenis izin<select value={form.type} onChange={(event) => setForm({ ...form, type: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-white/15 dark:bg-slate-900">{PERMIT_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}</select></label>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Alasan<textarea required maxLength={1000} value={form.reason} onChange={(event) => setForm({ ...form, reason: event.target.value })} rows={3} className="mt-1 block w-full resize-y rounded-lg border border-slate-300 px-3 py-2 dark:border-white/15" /></label>
           <div className="grid grid-cols-2 gap-3"><label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Mulai<input required type="date" value={form.startDate} onChange={(event) => setForm({ ...form, startDate: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-white/15" /></label><label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Sampai<input required type="date" min={form.startDate} value={form.endDate} onChange={(event) => setForm({ ...form, endDate: event.target.value })} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-white/15" /></label></div>
