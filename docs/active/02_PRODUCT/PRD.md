@@ -260,3 +260,10 @@ setoran pertama untuk setiap ayat per santri dan halaqah. Perpindahan halaqah
 dapat menyebabkan ayat yang sama dihitung pada kelompok yang berbeda.
 Pengguna dapat memilih halaqah untuk melihat rincian bulanan. Akses mengikuti
 izin Tahfidz dan analitik yang berlaku.
+# Pendaftaran LMS per kelas
+
+Admin dapat meninjau dan mendaftarkan santri aktif dari kelas ke kursus
+terbit. Aturan pilihan dapat mendaftarkan santri yang masuk atau kembali aktif
+secara otomatis. Riwayat pendaftaran tetap dipertahankan. Penarikan dari
+kursus lama memerlukan tindakan terpisah. Lihat
+[panduan pengguna](../10_MODULES/LMS_CLASS_ENROLLMENT.md).

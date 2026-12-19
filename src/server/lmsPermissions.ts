@@ -5,6 +5,7 @@ type Snapshot = {
   courses: Row[];
   categories: Row[];
   gradeLevels: Row[];
+  classes?: Row[];
   instructors: Row[];
   students: Row[];
   enrollments: Row[];
@@ -119,6 +120,9 @@ export function projectLmsSnapshotForPermissions(
 
   return {
     courses,
+    classes: ["Admin","SuperAdmin"].includes(role) && coursesTab && canReadStudentRoster
+      && can(role, permissions, "lms.action.manage-enrollments")
+      ? (snapshot.classes || []).map(item => ({ id: String(item.id || ""), name: String(item.name || "") })) : [],
     categories: categoriesTab || coursesTab
       ? snapshot.categories.map((item) => ({
         id: String(item.id || ""),
@@ -133,7 +137,7 @@ export function projectLmsSnapshotForPermissions(
       ? snapshot.instructors.map((item) => ({ id: String(item.id || ""), name: String(item.name || "") }))
       : [],
     students: canReadStudentRoster && (dashboard || coursesTab || submissionsTab)
-      ? snapshot.students.map((item) => ({ id: String(item.id || ""), name: String(item.name || ""), grade: String(item.grade || ""), className: String(item.className || "") }))
+      ? snapshot.students.map((item) => ({ id: String(item.id || ""), name: String(item.name || ""), grade: String(item.grade || ""), classId: String(item.classId || ""), className: String(item.className || "") }))
       : [],
     enrollments: coursesTab || dashboard
       ? snapshot.enrollments.map((item) => ({
