@@ -11,10 +11,12 @@ kehadiran asrama dan jumlah kehadiran pada jurnal KBM.
 3. Admin berizin dapat mengunci setelah seluruh santri aktif dicatat.
    Membuka kunci memerlukan alasan. Jika data berubah di perangkat lain, muat
    ulang sebelum menyimpan.
+4. Petugas dengan izin ekspor dapat mengunduh rekap PDF atau Excel untuk
+   kelas dan tanggal terpilih. Rekap hanya memuat jumlah per status.
 
 Izin tab, daftar santri, pencatatan dan penguncian dapat diatur per akun.
 Akun dengan pengaturan Akademik yang sudah dikustomisasi perlu mengaktifkan
-tab baru secara eksplisit. Wali kelas memerlukan penugasan semester dan unit
+tab dan izin ekspor baru secara eksplisit. Wali kelas memerlukan penugasan semester dan unit
 yang sesuai. Pencatatan ini memerlukan koneksi. Antrean luring jurnal tetap
 menggunakan alurnya sendiri.
 

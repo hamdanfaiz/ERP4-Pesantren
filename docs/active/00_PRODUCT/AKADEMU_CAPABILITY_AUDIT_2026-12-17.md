@@ -7,8 +7,9 @@ menunjukkan pencatatan per santri dan penguncian kelas harian. ERP4 menambahkan
 Kehadiran Kelas pada Akademik Formal dengan status per santri, penugasan wali
 kelas, koreksi beralasan, penguncian, dan pemeriksaan konflik. Jurnal KBM lama
 tetap menyimpan ringkasan dan kehadiran asrama tetap terpisah. Lihat
-[panduan](../10_MODULES/ACADEMIC_CLASS_ATTENDANCE.md). Tren kelas lintas tanggal
-dan ekspor rekap masih memerlukan pengembangan.
+[panduan](../10_MODULES/ACADEMIC_CLASS_ATTENDANCE.md). Rekap harian per kelas
+dapat diunduh dalam PDF dan Excel sesuai izin. Tren lintas tanggal masih
+memerlukan pengembangan.
 
 ## Tindak lanjut loket pembayaran
 

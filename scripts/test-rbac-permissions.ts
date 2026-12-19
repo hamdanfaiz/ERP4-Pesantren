@@ -697,6 +697,10 @@ assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.record-attendanc
 }), false, "recording requires roster access");
 assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.lock-attendance", { "academic.tab.attendance": true }), false);
 assert.equal(isRolePermissionAllowed("Admin", "academic.action.lock-attendance", { "academic.tab.attendance": true }), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.export-attendance", { "academic.tab.attendance": true }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "academic.action.export-attendance", {
+  "academic.tab.attendance": true, "academic.action.export-attendance": true,
+}), true);
 assert.equal(hasAcademicWorkspaceAccess("Ustadz", {
   "academic.tab.schedule": false, "academic.tab.journal": false, "academic.tab.assessment": true,
   "academic.tab.report-card": false, "academic.tab.conflict-resolver": false, "academic.tab.teachers": false,
