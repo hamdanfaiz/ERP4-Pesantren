@@ -191,3 +191,16 @@ kelengkapan bukti dan kesesuaian akhir PSAK 118 tetap memerlukan akuntan.
 Lihat migrasi `20270713000000` dan
 `supabase/tests/accounting_expense_nature_disclosure.test.sql`.
 Rujukan [pengesahan PSAK 118 oleh IAI](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_psak_118_penyajian_dan_pengungkapan_dalam_laporan_keuangan).
+
+### Persiapan akrual SPP
+
+Pada Akuntansi → Aturan dan jurnal SPP, buka Tinjau usulan akrual.
+Sistem memilih aturan akrual disetujui yang berlaku pada tanggal masing-masing
+tagihan. Sumber yang telah memiliki jurnal atau belum memiliki aturan berlaku
+dilewati. Maksimal 25 rancangan disiapkan per proses. Tinjau daftar sebelum
+menyimpan, lalu lakukan posting melalui persetujuan terpisah.
+
+Daftar menggunakan sumber terbaru yang dimuat pada halaman. Penerimaan dan
+klasifikasi uang muka tetap memerlukan peninjauan tersendiri. Perhitungan usulan
+tersedia di `src/lib/accountingAccrualPlan.ts`; server memeriksa kembali aturan,
+periode dan tautan sumber melalui jalur jurnal yang sudah ada.
