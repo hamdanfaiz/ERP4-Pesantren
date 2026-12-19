@@ -1832,7 +1832,7 @@ async function startServer() {
     } catch (error) { return academicRouteError(res, error); }
   });
 
-  app.all("/api/academic/class-attendance", requireAuth, async (req, res) => {
+  app.all("/api/academic/class-attendance", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!academicRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
     if (!["GET", "POST"].includes(req.method)) return res.sendStatus(405);

@@ -1469,6 +1469,10 @@ async function main() {
 
     const anonymousRoomHistory = await fetch(apiBase + "/api/master-data/students/" + randomUUID() + "/room-history");
     assert.equal(anonymousRoomHistory.status, 401, "Room history must reject anonymous callers.");
+    for (const method of ["GET", "POST"]) {
+      const attendance = await fetch(apiBase + "/api/academic/class-attendance", { method });
+      assert.equal(attendance.status, 401, "Class attendance must reject anonymous " + method + ".");
+    }
     const gatedRoomHistory = await fetch(apiBase + "/api/master-data/students/" + randomUUID() + "/room-history", {
       headers: { Authorization: "Bearer " + adminToken },
     });
