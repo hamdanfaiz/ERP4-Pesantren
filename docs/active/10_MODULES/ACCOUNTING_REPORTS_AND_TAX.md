@@ -27,6 +27,8 @@ Laporan tersedia dalam PDF dan Excel dari menu Akuntansi. Pilih badan hukum dan 
 | Ukuran kinerja tetapan manajemen (UKTM) | Rekonsiliasi subtotal kebijakan dengan penyesuaian, alasan, pos laporan, dampak pajak, dan kepentingan nonpengendali. Pengungkapan periode tertutup disetujui pengguna lain dan dapat diekspor. |
 | Register pajak | PPh 21, PPh 23, PPh final, PPh lain, PPN masukan dan keluaran, serta kategori lain. Catatan ditautkan ke baris jurnal terposting dan dapat direkonsiliasi dengan pelunasan. |
 
+Paket laporan dan catatan nonlaba menyertakan rincian angka per akun dari snapshot laporan yang sama. Profil SAK EMKM dan SAK Entitas Privat juga menyertakan rincian tersebut. Pada ekspor komparatif, rincian disajikan per periode. Uraian kebijakan dan pengungkapan lain tetap ditulis serta ditinjau penyusun laporan.
+
 ## Pengendalian dan penggunaan
 
 Pada Akuntansi → Pratinjau SPP, pilih aturan disetujui, tanggal dan uraian untuk menyiapkan hingga 25 rancangan jurnal sekaligus. Pilih sumber transaksi yang belum terhubung. Setiap sumber diperiksa server dan dibuat sebagai rancangan untuk persetujuan terpisah. Jika satu sumber gagal, proses berhenti dan jumlah yang berhasil ditampilkan. Muat ulang daftar sebelum melanjutkan jika koneksi terputus. Periksa periode, aturan yang berlaku, serta hubungan sumber sebelum menyetujui posting.

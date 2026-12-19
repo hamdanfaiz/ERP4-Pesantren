@@ -1,5 +1,6 @@
 import type { ExportCell, ExportTable, StatementRow } from "./accountingReportExport";
 import { compareAccountingReports, type ReportSnapshot } from "./accountingReportComparison";
+import { reportNoteAmounts } from "./accountingReportNoteAmounts";
 
 type EmkmSnapshot = {
   profile?: string; startsOn: string; endsOn: string; templateVersion: number; rows: StatementRow[];
@@ -44,6 +45,7 @@ export function emkmReportTable(snapshot: EmkmSnapshot, notes: string, scope: st
     sections: [
       { title: "Laporan laba rugi", headers: ["Kode", "Akun", "Kelompok", "Periode"], rows: income },
       { title: "Catatan atas laporan keuangan", headers: ["Catatan"], rows: [[text(notes.trim() || "Catatan belum diisi.")]] },
+      reportNoteAmounts(snapshot.rows),
     ], separateSheets: true,
   };
 }
@@ -81,5 +83,6 @@ export function emkmComparativeTable(
     sections: [{ title: "Laba rugi komparatif", headers: ["Kode", "Akun", "Kelompok", "Utama", "Pembanding"], rows: income },
       { title: "Catatan atas laporan keuangan", headers: ["Periode", "Catatan"],
         rows: [[text(current.startsOn), text(currentNotes || "Catatan belum diisi.")],
-          [text(previous.startsOn), text(previousNotes || "Catatan belum diisi.")]] }], separateSheets: true };
+          [text(previous.startsOn), text(previousNotes || "Catatan belum diisi.")]] },
+      reportNoteAmounts(current.rows, current.endsOn), reportNoteAmounts(previous.rows, previous.endsOn)], separateSheets: true };
 }

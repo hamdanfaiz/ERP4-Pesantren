@@ -145,6 +145,8 @@ Pusat Data Analitik membandingkan arus kas bulanan yang telah berakhir dengan bu
 
 Kualitas Data menampilkan kelengkapan jenis kelamin santri aktif, tahap pendaftaran, dan pengelompokan status tagihan terbuka sesuai izin modul. Indikator memakai agregat operasional yang tersedia. Agregat yang hilang atau tidak konsisten tidak dihitung sebagai nol. Petugas meninjau catatan pada modul sumber.
 
+Ekspor paket laporan keuangan menyertakan rincian angka catatan per akun dari snapshot yang sama, termasuk periode pembanding. Uraian dan pengungkapan kebijakan tetap memerlukan penelaahan penyusun.
+
 ## Rekap keterlambatan Asrama
 
 Asrama menyediakan rekap waktu kembali per santri menurut rentang tanggal pesantren. Petugas dengan akses pemrosesan dan identitas izin dapat melihat jumlah kembali, jumlah terlambat dan total menit keterlambatan. Ekspor PDF dan Excel menggunakan izin khusus. Catatan tanpa waktu lengkap dikecualikan dari perhitungan.

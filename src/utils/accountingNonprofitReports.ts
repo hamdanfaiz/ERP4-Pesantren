@@ -1,5 +1,6 @@
 import { cashFlowSection, financialStatementSections, type ExportCell, type ExportSection, type ExportTable, type StatementRow } from "./accountingReportExport";
 import { compareAccountingReports, type ReportSnapshot } from "./accountingReportComparison";
+import { reportNoteAmounts } from "./accountingReportNoteAmounts";
 
 export type NonprofitSnapshot = {
   startsOn: string; endsOn: string; templateVersion: number;
@@ -71,8 +72,9 @@ export function nonprofitReportTable(snapshot: NonprofitSnapshot, notes: string,
       ...(snapshot.unmapped || snapshot.untaggedCash || snapshot.invalidInternal || snapshot.balanced === false || snapshot.cashReconciled === false
         ? ["Draf: pemetaan, keseimbangan atau rekonsiliasi perlu diperiksa."] : [])],
     headers: selected.headers, rows: selected.rows,
-    sections: report === "bundle" ? [sections.performance, sections.changes, sections.cash, sections.notes] : [],
-    separateSheets: report === "bundle",
+    sections: report === "bundle" ? [sections.performance, sections.changes, sections.cash, sections.notes, reportNoteAmounts(snapshot.rows)]
+      : report === "notes" ? [reportNoteAmounts(snapshot.rows)] : [],
+    separateSheets: report === "bundle" || report === "notes",
   };
 }
 
@@ -132,5 +134,6 @@ export function nonprofitComparativeTable(current: NonprofitComparisonSnapshot, 
       [text(previous.startsOn), text(previousNotes || "Catatan belum diisi.")]] };
   return { title: "Laporan nonlaba komparatif", subtitle: `${current.startsOn} – ${current.endsOn} dibanding ${previous.startsOn} – ${previous.endsOn} · ${scope}`,
     summary: ["Penyajian nonlaba · ISAK 335"], headers: position.headers, rows: position.rows,
-    sections: [performance, changes, cash, notes], separateSheets: true };
+    sections: [performance, changes, cash, notes, reportNoteAmounts(current.rows, current.endsOn),
+      reportNoteAmounts(previous.rows, previous.endsOn)], separateSheets: true };
 }

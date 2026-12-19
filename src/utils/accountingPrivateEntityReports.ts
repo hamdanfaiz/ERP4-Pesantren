@@ -2,6 +2,7 @@ import { cashFlowSection, type ExportCell, type ExportSection, type ExportTable 
 import { emkmReportTable } from "./accountingEmkmReports";
 import { compareAccountingReports } from "./accountingReportComparison";
 import type { NonprofitComparisonSnapshot, NonprofitSnapshot } from "./accountingNonprofitReports";
+import { reportNoteAmounts } from "./accountingReportNoteAmounts";
 
 type PrivateSnapshot = NonprofitSnapshot & { profile?: string };
 const text = (value: string): ExportCell => ({ text: value });
@@ -41,7 +42,7 @@ export function privateEntityReport(snapshot: PrivateSnapshot, notes: string, sc
   return { title: "Posisi keuangan · SAK Entitas Privat", subtitle: base.subtitle, summary: base.summary,
     headers: base.headers, rows: base.rows, separateSheets: true,
     sections: [{ title: "Laba rugi dan penghasilan komprehensif", headers: ["Kode", "Akun", "Kelompok", "Periode"], rows: performance },
-      equity, cash, base.sections![1]] };
+      equity, cash, base.sections![1], reportNoteAmounts(snapshot.rows)] };
 }
 
 export function privateEntityComparativeTable(
@@ -79,5 +80,6 @@ export function privateEntityComparativeTable(
       { title: "Catatan atas laporan keuangan", headers: ["Periode", "Catatan"], rows: [
         [text(current.startsOn), text(currentNotes || "Catatan belum diisi.")],
         [text(previous.startsOn), text(previousNotes || "Catatan belum diisi.")]] },
+      reportNoteAmounts(current.rows, current.endsOn), reportNoteAmounts(previous.rows, previous.endsOn),
     ] };
 }
