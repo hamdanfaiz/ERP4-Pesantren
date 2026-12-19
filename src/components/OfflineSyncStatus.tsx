@@ -12,8 +12,9 @@ import { canQueueLmsSubmission } from "../lib/offlineLmsSubmissions";
 import { canQueueAssessment } from "../lib/offlineAcademicAssessment";
 import { canQueueCommunicationTicket } from "../lib/offlineCommunicationTickets";
 import { canQueueBoardingDiscipline } from "../lib/offlineBoardingDiscipline";
+import { describeOfflineConflict, offlineOperationLabels } from "../lib/offlineConflictReview";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
-  pruneOfflineReferences, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
+  pruneOfflineReferences, readBlockedOffline, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
   type OfflineOperation, type OfflineScope, type OutboxSummary } from "../lib/offlineOutbox";
 
 const blockMessages: Record<NonNullable<OutboxSummary["blockReason"]>, string> = {
@@ -23,6 +24,38 @@ const blockMessages: Record<NonNullable<OutboxSummary["blockReason"]>, string> =
   local: "Catatan lokal tidak dapat dibaca. Periksa riwayat sebelum menghapusnya.",
   rejected: "Catatan ditolak. Periksa riwayat dan hak akses sebelum mencoba lagi.",
 };
+
+function BlockedOfflineReview({ entry, scope, handle }: {
+  entry: OutboxSummary; scope: OfflineScope; handle: (id: string, discard: boolean) => Promise<void>;
+}) {
+  const [detail, setDetail] = useState<ReturnType<typeof describeOfflineConflict> | null>(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function inspect() {
+    setBusy(true); setMessage("");
+    try {
+      const item = await readBlockedOffline(scope, entry.id);
+      if (!item) { setDetail(null); setMessage("Catatan sudah berubah atau tidak tersedia."); return; }
+      setDetail(describeOfflineConflict(item.kind, item.record));
+    } catch { setMessage("Rincian lokal belum dapat dibaca."); }
+    finally { setBusy(false); }
+  }
+  return <div className="mt-2 rounded-lg border border-amber-500/30 p-2 text-xs">
+    <p className="font-semibold">{offlineOperationLabels[entry.kind]}</p>
+    <p>{new Date(entry.createdAt).toLocaleString("id-ID")} · {blockMessages[entry.blockReason || "rejected"]}</p>
+    {detail && <div className="mt-2">
+      {detail.date && <p>Tanggal catatan · {detail.date}</p>}
+      <p>Referensi permintaan · <span className="break-all">{entry.id}</span></p>
+      <p className="mt-1">Periksa catatan pada modul terkait sebelum mencoba lagi atau menghapus salinan lokal. Jika perlu koreksi, masukkan kembali melalui modul setelah memeriksa riwayat.</p>
+    </div>}
+    {message && <p role="alert">{message}</p>}
+    <div className="mt-1 flex flex-wrap gap-3">
+      <button className="underline" disabled={busy} onClick={() => void inspect()}>{detail ? "Periksa ulang" : "Lihat rincian"}</button>
+      <button className="underline" onClick={() => void handle(entry.id, false)}>Coba lagi</button>
+      <button className="underline" onClick={() => void handle(entry.id, true)}>Hapus lokal</button>
+    </div>
+  </div>;
+}
 
 async function sendOperation(kind: OfflineOperation, record: Record<string, unknown>, scope: OfflineScope): Promise<number> {
   return withOfflineDeadline(async (signal) => {
@@ -121,7 +154,7 @@ export function OfflineSyncStatus() {
     };
   }, [tenantId, actorId, allowed]);
   async function handle(id: string, discard: boolean) {
-    if (discard && !window.confirm("Hapus setoran lokal yang ditolak ini? Periksa riwayat sebelum menghapus.")) return;
+    if (discard && !window.confirm("Hapus salinan lokal yang ditolak ini? Periksa riwayat pada modul terkait karena permintaan mungkin sudah tercatat.")) return;
     try {
       await (discard ? discardBlockedOffline : retryBlockedOffline)({ tenantId, actorId }, id);
       setError("");
@@ -149,13 +182,8 @@ export function OfflineSyncStatus() {
       {enabled ? "Nonaktifkan offline perangkat" : "Aktifkan offline perangkat"}
     </button>}
     {entries.some(e => e.state === "blocked") && <p>Sinkronisasi berikutnya menunggu catatan yang perlu ditinjau.</p>}
-    {entries.filter(e => e.state === "blocked").map(e => <div key={e.id} className="mt-2 text-xs">
-      <p>{new Date(e.createdAt).toLocaleString("id-ID")} · {blockMessages[e.blockReason || "rejected"]}</p>
-      <div className="mt-1 flex gap-3">
-        <button className="underline" onClick={() => void handle(e.id, false)}>Coba lagi</button>
-        <button className="underline" onClick={() => void handle(e.id, true)}>Hapus lokal</button>
-      </div>
-    </div>)}
+    {entries.filter(e => e.state === "blocked").map(e => <BlockedOfflineReview key={tenantId + ":" + actorId + ":" + e.id}
+      entry={e} scope={{ tenantId, actorId }} handle={handle} />)}
     {error && <p role="alert">{error}</p>}
   </aside>;
 }

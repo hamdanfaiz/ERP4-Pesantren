@@ -83,6 +83,12 @@ Pengguna berizin dapat membuat tiket bantuan pada perangkat tepercaya yang sudah
 
 Kontrak pengulangan diuji di `supabase/tests/communication_ticket_replay.test.sql`.
 
+## Peninjauan antrean yang ditolak
+
+Saat sinkronisasi ditahan, panel antrean menampilkan jenis catatan dan alasan penolakan. Pilih Lihat rincian untuk melihat tanggal catatan bila tersedia serta referensi permintaan. Rincian dibaca dari antrean terenkripsi milik akun dan pesantren yang sedang digunakan. Uraian bebas dan identitas pribadi tidak ditampilkan pada panel ini.
+
+Periksa riwayat pada modul terkait sebelum mencoba kembali atau menghapus salinan lokal. Jika data perlu dikoreksi, masukkan melalui modul setelah memeriksa apakah permintaan sebelumnya sudah tercatat. Catatan berikutnya tetap menunggu sampai catatan yang ditahan diselesaikan. Uji isolasi dan proyeksi tersedia di `scripts/offline-outbox-browser-fixture.ts`.
+
 ## Catatan kedisiplinan Asrama saat luring
 
 Petugas berizin pada perangkat tepercaya dapat mengantrekan catatan baru dari daftar santri terakhir yang berhasil dimuat. Salinan terenkripsi memuat ID dan nama hingga 500 santri selama empat jam. Salinan terikat akun, pesantren, peran, unit dan izin terakhir. Riwayat, bukti, rencana tindak lanjut dan penyelesaian memerlukan koneksi.
