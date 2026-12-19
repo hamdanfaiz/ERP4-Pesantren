@@ -130,7 +130,7 @@ Estimasi rekayasa untuk cakupan inti sekitar 85%. Ini penilaian cakupan, bukan p
 | Kehadiran staf | Tersedia | `src/server/supabaseHris.ts`, `src/components/StaffAttendanceRecap.tsx`. |
 | Analitik | Tersedia | `src/utils/dashboardDataQuality.ts`, `src/utils/dashboardFinanceTrend.ts`. Kualitas data dan tren terpisah dari ringkasan. |
 | Add-on | Sebagian | Matriks di `docs/active/00_PRODUCT/AKADEMU_CAPABILITY_AUDIT_2026-12-17.md`. Fungsi inti Asrama, LMS, ZISWAF, CBT dan PPDB tersedia, sebagian perilaku kompetitor tidak dipublikasikan. |
-| Offline | Sebagian | `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`. Antrean dan konflik mencakup empat jenis catatan. Modul lain memerlukan perluasan bila dibutuhkan. |
+| Offline | Sebagian | `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`. Antrean dan konflik mencakup lima jenis operasi, termasuk sirkulasi perpustakaan. Modul lain memerlukan perluasan bila dibutuhkan. |
 | Gateway | Sebagian | `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md`. Simulator dan adaptor tersedia. Uji penyedia dengan kredensial merchant sah belum dilakukan. Konfigurasi banyak merchant memerlukan pengembangan. |
 | Pajak dan kepatuhan | Sebagian | `docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md`. Register dan simulasi tersedia. Penetapan kebijakan, penelaahan profesional dan pelaporan resmi memerlukan pemeriksaan tersendiri. |
 
