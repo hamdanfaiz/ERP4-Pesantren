@@ -209,6 +209,7 @@ import {
   listSupabaseFinanceSnapshot,
   registerSupabaseFinanceProof,
   reviewSupabaseFinanceBill,
+  settleSupabaseFinanceCashier,
   reviewSupabaseFinanceExpense,
   setSupabaseFinanceLock,
   SupabaseFinanceError,
@@ -4459,6 +4460,20 @@ async function startServer() {
       return res.json(await mutateFinanceWaiver(actor.tenantId, actor.uid, actor.role, req.body.requestId, req.body.payload));
     } catch (error) { return financeRouteError(res, error); }
   });
+  app.post("/api/finance/bills/cashier", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadFinanceActor(uid);
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      requireFinanceRolePermission(actor, "finance.action.review-payment");
+      return res.json(await settleSupabaseFinanceCashier(actor.tenantId, actor.uid, actor.role, req.body?.cashier));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+
   app.post("/api/finance/bills/review", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });

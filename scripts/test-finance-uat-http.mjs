@@ -144,6 +144,22 @@ try {
   const paidAgain = await json(await request('/api/finance/bills/review', reviewer.token, 'POST', { review: settle }), 200, 'Settlement replayed.');
   assert.deepEqual(paidAgain, paid);
   await denied(await request('/api/finance/bills/review', otherAdmin.token, 'POST', { review: { ...settle, clientRequestId: randomUUID() } }), 404, 'Foreign bill rejected.');
+  const cashierBatch = { clientRequestId: randomUUID(), items: [
+    { studentId, feeTypeReferenceId: feeId, period: 'Loket A', amount: 100000 },
+    { studentId, feeTypeReferenceId: feeId, period: 'Loket B', amount: 150000 },
+  ] };
+  await json(await request('/api/finance/bills', owner.token, 'POST', { batch: cashierBatch }), 201, 'Cashier bills issued.');
+  const cashierSnapshot = await json(await request('/api/finance/snapshot', owner.token), 200, 'Cashier bills read.');
+  const cashier = { billIds: cashierSnapshot.bills.filter(b => ['Loket A', 'Loket B'].includes(b.period)).map(b => b.id),
+    total: 250000, tendered: 300000, clientRequestId: randomUUID() };
+  assert.equal(cashier.billIds.length, 2);
+  await denied(await request('/api/finance/bills/cashier', student.token, 'POST', { cashier }), 403, 'Student cannot settle cashier.');
+  await denied(await request('/api/finance/bills/cashier', otherAdmin.token, 'POST', { cashier }), 404, 'Foreign cashier bills rejected.');
+  const cashResult = await json(await request('/api/finance/bills/cashier', reviewer.token, 'POST', { cashier }), 200, 'Cashier settled.');
+  assert.equal(cashResult.change, 50000);
+  assert.equal(cashResult.receipts.length, 2);
+  assert.deepEqual(await json(await request('/api/finance/bills/cashier', reviewer.token, 'POST', { cashier }), 200, 'Cashier replayed.'), cashResult);
+  await denied(await request('/api/finance/bills/cashier', reviewer.token, 'POST', { cashier: { ...cashier, tendered: 310000 } }), 409, 'Conflicting cashier replay rejected.');
   const expense = { categoryReferenceId: expenseCategory, description: 'Pengeluaran sintetis', unitId: unit.data.id,
     amount: 50000, expenseDate: '2026-12-15', clientRequestId: randomUUID() };
   const created = await json(await request('/api/finance/expenses', owner.token, 'POST', { expense }), 201, 'Expense created.');

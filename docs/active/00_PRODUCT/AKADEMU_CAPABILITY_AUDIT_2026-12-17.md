@@ -1,5 +1,16 @@
 # Audit kemampuan ERP4 Pesantren dan Akademu
 
+## Tindak lanjut loket pembayaran
+
+Alur loket yang ditampilkan pada halaman Keuangan Akademu kini tersedia melalui
+`src/components/FinanceCashier.tsx`. Petugas berizin memilih beberapa tagihan
+satu peserta, mencatat uang tunai dan melihat kembalian. Fungsi
+`settle_tenant_finance_cashier` memakai jalur pelunasan yang ada dalam satu
+transaksi, memeriksa ulang saldo, dan menangani pengulangan permintaan.
+Pembayaran sebagian baru belum termasuk dalam loket. Uji SQL dan HTTP
+tersedia pada `supabase/tests/finance_cashier_settlement.test.sql` dan
+`scripts/test-finance-uat-http.mjs`.
+
 ## Tujuan dan batas pemeriksaan
 
 Audit ini membandingkan informasi publik Akademu dengan sumber ERP4 Pesantren. Penelusuran mencakup halaman utama, Tagihan, Akuntansi, Akademik, Diniyah, Tahfidz, Pengumuman, Kehadiran, dan lima add-on. Fitur internal Akademu, konfigurasi pelanggan, dan rincian yang tidak tersedia pada halaman publik belum dapat diverifikasi. Klaim kesetaraan penuh memerlukan demonstrasi dan pengujian tambahan.
