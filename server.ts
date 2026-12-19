@@ -5650,6 +5650,10 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadCommunicationActor(uid);
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.helpdesk", actor.modulePermissions)
         || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.create-ticket", actor.modulePermissions)) {
         return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk membuat tiket bantuan." });

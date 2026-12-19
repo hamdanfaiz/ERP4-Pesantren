@@ -2,7 +2,7 @@
 
 ## Cakupan
 
-Build produksi menyediakan shell aplikasi tersimpan melalui service worker pada HTTPS atau localhost. Pengguna berizin mencatat setoran Tahfidz atau kehadiran Asrama dapat mengaktifkan offline pada perangkat tepercaya saat layanan tersedia. Daftar awal santri, referensi surah, serta daftar kehadiran per tanggal yang telah dibuka tersimpan di IndexedDB dengan masa berlaku maksimal empat jam. Pencarian Tahfidz luring terbatas pada daftar yang telah tersimpan. Pencatatan masuk antrean lokal. Tab lain dan modul lain tetap membutuhkan layanan daring sampai alurnya mendapat dukungan dan pengujian tersendiri.
+Build produksi menyediakan shell aplikasi tersimpan melalui service worker pada HTTPS atau localhost. Pengguna berizin dapat mengaktifkan offline pada perangkat tepercaya saat layanan tersedia. Referensi dan operasi yang didukung dijelaskan pada bagian berikut. Salinan referensi berlaku maksimal empat jam. Pencatatan yang didukung masuk antrean lokal. Alur lain tetap membutuhkan layanan daring sampai mendapat dukungan dan pengujian tersendiri.
 
 Login pertama memerlukan internet. Pemulihan sesi luring memerlukan sesi Supabase yang masih berlaku pada tab tersebut dan profil yang sebelumnya berhasil diverifikasi. Masa berlaku profil dibatasi empat jam dan tidak melampaui masa sesi. Penolakan akses oleh server tidak mengaktifkan akses dari cache. Saat keluar, preferensi dan referensi lokal dibersihkan. Antrean yang belum terkirim tetap terpisah menurut pengguna dan tenant agar dapat dilanjutkan setelah masuk kembali. Jangan gunakan perangkat bersama untuk mode ini.
 
@@ -76,3 +76,9 @@ Pada perangkat tepercaya, buka tab Penilaian saat daring untuk menyimpan daftar 
 Petugas berizin dapat mengantrekan penilaian baru dengan nilai langsung atau komponen Diniyah. Saat sinkronisasi, server memeriksa ulang hubungan santri, kelas, unit, izin dan ambang atau versi aturan. Perubahan kelas, unit, ambang, atau versi aturan menahan catatan untuk ditinjau. Pengiriman ulang dengan identitas yang sama tetap idempoten. Jika penilaian sejenis untuk santri, mata pelajaran, jenis dan kategori sudah tercatat, antrean ditahan untuk pemeriksaan. Penilaian berikutnya yang memang berbeda perlu dicatat saat daring setelah ditinjau. Migrasi `20270630000000` menserialkan pencatatan per santri.
 
 Uji basis data tersedia di `supabase/tests/offline_academic_assessment.test.sql`. Uji Chrome mencakup proyeksi, izin, isolasi, pengisian formulir dan pengiriman ulang antrean.
+
+## Tiket bantuan saat luring
+
+Pengguna berizin dapat membuat tiket bantuan pada perangkat tepercaya yang sudah mengaktifkan mode luring. Subjek, kategori, dan uraian disimpan dalam antrean terenkripsi sesuai akun dan pesantren. Jika respons server hilang, pengiriman ulang memakai kunci yang sama. Server memeriksa kembali izin dan cakupan akun. Kunci yang dipakai dengan pemilik atau isi berbeda ditolak untuk ditinjau. Perubahan status tiket memerlukan koneksi.
+
+Kontrak pengulangan diuji di `supabase/tests/communication_ticket_replay.test.sql`.

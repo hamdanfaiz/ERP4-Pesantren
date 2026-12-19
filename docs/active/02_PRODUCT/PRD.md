@@ -207,3 +207,7 @@ Ujian yang sudah dimulai secara daring dapat menyimpan draf jawaban terenkripsi 
 ### Penilaian Akademik luring
 
 Petugas berizin dapat mengantrekan penilaian baru dari referensi terakhir pada perangkat tepercaya. Sinkronisasi memeriksa ulang kelas, unit, izin, ambang dan versi aturan. Penilaian sejenis yang sudah tercatat ditahan untuk ditinjau. Rincian tersedia pada [mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
+
+### Tiket bantuan luring
+
+Tiket baru dapat disimpan pada antrean terenkripsi di perangkat tepercaya dan dikirim setelah koneksi pulih. Izin serta identitas permintaan diperiksa kembali saat pengiriman. Perubahan status tetap memerlukan koneksi.

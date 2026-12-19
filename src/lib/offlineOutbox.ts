@@ -2,7 +2,7 @@
 export type OfflineScope = { tenantId: string; actorId: string };
 export type OutboxState = "pending" | "leased" | "blocked";
 export type OutboxBlockReason = "conflict" | "access" | "invalid" | "local" | "rejected";
-export type OfflineOperation = "tahfidz" | "boarding-attendance" | "boarding-permit" | "academic-journal" | "academic-assessment" | "hris-attendance" | "library-circulation" | "lms-submission";
+export type OfflineOperation = "tahfidz" | "boarding-attendance" | "boarding-permit" | "academic-journal" | "academic-assessment" | "hris-attendance" | "library-circulation" | "lms-submission" | "communication-ticket";
 type Entry = {
   id: string; scope: string; iv: Uint8Array; ciphertext: ArrayBuffer; createdAt: number; queueOrder?: number;
   state: OutboxState; attempts: number; nextAttempt: number; lease?: string; leaseUntil?: number; kind?: OfflineOperation;
@@ -140,7 +140,7 @@ export async function pruneOfflineReferences(scope: OfflineScope) {
 export async function enqueueOffline(scope: OfflineScope, id: string, kind: OfflineOperation, record: Record<string, unknown>): Promise<void> {
   const key = offlineScopeKey(scope);
   if (!offlineDeviceEnabled(scope)) throw new Error("Mode offline belum diaktifkan.");
-  if (!["tahfidz", "boarding-attendance", "boarding-permit", "academic-journal", "academic-assessment", "hris-attendance", "library-circulation", "lms-submission"].includes(kind)) throw new Error("Jenis antrean tidak valid.");
+ if (!["tahfidz", "boarding-attendance", "boarding-permit", "academic-journal", "academic-assessment", "hris-attendance", "library-circulation", "lms-submission", "communication-ticket"].includes(kind)) throw new Error("Jenis antrean tidak valid.");
   if (!uuid.test(id) || record.clientRequestId !== id) throw new Error("Kunci setoran tidak valid.");
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(key, id) },
@@ -224,7 +224,7 @@ export async function syncOfflineOperations(scope: OfflineScope,
       const record = JSON.parse(new TextDecoder().decode(decoded)) as Record<string, unknown>;
       if (record.clientRequestId !== entry.id) { await settle(entry, "block", "local"); return; }
       const kind = entry.kind || "tahfidz";
-    if (!["tahfidz", "boarding-attendance", "boarding-permit", "academic-journal", "academic-assessment", "hris-attendance", "library-circulation", "lms-submission"].includes(kind)) { await settle(entry, "block", "local"); return; }
+      if (!["tahfidz", "boarding-attendance", "boarding-permit", "academic-journal", "academic-assessment", "hris-attendance", "library-circulation", "lms-submission", "communication-ticket"].includes(kind)) { await settle(entry, "block", "local"); return; }
       const status = await send(kind, record, scope);
       outcome = status >= 200 && status < 300 ? "done" : replayDisposition(status);
       if (outcome === "block") reason = replayBlockReason(status);
