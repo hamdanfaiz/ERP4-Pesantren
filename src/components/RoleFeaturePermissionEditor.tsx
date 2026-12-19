@@ -28,7 +28,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   executive: "Ringkasan eksekutif",
   predictive: "Analisis tren operasional",
   "tahfidz-ai": "Capaian Tahfidz",
-  warehouse: "Ringkasan data lintas modul",
+  warehouse: "Kualitas data lintas modul",
   knowledge: "Pencarian dokumen",
   "admissions-summary": "Ringkasan penerimaan santri",
   "student-summary": "Ringkasan jumlah santri",
