@@ -16,6 +16,7 @@ import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
 import { PpnEstimator } from "./PpnEstimator";
 import { prepareAccountingTaxDraft, type PreparedTaxType } from "../lib/accountingTaxDraft";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitReports, nonprofitSections, nonprofitReleaseSection, type NonprofitComparisonSnapshot, type NonprofitReport, type NonprofitSnapshot } from "../utils/accountingNonprofitReports";
+import { nonprofitCategoryReport } from "../utils/accountingNonprofitCategories";
 import { emkmComparativeTable, emkmReportTable } from "../utils/accountingEmkmReports";
 import { compareConsolidations, type ConsolidationReport } from "../utils/accountingConsolidationComparison";
 import { privateEntityComparativeTable, privateEntityReport } from "../utils/accountingPrivateEntityReports";
@@ -2423,8 +2424,53 @@ function EmkmExports({ snapshot, notes, onNotes, archived, scope }: {
     {error && <p role="alert">{error}</p>}
   </div>;
 }
-function NonprofitExports({ snapshot, notes, onNotes, archived, scope }: {
-  snapshot: NonprofitSnapshot; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string;
+function NonprofitCategoryView({ entity, snapshot, scope }: { entity: string; snapshot: NonprofitSnapshot; scope: string }) {
+  const [policies, setPolicies] = useState<Row[]>([]);
+  const [policy, setPolicy] = useState("");
+  const [table, setTable] = useState<ExportTable | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  useEffect(() => {
+    let active = true;
+    setPolicies([]); setPolicy(""); setTable(null); setError(""); setBusy(false);
+    request("presentation?" + new URLSearchParams({ entity })).then(r => {
+      if (active) setPolicies((r.policies || []).filter((p: Row) => p.approved_at));
+    }).catch(e => { if (active) setError(e.message); });
+    return () => { active = false; generation.current++; };
+  }, [entity, snapshot]);
+  async function show() {
+    if (!policy || !snapshot.periodId) return;
+    const current = ++generation.current;
+    setBusy(true); setError(""); setTable(null);
+    try {
+      const result = await request("presentation?" + new URLSearchParams({ entity, policy, period: snapshot.periodId }));
+      if (current !== generation.current) return;
+      if (result.policy?.id !== policy || !result.policy?.approved_at || !Array.isArray(result.rows)) {
+        throw new Error("Kebijakan penyajian belum dapat diverifikasi.");
+      }
+      setTable(nonprofitCategoryReport(snapshot, result.rows, Number(result.policy.version), scope));
+    } catch (e) { if (current === generation.current) setError((e as Error).message); }
+    finally { if (current === generation.current) setBusy(false); }
+  }
+  if (!snapshot.periodId) return null;
+  return <div className={panel}>
+    <h4 className="font-semibold">Kinerja nonlaba menurut kategori</h4>
+    <p className="text-sm text-slate-500">Gunakan kebijakan penyajian yang disetujui untuk mengelompokkan mutasi laporan terpilih. Hasil ini merupakan penyajian turunan dan tidak mengubah laporan tersimpan.</p>
+    <Select value={policy} onChange={v => { generation.current++; setBusy(false); setPolicy(v); setTable(null); setError(""); }}
+      items={policies.map(p => ({ id: p.id, name: p.name + " · Versi " + p.version }))} placeholder="Kebijakan disetujui" />
+    <button className={button} disabled={!policy || busy} onClick={() => void show()}>Tampilkan kategori</button>
+    {table && <><div className="overflow-x-auto"><table className="w-full text-left text-sm">
+      <thead><tr>{table.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+      <tbody>{table.rows.map((row, i) => <tr key={i} className="border-t border-slate-300 dark:border-slate-700">
+        {row.map((cell, j) => <td key={j} className="p-2">{cell.numeric ? money(cell.text) : cell.text}</td>)}
+      </tr>)}</tbody></table></div><ReportDownloads table={table} filename="kinerja-nonlaba-kategori" /></>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity }: {
+  snapshot: NonprofitSnapshot; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; entity: string;
 }) {
   const [report, setReport] = useState<NonprofitReport>("bundle");
   const [error, setError] = useState("");
@@ -2465,6 +2511,7 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope }: {
       <button className={field} onClick={() => void exportReport("xlsx")}>Unduh laporan Excel</button>
       <button className={field} onClick={() => void exportReport("pdf")}>Unduh laporan PDF</button>
     </div>
+    <NonprofitCategoryView entity={entity} snapshot={snapshot} scope={scope} />
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -2633,7 +2680,7 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
         {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={(result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
             + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />
-        : <NonprofitExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+        : <NonprofitExports entity={entity} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={
             (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit") + " · " +
             (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />}

@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { randomUUID, randomBytes, randomInt } from 'node:crypto';
 import { createServer } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
+import { tsImport } from 'tsx/esm/api';
 import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
@@ -298,6 +299,14 @@ try {
   await mutate('bank-mutations', maker, groupBase({ action: 'unmatch', id: groupBank, lineNo: 1 }), 409);
   const preview = await api('report-preview?' + new URLSearchParams({ entity, template, period }), maker);
   assert.equal(preview.balanced, true); assert.equal(preview.cashReconciled, true);
+  const nonprofitPolicy = (await mutate('presentation-mutations', maker, base({ action: 'create', name: 'Kategori nonlaba uji',
+    rationale: 'Pemetaan sintetis laporan pesantren', mappings: [{ accountId: income, category: 'operating' }] }))).id;
+  await mutate('presentation-mutations', checker, base({ action: 'approve', id: nonprofitPolicy }));
+  const nonprofitPresentation = await api('presentation?' + new URLSearchParams({ entity, policy: nonprofitPolicy, period }), maker);
+  const { nonprofitCategoryReport } = await tsImport('../src/utils/accountingNonprofitCategories.ts', import.meta.url);
+  const categorized = nonprofitCategoryReport(preview, nonprofitPresentation.rows, nonprofitPresentation.policy.version, 'UAT');
+  assert.equal(categorized.rows.at(-1).at(-1).text, '100');
+  await api('presentation?' + new URLSearchParams({ entity, policy: nonprofitPolicy, period }), outsider, null, 404);
   const report = (await mutate('report-mutations', maker, base({ action: 'save_report', templateId: template,
     periodId: period, notes: 'Catatan uji' }))).id;
   await mutate('report-mutations', checker, base({ action: 'approve_report', id: report }));

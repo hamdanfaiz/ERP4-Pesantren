@@ -224,6 +224,10 @@ Tiket baru dapat disimpan pada antrean terenkripsi di perangkat tepercaya dan di
 
 Panel antrean menampilkan jenis dan alasan penolakan. Pengguna dapat melihat tanggal yang tersedia serta referensi permintaan miliknya sebelum memeriksa riwayat modul, mencoba kembali, atau menghapus salinan lokal. Catatan berikutnya menunggu selama konflik belum diselesaikan.
 
+### Kinerja nonlaba menurut kategori
+
+Laporan keuangan menyediakan penyajian turunan dari mutasi laporan pesantren dan kebijakan kategori yang disetujui. Rekap memisahkan pembatasan dana dan memeriksa total sumber sebelum ekspor PDF atau Excel. Kebijakan dan pengungkapan tetap memerlukan penelaahan akuntan.
+
 ### Pengungkapan pelepasan dana terikat
 
 Laporan nonlaba memuat pelepasan dana terikat yang disetujui dan pembalikannya

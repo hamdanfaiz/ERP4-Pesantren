@@ -159,3 +159,9 @@ Laporan menyimpan saldo sumber, pemetaan, dan eliminasi sebagai catatan pelapora
 Migrasi `20270625000000` diuji di VQE dengan transaksi sintetis yang dibatalkan. Uji mencakup pemetaan, eliminasi seimbang, perubahan sumber, pemisahan persetujuan dan isolasi tenant. Uji API VQE juga memeriksa pengulangan permintaan dan persetujuan. Pemeriksaan kebijakan konsolidasi serta pengungkapan laporan tetap memerlukan akuntan lembaga.
 
 Untuk membandingkan periode, pilih laporan konsolidasi yang telah disetujui lalu pilih laporan pembanding yang lebih awal. Kedua laporan harus memakai anggota dan pemetaan yang sama serta memiliki sumber yang masih sesuai. Perbandingan menampilkan saldo, selisih, saldo awal, debit dan kredit. Ekspor PDF dan Excel memeriksa kembali kedua sumber saat diunduh.
+
+### Kinerja nonlaba menurut kategori penyajian
+
+Pada Laporan keuangan, tampilkan laporan dengan templat pesantren lalu pilih kebijakan penyajian yang telah disetujui. Tampilkan kategori untuk melihat operasi, investasi, pendanaan, pajak penghasilan, dan operasi dihentikan menurut pembatasan dana. Beban mengurangi surplus. Laporan turunan dapat diunduh dalam PDF atau Excel.
+
+Hasil memakai mutasi dari laporan terpilih dan versi kebijakan yang dipilih. Akun yang belum dipetakan atau total yang tidak cocok menahan penyajian. Laporan turunan tidak mengubah arsip. Pengungkapan dan pemilihan kebijakan tetap perlu ditinjau akuntan. [Amendemen ISAK 335](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_amendemen_isak_335) menjelaskan hubungan kategori penyajian dengan PSAK 118.
