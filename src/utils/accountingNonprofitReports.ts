@@ -3,6 +3,8 @@ import { compareAccountingReports, type ReportSnapshot } from "./accountingRepor
 import { reportNoteAmounts } from "./accountingReportNoteAmounts";
 
 export type NonprofitSnapshot = {
+  periodId?: string;
+  periodIncome?: string; periodExpense?: string;
   startsOn: string; endsOn: string; templateVersion: number;
   rows: StatementRow[]; cashFlows: { category: string; receipt: string; payment: string }[];
   openingCash: string; closingCash: string; unmapped: number; untaggedCash: number;

@@ -1,0 +1,73 @@
+import type { ExportTable } from "./accountingReportExport";
+import type { NonprofitSnapshot } from "./accountingNonprofitReports";
+
+const categories = [
+  ["operating", "Operasi"], ["investing", "Investasi"], ["financing", "Pendanaan"],
+  ["income_tax", "Pajak penghasilan"], ["discontinued", "Operasi dihentikan"],
+] as const;
+type Category = typeof categories[number][0];
+type Mapping = { code: string; category: string | null };
+type Source = Pick<NonprofitSnapshot, "rows" | "startsOn" | "endsOn" | "unmapped"> & {
+  periodIncome?: string; periodExpense?: string;
+};
+
+function integer(value: string) {
+  if (!/^-?\d+$/.test(value)) throw new Error("Nominal laporan belum valid.");
+  return BigInt(value);
+}
+
+/** Derive a category view from the selected non-profit snapshot and an approved account policy. */
+export function nonprofitCategoryReport(source: Source, mappings: Mapping[], policyVersion: number, scope: string): ExportTable {
+  if (source.unmapped || !Number.isSafeInteger(policyVersion) || policyVersion < 1) {
+    throw new Error("Pemetaan laporan belum lengkap.");
+  }
+  const byCode = new Map<string, string | null>();
+  for (const row of mappings) {
+    if (byCode.has(row.code) && byCode.get(row.code) !== row.category) throw new Error("Kategori akun bertentangan.");
+    byCode.set(row.code, row.category);
+  }
+  type Amounts = { without: bigint; with: bigint };
+  const zero = (): Amounts => ({ without: 0n, with: 0n });
+  const totals = new Map<Category, Amounts>(categories.map(([key]) => [key, zero()]));
+  const accounts = new Map<string, { code: string; label: string; category: Category; amounts: Amounts }>();
+  let income = 0n, expense = 0n;
+  for (const row of source.rows) {
+    const match = /^(income|expense)_(without|with)$/.exec(row.section);
+    if (!match) continue;
+    const value = integer(row.movement);
+    if (match[1] === "income") income += value; else expense += value;
+    if (value === 0n) continue;
+    const category = byCode.get(row.code);
+    if (!categories.some(([key]) => key === category)) throw new Error("Kategori akun belum dipetakan.");
+    const key = category as Category;
+    const entry = accounts.get(row.code) || { code: row.code, label: row.label, category: key, amounts: zero() };
+    const restriction = match[2] as keyof Amounts;
+    const signed = match[1] === "income" ? value : -value;
+    entry.amounts[restriction] += signed;
+    totals.get(key)![restriction] += signed;
+    accounts.set(row.code, entry);
+  }
+  if ((source.periodIncome !== undefined && income !== integer(source.periodIncome)) ||
+      (source.periodExpense !== undefined && expense !== integer(source.periodExpense))) {
+    throw new Error("Total laporan belum cocok dengan sumber.");
+  }
+  const text = (value: string) => ({ text: value });
+  const amount = (value: bigint) => ({ text: value.toString(), numeric: true });
+  const rowFor = (code: string, label: string, category: string, v: Amounts) =>
+    [text(code), text(label), text(category), amount(v.without), amount(v.with), amount(v.without + v.with)];
+  const rows: ExportTable["rows"] = [];
+  const grand = zero();
+  for (const [category, label] of categories) {
+    for (const entry of [...accounts.values()].filter(a => a.category === category).sort((a, b) => a.code.localeCompare(b.code))) {
+      rows.push(rowFor(entry.code, entry.label, label, entry.amounts));
+    }
+    const subtotal = totals.get(category)!;
+    rows.push(rowFor("", "Jumlah " + label, label, subtotal));
+    grand.without += subtotal.without; grand.with += subtotal.with;
+  }
+  rows.push(rowFor("", "Total surplus / defisit", "", grand));
+  return { title: "Kinerja Nonlaba Menurut Kategori", subtitle: source.startsOn + " – " + source.endsOn + " · " + scope,
+    notes: "Penyajian turunan dari laporan terpilih dengan kebijakan kategori versi " + policyVersion +
+      ". Beban mengurangi surplus. Tinjau kebijakan dan pengungkapan sebelum penerbitan.",
+    headers: ["Kode", "Akun", "Kategori", "Tanpa pembatasan", "Dengan pembatasan", "Total"], rows };
+}

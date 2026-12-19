@@ -7,6 +7,7 @@ import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialS
 import { buildFinanceStudentStatement, financeStudentStatementTable } from "../src/lib/financeStudentStatement";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
+import { nonprofitCategoryReport } from "../src/utils/accountingNonprofitCategories";
 import { payrollReportTable } from "../src/utils/payrollReports";
 import { buildBudgetRealizationReport } from "../src/lib/budgetRealizationReport";
 import { emkmComparativeTable, emkmReportTable } from "../src/utils/accountingEmkmReports";
@@ -61,6 +62,16 @@ const nonprofit = { startsOn: "2026-01-01", endsOn: "2026-12-31", templateVersio
   cashFlows: [{ category: "operating", receipt: "40", payment: "10" }],
   openingCash: "70", closingCash: "100", unmapped: 0, untaggedCash: 0 };
 const nonprofitParts = nonprofitSections(nonprofit, "Kebijakan uji");
+const categorySource = { ...nonprofit, periodIncome: "40", periodExpense: "10" };
+const categoryMappings = [{ code: "income_with", category: "operating" }, { code: "expense_with", category: "financing" }];
+const categoryReport = nonprofitCategoryReport(categorySource, categoryMappings, 2, "Semua unit");
+assert.deepEqual(categoryReport.rows.at(-1)?.slice(3).map(c => c.text), ["0", "30", "30"]);
+assert.equal(categoryReport.rows.find(r => r[1].text === "Jumlah Pendanaan")?.at(-1)?.text, "-10");
+assert.match(strFromU8(unzipSync(accountingWorkbook(categoryReport))["xl/worksheets/sheet1.xml"]), /Kinerja Nonlaba/);
+assert.throws(() => nonprofitCategoryReport(categorySource, categoryMappings.slice(0, 1), 2, ""));
+assert.throws(() => nonprofitCategoryReport({ ...categorySource, periodIncome: "41" }, categoryMappings, 2, ""));
+assert.throws(() => nonprofitCategoryReport(categorySource, [...categoryMappings, { code: "income_with", category: "investing" }], 2, ""));
+assert.throws(() => nonprofitCategoryReport({ ...categorySource, unmapped: 1 }, categoryMappings, 2, ""));
 assert.equal(nonprofitParts.performance.rows.at(-1)?.at(-1)?.text, "30");
 assert.deepEqual(nonprofitParts.cash.rows.slice(-2).map(r => r.at(-1)?.text), ["70", "100"]);
 const nonprofitBook = unzipSync(accountingWorkbook(nonprofitReportTable(nonprofit, "Kebijakan uji", "bundle", "Semua unit")));
