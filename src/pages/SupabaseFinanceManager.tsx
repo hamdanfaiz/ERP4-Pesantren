@@ -13,6 +13,7 @@ import { FinanceBillEmailSchedule } from "../components/FinanceBillEmailSchedule
 import { FinanceWaiverManager } from "../components/FinanceWaiverManager";
 import { FinancePaymentGateway } from "../components/FinancePaymentGateway";
 import { FinanceBillReceipt } from "../components/FinanceBillReceipt";
+import { FinanceCashier } from "../components/FinanceCashier";
 import { buildFinanceInstallments } from "../lib/financeInstallments";
 import { buildGuardianBillReminders } from "../lib/financeCollectionFollowUp";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
@@ -24,7 +25,7 @@ import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, offlineB
 import { OFFLINE_PREF_CHANGED } from "../lib/offlineOutbox";
 
 type Tab = "bills" | "expenses" | "ledger" | "gateway";
-type Bill = { id: string; santriId: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null };
+type Bill = { id: string; santriId: string; subjectKey: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null };
 type FinanceUnit = { id: string; code: string; name: string; unitType: string };
 type Expense = { id: string; category: string; description: string; amount: number; date: string; status: string; department: string; unitId: string | null; unitName: string; requester: string; isOwnRequest: boolean; rejectionReason?: string };
 type Student = { id: string; name: string; grade: string; classId?: string; className?: string };
@@ -409,6 +410,13 @@ export function SupabaseFinanceManager() {
       {snapshot.financeLocked && <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-200"><Lock className="h-4 w-4" /> Buku keuangan pesantren ditutup. Pengajuan dan perubahan tagihan ditolak sampai Admin membukanya kembali.</div>}
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {toast && <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">{toast}</div>}
+      {!loading && !error && isAdmin && canSeeBills && effectiveFinanceTab === "bills" &&
+        canReviewPayments && <FinanceCashier bills={visibleBills} locked={snapshot.financeLocked} settle={async payment => {
+          const result = await runIdempotentFinanceMutation("cashier", user?.tenantId || "", user?.uid || "", payment, clientRequestId =>
+            requestFinance("/api/finance/bills/cashier", { method: "POST", body: JSON.stringify({ cashier: { ...payment, clientRequestId } }) }));
+          void refresh();
+          return result;
+        }} />}
       {!loading && !error && isAdmin && canSeeBills && effectiveFinanceTab === "bills" &&
         isRolePermissionAllowed(role, "finance.tab.bills", user?.modulePermissions) &&
         isRolePermissionAllowed(role, "finance.action.schedule-bill-email", user?.modulePermissions) &&

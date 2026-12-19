@@ -121,7 +121,7 @@ Estimasi rekayasa untuk cakupan inti sekitar 85%. Ini penilaian cakupan, bukan p
 | Kelompok | Status cakupan inti | Bukti dan batas |
 | --- | --- | --- |
 | Buku besar | Tersedia | `supabase/migrations/20270417000000_accounting_foundation.sql`, `src/server/supabaseAccounting.ts`. Jurnal berpasangan, persetujuan dan periode. |
-| Tagihan | Tersedia | `src/server/supabaseFinance.ts`, `src/components/FinanceBillReceipt.tsx`. Tagihan, pembayaran, kuitansi dan potongan. |
+| Tagihan | Tersedia | `src/server/supabaseFinance.ts`, `src/components/FinanceBillReceipt.tsx`, `src/components/FinanceCashier.tsx`. Tagihan, pembayaran, kuitansi, potongan dan loket multi-tagihan. Loket melunasi seluruh sisa. |
 | Pelaporan | Tersedia | `src/utils/accountingNonprofitReports.ts`, `src/utils/accountingPrivateEntityReports.ts`, `src/utils/accountingReportNoteAmounts.ts`. Profil laporan, ekspor, catatan angka, konsolidasi dan perbandingan. Pemilihan standar dan pengungkapan tetap perlu peninjauan. |
 | Akademik | Tersedia | `src/server/supabaseAcademic.ts`, jadwal, jurnal, penilaian dan rapor. |
 | Diniyah | Tersedia | `src/components/DiniyahRuleSettings.tsx`, `src/lib/diniyahScoring.ts`, aturan penilaian berversi. |
@@ -130,11 +130,16 @@ Estimasi rekayasa untuk cakupan inti sekitar 85%. Ini penilaian cakupan, bukan p
 | Kehadiran staf | Tersedia | `src/server/supabaseHris.ts`, `src/components/StaffAttendanceRecap.tsx`. |
 | Analitik | Tersedia | `src/utils/dashboardDataQuality.ts`, `src/utils/dashboardFinanceTrend.ts`. Kualitas data dan tren terpisah dari ringkasan. |
 | Add-on | Sebagian | Matriks di `docs/active/00_PRODUCT/AKADEMU_CAPABILITY_AUDIT_2026-12-17.md`. Fungsi inti Asrama, LMS, ZISWAF, CBT dan PPDB tersedia, sebagian perilaku kompetitor tidak dipublikasikan. |
-| Offline | Sebagian | `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`. Antrean dan konflik mencakup lima jenis operasi, termasuk sirkulasi perpustakaan. Modul lain memerlukan perluasan bila dibutuhkan. |
-| Gateway | Sebagian | `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md`. Simulator dan adaptor tersedia. Uji penyedia dengan kredensial merchant sah belum dilakukan. Konfigurasi banyak merchant memerlukan pengembangan. |
+| Offline | Sebagian | `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`, `src/lib/offlineOutbox.ts`. Antrean dan konflik mencakup delapan jenis operasi. Modul lain memerlukan perluasan bila dibutuhkan. |
+| Gateway | Sebagian | `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md`, `src/server/midtransVirtualAccount.ts`. Simulator dan adaptor dengan konfigurasi per tenant tersedia. Uji penyedia dengan kredensial merchant sah belum dilakukan. |
 | Pajak dan kepatuhan | Sebagian | `docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md`. Register dan simulasi tersedia. Penetapan kebijakan, penelaahan profesional dan pelaporan resmi memerlukan pemeriksaan tersendiri. |
 
 PR #410 menambah konsolidasi, #411 perbandingan periode, #412 kualitas data analitik, dan #413 rincian angka CaLK. Migrasi konsolidasi diuji dan diterapkan hanya di VQE. Pemeriksaan CI PR #413 lulus sebelum penggabungan ke `main`. Tidak ada perubahan langsung ke PTSAS dalam rangkaian ini.
+
+PR #426–#428 menambahkan pengungkapan pelepasan dana terikat, alokasi sebagian
+dan pembalikan pada snapshot laporan nonlaba. PR #429 menambahkan loket
+multi-tagihan dengan kembalian. Migrasi dan pengujian dilakukan di VQE.
+Status penggabungan PR #429 mengikuti pemeriksaan CI pada head terbaru.
 
 ### Gerbang yang masih terbuka
 

@@ -203,6 +203,7 @@ export async function listSupabaseFinanceSnapshot(
   }));
   const normalizedBills = billRows.map((row) => ({
     id: String(row.id), santriId: row.student_id ? String(row.student_id) : "", santriName: String(row.student_name), grade: String(row.grade || ""), isCandidate: !row.student_id && !!row.candidate_id,
+    subjectKey: row.student_id ? "student:" + String(row.student_id) : row.candidate_id ? "candidate:" + String(row.candidate_id) : "",
     type: String(row.fee_type), period: String(row.period), amount: Number(row.amount), paidAmount: Number(row.paid_amount),
     ...(discountFor(row) ? { discount: { grossAmount: Number(discountFor(row)!.gross_amount),
       amount: Number(discountFor(row)!.discount_amount), reason: String(discountFor(row)!.reason) } } : {}),
@@ -360,6 +361,20 @@ export async function reviewSupabaseFinanceBill(tenantIdentifier: string, actorI
     p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: expectedRole(role), p_bill_id: billId,
     p_action: action, p_method_or_reason: methodOrReason, p_client_request_id: validRequestId(item.clientRequestId),
   });
+}
+
+export async function settleSupabaseFinanceCashier(tenantIdentifier: string, actorId: string, role: string, value: unknown) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const item = value && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
+  const bills: unknown = item.billIds;
+  const tendered = Number(item.tendered), total = Number(item.total);
+  if (!Array.isArray(bills) || bills.length < 1 || bills.length > 25 || bills.some(id => typeof id !== "string" || !isUuid(id))
+    || new Set(bills).size !== bills.length || !Number.isSafeInteger(total) || total <= 0
+    || !Number.isSafeInteger(tendered) || tendered < total || tendered > 999999999999) {
+    throw new SupabaseFinanceError(400, "Pilihan tagihan atau nominal pembayaran tidak valid.");
+  }
+  return rpc("settle_tenant_finance_cashier", { p_tenant: tenantId, p_actor: actorId, p_role: expectedRole(role),
+    p_bills: bills, p_tendered: tendered, p_expected_total: total, p_request: validRequestId(item.clientRequestId) });
 }
 
 export async function setSupabaseFinanceLock(tenantIdentifier: string, actorId: string, role: string, value: unknown) {
