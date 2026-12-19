@@ -114,6 +114,11 @@ async function main() {
     assert.ok(Array.isArray(limited.operationalSignals));
     const noIndicators = await request(noField, '/api/dashboard/snapshot', 200);
     assert.deepEqual(noIndicators.operationalSignals, []);
+    const cohort = await request(allowed, '/api/intelligence/tahfidz-halaqah', 200);
+    assert.ok(Array.isArray(cohort.groups) && typeof cohort.startMonth === 'string');
+    await request(noField, '/api/intelligence/tahfidz-halaqah', 403);
+    await request(noTab, '/api/intelligence/tahfidz-halaqah', 403);
+    await request(teacher, '/api/intelligence/tahfidz-halaqah', 403);
     const settings = await request(allowed, '/api/system/settings', 200);
     assert.ok(!settings.settings || (!('integrations' in settings.settings) && !('permissions' in settings.settings)));
     await request(allowed, '/api/system/settings', 403, 'PUT', {});

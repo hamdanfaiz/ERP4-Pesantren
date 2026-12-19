@@ -250,3 +250,13 @@ Akademik Formal menyediakan pencatatan kehadiran harian per santri dan kelas,
 penugasan wali kelas, koreksi beralasan, serta penguncian oleh Admin.
 Permintaan berulang dan perubahan bersamaan diperiksa di database.
 [Panduan kehadiran kelas](../10_MODULES/ACADEMIC_CLASS_ATTENDANCE.md).
+
+### Analisis capaian Tahfidz
+
+Pusat Data Analitik membandingkan ayat Ziyadah baru dan jumlah santri yang
+menyetorkannya per halaqah selama enam bulan lengkap. Peringkat santri tetap
+tersedia di modul Tahfidz. Analisis menggunakan halaqah aktif dan tanggal
+setoran pertama untuk setiap ayat per santri dan halaqah. Perpindahan halaqah
+dapat menyebabkan ayat yang sama dihitung pada kelompok yang berbeda.
+Pengguna dapat memilih halaqah untuk melihat rincian bulanan. Akses mengikuti
+izin Tahfidz dan analitik yang berlaku.

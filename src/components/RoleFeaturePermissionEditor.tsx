@@ -35,7 +35,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "finance-summary": "Ringkasan tagihan dan arus kas",
   "operational-signals": "Hal yang perlu ditindaklanjuti",
   "operational-metrics": "Indikator operasional",
-  "tahfidz-leaderboard": "Peringkat capaian Tahfidz",
+  "tahfidz-leaderboard": "Peringkat dan analisis capaian Tahfidz",
   "document-search": "Pencarian dokumen pesantren",
   "unit-summary": "Ringkasan jumlah unit dan audit",
   "unit-directory": "Daftar dan identitas unit",

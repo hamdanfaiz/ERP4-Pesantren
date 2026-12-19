@@ -82,6 +82,7 @@ import {
   type UserRole,
 } from "./src/rbac";
 import {
+  analyzeSupabaseTahfidzHalaqahs,
   assignSupabaseTahfidzMembership,
   listSupabaseTahfidzAchievementPage,
   listSupabaseTahfidzLeaderboard,
@@ -5338,6 +5339,27 @@ async function startServer() {
       requireTahfidzRolePermission(actor, "tahfidz.action.export-report");
       return res.json(await listSupabaseTahfidzLeaderboard(actor.tenantId, actor.uid, actor.role, undefined, true));
     } catch (error) { return tahfidzRouteError(res, error); }
+  });
+
+  app.get("/api/intelligence/tahfidz-halaqah", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!dashboardRuntimeEnabled || !tahfidzRuntimeEnabled) {
+      return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    }
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const intelligenceActor = await loadDashboardActor(uid, "intelligence", "tahfidz-ai");
+      if (!intelligenceActor.access.tahfidzLeaderboard) {
+        throw new SupabaseTahfidzError(403, "Izin analisis Tahfidz tidak diberikan kepada akun ini.");
+      }
+      const actor = await loadTahfidzActor(uid);
+      requireTahfidzRolePermission(actor, "tahfidz.tab.dashboard");
+      return res.json(await analyzeSupabaseTahfidzHalaqahs(actor.tenantId, actor.uid, actor.role));
+    } catch (error) {
+      if (error instanceof SupabaseDashboardError) return dashboardRouteError(res, error);
+      return tahfidzRouteError(res, error);
+    }
   });
 
   app.get("/api/tahfidz/leaderboard", requireAuth, async (req, res) => {

@@ -260,3 +260,15 @@ Pengungkapan pelepasan dana dapat ditandai dari pasangan baris jurnal reklasifik
 Laporan Penggunaan Dana menambahkan saldo awal, penghasilan, beban, mutasi aset neto dan saldo akhir dari baris jurnal terposting yang ditandai dana terikat. Rincian dapat dibuka ke jurnal. Ringkasan dapat diekspor sesuai izin. Laporan ini melengkapi pertanggungjawaban batas belanja, serta belum mengidentifikasi pelepasan pembatasan secara otomatis.
 
 Sumber `accounting_restricted_fund_activity`, migrasi `20270702000000`, dan `supabase/tests/accounting_restricted_fund_activity.test.sql`. Rujukan kebijakan tetap [Pedoman Akuntansi Pesantren 2024](https://web.iaiglobal.or.id/assets/files/file_berita/Pedoman%20Pesantren%202024.pdf). Penetapan dan persetujuan pelepasan memerlukan kebijakan lembaga.
+
+### Tren Tahfidz per halaqah
+
+Pusat Data Analitik → Capaian Tahfidz membandingkan enam bulan lengkap
+antarhalaqah aktif. Rincian menampilkan ayat baru dan jumlah santri yang
+menyetorkannya per bulan. Tanggal pertama ayat tercatat dipakai untuk setiap
+santri dan halaqah. Ayat pada dua halaqah dapat dihitung di masing-masing
+kelompok. Peringkat individu tetap tersedia di modul Tahfidz.
+
+Analisis dibatasi 500 halaqah dan mengikuti izin modul serta tab. Sumbernya
+migrasi `20270709000000`, dengan pengujian di
+`supabase/tests/tahfidz_cohort_analytics.test.sql`.
