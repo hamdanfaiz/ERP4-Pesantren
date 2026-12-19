@@ -332,6 +332,7 @@ import { buildPpdbCandidatesCsv } from "./src/utils/ppdbCsvExport";
 import {
   addSupabaseLmsLearningRecord,
   getSupabaseLmsSnapshot,
+  getLmsEnrollmentHistory,
   gradeSupabaseLmsSubmission,
   manageSupabaseLmsCatalog,
   saveSupabaseLmsProgress,
@@ -2850,6 +2851,20 @@ async function startServer() {
     });
   });
 
+  app.get("/api/lms/enrollment-history", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!lmsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadLmsActor(String((req as any).user?.uid || ""));
+      if (!["Admin", "SuperAdmin"].includes(actor.role)
+        || !["lms.tab.courses", "lms.action.manage-enrollments", "lms.field.student-roster"].every(
+          id => isRolePermissionAllowed(actor.role as UserRole, id, actor.modulePermissions))) {
+        return res.status(403).json({ error: "Akses riwayat pendaftaran ditolak." });
+      }
+      return res.json(await getLmsEnrollmentHistory(actor.tenantId, req.query.courseId, req.query.offset ?? "0"));
+    } catch (error) { return lmsRouteError(res, error); }
+  });
+
   app.post("/api/lms/catalog/:action", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!lmsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -2866,6 +2881,7 @@ async function startServer() {
         enroll: "lms.action.manage-enrollments",
         "enroll-class": "lms.action.manage-enrollments",
         "class-rule": "lms.action.manage-enrollments",
+        "enrollment-status": "lms.action.manage-enrollments",
       };
       const tabByAction: Record<string, string> = {
         category: "lms.tab.categories",
@@ -2876,14 +2892,15 @@ async function startServer() {
         enroll: "lms.tab.courses",
         "enroll-class": "lms.tab.courses",
         "class-rule": "lms.tab.courses",
+        "enrollment-status": "lms.tab.courses",
       };
       const permission = permissionByAction[req.params.action];
       const tabPermission = tabByAction[req.params.action];
       if (!permission || !tabPermission
         || !isRolePermissionAllowed(actor.role as UserRole, tabPermission, actor.modulePermissions)
         || !isRolePermissionAllowed(actor.role as UserRole, permission, actor.modulePermissions)
-        || (["enroll","enroll-class","class-rule"].includes(req.params.action) && !isRolePermissionAllowed(actor.role as UserRole, "lms.field.student-roster", actor.modulePermissions))
-        || (["enroll-class","class-rule"].includes(req.params.action) && !["Admin","SuperAdmin"].includes(actor.role))) {
+        || (["enroll","enroll-class","class-rule","enrollment-status"].includes(req.params.action) && !isRolePermissionAllowed(actor.role as UserRole, "lms.field.student-roster", actor.modulePermissions))
+        || (["enroll-class","class-rule","enrollment-status"].includes(req.params.action) && !["Admin","SuperAdmin"].includes(actor.role))) {
         return res.status(403).json({ error: "Akun ini tidak memiliki izin untuk mengelola bagian LMS tersebut." });
       }
       const result = await manageSupabaseLmsCatalog(actor.tenantId, actor.uid, req.params.action, req.body?.item);

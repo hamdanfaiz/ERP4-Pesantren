@@ -14,6 +14,7 @@ import { loadOfflineLmsCatalog, saveOfflineLmsCatalog, type OfflineLmsCourse } f
 import { loadOfflineLmsSubmissions, saveOfflineLmsSubmissions } from "../lib/offlineLmsSubmissions";
 import { OfflineLmsSubmissions } from "../components/OfflineLmsSubmissions";
 import { LmsClassEnrollment } from "../components/LmsClassEnrollment";
+import { LmsEnrollmentLifecycle } from "../components/LmsEnrollmentLifecycle";
 import { OFFLINE_PREF_CHANGED, removeOfflineReference } from "../lib/offlineOutbox";
 import { scheduleAccessFingerprint } from "../lib/offlineAcademicSchedule";
 
@@ -206,6 +207,7 @@ export function SupabaseLMSManager() {
       material: "lms.action.manage-content",
       assignment: "lms.action.manage-assignments",
       enroll: "lms.action.manage-enrollments",
+      "enrollment-status": "lms.action.manage-enrollments",
     };
     if (!permissionByAction[action] || !isRolePermissionAllowed(role, permissionByAction[action], user?.modulePermissions)) {
       setError("Akun ini tidak memiliki izin untuk mengelola bagian LMS tersebut.");
@@ -259,6 +261,12 @@ export function SupabaseLMSManager() {
     event.preventDefault();
     const result = await catalogWrite("enroll", { ...enrollment }, "Santri ditugaskan ke kursus.");
     if (result) setEnrollment((old) => ({ ...old, studentId: "" }));
+  };
+  const loadEnrollmentHistory = useCallback((courseId: string, offset: number) =>
+    requestLms("/api/lms/enrollment-history?" + new URLSearchParams({ courseId, offset: String(offset) })), []);
+  const changeEnrollmentStatus = async (change: { enrollmentId: string; expectedUpdatedAt: string; status: string; reason: string }) => {
+    const lease = await pendingMutationIds.acquire(`lms:${user?.tenantId || ""}:${user?.uid || ""}:enrollment-status`, change);
+    return !!(await catalogWrite("enrollment-status", { ...change, requestId: lease.requestId }, "Status pendaftaran disimpan.", lease));
   };
 
   const saveAssignment = async (event: React.FormEvent) => {
@@ -553,6 +561,8 @@ export function SupabaseLMSManager() {
             rule={item => requestLms("/api/lms/catalog/class-rule", { method: "POST", body: JSON.stringify({ item }) })}
             onApplied={async added => { setNotice(added + " santri berhasil didaftarkan."); await refresh(); }}
           />}
+          {isAdmin && canManageEnrollments && <LmsEnrollmentLifecycle courses={snapshot.courses}
+            disabled={busy || loading} load={loadEnrollmentHistory} save={changeEnrollmentStatus} />}
         </aside>}
       </div>}
       {visibleTab === "assessments" && <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(340px,0.78fr)]"><section className="space-y-3">{publishedAssignments.length ? publishedAssignments.map((item) => { const submission = ownSubmission(item.id); const draft = submissionsDraft[item.id] || { responseText: submission?.responseText || "", resourceUrl: submission?.resourceUrl || "" }; return <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><h2 className="font-semibold text-slate-900 dark:text-white">{item.title}</h2><p className="mt-1 text-xs text-slate-500">{snapshot.courses.find((courseItem) => courseItem.id === item.courseId)?.title} · Batas nilai {item.maxScore}{item.dueAt ? ` · Tenggat ${new Date(item.dueAt).toLocaleString("id-ID")}` : ""}</p>{item.instructions && <p className="mt-3 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{item.instructions}</p>}{role === "Santri" && <div className="mt-4 space-y-3">{submission?.score != null ? <div className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-400/10 dark:text-emerald-100">Nilai: <strong>{submission.score}</strong> / {item.maxScore}{submission.feedback && <p className="mt-1">{submission.feedback}</p>}</div> : <><textarea rows={4} maxLength={12000} className={INPUT} placeholder="Jawaban atau uraian tugas" value={draft.responseText} onChange={(e) => setSubmissionsDraft((old) => ({ ...old, [item.id]: { ...draft, responseText: e.target.value } }))} /><input type="url" pattern="https://.*" className={INPUT} placeholder="Tautan hasil (opsional, HTTPS)" value={draft.resourceUrl} onChange={(e) => setSubmissionsDraft((old) => ({ ...old, [item.id]: { ...draft, resourceUrl: e.target.value } }))} /><button type="button" disabled={busy || (!draft.responseText.trim() && !draft.resourceUrl.trim())} onClick={() => void submitAssignment(item.id)} className={PRIMARY}><FilePlus2 className="h-4 w-4" />{submission ? "Perbarui pengumpulan" : "Kumpulkan tugas"}</button></>}</div>}</article>; }) : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Belum ada tugas terbit untuk kursus yang tersedia.</div>}</section>{canManageAssignments && <form onSubmit={saveAssignment} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><h2 className="font-semibold">Terbitkan tugas</h2><label className={LABEL}>Kursus<select required className={INPUT} value={assignmentDraft.courseId} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, courseId: e.target.value, moduleId: "" })}><option value="">Pilih kursus</option>{classCourseOptions.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className={LABEL}>Modul<select className={INPUT} value={assignmentDraft.moduleId} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, moduleId: e.target.value })}><option value="">Umum</option>{classCourseOptions.find((item) => item.id === assignmentDraft.courseId)?.modules.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className={LABEL}>Judul<input required maxLength={180} className={INPUT} value={assignmentDraft.title} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, title: e.target.value })} /></label><label className={LABEL}>Petunjuk<textarea rows={4} maxLength={12000} className={INPUT} value={assignmentDraft.instructions} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, instructions: e.target.value })} /></label><div className="grid gap-3 sm:grid-cols-2"><label className={LABEL}>Tenggat<input type="datetime-local" className={INPUT} value={assignmentDraft.dueAt} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, dueAt: e.target.value })} /></label><label className={LABEL}>Nilai maksimal<input type="number" min="0" max="1000" step="any" className={INPUT} value={assignmentDraft.maxScore} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, maxScore: Number(e.target.value) })} /></label></div><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={assignmentDraft.allowLate} onChange={(e) => setAssignmentDraft({ ...assignmentDraft, allowLate: e.target.checked })} />Izinkan pengumpulan terlambat</label><button disabled={busy || !classCourseOptions.length} className={PRIMARY}><Plus className="h-4 w-4" />Terbitkan tugas</button></form>}</div>}

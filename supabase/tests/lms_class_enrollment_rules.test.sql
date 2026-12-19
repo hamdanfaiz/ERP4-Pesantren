@@ -44,7 +44,13 @@ SELECT is((SELECT count(*)::integer FROM public.lms_enrollments WHERE tenant_id=
 UPDATE public.students SET status='inactive' WHERE id='e5700000-0000-4000-8000-000000000202';
 UPDATE public.students SET status='active' WHERE id='e5700000-0000-4000-8000-000000000202';
 SELECT is((SELECT count(*)::integer FROM public.lms_enrollments WHERE tenant_id='e5700000-0000-4000-8000-000000000009'),1,'active class arrival enrolled');
-UPDATE public.lms_enrollments SET status='completed' WHERE student_id='e5700000-0000-4000-8000-000000000202';
+DO $$ BEGIN
+  PERFORM public.set_lms_enrollment_status('e5700000-0000-4000-8000-000000000009',
+    'e5700000-0000-4000-8000-000000000011',
+    (SELECT id FROM public.lms_enrollments WHERE student_id='e5700000-0000-4000-8000-000000000202'),
+    'completed',(SELECT updated_at FROM public.lms_enrollments WHERE student_id='e5700000-0000-4000-8000-000000000202'),
+    'Kursus tuntas','e5700000-0000-4000-8000-000000000501');
+END $$;
 UPDATE public.students SET status='inactive' WHERE id='e5700000-0000-4000-8000-000000000202';
 UPDATE public.students SET status='active' WHERE id='e5700000-0000-4000-8000-000000000202';
 SELECT is((SELECT status FROM public.lms_enrollments WHERE student_id='e5700000-0000-4000-8000-000000000202'),'completed','completed enrollment preserved');
