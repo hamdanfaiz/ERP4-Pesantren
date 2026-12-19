@@ -136,8 +136,13 @@ try {
     && row.buildingName === 'Gedung UAT Asrama'), 'Room assignment history recorded.');
 
   const permit = { studentId, type: 'Pulang', reason: 'UAT sintetis', startDate: '2026-12-15', endDate: '2026-12-16', returnTime: '17:00', clientRequestId: randomUUID() };
-  const p = await json(await request('/api/boarding/permits', student.token, 'POST', permit), 201, 'Permit requested.');
-  const replay = await json(await request('/api/boarding/permits', student.token, 'POST', permit), 200, 'Permit replayed.');
+  const offlineScope = { tenantId: tenant.id, actorId: student.uid };
+  await denied(await request('/api/boarding/permits', student.token, 'POST', { ...permit,
+    offlineScope: { ...offlineScope, actorId: peer.uid } }), 403, 'Foreign offline actor rejected.');
+  await denied(await request('/api/boarding/permits', student.token, 'POST', { ...permit,
+    offlineScope: { ...offlineScope, tenantId: other.id } }), 403, 'Foreign offline tenant rejected.');
+  const p = await json(await request('/api/boarding/permits', student.token, 'POST', { ...permit, offlineScope }), 201, 'Permit requested.');
+  const replay = await json(await request('/api/boarding/permits', student.token, 'POST', { ...permit, offlineScope }), 200, 'Permit replayed.');
   assert.ok(p.permitId && replay.permitId === p.permitId && replay.alreadyApplied);
   await denied(await request('/api/boarding/permits', student.token, 'POST', { ...permit, returnTime: '18:00' }), 409, 'Changed return time rejected on replay.');
   await denied(await request('/api/boarding/permits', student.token, 'POST', { ...permit, returnTime: '25:00', clientRequestId: randomUUID() }), 400, 'Invalid return time rejected.');
