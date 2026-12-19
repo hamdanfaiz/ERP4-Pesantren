@@ -1,5 +1,8 @@
 # Audit kemampuan ERP4 Pesantren dan Akademu
 
+Panduan alur petugas Keuangan dan Akuntansi tersedia di
+[panduan pengguna](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md).
+
 ## Kehadiran kelas
 
 Peninjauan halaman [Kehadiran Akademu](https://www.akademu.id/kehadiran)
