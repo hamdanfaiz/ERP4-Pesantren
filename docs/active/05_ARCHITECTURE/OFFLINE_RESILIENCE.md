@@ -45,3 +45,9 @@ Percobaan ulang jaringan memakai jeda bertambah dengan variasi acak 75–100% da
 Batas 20 detik untuk satu upaya sinkronisasi mencakup pembacaan sesi dan pengiriman. Jika sesi atau jaringan tidak merespons, permintaan dibatalkan dan antrean tetap menunggu percobaan ulang dengan identitas yang sama. Permintaan tidak dimulai jika sesi baru tersedia setelah batas waktu. Implementasi berada di `src/lib/offlineDeadline.ts` dan `src/components/OfflineSyncStatus.tsx`.
 
 Daftar santri Tahfidz yang tersimpan dibatasi 500 baris dan hanya memuat identitas tampilan serta halaqah untuk pencatatan. Salinan terikat pada akun, tenant, peran, unit dan izin saat disimpan. Perubahan cakupan membuat salinan lama tidak dapat dipakai. Penolakan akses dari server menghapus salinan daftar. Salinan sebelum perubahan format harus dimuat ulang saat layanan tersedia. Pengujian isolasi, perubahan izin, unit dan penghapusan tersedia di `scripts/offline-outbox-browser-fixture.ts`.
+
+## Permohonan izin Asrama saat luring
+
+Pada perangkat tepercaya yang telah mengaktifkan mode offline, daftar santri untuk pengajuan izin disimpan terenkripsi maksimal empat jam setelah halaman berhasil dimuat. Daftar dibatasi oleh akun, pesantren, peran, unit, tautan santri dan izin terakhir. Penolakan akses atau penonaktifan fitur menghapus salinan. Riwayat, persetujuan, pencatatan keluar dan kembali memerlukan koneksi.
+
+Permohonan masuk antrean dengan identitas permintaan tetap. Saat koneksi pulih, API memeriksa kembali akun, izin tab dan tindakan, serta hubungan santri dan penugasan petugas. Fungsi database memeriksa pengulangan dan data permintaan sebelum membuat izin. Konflik dan penolakan memerlukan peninjauan. Uji browser mencakup proyeksi minimum, isolasi akun, perubahan izin, dan pengiriman ulang antrean.

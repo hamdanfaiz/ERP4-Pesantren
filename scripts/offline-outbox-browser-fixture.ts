@@ -8,6 +8,7 @@ import { canQueueJournal, loadOfflineJournal, saveOfflineJournal } from "../src/
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
+import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { OfflineAcademicJournal } from "../src/components/OfflineAcademicJournal";
@@ -45,6 +46,26 @@ async function run() {
   assert(await loadOfflineSchedule({ ...teacher, modulePermissions: { "academic.tab.schedule": false } }) === null, "schedule permission revoked");
   assert(scheduleAccessFingerprint({ ...teacher, modulePermissions: { b: true, a: false } })
     === scheduleAccessFingerprint({ ...teacher, modulePermissions: { a: false, b: true } }), "stable permissions");
+  const permitUser = { ...teacher, linkedSantriId: "student-link", modulePermissions: {
+    "boarding.tab.permits": true, "boarding.action.request-permit": true,
+  } };
+  const student = { id: "44444444-4444-4444-8444-444444444444", name: "Santri Uji", nis: "001", roomId: null, privateNote: "rahasia" };
+  assert(canQueueBoardingPermit(permitUser) && !canQueueBoardingPermit({ ...permitUser,
+    modulePermissions: { ...permitUser.modulePermissions, "boarding.action.request-permit": false } }), "permit permission");
+  assert(!("privateNote" in projectPermitStudents([student])[0]), "permit projection");
+  await saveOfflinePermitStudents(permitUser, [student]);
+  assert((await loadOfflinePermitStudents(permitUser))?.students[0].name === "Santri Uji", "permit cache");
+  assert(await loadOfflinePermitStudents({ ...permitUser, uid: other.actorId }) === null, "permit isolation");
+  assert(await loadOfflinePermitStudents({ ...permitUser, linkedSantriId: "changed" }) === null, "permit link change");
+  assert(await loadOfflinePermitStudents({ ...permitUser, modulePermissions: { ...permitUser.modulePermissions, "boarding.tab.permits": false } }) === null, "permit permission revoked");
+  const permitId = crypto.randomUUID();
+  await enqueueOffline(scope, permitId, "boarding-permit", { clientRequestId: permitId, studentId: student.id, reason: "Uji" });
+  let permitSent = 0;
+  await syncOfflineOperations(scope, async (kind, payload) => {
+    if (kind === "boarding-permit") { assert(payload.clientRequestId === permitId, "permit request id"); permitSent++; }
+    return 200;
+  });
+  assert(permitSent === 1, "permit replay");
   const tahfidzUser = { ...teacher, modulePermissions: { "tahfidz.action.record-setoran": true } };
   await saveOfflineTahfidzRoster(tahfidzUser, [{ id: "student-1", name: "Santri Uji", nis: "001", halaqahId: "group-1", privateNote: "jangan simpan" }]);
   const tahfidzRoster = await loadOfflineTahfidzRoster(tahfidzUser);
