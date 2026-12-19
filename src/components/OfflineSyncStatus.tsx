@@ -68,12 +68,13 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
       : kind === "boarding-discipline" ? "/api/boarding/discipline"
       : kind === "library-circulation" ? (libraryReturn ? "/api/library/returns" : "/api/library/checkout")
       : kind === "tahfidz" ? "/api/tahfidz/records"
+      : kind === "tahsin" ? "/api/tahfidz/tahsin"
       : kind === "academic-journal" ? "/api/academic/journal"
       : kind === "academic-assessment" ? "/api/academic/assessment"
       : kind === "academic-class-attendance" ? "/api/academic/class-attendance"
       : kind === "communication-ticket" ? "/api/communication/tickets"
       : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
-    const body = kind === "communication-ticket" || kind === "academic-class-attendance" ? { ...record, offlineScope: scope }
+    const body = kind === "communication-ticket" || kind === "academic-class-attendance" || kind === "tahsin" ? { ...record, offlineScope: scope }
       : kind === "lms-submission" ? { requestId: record.clientRequestId, responseText: record.responseText, resourceUrl: record.resourceUrl, offlineScope: scope }
       : kind === "library-circulation"
       ? { [libraryReturn ? "return" : "checkout"]: record.payload, offlineScope: scope }
@@ -87,6 +88,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
     if (kind === "lms-submission") return typeof result?.id === "string" ? response.status : 503;
     if (kind === "boarding-permit") return typeof result?.permitId === "string" ? response.status : 503;
     if (kind === "boarding-discipline") return typeof result?.incidentId === "string" ? response.status : 503;
+    if (kind === "tahsin") return typeof result?.recordId === "string" && typeof result?.alreadyRecorded === "boolean" ? response.status : 503;
     if (kind === "library-circulation") return result?.success === true && typeof result.circulationId === "string" ? response.status : 503;
     if (kind === "academic-journal" || kind === "academic-assessment" || kind === "hris-attendance" || kind === "communication-ticket") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);

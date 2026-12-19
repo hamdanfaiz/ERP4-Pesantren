@@ -3,19 +3,20 @@ import { TahfidzStudentSearchSelect, type TahfidzStudentSearchPage } from "./Tah
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { toERPUserMessage } from "../utils/userMessages";
 import { formatTenantDateTime, normalizeTenantTimeZone } from "../lib/tenantTimeZone";
+import { enqueueOffline, offlineDeviceEnabled, OUTBOX_CHANGED, OUTBOX_SYNCED, readQueuedOffline, type OfflineScope } from "../lib/offlineOutbox";
 
 const books: Record<string, string> = { iqra: "Iqra", qiroati: "Qiroati", tilawati: "Tilawati", ummi: "Ummi" };
 const results: Record<string, string> = { lanjut: "Lanjut", ulang: "Ulang", tuntas: "Tuntas" };
 type Entry = { id: string; studentName: string; nis: string; bookCode: string; volume: number;
   pageStart: number; pageEnd: number; result: string; performedAt: string };
 type Props = {
-  scopeKey: string; canRecord: boolean; students: any[]; timeZone?: string;
+  scopeKey: string; canRecord: boolean; students: any[]; timeZone?: string; offlineScope?: OfflineScope;
   searchStudents: (search: string, cursor?: string) => Promise<TahfidzStudentSearchPage>;
   request: (path: string, init?: RequestInit) => Promise<any>;
 };
 const control = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-white/15 dark:bg-slate-900 dark:text-slate-100";
 
-export function SupabaseTahsinProgress({ scopeKey, canRecord, students, timeZone, searchStudents, request }: Props) {
+export function SupabaseTahsinProgress({ scopeKey, canRecord, students, timeZone, offlineScope, searchStudents, request }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [student, setStudent] = useState<any>(null);
@@ -29,11 +30,29 @@ export function SupabaseTahsinProgress({ scopeKey, canRecord, students, timeZone
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [reload, setReload] = useState(0);
+  const [queued, setQueued] = useState(0);
+  const tenantId = offlineScope?.tenantId, actorId = offlineScope?.actorId;
   const zone = normalizeTenantTimeZone(timeZone);
 
   useEffect(() => {
+    if (!tenantId || !actorId) { setQueued(0); return; }
+    let active = true;
+    const refresh = () => {
+      void readQueuedOffline({ tenantId, actorId }, "tahsin").then(rows => {
+        if (active) setQueued(rows.length);
+      }).catch(() => { if (active) setQueued(0); });
+    };
+    const synced = () => { refresh(); setReload(v => v + 1); };
+    refresh();
+    window.addEventListener(OUTBOX_CHANGED, refresh);
+    window.addEventListener(OUTBOX_SYNCED, synced);
+    window.addEventListener("online", synced);
+    return () => { active = false; window.removeEventListener(OUTBOX_CHANGED, refresh); window.removeEventListener(OUTBOX_SYNCED, synced); window.removeEventListener("online", synced); };
+  }, [tenantId, actorId]);
+  useEffect(() => {
     let active = true;
     setEntries([]); setCursor(null); setError("");
+    if (!navigator.onLine) return () => { active = false; };
     void request("/api/tahfidz/tahsin").then(page => {
       if (!active) return;
       if (!Array.isArray(page.records)) throw new Error("Riwayat tahsin belum dapat dimuat.");
@@ -60,16 +79,25 @@ export function SupabaseTahsinProgress({ scopeKey, canRecord, students, timeZone
     setBusy(true); setError(""); setNotice("");
     try {
       const lease = await pendingMutationIds.acquire("erp:tahsin", { scopeKey, ...payload });
-      await request("/api/tahfidz/tahsin", { method: "POST", body: JSON.stringify({ ...payload, clientRequestId: lease.requestId }) });
+      const record = { ...payload, clientRequestId: lease.requestId };
+      if (offlineScope && offlineDeviceEnabled(offlineScope)) {
+        await enqueueOffline(offlineScope, lease.requestId, "tahsin", record);
+        setNotice("Catatan tahsin masuk antrean lokal untuk disinkronkan.");
+      } else {
+        if (!navigator.onLine) throw new Error("Mode luring belum diaktifkan.");
+        await request("/api/tahfidz/tahsin", { method: "POST", body: JSON.stringify(record) });
+        setNotice("Catatan tahsin berhasil disimpan.");
+        setReload(value => value + 1);
+      }
       lease.clear();
-      setNotice("Catatan tahsin berhasil disimpan.");
       setStudent(null); setBookCode(""); setVolume("1"); setStart("1"); setEnd("1"); setResult("lanjut");
-      setPerformedAt(new Date().toISOString()); setReload(value => value + 1);
+      setPerformedAt(new Date().toISOString());
     } catch (problem) { setError(toERPUserMessage(problem, "Catatan tahsin belum dapat disimpan.")); }
     finally { setBusy(false); }
   };
   return <section className="space-y-4 rounded-2xl border border-slate-300 p-4 dark:border-white/10 dark:bg-slate-900/60">
     <h2 className="text-xl font-semibold">Riwayat Tahsin</h2>
+    {queued > 0 && <p role="status">{queued} catatan tahsin berada di antrean lokal. Periksa status sinkronisasi untuk hasil pengiriman.</p>}
     {canRecord && <form onSubmit={save} className="grid gap-3 md:grid-cols-3">
       <label className="text-sm">Santri
         <TahfidzStudentSearchSelect scopeKey={scopeKey} initialStudents={students}

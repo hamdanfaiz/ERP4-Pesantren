@@ -319,3 +319,10 @@ persetujuan pengguna lain. Sumber dan batas penilaian tercatat dalam
 `docs/active/10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md` dan
 `supabase/migrations/20270713000000_accounting_expense_nature_disclosure.sql`.
 Pemetaan dan kelengkapan pengungkapan tetap perlu ditinjau akuntan.
+
+### Antrean tahsin saat luring
+
+Petugas dapat mencatat tahsin baru pada perangkat tepercaya yang telah
+menyimpan daftar santri dan halaqah saat daring. Server memeriksa kembali
+izin serta keanggotaan saat sinkronisasi. Riwayat tetap memerlukan koneksi.
+Lihat `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md`.

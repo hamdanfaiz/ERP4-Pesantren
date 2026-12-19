@@ -421,6 +421,15 @@ async function run() {
     return 200;
   });
   assert((await listOfflineEntries(scope)).length === 0, "boarding acknowledged");
+  const tahsinId = crypto.randomUUID();
+  await enqueueOffline(scope, tahsinId, "tahsin", { clientRequestId: tahsinId, bookCode: "iqra", pageStart: 3 });
+  assert((await readQueuedOffline(other, "tahsin")).length === 0, "tahsin queue isolation");
+  let tahsinCalls = 0;
+  await Promise.all([syncOfflineOperations(scope, async (kind, payload) => {
+    assert(kind === "tahsin" && payload.clientRequestId === tahsinId && payload.bookCode === "iqra", "tahsin routing");
+    tahsinCalls++; return 201;
+  }), syncOfflineOperations(scope, async () => { tahsinCalls++; return 201; })]);
+  assert(tahsinCalls === 1 && (await listOfflineEntries(scope)).length === 0, "tahsin concurrent acknowledgement");
   const journalId = crypto.randomUUID();
   const ticketUser = { ...teacher, modulePermissions: { "communication.tab.helpdesk": true, "communication.action.create-ticket": true } };
   assert(canQueueCommunicationTicket(ticketUser), "ticket permission");
