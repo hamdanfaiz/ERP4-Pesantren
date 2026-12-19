@@ -12,7 +12,7 @@ import { canQueueCommunicationTicket, queueCommunicationTicket } from "../src/li
 import { loadOfflineLibraryCatalog, projectOfflineLibraryBooks, saveOfflineLibraryCatalog } from "../src/lib/offlineLibraryCatalog";
 import { canQueueLibraryCirculation, loadOfflineLibraryCirculation, projectLibraryCirculation, saveOfflineLibraryCirculation, validateQueuedLibraryCirculation, withLibraryQueueLock } from "../src/lib/offlineLibraryCirculation";
 import { loadOfflineLmsCatalog, projectOfflineLmsCatalog, saveOfflineLmsCatalog } from "../src/lib/offlineLmsCatalog";
-import { canQueueLmsSubmission, loadOfflineLmsSubmissions, projectOfflineLmsAssignments, saveOfflineLmsSubmissions } from "../src/lib/offlineLmsSubmissions";
+import { canQueueLmsSubmission, loadOfflineLmsSubmissions, projectOfflineLmsAssignments, queueOfflineLmsSubmission, queuedLmsSubmissions, saveOfflineLmsSubmissions } from "../src/lib/offlineLmsSubmissions";
 import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
 import { canQueueBoardingDiscipline, loadOfflineDisciplineStudents, projectDisciplineStudents, saveOfflineDisciplineStudents } from "../src/lib/offlineBoardingDiscipline";
 import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
@@ -264,12 +264,24 @@ async function run() {
   assert((await loadOfflineLmsSubmissions(learner))?.assignments[0].id === assignment.id, "LMS assignment cache");
   assert(await loadOfflineLmsSubmissions({ ...learner, uid: other.actorId }) === null, "LMS assignment isolation");
   assert(await loadOfflineLmsSubmissions({ ...learner, modulePermissions: { lms: false } }) === null, "LMS assignment permission");
-  const submissionId = crypto.randomUUID();
-  await enqueueOffline(scope, submissionId, "lms-submission", { clientRequestId: submissionId, assignmentId: assignment.id, responseText: "Jawaban", resourceUrl: "" });
+  const submissions = await Promise.allSettled([
+    queueOfflineLmsSubmission(learner, assignment.id, "Jawaban pertama"),
+    queueOfflineLmsSubmission(learner, assignment.id, "Jawaban bersamaan")
+  ]);
+  assert(submissions.filter(s => s.status === "fulfilled").length === 1, "LMS concurrent duplicate prevented");
+  assert((await queuedLmsSubmissions(learner))[assignment.id] === "pending", "LMS queued state restored");
+  assert(Object.keys(await queuedLmsSubmissions({ ...learner, uid: other.actorId })).length === 0, "LMS queue isolation");
+  await queueOfflineLmsSubmission({ ...learner, modulePermissions: { lms: false } }, assignment.id, "Ditolak")
+    .then(() => { throw new Error("LMS permission bypass"); }, () => {});
   await syncOfflineOperations(scope, async (kind, record) => {
     assert(kind === "lms-submission" && record.assignmentId === assignment.id, "LMS submission replay"); return 201;
   });
   assert((await listOfflineEntries(scope)).length === 0, "LMS submission acknowledged");
+  assert((await queuedLmsSubmissions(learner))[assignment.id] === "queued", "LMS acknowledgement keeps local marker");
+  await queueOfflineLmsSubmission(learner, assignment.id, "Jawaban ulang")
+    .then(() => { throw new Error("LMS repeated submission after acknowledgement"); }, () => {});
+  await saveOfflineLmsSubmissions(learner, [assignment], [{ assignmentId: assignment.id }]);
+  assert((await loadOfflineLmsSubmissions(learner))?.assignments.length === 0, "LMS online refresh removes submitted assignment");
   assert(canQueueJournal(teacher), "journal permission");
   await saveOfflineJournal(teacher, { unitsEnabled: true, unitId: "unit-a", unitName: "Unit A",
     classes: [{ id: "class-a", name: "Kelas A", organizationUnitId: "unit-a", secret: "private" },

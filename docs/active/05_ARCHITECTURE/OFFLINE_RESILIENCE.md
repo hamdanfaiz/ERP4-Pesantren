@@ -45,6 +45,8 @@ Santri berizin dapat mengumpulkan jawaban teks pertama untuk tugas LMS yang tela
 
 Jawaban luring masuk antrean terenkripsi. Server memeriksa kembali akun, pendaftaran kursus, status tugas dan tenggat pada waktu sinkronisasi. Jawaban yang telah tersimpan dari perangkat lain tidak ditimpa. Pengiriman ulang dengan identitas dan isi yang sama tetap idempoten. Jika tenggat lewat saat sinkronisasi atau terdapat konflik, jawaban ditahan untuk ditinjau. Kontrak database berada di `20270626000000_lms_offline_first_submission.sql` dan diuji di `supabase/tests/lms_offline_submission.test.sql`.
 
+Penguncian browser menserialkan antrean antar-tab pada perangkat yang sama. Penanda lokal mencegah pengiriman ulang setelah antrean diakui hingga daftar daring dimuat kembali. Konflik atau antrean yang ditolak tetap tersedia melalui peninjauan sinkronisasi.
+
 Kehadiran pegawai dapat dicatat secara luring untuk hari yang belum tercatat. Buka halaman Kehadiran pada tanggal terkait saat daring setelah mengaktifkan perangkat tepercaya. Salinan nama, nomor pegawai dan catatan hari itu disimpan terenkripsi maksimal empat jam, sesuai akun dan izin terakhir. Perubahan catatan yang sudah ada memerlukan koneksi. Saat sinkronisasi, server memeriksa ulang izin, hubungan akun pegawai dan catatan hari tersebut. Catatan dari perangkat lain yang lebih dahulu tersimpan menahan antrean untuk ditinjau. Pengiriman ulang dengan ID yang sama tetap idempoten.
 
 - `node scripts/test-offline-outbox-browser.mjs` menguji IndexedDB, enkripsi, isolasi, kehilangan respons, percobaan ulang, dan klaim bersamaan di Chrome.
