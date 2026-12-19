@@ -292,6 +292,9 @@ jobs:
       - name: Verify closed-month finance trend calculations
         run: npm run test:dashboard-finance-trend
 
+      - name: Verify operational data quality calculations
+        run: npm run test:dashboard-data-quality
+
       - name: Verify header notification projection
         run: npm run test:header-notifications
 

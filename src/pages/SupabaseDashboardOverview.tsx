@@ -7,6 +7,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { calculateDashboardNetCashflow } from "../utils/dashboardCashflow";
 import { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity } from "../utils/dashboardFinanceTrend";
+import { dashboardDataQuality } from "../utils/dashboardDataQuality";
 import { FinanceTrendAnalysis } from "../components/FinanceTrendAnalysis";
 import { ERPTabs } from "../components/ERPDesignSystem";
 
@@ -18,7 +19,7 @@ const INTELLIGENCE_TABS: Array<{ id: IntelligenceTab; label: string }> = [
   { id: "executive", label: "Ringkasan Eksekutif" },
   { id: "predictive", label: "Tren Keuangan" },
   { id: "tahfidz-ai", label: "Capaian Tahfidz" },
-  { id: "warehouse", label: "Cakupan Data" },
+  { id: "warehouse", label: "Kualitas Data" },
   { id: "knowledge", label: "Pencarian Dokumen" },
 ];
 type DashboardSnapshot = {
@@ -310,19 +311,25 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
 
     {isIntelligence && effectiveIntelligenceTab !== "executive" ? <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <div>
-        <h2 className="font-semibold text-slate-900 dark:text-white">{({ predictive: "Tren Keuangan", "tahfidz-ai": "Capaian Tahfidz", warehouse: "Cakupan Data", knowledge: "Pencarian Dokumen" } as Record<Exclude<IntelligenceTab, "executive">, string>)[effectiveIntelligenceTab as Exclude<IntelligenceTab, "executive">]}</h2>
+        <h2 className="font-semibold text-slate-900 dark:text-white">{({ predictive: "Tren Keuangan", "tahfidz-ai": "Capaian Tahfidz", warehouse: "Kualitas Data", knowledge: "Pencarian Dokumen" } as Record<Exclude<IntelligenceTab, "executive">, string>)[effectiveIntelligenceTab as Exclude<IntelligenceTab, "executive">]}</h2>
         <p className="mt-1 text-sm text-slate-500">{({
           predictive: "Perubahan arus kas dan indikator tinjauan dari bulan yang sudah berakhir.",
           "tahfidz-ai": "Ringkasan ini menggunakan aturan yang jelas dari data operasional.",
-          warehouse: "Ringkasan dihitung dari data operasional yang tersedia.",
+          warehouse: "Periksa kelengkapan dan pengelompokan catatan operasional sesuai akses Anda.",
           knowledge: "Cari dokumen berdasarkan nomor atau pokok surat sesuai hak akses.",
         } as Record<Exclude<IntelligenceTab, "executive">, string>)[effectiveIntelligenceTab as Exclude<IntelligenceTab, "executive">]}</p>
       </div>
-      {effectiveIntelligenceTab === "warehouse" && permission("intelligence.field.operational-metrics") && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {canReadStudents && <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"} caption="Data Induk" icon={Users} />}
-        {canReadAdmissions && <MetricCard title="Pendaftar proses" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.pending || 0) : "—"} caption="PPDB" icon={Activity} accent="blue" />}
-        {canReadFinance && <MetricCard title="Tagihan terbuka" value={loading ? "—" : finance.enabled ? String(finance.openBillCount || 0) : "—"} caption={finance.enabled ? rupiah(finance.outstandingAmount || 0) : "—"} icon={Wallet} accent="amber" />}
-        {canReadFinance && <MetricCard title={`Arus kas · ${periodLabel[period]}`} value={loading ? "—" : finance.enabled ? rupiah(netCashflow) : "—"} caption="Data operasional pesantren" icon={TrendingUp} accent={netCashflow < 0 ? "rose" : "emerald"} />}
+      {effectiveIntelligenceTab === "warehouse" && permission("intelligence.field.operational-metrics") && <div className="space-y-3">
+        {loading ? <p>Memuat pemeriksaan data…</p> : error ? null : (() => {
+          const checks = dashboardDataQuality(snapshot);
+          if (!checks.length) return <p>Belum ada agregat yang dapat diperiksa pada cakupan akses ini.</p>;
+          return checks.map(check => <article key={check.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <h3 className="font-semibold text-slate-900 dark:text-white">{check.title}</h3>
+            <p className="mt-2 text-sm">{check.total ? `${check.classified} dari ${check.total} · ${new Intl.NumberFormat("id-ID", { maximumFractionDigits: 1 }).format(check.classified / check.total * 100)}%` : "Belum ada catatan."}</p>
+            {check.total > check.classified && <p className="mt-1 text-sm text-amber-700 dark:text-amber-300">
+              {check.total - check.classified} catatan perlu ditinjau. {check.guidance}</p>}
+          </article>);
+        })()}
       </div>}
       {effectiveIntelligenceTab === "knowledge" && canSearchDocuments && <section className="space-y-3">
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-200" htmlFor="intelligence-document-search">Cari dokumen pesantren</label>

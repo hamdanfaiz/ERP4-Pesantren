@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import { dashboardDataQuality } from "../src/utils/dashboardDataQuality";
+
+const source = {
+  masterData: { enabled: true, activeStudents: 10, maleStudents: 4, femaleStudents: 5 },
+  ppdb: { enabled: true, total: 5, stages: [{ stage: "Accepted", count: 3 }, { stage: "Belum ditentukan", count: 2 }] },
+  finance: { enabled: true, openBillCount: 8, unpaidCount: 3, partialCount: 2, verificationCount: 1 },
+};
+assert.deepEqual(dashboardDataQuality(source).map(x => [x.id, x.total, x.classified]), [
+  ["students", 10, 9], ["admissions", 5, 3], ["bills", 8, 6],
+]);
+assert.deepEqual(dashboardDataQuality({
+  masterData: { enabled: false, activeStudents: 10, maleStudents: 4, femaleStudents: 5 },
+  ppdb: { enabled: true, total: 5, stages: [{ stage: "Accepted", count: 4 }] },
+  finance: { enabled: true, openBillCount: 1, unpaidCount: 2, partialCount: 0, verificationCount: 0 },
+}), []);
+assert.deepEqual(dashboardDataQuality({
+  masterData: { enabled: true, activeStudents: 0, maleStudents: 0, femaleStudents: 0 },
+  ppdb: { enabled: false }, finance: { enabled: true, openBillCount: 1 },
+}).map(x => [x.id, x.total, x.classified]), [["students", 0, 0]]);
+console.log("Pemeriksaan kualitas data lulus.");

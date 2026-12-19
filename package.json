@@ -42,6 +42,7 @@
     "test:ppdb-legacy-import": "tsx scripts/test-supabase-ppdb-import.ts",
     "test:dashboard-cashflow": "node scripts/test-dashboard-cashflow.mjs",
     "test:dashboard-finance-trend": "node scripts/test-dashboard-finance-trend.mjs",
+    "test:dashboard-data-quality": "tsx scripts/test-dashboard-data-quality.ts",
     "test:supabase-finance-unit-scope": "tsx scripts/test-supabase-finance-unit-scope.ts",
     "test:finance-unit-filter": "tsx scripts/test-finance-unit-filter.ts",
     "test:finance-discount-report": "tsx scripts/test-finance-discount-report.ts",
