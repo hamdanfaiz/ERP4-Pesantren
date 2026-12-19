@@ -2869,6 +2869,10 @@ async function startServer() {
         || !isRolePermissionAllowed(actor.role as UserRole, "lms.action.submit-assignment", actor.modulePermissions)) {
         return res.status(403).json({ error: "Pengumpulan tugas hanya tersedia untuk akun Santri." });
       }
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       return res.status(201).json(await submitSupabaseLmsAssignment(actor.tenantId, actor.uid, req.params.assignmentId, req.body));
     } catch (error) { return lmsRouteError(res, error); }
   });

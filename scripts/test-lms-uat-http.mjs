@@ -168,9 +168,18 @@ try {
   await denied(await request('/api/lms/learning-records', learner.token, 'POST',
     { ...note, text: 'Catatan berubah' }), 'Changed note rejected.', 409);
   const submission = { requestId: randomUUID(), responseText: 'Jawaban UAT', resourceUrl: '' };
-  const submit = await json(await request(`/api/lms/assignments/${assignment.id}/submissions`, learner.token, 'POST', submission), 201, 'Submission saved.');
-  const replay = await json(await request(`/api/lms/assignments/${assignment.id}/submissions`, learner.token, 'POST', submission), 201, 'Submission replay.');
+  const offlineSubmission = { ...submission, offlineScope: { tenantId: owner.id, actorId: learner.uid } };
+  const [first, second] = await Promise.all([1, 2].map(async () => json(
+    await request(`/api/lms/assignments/${assignment.id}/submissions`, learner.token, 'POST', offlineSubmission), 201, 'Concurrent offline submission.')));
+  assert.equal(first.id, second.id);
+  assert.deepEqual([first.alreadyApplied, second.alreadyApplied].sort(), [false, true]);
+  const submit = first;
+  const replay = await json(await request(`/api/lms/assignments/${assignment.id}/submissions`, learner.token, 'POST', offlineSubmission), 201, 'Offline submission replay.');
   assert.ok(submit.id && replay.id === submit.id && replay.alreadyApplied);
+  await denied(await request(`/api/lms/assignments/${assignment.id}/submissions`, learner.token, 'POST',
+    { ...offlineSubmission, requestId: randomUUID(), responseText: 'Jawaban lama' }), 'Offline overwrite rejected.', 409);
+  await denied(await request(`/api/lms/assignments/${assignment.id}/submissions`, learner.token, 'POST',
+    { ...offlineSubmission, offlineScope: { tenantId: other.id, actorId: learner.uid } }), 'Wrong offline scope rejected.', 403);
   await denied(await request(`/api/lms/assignments/${assignment.id}/submissions`, learner.token, 'POST',
     { ...submission, responseText: 'Jawaban berubah' }), 'Changed submission rejected.', 409);
   await denied(await request(`/api/lms/submissions/${submit.id}/grade`, learner.token, 'PATCH',
