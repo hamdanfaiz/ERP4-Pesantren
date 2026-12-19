@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(11);
+SELECT plan(12);
 INSERT INTO public.tenants (id, slug, name, status, time_zone)
 VALUES ('d2000000-0000-4000-8000-000000000009', 'tahsin-progress-test', 'Tahfidz Session Write Test', 'active', 'UTC');
 
