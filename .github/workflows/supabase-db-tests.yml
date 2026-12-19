@@ -145,6 +145,8 @@ jobs:
         run: npm run test:tahfidz-record-pagination
       - name: Verify Tahfidz session cursor pagination and role scope
         run: npm run test:tahfidz-session-pagination
+      - name: Verify automatic Tahfidz certificate permissions and retry
+        run: node --import tsx scripts/test-tahfidz-automatic-certificate.ts
       - name: Verify Tahfidz achievement thresholds
         run: npm run test:tahfidz-achievements
       - name: Verify Tahfidz persisted leaderboard and data scope

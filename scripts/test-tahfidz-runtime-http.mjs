@@ -264,6 +264,33 @@ async function main() {
     }), 201, 'Assign student to Tahfidz halaqah');
     assert.ok(membership.membershipId);
 
+    const exam = await readJson(await fetch(`${apiBase}/api/tahfidz/sessions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: {
+        kind: 'exam', status: 'scheduled', studentId, halaqahId: halaqah.halaqahId,
+        teacherUserId: ustadz.uid, examType: 'munaqasyah', juzStart: 1, juzEnd: 1,
+        scheduledAt: new Date(Date.now() + 86400000).toISOString(), durationMinutes: 30,
+        focus: 'Uji sertifikat sintetis', clientRequestId: randomUUID(),
+      } }),
+    }), 201, 'Schedule synthetic Tahfidz exam');
+    assert.ok(exam.sessionId);
+    const completion = { sessionId: exam.sessionId, kind: 'exam', status: 'completed',
+      score: 90, outcome: 'pass', clientRequestId: randomUUID() };
+    const completeExam = async () => readJson(await fetch(`${apiBase}/api/tahfidz/sessions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ustadzToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session: completion }),
+    }), 200, 'Complete synthetic Tahfidz exam');
+    const completed = await completeExam();
+    assert.ok(completed.certificateNumber, 'A passing exam must receive a certificate number.');
+    assert.equal((await completeExam()).certificateNumber, completed.certificateNumber, 'Certificate issuance must be idempotent.');
+    const { data: certificates, error: certificateError } = await admin.from('tahfidz_certificates')
+      .select('certificate_number').eq('tenant_id', tenantId).eq('session_id', exam.sessionId);
+    assert.equal(certificateError, null);
+    assert.equal(certificates?.length, 1);
+    assert.equal(certificates[0].certificate_number, completed.certificateNumber);
+
     const setoranInput = {
       studentId,
       halaqahId: halaqah.halaqahId,
