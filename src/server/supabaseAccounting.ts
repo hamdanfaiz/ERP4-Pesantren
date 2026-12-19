@@ -56,6 +56,17 @@ export async function mutatePayroll(actor: Actor, payload: Row, requestId: unkno
   const auth = args(actor);
   return rpc("payroll_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
 }
+export async function payrollSettlementSnapshot(actor: Actor, entity: unknown, run: unknown) {
+  if (!isAccountingId(entity) || !isAccountingId(run)) throw new AccountingError(400, "Referensi penggajian tidak valid.");
+  const auth = args(actor);
+  return rpc("payroll_settlement_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, run });
+}
+export async function mutatePayrollSettlement(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload))
+    throw new AccountingError(400, "Permintaan pelunasan tidak valid.");
+  const auth = args(actor);
+  return rpc("payroll_settlement_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
 export async function studentSavingsSnapshot(actor: Actor, entity: unknown, offset: unknown, search: unknown) {
   const off = Number(offset || 0);
   if (!isAccountingId(entity) || !Number.isSafeInteger(off) || off < 0 || off > 2147483547 ||

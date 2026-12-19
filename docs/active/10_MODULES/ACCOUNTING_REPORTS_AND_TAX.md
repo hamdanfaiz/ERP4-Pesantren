@@ -129,6 +129,12 @@ Pada Akuntansi → Penggajian, pilih unit dan tahun. Pengguna dengan izin ekspor
 
 Sumber laporan adalah `payroll_annual_register` pada migrasi `20270609000000`. Uji SQL mencakup pemisahan unit, tahun, status persetujuan dan akses langsung.
 
+### Pelunasan penggajian
+
+Setelah jurnal register penggajian terposting, buka rinciannya untuk membuat rancangan pelunasan gaji bersih, pajak, potongan lain atau iuran pemberi kerja. Pilih akun kas/bank, tanggal dan nominal. Petugas lain memposting jurnal melalui menu Jurnal. Pelunasan sebagian diperbolehkan. Saldo terposting diperiksa kembali saat posting dan rancangan yang melebihi kewajiban akan ditolak.
+
+Rancangan dapat dibatalkan oleh pembuatnya. Untuk mengoreksi pelunasan terposting, buat jurnal pembalikan dari rincian pelunasan dan minta petugas lain mempostingnya. Tanggal tidak boleh mendahului pelunasan terposting terakhir untuk komponen yang sama. Alur ini mencatat jurnal dan tidak mengirim dana ke bank atau melaporkan pajak.
+
 ### Rekonsiliasi pajak bulanan
 
 Pada Akuntansi → Pajak, pilih badan hukum dan rentang hingga 366 hari, lalu tampilkan rekonsiliasi. Laporan merangkum saldo awal, pencatatan disetujui, pelunasan, koreksi yang disetujui, dan saldo akhir per bulan, jenis pajak, dan arah utang atau piutang. Pelunasan dan koreksi memakai tanggal jurnal terposting. Persetujuan yang diberikan kemudian dapat mengubah laporan periode terdahulu. Ekspor PDF dan Excel mengikuti izin ekspor register pajak serta akses nominal.

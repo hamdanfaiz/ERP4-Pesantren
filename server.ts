@@ -21,7 +21,8 @@ import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mut
   accountingReleaseReport, mutateAccountingRelease,
   accountingBudget, mutateAccountingBudget, accountingFunds, accountingRestrictedFundReport, accountingRestrictedFundActivity, mutateAccountingFund, accountingConsolidation, mutateAccountingConsolidation,
   accountingExpenses, mutateAccountingExpense, accountingCooperative, mutateAccountingCooperative,
-  accountingInventory, mutateAccountingInventory, payrollSnapshot, payrollRunDetail, payrollAnnualRegister, mutatePayroll } from "./src/server/supabaseAccounting";
+  accountingInventory, mutateAccountingInventory, payrollSnapshot, payrollRunDetail, payrollAnnualRegister, mutatePayroll,
+  payrollSettlementSnapshot, mutatePayrollSettlement } from "./src/server/supabaseAccounting";
 import {
   IdentityConflictError,
   IdentityUnavailableError,
@@ -3924,16 +3925,26 @@ async function startServer() {
       return res.json(await payrollRunDetail(actor, req.query.entity, req.query.run));
     } catch (error) { return accountingRouteError(res, error); }
   });
+  app.get("/api/erp/accounting/payroll-settlements", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of payrollPermissions) accountingPermission(actor, id);
+      return res.json(await payrollSettlementSnapshot(actor, req.query.entity, req.query.run));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
   app.post("/api/erp/accounting/payroll-mutations", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       const action = String(req.body?.payload?.action || "");
-      const extra = action === "submit" ? ["hris.action.submit-payroll"] : action === "approve"
+      const settlement = ["settle", "reverse", "cancel"].includes(action);
+      const extra = settlement ? ["hris.action.review-payroll", "erp.action.create-journal"] :
+        action === "submit" ? ["hris.action.submit-payroll"] : action === "approve"
         ? ["hris.action.review-payroll", "erp.action.create-journal"] : action === "reject" ? ["hris.action.review-payroll"] : null;
       if (!extra) return res.status(400).json({ error: "Tindakan penggajian tidak valid." });
       for (const id of [...payrollPermissions, ...extra]) accountingPermission(actor, id);
-      return res.json(await mutatePayroll(actor, req.body.payload, req.body.requestId));
+      return res.json(await (settlement ? mutatePayrollSettlement : mutatePayroll)(actor, req.body.payload, req.body.requestId));
     } catch (error) { return accountingRouteError(res, error); }
   });
   const accountingExpensePermissions = ["erp.field.accounting-amounts", "finance.tab.expenses", "finance.field.expense-requests",

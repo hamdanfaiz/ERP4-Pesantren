@@ -7,6 +7,7 @@ import { payrollReportTable } from "../utils/payrollReports";
 import { PayrollPph21Assistant } from "./PayrollPph21Assistant";
 import { PayrollPph21FinalAssistant } from "./PayrollPph21FinalAssistant";
 import { PayrollAnnualReport } from "./PayrollAnnualReport";
+import { PayrollSettlements } from "./PayrollSettlements";
 
 type Row = Record<string, any>;
 type Line = { employeeId: string; basic: string; allowance: string; bonus: string; tax: string; deduction: string };
@@ -144,6 +145,8 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
           <button className={input} onClick={() => void exportRun("pdf")}>Unduh register PDF</button>
           <button className={input} onClick={() => void exportRun("xlsx")}>Unduh register Excel</button>
         </div>}
+        {detail.status === "approved" && <PayrollSettlements key={detail.id} entity={entity} run={detail.id}
+          accounts={accounts} request={request} onChanged={onChanged} />}
         {detail.status === "pending" && detail.created_by !== user?.uid && can("hris.action.review-payroll") && <div className="flex flex-wrap gap-2">
           {can("erp.action.create-journal") && <button className={action} disabled={busy} onClick={() => void mutate({ action: "approve", id: detail.id })}>Setujui dan buat jurnal rancangan</button>}
           <input className={input} placeholder="Alasan penolakan" value={reason} onChange={e => setReason(e.target.value)} />
