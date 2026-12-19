@@ -270,6 +270,26 @@ try {
   assert.equal((await api(groupQuery, maker)).unmatchedGl.length, 2);
   await compete('bank-mutations', maker, groupPayload);
   assert.equal((await api(groupQuery, maker)).matchCounts['1'], 2);
+  const consolidationPayload = base({ action: 'create', entity_id: entity, title: 'Konsolidasi UAT', config: {
+    members: [entity, groupEntity], starts_on: '2026-11-01', ends_on: '2026-11-30',
+    mappings: [{ entity_id: groupEntity, account_id: groupCash, target_id: cash },
+      { entity_id: groupEntity, account_id: groupIncome, target_id: income }],
+    adjustments: [], no_adjustments_confirmed: true,
+  } });
+  const consolidationRequest = { requestId: randomUUID(), payload: consolidationPayload };
+  const consolidationResults = await Promise.all([
+    api('consolidation-mutations', maker, consolidationRequest), api('consolidation-mutations', maker, consolidationRequest),
+  ]);
+  assert.equal(consolidationResults[0].id, consolidationResults[1].id);
+  const consolidationId = consolidationResults[0].id;
+  const consolidationQuery = 'consolidation?' + new URLSearchParams({ entity, id: consolidationId });
+  const consolidation = await api(consolidationQuery, maker);
+  assert.equal(consolidation.current_source, true);
+  assert.equal(consolidation.snapshot.rows.find(row => row.account_id === cash).closing, '200');
+  await api(consolidationQuery, outsider, null, 404);
+  await mutate('consolidation-mutations', maker, { action: 'approve', entity_id: entity, id: consolidationId }, 409);
+  await mutate('consolidation-mutations', checker, { action: 'approve', entity_id: entity, id: consolidationId });
+  assert.equal((await api(consolidationQuery, maker)).status, 'approved');
   await mutate('mutations', maker, groupBase({ action: 'close_period', id: groupPeriod, reason: 'Penutupan kelompok uji' }));
   await mutate('mutations', maker, base({ action: 'close_period', id: period, reason: 'Penutupan uji' }));
   await mutate('bank-mutations', checker, base({ action: 'approve', id: bank }));

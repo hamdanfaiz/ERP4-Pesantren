@@ -126,3 +126,12 @@ Pada Akuntansi → Pencocokan kas dan bank, pilih rekonsiliasi untuk melihat sal
 Pada Akuntansi → Dana, pilih tanggal batas lalu tampilkan laporan pertanggungjawaban. Laporan memperlihatkan batas pengeluaran yang disetujui, beban terposting kumulatif sampai tanggal batas dalam masa aturan, dan sisa batas per dana serta akun. Beban dana terikat tanpa aturan yang sesuai ditampilkan sebagai Belum dipetakan. Koreksi terposting diperhitungkan dengan tanda nominalnya.
 
 Pengguna dengan izin ekspor pertanggungjawaban dana terikat dapat mengunduh PDF dan Excel. Laporan mendukung penelaahan bantuan seperti BOS/BOSP berdasarkan pemetaan lembaga. Format pelaporan resmi, kelayakan belanja, dan bukti pertanggungjawaban tetap perlu diperiksa sesuai ketentuan program.
+### Neraca saldo konsolidasi
+
+Pada Akuntansi, pilih badan hukum induk pelaporan lalu buka Konsolidasi. Pilih anggota dalam organisasi yang sama, tentukan rentang tanggal, dan petakan setiap akun anggota yang memiliki transaksi ke akun induk dengan jenis serta saldo normal yang sama. Akun induk memakai identitasnya sendiri.
+
+Masukkan eliminasi saldo awal atau mutasi beserta dasar bukti. Setiap tahap harus seimbang. Jika tidak ada eliminasi, konfirmasikan pilihan tersebut. Simpan rancangan dan mintakan persetujuan pengguna lain. Perubahan sumber setelah rancangan dibuat mengharuskan rancangan baru.
+
+Laporan menyimpan saldo sumber, pemetaan, dan eliminasi sebagai catatan pelaporan. Jurnal masing-masing badan hukum tetap utuh. Laporan yang telah disetujui dapat diunduh dalam PDF atau Excel sesuai izin. Jika sumber berubah setelah persetujuan, buat laporan baru sebelum mengunduh. Periksa batas kelompok dan kebijakan eliminasi bersama akuntan.
+
+Migrasi `20270625000000` diuji di VQE dengan transaksi sintetis yang dibatalkan. Uji mencakup pemetaan, eliminasi seimbang, perubahan sumber, pemisahan persetujuan dan isolasi tenant. Uji API VQE juga memeriksa pengulangan permintaan dan persetujuan. Pemeriksaan kebijakan konsolidasi serta pengungkapan laporan tetap memerlukan akuntan lembaga.
