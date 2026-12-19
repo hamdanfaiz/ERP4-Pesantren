@@ -14,6 +14,7 @@ import { FinanceWaiverManager } from "../components/FinanceWaiverManager";
 import { FinancePaymentGateway } from "../components/FinancePaymentGateway";
 import { FinanceBillReceipt } from "../components/FinanceBillReceipt";
 import { FinanceCashier } from "../components/FinanceCashier";
+import { FinanceStudentStatement } from "../components/FinanceStudentStatement";
 import { buildFinanceInstallments } from "../lib/financeInstallments";
 import { buildGuardianBillReminders } from "../lib/financeCollectionFollowUp";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
@@ -25,7 +26,7 @@ import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, offlineB
 import { OFFLINE_PREF_CHANGED } from "../lib/offlineOutbox";
 
 type Tab = "bills" | "expenses" | "ledger" | "gateway";
-type Bill = { id: string; santriId: string; subjectKey: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null };
+type Bill = { id: string; santriId: string; subjectKey: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; waivedAt?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null };
 type FinanceUnit = { id: string; code: string; name: string; unitType: string };
 type Expense = { id: string; category: string; description: string; amount: number; date: string; status: string; department: string; unitId: string | null; unitName: string; requester: string; isOwnRequest: boolean; rejectionReason?: string };
 type Student = { id: string; name: string; grade: string; classId?: string; className?: string };
@@ -430,6 +431,9 @@ export function SupabaseFinanceManager() {
           ledger={canReadFinanceLedger ? snapshot.ledger : undefined} timeZone={normalizeTenantTimeZone(user?.tenantTimeZone)} />}
       {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "bills" && !loading && !error &&
         <FinanceDiscountReport bills={visibleBills} date={today(user?.tenantTimeZone)} unit={selectedUnitLabel} />}
+      {isAdmin && canExportFinanceLedger && canReadFinanceLedger && canSeeBills && effectiveFinanceTab === "bills" && !loading && !error &&
+        <FinanceStudentStatement bills={visibleBills} ledger={snapshot.ledger} date={today(user?.tenantTimeZone)}
+          timeZone={normalizeTenantTimeZone(user?.tenantTimeZone)} unit={selectedUnitLabel} />}
       {isAdmin && canExportFinanceLedger && canSeeBills && effectiveFinanceTab === "ledger" && !loading && !error &&
         <FinanceCollectionReport ledger={visibleLedger} bills={snapshot.bills} date={today(user?.tenantTimeZone)}
           timeZone={user?.tenantTimeZone} unit={selectedUnitLabel} />}

@@ -11,8 +11,32 @@ import { buildFinanceInstallments } from "../src/lib/financeInstallments";
 import { buildHistoricalReceivableAging, buildReceivableAging } from "../src/lib/financeReceivableAging";
 import { buildCollectionFollowUp, buildGuardianBillReminders } from "../src/lib/financeCollectionFollowUp";
 import { buildFinanceCollections } from "../src/lib/financeCollections";
+import { buildFinanceStudentStatement, financeStudentStatementTable } from "../src/lib/financeStudentStatement";
 import { buildBillReceipt } from "../src/lib/financeBillReceipt";
 import { ppdbSelectionReport } from "../src/lib/ppdbSelectionPreview";
+
+const statementBills = [
+  { id: "a", subjectKey: "student:a", type: "SPP", period: "November", amount: 100, paidAmount: 100, date: "2026-11-01", status: "paid" },
+  { id: "b", subjectKey: "student:a", type: "Asrama", period: "Desember", amount: 50, paidAmount: 0, date: "2026-12-01", status: "waived", waivedAt: "2026-12-04T01:00:00Z" },
+  { id: "c", subjectKey: "student:b", type: "SPP", period: "Desember", amount: 999, paidAmount: 0, date: "2026-12-01", status: "unpaid" },
+];
+const statementLedger = [{ id: "payment", sourceType: "bill", sourceId: "a", type: "income", amount: 100,
+  date: "2026-12-02T18:00:00Z", receiptNo: "R-1", paymentMethod: "Tunai" }];
+const statement = buildFinanceStudentStatement(statementBills, statementLedger, "student:a", "2026-12-01", "2026-12-31", "2026-12-31", "Asia/Jakarta");
+assert.deepEqual([statement.opening, statement.charges, statement.payments, statement.waivers, statement.closing], [100, 50, 100, 50, 0]);
+assert.deepEqual(statement.rows.map(row => [row.date, row.kind, row.balance]), [
+  ["2026-12-01", "issue", 150], ["2026-12-03", "payment", 50], ["2026-12-04", "waiver", 0],
+]);
+assert.equal(buildFinanceStudentStatement(statementBills, statementLedger, "student:a", "2026-12-01", "2026-12-02", "2026-12-31", "Asia/Jakarta").closing, 150);
+assert.throws(() => buildFinanceStudentStatement(statementBills, [], "student:a", "2026-12-01", "2026-12-31", "2026-12-31", "Asia/Jakarta"));
+assert.throws(() => buildFinanceStudentStatement(statementBills, [...statementLedger, ...statementLedger], "student:a", "2026-12-01", "2026-12-31", "2026-12-31", "Asia/Jakarta"));
+assert.throws(() => buildFinanceStudentStatement(statementBills, statementLedger, "student:a", "2026-02-30", "2026-12-31", "2026-12-31", "Asia/Jakarta"));
+assert.throws(() => buildFinanceStudentStatement(statementBills, statementLedger, "student:a", "2026-12-01", "2027-01-01", "2026-12-31", "Asia/Jakarta"));
+const statementExport = financeStudentStatementTable(statement, "Santri A", "student:a", "2026-12-01", "2026-12-31", "Unit A");
+assert.equal(statementExport.rows[1][3].text, "R-1");
+assert.equal(statementExport.rows[1][5].numeric, true);
+assert.match(statementExport.summary!.join(" "), /Saldo awal.*Saldo akhir/);
+assert.doesNotMatch(JSON.stringify(statementExport), /999/);
 
 const selectionPolicy = { weights: { exam: 60, interview: 40, religious: 0 }, quota: 2 };
 const selectionRows = [{ registrationId: "UAT-01", name: "Calon Uji", rank: 1, score: 85, group: "review" as const }];

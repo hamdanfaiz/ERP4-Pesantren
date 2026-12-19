@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
+import { buildFinanceStudentStatement, financeStudentStatementTable } from "../src/lib/financeStudentStatement";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
 import { payrollReportTable } from "../src/utils/payrollReports";
@@ -187,6 +188,16 @@ pdf.setFont("Amiri");
 for (const char of "Aالعربية") assert.ok(pdf.getFont().metadata.characterToGlyph(char.codePointAt(0)!) > 0);
 pdf.text("Laporan العربية", 10, 10);
 assert.match(pdf.output(), /\/FontFile2/);
+const studentStatement = buildFinanceStudentStatement([
+  { id: "b", subjectKey: "student:a", type: "SPP", period: "Desember", amount: 100, paidAmount: 100,
+    date: "2026-12-01", status: "paid" },
+], [{ id: "l", sourceType: "bill", sourceId: "b", type: "income", amount: 100, date: "2026-12-02T00:00:00Z", receiptNo: "R-1" }],
+"student:a", "2026-12-01", "2026-12-18", "2026-12-18", "Asia/Jakarta");
+const statementWorkbook = accountingWorkbook(financeStudentStatementTable(studentStatement, "Santri Uji", "student:a", "2026-12-01", "2026-12-18", "Unit"));
+const statementSheet = strFromU8(unzipSync(statementWorkbook)["xl/worksheets/sheet1.xml"]);
+assert.match(statementSheet, /R-1/);
+assert.match(statementSheet, /Saldo akhir/);
+assert.match(statementSheet, /<v>100<\/v>/);
 console.log("Ekspor buku kerja akuntansi lulus.");
 
 async function testDraftBatch() {

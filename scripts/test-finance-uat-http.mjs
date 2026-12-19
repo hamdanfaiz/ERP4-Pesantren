@@ -3,12 +3,15 @@ import { spawn } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
+import { tsImport } from 'tsx/esm/api';
 import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
 // Explicit staging opt-in. Isolate synthetic tenants and accounts even on failure.
 const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
 assert.equal(target, 'staging');
+const { buildFinanceStudentStatement } = await tsImport('../src/lib/financeStudentStatement.ts', import.meta.url);
+const { tenantDate } = await tsImport('../src/lib/tenantTimeZone.ts', import.meta.url);
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, serviceKey, options);
 const tenantIds = [];
@@ -160,6 +163,13 @@ try {
   assert.equal(cashResult.receipts.length, 2);
   assert.deepEqual(await json(await request('/api/finance/bills/cashier', reviewer.token, 'POST', { cashier }), 200, 'Cashier replayed.'), cashResult);
   await denied(await request('/api/finance/bills/cashier', reviewer.token, 'POST', { cashier: { ...cashier, tendered: 310000 } }), 409, 'Conflicting cashier replay rejected.');
+  const statementSnapshot = await json(await request('/api/finance/snapshot', owner.token), 200, 'Statement source read.');
+  const subject = statementSnapshot.bills.find(row => row.id === billId).subjectKey;
+  const businessDate = tenantDate(new Date(), 'Asia/Jakarta');
+  const statement = buildFinanceStudentStatement(statementSnapshot.bills, statementSnapshot.ledger, subject,
+    '2000-01-01', businessDate, businessDate, 'Asia/Jakarta');
+  assert.equal(statement.payments, 375000, 'Statement reconciles three synthetic receipts.');
+  assert.equal(statement.closing, 0, 'Statement closing balance.');
   const expense = { categoryReferenceId: expenseCategory, description: 'Pengeluaran sintetis', unitId: unit.data.id,
     amount: 50000, expenseDate: '2026-12-15', clientRequestId: randomUUID() };
   const created = await json(await request('/api/finance/expenses', owner.token, 'POST', { expense }), 201, 'Expense created.');
