@@ -228,7 +228,7 @@ import {
   mutateSupabaseFinanceBudget,
   SupabaseFinanceBudgetError,
 } from "./src/server/supabaseFinanceBudget";
-import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxReconciliation, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, accountingBankStatement, mutateAccountingBank, accountingDonations, mutateAccountingDonation } from "./src/server/supabaseAccounting";
+import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxReconciliation, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, accountingBankStatement, mutateAccountingBank, accountingDonations, mutateAccountingDonation, accountingDonationReconciliation } from "./src/server/supabaseAccounting";
 import { accountingExpenseNatureList, accountingExpenseNaturePreview, mutateAccountingExpenseNature } from "./src/server/supabaseAccounting";
 import { accountingIndirectList, accountingIndirectPreview, mutateAccountingIndirect, accountingManagementMeasures, mutateAccountingManagementMeasure, studentSavingsSnapshot, mutateStudentSavings,
   studentSavingsClassOptions, submitStudentSavingsBulk } from "./src/server/supabaseAccounting";
@@ -4147,6 +4147,14 @@ async function startServer() {
     } catch (error) { return accountingRouteError(res, error); }
   });
   const accountingDonationPermissions = ["donation.tab.transactions", "donation.field.donation-amounts", "donation.field.receipt-identifiers"];
+  app.get("/api/erp/accounting/donation-reconciliation", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of ["erp.field.accounting-amounts", ...accountingDonationPermissions]) accountingPermission(actor, id);
+      return res.json(await accountingDonationReconciliation(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
   app.get("/api/erp/accounting/donations", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {
