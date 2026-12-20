@@ -258,3 +258,10 @@ tetap ditampilkan. Penyajian ini tidak mengubah laporan yang disimpan.
 Pemetaan yang belum lengkap menghentikan penyajian kategori.
 
 Pengujian tersedia melalui `npm run test:accounting-report-export`.
+### Batas penerapan uang muka SPP
+
+Daftar penerimaan yang dapat diterapkan memperhitungkan seluruh rancangan dan
+jurnal penerapan aktif untuk akrual tagihan yang sama. Total penerapan tidak
+boleh melebihi nilai akrual. Rancangan yang dibatalkan atau jurnal yang sudah
+dibalik melalui jurnal pembalik terposting melepaskan alokasinya. Jika daftar
+berubah saat digunakan, muat ulang dan periksa kembali sumber penerimaan.
