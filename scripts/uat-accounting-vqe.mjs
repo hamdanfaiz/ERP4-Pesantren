@@ -424,6 +424,9 @@ try {
     name: 'Unit UAT Akuntansi', unit_type: 'pesantren', created_by_user_id: browserLogin.uid, updated_by_user_id: browserLogin.uid });
   assert.ok(!unitResult.error, 'Unit uji gagal dibuat: ' + (unitResult.error?.code || '') + ' ' + (unitResult.error?.message || ''));
   await mutate('mutations', maker, base({ action: 'link_unit', unitId: unit }));
+  // The 2025 and 2026 periods were closed by the reporting scenarios above.
+  await mutate('mutations', maker, base({ action: 'create_period', name: '2024',
+    startsOn: '2024-01-01', endsOn: '2024-12-31' }));
   // Synthetic candidate and paid bill exercise advance recognition without changing operational workflows.
   let sppGrade = await admin.from('tenant_reference_items').select('id,name').eq('tenant_id', t)
     .eq('domain', 'academic_grade_level').eq('status', 'active').limit(1).maybeSingle();
@@ -442,11 +445,11 @@ try {
   assert.ok(!sppFee.error && sppFee.data?.name, 'Jenis SPP uji belum tersedia.');
   const sppBill = await admin.from('finance_bills').insert({ id: sppBillId, tenant_id: t, candidate_id: sppCandidateId,
     student_name: 'Calon Uji Akuntansi', grade: sppGrade.data.name, fee_type: sppFee.data.name, period: 'UAT', amount: 100,
-    paid_amount: 100, status: 'paid', payment_type: 'tuition', bill_date: '2027-01-02', due_date: '2027-01-12', paid_at: '2027-01-01',
+    paid_amount: 100, status: 'paid', payment_type: 'tuition', bill_date: '2024-11-02', due_date: '2024-11-12', paid_at: '2024-11-01',
     receipt_no: 'UAT-ACCOUNTING', created_by_user_id: browserLogin.uid, organization_unit_id: unit });
   assert.ok(!sppBill.error, 'Tagihan uji gagal dibuat: ' + (sppBill.error?.message || ''));
   const sppLedger = await admin.from('finance_ledger').insert({ id: sppLedgerId, tenant_id: t, source_id: sppBillId,
-    source_type: 'bill', entry_type: 'income', amount: 100, posted_at: '2027-01-01T08:00:00+07:00',
+    source_type: 'bill', entry_type: 'income', amount: 100, posted_at: '2024-11-01T08:00:00+07:00',
     unit_id: unit, description: 'Penerimaan uji', actor_user_id: browserLogin.uid });
   assert.ok(!sppLedger.error, 'Penerimaan uji gagal dibuat: ' + (sppLedger.error?.message || ''));
   const receivable = (await mutate('mutations', maker, base({ action: 'create_account', code: '1201', name: 'Piutang SPP',
@@ -455,36 +458,38 @@ try {
     kind: 'liability', normalSide: 'credit', postingAllowed: true }))).id;
   async function sppRule(event, debitAccountId, creditAccountId) {
     const id = (await mutate('spp-mutations', maker, base({ action: 'create_rule', event, debitAccountId, creditAccountId,
-      effectiveOn: '2027-01-01', rationale: 'Kebijakan sintetis' }))).id;
+      effectiveOn: '2024-01-01', rationale: 'Kebijakan sintetis' }))).id;
     await mutate('spp-mutations', checker, base({ action: 'approve_rule', id }));
     return id;
   }
   const advanceRule = await sppRule('advance', cash, advanceAccount), accrualRule = await sppRule('accrual', receivable, income);
   const advanceJournal = (await mutate('spp-mutations', maker, base({ action: 'create_from_source', ruleId: advanceRule,
-    sourceId: sppLedgerId, date: '2027-01-01', description: 'Penerimaan di muka uji' }))).id;
+    sourceId: sppLedgerId, date: '2024-11-01', description: 'Penerimaan di muka uji' }))).id;
   await mutate('mutations', checker, base({ action: 'post_journal', id: advanceJournal }));
-  const accrualJournal = (await mutate('spp-mutations', maker, base({ action: 'create_from_source', ruleId: accrualRule,
-    sourceId: sppBillId, date: '2027-01-02', description: 'Akrual SPP uji' }))).id;
+  await mutate('spp-mutations', maker, base({ action: 'create_from_source', ruleId: accrualRule,
+    sourceId: sppBillId, date: '2024-11-02', description: 'Akrual tanpa dasar uji' }), 409);
+  const accrualJournal = (await mutate('spp-mutations', maker, base({ action: 'recognize_accrual', ruleId: accrualRule,
+    sourceId: sppBillId, date: '2024-11-02', evidence: 'Dasar pengakuan SPP sintetis' }))).id;
   await mutate('mutations', checker, base({ action: 'post_journal', id: accrualJournal }));
   const advanceQuery = 'spp-advances?' + new URLSearchParams({ entity });
   assert.ok((await api(advanceQuery, maker)).some(x => x.source_id === sppLedgerId));
   await api(advanceQuery, outsider, null, 404);
-  const applyRequest = { requestId: randomUUID(), payload: base({ action: 'apply_advance', sourceId: sppLedgerId, date: '2027-01-03' }) };
+  const applyRequest = { requestId: randomUUID(), payload: base({ action: 'apply_advance', sourceId: sppLedgerId, date: '2024-11-03' }) };
   const applied = await Promise.all([api('spp-mutations', maker, applyRequest), api('spp-mutations', maker, applyRequest)]);
   assert.equal(applied[0].id, applied[1].id);
   await mutate('spp-mutations', maker, applyRequest.payload, 409);
   await mutate('mutations', checker, base({ action: 'post_journal', id: applied[0].id }));
   assert.ok(!(await api(advanceQuery, maker)).some(x => x.source_id === sppLedgerId));
-  const sppReconcile = 'spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-01-03' });
+  const sppReconcile = 'spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2024-11-03' });
   const reconciled = (await api(sppReconcile, maker)).rows.find(x => x.id === sppBillId);
   assert.equal(reconciled.linked_gl_balance, '0'); assert.equal(reconciled.operational_balance, '0');
   const reverseAdvance = (await mutate('mutations', maker, base({ action: 'reverse_journal', id: advanceJournal,
-    date: '2027-01-04', description: 'Koreksi uji' }))).id;
+    date: '2024-11-04', description: 'Koreksi uji' }))).id;
   await mutate('mutations', checker, base({ action: 'post_journal', id: reverseAdvance }), 409);
   const reverseApplication = (await mutate('mutations', maker, base({ action: 'reverse_journal', id: applied[0].id,
-    date: '2027-01-04', description: 'Koreksi penerapan uji' }))).id;
+    date: '2024-11-04', description: 'Koreksi penerapan uji' }))).id;
   await mutate('mutations', checker, base({ action: 'post_journal', id: reverseApplication }));
-  const corrected = (await api('spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-01-04' }), maker)).rows.find(x => x.id === sppBillId);
+  const corrected = (await api('spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2024-11-04' }), maker)).rows.find(x => x.id === sppBillId);
   assert.equal(corrected.linked_gl_balance, '100'); assert.ok(corrected.reversal_review > 0);
   const agingQuery = 'spp-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-05-01' });
   const sppAging = (await api(agingQuery, maker)).aging;
@@ -705,7 +710,7 @@ try {
   await api(coopQuery, outsider, null, 404);
   if (process.env.ERP4_ACCOUNTING_BROWSER_UAT === 'true') {
     const { runAccountingBrowser } = await import('./accounting-browser-uat.mjs');
-    await runAccountingBrowser(origin, browserLogin, { report, previousReport, groupBank, groupEntity, entity });
+    await runAccountingBrowser(origin, browserLogin, { report, previousReport, groupBank, groupEntity, entity, compound });
     if (process.env.ERP4_ACCOUNTING_HOSTED_UAT_URL) {
       const hosted = new URL(process.env.ERP4_ACCOUNTING_HOSTED_UAT_URL);
       assert.equal(hosted.protocol, 'https:');
@@ -731,7 +736,7 @@ try {
       if (build.parts?.locks !== expectedParts.locks) {
         console.warn('Sidik lockfile hosting berbeda. Verifikasi instalasi dari lockfile dilakukan terpisah di CI.');
       }
-      await runAccountingBrowser(hosted.origin, browserLogin, { report, previousReport, groupBank, groupEntity, entity });
+      await runAccountingBrowser(hosted.origin, browserLogin, { report, previousReport, groupBank, groupEntity, entity, compound });
     }
   }
   console.log('UAT API akuntansi VQE lulus.');
