@@ -48,6 +48,15 @@ Latihan ini belum membuktikan durasi penguncian, pemulihan layanan, atau
 kompatibilitas versi aplikasi yang sedang melayani Production. Tidak ada
 perubahan pada PTSAS.
 
+Latihan mempertahankan seluruh tanda tangan fungsi yang ada dan menambahkan
+213 tanda tangan. Perubahan perilaku fungsi tetap perlu diperiksa terhadap
+versi aplikasi yang melayani pengguna.
+
+Pemeriksaan baca-saja setelah latihan membandingkan kembali hash data dan
+katalog PTSAS dengan snapshot. Keduanya cocok saat pemeriksaan. Uji API Asrama
+di VQE juga memeriksa sumber rekap kamar dan isolasi antar-tenant dengan
+fixture sintetis yang dibersihkan oleh penguji.
+
 ## Pemeriksaan ulang sebelum promosi
 
 1. Ambil ledger PTSAS melalui akses baca-saja dengan kueri berikut dan simpan
