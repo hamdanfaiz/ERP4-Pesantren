@@ -519,10 +519,15 @@ export async function mutateAccountingExpense(actor: Actor, payload: Row, reques
   return rpc("accounting_expense_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
 }
 
-export async function accountingCooperative(actor: Actor, entity: unknown) {
+export async function accountingCooperative(actor: Actor, entity: unknown, date?: unknown, id?: unknown) {
   if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
+  const empty = date == null && id == null;
+  const validDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    && Number.isFinite(Date.parse(date)) && new Date(date + "T00:00:00Z").toISOString().slice(0, 10) === date;
+  if (!empty && (!validDate || !isAccountingId(id))) throw new AccountingError(400, "Posisi daftar transaksi tidak valid.");
   const auth = args(actor);
-  return rpc("accounting_cooperative_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
+  return rpc("accounting_cooperative_page", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity,
+    cursor_date: empty ? null : date, cursor_id: empty ? null : id });
 }
 export async function mutateAccountingCooperative(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
@@ -532,10 +537,15 @@ export async function mutateAccountingCooperative(actor: Actor, payload: Row, re
   return rpc("accounting_cooperative_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
 }
 
-export async function accountingInventory(actor: Actor, entity: unknown) {
+export async function accountingInventory(actor: Actor, entity: unknown, at?: unknown, id?: unknown) {
   if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
+  const empty = at == null && id == null;
+  const validTime = typeof at === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(at)
+    && Number.isFinite(Date.parse(at));
+  if (!empty && (!validTime || !isAccountingId(id))) throw new AccountingError(400, "Posisi daftar mutasi tidak valid.");
   const auth = args(actor);
-  return rpc("accounting_inventory_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
+  return rpc("accounting_inventory_page", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity,
+    cursor_at: empty ? null : at, cursor_id: empty ? null : id });
 }
 
 export async function mutateAccountingInventory(actor: Actor, payload: Row, requestId: unknown) {
