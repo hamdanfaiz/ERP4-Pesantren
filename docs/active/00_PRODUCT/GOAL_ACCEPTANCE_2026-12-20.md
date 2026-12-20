@@ -65,3 +65,7 @@ Proyeksi memerlukan data historis yang cukup dan memiliki batas metode.
 
 Panduan petugas tersedia di
 [Keuangan dan Akuntansi](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md).
+
+## Serah terima terbaru
+
+Lihat [cakupan dan hasil verifikasi](FINANCE_ACCOUNTING_GOAL_HANDOFF.md) untuk bukti migrasi, laporan aset, dan batas penerapan.
