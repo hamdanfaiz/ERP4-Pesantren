@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { toERPUserMessage } from "../utils/userMessages";
 import { ERPLoadingSkeleton } from "../components/ERPDesignSystem";
 import { isRolePermissionAllowed } from "../rbac";
+import { BoardingOccupancyReport } from "../components/BoardingOccupancyReport";
 import {
   assignSupabaseStudentRoom,
   listSupabaseBoardingSnapshot,
@@ -19,6 +20,7 @@ export function SupabaseBoardingRoomsManager() {
   const { role, user } = useAuth();
   const canManage = isRolePermissionAllowed(role, "boarding.action.assign-room", user?.modulePermissions);
   const canReadStudentIdentifiers = isRolePermissionAllowed(role, "boarding.field.student-identifiers", user?.modulePermissions);
+  const canExportOccupancy = isRolePermissionAllowed(role, "boarding.action.export-room-occupancy", user?.modulePermissions);
   const [students, setStudents] = useState<SupabaseBoardingStudent[]>([]);
   const [structures, setStructures] = useState<SupabaseStructureRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,6 +109,9 @@ export function SupabaseBoardingRoomsManager() {
     {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-400/20 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:bg-rose-950/30 dark:border-rose-400/20 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
     {!canManage && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-950/30 dark:text-amber-200">Pengubahan penempatan kamar hanya tersedia bagi Admin pesantren. Anda tetap dapat melihat daftar santri.</div>}
+
+    {!loading && !error && <BoardingOccupancyReport students={students} structures={structures}
+      canExport={canExportOccupancy} timeZone={user?.tenantTimeZone} />}
 
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
       <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
