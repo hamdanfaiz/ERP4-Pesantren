@@ -265,3 +265,11 @@ jurnal penerapan aktif untuk akrual tagihan yang sama. Total penerapan tidak
 boleh melebihi nilai akrual. Rancangan yang dibatalkan atau jurnal yang sudah
 dibalik melalui jurnal pembalik terposting melepaskan alokasinya. Jika daftar
 berubah saat digunakan, muat ulang dan periksa kembali sumber penerimaan.
+
+### Daftar sumber SPP
+
+Pada Aturan dan jurnal SPP, gunakan Muat sumber SPP lebih lama untuk
+menelusuri tagihan dan penerimaan yang belum terhubung ke jurnal. Daftar
+ditampilkan per 200 sumber dengan urutan tanggal dan identitas yang stabil.
+Setelah membuat rancangan, daftar dimuat ulang dari halaman pertama. Periksa
+aturan dan tanggal jurnal sebelum menyetujui posting.

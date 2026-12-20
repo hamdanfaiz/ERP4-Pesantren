@@ -3877,7 +3877,9 @@ async function startServer() {
       for (const permission of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) {
         accountingPermission(actor, permission);
       }
-      return res.json(await accountingSppRules(actor, req.query.entity));
+      return res.json(await accountingSppRules(actor, req.query.entity, {
+        date: req.query.date, id: req.query.id, kind: req.query.kind,
+      }));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.get("/api/erp/accounting/spp-advances", limitExpensiveRead, requireAuth, async (req, res) => {

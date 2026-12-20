@@ -2170,6 +2170,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const [rules, setRules] = useState<Row[]>([]);
   const [sources, setSources] = useState<Row[]>([]);
+  const [sourceCursor, setSourceCursor] = useState<{ date: string; id: string; kind: string } | null>(null);
   const [advances, setAdvances] = useState<Row[]>([]);
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -2183,10 +2184,23 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
       request("spp-rules?" + new URLSearchParams({ entity })),
       request("spp-advances?" + new URLSearchParams({ entity })),
     ]);
-    setRules(r.rules || []); setSources(r.sources || []);
+    setRules(r.rules || []); setSources(r.sources || []); setSourceCursor(r.nextCursor || null);
     setAdvances(Array.isArray(a) ? a : []);
   }, [entity]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+  async function loadMoreSources() {
+    if (!sourceCursor || busy) return;
+    setBusy(true); setError("");
+    try {
+      const result = await request("spp-rules?" + new URLSearchParams({ entity, ...sourceCursor }));
+      setSources(old => {
+        const keys = new Set(old.map(s => s.source_kind + ":" + s.source_id));
+        return [...old, ...(result.sources || []).filter((s: Row) => !keys.has(s.source_kind + ":" + s.source_id))];
+      });
+      setSourceCursor(result.nextCursor || null);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
   async function mutate(payload: Row) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -2253,6 +2267,8 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
     <h3 className="font-semibold">Aturan dan jurnal SPP</h3>
     <p className="text-sm text-slate-500">Aturan memerlukan persetujuan pengguna lain. Pembuatan jurnal menghasilkan rancangan untuk ditinjau sebelum posting.</p>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+    {sourceCursor && can("erp.action.create-journal") && <button type="button" className={button}
+      disabled={busy} onClick={() => void loadMoreSources()}>Muat sumber SPP lebih lama</button>}
     {can("erp.action.manage-accounting") && entity && <div className="flex flex-wrap items-end gap-2">
       <Select value={form.event || ""} onChange={(v) => setForm({ event: v })} items={scenarios.filter((s) => s.id !== "recognition_advance")} placeholder="Kejadian" />
       <Select value={form.debitAccountId || ""} onChange={(v) => set("debitAccountId", v)} items={accounts.filter((a) => a.kind === scenario?.debit)} placeholder="Akun debit" />
