@@ -2,7 +2,7 @@ import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowDownRight, ArrowUpRight, CheckCircle2, Download, FileCheck2, Lock, LockOpen, Plus, RefreshCw, Upload, Wallet, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth, type AuthUser } from "../contexts/AuthContext";
 import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
 import { BulkBillStudents } from "../components/BulkBillStudents";
 import { FinanceInstallmentForm } from "../components/FinanceInstallmentForm";
@@ -24,6 +24,8 @@ import { FINANCE_ALL_UNITS, filterFinanceRowsByUnit, getFinanceUnitFilterOptions
 import { isRolePermissionAllowed } from "../rbac";
 import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, offlineBillAccess, saveOfflineBills } from "../lib/offlineFinanceBills";
 import { OFFLINE_PREF_CHANGED } from "../lib/offlineOutbox";
+import { canQueueFinanceExpense, clearOfflineExpenseOptions, loadOfflineExpenseOptions, queueFinanceExpense,
+  saveOfflineExpenseOptions } from "../lib/offlineFinanceExpenses";
 
 type Tab = "bills" | "expenses" | "ledger" | "gateway";
 type Bill = { id: string; santriId: string; subjectKey: string; santriName: string; grade: string; isCandidate?: boolean; type: string; period: string; amount: number; paidAmount: number; status: string; date: string; dueDate?: string | null; waivedAt?: string | null; discount?: { grossAmount: number; amount: number; reason: string }; unitId?: string | null; unitName?: string; paymentMethod?: string | null; proofFile?: string | null; proofAvailable?: boolean; uploadedAt?: string | null; rejectionReason?: string; receiptNo?: string | null; paidAt?: string | null; lastPaymentAmount?: number | null };
@@ -75,6 +77,46 @@ function statusText(value: string) {
   return map[value] || value;
 }
 
+function OfflineExpenseRequests({ user, options, reload }: {
+  user: AuthUser; options: NonNullable<Awaited<ReturnType<typeof loadOfflineExpenseOptions>>>; reload: () => void;
+}) {
+  const [form, setForm] = useState({ unitId: "", categoryReferenceId: "", description: "", amount: "", expenseDate: today(user.tenantTimeZone) });
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (key: keyof typeof form, value: string) => setForm(old => ({ ...old, [key]: value }));
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(""); setMessage("");
+    try {
+      if (!options.units.some(x => x.id === form.unitId) || !options.categories.some(x => x.id === form.categoryReferenceId))
+        throw new Error("Pilih unit dan kategori dari daftar tersimpan.");
+      const draft = { ...form, description: form.description.trim(), amount: Number(form.amount) };
+      const lease = await pendingMutationIds.acquire("finance:create-expense", { tenantId: user.tenantId, actorId: user.uid, payload: draft });
+      await queueFinanceExpense(user, lease.requestId, draft);
+      lease.clear();
+      setForm(old => ({ ...old, description: "", amount: "" }));
+      setMessage("Pengajuan masuk antrean dan akan dikirim saat layanan tersedia.");
+    } catch (e) { setError(toERPUserMessage(e, "Pengajuan belum dapat diantrekan.")); }
+    finally { setBusy(false); }
+  };
+  return <main className="mx-auto max-w-3xl space-y-4 pb-10">
+    <header className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">Pengajuan pengeluaran</h1>
+      <button className="rounded-lg border border-slate-400 px-3 py-2 text-sm" onClick={reload}>Muat ulang</button></header>
+    <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Mode luring · Pilihan disimpan {new Date(options.savedAt).toLocaleString("id-ID")}. Pengajuan akan diperiksa saat koneksi pulih.</p>
+    {message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}
+    <form onSubmit={submit} className="grid gap-3 rounded-xl border border-slate-400/40 p-4">
+      <label>Unit organisasi<select required className="block w-full rounded-lg border border-slate-400 p-2" value={form.unitId} onChange={e => set("unitId", e.target.value)}>
+        <option value="">Pilih unit</option>{options.units.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      <label>Kategori<select required className="block w-full rounded-lg border border-slate-400 p-2" value={form.categoryReferenceId} onChange={e => set("categoryReferenceId", e.target.value)}>
+        <option value="">Pilih kategori</option>{options.categories.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      <label>Uraian<textarea required maxLength={1000} className="block w-full rounded-lg border border-slate-400 p-2" value={form.description} onChange={e => set("description", e.target.value)} /></label>
+      <label>Nominal (Rp)<input required type="number" min="1" step="1" className="block w-full rounded-lg border border-slate-400 p-2" value={form.amount} onChange={e => set("amount", e.target.value)} /></label>
+      <label>Tanggal<input required type="date" className="block w-full rounded-lg border border-slate-400 p-2" value={form.expenseDate} onChange={e => set("expenseDate", e.target.value)} /></label>
+      <button disabled={busy || !options.units.length || !options.categories.length} className="rounded-lg bg-emerald-700 p-2 font-semibold text-white disabled:opacity-50">Antrekan pengajuan</button>
+    </form>
+  </main>;
+}
+
 export function SupabaseFinanceManager() {
   const { role, user } = useAuth();
   const isAdmin = role === "Admin" || role === "SuperAdmin";
@@ -101,6 +143,7 @@ export function SupabaseFinanceManager() {
   const isSupportedRole = ["Admin", "SuperAdmin", "Walisantri", "Ustadz"].includes(role) || (role === "Pegawai" && canRequestExpense);
   const [snapshot, setSnapshot] = useState<Snapshot>(emptySnapshot);
   const [offlineBills, setOfflineBills] = useState<Awaited<ReturnType<typeof loadOfflineBills>>>(null);
+  const [offlineExpenseOptions, setOfflineExpenseOptions] = useState<Awaited<ReturnType<typeof loadOfflineExpenseOptions>>>(null);
   const [offlineQuery, setOfflineQuery] = useState("");
   const [preferenceVersion, setPreferenceVersion] = useState(0);
   const refreshGeneration = useRef(0);
@@ -135,6 +178,16 @@ export function SupabaseFinanceManager() {
     } catch (error) {
       const unavailable = error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")
         || (error instanceof FinanceHttpError && [502, 503, 504].includes(error.status) && error.code !== "FEATURE_UNAVAILABLE");
+      if (allowOffline && unavailable && user) {
+        const [bills, expenses] = await Promise.all([
+          canReadOfflineBills(user) ? loadOfflineBills(user).catch(() => null) : null,
+          canQueueFinanceExpense(user) ? loadOfflineExpenseOptions(user).catch(() => null) : null,
+        ]);
+        if (generation !== refreshGeneration.current) return;
+        if (bills || expenses) {
+          setSnapshot(emptySnapshot); setOfflineBills(bills); setOfflineExpenseOptions(expenses); setError(""); return;
+        }
+      }
       if (allowOffline && unavailable && user && canReadOfflineBills(user)) {
         const saved = await loadOfflineBills(user).catch(() => null);
         if (generation !== refreshGeneration.current) return;
@@ -143,14 +196,17 @@ export function SupabaseFinanceManager() {
       if (user && error instanceof FinanceHttpError
         && ([401, 403, 404].includes(error.status) || error.code === "FEATURE_UNAVAILABLE")) {
         await invalidateOfflineBills(user).catch(() => {});
+        await clearOfflineExpenseOptions(user).catch(() => {});
       }
       if (generation !== refreshGeneration.current) return;
       setOfflineBills(null);
+      setOfflineExpenseOptions(null);
       if (allowOffline) setSnapshot(emptySnapshot);
       throw error;
     }
     if (generation !== refreshGeneration.current) return;
     setOfflineBills(null);
+    setOfflineExpenseOptions(null);
     setError("");
     setSnapshot({
       bills: Array.isArray(result.bills) ? result.bills : [],
@@ -163,6 +219,11 @@ export function SupabaseFinanceManager() {
       financeLocked: result.financeLocked === true,
     });
     if (user && canReadOfflineBills(user) && Array.isArray(result.bills)) void saveOfflineBills(user, result.bills).catch(() => {});
+    if (user && canQueueFinanceExpense(user)) {
+      if (result.financeLocked === true) void clearOfflineExpenseOptions(user).catch(() => {});
+      else if (Array.isArray(result.units) && Array.isArray(result.expenseCategories))
+        void saveOfflineExpenseOptions(user, result.units, result.expenseCategories).catch(() => {});
+    }
   }, [user]);
 
   useEffect(() => {
@@ -187,10 +248,10 @@ export function SupabaseFinanceManager() {
     };
   }, [refresh]);
   useEffect(() => {
-    if (!offlineBills) return;
+    if (!offlineBills && !offlineExpenseOptions) return;
     const timer = window.setInterval(() => { void refresh(true).catch(e => setError(toERPUserMessage(e, "Data keuangan belum dapat dimuat."))); }, 30000);
     return () => window.clearInterval(timer);
-  }, [offlineBills, refresh]);
+  }, [offlineBills, offlineExpenseOptions, refresh]);
 
   useEffect(() => {
     if (role === "Walisantri") setTab("bills");
@@ -271,11 +332,26 @@ export function SupabaseFinanceManager() {
         categoryReferenceId: expenseForm.categoryReferenceId, description: expenseForm.description.trim(),
         amount: Number(expenseForm.amount), unitId: expenseForm.unitId, expenseDate: expenseDateRef.current,
       };
-      await runIdempotentFinanceMutation("create-expense", user?.tenantId || "", user?.uid || "", expense, (clientRequestId) =>
-        requestFinance("/api/finance/expenses", { method: "POST", body: JSON.stringify({ expense: { ...expense, clientRequestId } }) }));
+      let queued = false;
+      await runIdempotentFinanceMutation("create-expense", user?.tenantId || "", user?.uid || "", expense, async (clientRequestId) => {
+        try {
+          if (!navigator.onLine) throw new TypeError("Offline");
+          return await requestFinance("/api/finance/expenses", { method: "POST", signal: AbortSignal.timeout(20000),
+            body: JSON.stringify({ expense: { ...expense, clientRequestId } }) });
+        } catch (e) {
+          const unavailable = e instanceof TypeError || (e instanceof DOMException && e.name === "TimeoutError")
+            || (e instanceof FinanceHttpError && [502, 503, 504].includes(e.status) && e.code !== "FEATURE_UNAVAILABLE");
+          const options = user && unavailable ? await loadOfflineExpenseOptions(user).catch(() => null) : null;
+          if (!user || !options?.units.some(x => x.id === expense.unitId)
+            || !options.categories.some(x => x.id === expense.categoryReferenceId)) throw e;
+          await queueFinanceExpense(user, clientRequestId, expense); queued = true;
+          return null;
+        }
+      });
       setCreateType(null); setExpenseForm({ categoryReferenceId: "", description: "", amount: "", unitId: snapshot.units[0]?.id || "" });
       expenseDateRef.current = today(user?.tenantTimeZone);
-      await refreshAfterMutation("Pengajuan pengeluaran tersimpan untuk diperiksa.");
+      if (queued) { setToast("Pengajuan masuk antrean lokal dan akan dikirim saat layanan tersedia."); await refresh(true).catch(() => {}); }
+      else await refreshAfterMutation("Pengajuan pengeluaran tersimpan untuk diperiksa.");
     } catch (saveError: any) { setError(toERPUserMessage(saveError, "Pengajuan pengeluaran gagal disimpan.")); }
     finally { setSaving(false); }
   };
@@ -377,6 +453,13 @@ export function SupabaseFinanceManager() {
   ].filter((item) => isRolePermissionAllowed(role, `finance.tab.${item.id}`, user?.modulePermissions));
   const effectiveFinanceTab = financeTabs.some((item) => item.id === tab) ? tab : (financeTabs[0]?.id || "bills");
   if (!isSupportedRole) return <main className="mx-auto max-w-5xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-100">Akses Keuangan tidak diberikan untuk akun ini.</main>;
+  if (offlineExpenseOptions && user && canQueueFinanceExpense(user) && (!offlineBills || tab === "expenses")) {
+    return <>
+      {offlineBills && <button className="mb-3 rounded-lg border border-slate-400 px-3 py-2 text-sm" onClick={() => setTab("bills")}>Lihat tagihan tersimpan</button>}
+      <OfflineExpenseRequests key={user.uid} user={user} options={offlineExpenseOptions}
+        reload={() => void refresh(true).catch(e => setError(toERPUserMessage(e, "Data belum dapat dimuat.")))} />
+    </>;
+  }
   if (offlineBills && user && canReadOfflineBills(user) && offlineBills.access === offlineBillAccess(user)) {
     const term = offlineQuery.trim().toLocaleLowerCase("id-ID");
     const rows = offlineBills.bills.filter(b => !term || [b.santriName, b.type, b.period, b.unitName]
@@ -386,6 +469,8 @@ export function SupabaseFinanceManager() {
         <h1 className="text-2xl font-semibold">Tagihan tersimpan</h1>
         <button type="button" className="rounded-lg border border-slate-400 px-3 py-2 text-sm" onClick={() => void refresh(true).catch(e => setError(toERPUserMessage(e, "Tagihan belum dapat dimuat.")))}>Muat ulang</button>
       </header>
+      {offlineExpenseOptions && canQueueFinanceExpense(user) && <button className="rounded-lg border border-slate-400 px-3 py-2 text-sm"
+        onClick={() => setTab("expenses")}>Ajukan pengeluaran</button>}
       <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Mode baca luring · Disimpan {new Date(offlineBills.savedAt).toLocaleString("id-ID")}. Status dapat berubah. Pembayaran, bukti, dan perubahan memerlukan koneksi.{offlineBills.partial && " Daftar ini sebagian."}</p>
       <input aria-label="Cari tagihan tersimpan" placeholder="Cari santri, jenis atau periode" value={offlineQuery} onChange={e => setOfflineQuery(e.target.value)}
         className="w-full rounded-lg border border-slate-400 bg-transparent px-3 py-2 text-sm" />

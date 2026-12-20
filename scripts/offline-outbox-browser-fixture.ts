@@ -16,6 +16,8 @@ import { canQueueLmsSubmission, loadOfflineLmsSubmissions, projectOfflineLmsAssi
 import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
 import { canQueueBoardingDiscipline, loadOfflineDisciplineStudents, projectDisciplineStudents, saveOfflineDisciplineStudents } from "../src/lib/offlineBoardingDiscipline";
 import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
+import { canQueueFinanceExpense, clearOfflineExpenseOptions, loadOfflineExpenseOptions, projectExpenseOptions,
+  queueFinanceExpense, saveOfflineExpenseOptions } from "../src/lib/offlineFinanceExpenses";
 import { clearCbtDraft, loadCbtDraft, openCbtDraftTab, resolveCbtDraft, saveCbtDraft } from "../src/lib/offlineCbtDraft";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -36,6 +38,27 @@ async function run() {
   assert(retryDelayWithJitter(1, 0) === 1500 && retryDelayWithJitter(1, 1) === 2000
     && retryDelayWithJitter(100, 1) === 300000, "jitter bounds");
   setOfflineDeviceEnabled(scope, true);
+  const expenseUser = { uid: scope.actorId, tenantId: scope.tenantId, role: "Pegawai" as const, unitId: "unit-a",
+    modulePermissions: { finance: true, "finance.tab.expenses": true, "finance.field.expense-requests": true,
+      "finance.action.submit-expense": true } };
+  const unit = crypto.randomUUID(), category = crypto.randomUUID(), expenseId = crypto.randomUUID();
+  assert(canQueueFinanceExpense(expenseUser), "expense permission");
+  assert(!canQueueFinanceExpense({ ...expenseUser, modulePermissions: { ...expenseUser.modulePermissions, "finance.action.submit-expense": false } }), "expense permission revoked");
+  assert(projectExpenseOptions([{ id: unit, name: "Unit", extra: "private" }, { id: "bad", name: "Bad" }]).length === 1, "expense projection");
+  await saveOfflineExpenseOptions(expenseUser, [{ id: unit, name: "Unit" }], [{ id: category, name: "Kategori" }]);
+  assert((await loadOfflineExpenseOptions(expenseUser))?.units[0].id === unit, "expense reference");
+  assert(await loadOfflineExpenseOptions({ ...expenseUser, uid: other.actorId }) === null, "expense account isolation");
+  assert(await loadOfflineExpenseOptions({ ...expenseUser, unitId: "unit-b" }) === null, "expense unit isolation");
+  await queueFinanceExpense(expenseUser, expenseId, { unitId: unit, categoryReferenceId: category, description: "Uji",
+    amount: 100, expenseDate: "2027-01-01" });
+  assert((await readQueuedOffline(other, "finance-expense")).length === 0, "expense queue isolation");
+  await syncOfflineOperations(scope, async (kind, payload) => {
+    assert(kind === "finance-expense" && payload.clientRequestId === expenseId && payload.amount === 100, "expense replay");
+    return 201;
+  });
+  assert((await readQueuedOffline(scope, "finance-expense")).length === 0, "expense acknowledged");
+  await clearOfflineExpenseOptions(expenseUser);
+  assert(await loadOfflineExpenseOptions(expenseUser) === null, "expense reference cleared");
   const tab = await openCbtDraftTab();
   assert(tab, "CBT draft tab lock");
   const duplicated = await openCbtDraftTab();
