@@ -228,7 +228,7 @@ import {
   mutateSupabaseFinanceBudget,
   SupabaseFinanceBudgetError,
 } from "./src/server/supabaseFinanceBudget";
-import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxReconciliation, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, accountingBankStatement, mutateAccountingBank, accountingDonations, mutateAccountingDonation, accountingDonationReconciliation } from "./src/server/supabaseAccounting";
+import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxReconciliation, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppAdvancePage, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, accountingBankStatement, mutateAccountingBank, accountingDonations, mutateAccountingDonation, accountingDonationReconciliation } from "./src/server/supabaseAccounting";
 import { accountingExpenseNatureList, accountingExpenseNaturePreview, mutateAccountingExpenseNature } from "./src/server/supabaseAccounting";
 import { accountingIndirectList, accountingIndirectPreview, mutateAccountingIndirect, accountingManagementMeasures, mutateAccountingManagementMeasure, studentSavingsSnapshot, mutateStudentSavings,
   studentSavingsClassOptions, submitStudentSavingsBulk } from "./src/server/supabaseAccounting";
@@ -3888,6 +3888,14 @@ async function startServer() {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       for (const id of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) accountingPermission(actor, id);
       return res.json(await accountingSppAdvances(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/spp-advance-page", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of ["erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) accountingPermission(actor, id);
+      return res.json(await accountingSppAdvancePage(actor, req.query));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/spp-mutations", requireAuth, async (req, res) => {

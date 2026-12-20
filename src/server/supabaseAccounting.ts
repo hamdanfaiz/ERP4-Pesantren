@@ -281,6 +281,18 @@ export async function accountingSppAdvances(actor: Actor, entity: unknown) {
   const auth = args(actor);
   return rpc("accounting_spp_advance_candidates", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
 }
+export async function accountingSppAdvancePage(actor: Actor, query: Record<string, unknown>) {
+  const { entity, date, id } = query;
+  const empty = date == null && id == null;
+  const validDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    && Number.isFinite(Date.parse(date)) && new Date(date + "T00:00:00Z").toISOString().slice(0, 10) === date;
+  if (!isAccountingId(entity) || (!empty && (!validDate || !isAccountingId(id)))) {
+    throw new AccountingError(400, "Posisi daftar penerimaan tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_spp_advance_page", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: entity, cursor_date: empty ? null : date, cursor_id: empty ? null : id, page_size: 100 });
+}
 export async function accountingSppReconciliation(actor: Actor, query: Record<string, unknown>) {
   const offset = Number(query.offset || 0);
   if (!isAccountingId(query.entity) || typeof query.cutoff !== "string" ||

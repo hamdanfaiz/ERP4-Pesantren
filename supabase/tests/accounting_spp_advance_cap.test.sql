@@ -27,7 +27,7 @@ DECLARE t uuid:='a8210000-0000-4000-8000-000000000001'; a uuid:='a8210000-0000-4
  c uuid:='a8210000-0000-4000-8000-000000000012'; u uuid:='a8210000-0000-4000-8000-000000000021';
  b uuid:='a8210000-0000-4000-8000-000000000301'; e uuid; cash uuid; receivable uuid; income uuid; liability uuid;
  rule_id uuid; accr_rule uuid; adv_rule uuid; j uuid; first_j uuid; rev uuid; src uuid; src1 uuid; src2 uuid; n int;
- p jsonb;
+ p jsonb; page_one jsonb; page_two jsonb; cursor_value jsonb;
 BEGIN
  e:=(accounting_mutate(t,a,'admin',gen_random_uuid(),'{"action":"create_entity","code":"CAP","name":"Uji"}')->>'id')::uuid;
  PERFORM accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','link_unit','entityId',e,'unitId',u));
@@ -61,6 +61,14 @@ BEGIN
    j:=(accounting_spp_mutate(t,a,'admin',gen_random_uuid(),p)->>'id')::uuid;
    PERFORM accounting_mutate(t,c,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',e,'id',j));
  END LOOP;
+ page_one:=accounting_spp_advance_page(t,a,'admin',e,NULL,NULL,1);
+ cursor_value:=page_one->'nextCursor';
+ IF jsonb_array_length(page_one->'sources')<>1 OR cursor_value IS NULL OR cursor_value='null'::jsonb THEN
+   RAISE EXCEPTION 'Halaman pertama penerimaan salah'; END IF;
+ page_two:=accounting_spp_advance_page(t,a,'admin',e,(cursor_value->>'date')::date,(cursor_value->>'id')::uuid,1);
+ IF jsonb_array_length(page_two->'sources')<>1 OR page_two->'nextCursor'<>'null'::jsonb
+   OR page_one->'sources'->0->>'source_id'=page_two->'sources'->0->>'source_id' THEN
+   RAISE EXCEPTION 'Halaman kedua penerimaan salah'; END IF;
  p:=jsonb_build_object('action','apply_advance','entityId',e,'sourceId',src1,'date','2027-02-02');
  first_j:=(accounting_spp_apply_advance(t,a,'admin',gen_random_uuid(),p)->>'id')::uuid;
  IF jsonb_array_length(accounting_spp_advance_candidates(t,a,'admin',e))<>0 THEN

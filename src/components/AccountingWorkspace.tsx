@@ -2172,6 +2172,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
   const [sources, setSources] = useState<Row[]>([]);
   const [sourceCursor, setSourceCursor] = useState<{ date: string; id: string; kind: string } | null>(null);
   const [advances, setAdvances] = useState<Row[]>([]);
+  const [advanceCursor, setAdvanceCursor] = useState<{ date: string; id: string } | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -2182,10 +2183,10 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
     if (!entity) return;
     const [r, a] = await Promise.all([
       request("spp-rules?" + new URLSearchParams({ entity })),
-      request("spp-advances?" + new URLSearchParams({ entity })),
+      request("spp-advance-page?" + new URLSearchParams({ entity })),
     ]);
     setRules(r.rules || []); setSources(r.sources || []); setSourceCursor(r.nextCursor || null);
-    setAdvances(Array.isArray(a) ? a : []);
+    setAdvances(a.sources || []); setAdvanceCursor(a.nextCursor || null);
   }, [entity]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
   async function loadMoreSources() {
@@ -2198,6 +2199,19 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
         return [...old, ...(result.sources || []).filter((s: Row) => !keys.has(s.source_kind + ":" + s.source_id))];
       });
       setSourceCursor(result.nextCursor || null);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  async function loadMoreAdvances() {
+    if (!advanceCursor || busy) return;
+    setBusy(true); setError("");
+    try {
+      const result = await request("spp-advance-page?" + new URLSearchParams({ entity, ...advanceCursor }));
+      setAdvances(old => {
+        const keys = new Set(old.map(s => s.source_id));
+        return [...old, ...(result.sources || []).filter((s: Row) => !keys.has(s.source_id))];
+      });
+      setAdvanceCursor(result.nextCursor || null);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -2324,6 +2338,8 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
     {can("erp.action.create-journal") && <div className="space-y-2">
       <h4 className="font-semibold">Penerapan penerimaan di muka</h4>
       <p className="text-sm text-slate-500">Terapkan penerimaan yang sudah terposting ke tagihan yang sudah diakru. Jurnal hasilnya memerlukan persetujuan terpisah.</p>
+      {advanceCursor && <button type="button" className={button} disabled={busy}
+        onClick={() => void loadMoreAdvances()}>Muat penerimaan di muka lebih lama</button>}
       <div className="flex flex-wrap items-end gap-2">
         <Select value={form.advanceSource || ""} onChange={(v) => set("advanceSource", v)} items={advances.map((a) => ({
           id: a.source_id, name: a.advance_date + " · " + money(a.amount) + " · " + a.bill_id.slice(0, 8),
