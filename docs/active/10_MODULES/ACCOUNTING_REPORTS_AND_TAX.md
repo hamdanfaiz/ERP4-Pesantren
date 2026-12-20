@@ -273,3 +273,7 @@ menelusuri tagihan dan penerimaan yang belum terhubung ke jurnal. Daftar
 ditampilkan per 200 sumber dengan urutan tanggal dan identitas yang stabil.
 Setelah membuat rancangan, daftar dimuat ulang dari halaman pertama. Periksa
 aturan dan tanggal jurnal sebelum menyetujui posting.
+
+Pada Penerapan penerimaan di muka, gunakan Muat penerimaan di muka lebih lama
+untuk melihat halaman berikutnya. Daftar hanya memuat penerimaan yang memenuhi
+batas akrual dan belum memiliki penerapan aktif.
