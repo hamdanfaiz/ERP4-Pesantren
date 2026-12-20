@@ -18,7 +18,7 @@ import { midtransConfigs, midtransNotificationConfig } from "./src/server/midtra
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
-import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mutateAccountingFixedAsset,
+import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mutateAccountingFixedAsset, accountingFixedAssetRollforward,
   accountingReleaseReport, mutateAccountingRelease,
   accountingBudget, mutateAccountingBudget, accountingFunds, accountingRestrictedFundReport, accountingRestrictedFundActivity, mutateAccountingFund, accountingConsolidation, mutateAccountingConsolidation,
   accountingExpenses, mutateAccountingExpense, accountingCooperative, mutateAccountingCooperative,
@@ -4167,6 +4167,14 @@ async function startServer() {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       for (const id of accountingAssetPermissions) accountingPermission(actor, id);
       return res.json(await accountingFixedAssets(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/fixed-asset-rollforward", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      for (const id of accountingAssetPermissions) accountingPermission(actor, id);
+      return res.json(await accountingFixedAssetRollforward(actor, req.query));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/fixed-asset-mutations", requireAuth, async (req, res) => {
