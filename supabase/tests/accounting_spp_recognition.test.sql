@@ -38,6 +38,13 @@ BEGIN
    'effectiveOn',d,'debitAccountId',cash,'creditAccountId',income,'rationale','Kebijakan uji'))->>'id')::uuid;
  PERFORM accounting_spp_mutate(t,c,'admin',gen_random_uuid(),jsonb_build_object('action','approve_rule','entityId',e,'id',rule));
  p:=jsonb_build_object('action','recognize_accrual','entityId',e,'ruleId',rule,'sourceId',b,'date',d,'evidence','Berita acara uji');
+ IF has_function_privilege('service_role','public.accounting_spp_mutate(uuid,uuid,text,uuid,jsonb)','EXECUTE') THEN
+   RAISE EXCEPTION 'Jalur lama masih dapat diakses layanan'; END IF;
+ BEGIN
+   PERFORM accounting_spp_mutate_guarded(t,a,'admin',gen_random_uuid(),
+     jsonb_build_object('action','create_from_source','entityId',e,'ruleId',rule,'sourceId',b,'date',d,'description','Tanpa bukti'));
+   RAISE EXCEPTION 'Akrual tanpa bukti diterima' USING ERRCODE='PZ001';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN NULL; END;
  BEGIN
    PERFORM accounting_spp_recognize_accrual(t,a,'admin',gen_random_uuid(),p||jsonb_build_object('evidence',''));
    RAISE EXCEPTION 'Bukti kosong diterima' USING ERRCODE='PZ001';
