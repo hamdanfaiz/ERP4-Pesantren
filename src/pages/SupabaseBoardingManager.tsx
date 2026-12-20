@@ -44,6 +44,8 @@ export function SupabaseBoardingManager() {
   const tabs = visibleSections;
   if (!selected) return <section role="status" className="erp-boarding-theme rounded-xl border border-slate-200 p-6 text-sm text-slate-600 dark:border-white/10 dark:text-slate-300">Tidak ada bagian Asrama yang tersedia untuk akun ini.</section>;
   return <div className="erp-boarding-theme space-y-5">
+    <header><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Boarding</h1>
+      <p className="mt-1 text-sm text-slate-500">Kelola penempatan dan kegiatan asrama.</p></header>
     <ERPTabs tabs={tabs} value={selected.id} onChange={(id) => setSection(id as Section)} ariaLabel="Navigasi modul Asrama" />
     {!selected.enabled ? <UnavailableSection label={selected.label} />
       : selected.id === "rooms" ? <SupabaseBoardingRoomsManager key={`${role}:${user?.uid || ""}`} />

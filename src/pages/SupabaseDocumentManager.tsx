@@ -271,7 +271,7 @@ export function SupabaseDocumentManager() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">Administrasi pesantren</p>
-          <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">Dokumen Digital</h1>
+          <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">E-Document</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">Catat surat masuk, surat keluar, dan dokumen internal dengan alur telaah serta arsip per pesantren.</p>
         </div>
         <div className="flex flex-wrap gap-2">

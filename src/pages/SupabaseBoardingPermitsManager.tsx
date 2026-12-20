@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -170,7 +171,7 @@ export function SupabaseBoardingPermitsManager() {
         returnTime: form.returnTime,
       };
       const scope = { tenantId: user.tenantId, actorId: user.uid };
-      if (offlineDeviceEnabled(scope)) {
+      if (!serviceIsOnline() && offlineDeviceEnabled(scope)) {
         let reference = await loadOfflinePermitStudents(user);
         if (!reference && !cached) {
           await refresh();

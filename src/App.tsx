@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
 import { useAuth } from './contexts/AuthContext';
@@ -11,6 +11,7 @@ const PasswordRecoveryView = React.lazy(() => import('./pages/PasswordRecoveryVi
 import { ModulePlaceholder } from './pages/ModulePlaceholder';
 import { ForcePasswordChangeModal } from './components/ForcePasswordChangeModal';
 import { ModuleErrorBoundary } from './components/ModuleErrorBoundary';
+import { PageReportActions } from './components/PageReportActions';
 import { Tenant, ModuleId } from './types';
 import { ROLE_MODULES } from './rbac';
 import { useSystemSettings } from './hooks/useSystemSettings';
@@ -45,35 +46,36 @@ const SupabaseEnterpriseUnitsManager = React.lazy(() => import('./pages/Supabase
 const UserManagementView = React.lazy(() => import('./pages/UserManagementView').then((module) => ({ default: module.UserManagementView })));
 
 const MODULE_LABELS: Record<ModuleId, string> = {
-  dashboard: 'Ringkasan',
-  'master-data': 'Data Induk',
-  ppdb: 'Penerimaan Santri',
+  dashboard: 'Dashboard',
+  'master-data': 'Master Data',
+  ppdb: 'PPDB',
   tahfidz: 'Tahfidz',
-  boarding: 'Asrama',
-  finance: 'Keuangan',
-  communication: 'Pusat Komunikasi',
-  academic: 'Akademik Formal',
-  healthcare: 'Kesehatan',
-  cooperative: 'Koperasi',
-  hris: 'Sumber Daya Manusia',
-  document: 'Dokumen Digital',
-  library: 'Perpustakaan',
-  donation: 'Donasi dan Wakaf',
+  boarding: 'Boarding',
+  finance: 'Finance & Billing',
+  communication: 'Communications',
+  academic: 'Academic',
+  healthcare: 'Clinic',
+  cooperative: 'Canteen',
+  hris: 'HCM',
+  document: 'E-Document',
+  library: 'Library',
+  donation: 'ZIZWAF',
   laundry: 'Laundry',
   settings: 'Pengaturan',
-  enterprise: 'Manajemen Multi-Unit',
-  erp: 'Keuangan dan Anggaran',
-  ga: 'Sarana dan Prasarana',
-  alumni: 'Data Alumni',
-  crm: 'Relasi Wali dan Donatur',
-  lms: 'Pembelajaran',
-  intelligence: 'Pusat Data Analitik',
+  enterprise: 'Multi-unit',
+  erp: 'Finance & Budget',
+  ga: 'Asset',
+  alumni: 'Alumni',
+  crm: 'Donor',
+  lms: 'LMS',
+  intelligence: 'Research Center',
   marketplace: 'Marketplace',
-  cbt: 'Ujian Berbasis Komputer',
-  users: 'Manajemen Pengguna',
+  cbt: 'CBT',
+  users: 'Users',
 };
 
 export default function App() {
+  const moduleContent = useRef<HTMLDivElement>(null);
   const { role, user, completeGuardianInvitation, completeGuardianRegistration, completePasswordRecovery } = useAuth();
   const [guardianInviteToken, setGuardianInviteToken] = useState(() => new URLSearchParams(window.location.search).get('guardianInvite') || '');
   const [guardianRegistrationRoute, setGuardianRegistrationRoute] = useState(() => new URLSearchParams(window.location.search).has('guardianRegistration'));
@@ -92,6 +94,7 @@ export default function App() {
   ]);
   const { getUserAllowedModules, canAccessModule, general, orgInfo } = useSystemSettings();
   const [showLogin, setShowLogin] = useState(false);
+  const [mobileNavigation, setMobileNavigation] = useState(false);
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [branding, setBranding] = useState({
     logoUrl: '',
@@ -285,12 +288,14 @@ export default function App() {
   return (
     <div className="flex h-screen bg-transparent font-sans text-slate-700 dark:text-slate-300 overflow-hidden print:h-auto print:overflow-visible">
       <ForcePasswordChangeModal />
-      <Sidebar activeModule={activeModule} onNavigate={setActiveModule} branding={branding} />
+      <Sidebar activeModule={activeModule} onNavigate={setActiveModule} branding={branding} mobileOpen={mobileNavigation} onCloseMobile={() => setMobileNavigation(false)} />
       
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative bg-transparent print:h-auto print:overflow-visible print:bg-white print:text-black">
-        <Header currentTenant={currentTenant} branding={branding} onOpenCommunication={() => setActiveModule("communication")} />
+        <Header onOpenNavigation={() => setMobileNavigation(true)} navigationOpen={mobileNavigation} currentTenant={currentTenant} branding={branding} onOpenCommunication={() => setActiveModule("communication")} />
         
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:p-0 print:overflow-visible">
+          <PageReportActions root={moduleContent} moduleName={MODULE_LABELS[activeModule]} />
+          <div ref={moduleContent} key={activeModule}>
           <ModuleErrorBoundary key={`${activeModule}:${moduleStateScopeKey}`} moduleName={MODULE_LABELS[activeModule]}>
             <Suspense
               fallback={
@@ -302,6 +307,7 @@ export default function App() {
               {renderModule()}
             </Suspense>
           </ModuleErrorBoundary>
+          </div>
         </main>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { toERPUserMessage } from "../utils/userMessages";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -208,12 +209,12 @@ export function SupabaseLibraryManager() {
       if (!shown) { setSnapshot(emptySnapshot); setOfflineCatalog({ savedAt: 0, partial: false }); }
     }); };
     const connected = () => { setLoading(true); void refresh().catch(() => {}).finally(() => setLoading(false)); };
-    const synced = () => { if (navigator.onLine) void refresh().catch(() => {}); };
-    window.addEventListener("offline", disconnected); window.addEventListener("online", connected);
+    const synced = () => { if (serviceIsOnline()) void refresh().catch(() => {}); };
+    window.addEventListener("offline", disconnected); window.addEventListener("erp4:service-offline", disconnected); window.addEventListener("online", connected); window.addEventListener("erp4:service-online", connected);
     window.addEventListener(OUTBOX_SYNCED, synced);
     const preferenceChanged = () => { if (offlineCatalog) disconnected(); };
     window.addEventListener(OFFLINE_PREF_CHANGED, preferenceChanged);
-    return () => { window.removeEventListener("offline", disconnected); window.removeEventListener("online", connected);
+    return () => { window.removeEventListener("offline", disconnected); window.removeEventListener("erp4:service-offline", disconnected); window.removeEventListener("online", connected); window.removeEventListener("erp4:service-online", connected);
       window.removeEventListener(OUTBOX_SYNCED, synced);
       window.removeEventListener(OFFLINE_PREF_CHANGED, preferenceChanged); };
   }, [refresh, showOfflineCatalog, offlineCatalog]);
@@ -256,7 +257,7 @@ export function SupabaseLibraryManager() {
   };
 
   const libraryForCirculation = async () => {
-    if (!offlineCatalog && navigator.onLine) {
+    if (!offlineCatalog && serviceIsOnline()) {
       try { return await refresh(); }
       catch (e) { if (!(e instanceof TypeError || e instanceof LibraryRequestError && [502, 503, 504].includes(e.status))) throw e; }
     }
@@ -283,7 +284,7 @@ export function SupabaseLibraryManager() {
       return true;
     };
     const queueSafely = () => withLibraryQueueLock(scope, queue);
-    if (!navigator.onLine || offlineCatalog) return queueSafely();
+    if (!serviceIsOnline() || offlineCatalog) return queueSafely();
     if (offlineDeviceEnabled(scope) && (await listOfflineEntries(scope)).length) return queueSafely();
     try {
       const result = await requestLibrary(action === "checkout" ? "/api/library/checkout" : "/api/library/returns",
@@ -450,7 +451,7 @@ export function SupabaseLibraryManager() {
   return (
     <main className="mx-auto max-w-7xl space-y-6">
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
-        <div><div className="mb-2 inline-flex rounded-lg bg-slate-100 p-2.5 dark:bg-slate-800"><BookOpen className="h-5 w-5 text-slate-700 dark:text-slate-200" /></div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Perpustakaan</h1><p className="mt-1 text-sm text-slate-500">Kelola katalog dan peminjaman untuk pesantren ini.</p></div>
+        <div><div className="mb-2 inline-flex rounded-lg bg-slate-100 p-2.5 dark:bg-slate-800"><BookOpen className="h-5 w-5 text-slate-700 dark:text-slate-200" /></div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Library</h1><p className="mt-1 text-sm text-slate-500">Kelola katalog dan peminjaman untuk pesantren ini.</p></div>
         <div className="flex flex-wrap gap-2">{canManageCatalog && effectiveActiveTab === "catalog" && <button onClick={() => openBookForm()} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><Plus className="h-4 w-4" /> Tambah buku</button>}{canManageCirculation && effectiveActiveTab === "circulation" && <button onClick={openCheckoutForm} disabled={!snapshot.students.length || !snapshot.books.some((book) => book.availableCopies > 0)} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"><Plus className="h-4 w-4" /> Catat peminjaman</button>}{canManageDigitalAssets && digitalAssetsEnabled && effectiveActiveTab === "digital" && <button onClick={() => { setError(""); setDigitalAssetForm({ title: "", description: "" }); setDigitalAssetFile(null); setDigitalAssetModal(true); }} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"><UploadCloud className="h-4 w-4" /> Unggah berkas</button>}{effectiveActiveTab && <button onClick={() => { setLoading(true); setError(""); void refresh().catch((refreshError: any) => setError(toERPUserMessage(refreshError, "Data belum dapat dimuat."))).finally(() => setLoading(false)); }} aria-label="Muat ulang perpustakaan" className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><RefreshCw className="h-4 w-4" /></button>}</div>
       </header>
       {!offlineCatalog && <SupabaseModuleReferenceSettings domains={["library_book_category"]} />}

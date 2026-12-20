@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { toERPUserMessage } from "../utils/userMessages";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
@@ -324,7 +325,7 @@ export function SupabaseAcademicManager() {
       setSnapshot(EMPTY); setStudentRoster([]); setOfflineSchedule(saved);
     };
     try {
-      if (!navigator.onLine) { await showOffline(); return; }
+      if (!serviceIsOnline()) { await showOffline(); return; }
       const query = new URLSearchParams();
       if (unitFilter !== "all") query.set("unitId", unitFilter);
       const queryString = query.toString();
@@ -382,7 +383,7 @@ export function SupabaseAcademicManager() {
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    if (!user || !canQueueAssessment(user) || effectiveActiveTab !== "assessment" || !navigator.onLine
+    if (!user || !canQueueAssessment(user) || effectiveActiveTab !== "assessment" || !serviceIsOnline()
       || offlineSchedule !== undefined || !studentRoster.length || !snapshot.subjects.length
       || !snapshot.assessmentTypes.length || !offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })) return;
     let active = true;
@@ -400,7 +401,7 @@ export function SupabaseAcademicManager() {
     return () => { active = false; };
   }, [user, effectiveActiveTab, offlineSchedule, studentRoster, studentRosterPage.hasMore, studentSearch, snapshot]);
   useEffect(() => {
-    if (!user || !canQueueJournal(user) || !navigator.onLine || offlineSchedule !== undefined
+    if (!user || !canQueueJournal(user) || !serviceIsOnline() || offlineSchedule !== undefined
       || !snapshot.subjects.length || !snapshot.teachers.length
       || !offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })
       || (snapshot.unitsEnabled && !journalUnitId)) return;
@@ -421,12 +422,12 @@ export function SupabaseAcademicManager() {
   }, [user, snapshot, journalUnitId, isAdmin, offlineSchedule]);
   useEffect(() => {
     const reload = () => { void refresh(); };
-    window.addEventListener("online", reload); window.addEventListener("offline", reload);
+    window.addEventListener("online", reload); window.addEventListener("erp4:service-online", reload); window.addEventListener("offline", reload); window.addEventListener("erp4:service-offline", reload);
     window.addEventListener(OFFLINE_PREF_CHANGED, reload);
     window.addEventListener(OUTBOX_SYNCED, reload);
     const storage = (event: StorageEvent) => { if (event.key?.startsWith("erp4.offline-enabled.")) reload(); };
     window.addEventListener("storage", storage);
-    return () => { window.removeEventListener("online", reload); window.removeEventListener("offline", reload);
+    return () => { window.removeEventListener("online", reload); window.removeEventListener("erp4:service-online", reload); window.removeEventListener("offline", reload); window.removeEventListener("erp4:service-offline", reload);
       window.removeEventListener(OFFLINE_PREF_CHANGED, reload); window.removeEventListener(OUTBOX_SYNCED, reload); window.removeEventListener("storage", storage); };
   }, [refresh]);
   useEffect(() => {
@@ -569,7 +570,7 @@ export function SupabaseAcademicManager() {
         ...(snapshot.unitsEnabled && effectiveActiveTab === "schedule" && isAdmin ? { organizationUnitId: scheduleUnitId } : {}),
         ...(snapshot.unitsEnabled && effectiveActiveTab === "journal" && isAdmin ? { organizationUnitId: journalUnitId } : {}),
       };
-      if (effectiveActiveTab === "journal" && user
+      if (effectiveActiveTab === "journal" && user && !serviceIsOnline()
         && offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid })) {
         await queueAcademicJournal(user, { ...payload, clientRequestId: crypto.randomUUID() });
         setJournal((current) => ({ ...current, organizationUnitId: journalUnitId, topic: "", competency: "", attendancePresent: "", attendanceAbsent: "", attendanceExcused: "" }));
@@ -748,7 +749,7 @@ export function SupabaseAcademicManager() {
 
   return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div><div className="mb-2 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200"><ShieldCheck className="h-3.5 w-3.5" />Data pesantren</div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">Akademik</h1><p className="mt-1 text-sm text-slate-500">Jadwal KBM, jurnal pengajaran, dan penilaian tersimpan.</p></div>
+      <div><div className="mb-2 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200"><ShieldCheck className="h-3.5 w-3.5" />Data pesantren</div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">Academic</h1><p className="mt-1 text-sm text-slate-500">Jadwal KBM, jurnal pengajaran, dan penilaian tersimpan.</p></div>
       <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button>
     </header>
 

@@ -712,7 +712,7 @@ export function UserManagementView() {
             <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
               <Users className="w-5 h-5" />
             </span>
-            <h1 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight">Manajemen Pengguna & Akses</h1>
+            <h1 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight">Users</h1>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center gap-1.5">
               <Building2 className="w-3 h-3" />
               Pesantren: {currentActor?.tenantName || 'Pesantren aktif'}

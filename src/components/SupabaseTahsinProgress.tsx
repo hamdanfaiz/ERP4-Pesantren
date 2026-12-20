@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { useEffect, useState } from "react";
 import { TahfidzStudentSearchSelect, type TahfidzStudentSearchPage } from "./TahfidzStudentSearchSelect";
 import { pendingMutationIds } from "../utils/pendingMutationId";
@@ -46,13 +47,13 @@ export function SupabaseTahsinProgress({ scopeKey, canRecord, students, timeZone
     refresh();
     window.addEventListener(OUTBOX_CHANGED, refresh);
     window.addEventListener(OUTBOX_SYNCED, synced);
-    window.addEventListener("online", synced);
-    return () => { active = false; window.removeEventListener(OUTBOX_CHANGED, refresh); window.removeEventListener(OUTBOX_SYNCED, synced); window.removeEventListener("online", synced); };
+    window.addEventListener("online", synced); window.addEventListener("erp4:service-online", synced);
+    return () => { active = false; window.removeEventListener(OUTBOX_CHANGED, refresh); window.removeEventListener(OUTBOX_SYNCED, synced); window.removeEventListener("online", synced); window.removeEventListener("erp4:service-online", synced); };
   }, [tenantId, actorId]);
   useEffect(() => {
     let active = true;
     setEntries([]); setCursor(null); setError("");
-    if (!navigator.onLine) return () => { active = false; };
+    if (!serviceIsOnline()) return () => { active = false; };
     void request("/api/tahfidz/tahsin").then(page => {
       if (!active) return;
       if (!Array.isArray(page.records)) throw new Error("Riwayat tahsin belum dapat dimuat.");
@@ -80,11 +81,11 @@ export function SupabaseTahsinProgress({ scopeKey, canRecord, students, timeZone
     try {
       const lease = await pendingMutationIds.acquire("erp:tahsin", { scopeKey, ...payload });
       const record = { ...payload, clientRequestId: lease.requestId };
-      if (offlineScope && offlineDeviceEnabled(offlineScope)) {
+      if (!serviceIsOnline() && offlineScope && offlineDeviceEnabled(offlineScope)) {
         await enqueueOffline(offlineScope, lease.requestId, "tahsin", record);
         setNotice("Catatan tahsin masuk antrean lokal untuk disinkronkan.");
       } else {
-        if (!navigator.onLine) throw new Error("Mode luring belum diaktifkan.");
+        if (!serviceIsOnline()) throw new Error("Mode luring belum diaktifkan.");
         await request("/api/tahfidz/tahsin", { method: "POST", body: JSON.stringify(record) });
         setNotice("Catatan tahsin berhasil disimpan.");
         setReload(value => value + 1);

@@ -1,0 +1,51 @@
+import type { ExportTable } from "./accountingReportExport";
+
+export function printReport(report: ExportTable) {
+  const frame = document.createElement("iframe");
+  frame.setAttribute("title", "Pratinjau cetak");
+  frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument;
+  const win = frame.contentWindow;
+  if (!doc || !win) { frame.remove(); throw new Error("Pratinjau cetak belum tersedia."); }
+  doc.open();
+  doc.write("<!doctype html><html lang='id'><head><meta charset='utf-8'></head><body></body></html>");
+  doc.close();
+  const style = doc.createElement("style");
+  style.textContent = `
+    @page { size: A4 ${report.headers.length > 5 ? "landscape" : "portrait"}; margin: 16mm 14mm; }
+    * { box-sizing: border-box; } body { font: 10pt/1.45 Arial, sans-serif; color: #172b25; margin: 0; }
+    header { border-bottom: 2px solid #08775c; padding-bottom: 10pt; margin-bottom: 14pt; }
+    .brand { font-size: 9pt; font-weight: bold; letter-spacing: .12em; color: #08775c; }
+    h1 { font-size: 20pt; margin: 6pt 0 2pt; } h2 { font-size: 13pt; margin: 15pt 0 5pt; }
+    p { margin: 3pt 0; } .meta { color: #50635a; font-size: 9pt; }
+    table { width: 100%; border-collapse: collapse; margin: 7pt 0 12pt; table-layout: auto; }
+    thead { display: table-header-group; } th { background: #e3eee8; color: #183e30; text-align: left; }
+    th, td { padding: 5pt 6pt; border-bottom: 1px solid #cbd8d0; overflow-wrap: anywhere; vertical-align: top; }
+    tr { break-inside: avoid; } tbody tr:nth-child(even) { background: #f4f7f5; }
+    .notes { border-top: 1px solid #cbd8d0; padding-top: 8pt; white-space: pre-wrap; }
+  `;
+  doc.head.appendChild(style);
+  const add = (parent: Element, tag: string, value: string, className = "") => {
+    const node = doc.createElement(tag); node.textContent = value; if (className) node.className = className;
+    parent.appendChild(node); return node;
+  };
+  const header = doc.createElement("header"); doc.body.appendChild(header);
+  add(header, "div", "ERP4 PESANTREN", "brand"); add(header, "h1", report.title);
+  add(header, "p", report.subtitle, "meta");
+  add(header, "p", "Dicetak " + new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short" }).format(new Date()), "meta");
+  const table = (headers: string[], rows: ExportTable["rows"]) => {
+    const node = doc.createElement("table"), head = doc.createElement("thead"), body = doc.createElement("tbody");
+    const hr = doc.createElement("tr"); headers.forEach(h => add(hr, "th", h)); head.appendChild(hr); node.append(head, body);
+    rows.forEach(row => { const tr = doc.createElement("tr"); row.forEach(cell => add(tr, "td", cell.text)); body.appendChild(tr); });
+    doc.body.appendChild(node);
+  };
+  if (report.summary?.length) { add(doc.body, "h2", "Ringkasan"); report.summary.forEach(s => add(doc.body, "p", s)); }
+  table(report.headers, report.rows);
+  report.sections?.forEach(section => { add(doc.body, "h2", section.title); table(section.headers, section.rows); });
+  if (report.notes) { add(doc.body, "h2", "Catatan"); add(doc.body, "p", report.notes, "notes"); }
+  const cleanup = () => frame.remove();
+  win.addEventListener("afterprint", cleanup, { once: true });
+  window.setTimeout(() => { if (frame.isConnected) { try { win.focus(); win.print(); } catch { cleanup(); } } }, 100);
+  window.setTimeout(cleanup, 120000);
+}

@@ -1,6 +1,6 @@
 import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Archive, Check, Loader2, Plus, RefreshCw, Save, X } from "lucide-react";
+import { AlertCircle, Archive, Check, ChevronDown, Loader2, Plus, RefreshCw, Save, Settings2, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { ERPTabs } from "./ERPDesignSystem";
 import {
@@ -158,11 +158,15 @@ export function SupabaseModuleReferenceSettings({ domains, onSaved, label, defau
   const { user } = useAuth();
   if (!["Admin", "SuperAdmin"].includes(String(user?.role || ""))) return null;
 
-  return <details open={defaultOpen} className="group rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden dark:text-slate-100">
-      <span>{label || "Pengaturan kategori dan referensi modul ini"}</span>
-      <span className="text-xs font-medium text-slate-500 group-open:hidden">Buka</span>
+  const names = domains.map(id => DOMAINS.find(domain => domain.id === id)?.label).filter(Boolean);
+  return <details open={defaultOpen} className="group rounded-2xl border border-emerald-600/25 bg-white shadow-sm dark:border-emerald-400/20 dark:bg-slate-900">
+    <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm text-slate-800 marker:hidden dark:text-slate-100">
+      <span className="rounded-xl bg-emerald-500/10 p-2.5 text-emerald-700 dark:text-emerald-300"><Settings2 size={19} /></span>
+      <span className="min-w-0 flex-1"><strong className="block">{label || "Pengaturan kategori dan referensi"}</strong>
+        <span className="mt-0.5 block text-xs font-normal text-slate-500">{names.join(" · ")}</span></span>
+      <span className="text-xs font-medium text-emerald-700 group-open:hidden dark:text-emerald-300">Buka</span>
       <span className="hidden text-xs font-medium text-slate-500 group-open:inline">Tutup</span>
+      <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
     </summary>
     <div className="border-t border-slate-200 p-3 dark:border-white/10">
       <SupabaseReferenceCatalogManager domains={domains} onSaved={onSaved} editable={editable} />

@@ -12,14 +12,7 @@ import {
   type SupabaseStructureCategory,
 } from "../services/masterDataApi";
 import { downloadTransferCsv, parseTransferCsv } from "../utils/dataTransferCsv";
-
-const STUDENT_HEADERS = [
-  "id", "name", "nis", "gender", "grade", "className", "nik", "nisn", "phone", "email",
-  "parentName", "parentPhone", "address", "dormitory", "room", "status",
-];
-const STRUCTURE_HEADERS = [
-  "id", "name", "category", "status", "parentId", "grade", "capacity", "genderRestriction", "location",
-];
+import { STUDENT_TRANSFER_HEADERS as STUDENT_HEADERS, STRUCTURE_TRANSFER_HEADERS as STRUCTURE_HEADERS } from "../utils/masterDataTemplates";
 
 type Props = {
   isOpen: boolean;

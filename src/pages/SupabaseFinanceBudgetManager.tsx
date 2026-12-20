@@ -308,7 +308,7 @@ export function SupabaseFinanceBudgetManager() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="mb-2 inline-flex rounded-lg bg-emerald-50 p-2.5 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><ClipboardList className="h-5 w-5" /></div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Keuangan & Anggaran</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Finance & Budget</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">Susun RKAT per periode dan pantau realisasi dari pengeluaran yang disetujui serta tercatat di buku Keuangan.</p>
         </div>
         {effectiveView !== "accounting" && <button type="button" className={OUTLINE} disabled={loading || saving} onClick={() => { setLoading(true); setError(""); refresh().catch((e: any) => setError(toERPUserMessage(e, "Data anggaran belum dapat dimuat."))).finally(() => setLoading(false)); }}>

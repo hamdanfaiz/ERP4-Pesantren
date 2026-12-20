@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { useAuth } from '../contexts/AuthContext';
 import { isRolePermissionAllowed } from "../rbac";
@@ -792,7 +793,7 @@ export function TahfidzManager() {
     if (!usingOfflineReferences || !user?.tenantId || !user.uid) return;
     let active = true;
     const recover = () => {
-      if (!navigator.onLine) return;
+      if (!serviceIsOnline()) return;
       void requestSupabaseTahfidzApi("/api/tahfidz/snapshot").then(snapshot => {
         if (!active) return;
         applyTahfidzSnapshot(snapshot); setUsingOfflineReferences(false);
@@ -806,8 +807,8 @@ export function TahfidzManager() {
       });
     };
     const timer = window.setInterval(recover, 30000);
-    window.addEventListener("online", recover);
-    return () => { active = false; window.clearInterval(timer); window.removeEventListener("online", recover); };
+    window.addEventListener("online", recover); window.addEventListener("erp4:service-online", recover);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("online", recover); window.removeEventListener("erp4:service-online", recover); };
   }, [usingOfflineReferences, user?.tenantId, user?.uid, user?.unitId, user?.organizationUnitId, user?.modulePermissions]);
   useEffect(() => {
     if (!SUPABASE_TAHFIDZ_RUNTIME || !user?.tenantId || !user.uid) return;
@@ -1386,11 +1387,11 @@ export function TahfidzManager() {
         const payload = { ...pending.payload, clientRequestId: pending.requestId };
         if (!user?.tenantId || !user.uid) throw new Error("Akun aktif belum tersedia.");
         const scope = { tenantId: user.tenantId, actorId: user.uid };
-        if (offlineDeviceEnabled(scope)) {
+        if (!serviceIsOnline() && offlineDeviceEnabled(scope)) {
           await enqueueTahfidz(scope, pending.requestId, payload);
           setQueuedNotice("Setoran masuk antrean lokal dan akan disinkronkan saat layanan tersedia.");
         } else {
-          if (!navigator.onLine) throw new Error("Mode offline belum diaktifkan.");
+          if (!serviceIsOnline()) throw new Error("Mode offline belum diaktifkan.");
           await requestSupabaseTahfidzApi("/api/tahfidz/records", {
             method: "POST", body: JSON.stringify({ record: payload }),
           });

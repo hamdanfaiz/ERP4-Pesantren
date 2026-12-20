@@ -6,7 +6,8 @@ import { isRolePermissionAllowed } from "../rbac";
 import { supabase } from "../utils/supabase";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { supabaseRuntimeEnabled } from "../runtimeBackend";
-import { saveOfflineProfile, clearOfflineProfilePointer } from "../lib/offlineProfile";
+import { saveOfflineProfile } from "../lib/offlineProfile";
+import { useConnectionStatus } from "../contexts/ConnectionContext";
 import { canReadOfflineBills } from "../lib/offlineFinanceBills";
 import { canQueueLmsSubmission } from "../lib/offlineLmsSubmissions";
 import { canQueueAssessment } from "../lib/offlineAcademicAssessment";
@@ -103,9 +104,8 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
 export function OfflineSyncStatus() {
   const { user, role } = useAuth();
   const [entries, setEntries] = useState<OutboxSummary[]>([]);
-  const [online, setOnline] = useState(() => navigator.onLine);
+  const connection = useConnectionStatus();
   const [error, setError] = useState("");
-  const [enabled, setEnabled] = useState(false);
   const allowed = Boolean(user && (
     (supabaseRuntimeEnabled(publicRuntimeConfigValue("VITE_SUPABASE_TAHFIDZ_RUNTIME_ENABLED"))
       && isRolePermissionAllowed(role, "tahfidz.action.record-setoran", user.modulePermissions))
@@ -135,7 +135,6 @@ export function OfflineSyncStatus() {
   useEffect(() => {
     if (!tenantId || !actorId) { setEntries([]); setError(""); return; }
     const scope = { tenantId, actorId };
-    setEnabled(offlineDeviceEnabled(scope));
     let live = true, running = false;
     const refresh = async () => {
       try {
@@ -145,25 +144,38 @@ export function OfflineSyncStatus() {
       } catch { if (live) setEntries([]); }
     };
     const sync = async () => {
-      if (!live || running || !navigator.onLine || !allowed) return;
+      if (!live || running || connection !== "online" || !allowed) return;
       running = true;
       try { await syncOfflineOperations(scope, sendOperation); if (live) setError(""); }
       catch { if (live) setError("Antrean lokal belum dapat diperiksa."); }
       finally { running = false; if (live) void refresh(); }
     };
     const update = () => { void refresh(); void sync(); };
-    const connection = () => { setOnline(navigator.onLine); update(); };
     update();
     window.addEventListener(OUTBOX_CHANGED, update);
-    window.addEventListener("online", connection);
-    window.addEventListener("offline", connection);
     const timer = window.setInterval(update, 15000);
     return () => {
       live = false; window.clearInterval(timer);
       window.removeEventListener(OUTBOX_CHANGED, update);
-      window.removeEventListener("online", connection); window.removeEventListener("offline", connection);
     };
-  }, [tenantId, actorId, allowed]);
+  }, [tenantId, actorId, allowed, connection]);
+
+  useEffect(() => {
+    if (!user || !tenantId || !actorId || !allowed || connection !== "online") return;
+    let live = true;
+    const initialize = async () => {
+      try {
+        if (!globalThis.crypto?.subtle) throw new Error("Penyimpanan aman tidak tersedia.");
+        const { data } = await supabase.auth.getSession();
+        if (!live || !data.session || data.session.user.id !== actorId || !data.session.expires_at) return;
+        const scope = { tenantId, actorId };
+        if (!offlineDeviceEnabled(scope)) setOfflineDeviceEnabled(scope, true);
+        await saveOfflineProfile(user, data.session.expires_at);
+      } catch { if (live) setError("Penyimpanan perangkat belum tersedia."); }
+    };
+    void initialize();
+    return () => { live = false; };
+  }, [user, tenantId, actorId, allowed, connection]);
   async function handle(id: string, discard: boolean) {
     if (discard && !window.confirm("Hapus salinan lokal yang ditolak ini? Periksa riwayat pada modul terkait karena permintaan mungkin sudah tercatat.")) return;
     try {
@@ -171,27 +183,10 @@ export function OfflineSyncStatus() {
       setError("");
     } catch { setError("Antrean lokal belum dapat diperbarui."); }
   }
-  async function toggleOffline() {
-    const scope = { tenantId, actorId };
-    if (!enabled && !window.confirm("Aktifkan penggunaan offline pada perangkat tepercaya ini? Data yang diizinkan disimpan terenkripsi di browser selama paling lama 4 jam.")) return;
-    try {
-      setOfflineDeviceEnabled(scope, !enabled);
-      setEnabled(!enabled);
-      if (enabled) { clearOfflineProfilePointer(); await clearOfflineReferences(scope); }
-      else if (user) {
-        const { data } = await supabase.auth.getSession();
-        await saveOfflineProfile(user, data.session?.expires_at);
-      }
-      setError("");
-    } catch { setError("Pengaturan offline belum dapat disimpan."); }
-  }
-  if (!user || (!allowed && !entries.length && online && !error)) return null;
+  if (!user || (!entries.length && !error)) return null;
   return <aside aria-live="polite" className="fixed bottom-4 right-4 z-40 max-w-sm rounded-xl border border-amber-500/50 bg-slate-900 p-3 text-sm text-white shadow-lg">
-    {!online && <p className="font-semibold">Koneksi terputus</p>}
+    {connection === "offline" && <p className="font-semibold">Koneksi terputus</p>}
     {entries.length > 0 && <p className="font-semibold">{entries.length} catatan dalam antrean lokal</p>}
-    {allowed && <button className="mt-1 underline" disabled={!online && !enabled} onClick={() => void toggleOffline()}>
-      {enabled ? "Nonaktifkan offline perangkat" : "Aktifkan offline perangkat"}
-    </button>}
     {entries.some(e => e.state === "blocked") && <p>Sinkronisasi berikutnya menunggu catatan yang perlu ditinjau.</p>}
     {entries.filter(e => e.state === "blocked").map(e => <BlockedOfflineReview key={tenantId + ":" + actorId + ":" + e.id}
       entry={e} scope={{ tenantId, actorId }} handle={handle} />)}

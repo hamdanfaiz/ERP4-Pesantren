@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
 import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -106,7 +107,7 @@ export function SupabaseBoardingDisciplineManager() {
         photoUrl: form.photoUrl || null, resolution: form.resolution || null,
       };
       const scope = user ? { tenantId: user.tenantId, actorId: user.uid } : null;
-      const queue = Boolean(user && scope && canQueueBoardingDiscipline(user) && offlineDeviceEnabled(scope)
+      const queue = Boolean(!serviceIsOnline() && user && scope && canQueueBoardingDiscipline(user) && offlineDeviceEnabled(scope)
         && !payload.photoUrl && !payload.resolution);
       if (queue && user && scope) {
         const reference = await loadOfflineDisciplineStudents(user);

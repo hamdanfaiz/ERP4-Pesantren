@@ -187,7 +187,7 @@ export function SupabaseAlumniManager() {
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
         <div>
           <div className="mb-2 inline-flex rounded-lg bg-slate-100 p-2.5 dark:bg-slate-800"><GraduationCap className="h-5 w-5 text-slate-700 dark:text-slate-200" /></div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{ALUMNI_TABS.find((item) => item.id === tab)?.label || "Direktori"} Alumni</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Alumni</h1>
           <p className="mt-1 text-sm text-slate-500">{tab === "directory" ? "Catat kelulusan dan kelola informasi alumni setiap angkatan." : tab === "tracer" ? "Lihat ringkasan alumni berdasarkan tahun kelulusan." : tab === "community" ? "Bangun jejaring lulusan melalui kegiatan bersama." : "Dukung program pesantren melalui kontribusi alumni."}</p>
         </div>
         {canRecordGraduation && tab === "directory" && <button onClick={() => { setGraduatedAt(tenantDate(new Date(), timeZone)); setModalOpen(true); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700"><UserPlus className="h-4 w-4" /> Catat Kelulusan</button>}

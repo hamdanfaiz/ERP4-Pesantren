@@ -59,6 +59,7 @@ export function SettingsManager() {
   } = useSystemSettings();
 
   const [activeTab, setActiveTab] = useState<'general' | 'organization' | 'security' | 'integrations' | 'mobile' | 'backup'>('general');
+  const [settingsSearch, setSettingsSearch] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [settingsConflict, setSettingsConflict] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
@@ -292,6 +293,10 @@ export function SettingsManager() {
         {/* Navigation Sidebar */}
         <div className="md:col-span-1 border-r border-slate-200 dark:border-white/5 pr-4">
           <div className="flex flex-col gap-1.5">
+            <label className="mb-2 block text-xs font-medium text-slate-500">Cari pengaturan
+              <input value={settingsSearch} onChange={e => setSettingsSearch(e.target.value)} placeholder="Nama pengaturan"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
+            </label>
             {[
               { id: 'general', label: 'Umum & Kalender', icon: <Globe className="w-4 h-4" /> },
               { id: 'organization', label: 'Profil Institusi', icon: <Building className="w-4 h-4" /> },
@@ -299,7 +304,7 @@ export function SettingsManager() {
               { id: 'integrations', label: 'Integrasi Layanan', icon: <Database className="w-4 h-4" /> },
               { id: 'mobile', label: 'Portal Wali & Santri', icon: <Smartphone className="w-4 h-4" /> },
               { id: 'backup', label: 'Cadangan & Utilitas', icon: <Download className="w-4 h-4" /> },
-            ].map(tab => (
+            ].filter(tab => tab.label.toLocaleLowerCase('id-ID').includes(settingsSearch.trim().toLocaleLowerCase('id-ID'))).map(tab => (
               <button
                 key={tab.id}
                 aria-pressed={activeTab === tab.id}

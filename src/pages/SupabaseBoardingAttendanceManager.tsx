@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -143,7 +144,7 @@ export function SupabaseBoardingAttendanceManager() {
       if (queued[studentId] || snapshot.attendanceDate !== date || loading || listError) return;
       const clientRequestId = requestIds.current.get(requestKey) || crypto.randomUUID();
       requestIds.current.set(requestKey, clientRequestId);
-      if (tenantId && actorId && offlineDeviceEnabled({ tenantId, actorId })) {
+      if (!serviceIsOnline() && tenantId && actorId && offlineDeviceEnabled({ tenantId, actorId })) {
         const previous = snapshot.records.find(row => row.studentId === studentId);
         if (!previous) throw new Error("Data santri belum tersedia.");
         await enqueueOffline({ tenantId, actorId }, clientRequestId, "boarding-attendance", {
