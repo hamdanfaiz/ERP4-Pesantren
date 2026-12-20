@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowRight, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutGrid, LogIn, ShieldCheck, Users } from "lucide-react";
+import { Activity, ArrowRight, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, LayoutGrid, LogIn, ShieldCheck, Users, Wallet } from "lucide-react";
 
 const PublicRegistrationForm = React.lazy(() => import("../components/PublicRegistrationForm").then(module => ({ default: module.PublicRegistrationForm })));
 interface FrontendProps {
@@ -13,6 +13,39 @@ const programs = [
   { icon: Users, title: "Penerimaan Santri", desc: "Pendaftaran calon santri melalui formulir daring." },
   { icon: HeartHandshake, title: "Donasi & Wakaf", desc: "Mengenal dukungan bagi program pendidikan pesantren." },
 ];
+
+function DashboardPreview() {
+  const navigation = [
+    { label: "Dashboard", icon: LayoutDashboard }, { label: "Master Data", icon: Users },
+    { label: "Tahfidz", icon: BookOpen }, { label: "Academic", icon: GraduationCap },
+  ];
+  return <figure className="erp-public-preview" aria-label="Pratinjau ilustratif dasbor ERP4 Pesantren">
+    <div className="erp-preview-browser" aria-hidden="true"><i /><i /><i /><span>ERP4 Pesantren</span></div>
+    <div className="erp-preview-screen" aria-hidden="true">
+      <div className="erp-preview-sidebar">
+        <div className="erp-preview-brand"><span>P</span><strong>Pesantren</strong></div>
+        <small>CORE MODUL</small>
+        {navigation.map(({ label, icon: Icon }, index) => <div key={label} className={index === 0 ? "is-active" : ""}><Icon size={14} />{label}</div>)}
+      </div>
+      <div className="erp-preview-dashboard">
+        <div className="erp-preview-toolbar"><span>Ruang kerja pesantren</span><span className="erp-preview-avatar">A</span></div>
+        <div className="erp-preview-content">
+          <div className="erp-preview-heading"><div><small>Ringkasan pesantren</small><strong>Dashboard</strong></div><CalendarDays size={17} /></div>
+          <div className="erp-preview-metrics">
+            {[{ label: "Santri aktif", value: "1.248", icon: Users }, { label: "Kelas", value: "42", icon: GraduationCap },
+              { label: "Keuangan", value: "Rekap", icon: Wallet }].map(({ label, value, icon: Icon }) =>
+              <div key={label}><Icon size={15} /><small>{label}</small><strong>{value}</strong></div>)}
+          </div>
+          <div className="erp-preview-chart"><div><Activity size={15} /><strong>Aktivitas pesantren</strong></div>
+            <div className="erp-preview-bars">{[38, 58, 47, 72, 62, 85, 70, 94, 79, 100, 86, 96].map((height, index) =>
+              <i key={index} style={{ height: `${height}%` }} />)}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption>Pratinjau antarmuka ERP4 Pesantren</figcaption>
+  </figure>;
+}
 
 export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
   const [activeView, setActiveView] = useState<"home" | "ppdb">("home");
@@ -54,12 +87,7 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
             <button type="button" className="erp-public-secondary" onClick={() => showHomeSection("program")}>Lihat Program</button>
           </div>
         </div>
-        <div className="erp-public-visual" aria-hidden="true">
-          <div className="erp-public-visual-top"><span className="erp-public-mark">P</span><div><strong>ERP4 Pesantren</strong><small>Informasi terpadu</small></div></div>
-          <div className="erp-public-visual-lines">
-            {programs.slice(0, 3).map(({ icon: Icon, title }) => <div key={title}><span><Icon size={21} /></span><strong>{title}</strong><ArrowRight size={15} /></div>)}
-          </div>
-        </div>
+        <DashboardPreview />
       </section>
       <section id="program" className="erp-public-programs">
         <div className="erp-public-section-heading"><span className="erp-public-eyebrow"><CalendarDays size={16} /> Program pesantren</span>

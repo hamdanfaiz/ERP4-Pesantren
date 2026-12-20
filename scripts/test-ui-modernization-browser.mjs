@@ -41,7 +41,9 @@ const bundle = await build({ stdin: { resolveDir: root, loader: "tsx", contents:
       {exchange&&<MasterDataExchange canImportStudents canExportStudents importStructures={["Gedung"]} exportStructures={[]}
        onClose={()=>setExchange(false)} onTransfer={(mode,dataset)=>{window.fixtureTransfer=[mode,dataset];setExchange(false)}}/>}</div></ConnectionProvider>
   } createRoot(document.getElementById("app")).render(<Fixture/>);` }, bundle: true, write: false, platform: "browser", plugins: [mocks] });
-const css = readFileSync(path.join(root, "src/index.css"), "utf8").split("/* Floating application navigation */")[1].split("/* ERP4 shared design system */")[0];
+const styles = readFileSync(path.join(root, "src/index.css"), "utf8");
+const css = styles.split(".erp-public-v2")[1].split(".erp-sidebar-slot")[0];
+const shellCss = styles.split("/* Floating application navigation */")[1].split("/* ERP4 shared design system */")[0];
 let ready = true;
 const server = createServer((req, res) => {
   if (req.url === "/health/ready") return res.writeHead(ready ? 200 : 503, { "Content-Type": "application/json" }).end(JSON.stringify({ status: ready ? "ready" : "unavailable" }));
@@ -49,7 +51,7 @@ const server = createServer((req, res) => {
   if (req.url === "/app.js") return res.writeHead(200, { "Content-Type": "application/javascript" }).end(bundle.outputFiles[0].contents);
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><style>
   :root{--erp-text:#172b25;--erp-text-muted:#53675e;--erp-surface:#fff;--erp-surface-subtle:#e9f0ec;--erp-border:#cbd5ce;--erp-brand:#08775c;--erp-focus:#08775c}
-  body{margin:0;background:#e7f0eb;font:14px system-ui}button{cursor:pointer}header{display:flex;gap:12px;align-items:center} ${css}</style></head>
+  body{margin:0;background:#e7f0eb;font:14px system-ui}button{cursor:pointer}header{display:flex;gap:12px;align-items:center} .erp-public-v2${css} ${shellCss}</style></head>
   <body><div id="app"></div><script src="/app.js"></script></body></html>`);
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -113,6 +115,9 @@ try {
   await evaluate("document.querySelector('#landing').click()");
   await waitFor("!!document.querySelector('.erp-public-hero')");
   assert.match(await evaluate("document.querySelector('.erp-public-hero h1').textContent"), /Rabbani/);
+  await waitFor("!!document.querySelector('.erp-public-preview .erp-preview-screen')");
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).display"), "grid");
+  assert.match(await evaluate("document.querySelector('.erp-public-preview figcaption').textContent"), /Pratinjau/);
   console.log("Uji navigasi, koneksi, akun, cetak, pertukaran data, dan landing page lulus.");
 } finally {
   socket?.close(); browser.kill();
