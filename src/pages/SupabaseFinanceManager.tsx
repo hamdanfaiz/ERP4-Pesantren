@@ -23,8 +23,8 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { FINANCE_ALL_UNITS, filterFinanceRowsByUnit, getFinanceUnitFilterOptions } from "../lib/financeUnitFilter";
 import { isRolePermissionAllowed } from "../rbac";
 import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, offlineBillAccess, saveOfflineBills } from "../lib/offlineFinanceBills";
-import { OFFLINE_PREF_CHANGED } from "../lib/offlineOutbox";
-import { canQueueFinanceExpense, clearOfflineExpenseOptions, loadOfflineExpenseOptions, queueFinanceExpense,
+import { OFFLINE_PREF_CHANGED, OUTBOX_CHANGED } from "../lib/offlineOutbox";
+import { canQueueFinanceExpense, clearOfflineExpenseOptions, listQueuedFinanceExpenses, loadOfflineExpenseOptions, queueFinanceExpense,
   saveOfflineExpenseOptions } from "../lib/offlineFinanceExpenses";
 
 type Tab = "bills" | "expenses" | "ledger" | "gateway";
@@ -84,6 +84,20 @@ function OfflineExpenseRequests({ user, options, reload }: {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [queued, setQueued] = useState<Awaited<ReturnType<typeof listQueuedFinanceExpenses>>>([]);
+  useEffect(() => {
+    let active = true, generation = 0;
+    const refresh = () => {
+      const current = ++generation;
+      void listQueuedFinanceExpenses(user).then(rows => {
+        if (active && current === generation) setQueued(rows);
+      }).catch(() => { if (active && current === generation) setQueued([]); });
+    };
+    refresh();
+    window.addEventListener(OUTBOX_CHANGED, refresh);
+    const timer = window.setInterval(refresh, 15000);
+    return () => { active = false; window.removeEventListener(OUTBOX_CHANGED, refresh); window.clearInterval(timer); };
+  }, [user]);
   const set = (key: keyof typeof form, value: string) => setForm(old => ({ ...old, [key]: value }));
   const submit = async (event: React.FormEvent) => {
     event.preventDefault(); setBusy(true); setError(""); setMessage("");
@@ -114,6 +128,13 @@ function OfflineExpenseRequests({ user, options, reload }: {
       <label>Tanggal<input required type="date" className="block w-full rounded-lg border border-slate-400 p-2" value={form.expenseDate} onChange={e => set("expenseDate", e.target.value)} /></label>
       <button disabled={busy || !options.units.length || !options.categories.length} className="rounded-lg bg-emerald-700 p-2 font-semibold text-white disabled:opacity-50">Antrekan pengajuan</button>
     </form>
+    {queued.length > 0 && <section className="rounded-xl border border-slate-400/40 p-4">
+      <h2 className="text-lg font-semibold">Pengajuan dalam antrean</h2>
+      <ul className="divide-y divide-slate-400/30">{queued.map(item => <li key={item.id} className="py-2 text-sm">
+        <p className="font-medium">{item.category} · {currency(item.amount)}</p>
+        <p>{item.unit} · {item.date} · {item.state === "blocked" ? "Perlu ditinjau" : item.state === "leased" ? "Sedang dikirim" : "Menunggu pengiriman"}</p>
+      </li>)}</ul>
+    </section>}
   </main>;
 }
 

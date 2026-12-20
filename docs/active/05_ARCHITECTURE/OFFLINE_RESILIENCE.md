@@ -141,3 +141,15 @@ Penolakan ditahan untuk ditinjau pada panel sinkronisasi. Tahsin tidak
 menambah peringkat hafalan. Uji antrean tersedia di
 `scripts/offline-outbox-browser-fixture.ts` dan uji API di
 `scripts/test-tahsin-uat-http.mjs`.
+
+## Pengajuan pengeluaran saat luring
+
+Petugas berizin dapat mengajukan pengeluaran dari daftar unit dan kategori
+terakhir pada perangkat tepercaya. Salinan berlaku maksimal empat jam dan
+terikat akun, pesantren, peran, unit serta izin. Formulir menampilkan ringkasan
+antrean milik akun untuk unit dan kategori yang masih tersedia.
+
+Saat tersambung, permintaan dikirim dengan identitas yang sama. Server
+memeriksa ulang hak, unit, kategori dan penguncian keuangan. Pengajuan yang
+ditolak ditahan untuk ditinjau. Persetujuan dan posting tetap memerlukan
+koneksi. Uji browser mencakup proyeksi antrean, isolasi akun dan perubahan izin.

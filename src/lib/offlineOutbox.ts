@@ -186,7 +186,7 @@ export async function readQueuedOffline(scope: OfflineScope, kind: OfflineOperat
   const secret = await scopeKey(key, false);
   return Promise.all(matching.map(async e => {
     const raw = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(e.iv), additionalData: aad(key, e.id) }, secret, e.ciphertext);
-    return { id: e.id, state: e.state, record: JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown> };
+    return { id: e.id, state: e.state, createdAt: e.createdAt, record: JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown> };
   }));
 }
 /** Read one blocked entry only within the signed-in account and tenant. */
