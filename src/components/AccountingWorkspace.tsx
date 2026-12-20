@@ -1927,6 +1927,42 @@ function FixedAssetRollforward({ entity, canExport }: { entity: string; canExpor
   </section>;
 }
 
+function FixedAssetReconciliation({ entity, canExport }: { entity: string; canExport: boolean }) {
+  const [cutoff, setCutoff] = useState("");
+  const [report, setReport] = useState<Row | null>(null); const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false); const sequence = useRef(0);
+  useEffect(() => () => { ++sequence.current; }, []);
+  async function load() {
+    const current = ++sequence.current; setBusy(true); setError(""); setReport(null);
+    try {
+      const result = await request("fixed-asset-reconciliation?" + new URLSearchParams({ entity, cutoff }));
+      if (current === sequence.current) setReport(result);
+    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    finally { if (current === sequence.current) setBusy(false); }
+  }
+  const columns: Column[] = [["Kode akun", "code"], ["Nama akun", "name"], ["Register", "registerBalance", true],
+    ["Buku besar", "ledgerBalance", true], ["Selisih", "difference", true]];
+  const rows: Row[] = report?.rows || [];
+  return <section className={panel}>
+    <h3 className="font-semibold">Pencocokan aset tetap</h3>
+    <p className="text-sm">Bandingkan saldo register dengan buku besar untuk akun aset dan akumulasi yang dipetakan. Saldo menggunakan debit dikurangi kredit.</p>
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="grid gap-1 text-sm">Tanggal batas<input className={field} type="date" value={cutoff} onChange={e => {
+        ++sequence.current; setCutoff(e.target.value); setReport(null); setError(""); setBusy(false);
+      }} /></label>
+      <button className={button} disabled={busy || !entity || !cutoff} onClick={() => void load()}>Tampilkan pencocokan</button>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    {report && <><div className="overflow-x-auto"><table className="min-w-full text-left text-sm">
+      <thead><tr>{columns.map(([label]) => <th key={label} className="p-2">{label}</th>)}<th className="p-2">Status</th></tr></thead>
+      <tbody>{rows.map(row => <tr key={row.id}>{columns.map(([, key, numeric]) =>
+        <td key={key} className="whitespace-nowrap p-2">{numeric ? money(row[key]) : row[key]}</td>)}
+        <td className="p-2">{BigInt(row.difference) === 0n ? "Sesuai" : "Perlu ditinjau"}</td></tr>)}</tbody>
+    </table></div>{!rows.length && <p>Belum ada register aset yang disetujui pada tanggal ini.</p>}
+      {canExport && !!rows.length && <ReportDownloads filename="rekonsiliasi-aset-tetap" table={tabularReport("Rekonsiliasi aset tetap", cutoff, columns, rows)} />}</>}
+  </section>;
+}
+
 function FixedAssets({ entity, accounts, onChanged }: { entity: string; accounts: Row[]; onChanged: () => Promise<void> }) {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
@@ -1972,6 +2008,7 @@ function FixedAssets({ entity, accounts, onChanged }: { entity: string; accounts
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <FixedAssetRollforward entity={entity} canExport={can("erp.action.export-ledger")} />
+    <FixedAssetReconciliation entity={entity} canExport={can("erp.action.export-ledger")} />
     <div className={panel}><h3 className="font-semibold">Register aset tetap</h3>
       {!!data.assets.length && <ReportDownloads filename="register-aset-tetap" table={tabularReport("Register aset tetap", "Badan hukum terpilih",
         [["Kode", "code"], ["Aset", "name"], ["Perolehan", "cost", true], ["Residu", "residual", true],

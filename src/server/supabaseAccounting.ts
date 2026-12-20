@@ -438,6 +438,13 @@ export async function accountingFixedAssetRollforward(actor: Actor, query: Recor
   return rpc("accounting_fixed_asset_rollforward", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
     e: query.entity, from_on: query.from, to_on: query.to });
 }
+export async function accountingFixedAssetReconciliation(actor: Actor, entity: unknown, cutoff: unknown) {
+  if (!isAccountingId(entity) || typeof cutoff !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) {
+    throw new AccountingError(400, "Pilih badan hukum dan tanggal batas laporan aset.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_fixed_asset_reconciliation", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, cutoff });
+}
 export async function mutateAccountingFixedAsset(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan aset tidak valid.");

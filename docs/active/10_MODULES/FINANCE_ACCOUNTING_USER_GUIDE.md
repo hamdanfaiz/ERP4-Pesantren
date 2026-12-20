@@ -74,6 +74,11 @@ tersedia. Pada Akuntansi, gunakan Utang Pemasok, Aset Tetap, Penggunaan Dana,
 RKAT vs Buku Besar, Tabungan Santri dan Jurnal Donasi sesuai tugas. Periksa
 referensi sumber serta persetujuan sebelum mengandalkan ringkasan.
 
+Pada Aset Tetap, pilih rentang untuk laporan mutasi atau tanggal batas untuk
+rekonsiliasi register dengan buku besar. Tinjau setiap selisih dan periksa jurnal
+terposting pada akun terkait. Laporan dapat diunduh dalam PDF atau Excel oleh
+pengguna berizin. Jurnal koreksi tetap melalui persetujuan yang berlaku.
+
 ## Jika hasil belum sesuai
 
 Periksa periode, badan hukum, unit, izin, dan status persetujuan. Jika sumber
