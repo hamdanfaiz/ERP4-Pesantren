@@ -1,5 +1,20 @@
 # Akuntansi dan perpajakan pesantren
 
+## Laporan mutasi aset tetap
+
+Pada Akuntansi → Aset Tetap, pilih badan hukum dan rentang hingga 366 hari.
+Laporan menampilkan biaya awal, penambahan, pelepasan neto, akumulasi awal,
+akumulasi bawaan, penyusutan, akumulasi pelepasan, dan nilai buku akhir per aset.
+Hanya register disetujui dan jurnal terposting yang dihitung. Pembalikan masuk
+pada tanggal jurnal pembalik. Akumulasi bawaan berasal dari jurnal saldo awal
+yang ditautkan saat registrasi. Perpindahan lokasi fisik dicatat pada riwayat
+Sarana dan Prasarana, tanpa mengubah nilai buku. Unduhan PDF dan Excel tersedia
+bagi pengguna dengan izin ekspor buku besar.
+
+Sumber laporan berada pada migrasi `20270729000000_accounting_fixed_asset_rollforward.sql`.
+Uji siklus aset, batas periode, dan isolasi badan hukum tersedia dalam
+`supabase/tests/accounting_foundation.test.sql`.
+
 ## Pengungkapan pelepasan pembatasan dana
 
 Pada Akuntansi → Penggunaan Dana, pilih periode hingga 366 hari dan tampilkan pengungkapan. Pilih jurnal reklasifikasi yang telah terposting, isi dasar pelepasan, lalu ajukan. Pemeriksa lain menyetujui atau menolak. Ringkasan yang disetujui dapat diekspor ke PDF atau Excel sesuai izin. Pembalikan terposting dihitung pada tanggal pembalikan.

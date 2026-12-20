@@ -308,10 +308,20 @@ BEGIN
   depreciation:=(public.accounting_fixed_asset_mutate(t,maker,'admin',gen_random_uuid(),payload)->>'id')::uuid;
   PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',depreciation));
   IF public.accounting_fixed_asset_state(t,ent,asset_id)->>'depreciation'<>'100' THEN RAISE EXCEPTION 'Penyusutan salah'; END IF;
+  snapshot:=public.accounting_fixed_asset_rollforward(t,maker,'admin',ent,'2027-02-01','2027-02-28');
+  IF snapshot->'rows'->0->>'openingCost'<>'1200' OR snapshot->'rows'->0->>'depreciation'<>'100'
+    OR snapshot->'rows'->0->>'bookValue'<>'1100' THEN RAISE EXCEPTION 'Mutasi aset salah: %',snapshot; END IF;
+  PERFORM pg_temp.expect_error('22023',format('SELECT public.accounting_fixed_asset_rollforward(%L,%L,%L,%L,%L,%L)',
+    t,maker,'admin',ent,'2027-03-01','2027-02-01'));
+  PERFORM pg_temp.expect_error('P0002',format('SELECT public.accounting_fixed_asset_rollforward(%L,%L,%L,%L,%L,%L)',
+    t,maker,'admin',gen_random_uuid(),'2027-02-01','2027-02-28'));
   UPDATE public.ga_facilities SET status='disposed' WHERE id=facility;
   disposal:=(public.accounting_fixed_asset_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','dispose','entityId',ent,
     'assetId',asset_id,'date','2027-03-10','proceeds','1000','cashAccountId',cash,'lossAccountId',expense))->>'id')::uuid;
   PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',disposal));
+  snapshot:=public.accounting_fixed_asset_rollforward(t,maker,'admin',ent,'2027-03-01','2027-03-31');
+  IF snapshot->'rows'->0->>'disposals'<>'-1200' OR snapshot->'rows'->0->>'disposalAccum'<>'-100'
+    OR snapshot->'rows'->0->>'bookValue'<>'0' THEN RAISE EXCEPTION 'Pelepasan aset salah: %',snapshot; END IF;
   reversal_journal:=(public.accounting_fixed_asset_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','reverse_event',
     'entityId',ent,'assetId',asset_id,'journalId',disposal,'reason','Koreksi uji'))->>'id')::uuid;
   PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',reversal_journal));
@@ -321,6 +331,9 @@ BEGIN
   snapshot:=public.accounting_fixed_asset_snapshot(t,maker,'admin',ent);
   IF snapshot->'assets'->0->'state'->>'months'<>'0' OR (snapshot->'assets'->0->'state'->>'disposed')::boolean THEN
     RAISE EXCEPTION 'Pembalikan aset salah: %',snapshot; END IF;
+  snapshot:=public.accounting_fixed_asset_rollforward(t,maker,'admin',ent,'2027-03-01','2027-03-31');
+  IF snapshot->'rows'->0->>'disposals'<>'0' OR snapshot->'rows'->0->>'bookValue'<>'1200' THEN
+    RAISE EXCEPTION 'Pembalikan mutasi aset salah: %',snapshot; END IF;
   INSERT INTO public.organization_units(tenant_id,id,code,name,unit_type,status,created_by_user_id,updated_by_user_id)
     VALUES(t,unit_id_test,'UNIT-ACC','Unit akuntansi','pesantren','active',maker,maker);
   PERFORM public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','link_unit','entityId',ent,'unitId',unit_id_test));
