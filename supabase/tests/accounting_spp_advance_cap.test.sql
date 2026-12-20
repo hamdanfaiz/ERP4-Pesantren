@@ -11,6 +11,9 @@ INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_co
 INSERT INTO public.profiles(user_id,tenant_id,email,display_name,role,status) VALUES
  ('a8210000-0000-4000-8000-000000000011','a8210000-0000-4000-8000-000000000001','spp-cap-a@example.invalid','Pembuat','admin','active'),
  ('a8210000-0000-4000-8000-000000000012','a8210000-0000-4000-8000-000000000001','spp-cap-b@example.invalid','Pemeriksa','admin','active');
+INSERT INTO public.tenant_reference_items(tenant_id,domain,code,name,description,status,nis_grade_code,created_by_user_id,updated_by_user_id) VALUES
+ ('a8210000-0000-4000-8000-000000000001','academic_grade_level','CAP-GRADE','VII','Jenjang uji','active','07','a8210000-0000-4000-8000-000000000011','a8210000-0000-4000-8000-000000000011'),
+ ('a8210000-0000-4000-8000-000000000001','finance_fee_type','CAP-SPP','SPP','Biaya uji','active',NULL,'a8210000-0000-4000-8000-000000000011','a8210000-0000-4000-8000-000000000011');
 INSERT INTO public.candidates(id,tenant_id,registration_id,name,nik_ciphertext,nik_fingerprint,grade) VALUES
  ('a8210000-0000-4000-8000-000000000101','a8210000-0000-4000-8000-000000000001','CAP-UJI','Santri Uji',decode(repeat('ab',44),'hex'),decode(repeat('cd',32),'hex'),'VII');
 INSERT INTO public.students(id,tenant_id,source_candidate_id,nis,name,gender,grade,nik_ciphertext,nik_fingerprint,status) VALUES
