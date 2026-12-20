@@ -629,6 +629,8 @@ jobs:
         run: npm run test:offline-deadline
       - name: Verify boarding delay report
         run: npm run test:boarding-delay-report
+      - name: Verify boarding occupancy report
+        run: npm run test:boarding-occupancy-report
       - name: Verify boarding return timing and timezone
         run: npm run test:boarding-return-timing
 

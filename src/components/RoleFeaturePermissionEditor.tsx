@@ -309,6 +309,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "private-learning-notes": "Catatan belajar pribadi",
   "process-permit": "Pemrosesan perizinan",
   "export-permit-report": "Ekspor rekap keterlambatan izin",
+  "export-room-occupancy": "Ekspor rekap kapasitas kamar",
   "publish-announcement": "Penerbitan pengumuman",
   "attach-announcement": "Lampiran pengumuman",
   "send-announcement-email": "Kirim pemberitahuan email pengumuman",

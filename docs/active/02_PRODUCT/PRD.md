@@ -291,3 +291,12 @@ sumber koperasi serta persediaan dapat dimuat per halaman dengan urutan stabil.
 Aturan berlaku diperiksa kembali sebelum jurnal dibuat atau diposting. Sumber
 lama yang tidak memiliki unit memerlukan peninjauan atribusi secara eksplisit.
 Lihat [panduan akuntansi](../10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md).
+
+### Rekap kapasitas kamar Asrama
+
+Pada Asrama → Penempatan Kamar, buka Rekap kapasitas kamar untuk melihat
+kapasitas, jumlah santri aktif terdaftar, dan sisa kapasitas per kamar.
+Angka negatif menunjukkan penempatan melebihi kapasitas. Santri tanpa kamar
+atau dengan kamar yang belum terpetakan ditampilkan terpisah. Rekap mengikuti
+cakupan akun dan mencerminkan penempatan saat ini. Unduhan PDF dan Excel
+memerlukan izin Ekspor rekap kapasitas kamar. Laporan tidak memuat nama atau NIS.

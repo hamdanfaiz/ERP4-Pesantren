@@ -361,3 +361,15 @@ ditandai untuk ditinjau. Posting tetap melalui persetujuan terpisah.
 Implementasi dan uji tercatat pada migrasi
 `20270726000000_accounting_spp_settlement_automation.sql` dan
 `supabase/tests/accounting_spp_settlement_automation.test.sql`.
+
+### Rekap kapasitas kamar
+
+Daftar Penempatan Kamar menyediakan rekap jumlah santri aktif dan sisa
+kapasitas per kamar dalam cakupan akun. Kamar kosong dan kapasitas yang belum
+terisi tetap terlihat. Santri tanpa kamar atau dengan relasi kamar tidak aktif
+atau tidak ditemukan dihitung terpisah. Ekspor PDF dan Excel tunduk pada izin
+`boarding.action.export-room-occupancy` dan tidak menyertakan identitas santri.
+Rekap menunjukkan penempatan saat ini, tanpa riwayat kehadiran fisik.
+
+Bukti perhitungan ada di `src/lib/boardingOccupancyReport.ts` dan pengujian di
+`scripts/test-boarding-occupancy-report.ts`.
