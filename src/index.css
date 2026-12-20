@@ -131,19 +131,19 @@
 .erp-public-login:hover, .erp-public-primary:hover { background: #065e47; }
 .erp-public-menu { display: none; }
 .erp-public-hero { position: relative; max-width: 1320px; margin: auto; padding: clamp(48px,8vw,112px) 28px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(28px,5vw,72px); }
-.erp-public-banner { background-color: #e8f2ed; background-image: linear-gradient(90deg, rgba(247,250,245,.98) 0%, rgba(247,250,245,.95) 34%, rgba(240,247,240,.72) 58%, rgba(230,241,232,.26) 100%), url("./assets/pesantren-campus-banner.jpg"); background-position: center, center 54%; background-size: cover; }
+.erp-public-banner { background-color: #e8f2ed; background-image: linear-gradient(90deg, rgba(247,250,245,.88) 0%, rgba(247,250,245,.83) 30%, rgba(240,247,240,.70) 46%, rgba(230,241,232,.15) 70%, rgba(230,241,232,.04) 100%), url("./assets/pesantren-campus-banner.jpg"); background-position: center, center 54%; background-size: cover; }
 .erp-public-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #07674e; font-weight: 750; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; }
 .erp-public-hero h1 { color: #14382c; font-size: clamp(42px,5.7vw,78px); line-height: 1.04; letter-spacing: -.055em; font-weight: 800; margin: 18px 0; }
 .erp-public-hero h1 em { color: #00634b; font-style: normal; }
 .erp-public-hero-copy > p { max-width: 590px; font-size: clamp(16px,1.5vw,20px); line-height: 1.65; color: #294a3d; }
 .erp-public-hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+.erp-public-register { position: relative; isolation: isolate; border: 1px solid #0b7057; color: #fff; background: linear-gradient(180deg,#0b795d 0%,#076c50 48%,#055b42 100%); box-shadow: inset 0 1px 0 #8ce4bbad, inset 0 -2px 0 #034b37, 0 4px 0 #034b37, 0 9px 18px #064a3738; text-shadow: 0 1px 1px #034b37; transition: transform .16s ease, box-shadow .16s ease; }
+.erp-public-register::before { content: ""; position: absolute; z-index: -1; inset: 2px 2px 51%; border-radius: 9px 9px 45% 45%; background: linear-gradient(180deg,#ffffff32,#ffffff05); pointer-events: none; }
+.erp-public-register:hover { background: linear-gradient(180deg,#107c60,#076c50 55%,#055b42); transform: translateY(-2px); box-shadow: inset 0 1px 0 #8ce4bbad, inset 0 -2px 0 #034b37, 0 5px 0 #034b37, 0 12px 22px #064a3747; }
+.erp-public-register:active { transform: translateY(3px); box-shadow: inset 0 1px 0 #8ce4bb70, 0 1px 0 #034b37, 0 4px 8px #064a3738; }
 .erp-public-program-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #08775c; background: #dff1e6; }
-.erp-public-preview { min-width: 0; margin: 0; padding: 8px; border: 1px solid #a8cbb8; border-radius: 22px; background: #e6f2e9; box-shadow: 0 28px 65px #174a3433, 0 5px 15px #174a3415; }
-.erp-preview-browser { height: 30px; display: flex; align-items: center; gap: 5px; padding: 0 9px; color: #466456; font-size: 10px; font-weight: 650; }
-.erp-preview-browser i { width: 7px; height: 7px; border-radius: 50%; background: #9cb9a7; }
-.erp-preview-browser i:first-child { background: #e48b83; }.erp-preview-browser i:nth-child(2) { background: #d8b66a; }.erp-preview-browser i:nth-child(3) { background: #76ad8c; }
-.erp-preview-browser span { margin-left: auto; }
-.erp-preview-screen { display: grid; grid-template-columns: 26% minmax(0,1fr); min-height: 290px; overflow: hidden; border-radius: 14px; background: #111d29; color: #e1eaf1; border: 1px solid #344454; }
+.erp-public-preview { min-width: 0; margin: 0; padding: 0; }
+.erp-preview-screen { display: grid; grid-template-columns: 26% minmax(0,1fr); min-height: 290px; overflow: hidden; border-radius: 17px; background: #111d29; color: #e1eaf1; border: 1px solid #405667; box-shadow: 0 32px 55px #102c2670, 0 8px 18px #102c2640; transform: perspective(1100px) rotateY(-8deg) rotateZ(-2deg); transform-origin: center; }
 .erp-preview-sidebar { padding: 14px 8px; background: #101a22; border-right: 1px solid #30404e; }
 .erp-preview-brand, .erp-preview-sidebar > div:not(.erp-preview-brand), .erp-preview-toolbar, .erp-preview-heading, .erp-preview-chart > div:first-child { display: flex; align-items: center; gap: 6px; }
 .erp-preview-brand { font-size: clamp(9px, 1vw, 14px); color: #8ae0ba; }
@@ -174,7 +174,7 @@
 .erp-preview-chart > div:first-child small { margin-left: auto; color: #b3c4d1; font-size: 9px; }
 .erp-preview-trend { display: block; width: 100%; height: 64px; margin-top: 9px; background: repeating-linear-gradient(to top, #344757 0, #344757 1px, transparent 1px, transparent 25%); }
 .erp-preview-months { display: flex; justify-content: space-between; margin-top: 4px; font-size: 8px; color: #b3c4d1; }
-.erp-public-preview figcaption { padding: 7px 4px 1px; text-align: right; font-size: 10px; color: #476759; }
+.erp-public-preview figcaption { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .erp-public-programs, .erp-public-registration { max-width: 1320px; margin: auto; padding: 48px 28px 64px; scroll-margin-top: 76px; }
 .erp-public-section-heading h2, .erp-public-section-heading h1 { color: #173a2e; font-size: clamp(26px,3vw,40px); font-weight: 750; letter-spacing: -.035em; margin: 7px 0; }
 .erp-public-section-heading p, .erp-public-program-grid p { color: #49645b; line-height: 1.6; }
@@ -189,9 +189,11 @@
   .erp-public-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; background: #f8fcf9; padding: 12px 20px; border-bottom: 1px solid #dce8e1; }
   .erp-public-nav.is-open { display: flex; flex-wrap: wrap; }
   .erp-public-hero { grid-template-columns: 1fr; padding: 42px 20px; }
-  .erp-public-banner { background-image: linear-gradient(180deg, rgba(247,250,245,.96), rgba(240,247,240,.88) 55%, rgba(230,241,232,.65)), url("./assets/pesantren-campus-banner.jpg"); }
+  .erp-public-banner { background-image: linear-gradient(180deg, rgba(247,250,245,.86), rgba(240,247,240,.78) 52%, rgba(230,241,232,.36)), url("./assets/pesantren-campus-banner.jpg"); }
+  .erp-preview-screen { transform: perspective(1100px) rotateY(-5deg) rotateZ(-1deg); }
   .erp-public-program-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+@media (prefers-reduced-motion: reduce) { .erp-public-register { transition: none; } }
 @media (max-width: 480px) {
   .erp-public-brand { font-size: 14px; }
   .erp-public-login { font-size: 12px; padding: 9px; }

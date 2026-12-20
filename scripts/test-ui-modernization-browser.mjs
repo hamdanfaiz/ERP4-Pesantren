@@ -120,6 +120,9 @@ try {
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).display"), "grid");
   assert.match(await evaluate("document.querySelector('.erp-public-preview figcaption').textContent"), /Pratinjau/);
   assert.match(await evaluate("getComputedStyle(document.querySelector('.erp-public-banner')).backgroundImage"), /pesantren-campus-banner/);
+  assert.equal(await evaluate("!!document.querySelector('.erp-preview-browser')"), false);
+  assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).transform"), "none");
+  assert.match(await evaluate("getComputedStyle(document.querySelector('.erp-public-register')).boxShadow"), /rgb|rgba/);
   await evaluate("document.documentElement.classList.add('dark')");
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-public-hero h1')).color"), "rgb(20, 56, 44)");
   if (process.env.ERP4_UI_SCREENSHOT_PATH) {

@@ -20,7 +20,6 @@ function DashboardPreview() {
     { label: "Tahfidz", icon: BookOpen }, { label: "Academic", icon: GraduationCap }, { label: "Finance", icon: Wallet },
   ];
   return <figure className="erp-public-preview" aria-label="Pratinjau ilustratif dasbor ERP4 Pesantren">
-    <div className="erp-preview-browser" aria-hidden="true"><i /><i /><i /><span>ERP4 Pesantren</span></div>
     <div className="erp-preview-screen" aria-hidden="true">
       <div className="erp-preview-sidebar">
         <div className="erp-preview-brand"><span>P</span><strong>Pesantren</strong></div>
@@ -89,7 +88,7 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
           <h1>Membangun Generasi <em>Rabbani</em></h1>
           <p>Informasi pendidikan dan layanan {branding.schoolName} dalam satu tempat. Kenali program pesantren dan mulai proses pendaftaran santri.</p>
           <div className="erp-public-hero-actions">
-            <button type="button" className="erp-public-primary" onClick={register}>Daftar Sekarang <ArrowRight size={18} /></button>
+            <button type="button" className="erp-public-primary erp-public-register" onClick={register}>Daftar Sekarang <ArrowRight size={18} /></button>
             <button type="button" className="erp-public-secondary" onClick={() => showHomeSection("program")}>Lihat Program</button>
           </div>
         </div>
