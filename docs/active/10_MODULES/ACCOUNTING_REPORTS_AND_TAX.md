@@ -192,6 +192,13 @@ Lihat migrasi `20270713000000` dan
 `supabase/tests/accounting_expense_nature_disclosure.test.sql`.
 Rujukan [pengesahan PSAK 118 oleh IAI](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_psak_118_penyajian_dan_pengungkapan_dalam_laporan_keuangan).
 
+IAI mengesahkan [amendemen ISAK 335](https://web.iaiglobal.or.id/Berita-IAI/detail/pengesahan_amendemen_isak_335)
+untuk menyelaraskan penyajian nonlaba dengan PSAK 118. [Pedoman Akuntansi
+Pesantren 2024](https://web.iaiglobal.or.id/Berita-IAI/detail/telah_terbit_pedoman_akuntansi_pesantren_2024)
+menggunakan SAK Entitas Privat sebagai basis. Tentukan kerangka yang sesuai
+dengan badan hukum bersama akuntan. Templat penyajian dan pengungkapan
+memerlukan penilaian substansi serta kebijakan entitas.
+
 ### Persiapan akrual SPP
 
 Pada Akuntansi → Aturan dan jurnal SPP, buka Tinjau usulan akrual.

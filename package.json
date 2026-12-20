@@ -27,6 +27,7 @@
     "test:db:tahfidz-session-race": "node scripts/test-tahfidz-session-concurrency.mjs",
     "test:db:room-assignment-race": "node scripts/test-room-assignment-reference-locks.mjs",
     "test:migration-preflight": "node scripts/test-migration-preflight.mjs",
+    "test:ptsas-migration-inventory": "node scripts/test-ptsas-migration-inventory.mjs",
     "preflight:db-migrations": "node scripts/preflight-supabase-migrations.mjs",
     "preflight:db-migrations:local": "node scripts/preflight-supabase-migrations.mjs --local",
     "test:api:auth-tenant": "node scripts/test-api-auth-tenant.mjs",
