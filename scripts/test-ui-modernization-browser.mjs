@@ -43,6 +43,7 @@ const bundle = await build({ stdin: { resolveDir: root, loader: "tsx", contents:
   } createRoot(document.getElementById("app")).render(<Fixture/>);` }, bundle: true, write: false, platform: "browser", plugins: [mocks] });
 const styles = readFileSync(path.join(root, "src/index.css"), "utf8");
 const css = styles.split(".erp-public-v2")[1].split(".erp-sidebar-slot")[0];
+const legacyLandingCss = styles.split("/* Public landing page styling */")[1].split("/* Shared ERP4 design primitives")[0];
 const shellCss = styles.split("/* Floating application navigation */")[1].split("/* ERP4 shared design system */")[0];
 let ready = true;
 const server = createServer((req, res) => {
@@ -52,7 +53,7 @@ const server = createServer((req, res) => {
   if (req.url === "/app.js") return res.writeHead(200, { "Content-Type": "application/javascript" }).end(bundle.outputFiles[0].contents);
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><style>
   :root{--erp-text:#172b25;--erp-text-muted:#53675e;--erp-surface:#fff;--erp-surface-subtle:#e9f0ec;--erp-border:#cbd5ce;--erp-brand:#08775c;--erp-focus:#08775c}
-  *{box-sizing:border-box}body{margin:0;background:#e7f0eb;font:14px system-ui}button{cursor:pointer;border:0;background:none;color:inherit;font:inherit} .erp-public-v2${css} ${shellCss}</style></head>
+  *{box-sizing:border-box}body{margin:0;background:#e7f0eb;font:14px system-ui}button{cursor:pointer;border:0;background:none;color:inherit;font:inherit} .erp-public-v2${css} @layer components { ${legacyLandingCss} } ${shellCss}</style></head>
   <body><div id="app"></div><script src="/app.js"></script></body></html>`);
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -120,6 +121,15 @@ try {
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).display"), "grid");
   assert.match(await evaluate("document.querySelector('.erp-public-preview figcaption').textContent"), /Pratinjau/);
   assert.match(await evaluate("getComputedStyle(document.querySelector('.erp-public-banner')).backgroundImage"), /pesantren-campus-banner/);
+  assert.equal(await evaluate("document.querySelector('.erp-public-banner').getBoundingClientRect().top"), 0);
+  assert.equal(await evaluate("document.querySelector('.erp-public-header').getBoundingClientRect().height"), 72);
+  assert.equal(await evaluate("document.querySelectorAll('.erp-preview-stack .erp-preview-screen').length"), 3);
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).borderRadius"), "1px");
+  await evaluate("window.scrollTo(0, 300)");
+  await waitFor("document.querySelector('.erp-public-header').classList.contains('is-scrolled')");
+  assert.equal(await evaluate("Math.round(document.querySelector('.erp-public-header').getBoundingClientRect().top)"), 0);
+  await evaluate("window.scrollTo(0, 0)");
+  await waitFor("!document.querySelector('.erp-public-header').classList.contains('is-scrolled')");
   assert.equal(await evaluate("!!document.querySelector('.erp-preview-browser')"), false);
   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).transform"), "none");
   assert.match(await evaluate("getComputedStyle(document.querySelector('.erp-public-register')).boxShadow"), /rgb|rgba/);

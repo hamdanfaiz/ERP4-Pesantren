@@ -113,10 +113,12 @@
   .erp-shell-header form:focus-within button { z-index: 3; }
   .erp-account-name, .erp-account-trigger > svg { display: none; }
 }
-.erp-public-v2 { min-height: 100vh; background: #f5f8f6; color: #16352d; color-scheme: light; }
+.erp-public-v2 { --public-header-height: 72px; min-height: 100vh; background: #f5f8f6; color: #16352d; color-scheme: light; }
 .erp-public-v2 button:focus-visible { outline: 3px solid #0d9488; outline-offset: 3px; }
-.erp-public-header { position: sticky; top: 0; z-index: 40; background: rgba(248,252,249,.92); backdrop-filter: blur(16px); border-bottom: 1px solid #dce8e1; }
-.erp-public-header-inner { max-width: 1320px; margin: auto; min-height: 72px; padding: 10px 28px; display: flex; align-items: center; gap: 24px; }
+.erp-public-header { position: sticky; top: 0; z-index: 40; background: rgba(245,250,246,.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.erp-public-v2.is-home .erp-public-header { margin-bottom: calc(-1 * var(--public-header-height)); }
+.erp-public-v2.is-home .erp-public-header:not(.is-scrolled) { background: linear-gradient(180deg,rgba(245,250,246,.72),rgba(245,250,246,.25) 70%,transparent); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.erp-public-header-inner { max-width: 1320px; margin: auto; min-height: var(--public-header-height); padding: 10px 28px; display: flex; align-items: center; gap: 24px; }
 .erp-public-brand { display: flex; align-items: center; gap: 11px; font-size: 18px; font-weight: 750; margin-right: auto; text-align: left; }
 .erp-public-brand img { width: 38px; height: 38px; object-fit: contain; }
 .erp-public-mark { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: #08775c; color: white; font-weight: 750; }
@@ -130,7 +132,7 @@
 .erp-public-secondary { border: 1px solid #afc8bc; color: #214c3c; background: rgba(255,255,255,.7); }
 .erp-public-login:hover, .erp-public-primary:hover { background: #065e47; }
 .erp-public-menu { display: none; }
-.erp-public-hero { position: relative; max-width: 1320px; margin: auto; padding: clamp(48px,8vw,112px) 28px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(28px,5vw,72px); }
+.erp-public-hero { position: relative; max-width: 1320px; margin: auto; padding: calc(clamp(48px,8vw,112px) + var(--public-header-height)) 28px clamp(48px,8vw,112px); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: clamp(28px,5vw,72px); }
 .erp-public-banner { background-color: #e8f2ed; background-image: linear-gradient(90deg, rgba(247,250,245,.88) 0%, rgba(247,250,245,.83) 30%, rgba(240,247,240,.70) 46%, rgba(230,241,232,.15) 70%, rgba(230,241,232,.04) 100%), url("./assets/pesantren-campus-banner.jpg"); background-position: center, center 54%; background-size: cover; }
 .erp-public-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #07674e; font-weight: 750; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; }
 .erp-public-hero h1 { color: #14382c; font-size: clamp(42px,5.7vw,78px); line-height: 1.04; letter-spacing: -.055em; font-weight: 800; margin: 18px 0; }
@@ -143,7 +145,11 @@
 .erp-public-register:active { transform: translateY(3px); box-shadow: inset 0 1px 0 #8ce4bb70, 0 1px 0 #034b37, 0 4px 8px #064a3738; }
 .erp-public-program-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #08775c; background: #dff1e6; }
 .erp-public-preview { min-width: 0; margin: 0; padding: 0; }
-.erp-preview-screen { display: grid; grid-template-columns: 26% minmax(0,1fr); min-height: 290px; overflow: hidden; border-radius: 17px; background: #111d29; color: #e1eaf1; border: 1px solid #405667; box-shadow: 0 32px 55px #102c2670, 0 8px 18px #102c2640; transform: perspective(1100px) rotateY(-8deg) rotateZ(-2deg); transform-origin: center; }
+.erp-preview-stack { position: relative; isolation: isolate; width: 100%; aspect-ratio: 1.28; }
+.erp-preview-screen { position: absolute; display: grid; grid-template-columns: 26% minmax(0,1fr); overflow: hidden; border-radius: 1px; background: #111d29; color: #e1eaf1; border: 1px solid #405667; box-shadow: 0 25px 42px #102c2670, 0 5px 12px #102c2640; transform: perspective(1100px) rotateY(-12deg) rotateZ(-5deg); transform-origin: center; }
+.erp-preview-screen.is-academic { z-index: 1; width: 76%; left: 1%; top: 3%; }
+.erp-preview-screen.is-tahfidz { z-index: 2; width: 76%; left: 23%; top: 12%; }
+.erp-preview-screen.is-dashboard { z-index: 3; width: 83%; left: 11%; top: 29%; }
 .erp-preview-sidebar { padding: 14px 8px; background: #101a22; border-right: 1px solid #30404e; }
 .erp-preview-brand, .erp-preview-sidebar > div:not(.erp-preview-brand), .erp-preview-toolbar, .erp-preview-heading, .erp-preview-chart > div:first-child { display: flex; align-items: center; gap: 6px; }
 .erp-preview-brand { font-size: clamp(9px, 1vw, 14px); color: #8ae0ba; }
@@ -188,9 +194,9 @@
   .erp-public-menu { display: grid; place-items: center; padding: 9px; }
   .erp-public-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; background: #f8fcf9; padding: 12px 20px; border-bottom: 1px solid #dce8e1; }
   .erp-public-nav.is-open { display: flex; flex-wrap: wrap; }
-  .erp-public-hero { grid-template-columns: 1fr; padding: 42px 20px; }
+  .erp-public-hero { grid-template-columns: 1fr; padding: calc(42px + var(--public-header-height)) 20px 42px; }
   .erp-public-banner { background-image: linear-gradient(180deg, rgba(247,250,245,.86), rgba(240,247,240,.78) 52%, rgba(230,241,232,.36)), url("./assets/pesantren-campus-banner.jpg"); }
-  .erp-preview-screen { transform: perspective(1100px) rotateY(-5deg) rotateZ(-1deg); }
+  .erp-preview-screen { transform: perspective(1100px) rotateY(-10deg) rotateZ(-4deg); }
   .erp-public-program-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .erp-public-register { transition: none; } }
@@ -478,12 +484,12 @@
 
 /* Public landing page styling */
 @layer components {
-  .erp-public-landing {
+  .erp-public-landing:not(.erp-public-v2) {
     position: relative; isolation: isolate; overflow: hidden; color: #d1fae5; background-color: #071511;
     background-image: radial-gradient(ellipse at 8% 2%, rgba(16,185,129,.2), transparent 38%), radial-gradient(ellipse at 92% 18%, rgba(20,184,166,.13), transparent 34%), linear-gradient(180deg,#081611 0%,#0a0f0d 56%,#080d0b 100%);
   }
-  .erp-public-landing > header { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid rgba(167,243,208,.12); background: rgba(5,18,13,.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-  .erp-public-landing > main { padding-top: clamp(1.75rem,5vw,4rem); padding-bottom: 4rem; }
+  .erp-public-landing:not(.erp-public-v2) > header { position: sticky; top: 0; z-index: 40; border-bottom: 1px solid rgba(167,243,208,.12); background: rgba(5,18,13,.78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  .erp-public-landing:not(.erp-public-v2) > main { padding-top: clamp(1.75rem,5vw,4rem); padding-bottom: 4rem; }
   .erp-landing-hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(2rem,6vw,4.75rem) clamp(1.25rem,4vw,3.25rem); border: 1px solid rgba(110,231,183,.2); border-radius: 2rem; background: linear-gradient(135deg,rgba(6,78,59,.62),rgba(10,25,20,.78) 58%,rgba(15,23,42,.72)); box-shadow: 0 28px 90px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.06); }
   .erp-landing-hero::before,.erp-landing-hero::after { content: ""; position: absolute; z-index: 0; width: clamp(14rem,30vw,25rem); aspect-ratio: 1; border-radius: 9999px; pointer-events: none; filter: blur(2px); }
   .erp-landing-hero::before { top: -62%; right: -8%; background: radial-gradient(circle,rgba(52,211,153,.2),transparent 68%); }
