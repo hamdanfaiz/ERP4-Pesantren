@@ -301,3 +301,13 @@ syarat ditandai untuk ditinjau. Uang muka dan pengakuan akrual tetap melalui
 alur penilaian tersendiri. Rancangan otomatis memerlukan persetujuan posting
 terpisah. Penonaktifan menghentikan pemrosesan antrean lama untuk peninjauan.
 Layanan server perlu berjalan agar antrean diproses.
+
+### Aturan koperasi per badan hukum dan unit
+
+Aturan pemetaan koperasi memiliki versi terpisah untuk setiap badan hukum,
+unit, dan jenis transaksi. Tanggal berlaku yang sama dapat digunakan oleh
+unit berbeda. Saat membuat atau memposting jurnal, sistem memeriksa versi
+terbaru yang berlaku untuk unit pada aturan terpilih. Sumber koperasi lama
+tetap menggunakan pilihan aturan secara eksplisit karena catatan operasional
+tidak selalu menyimpan unit asal. Satu sumber hanya dapat terhubung ke satu
+jurnal. Periksa atribusi unit sebelum menyetujui posting.
