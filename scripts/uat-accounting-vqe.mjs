@@ -426,6 +426,12 @@ try {
   assert.equal(assetMovement.bookValue, '1100');
   await api(assetRollforward, outsider, null, 404);
   await api('fixed-asset-rollforward?' + new URLSearchParams({ entity, from: '2027-03-01', to: '2027-02-28' }), maker, null, 400);
+  const assetReconciliation = 'fixed-asset-reconciliation?' + new URLSearchParams({ entity, cutoff: '2027-02-28' });
+  const assetBalances = (await api(assetReconciliation, maker)).rows;
+  assert.equal(assetBalances.length, 2);
+  assert.ok(assetBalances.every(row => row.difference === '0'));
+  await api(assetReconciliation, outsider, null, 404);
+  await api('fixed-asset-reconciliation?' + new URLSearchParams({ entity, cutoff: 'invalid' }), maker, null, 400);
   const unit = randomUUID();
   const unitResult = await admin.from('organization_units').insert({ id: unit, tenant_id: t, code: 'UAT-ACC',
     name: 'Unit UAT Akuntansi', unit_type: 'pesantren', created_by_user_id: browserLogin.uid, updated_by_user_id: browserLogin.uid });

@@ -334,6 +334,16 @@ tetap menggunakan pilihan aturan secara eksplisit karena catatan operasional
 tidak selalu menyimpan unit asal. Satu sumber hanya dapat terhubung ke satu
 jurnal. Periksa atribusi unit sebelum menyetujui posting.
 
+### Rekonsiliasi aset tetap
+
+Pada Aset Tetap, pilih tanggal batas dan tampilkan rekonsiliasi. Laporan
+membandingkan saldo register yang disetujui dengan seluruh jurnal terposting
+pada akun aset dan akumulasi yang dipetakan, per badan hukum. Saldo dihitung
+sebagai debit dikurangi kredit. Selisih perlu ditinjau sebelum penutupan.
+Jurnal lain pada akun yang sama ikut dihitung. Akun tanpa register yang dipetakan
+tidak tercakup. Laporan tidak membuat jurnal koreksi otomatis dan dapat diunduh
+dalam PDF atau Excel sesuai izin ekspor.
+
 ### Riwayat sumber koperasi dan persediaan
 
 Gunakan Muat transaksi sebelumnya atau Muat mutasi sebelumnya untuk membuka

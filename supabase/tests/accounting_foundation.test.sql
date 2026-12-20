@@ -315,6 +315,26 @@ BEGIN
     t,maker,'admin',ent,'2027-03-01','2027-02-01'));
   PERFORM pg_temp.expect_error('P0002',format('SELECT public.accounting_fixed_asset_rollforward(%L,%L,%L,%L,%L,%L)',
     t,maker,'admin',gen_random_uuid(),'2027-02-01','2027-02-28'));
+  snapshot:=public.accounting_fixed_asset_reconciliation(t,maker,'admin',ent,'2027-02-28');
+  IF jsonb_array_length(snapshot->'rows')<>2 OR EXISTS (SELECT 1 FROM jsonb_array_elements(snapshot->'rows') x
+    WHERE (x->>'difference')::numeric<>0) THEN RAISE EXCEPTION 'Rekonsiliasi aset salah: %',snapshot; END IF;
+  PERFORM pg_temp.expect_error('22023',format('SELECT public.accounting_fixed_asset_reconciliation(%L,%L,%L,%L,%L)',
+    t,maker,'admin',ent,'infinity'));
+  PERFORM pg_temp.expect_error('P0002',format('SELECT public.accounting_fixed_asset_reconciliation(%L,%L,%L,%L,%L)',
+    t,maker,'admin',gen_random_uuid(),'2027-02-28'));
+  BEGIN
+    journal:=(public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','create_journal',
+      'entityId',ent,'date','2027-02-28','description','Selisih uji','kind','general','lines',jsonb_build_array(
+      jsonb_build_object('accountId',asset_account,'debit','7','credit','0'),
+      jsonb_build_object('accountId',cash,'debit','0','credit','7'))))->>'id')::uuid;
+    PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',journal));
+    snapshot:=public.accounting_fixed_asset_reconciliation(t,maker,'admin',ent,'2027-02-28');
+    IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(snapshot->'rows') x
+      WHERE x->>'id'=asset_account::text AND (x->>'difference')::numeric=7) THEN
+      RAISE EXCEPTION 'Selisih buku besar tidak terdeteksi: %',snapshot; END IF;
+    RAISE EXCEPTION 'Rollback fixture selisih' USING ERRCODE='PZ001';
+  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+  END;
   UPDATE public.ga_facilities SET status='disposed' WHERE id=facility;
   disposal:=(public.accounting_fixed_asset_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','dispose','entityId',ent,
     'assetId',asset_id,'date','2027-03-10','proceeds','1000','cashAccountId',cash,'lossAccountId',expense))->>'id')::uuid;
