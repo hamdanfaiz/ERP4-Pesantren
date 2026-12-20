@@ -291,7 +291,7 @@ for (const [module, file] of [
 }
 assert.ok(settingsUi.includes('placeholder="ERP4 Pesantren | {schoolName}"'), "Settings UI page-title example must match the product brand");
 assert.ok(appUi.includes("schoolName: 'ERP4 Pesantren'") && appUi.includes("orgInfo.schoolName || 'ERP4 Pesantren'") && appUi.includes("`ERP4 Pesantren | ${schoolName}`"), "App defaults and browser title must use ERP4 Pesantren");
-assert.ok(sidebarUi.includes(": 'ERP4 Pesantren'}</h1>"), "Sidebar fallback must use ERP4 Pesantren");
+assert.ok(sidebarUi.includes('branding?.schoolName || "ERP4 Pesantren"'), "Sidebar fallback must use ERP4 Pesantren");
 assert.doesNotMatch(appUi + sidebarUi, /Pesantren OS/, "Active app shell must not show the retired Pesantren OS brand");
 assert.ok(!settingsUi.includes('placeholder="Pesantren OS | {schoolName}"') && !settingsUi.includes('placeholder="e.g.'), "Settings UI must not show obsolete product naming or English examples");
 

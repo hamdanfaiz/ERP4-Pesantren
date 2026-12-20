@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { toERPUserMessage } from "../utils/userMessages";
 import { legacyArchiveImportEnabled } from "../runtimeBackend";
@@ -171,7 +172,7 @@ export function SupabaseCommunicationHub() {
   const [migrationBusy, setMigrationBusy] = useState(false);
   const [ticketDraft, setTicketDraft] = useState({ subject: "", category: "Lainnya", description: "" });
   const ticketRequest = useRef<{ signature: string; id: string } | null>(null);
-  const [online, setOnline] = useState(() => navigator.onLine);
+  const [online, setOnline] = useState(() => serviceIsOnline());
   const [messageDraft, setMessageDraft] = useState({ toUserId: "", body: "" });
   const [templateDraft, setTemplateDraft] = useState({ id: "", name: "", content: "" });
   const canManage = isRolePermissionAllowed(role, "communication.action.publish-announcement", user?.modulePermissions);
@@ -193,9 +194,9 @@ export function SupabaseCommunicationHub() {
   const activeTabLabel = COMMUNICATION_TABS.find((item) => item.id === effectiveTab)?.label || "Pengumuman";
 
   useEffect(() => {
-    const update = () => setOnline(navigator.onLine);
-    window.addEventListener("online", update); window.addEventListener("offline", update);
-    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+    const update = () => setOnline(serviceIsOnline());
+    window.addEventListener("online", update); window.addEventListener("erp4:service-online", update); window.addEventListener("offline", update); window.addEventListener("erp4:service-offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("erp4:service-online", update); window.removeEventListener("offline", update); window.removeEventListener("erp4:service-offline", update); };
   }, []);
 
   useEffect(() => {
@@ -379,7 +380,7 @@ export function SupabaseCommunicationHub() {
       && offlineDeviceEnabled({ tenantId: user.tenantId, actorId: user.uid }));
     try {
       let queued = false;
-      if (!navigator.onLine && canQueue && user) {
+      if (!serviceIsOnline() && canQueue && user) {
         await queueCommunicationTicket(user, id, ticketDraft); queued = true;
       } else {
         try {
@@ -506,7 +507,7 @@ export function SupabaseCommunicationHub() {
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
         <div>
           <div className="mb-2 inline-flex rounded-lg bg-slate-100 p-2.5 dark:bg-slate-800"><Megaphone className="h-5 w-5 text-slate-700 dark:text-slate-200" /></div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{activeTabLabel}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Communications</h1>
           <p className="mt-1 text-sm text-slate-500">Sampaikan pengumuman, kelola pesan, dan tindak lanjuti permintaan bantuan dalam satu tempat.</p>
         </div>
         <div className="flex flex-wrap gap-2">

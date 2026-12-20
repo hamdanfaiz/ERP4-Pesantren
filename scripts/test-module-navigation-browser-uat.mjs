@@ -39,13 +39,10 @@ const chrome = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/goog
 assert.ok(chrome, 'Chrome is required for module navigation UAT.');
 assert.equal(typeof WebSocket, 'function', 'Node.js 22 or newer is required.');
 
-const labels = ['Ringkasan', 'Data Induk (Master Data)', 'Manajemen Pengguna',
-  'Penerimaan Santri (PPDB)', 'Ujian Berbasis Komputer (CBT)', 'Tahfidz', 'Asrama',
-  'Akademik Formal', 'LMS Pembelajaran', 'Perpustakaan', 'Keuangan & Tagihan',
-  'Pusat Komunikasi', 'Kesehatan (UKS)', 'Koperasi & Kantin', 'Laundry',
-  'Manajemen Multi-Unit', 'Keuangan & Anggaran (ERP)', 'Sumber Daya Manusia (HCM)',
-  'Sarana & Prasarana', 'Dokumen Digital', 'Data Alumni', 'Relasi Wali & Donatur',
-  'Donasi & Wakaf', 'Marketplace', 'Pusat Data Analitik'];
+const labels = ['Dashboard', 'Master Data', 'Users', 'PPDB', 'CBT', 'Tahfidz', 'Boarding',
+  'Academic', 'LMS', 'Library', 'Finance & Billing', 'Communications', 'Clinic', 'Canteen', 'Laundry',
+  'Multi-unit', 'Finance & Budget', 'HCM', 'Asset', 'E-Document', 'Alumni', 'Donor', 'ZIZWAF',
+  'Marketplace', 'Research Center'];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(check, message, timeout = 30000) {
   const until = Date.now() + timeout;
@@ -169,7 +166,7 @@ try {
     return result.result.value;
   };
   const button = (label, sidebar = false) => `Array.from(document.querySelectorAll(${JSON.stringify(sidebar
-    ? '.erp-shell-sidebar button' : 'button')})).find(b => b.textContent.trim() === ${JSON.stringify(label)} && b.getClientRects().length > 0)`;
+    ? '.erp-sidebar-panel button.erp-sidebar-item' : 'button')})).find(b => b.textContent.trim() === ${JSON.stringify(label)} && b.getClientRects().length > 0)`;
   const click = async (label, sidebar = false) => {
     const element = button(label, sidebar);
     await waitFor(() => evaluate(`Boolean(${element} && !(${element}).disabled)`), `Button ${label} missing.`);
@@ -182,7 +179,7 @@ try {
     } catch {
       throw new Error(`API response headers did not arrive for ${label}: ${[...apiRequests.values()].join(', ')}`);
     }
-    if (label === 'Data Induk (Master Data)' || label === 'Data Induk (Master Data) / Data Entitas') {
+    if (label === 'Master Data' || label === 'Master Data / Data Entitas') {
       await delay(2000);
       const recent = studentRequests.filter(time => Date.now() - time < 4000);
       assert.ok(recent.length <= 4, 'Daftar santri dimuat berulang tanpa perubahan tampilan.');
@@ -204,12 +201,12 @@ try {
     await command('Input.insertText', { text: value });
   }
   await click('Masuk');
-  await waitFor(() => evaluate('Boolean(document.querySelector(".erp-shell-sidebar"))'), 'Admin dashboard missing.');
+  await waitFor(() => evaluate('Boolean(document.querySelector(".erp-sidebar-panel"))'), 'Admin dashboard missing.');
   let tabsChecked = 0;
   for (const label of labels) {
     await click(label, true);
     const element = button(label, true);
-    await waitFor(() => evaluate(`Boolean((${element})?.className.includes('bg-emerald-950/30')
+    await waitFor(() => evaluate(`Boolean((${element})?.getAttribute('aria-current') === 'page'
       && document.querySelector('main h1, main h2'))`),
     `Module ${label} did not render.`);
     await assertRendered(label);
@@ -237,13 +234,13 @@ try {
   // Exercise actual sign-in and sidebar boundaries for each role and assigned staff scope.
   // Each account belongs only to this synthetic tenant and is isolated in finally.
   const roleCases = [
-    { role: 'ustadz', menus: ['Ringkasan', 'Akademik Formal', 'Tahfidz', 'Asrama', 'Keuangan & Tagihan', 'LMS Pembelajaran', 'Pusat Komunikasi', 'Perpustakaan'] },
-    { role: 'santri', menus: ['Ringkasan', 'Akademik Formal', 'Tahfidz', 'Asrama', 'LMS Pembelajaran', 'Ujian Berbasis Komputer (CBT)', 'Perpustakaan'] },
-    { role: 'wali_santri', menus: ['Ringkasan', 'Akademik Formal', 'Tahfidz', 'Asrama', 'Keuangan & Tagihan', 'Pusat Komunikasi'] },
-    { role: 'pegawai', scope: 'hris', menus: ['Sumber Daya Manusia (HCM)'], permissions: { hris: true, 'hris.tab.employees': true } },
-    { role: 'pegawai', scope: 'cooperative', menus: ['Koperasi & Kantin'], permissions: { cooperative: true, 'cooperative.tab.pos': true } },
+    { role: 'ustadz', menus: ['Dashboard', 'Academic', 'Tahfidz', 'Boarding', 'Finance & Billing', 'LMS', 'Communications', 'Library'] },
+    { role: 'santri', menus: ['Dashboard', 'Academic', 'Tahfidz', 'Boarding', 'LMS', 'CBT', 'Library'] },
+    { role: 'wali_santri', menus: ['Dashboard', 'Academic', 'Tahfidz', 'Boarding', 'Finance & Billing', 'Communications'] },
+    { role: 'pegawai', scope: 'hris', menus: ['HCM'], permissions: { hris: true, 'hris.tab.employees': true } },
+    { role: 'pegawai', scope: 'cooperative', menus: ['Canteen'], permissions: { cooperative: true, 'cooperative.tab.pos': true } },
     { role: 'pegawai', scope: 'laundry', menus: ['Laundry'], permissions: { laundry: true, 'laundry.tab.orders': true } },
-    { role: 'pegawai', scope: 'donation', menus: ['Donasi & Wakaf'], permissions: { donation: true, 'donation.tab.transactions': true } },
+    { role: 'pegawai', scope: 'donation', menus: ['ZIZWAF'], permissions: { donation: true, 'donation.tab.transactions': true } },
   ];
   for (const [index, roleCase] of roleCases.entries()) {
     const roleEmail = 'navigation-' + roleCase.role + '-' + index + '-' + tenantId + '@example.test';
@@ -267,8 +264,8 @@ try {
       await command('Input.insertText', { text: value });
     }
     await click('Masuk');
-    await waitFor(() => evaluate('Boolean(document.querySelector(".erp-shell-sidebar"))'), 'Role dashboard missing: ' + roleCase.role);
-    const actual = await evaluate('Array.from(document.querySelectorAll(".erp-shell-sidebar button")).map(b => b.textContent.trim()).filter(Boolean).sort()');
+    await waitFor(() => evaluate('Boolean(document.querySelector(".erp-sidebar-panel"))'), 'Role dashboard missing: ' + roleCase.role);
+    const actual = await evaluate('Array.from(document.querySelectorAll(".erp-sidebar-panel button.erp-sidebar-item")).map(b => b.textContent.trim()).filter(Boolean).sort()');
     assert.deepEqual(actual, [...roleCase.menus].sort(), 'Sidebar boundary mismatch for ' + roleCase.role + '/' + (roleCase.scope || 'baseline'));
   }
   console.log('Role sidebar UAT passed for ' + roleCases.length + ' synthetic role scopes.');

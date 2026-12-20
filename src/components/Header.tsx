@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
   Search,
+  Menu,
   User,
   Sparkles,
   Loader2,
@@ -16,6 +17,8 @@ import { useAuth } from "../contexts/AuthContext";
 import { getAccessToken } from "../authSession";
 import { toERPUserMessage } from "../utils/userMessages";
 import { HeaderNotifications } from "./HeaderNotifications";
+import { ConnectionIndicator } from "./ConnectionIndicator";
+import { HeaderAccountMenu } from "./HeaderAccountMenu";
 
 const HeaderSearchInsight = React.lazy(() => import("./HeaderSearchInsight").then((module) => ({ default: module.HeaderSearchInsight })));
 
@@ -28,6 +31,8 @@ function createFeedbackRequestId() {
 }
 
 interface HeaderProps {
+  onOpenNavigation: () => void;
+  navigationOpen: boolean;
   onOpenCommunication: () => void;
   currentTenant: Tenant;
   branding?: {
@@ -36,7 +41,7 @@ interface HeaderProps {
   };
 }
 
-export function Header({ currentTenant, branding, onOpenCommunication }: HeaderProps) {
+export function Header({ currentTenant, branding, onOpenCommunication, onOpenNavigation, navigationOpen }: HeaderProps) {
   const { user, role } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -180,6 +185,8 @@ export function Header({ currentTenant, branding, onOpenCommunication }: HeaderP
     <header className="h-16 glass-panel flex items-center justify-between px-6 sticky top-0 z-10 w-full print:hidden border-t-0 border-x-0 rounded-none bg-white/40 dark:bg-black/40 border-b border-slate-200/50 dark:border-white/10 erp-shell-header">
       <div className="flex justify-between items-center w-full">
         <div className="flex items-center gap-4">
+          <button type="button" className="erp-mobile-navigation-button" onClick={onOpenNavigation}
+            aria-label="Buka navigasi" aria-controls="erp-sidebar" aria-expanded={navigationOpen}><Menu size={20} /></button>
           {/* Multi-Tenant Selector Mockup */}
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/5">
             {branding?.logoUrl ? (
@@ -333,22 +340,13 @@ export function Header({ currentTenant, branding, onOpenCommunication }: HeaderP
               )}
           </div>
 
+          <ConnectionIndicator />
           <HeaderNotifications key={JSON.stringify([user?.uid, user?.tenantId, role, user?.modulePermissions])}
             onOpenCommunication={onOpenCommunication} />
 
           <div className="h-8 w-px bg-slate-200 dark:bg-white/10 mx-2"></div>
 
-          <div className="flex items-center gap-3 cursor-pointer group">
-            <div className="text-right hidden md:block">
-              <div className="text-sm font-medium text-slate-700 dark:text-slate-300 group-hover:text-emerald-400 transition-colors">
-                {user?.name || user?.email || "Pengguna"}
-              </div>
-              <div className="text-xs text-slate-500">{({ SuperAdmin: "Superadmin Yayasan", Admin: "Administrator", Ustadz: "Ustadz", Pegawai: "Pegawai", Santri: "Santri", Walisantri: "Wali Santri", Public: "Pengunjung" } as Record<string, string>)[role] || role}</div>
-            </div>
-            <div className="w-9 h-9 rounded-full bg-emerald-900/30 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
-              <User className="w-5 h-5" />
-            </div>
-          </div>
+          <HeaderAccountMenu />
         </div>
       </div>
     </header>

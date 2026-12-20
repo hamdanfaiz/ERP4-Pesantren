@@ -1,113 +1,117 @@
-import React, { useState } from 'react';
-import { LogIn, GraduationCap, Users, CalendarDays, Heart } from 'lucide-react';
-const PublicRegistrationForm = React.lazy(() => import('../components/PublicRegistrationForm').then((module) => ({ default: module.PublicRegistrationForm })));
+import React, { useState } from "react";
+import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, LayoutGrid, LogIn, Search, ShieldCheck, Users, Wallet } from "lucide-react";
 
+const PublicRegistrationForm = React.lazy(() => import("../components/PublicRegistrationForm").then(module => ({ default: module.PublicRegistrationForm })));
 interface FrontendProps {
   onLoginClick: () => void;
-  branding: { logoUrl: string; schoolName: string; };
+  branding: { logoUrl: string; schoolName: string };
+}
+
+const programs = [
+  { icon: GraduationCap, title: "Akademik", desc: "Informasi pembelajaran, jadwal, dan perkembangan akademik santri." },
+  { icon: BookOpen, title: "Tahfidz", desc: "Pendampingan hafalan dan pemantauan capaian santri." },
+  { icon: Users, title: "Penerimaan Santri", desc: "Pendaftaran calon santri melalui formulir daring." },
+  { icon: HeartHandshake, title: "Donasi & Wakaf", desc: "Mengenal dukungan bagi program pendidikan pesantren." },
+];
+
+function DashboardPreview() {
+  const navigation = [
+    { label: "Dashboard", icon: LayoutDashboard }, { label: "Master Data", icon: Users },
+    { label: "Tahfidz", icon: BookOpen }, { label: "Academic", icon: GraduationCap }, { label: "Finance", icon: Wallet },
+  ];
+  return <figure className="erp-public-preview" aria-label="Pratinjau ilustratif dasbor ERP4 Pesantren">
+    <div className="erp-preview-screen" aria-hidden="true">
+      <div className="erp-preview-sidebar">
+        <div className="erp-preview-brand"><span>P</span><strong>Pesantren</strong></div>
+        <small>CORE MODUL</small>
+        {navigation.map(({ label, icon: Icon }, index) => <div key={label} className={index === 0 ? "is-active" : ""}><Icon size={14} /><span>{label}</span></div>)}
+      </div>
+      <div className="erp-preview-dashboard">
+        <div className="erp-preview-toolbar"><span className="erp-preview-search"><Search size={13} /> Cari data...</span>
+          <div><Bell size={14} /><span className="erp-preview-avatar">A</span></div></div>
+        <div className="erp-preview-content">
+          <div className="erp-preview-heading"><div><small>Ringkasan pesantren</small><strong>Dashboard</strong></div><span className="erp-preview-period"><CalendarDays size={12} /> Bulan ini</span></div>
+          <div className="erp-preview-metrics">
+            {[{ label: "Santri aktif", value: "1.248", icon: Users, tone: "mint" }, { label: "Kelas aktif", value: "42", icon: GraduationCap, tone: "violet" },
+              { label: "Tagihan lunas", value: "94%", icon: Wallet, tone: "blue" }].map(({ label, value, icon: Icon, tone }) =>
+              <div className={"erp-preview-metric is-" + tone} key={label}><span><Icon size={15} /></span><small>{label}</small><strong>{value}</strong></div>)}
+          </div>
+          <div className="erp-preview-chart"><div><Activity size={15} /><strong>Aktivitas pesantren</strong><small>6 bulan</small></div>
+            <svg className="erp-preview-trend" viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="erp-preview-fill" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#36d399" stopOpacity=".42" /><stop offset="1" stopColor="#36d399" stopOpacity="0" /></linearGradient></defs>
+              <path d="M0 61 C18 60 26 43 43 48 S67 59 88 40 S112 44 135 31 S158 37 179 25 S204 30 224 18 S248 24 266 12 S285 15 300 5 L300 72 L0 72 Z" fill="url(#erp-preview-fill)" />
+              <path d="M0 61 C18 60 26 43 43 48 S67 59 88 40 S112 44 135 31 S158 37 179 25 S204 30 224 18 S248 24 266 12 S285 15 300 5" fill="none" stroke="#4adea1" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <div className="erp-preview-months">{["Jan", "Feb", "Mar", "Apr", "Mei", "Jun"].map(month => <span key={month}>{month}</span>)}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <figcaption>Pratinjau antarmuka ERP4 Pesantren</figcaption>
+  </figure>;
 }
 
 export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
-  const [activeView, setActiveView] = useState<'home' | 'ppdb'>('home');
-  const showHomeSection = (id: string) => {
-    setActiveView('home');
-    window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  const [activeView, setActiveView] = useState<"home" | "ppdb">("home");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const showHomeSection = (id?: string) => {
+    setActiveView("home");
+    setMenuOpen(false);
+    window.setTimeout(() => {
+      if (id) document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 0);
   };
-
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0a0a0a] text-slate-700 dark:text-slate-300 erp-public-landing">
-      {/* Public Header */}
-      <header className="glass-panel sticky top-0 z-50 px-6 py-4 flex items-center justify-between border-t-0 border-x-0 rounded-none bg-white/60 dark:bg-black/60 border-b border-slate-200/50 dark:border-white/10">
-        <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveView('home')}>
-          {branding?.logoUrl ? (
-             <img src={branding.logoUrl} alt="Logo" className="w-8 h-8 rounded-lg object-contain bg-white dark:bg-transparent" />
-          ) : (
-             <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white font-bold">
-               {branding.schoolName.charAt(0)}
-             </div>
-          )}
-          <span className="font-bold text-lg text-slate-800 dark:text-slate-200">{branding?.schoolName}</span>
-        </div>
-        
-        <nav className="hidden md:flex items-center gap-8">
-          <button onClick={() => { setActiveView('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className={`text-sm font-medium ${activeView === 'home' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400 hover:text-emerald-500'}`}>Beranda</button>
-          <button onClick={() => showHomeSection('program')} className="text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-emerald-500">Program</button>
-          <button onClick={() => setActiveView('ppdb')} className={`text-sm font-medium ${activeView === 'ppdb' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-600 dark:text-slate-400 hover:text-emerald-500'}`}>PPDB</button>
-          <button onClick={() => showHomeSection('donasi')} className="text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-emerald-500">Donasi</button>
+  const register = () => { setActiveView("ppdb"); setMenuOpen(false); window.scrollTo({ top: 0 }); };
+  return <div className="erp-public-landing erp-public-v2">
+    <header className="erp-public-header">
+      <div className="erp-public-header-inner">
+        <button type="button" className="erp-public-brand" onClick={() => showHomeSection()}>
+          {branding.logoUrl ? <img src={branding.logoUrl} alt="" /> : <span className="erp-public-mark">{branding.schoolName.charAt(0) || "P"}</span>}
+          <span>{branding.schoolName}</span>
+        </button>
+        <button type="button" className="erp-public-menu" aria-expanded={menuOpen} aria-label="Navigasi" onClick={() => setMenuOpen(v => !v)}><LayoutGrid size={20} /></button>
+        <nav className={menuOpen ? "erp-public-nav is-open" : "erp-public-nav"} aria-label="Navigasi publik">
+          <button onClick={() => showHomeSection()} aria-current={activeView === "home" ? "page" : undefined}>Beranda</button>
+          <button onClick={() => showHomeSection("program")}>Program</button>
+          <button onClick={register} aria-current={activeView === "ppdb" ? "page" : undefined}>PPDB</button>
+          <button onClick={() => showHomeSection("donasi")}>Donasi</button>
         </nav>
-
-        <div className="flex items-center gap-4">
-          <button onClick={onLoginClick} className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm font-medium transition-colors shadow-lg shadow-emerald-500/20">
-            <LogIn className="w-4 h-4" />
-            Masuk ke Sistem
-          </button>
+        <button type="button" className="erp-public-login" onClick={onLoginClick}><LogIn size={17} /> Masuk ke Sistem</button>
+      </div>
+    </header>
+    {activeView === "home" ? <main>
+      <div className="erp-public-banner">
+      <section className="erp-public-hero">
+        <div className="erp-public-hero-copy">
+          <span className="erp-public-eyebrow"><ShieldCheck size={16} /> Pendidikan · Tahfidz · Karakter</span>
+          <h1>Membangun Generasi <em>Rabbani</em></h1>
+          <p>Informasi pendidikan dan layanan {branding.schoolName} dalam satu tempat. Kenali program pesantren dan mulai proses pendaftaran santri.</p>
+          <div className="erp-public-hero-actions">
+            <button type="button" className="erp-public-primary erp-public-register" onClick={register}>Daftar Sekarang <ArrowRight size={18} /></button>
+            <button type="button" className="erp-public-secondary" onClick={() => showHomeSection("program")}>Lihat Program</button>
+          </div>
         </div>
-      </header>
-
-      {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        {activeView === 'home' && (
-          <div className="space-y-16 py-12 animate-in fade-in slide-in-from-bottom-4 duration-700">
-            {/* Hero Section */}
-            <div className="text-center max-w-3xl mx-auto space-y-6 erp-landing-hero">
-              <h1 className="text-4xl md:text-6xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Membangun Generasi <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-teal-400">Rabbani</span>
-              </h1>
-              <p className="text-lg text-slate-600 dark:text-slate-400 leading-relaxed">
-                Sistem Informasi Terpadu {branding?.schoolName} memudahkan akses informasi pendaftaran, kegiatan akademik, tahfidz, dan layanan pesantren lainnya.
-              </p>
-              <div className="flex items-center justify-center gap-4 pt-4">
-                <button onClick={() => setActiveView('ppdb')} className="px-8 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium transition-all shadow-lg shadow-emerald-500/20 hover:scale-105">
-                  Daftar Sekarang
-                </button>
-                <button onClick={() => showHomeSection('program')} className="px-8 py-3 glass-card text-slate-800 dark:text-slate-200 hover:bg-white/50 dark:hover:bg-white/5 rounded-xl font-medium transition-all flex items-center gap-2">
-                  <GraduationCap className="w-4 h-4" />
-                  Lihat Program
-                </button>
-              </div>
-            </div>
-
-            {/* Quick Features */}
-            <div id="program" className="scroll-mt-24 grid grid-cols-1 md:grid-cols-4 gap-6 pt-12 erp-landing-grid">
-              {[
-                { icon: GraduationCap, title: 'Akademik', desc: 'Kurikulum terpadu nasional dan kepesantrenan.' },
-                { icon: Users, title: 'PPDB Online', desc: 'Pendaftaran calon santri baru lebih mudah dan transparan.' },
-                { icon: CalendarDays, title: 'Tahfidz', desc: 'Pemantauan hafalan harian secara real-time.' },
-                { icon: Heart, title: 'Donasi', desc: 'Mari bergabung dalam program wakaf dan infaq.' },
-              ].map((f, idx) => (
-                <div id={f.title === 'Donasi' ? 'donasi' : undefined} key={idx} className="scroll-mt-24 glass-panel p-6 text-center space-y-4 hover:-translate-y-1 transition-all duration-300">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                    <f.icon className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-semibold text-slate-800 dark:text-slate-200">{f.title}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{f.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {activeView === 'ppdb' && (
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
-             <div className="mb-8 p-6 glass-panel flex flex-col md:flex-row items-center justify-between gap-6">
-                <div>
-                  <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200">Pendaftaran Peserta Didik Baru</h2>
-                  <p className="text-slate-600 dark:text-slate-400 mt-2">Silakan lengkapi formulir di bawah ini dengan data yang valid.</p>
-                </div>
-                <button onClick={() => setActiveView('home')} className="px-4 py-2 glass-card text-sm font-medium hover:bg-white/50 dark:hover:bg-white/5 transition-colors">
-                  Kembali ke Beranda
-                </button>
-             </div>
-             <React.Suspense fallback={<div role="status" className="glass-panel rounded-xl p-8 text-center text-sm text-slate-500">Memuat formulir pendaftaran...</div>}>
-               <PublicRegistrationForm onClose={() => setActiveView('home')} />
-             </React.Suspense>
-          </div>
-        )}
-      </main>
-      
-      <footer className="border-t border-slate-200 dark:border-white/10 mt-20 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
-        &copy; {new Date().getFullYear()} {branding?.schoolName}. Hak Cipta Dilindungi Undang-Undang.
-      </footer>
-    </div>
-  );
+        <DashboardPreview />
+      </section>
+      </div>
+      <section id="program" className="erp-public-programs">
+        <div className="erp-public-section-heading"><span className="erp-public-eyebrow"><CalendarDays size={16} /> Program pesantren</span>
+          <h2>Kenali layanan pesantren</h2><p>Temukan informasi utama untuk calon santri dan keluarga.</p></div>
+        <div className="erp-public-program-grid">
+          {programs.map(({ icon: Icon, title, desc }) => <article id={title === "Donasi & Wakaf" ? "donasi" : undefined} key={title}>
+            <span className="erp-public-program-icon"><Icon size={23} /></span><h3>{title}</h3><p>{desc}</p>
+            {title === "Penerimaan Santri" && <button type="button" onClick={register}>Buka pendaftaran <ArrowRight size={15} /></button>}
+          </article>)}
+        </div>
+      </section>
+    </main> : <main className="erp-public-registration">
+      <div className="erp-public-section-heading"><h1>Pendaftaran Peserta Didik Baru</h1><p>Lengkapi formulir pendaftaran dengan data yang valid.</p>
+        <button type="button" className="erp-public-secondary" onClick={() => showHomeSection()}>Kembali ke Beranda</button></div>
+      <React.Suspense fallback={<p role="status">Memuat formulir pendaftaran...</p>}>
+        <PublicRegistrationForm onClose={() => showHomeSection()} />
+      </React.Suspense>
+    </main>}
+    <footer className="erp-public-footer">© {new Date().getFullYear()} {branding.schoolName}</footer>
+  </div>;
 }

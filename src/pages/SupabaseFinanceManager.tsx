@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowDownRight, ArrowUpRight, CheckCircle2, Download, FileCheck2, Lock, LockOpen, Plus, RefreshCw, Upload, Wallet, X } from "lucide-react";
@@ -259,12 +260,12 @@ export function SupabaseFinanceManager() {
   useEffect(() => {
     const reload = () => { void refresh(true).catch(e => setError(toERPUserMessage(e, "Data keuangan belum dapat dimuat."))); };
     const preference = () => setPreferenceVersion(v => v + 1);
-    window.addEventListener("online", reload);
-    window.addEventListener("offline", reload);
+    window.addEventListener("online", reload); window.addEventListener("erp4:service-online", reload);
+    window.addEventListener("offline", reload); window.addEventListener("erp4:service-offline", reload);
     window.addEventListener(OFFLINE_PREF_CHANGED, preference);
     return () => {
-      window.removeEventListener("online", reload);
-      window.removeEventListener("offline", reload);
+      window.removeEventListener("online", reload); window.removeEventListener("erp4:service-online", reload);
+      window.removeEventListener("offline", reload); window.removeEventListener("erp4:service-offline", reload);
       window.removeEventListener(OFFLINE_PREF_CHANGED, preference);
     };
   }, [refresh]);
@@ -356,7 +357,7 @@ export function SupabaseFinanceManager() {
       let queued = false;
       await runIdempotentFinanceMutation("create-expense", user?.tenantId || "", user?.uid || "", expense, async (clientRequestId) => {
         try {
-          if (!navigator.onLine) throw new TypeError("Offline");
+          if (!serviceIsOnline()) throw new TypeError("Offline");
           return await requestFinance("/api/finance/expenses", { method: "POST", signal: AbortSignal.timeout(20000),
             body: JSON.stringify({ expense: { ...expense, clientRequestId } }) });
         } catch (e) {
@@ -508,7 +509,7 @@ export function SupabaseFinanceManager() {
   return (
     <main className="mx-auto max-w-7xl space-y-6 pb-10">
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
-        <div><div className="mb-2 inline-flex rounded-lg bg-emerald-50 p-2.5 dark:bg-emerald-950/40"><Wallet className="h-5 w-5 text-emerald-700 dark:text-emerald-300" /></div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Keuangan</h1><p className="mt-1 text-sm text-slate-500">Kelola tagihan, pengajuan, verifikasi, dan buku besar pesantren dari modul ini.</p></div>
+        <div><div className="mb-2 inline-flex rounded-lg bg-emerald-50 p-2.5 dark:bg-emerald-950/40"><Wallet className="h-5 w-5 text-emerald-700 dark:text-emerald-300" /></div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Finance & Billing</h1><p className="mt-1 text-sm text-slate-500">Kelola tagihan, pengajuan, verifikasi, dan buku besar pesantren dari modul ini.</p></div>
         <div className="flex flex-wrap gap-2">{canIssueBill && effectiveFinanceTab === "bills" && <button onClick={() => { setError(""); setBillMode("single"); setBillStudentIds([]); setCreateType("bill"); }} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"><Plus className="h-4 w-4" /> Terbitkan tagihan</button>}{canRequestExpense && effectiveFinanceTab === "expenses" && <button onClick={() => { expenseDateRef.current = today(user?.tenantTimeZone); setError(""); setCreateType("expense"); }} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"><Plus className="h-4 w-4" /> Ajukan pengeluaran</button>}{canManageFinanceLock && <button onClick={() => void toggleLock()} disabled={saving} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${snapshot.financeLocked ? "border-amber-300 text-amber-800 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-200" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"}`}>{snapshot.financeLocked ? <LockOpen className="h-4 w-4" /> : <Lock className="h-4 w-4" />}{snapshot.financeLocked ? "Buka buku" : "Tutup buku"}</button>}<button onClick={() => { setLoading(true); setError(""); void refresh().catch((e: any) => setError(toERPUserMessage(e, "Data belum dapat dimuat."))).finally(() => setLoading(false)); }} aria-label="Muat ulang Finance" className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"><RefreshCw className="h-4 w-4" /></button></div>
       </header>
 

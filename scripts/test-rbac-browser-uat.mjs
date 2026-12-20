@@ -108,7 +108,7 @@ async function connectPage(debugPort, origin, { email, password }) {
     const state = await evaluate(`({ login: Boolean(document.querySelector('#login-email')),
       hasAlert: Boolean(document.querySelector('[role="alert"]')),
       menu: Array.from(document.querySelectorAll('button')).map(b => b.textContent.trim())
-        .filter(t => ['Ringkasan', 'Tahfidz', 'Masuk', 'Masuk ke Sistem', 'Manajemen Pengguna'].includes(t)) })`);
+        .filter(t => ['Dashboard', 'Tahfidz', 'Masuk', 'Masuk ke Sistem', 'Users'].includes(t)) })`);
     throw new Error('Tahfidz navigation failed: ' + JSON.stringify(state));
   }
   await waitFor(() => hasButton('Riwayat Setoran'), 'Tahfidz tabs did not load.');
@@ -119,6 +119,7 @@ async function connectPage(debugPort, origin, { email, password }) {
     await evaluate(`${notificationButton}.click()`);
   };
   return { hasButton, click, hasNotifications, clickNotifications, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`),
+    hasHeading: (value) => evaluate(`Array.from(document.querySelectorAll('main h1')).some(h => h.textContent.trim() === ${JSON.stringify(value)})`),
     hasTableText: (value) => evaluate(`Array.from(document.querySelectorAll('td,th')).some(td => td.textContent.includes(${JSON.stringify(value)}))`), focus: async () => {
     await command('Page.bringToFront');
     await waitFor(() => evaluate('document.visibilityState === "visible"'), 'Browser tab did not become visible.');
@@ -327,9 +328,9 @@ try {
   const dashboardAdmin = await createTahfidzRecord(teacher, studentId, origin);
   const recorderName = 'UAT ustadz Browser';
   const dashboardPage = await connectPage(debugPort, origin, dashboardAdmin);
-  await dashboardPage.click('Ringkasan');
-  await waitFor(() => dashboardPage.hasText('Ringkasan eksekutif pesantren'), 'Dashboard did not render.');
-  await dashboardPage.click('Pusat Data Analitik');
+  await dashboardPage.click('Dashboard');
+  await waitFor(() => dashboardPage.hasHeading('Dashboard'), 'Dashboard did not render.');
+  await dashboardPage.click('Research Center');
   await dashboardPage.click('Capaian Tahfidz');
   await waitFor(() => dashboardPage.hasText('Tren hafalan per halaqah'), 'Tahfidz cohort analysis did not render.');
   await waitFor(() => dashboardPage.hasTableText('Halaqah UAT Browser'), 'Tahfidz cohort analysis did not show the synthetic group.');

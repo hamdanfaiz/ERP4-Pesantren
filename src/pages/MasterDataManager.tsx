@@ -44,6 +44,8 @@ import { cn, generateUniqueId } from "../lib/utils";
 import { CVReport } from "../components/CVReport";
 import { ExportModal } from "../components/ExportModal";
 import { MasterDataTransferModal } from "../components/MasterDataTransferModal";
+import { MasterDataExchange } from "../components/MasterDataExchange";
+import { downloadMasterDataTemplate } from "../utils/masterDataTemplates";
 import { ERPTabs, ERPNotice } from "../components/ERPDesignSystem";
 import { SupabaseMasterDataAuditPanel } from "../components/SupabaseMasterDataAuditPanel";
 import { SupabaseNamingSeriesManager } from "../components/SupabaseNamingSeriesManager";
@@ -267,6 +269,7 @@ export function MasterDataManager() {
 
   // Rekomendasi 4: Advanced Import, Multi-Format Export, & Bulk Operations State
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [exchangeOpen, setExchangeOpen] = useState(false);
   const [transferModal, setTransferModal] = useState<null | {
     mode: "export" | "import";
     kind: "students" | "structures";
@@ -454,17 +457,12 @@ export function MasterDataManager() {
 
   const handleDownloadTemplate = () => {
     if (SUPABASE_MASTER_DATA_RUNTIME && activeTab === "entities" && activeSubTab === "Santri") {
-      downloadTransferCsv("templat-impor-santri.csv", [
-        "id", "name", "nis", "gender", "grade", "nik", "nisn", "phone", "email",
-        "parentName", "parentPhone", "address", "dormitory", "room", "status",
-      ], []);
+      downloadMasterDataTemplate("Santri");
       showToast("Templat CSV kosong untuk Santri diunduh.", "success");
       return;
     }
     if (SUPABASE_MASTER_DATA_RUNTIME && activeTab === "structure" && SUPABASE_MASTER_DATA_STRUCTURE_CATEGORIES.has(activeSubTab)) {
-      downloadTransferCsv("templat-impor-" + activeSubTab.toLocaleLowerCase("id-ID") + ".csv", [
-        "id", "name", "category", "status", "parentId", "grade", "capacity", "genderRestriction", "location",
-      ], []);
+      downloadMasterDataTemplate(activeSubTab as "Gedung" | "Kamar" | "Kelas");
       showToast("Templat CSV kosong untuk " + activeSubTab + " diunduh.", "success");
       return;
     }
@@ -1685,7 +1683,7 @@ export function MasterDataManager() {
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-xl font-medium text-slate-700 dark:text-slate-300 border-b border-emerald-500 pb-1 inline-block">
-                Data Induk Pesantren
+                Master Data
               </h1>
             </div>
             <p className="text-slate-500 text-sm mt-2">
@@ -1725,7 +1723,12 @@ export function MasterDataManager() {
           </div>}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {SUPABASE_MASTER_DATA_RUNTIME && (canImportStudents || canExportStudents || canImportStructures || canExportStructures) &&
+            <button type="button" onClick={() => setExchangeOpen(true)}
+              className="rounded-lg border border-emerald-600/40 px-3.5 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+              Impor &amp; Ekspor
+            </button>}
           {!isTenantConfigurationTab && (!SUPABASE_MASTER_DATA_RUNTIME || isSupabaseTransferView) && <button
             onClick={handleDownloadTemplate}
             className="flex items-center gap-2 bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 px-3.5 py-2 rounded-lg font-medium text-sm transition-colors hover:bg-slate-200 dark:bg-white/10"
@@ -3717,6 +3720,18 @@ export function MasterDataManager() {
         onExportSuccess={handleExportSuccess}
       />
 
+      {exchangeOpen && <MasterDataExchange
+        canImportStudents={canImportStudents && canPermission("master-data.tab.students")}
+        canExportStudents={canExportStudents && canPermission("master-data.tab.students")}
+        importStructures={canImportStructures ? (["Gedung", "Kamar", "Kelas"] as const).filter(category => canPermission(MASTER_DATA_SUBTAB_PERMISSIONS.structure[category])) : []}
+        exportStructures={canExportStructures ? (["Gedung", "Kamar", "Kelas"] as const).filter(category => canPermission(MASTER_DATA_SUBTAB_PERMISSIONS.structure[category])) : []}
+        onClose={() => setExchangeOpen(false)}
+        onTransfer={(mode, dataset) => {
+          setExchangeOpen(false);
+          setTransferModal({ mode, kind: dataset === "Santri" ? "students" : "structures",
+            category: dataset === "Santri" ? undefined : dataset });
+        }}
+      />}
       {transferModal && (
         <MasterDataTransferModal
           key={transferModal.mode + "-" + transferModal.kind + "-" + (transferModal.category || "")}

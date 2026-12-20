@@ -287,7 +287,7 @@ export function SupabaseCrmManager() {
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-300">Relasi pesantren</p>
-        <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">CRM Pesantren</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">Donor</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">Kelola relasi wali, calon wali, alumni, donatur, dan mitra dalam ruang data pesantren.</p>
       </div>
       <div className="flex gap-2">

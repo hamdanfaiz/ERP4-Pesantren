@@ -1,3 +1,4 @@
+import { serviceIsOnline } from "../lib/serviceConnection";
 import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, AlertCircle, Award, CalendarClock, CalendarDays, CheckCircle2, ClipboardCheck, Loader2, MapPin, Plus, RefreshCw, Search, UserPlus, Users, Wallet, X } from "lucide-react";
@@ -429,7 +430,7 @@ export function SupabaseHrisManager() {
         lease.clear(); setQueuedAttendance(current => new Set(current).add(employeeId));
         setNotice("Kehadiran masuk antrean lokal untuk disinkronkan.");
       };
-      if (!navigator.onLine) { await queue(); return; }
+      if (!serviceIsOnline()) { await queue(); return; }
       let result: { id?: string };
       try {
         result = await hrisRequest<{ id?: string }>("/api/hris/attendance", {
@@ -485,7 +486,7 @@ export function SupabaseHrisManager() {
   return (
     <main className="mx-auto w-full max-w-7xl space-y-5 p-4 md:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">SDM Pesantren</h1></div>
+        <div><h1 className="text-2xl font-bold text-slate-900 dark:text-white">HCM</h1></div>
         <button type="button" onClick={() => { setLoading(true); void refresh().catch((e: any) => setError(toERPUserMessage(e, "Gagal memuat ulang."))); }} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button>
       </header>
 

@@ -85,10 +85,10 @@ assert.match(ppdbSource, /candidate\.stage === "Interview" && canManage && <form
 assert.match(ppdbSource, /\.\.\.\(canReadNotes \? \{ notes \} : \{\}\)/,
   "The interview form omits restricted note fields so updates preserve private notes.");
 const landingSource = fs.readFileSync(path.join(root, "src/pages/FrontendOverview.tsx"), "utf8");
-assert.match(landingSource, /onClick=\{\(\) => showHomeSection\('program'\)\}[^>]*>Program<\/button>/);
-assert.match(landingSource, /onClick=\{\(\) => showHomeSection\('donasi'\)\}[^>]*>Donasi<\/button>/);
+assert.match(landingSource, /onClick=\{\(\) => showHomeSection\("program"\)\}[^>]*>Program<\/button>/);
+assert.match(landingSource, /onClick=\{\(\) => showHomeSection\("donasi"\)\}[^>]*>Donasi<\/button>/);
 assert.match(landingSource, /id="program"/);
-assert.match(landingSource, /id=\{f\.title === 'Donasi' \? 'donasi' : undefined\}/);
+assert.match(landingSource, /id=\{title === "Donasi & Wakaf" \? "donasi" : undefined\}/);
 assert.doesNotMatch(landingSource, /Video Profil/);
 const lmsSource = fs.readFileSync(path.join(root, "src/pages/SupabaseLMSManager.tsx"), "utf8");
 assert.doesNotMatch(lmsSource, /LMS pesantren aktif/,

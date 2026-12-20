@@ -240,13 +240,15 @@ for (const [moduleId, components] of expectedRoutes) {
   for (const component of components) assert.ok(names.has(component), `Route ${moduleId} must render ${component} in the Supabase-only runtime.`);
 }
 const sidebarText = fs.readFileSync(path.join(root, 'src', 'components', 'Sidebar.tsx'), 'utf8');
-const menuGroups = sidebarText.match(/const MENU_GROUPS = \[([\s\S]*?)\n\];/);
+const menuGroups = sidebarText.match(/const MENU_GROUPS = \[([\s\S]*?)\n\] satisfies/);
 assert.ok(menuGroups, 'Could not find the main Sidebar menu groups.');
 for (const moduleId of expectedRoutes.keys()) {
-  if (moduleId === 'intelligence') continue; // This destination has its own Analitik group.
   assert.match(menuGroups[1], new RegExp(`id:\\s*['"]${moduleId}['"]`), `Sidebar must expose the ${moduleId} destination for roles allowed by RBAC.`);
 }
-assert.match(sidebarText, /allowedModules\.includes\(['"]intelligence['"]\)/, 'Sidebar must expose the Analitik destination through its dedicated group.');
+assert.match(sidebarText, /group\.items\.filter\(item => allowed\.includes\(item\.id\)\)/,
+  'Sidebar must filter every destination by the user’s allowed modules.');
+assert.match(sidebarText, /const allowed = getUserAllowedModules\(user, role\)/,
+  'Sidebar must derive allowed destinations from the current user and role.');
 assert.ok(!routeClauses.has('ecosystem'), 'PPOB/ecosystem must not have an application route in the initial release.');
 assert.ok(!fs.existsSync(path.join(root, 'src', 'pages', 'EcosystemManager.tsx')),
   'The retired mock PPOB/ecosystem screen must not ship in the initial release source.');
@@ -648,7 +650,12 @@ function findBrowserPersistenceViolations(relativeFile, source) {
         && node.expression.name.text === 'setItem' && node.arguments.length === 2
         && ts.isIdentifier(node.arguments[0]) && node.arguments[0].text === 'key'
         && ts.isStringLiteral(node.arguments[1]) && node.arguments[1].text === '1';
-      if (!preferenceOnly) violations.push(`${relativeFile}:${node.expression.name.text}`);
+      const sidebarPreference = relativeFile === 'src/components/Sidebar.tsx'
+        && node.expression.name.text === 'setItem' && node.arguments.length === 2
+        && node.arguments[0].getText(sourceFile) === 'preference'
+        && node.arguments[1].getText(sourceFile) === 'String(collapsed)'
+        && /const preference = "erp4\.sidebar\.collapsed";/.test(source);
+      if (!preferenceOnly && !sidebarPreference) violations.push(`${relativeFile}:${node.expression.name.text}`);
     }
     if (ts.isBinaryExpression(node)
       && node.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && node.operatorToken.kind <= ts.SyntaxKind.LastAssignment
@@ -676,6 +683,11 @@ assert.deepEqual(
   findBrowserPersistenceViolations('src/pages/Unsafe.tsx', "localStorage.setItem('students', JSON.stringify(students));"),
   ['src/pages/Unsafe.tsx:setItem'],
   'The browser persistence policy must reject a localStorage record-write regression.',
+);
+assert.deepEqual(
+  findBrowserPersistenceViolations('src/components/Sidebar.tsx', "localStorage.setItem('students', JSON.stringify(students));"),
+  ['src/components/Sidebar.tsx:setItem'],
+  'The sidebar preference exception must reject operational records.',
 );
 const offlinePreferenceSource = fs.readFileSync(path.join(root, 'src/lib/offlineOutbox.ts'), 'utf8');
 assert.match(offlinePreferenceSource, /const key = "erp4\.offline-enabled\." \+ offlineScopeKey\(scope\)/,
@@ -710,7 +722,7 @@ for (const { path: relativePath, pattern } of customerCopyGuards) {
   assert.doesNotMatch(source, pattern, `${relativePath} must keep technical operator copy out of customer screens.`);
 }
 console.log(`Supabase-only module routing passed (${expectedRoutes.size} Supabase routes; PPOB/ecosystem excluded; ${retiredRouteHandlers.size} retired migration routes closed).`);
-console.log('Browser persistence policy passed (no active localStorage writes; sessionStorage limited to Supabase Auth and temporary idempotency keys).');
+console.log('Browser persistence policy passed (only scoped preferences in localStorage; sessionStorage limited to Supabase Auth and temporary idempotency keys).');
 
 
 
