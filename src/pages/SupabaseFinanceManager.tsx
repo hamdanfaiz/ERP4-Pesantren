@@ -102,7 +102,7 @@ function OfflineExpenseRequests({ user, options, reload }: {
   return <main className="mx-auto max-w-3xl space-y-4 pb-10">
     <header className="flex items-center justify-between gap-3"><h1 className="text-2xl font-semibold">Pengajuan pengeluaran</h1>
       <button className="rounded-lg border border-slate-400 px-3 py-2 text-sm" onClick={reload}>Muat ulang</button></header>
-    <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Mode luring · Pilihan disimpan {new Date(options.savedAt).toLocaleString("id-ID")}. Pengajuan menunggu pemeriksaan server saat tersambung.</p>
+    <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Mode luring · Pilihan disimpan {new Date(options.savedAt).toLocaleString("id-ID")}. Pengajuan akan diperiksa saat koneksi pulih.</p>
     {message && <p role="status">{message}</p>}{error && <p role="alert">{error}</p>}
     <form onSubmit={submit} className="grid gap-3 rounded-xl border border-slate-400/40 p-4">
       <label>Unit organisasi<select required className="block w-full rounded-lg border border-slate-400 p-2" value={form.unitId} onChange={e => set("unitId", e.target.value)}>
