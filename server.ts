@@ -3903,7 +3903,8 @@ async function startServer() {
     try {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       const permissions: Record<string, string> = { create_rule: "erp.action.manage-accounting",
-        approve_rule: "erp.action.post-journal", create_from_source: "erp.action.create-journal", apply_advance: "erp.action.create-journal" };
+        approve_rule: "erp.action.post-journal", create_from_source: "erp.action.create-journal",
+        recognize_accrual: "erp.action.create-journal", apply_advance: "erp.action.create-journal" };
       const permission = permissions[String(req.body?.payload?.action || "")];
       if (!permission) return res.status(400).json({ error: "Tindakan akuntansi tidak valid." });
       for (const id of [permission, "erp.field.accounting-amounts", "finance.tab.bills", "finance.field.student-billing"]) {
