@@ -300,3 +300,7 @@ Angka negatif menunjukkan penempatan melebihi kapasitas. Santri tanpa kamar
 atau dengan kamar yang belum terpetakan ditampilkan terpisah. Rekap mengikuti
 cakupan akun dan mencerminkan penempatan saat ini. Unduhan PDF dan Excel
 memerlukan izin Ekspor rekap kapasitas kamar. Laporan tidak memuat nama atau NIS.
+
+### Serah terima keuangan dan akuntansi
+
+Bukti cakupan, hasil pengujian, batas penerapan, dan tindak lanjut pengelola tersedia pada [serah terima pengembangan](../00_PRODUCT/FINANCE_ACCOUNTING_GOAL_HANDOFF.md).
