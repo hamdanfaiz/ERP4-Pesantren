@@ -290,3 +290,14 @@ dan memposting jurnal secara terpisah.
 API menolak pembuatan akrual melalui jalur jurnal sumber umum. Gunakan
 pengakuan akrual dengan tanggal dan dasar yang telah ditinjau. Permintaan lama
 yang sudah tersimpan tetap dapat diperiksa ulang melalui aturan idempotensi.
+
+### Rancangan pelunasan otomatis
+
+Pada Aturan dan jurnal SPP, Admin dapat mengaktifkan satu aturan pelunasan
+yang telah disetujui untuk badan hukum terpilih. Hanya penerimaan baru setelah
+aktivasi yang masuk antrean. Akrual harus sudah terposting pada tanggal
+penerimaan dan sisa akrual harus mencukupi. Penerimaan yang belum memenuhi
+syarat ditandai untuk ditinjau. Uang muka dan pengakuan akrual tetap melalui
+alur penilaian tersendiri. Rancangan otomatis memerlukan persetujuan posting
+terpisah. Penonaktifan menghentikan pemrosesan antrean lama untuk peninjauan.
+Layanan server perlu berjalan agar antrean diproses.

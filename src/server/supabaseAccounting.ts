@@ -33,6 +33,22 @@ async function rpc(name: string, body: Row): Promise<Row> {
 }
 
 type Actor = { tenantId: string; uid: string; role: string };
+export async function accountingSppAutomation(actor: Actor, entity: unknown) {
+  if (!isAccountingId(entity)) throw new AccountingError(400, "Badan hukum tidak valid.");
+  const auth = args(actor);
+  return rpc("accounting_spp_automation_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
+}
+export async function configureAccountingSppAutomation(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || !isAccountingId(payload.entityId) || !isAccountingId(payload.ruleId)
+    || payload.action !== "configure_settlement_automation" || typeof payload.enabled !== "boolean") {
+    throw new AccountingError(400, "Pengaturan otomatisasi tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_spp_automation_set", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
+export async function processAccountingSppSettlements() {
+  return rpc("accounting_process_spp_settlements", {});
+}
 export async function payrollAnnualRegister(actor: Actor, entity: unknown, unit: unknown, year: unknown) {
   if (!isAccountingId(entity) || !isAccountingId(unit) || typeof year !== "string" ||
       !/^\d{4}$/.test(year) || Number(year) < 2000 || Number(year) > 9998) {

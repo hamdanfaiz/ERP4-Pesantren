@@ -230,6 +230,7 @@ import {
 } from "./src/server/supabaseFinanceBudget";
 import { AccountingError, accountingSnapshot, accountingDetail, accountingLedger, accountingDimensions, accountingCashbook, accountingPresentation, mutateAccountingPresentation, accountingTax, accountingTaxReconciliation, accountingTaxLines, mutateAccountingTax, accountingSppPreview, accountingSppRules, accountingSppAdvances, accountingSppAdvancePage, accountingSppReconciliation, mutateAccounting, mutateAccountingSpp, accountingReports, accountingReportRun, accountingReportPreview, mutateAccountingReport, accountingBank, accountingBankStatement, mutateAccountingBank, accountingDonations, mutateAccountingDonation, accountingDonationReconciliation } from "./src/server/supabaseAccounting";
 import { accountingExpenseNatureList, accountingExpenseNaturePreview, mutateAccountingExpenseNature } from "./src/server/supabaseAccounting";
+import { accountingSppAutomation, configureAccountingSppAutomation, processAccountingSppSettlements } from "./src/server/supabaseAccounting";
 import { accountingIndirectList, accountingIndirectPreview, mutateAccountingIndirect, accountingManagementMeasures, mutateAccountingManagementMeasure, studentSavingsSnapshot, mutateStudentSavings,
   studentSavingsClassOptions, submitStudentSavingsBulk } from "./src/server/supabaseAccounting";
 import {
@@ -3898,6 +3899,25 @@ async function startServer() {
       return res.json(await accountingSppAdvancePage(actor, req.query));
     } catch (error) { return accountingRouteError(res, error); }
   });
+  app.get("/api/erp/accounting/spp-automation", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.action.manage-accounting");
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingSppAutomation(actor, req.query.entity));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.post("/api/erp/accounting/spp-automation", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.action.manage-accounting");
+      accountingPermission(actor, "erp.action.create-journal");
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await configureAccountingSppAutomation(actor, req.body?.payload, req.body?.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
   app.post("/api/erp/accounting/spp-mutations", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {
@@ -7240,6 +7260,19 @@ async function startServer() {
       };
       void checkGateway();
       setInterval(() => void checkGateway(), 60_000).unref();
+    }
+    if (accountingRuntimeEnabled && financeRuntimeEnabled && financeBudgetRuntimeEnabled
+      && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
+      let processing = false;
+      const prepareSettlements = async () => {
+        if (processing) return;
+        processing = true;
+        try { await processAccountingSppSettlements(); }
+        catch { console.warn("Antrean rancangan pelunasan SPP belum dapat diproses."); }
+        finally { processing = false; }
+      };
+      void prepareSettlements();
+      setInterval(() => void prepareSettlements(), 60_000).unref();
     }
     if (financeRuntimeEnabled && billEmailConfig() && process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
       let sending = false;
