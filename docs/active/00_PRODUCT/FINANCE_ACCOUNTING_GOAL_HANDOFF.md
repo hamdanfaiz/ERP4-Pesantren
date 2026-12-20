@@ -23,7 +23,8 @@ Ruang lingkup produk dicatat dalam [PRD](../02_PRODUCT/PRD.md).
 - PR [#474](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/474) digabung ke `main` dengan commit `9ce987e3cd2fd0b8589679506cbf7100b3c118ec`. Pemeriksaan build, basis data, dan diagnostik pemulihan GitHub lulus.
 - Salinan pemulihan lokal menjalankan 105 migrasi yang belum diterapkan pada snapshot dan pengujian siklus akuntansi. Pemeriksaan pemulihan mencatat perbedaan urutan kolom fisik, tanpa perbedaan definisi kolom, relasi, kebijakan, fungsi, peran atau hash data pada pemeriksaan tersebut.
 - VQE menerima migrasi `20270730000000` setelah pemeriksaan awal. Uji API sintetis lulus dan pemeriksaan setelah penerapan tidak menemukan migrasi tertunda di VQE.
-- PTSAS tidak diubah dalam tahap ini. Ledger terakhir yang berhasil dibaca berisi 178 versi. Pembacaan ulang melalui konektor pada tahap serah terima ditolak. Jumlah dan kesesuaian ledger aktual perlu diperiksa ulang sebelum penerapan basis data Production.
+- PTSAS tidak diubah. Pembacaan ulang melalui konektor yang memiliki izin menemukan 178 versi ledger, seluruhnya cocok dengan nama dan versi source. Dari 283 migrasi source, 105 belum tercatat pada PTSAS. Periksa kembali ledger tepat sebelum penerapan.
+- Sidik katalog `public` PTSAS cocok dengan salinan pemulihan lokal untuk 2.161 kolom, 1.789 constraint, 302 fungsi, 736 indeks, 6 kebijakan, 195 relasi dan 99 trigger. Jalur pencarian disamakan ke `public, extensions`. Prosedur baca-saja tersedia di `docs/active/06_DATABASE/PTSAS_PUBLIC_CATALOG_FINGERPRINT.sql`. Sidik ini tidak mencakup hak akses, definisi view, isi data, atau schema Auth dan Storage. Pemeriksaan pemulihan dan izin tetap diperlukan.
 - Penggabungan GitHub menyediakan source untuk pengelola hosting. Status deployment dan kesesuaian konfigurasi Production perlu diverifikasi oleh pengelola lingkungan tersebut.
 
 ## Tindak lanjut pengelola
