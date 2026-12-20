@@ -65,14 +65,15 @@ BEGIN
     'code','101','name','Piutang','kind','asset','normalSide','debit','postingAllowed',true))->>'id')::uuid;
   income:=(public.accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_account','entityId',ent,
     'code','401','name','Pendapatan','kind','income','normalSide','credit','postingAllowed',true))->>'id')::uuid;
-  rule_id:=(public.accounting_spp_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_rule',
+  rule_id:=(public.accounting_spp_mutate_guarded(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_rule',
     'entityId',ent,'event','accrual','effectiveOn',current_date,'debitAccountId',asset,'creditAccountId',income,'rationale','Uji kebijakan'))->>'id')::uuid;
-  PERFORM public.accounting_spp_mutate(t,c,'admin',gen_random_uuid(),jsonb_build_object('action','approve_rule','entityId',ent,'id',rule_id));
-  p:=jsonb_build_object('action','create_from_source','entityId',ent,'ruleId',rule_id,'sourceId',bill,'date',current_date,'description','Uji sumber');
-  PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_spp_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,a,'admin',p));
+  PERFORM public.accounting_spp_mutate_guarded(t,c,'admin',gen_random_uuid(),jsonb_build_object('action','approve_rule','entityId',ent,'id',rule_id));
+  p:=jsonb_build_object('action','recognize_accrual','entityId',ent,'ruleId',rule_id,'sourceId',bill,
+    'date',(now() AT TIME ZONE 'Asia/Jakarta')::date,'evidence','Uji sumber');
+  PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_spp_recognize_accrual(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,a,'admin',p));
   INSERT INTO public.finance_bills(id,tenant_id,student_id,student_name,fee_type,period,amount,created_by_user_id,organization_unit_id,payment_type)
     VALUES(linked,t,'e8400000-0000-4000-8000-000000000201','Santri Uji','SPP','C',100,a,u,'tuition');
-  PERFORM public.accounting_spp_mutate(t,a,'admin',gen_random_uuid(),p||jsonb_build_object('sourceId',linked));
+  PERFORM public.accounting_spp_recognize_accrual(t,a,'admin',gen_random_uuid(),p||jsonb_build_object('sourceId',linked));
   w:=(public.finance_waiver_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','request',
     'billId',linked,'policyId',pol,'reason','Uji hubungan')) ->>'id')::uuid;
   p:=jsonb_build_object('action','approve','id',w,'reason','Uji persetujuan');

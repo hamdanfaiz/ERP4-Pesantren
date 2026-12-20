@@ -314,7 +314,7 @@ export async function mutateAccountingSpp(actor: Actor, payload: Row, requestId:
   if (payload.action === "apply_advance") {
     return rpc("accounting_spp_apply_advance", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
   }
-  return rpc("accounting_spp_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, payload });
+  return rpc("accounting_spp_mutate_guarded", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, payload });
 }
 export async function mutateAccounting(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {

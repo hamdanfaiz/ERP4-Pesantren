@@ -286,3 +286,7 @@ sebelum menyiapkan rancangan. Tanggal tidak boleh mendahului tanggal tagihan
 atau melampaui tanggal berjalan di zona waktu pesantren. Dasar pengakuan
 disimpan bersama permintaan untuk penelusuran. Penyetuju lain tetap memeriksa
 dan memposting jurnal secara terpisah.
+
+API menolak pembuatan akrual melalui jalur jurnal sumber umum. Gunakan
+pengakuan akrual dengan tanggal dan dasar yang telah ditinjau. Permintaan lama
+yang sudah tersimpan tetap dapat diperiksa ulang melalui aturan idempotensi.
