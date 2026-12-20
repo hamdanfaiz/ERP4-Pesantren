@@ -1,5 +1,13 @@
 # Pemulihan dan latihan migrasi PTSAS
 
+## Pembaruan laporan aset tetap
+
+Pada salinan terisolasi dari cadangan yang sama, 104 migrasi berhasil dijalankan
+berurutan hingga ledger berisi 282 versi. Uji siklus akuntansi lulus, termasuk
+perolehan, penyusutan, pelepasan, pembalikan, dan isolasi laporan aset.
+VQE menerapkan migrasi `20270729000000` dan pemeriksaan sesudahnya tidak
+menemukan versi tertunda. PTSAS Production tetap belum diubah.
+
 ## Bukti latihan
 
 Inventaris baca-saja PTSAS menunjukkan 178 versi. Sumber pada commit
