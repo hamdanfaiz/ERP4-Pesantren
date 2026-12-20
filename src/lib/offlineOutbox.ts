@@ -205,7 +205,7 @@ export async function readBlockedOffline(scope: OfflineScope, id: string) {
   if (!record || record.clientRequestId !== id) throw new Error("Catatan lokal tidak dapat diverifikasi.");
   return { kind, record };
 }
-async function claim(scope: string, now: number): Promise<Entry | null> {
+async function claim(scope: string, now: number, deferredLanes: ReadonlySet<string>, allowedKind?: OfflineOperation): Promise<Entry | null> {
   return transact("entries", "readwrite", (store, done) => {
     const q = store.index("scope").getAll(scope);
     q.onsuccess = () => {
@@ -214,10 +214,11 @@ async function claim(scope: string, now: number): Promise<Entry | null> {
       entries.sort((a, b) => (a.queueOrder ?? a.createdAt) - (b.queueOrder ?? b.createdAt) || a.id.localeCompare(b.id));
       const seen = new Set<string>();
       const next = entries.find(e => {
-        const lane = offlineOperationLane(e.kind || "tahfidz");
+        const kind = e.kind || "tahfidz";
+        const lane = offlineOperationLane(kind);
         if (seen.has(lane)) return false;
         seen.add(lane);
-        return e.state !== "blocked" && e.nextAttempt <= now;
+        return (!allowedKind || kind === allowedKind) && !deferredLanes.has(lane) && e.state !== "blocked" && e.nextAttempt <= now;
       });
       if (!next) { done(null); return; }
       const leased: Entry = { ...next, state: "leased", lease: crypto.randomUUID(), leaseUntil: now + 60000, attempts: next.attempts + 1 };
@@ -240,10 +241,14 @@ async function settle(entry: Entry, outcome: "done" | "retry" | "auth" | "block"
   changed();
 }
 export async function syncOfflineOperations(scope: OfflineScope,
-  send: (kind: OfflineOperation, record: Record<string, unknown>, scope: OfflineScope) => Promise<number>): Promise<void> {
+  send: (kind: OfflineOperation, record: Record<string, unknown>, scope: OfflineScope) => Promise<number>,
+  allowedKind?: OfflineOperation): Promise<void> {
   const key = offlineScopeKey(scope);
+  // A temporary failure holds its own lane in order while unrelated domains
+  // can still synchronize. Do not retry that lane again during this pass.
+  const deferredLanes = new Set<string>();
   for (let n = 0; n < 100; n++) {
-    const entry = await claim(key, Date.now());
+    const entry = await claim(key, Date.now(), deferredLanes, allowedKind);
     if (!entry) return;
     let outcome: "done" | "retry" | "auth" | "block" = "retry";
     let reason: OutboxBlockReason | undefined;
@@ -263,12 +268,13 @@ export async function syncOfflineOperations(scope: OfflineScope,
     } catch { /* Network failure or an unavailable session remains retryable. */ }
     await settle(entry, outcome, reason);
     if (outcome === "done") window.dispatchEvent(new Event(OUTBOX_SYNCED));
-    if (outcome !== "done" && outcome !== "block") return;
+    if (outcome === "auth") return;
+    if (outcome === "retry") deferredLanes.add(offlineOperationLane(entry.kind || "tahfidz"));
   }
 }
 export function syncOfflineTahfidz(scope: OfflineScope,
   send: (record: Record<string, unknown>, scope: OfflineScope) => Promise<number>) {
-  return syncOfflineOperations(scope, (kind, record, currentScope) => kind === "tahfidz" ? send(record, currentScope) : Promise.resolve(503));
+  return syncOfflineOperations(scope, (_kind, record, currentScope) => send(record, currentScope), "tahfidz");
 }
 // A blocked entry can be retried after the operator has resolved its cause.
 export async function retryBlockedOffline(scope: OfflineScope, id: string): Promise<void> {

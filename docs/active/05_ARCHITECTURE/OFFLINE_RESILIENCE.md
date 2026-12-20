@@ -19,6 +19,12 @@ Login pertama memerlukan internet. Pemulihan sesi luring memerlukan sesi Supabas
 
 ## Sinkronisasi dan konflik
 
+Jika satu jenis layanan gagal sementara, antreannya menunggu percobaan berikutnya.
+Jenis layanan lain tetap dapat disinkronkan. Catatan dalam kelompok yang sama
+tetap berurutan, termasuk Tahfidz dan Tahsin. Penolakan sesi masuk menghentikan
+pengiriman pada putaran tersebut. Uji browser mencakup kegagalan sementara,
+pemulihan urutan dan beberapa pengirim bersamaan.
+
 Payload antrean dan referensi dienkripsi dengan AES-GCM menggunakan kunci non-ekstrak per pengguna dan tenant dalam penyimpanan browser. Perlindungan ini tidak melindungi perangkat yang telah dikuasai penyerang atau skrip berbahaya pada origin yang sama. Browser dapat menghapus penyimpanan lokal, sehingga antrean belum merupakan cadangan permanen.
 
 Tab bersaing memperoleh lease melalui transaksi IndexedDB. Lease memiliki batas waktu dan token untuk mencegah tab lama menghapus pekerjaan yang telah diambil tab lain. Permintaan menggunakan UUID yang tetap pada percobaan ulang. Server memeriksa identitas tenant dan pengguna, hak akses, penugasan, dan referensi serta menggunakan mekanisme idempotensi. Kehadiran Asrama membandingkan status dan waktu penandaan dalam transaksi terkunci. Perubahan dari perangkat lain menimbulkan konflik yang perlu ditinjau. Kegagalan jaringan, 408, 429 dan 5xx dicoba ulang dengan jeda bertambah hingga lima menit. Sesi kedaluwarsa memerlukan login kembali. Penolakan lain ditahan untuk ditinjau, dicoba ulang, atau dihapus secara sadar setelah riwayat diperiksa.
