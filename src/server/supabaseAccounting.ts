@@ -264,9 +264,17 @@ export async function accountingSppPreview(actor: Actor, query: Record<string, u
   return rpc("accounting_spp_preview", { ...args(actor), p_entity: query.entity, p_bill: bill,
     p_event: bill ? query.event : null, p_amount: bill ? query.amount : null, p_debit: debit, p_credit: credit });
 }
-export async function accountingSppRules(actor: Actor, entity: unknown) {
+export async function accountingSppRules(actor: Actor, entity: unknown, cursor: Record<string, unknown> = {}) {
   if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
-  return rpc("accounting_spp_rules_snapshot", { t: actor.tenantId, a: actor.uid, r: args(actor).p_role, e: entity });
+  const { date, id, kind } = cursor;
+  const empty = date == null && id == null && kind == null;
+  const validDate = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    && Number.isFinite(Date.parse(date)) && new Date(date + "T00:00:00Z").toISOString().slice(0, 10) === date;
+  if (!empty && (!validDate || !isAccountingId(id) || (kind !== "bill" && kind !== "ledger"))) {
+    throw new AccountingError(400, "Posisi daftar sumber tidak valid.");
+  }
+  return rpc("accounting_spp_catalog_page", { t: actor.tenantId, a: actor.uid, r: args(actor).p_role,
+    e: entity, cursor_date: empty ? null : date, cursor_id: empty ? null : id, cursor_kind: empty ? null : kind });
 }
 export async function accountingSppAdvances(actor: Actor, entity: unknown) {
   if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
