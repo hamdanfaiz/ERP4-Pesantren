@@ -81,6 +81,9 @@ jobs:
       - name: Verify build source fingerprint
         run: npm run test:build-source-fingerprint
 
+      - name: Verify read-only PTSAS migration inventory
+        run: npm run test:ptsas-migration-inventory
+
       - name: Typecheck
         run: bun run lint
 

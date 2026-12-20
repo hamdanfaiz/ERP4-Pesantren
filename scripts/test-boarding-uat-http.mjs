@@ -131,6 +131,12 @@ try {
   await json(await request(roomPath, owner.token, 'PUT', { roomId: room, buildingId: building }), 200, 'Room assigned.');
   await denied(await request(roomPath, student.token, 'PUT', { roomId: room, buildingId: building }), 403, 'Student cannot assign rooms.');
   await denied(await request(roomPath, otherAdmin.token, 'PUT', { roomId: room, buildingId: building }), 404, 'Foreign student rejected.');
+  const roomSnapshot = await json(await request('/api/boarding/snapshot', owner.token), 200, 'Room report source read.');
+  assert.ok(roomSnapshot.structures.some(row => row.id === room && row.category === 'Kamar' && Number(row.capacity) === 10));
+  assert.ok(roomSnapshot.students.some(row => row.supabaseId === studentId && row.roomId === room));
+  const foreignSnapshot = await json(await request('/api/boarding/snapshot', otherAdmin.token), 200, 'Other room report source read.');
+  assert.ok(!foreignSnapshot.structures.some(row => row.id === room)
+    && !foreignSnapshot.students.some(row => row.supabaseId === studentId), 'Room report source isolates tenants.');
   const history = await json(await request('/api/master-data/students/' + studentId + '/room-history', owner.token), 200, 'Room history read.');
   assert.ok(history.records.some((row) => row.eventType === 'assigned' && row.roomName === 'Kamar UAT Asrama'
     && row.buildingName === 'Gedung UAT Asrama'), 'Room assignment history recorded.');
