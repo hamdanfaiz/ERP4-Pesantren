@@ -2,7 +2,7 @@ import type { AuthUser } from "../contexts/AuthContext";
 import { isModuleAccessible, isRolePermissionAllowed } from "../rbac";
 import { isCalendarDate } from "../utils/businessDate";
 import { scheduleAccessFingerprint } from "./offlineAcademicSchedule";
-import { enqueueOffline, offlineDeviceEnabled, readOfflineReference, removeOfflineReference, writeOfflineReference } from "./offlineOutbox";
+import { enqueueOffline, offlineDeviceEnabled, readOfflineReference, readQueuedOffline, removeOfflineReference, writeOfflineReference } from "./offlineOutbox";
 
 type User = Pick<AuthUser, "uid" | "tenantId" | "role" | "unitId" | "organizationUnitId" | "modulePermissions">;
 type Option = { id: string; name: string };
@@ -59,4 +59,22 @@ export async function queueFinanceExpense(user: User, id: string, draft: Expense
     throw new Error("Pengajuan belum dapat masuk antrean luring.");
   }
   await enqueueOffline(scope(user), id, "finance-expense", { ...draft, description, clientRequestId: id });
+}
+
+/** Show only the current account's queued requests within its current reference scope. */
+export async function listQueuedFinanceExpenses(user: User) {
+  const options = await loadOfflineExpenseOptions(user);
+  if (!options) return [];
+  const units = new Map(options.units.map(x => [x.id, x.name]));
+  const categories = new Map(options.categories.map(x => [x.id, x.name]));
+  const entries = await readQueuedOffline(scope(user), "finance-expense");
+  return entries.sort((a, b) => b.createdAt - a.createdAt).flatMap(({ id, state, record }) => {
+    const unit = units.get(String(record.unitId || ""));
+    const category = categories.get(String(record.categoryReferenceId || ""));
+    const amount = record.amount;
+    const date = record.expenseDate;
+    if (!unit || !category || record.clientRequestId !== id || typeof amount !== "number"
+      || !Number.isSafeInteger(amount) || amount <= 0 || typeof date !== "string" || !isCalendarDate(date)) return [];
+    return [{ id, state, unit, category, amount, date }];
+  });
 }

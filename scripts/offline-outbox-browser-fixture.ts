@@ -16,7 +16,7 @@ import { canQueueLmsSubmission, loadOfflineLmsSubmissions, projectOfflineLmsAssi
 import { canQueueBoardingPermit, loadOfflinePermitStudents, projectPermitStudents, saveOfflinePermitStudents } from "../src/lib/offlineBoardingPermits";
 import { canQueueBoardingDiscipline, loadOfflineDisciplineStudents, projectDisciplineStudents, saveOfflineDisciplineStudents } from "../src/lib/offlineBoardingDiscipline";
 import { canReadOfflineBills, invalidateOfflineBills, loadOfflineBills, projectOfflineBills, saveOfflineBills } from "../src/lib/offlineFinanceBills";
-import { canQueueFinanceExpense, clearOfflineExpenseOptions, loadOfflineExpenseOptions, projectExpenseOptions,
+import { canQueueFinanceExpense, clearOfflineExpenseOptions, listQueuedFinanceExpenses, loadOfflineExpenseOptions, projectExpenseOptions,
   queueFinanceExpense, saveOfflineExpenseOptions } from "../src/lib/offlineFinanceExpenses";
 import { clearCbtDraft, loadCbtDraft, openCbtDraftTab, resolveCbtDraft, saveCbtDraft } from "../src/lib/offlineCbtDraft";
 import React from "react";
@@ -52,11 +52,19 @@ async function run() {
   await queueFinanceExpense(expenseUser, expenseId, { unitId: unit, categoryReferenceId: category, description: "Uji",
     amount: 100, expenseDate: "2027-01-01" });
   assert((await readQueuedOffline(other, "finance-expense")).length === 0, "expense queue isolation");
+  const expenseQueue = await listQueuedFinanceExpenses(expenseUser);
+  assert(expenseQueue.length === 1 && expenseQueue[0].id === expenseId && expenseQueue[0].amount === 100
+    && expenseQueue[0].category === "Kategori" && expenseQueue[0].state === "pending", "expense queue projection");
+  assert((await listQueuedFinanceExpenses({ ...expenseUser, uid: other.actorId })).length === 0
+    && (await listQueuedFinanceExpenses({ ...expenseUser, unitId: "unit-b" })).length === 0
+    && (await listQueuedFinanceExpenses({ ...expenseUser, modulePermissions: { ...expenseUser.modulePermissions, "finance.field.expense-requests": false } })).length === 0,
+  "expense queue projection scope");
   await syncOfflineOperations(scope, async (kind, payload) => {
     assert(kind === "finance-expense" && payload.clientRequestId === expenseId && payload.amount === 100, "expense replay");
     return 201;
   });
   assert((await readQueuedOffline(scope, "finance-expense")).length === 0, "expense acknowledged");
+  assert((await listQueuedFinanceExpenses(expenseUser)).length === 0, "expense queue projection acknowledged");
   await clearOfflineExpenseOptions(expenseUser);
   assert(await loadOfflineExpenseOptions(expenseUser) === null, "expense reference cleared");
   const tab = await openCbtDraftTab();

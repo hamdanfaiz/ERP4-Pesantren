@@ -273,3 +273,21 @@ terbit. Aturan pilihan dapat mendaftarkan santri yang masuk atau kembali aktif
 secara otomatis. Riwayat pendaftaran tetap dipertahankan. Penarikan dari
 kursus lama memerlukan tindakan terpisah. Lihat
 [panduan pengguna](../10_MODULES/LMS_CLASS_ENROLLMENT.md).
+
+### Pengajuan pengeluaran saat luring
+
+Petugas berizin pada perangkat tepercaya dapat mengajukan pengeluaran dari
+pilihan unit dan kategori yang terakhir dimuat saat daring. Antrean terenkripsi
+menampilkan unit, kategori, tanggal, nominal, dan status pengiriman milik akun
+tersebut. Pilihan berlaku maksimal empat jam. Server memeriksa ulang izin,
+unit, kategori dan periode saat pengiriman. Pengiriman ulang memakai identitas
+permintaan yang sama. Persetujuan dan posting memerlukan koneksi. Lihat
+[mode luring](../05_ARCHITECTURE/OFFLINE_RESILIENCE.md).
+
+### Pemetaan akuntansi koperasi
+
+Aturan koperasi disetujui per badan hukum, unit dan jenis transaksi. Daftar
+sumber koperasi serta persediaan dapat dimuat per halaman dengan urutan stabil.
+Aturan berlaku diperiksa kembali sebelum jurnal dibuat atau diposting. Sumber
+lama yang tidak memiliki unit memerlukan peninjauan atribusi secara eksplisit.
+Lihat [panduan akuntansi](../10_MODULES/ACCOUNTING_REPORTS_AND_TAX.md).
