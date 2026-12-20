@@ -311,3 +311,11 @@ terbaru yang berlaku untuk unit pada aturan terpilih. Sumber koperasi lama
 tetap menggunakan pilihan aturan secara eksplisit karena catatan operasional
 tidak selalu menyimpan unit asal. Satu sumber hanya dapat terhubung ke satu
 jurnal. Periksa atribusi unit sebelum menyetujui posting.
+
+### Riwayat sumber koperasi dan persediaan
+
+Gunakan Muat transaksi sebelumnya atau Muat mutasi sebelumnya untuk membuka
+halaman berikutnya. Setiap halaman memuat hingga 200 sumber dengan urutan
+tanggal dan identitas yang stabil. Setelah membuat jurnal, daftar dimuat ulang
+dari halaman pertama. Pilihan aturan koperasi menampilkan unit dan hanya
+versi terbaru yang berlaku pada tanggal transaksi.

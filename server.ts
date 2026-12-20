@@ -4012,7 +4012,7 @@ async function startServer() {
     try {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       for (const id of accountingInventoryPermissions) accountingPermission(actor, id);
-      return res.json(await accountingInventory(actor, req.query.entity));
+      return res.json(await accountingInventory(actor, req.query.entity, req.query.at, req.query.id));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/inventory-mutations", requireAuth, async (req, res) => {
@@ -4029,7 +4029,7 @@ async function startServer() {
     try {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       for (const id of accountingCooperativePermissions) accountingPermission(actor, id);
-      return res.json(await accountingCooperative(actor, req.query.entity));
+      return res.json(await accountingCooperative(actor, req.query.entity, req.query.date, req.query.id));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/cooperative-mutations", requireAuth, async (req, res) => {

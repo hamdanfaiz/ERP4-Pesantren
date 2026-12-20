@@ -1344,18 +1344,48 @@ function DimensionReport({ entity, period, dimensions }: { entity: string; perio
   </div>;
 }
 
+function useOperationalSources(kind: "inventory" | "cooperative", entity: string) {
+  const [data, setData] = useState<Row>({ rules: [], sources: [], nextCursor: null });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const generation = useRef(0);
+  const refresh = useCallback(async () => {
+    const current = ++generation.current;
+    setLoadingMore(false);
+    if (!entity) return;
+    const result = await request(kind + "?" + new URLSearchParams({ entity }));
+    if (current === generation.current) setData(result);
+  }, [kind, entity]);
+  const loadMore = async () => {
+    const cursor = data.nextCursor;
+    if (!cursor || loadingMore) return;
+    const current = generation.current;
+    setLoadingMore(true);
+    try {
+      const query = new URLSearchParams({ entity, id: cursor.id, ...(kind === "inventory" ? { at: cursor.at } : { date: cursor.date }) });
+      const result = await request(kind + "?" + query);
+      if (current !== generation.current) return;
+      const key = kind === "inventory" ? "id" : "ledgerId";
+      setData(old => {
+        const merged = new Map<string, Row>(old.sources.map((row: Row) => [row[key], row]));
+        for (const row of result.sources) merged.set(row[key], row);
+        return { ...old, sources: [...merged.values()], nextCursor: result.nextCursor };
+      });
+    } finally { if (current === generation.current) setLoadingMore(false); }
+  };
+  useEffect(() => { return () => { generation.current++; }; }, []);
+  return { data, refresh, loadMore, loadingMore };
+}
+
 function InventoryPosting({ entity, accounts, units, funds, onChanged }: {
   entity: string; accounts: Row[]; units: Row[]; funds: Row[]; onChanged: () => Promise<void>;
 }) {
   const { role, user } = useAuth();
   const create = Boolean(role && isRolePermissionAllowed(role as UserRole, "erp.action.create-journal", user?.modulePermissions));
-  const [sources, setSources] = useState<Row[]>([]);
+  const { data, refresh, loadMore, loadingMore } = useOperationalSources("inventory", entity);
+  const sources: Row[] = data.sources;
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const refresh = useCallback(async () => {
-    if (entity) setSources((await request("inventory?" + new URLSearchParams({ entity }))).sources || []);
-  }, [entity]);
   useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
   const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
   const source = sources.find(s => s.id === form.movementId);
@@ -1391,6 +1421,8 @@ function InventoryPosting({ entity, accounts, units, funds, onChanged }: {
     <div className={panel}><h3 className="font-semibold">Mutasi terbaru</h3>
       {sources.map(s => <div key={s.id} className="flex flex-wrap gap-2 text-sm"><span>{s.item_code} · {s.name} · {s.quantity_delta} · {s.created_at.slice(0,10)}</span>
         {s.linked && <span>Jurnal {s.journal_status === "posted" ? "terposting" : s.journal_id ? "rancangan" : "terkait"} {s.amount && "· " + money(s.amount)} {s.evidence && "· " + s.evidence}</span>}</div>)}
+      {data.nextCursor && <button className={field} disabled={loadingMore} onClick={() => void loadMore().catch(e => setError(e.message))}>
+        {loadingMore ? "Memuat…" : "Muat mutasi sebelumnya"}</button>}
     </div>
   </div>;
 }
@@ -1400,13 +1432,10 @@ function CooperativePosting({ entity, accounts, units, onChanged }: {
 }) {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
-  const [data, setData] = useState<Row>({ rules: [], sources: [] });
+  const { data, refresh, loadMore, loadingMore } = useOperationalSources("cooperative", entity);
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const refresh = useCallback(async () => {
-    if (entity) setData(await request("cooperative?" + new URLSearchParams({ entity })));
-  }, [entity]);
   useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
   const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
   async function mutate(payload: Row) {
@@ -1457,12 +1486,16 @@ function CooperativePosting({ entity, accounts, units, onChanged }: {
           {s.event === "sale" && <> · Beban pokok {money(s.cost)}</>}</span>
         {s.linked ? <span>Jurnal sudah dibuat</span> : can("erp.action.create-journal") && <>
           <Select value={form["rule-" + s.ledgerId] || ""} onChange={v => set("rule-" + s.ledgerId,v)}
-            items={data.rules.filter((r: Row) => r.approved_by && r.event === s.event && r.starts_on <= s.date)
-              .map((r: Row) => ({ id: r.id, name: r.starts_on + " · " + r.rationale }))} placeholder="Aturan" />
+            items={data.rules.filter((r: Row) => r.approved_by && r.event === s.event && r.starts_on <= s.date
+              && !data.rules.some((newer: Row) => newer.approved_by && newer.event === r.event && newer.unit_id === r.unit_id
+                && newer.starts_on <= s.date && newer.starts_on > r.starts_on))
+              .map((r: Row) => ({ id: r.id, name: (units.find(u => u.id === r.unit_id)?.name || "Unit") + " · " + r.starts_on + " · " + r.rationale }))} placeholder="Aturan" />
           <button className={button} disabled={busy || !form["rule-" + s.ledgerId]}
             onClick={() => mutate({ action: "create_journal", ledgerId: s.ledgerId, ruleId: form["rule-" + s.ledgerId] })}>Buat jurnal</button>
         </>}
       </div>)}
+      {data.nextCursor && <button className={field} disabled={loadingMore} onClick={() => void loadMore().catch(e => setError(e.message))}>
+        {loadingMore ? "Memuat…" : "Muat transaksi sebelumnya"}</button>}
     </div>
   </div>;
 }
