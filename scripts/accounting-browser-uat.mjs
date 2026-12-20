@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 // Only an isolated browser profile is used. Credentials remain in memory.
-export async function runAccountingBrowser(origin, { email, password }, { report, previousReport, groupBank, groupEntity, entity }) {
+export async function runAccountingBrowser(origin, { email, password }, { report, previousReport, groupBank, groupEntity, entity, compound }) {
   const chrome = process.env.CHROME_BIN || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe');
   assert.ok(existsSync(chrome), 'Chrome tidak ditemukan.');
   const profile = mkdtempSync(path.join(tmpdir(), 'erp4-accounting-browser-'));
@@ -107,9 +107,10 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
         await wait(() => evaluate(`Boolean((${release})?.innerText.includes('Bebas') || (${release})?.innerText.includes('bebas'))`),
           'Jurnal pelepasan tidak tampil.');
         const choice = `(${release}).querySelector('select')`;
-        await wait(() => evaluate(`Boolean(Array.from((${choice}).options).find(o => o.textContent.includes('Baris 1/2')))`),
+        const compoundChoice = `Array.from((${choice}).options).find(o => o.value.startsWith(${JSON.stringify(compound + ':')}))`;
+        await wait(() => evaluate(`Boolean(${compoundChoice})`),
           'Pasangan baris majemuk tidak tersedia.');
-        await evaluate(`(() => { const s = ${choice}; const o = Array.from(s.options).find(o => o.textContent.includes('Baris 1/2'));
+        await evaluate(`(() => { const s = ${choice}; const o = ${compoundChoice};
           Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value);
           s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
         await evaluate(`(() => { const el = Array.from((${release}).querySelectorAll('input:not([type=date])')).at(-1);
@@ -199,7 +200,7 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
       }
     }
     assert.deepEqual(failures, [], 'Kesalahan pada antarmuka akuntansi.');
-    console.log('UAT browser akuntansi lokal dengan VQE lulus.');
+    console.log('UAT browser akuntansi lulus: ' + origin);
   } finally {
     socket?.close(); browser?.kill(); await pause(800);
     const resolved = path.resolve(profile);
