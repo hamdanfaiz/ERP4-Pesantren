@@ -70,7 +70,9 @@ fixture sintetis yang dibersihkan oleh penguji.
 
 2. Jalankan `node scripts/compare-ptsas-migration-inventory.mjs ledger.json`.
    Skrip hanya membaca berkas. Tinjau versi hilang, nama berbeda, nama kosong
-   dan migrasi yang mendahului batas tertinggi.
+   dan migrasi yang mendahului batas tertinggi. Cocokkan `pendingSql.sha256`
+   dengan sidik gabungan latihan di atas. `pendingSql.files` memuat sidik
+   setiap berkas sesuai urutan. Sidik ini tidak membuktikan kesetaraan DDL.
 3. Perbarui cadangan terenkripsi dan bukti pemulihan bila data atau katalog
    berubah. Ulangi latihan pada salinan dengan sumber SQL yang sama persis.
 4. Tinjau dampak penguncian, waktu henti, kompatibilitas aplikasi lama dan

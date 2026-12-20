@@ -6,6 +6,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 
+/** Match the LF-normalized SQL used in the isolated replay, in version order. */
+export function fingerprintPendingSql(pending, readSql) {
+  const combined = createHash('sha256');
+  const files = pending.map(({ file }) => {
+    const sql = readSql(file).replace(/\r\n/g, '\n');
+    combined.update(sql);
+    return { file, sha256: sha256(sql) };
+  });
+  return { files, sha256: combined.digest('hex') };
+}
+
 /** Compare metadata only. This cannot establish DDL or data equivalence. */
 export function compareMigrationInventory(files, ledger) {
   if (!Array.isArray(files) || !Array.isArray(ledger) || !ledger.length) throw new Error('Inventaris tidak valid.');
@@ -42,7 +53,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const ledger = JSON.parse(readFileSync(process.argv[2], 'utf8').replace(/^\uFEFF/, ''));
     const report = compareMigrationInventory(files, ledger);
     const inventory = files.map(file => ({ file, sha256: sha256(readFileSync(path.join(folder, file), 'utf8').replace(/\r\n/g, '\n')) }));
-    console.log(JSON.stringify({ ...report, sourceSha256: sha256(JSON.stringify(inventory)) }, null, 2));
+    const pendingSql = fingerprintPendingSql(report.pending, file => readFileSync(path.join(folder, file), 'utf8'));
+    console.log(JSON.stringify({ ...report, sourceSha256: sha256(JSON.stringify(inventory)), pendingSql }, null, 2));
     if (report.missingSource.length || report.nameDifferences.length || report.outOfOrder.length) process.exitCode = 1;
   } catch (error) {
     console.error(error.message);
