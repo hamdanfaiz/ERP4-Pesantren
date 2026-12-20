@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,12 +46,13 @@ const css = styles.split(".erp-public-v2")[1].split(".erp-sidebar-slot")[0];
 const shellCss = styles.split("/* Floating application navigation */")[1].split("/* ERP4 shared design system */")[0];
 let ready = true;
 const server = createServer((req, res) => {
+  if (req.url === "/assets/pesantren-campus-banner.jpg") return res.writeHead(200, { "Content-Type": "image/jpeg" }).end(readFileSync(path.join(root, "src/assets/pesantren-campus-banner.jpg")));
   if (req.url === "/health/ready") return res.writeHead(ready ? 200 : 503, { "Content-Type": "application/json" }).end(JSON.stringify({ status: ready ? "ready" : "unavailable" }));
   if (req.url === "/control/offline" || req.url === "/control/online") { ready = req.url.endsWith("/online"); return res.end("ok"); }
   if (req.url === "/app.js") return res.writeHead(200, { "Content-Type": "application/javascript" }).end(bundle.outputFiles[0].contents);
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><style>
   :root{--erp-text:#172b25;--erp-text-muted:#53675e;--erp-surface:#fff;--erp-surface-subtle:#e9f0ec;--erp-border:#cbd5ce;--erp-brand:#08775c;--erp-focus:#08775c}
-  body{margin:0;background:#e7f0eb;font:14px system-ui}button{cursor:pointer}header{display:flex;gap:12px;align-items:center} .erp-public-v2${css} ${shellCss}</style></head>
+  *{box-sizing:border-box}body{margin:0;background:#e7f0eb;font:14px system-ui}button{cursor:pointer;border:0;background:none;color:inherit;font:inherit} .erp-public-v2${css} ${shellCss}</style></head>
   <body><div id="app"></div><script src="/app.js"></script></body></html>`);
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -118,6 +119,15 @@ try {
   await waitFor("!!document.querySelector('.erp-public-preview .erp-preview-screen')");
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).display"), "grid");
   assert.match(await evaluate("document.querySelector('.erp-public-preview figcaption').textContent"), /Pratinjau/);
+  assert.match(await evaluate("getComputedStyle(document.querySelector('.erp-public-banner')).backgroundImage"), /pesantren-campus-banner/);
+  await evaluate("document.documentElement.classList.add('dark')");
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-public-hero h1')).color"), "rgb(20, 56, 44)");
+  if (process.env.ERP4_UI_SCREENSHOT_PATH) {
+    await command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await delay(500);
+    const capture = await command("Page.captureScreenshot", { format: "png" });
+    writeFileSync(process.env.ERP4_UI_SCREENSHOT_PATH, Buffer.from(capture.data, "base64"));
+  }
   console.log("Uji navigasi, koneksi, akun, cetak, pertukaran data, dan landing page lulus.");
 } finally {
   socket?.close(); browser.kill();

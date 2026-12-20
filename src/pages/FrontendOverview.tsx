@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Activity, ArrowRight, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, LayoutGrid, LogIn, ShieldCheck, Users, Wallet } from "lucide-react";
+import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, LayoutGrid, LogIn, Search, ShieldCheck, Users, Wallet } from "lucide-react";
 
 const PublicRegistrationForm = React.lazy(() => import("../components/PublicRegistrationForm").then(module => ({ default: module.PublicRegistrationForm })));
 interface FrontendProps {
@@ -17,7 +17,7 @@ const programs = [
 function DashboardPreview() {
   const navigation = [
     { label: "Dashboard", icon: LayoutDashboard }, { label: "Master Data", icon: Users },
-    { label: "Tahfidz", icon: BookOpen }, { label: "Academic", icon: GraduationCap },
+    { label: "Tahfidz", icon: BookOpen }, { label: "Academic", icon: GraduationCap }, { label: "Finance", icon: Wallet },
   ];
   return <figure className="erp-public-preview" aria-label="Pratinjau ilustratif dasbor ERP4 Pesantren">
     <div className="erp-preview-browser" aria-hidden="true"><i /><i /><i /><span>ERP4 Pesantren</span></div>
@@ -25,20 +25,25 @@ function DashboardPreview() {
       <div className="erp-preview-sidebar">
         <div className="erp-preview-brand"><span>P</span><strong>Pesantren</strong></div>
         <small>CORE MODUL</small>
-        {navigation.map(({ label, icon: Icon }, index) => <div key={label} className={index === 0 ? "is-active" : ""}><Icon size={14} />{label}</div>)}
+        {navigation.map(({ label, icon: Icon }, index) => <div key={label} className={index === 0 ? "is-active" : ""}><Icon size={14} /><span>{label}</span></div>)}
       </div>
       <div className="erp-preview-dashboard">
-        <div className="erp-preview-toolbar"><span>Ruang kerja pesantren</span><span className="erp-preview-avatar">A</span></div>
+        <div className="erp-preview-toolbar"><span className="erp-preview-search"><Search size={13} /> Cari data...</span>
+          <div><Bell size={14} /><span className="erp-preview-avatar">A</span></div></div>
         <div className="erp-preview-content">
-          <div className="erp-preview-heading"><div><small>Ringkasan pesantren</small><strong>Dashboard</strong></div><CalendarDays size={17} /></div>
+          <div className="erp-preview-heading"><div><small>Ringkasan pesantren</small><strong>Dashboard</strong></div><span className="erp-preview-period"><CalendarDays size={12} /> Bulan ini</span></div>
           <div className="erp-preview-metrics">
-            {[{ label: "Santri aktif", value: "1.248", icon: Users }, { label: "Kelas", value: "42", icon: GraduationCap },
-              { label: "Keuangan", value: "Rekap", icon: Wallet }].map(({ label, value, icon: Icon }) =>
-              <div key={label}><Icon size={15} /><small>{label}</small><strong>{value}</strong></div>)}
+            {[{ label: "Santri aktif", value: "1.248", icon: Users, tone: "mint" }, { label: "Kelas aktif", value: "42", icon: GraduationCap, tone: "violet" },
+              { label: "Tagihan lunas", value: "94%", icon: Wallet, tone: "blue" }].map(({ label, value, icon: Icon, tone }) =>
+              <div className={"erp-preview-metric is-" + tone} key={label}><span><Icon size={15} /></span><small>{label}</small><strong>{value}</strong></div>)}
           </div>
-          <div className="erp-preview-chart"><div><Activity size={15} /><strong>Aktivitas pesantren</strong></div>
-            <div className="erp-preview-bars">{[38, 58, 47, 72, 62, 85, 70, 94, 79, 100, 86, 96].map((height, index) =>
-              <i key={index} style={{ height: `${height}%` }} />)}</div>
+          <div className="erp-preview-chart"><div><Activity size={15} /><strong>Aktivitas pesantren</strong><small>6 bulan</small></div>
+            <svg className="erp-preview-trend" viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true">
+              <defs><linearGradient id="erp-preview-fill" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#36d399" stopOpacity=".42" /><stop offset="1" stopColor="#36d399" stopOpacity="0" /></linearGradient></defs>
+              <path d="M0 61 C18 60 26 43 43 48 S67 59 88 40 S112 44 135 31 S158 37 179 25 S204 30 224 18 S248 24 266 12 S285 15 300 5 L300 72 L0 72 Z" fill="url(#erp-preview-fill)" />
+              <path d="M0 61 C18 60 26 43 43 48 S67 59 88 40 S112 44 135 31 S158 37 179 25 S204 30 224 18 S248 24 266 12 S285 15 300 5" fill="none" stroke="#4adea1" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <div className="erp-preview-months">{["Jan", "Feb", "Mar", "Apr", "Mei", "Jun"].map(month => <span key={month}>{month}</span>)}</div>
           </div>
         </div>
       </div>
@@ -77,6 +82,7 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
       </div>
     </header>
     {activeView === "home" ? <main>
+      <div className="erp-public-banner">
       <section className="erp-public-hero">
         <div className="erp-public-hero-copy">
           <span className="erp-public-eyebrow"><ShieldCheck size={16} /> Pendidikan · Tahfidz · Karakter</span>
@@ -89,6 +95,7 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
         </div>
         <DashboardPreview />
       </section>
+      </div>
       <section id="program" className="erp-public-programs">
         <div className="erp-public-section-heading"><span className="erp-public-eyebrow"><CalendarDays size={16} /> Program pesantren</span>
           <h2>Kenali layanan pesantren</h2><p>Temukan informasi utama untuk calon santri dan keluarga.</p></div>

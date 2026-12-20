@@ -19,3 +19,9 @@ Buka **Master Data → Impor & Ekspor**. Pilih Santri, Gedung, Kamar, atau Kelas
 ## Pemeriksaan pengembangan
 
 Jalankan `npm run lint`, `npm run build`, `npm run test:ui-copy`, dan `npm run test:ui-modernization-browser`. Pengujian browser memerlukan Chrome atau Chromium. Variabel `CHROME_BIN` dapat menunjuk ke executable yang digunakan. Uji browser memakai data sintetis dan layanan kesiapan lokal.
+
+## Aset banner
+
+`src/assets/pesantren-campus-banner.jpg` dibuat dengan alat imagegen bawaan dan dikompresi ke JPEG untuk penggunaan web. Prompt yang digunakan
+
+> Use case: photorealistic-natural. Asset type: wide website hero background for an Indonesian pesantren education management platform. Create a premium editorial architectural photograph of a contemporary Indonesian Islamic boarding school campus, elegant warm sandstone and cream plaster, shaded arched colonnade and restrained Islamic architectural details, lush tropical garden and a subtle distant courtyard, soft early morning sunlight, calm professional atmosphere, realistic natural photography. Wide horizontal panoramic composition, architecture and foliage concentrated toward the right half, left half softly lit and visually quiet with subtle architectural depth for overlay text. No people, no lettering, no logos, no text, no interface, no watermark. High-end architectural magazine photography, natural muted forest-green and warm cream palette.
