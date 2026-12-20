@@ -277,3 +277,12 @@ aturan dan tanggal jurnal sebelum menyetujui posting.
 Pada Penerapan penerimaan di muka, gunakan Muat penerimaan di muka lebih lama
 untuk melihat halaman berikutnya. Daftar hanya memuat penerimaan yang memenuhi
 batas akrual dan belum memiliki penerapan aktif.
+
+### Pengakuan akrual SPP
+
+Pada Aturan dan jurnal SPP, pilih tanggal saat hak pendapatan telah timbul.
+Isi rujukan dasar pengakuan untuk tagihan yang ditinjau dan periksa usulan
+sebelum menyiapkan rancangan. Tanggal tidak boleh mendahului tanggal tagihan
+atau melampaui tanggal berjalan di zona waktu pesantren. Dasar pengakuan
+disimpan bersama permintaan untuk penelusuran. Penyetuju lain tetap memeriksa
+dan memposting jurnal secara terpisah.

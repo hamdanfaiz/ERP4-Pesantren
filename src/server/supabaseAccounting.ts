@@ -308,6 +308,9 @@ export async function mutateAccountingSpp(actor: Actor, payload: Row, requestId:
     throw new AccountingError(400, "Permintaan akuntansi tidak valid.");
   }
   const auth = args(actor);
+  if (payload.action === "recognize_accrual") {
+    return rpc("accounting_spp_recognize_accrual", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+  }
   if (payload.action === "apply_advance") {
     return rpc("accounting_spp_apply_advance", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
   }
