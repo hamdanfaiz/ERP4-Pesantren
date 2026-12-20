@@ -352,3 +352,12 @@ Perubahan manual atau pembatalan jadwal menandai hubungan untuk ditinjau.
 Pendaftaran peserta tetap dipertahankan. Lihat
 `supabase/migrations/20270720000000_lms_schedule_instructor_sync.sql` dan
 `supabase/tests/lms_schedule_instructor_sync.test.sql`.
+### Persiapan pelunasan SPP otomatis
+
+Aturan pelunasan yang telah disetujui dapat diaktifkan per badan hukum.
+Penerimaan baru masuk antrean dan menghasilkan rancangan bila akrual sudah
+terposting serta sisanya mencukupi. Transaksi yang memerlukan penilaian
+ditandai untuk ditinjau. Posting tetap melalui persetujuan terpisah.
+Implementasi dan uji tercatat pada migrasi
+`20270726000000_accounting_spp_settlement_automation.sql` dan
+`supabase/tests/accounting_spp_settlement_automation.test.sql`.

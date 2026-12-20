@@ -2168,6 +2168,18 @@ function SppPreview({ entity, accounts }: { entity: string; accounts: Row[] }) {
 function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts: Row[]; onChanged: () => Promise<void> }) {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const manageAutomation = can("erp.action.manage-accounting") && can("erp.action.create-journal") && can("erp.field.accounting-amounts");
+  const [automation, setAutomation] = useState<Row | null>(null);
+  const [automationRule, setAutomationRule] = useState("");
+  const loadAutomation = useCallback(async () => {
+    if (!entity || !manageAutomation) return;
+    const result = await request("spp-automation?" + new URLSearchParams({ entity }));
+    setAutomation(result); setAutomationRule(result.config?.rule_id || "");
+  }, [entity, manageAutomation]);
+  useEffect(() => {
+    setAutomation(null); setAutomationRule("");
+    void loadAutomation().catch(e => setError(e.message));
+  }, [loadAutomation]);
   const [rules, setRules] = useState<Row[]>([]);
   const [sources, setSources] = useState<Row[]>([]);
   const [sourceCursor, setSourceCursor] = useState<{ date: string; id: string; kind: string } | null>(null);
@@ -2224,6 +2236,20 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
       await request("spp-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); setNotice("Perubahan berhasil disimpan.");
       await refresh(); await onChanged();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+  async function configureAutomation(enabled: boolean, ruleId = automationRule) {
+    if (!ruleId || busy || !window.confirm(enabled
+      ? "Aktifkan persiapan rancangan otomatis untuk penerimaan SPP baru? Rancangan tetap memerlukan persetujuan posting."
+      : "Nonaktifkan persiapan otomatis? Antrean yang belum diproses akan memerlukan peninjauan.")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const payload = { action: "configure_settlement_automation", entityId: entity, ruleId, enabled };
+      const lease = await pendingMutationIds.acquire("erp:accounting:spp:automation",
+        { tenantId: user?.tenantId, actorId: user?.uid, payload });
+      await request("spp-automation", { requestId: lease.requestId, payload });
+      lease.clear(); await loadAutomation(); setNotice("Pengaturan otomatisasi disimpan.");
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -2287,6 +2313,20 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
     <h3 className="font-semibold">Aturan dan jurnal SPP</h3>
     <p className="text-sm text-slate-500">Aturan memerlukan persetujuan pengguna lain. Pembuatan jurnal menghasilkan rancangan untuk ditinjau sebelum posting.</p>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+    {manageAutomation && <div className="space-y-2">
+      <h4 className="font-semibold">Rancangan pelunasan otomatis</h4>
+      <p className="text-sm text-slate-500">Penerimaan SPP baru disiapkan sebagai rancangan jika akrual terposting telah tersedia. Posting tetap memerlukan persetujuan terpisah.</p>
+      <Select value={automationRule} onChange={setAutomationRule} items={rules.filter(r => r.event === "settlement" && r.status === "approved")
+        .map(r => ({ id: r.id, name: "Pelunasan · Versi " + r.version + " · " + r.effective_on }))} placeholder="Aturan pelunasan disetujui" />
+      <span className="text-sm">{automation?.config?.enabled ? "Aktif" : "Nonaktif"}</span>
+      <button type="button" className={button} disabled={busy || !automation || !automationRule || (automation?.config?.enabled && automation.config.rule_id === automationRule)}
+        onClick={() => void configureAutomation(true)}>Aktifkan aturan</button>
+      <button type="button" className={button} disabled={busy || !automation?.config?.enabled}
+        onClick={() => void configureAutomation(false, automation.config.rule_id)}>Nonaktifkan</button>
+      {(automation?.jobs || []).map((j: Row) => <p key={j.source_id} className="text-sm">
+        {j.source_date} · {String(j.source_id).slice(0, 8)} · {j.status === "done" ? "Rancangan siap" : j.status === "review" ? "Perlu ditinjau" : "Menunggu"}
+        {j.reason ? " · " + j.reason : ""}</p>)}
+    </div>}
     {sourceCursor && can("erp.action.create-journal") && <button type="button" className={button}
       disabled={busy} onClick={() => void loadMoreSources()}>Muat sumber SPP lebih lama</button>}
     {can("erp.action.manage-accounting") && entity && <div className="flex flex-wrap items-end gap-2">
