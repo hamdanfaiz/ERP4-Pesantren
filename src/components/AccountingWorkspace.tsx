@@ -1944,13 +1944,13 @@ function FixedAssetReconciliation({ entity, canExport }: { entity: string; canEx
     ["Buku besar", "ledgerBalance", true], ["Selisih", "difference", true]];
   const rows: Row[] = report?.rows || [];
   return <section className={panel}>
-    <h3 className="font-semibold">Rekonsiliasi aset tetap</h3>
+    <h3 className="font-semibold">Pencocokan aset tetap</h3>
     <p className="text-sm">Bandingkan saldo register dengan buku besar untuk akun aset dan akumulasi yang dipetakan. Saldo menggunakan debit dikurangi kredit.</p>
     <div className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-sm">Tanggal batas<input className={field} type="date" value={cutoff} onChange={e => {
         ++sequence.current; setCutoff(e.target.value); setReport(null); setError(""); setBusy(false);
       }} /></label>
-      <button className={button} disabled={busy || !entity || !cutoff} onClick={() => void load()}>Tampilkan rekonsiliasi</button>
+      <button className={button} disabled={busy || !entity || !cutoff} onClick={() => void load()}>Tampilkan pencocokan</button>
     </div>
     {error && <p role="alert">{error}</p>}
     {report && <><div className="overflow-x-auto"><table className="min-w-full text-left text-sm">
