@@ -172,8 +172,15 @@ try {
   assert.equal(statement.closing, 0, 'Statement closing balance.');
   const expense = { categoryReferenceId: expenseCategory, description: 'Pengeluaran sintetis', unitId: unit.data.id,
     amount: 50000, expenseDate: '2026-12-15', clientRequestId: randomUUID() };
-  const created = await json(await request('/api/finance/expenses', owner.token, 'POST', { expense }), 201, 'Expense created.');
-  const expenseAgain = await json(await request('/api/finance/expenses', owner.token, 'POST', { expense }), 201, 'Expense replayed.');
+  const offlineScope = { tenantId: tenant.id, actorId: owner.uid };
+  await denied(await request('/api/finance/expenses', owner.token, 'POST', {
+    expense, offlineScope: { ...offlineScope, actorId: reviewer.uid },
+  }), 403, 'Expense replay under another account rejected.');
+  await denied(await request('/api/finance/expenses', owner.token, 'POST', {
+    expense, offlineScope: { ...offlineScope, tenantId: other.id },
+  }), 403, 'Expense replay under another tenant rejected.');
+  const created = await json(await request('/api/finance/expenses', owner.token, 'POST', { expense, offlineScope }), 201, 'Expense created.');
+  const expenseAgain = await json(await request('/api/finance/expenses', owner.token, 'POST', { expense, offlineScope }), 201, 'Expense replayed.');
   assert.equal(expenseAgain.expenseId, created.expenseId);
   const review = { expenseId: created.expenseId, action: 'approve', clientRequestId: randomUUID() };
   await denied(await request('/api/finance/expenses/review', owner.token, 'POST', { review }), 403, 'Self approval rejected.');

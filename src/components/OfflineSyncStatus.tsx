@@ -13,6 +13,7 @@ import { canQueueAssessment } from "../lib/offlineAcademicAssessment";
 import { canQueueClassAttendance } from "../lib/offlineAcademicClassAttendance";
 import { canQueueCommunicationTicket } from "../lib/offlineCommunicationTickets";
 import { canQueueBoardingDiscipline } from "../lib/offlineBoardingDiscipline";
+import { canQueueFinanceExpense } from "../lib/offlineFinanceExpenses";
 import { describeOfflineConflict, offlineOperationLabels } from "../lib/offlineConflictReview";
 import { clearOfflineReferences, discardBlockedOffline, listOfflineEntries, offlineDeviceEnabled, OUTBOX_CHANGED,
   pruneOfflineReferences, readBlockedOffline, retryBlockedOffline, setOfflineDeviceEnabled, syncOfflineOperations,
@@ -73,8 +74,10 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
       : kind === "academic-assessment" ? "/api/academic/assessment"
       : kind === "academic-class-attendance" ? "/api/academic/class-attendance"
       : kind === "communication-ticket" ? "/api/communication/tickets"
+      : kind === "finance-expense" ? "/api/finance/expenses"
       : kind === "hris-attendance" ? "/api/hris/attendance" : "/api/boarding/attendance";
-    const body = kind === "communication-ticket" || kind === "academic-class-attendance" || kind === "tahsin" ? { ...record, offlineScope: scope }
+    const body = kind === "finance-expense" ? { expense: record, offlineScope: scope }
+      : kind === "communication-ticket" || kind === "academic-class-attendance" || kind === "tahsin" ? { ...record, offlineScope: scope }
       : kind === "lms-submission" ? { requestId: record.clientRequestId, responseText: record.responseText, resourceUrl: record.resourceUrl, offlineScope: scope }
       : kind === "library-circulation"
       ? { [libraryReturn ? "return" : "checkout"]: record.payload, offlineScope: scope }
@@ -90,6 +93,7 @@ async function sendOperation(kind: OfflineOperation, record: Record<string, unkn
     if (kind === "boarding-discipline") return typeof result?.incidentId === "string" ? response.status : 503;
     if (kind === "tahsin") return typeof result?.recordId === "string" && typeof result?.alreadyRecorded === "boolean" ? response.status : 503;
     if (kind === "library-circulation") return result?.success === true && typeof result.circulationId === "string" ? response.status : 503;
+    if (kind === "finance-expense") return result?.success === true && typeof result.expenseId === "string" ? response.status : 503;
     if (kind === "academic-journal" || kind === "academic-assessment" || kind === "hris-attendance" || kind === "communication-ticket") return typeof result?.id === "string" ? response.status : 503;
     const confirmed = kind === "tahfidz" ? result?.success === true : ["Hadir", "Ghaib"].includes(result?.status);
     return confirmed && typeof result.recordId === "string" ? response.status : 503;
@@ -114,6 +118,7 @@ export function OfflineSyncStatus() {
     || canQueueAssessment(user)
     || canQueueClassAttendance(user)
     || canQueueCommunicationTicket(user)
+    || canQueueFinanceExpense(user)
     || canQueueBoardingDiscipline(user)
     || canReadOfflineBills(user)
     || isRolePermissionAllowed(role, "academic.tab.schedule", user.modulePermissions)

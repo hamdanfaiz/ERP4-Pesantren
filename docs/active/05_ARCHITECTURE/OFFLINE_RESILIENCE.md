@@ -1,5 +1,18 @@
 # Mode luring dan pemulihan koneksi
 
+## Pengajuan pengeluaran saat luring
+
+Pada perangkat tepercaya, buka Keuangan saat daring setelah mengaktifkan mode
+luring. Pilihan unit dan kategori disimpan terenkripsi selama maksimal empat
+jam sesuai akun, pesantren, unit dan izin terakhir. Saat layanan terputus,
+pengguna berizin dapat mengantrekan pengajuan pengeluaran dari pilihan tersebut.
+Pengajuan belum menjadi persetujuan atau pembayaran.
+
+Saat tersambung, server memeriksa kembali akun, tenant, izin, unit aktif,
+kategori dan status buku. Pengiriman ulang menggunakan identitas permintaan
+yang sama. Penolakan ditahan untuk ditinjau melalui panel sinkronisasi.
+Persetujuan dan pencatatan buku besar memerlukan koneksi.
+
 ## Kehadiran kelas saat luring
 
 Kehadiran kelas dapat dicatat untuk santri yang belum ditandai pada kelas dan

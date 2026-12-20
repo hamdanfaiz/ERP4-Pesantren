@@ -4535,7 +4535,12 @@ async function startServer() {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
       const actor = await loadFinanceActor(uid);
+      const scope = req.body?.offlineScope;
+      if (scope !== undefined && (!scope || scope.tenantId !== actor.tenantId || scope.actorId !== actor.uid)) {
+        return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
+      }
       requireFinanceRolePermission(actor, "finance.tab.expenses");
+      requireFinanceRolePermission(actor, "finance.field.expense-requests");
       requireFinanceRolePermission(actor, "finance.action.submit-expense");
       const result = await createSupabaseFinanceExpense(actor.tenantId, actor.uid, actor.role, actor.name, actor.organizationUnitId, req.body?.expense);
       return res.status(201).json(result);
