@@ -1137,7 +1137,7 @@
     },
     {
       "file": "scripts/lib/ptsas-strict-rehearsal.mjs",
-      "sha256": "fd99da0ff9a2f69b024ed54bfab09521177e4199d52eb64c35d8ee86d92abbc2"
+      "sha256": "7cf320ae50b517da5badb781f03a896dced0b2184203d2dec535bd6b34a7439d"
     },
     {
       "file": "scripts/test-ptsas-strict-rehearsal-sequence.mjs",
