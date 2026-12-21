@@ -16,12 +16,14 @@ export function ERPTabs({
   onChange,
   ariaLabel,
   className = "",
+  compactOnNarrow = false,
 }: {
   tabs: ERPTabItem[];
   value: string;
   onChange: (value: string) => void;
   ariaLabel: string;
   className?: string;
+  compactOnNarrow?: boolean;
 }) {
   const tabsRef = useRef<HTMLDivElement>(null);
   const tabsId = useId();
@@ -89,7 +91,7 @@ export function ERPTabs({
     element.scrollBy({ left: direction === "left" ? -distance : distance, behavior: reducedMotion ? "auto" : "smooth" });
   };
 
-  return (
+  const tabControls = (
     <div className={"erp-tabs-viewport " + className}>
       {scrollBounds.hasOverflow && <button
         type="button"
@@ -131,6 +133,17 @@ export function ERPTabs({
       </button>}
     </div>
   );
+  if (!compactOnNarrow) return tabControls;
+  return <div className="@container min-w-0">
+    <label className="block @sm:hidden" htmlFor={`${tabsId}-select`}>
+      <span className="mb-1 block text-sm font-semibold">{ariaLabel}</span>
+      <select id={`${tabsId}-select`} value={value} onChange={event => onChange(event.target.value)}
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+        {tabs.map(tab => <option key={tab.id} value={tab.id} disabled={tab.disabled}>{typeof tab.label === "string" ? tab.label : tab.id}</option>)}
+      </select>
+    </label>
+    <div className="hidden @sm:block">{tabControls}</div>
+  </div>;
 }
 
 export function ERPPageContainer({ className = "", children }: Classed) {
