@@ -42,7 +42,7 @@ function CategoryExample() {
 function Test() {
   const [result, setResult] = useState("pending");
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const timer = window.setTimeout(async () => {
       try {
         const desktop = document.querySelector("#desktop")!, mobile = document.querySelector("#mobile")!;
         const medium = document.querySelector("#medium")!;
@@ -61,8 +61,9 @@ function Test() {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mediumSelect, "periods");
         mediumSelect.dispatchEvent(new Event("change", { bubbles: true }));
         const mobileSelect = visibleSelect(mobile)!;
-        if (!mobileSelect || mobileSelect.querySelectorAll("optgroup").length !== 3
-          || mobileSelect.options.length !== 4 || visible(mobile.querySelector("[data-erp-section-groups]"))) throw Error("mobile grouped selector");
+        const mobileGroup = mobile.querySelector<HTMLSelectElement>("[data-erp-section-group-select]")!;
+        if (!mobileSelect || !visible(mobileGroup) || mobileGroup.options.length !== 3
+          || mobileSelect.options.length !== 2 || visible(mobile.querySelector("[data-erp-section-groups]"))) throw Error("mobile grouped selector");
         const plainDesktop = document.querySelector("#plain-desktop")!, plainMobile = document.querySelector("#plain-mobile")!;
         if (!visible(plainDesktop.querySelector(".erp-section-navigation")) || visible(plainDesktop.querySelector("[data-erp-section-groups]"))) throw Error("plain desktop layout");
         if (!visible(plainMobile.querySelector("select")) || visible(plainMobile.querySelector(".erp-section-navigation"))) throw Error("plain mobile layout");
@@ -87,8 +88,19 @@ function Test() {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "reports");
         select.dispatchEvent(new Event("change", { bubbles: true }));
         (desktop.querySelectorAll("[data-erp-section-groups] button")[1] as HTMLButtonElement).click();
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mobileSelect, "reports");
-        mobileSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        const change = (select: HTMLSelectElement, value: string) => {
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+        const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
+        change(mobileSelect, "periods");
+        await pause();
+        change(mobileGroup, "Laporan");
+        await pause();
+        change(mobileGroup, "Pengaturan");
+        await pause();
+        if (visibleSelect(mobile)?.value !== "periods") throw Error("mobile category memory");
+        change(mobileGroup, "Laporan");
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"

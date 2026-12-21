@@ -4,7 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { toERPUserMessage } from "../utils/userMessages";
-import { ERPTabs } from "./ERPDesignSystem";
+import { ERPSectionNavigation } from "./ERPSectionNavigation";
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; suppliers: Row[]; inventory: Row[]; purchases: Row[] };
@@ -102,8 +102,8 @@ export function GaProcurementWorkspace() {
     <header><h2 className="text-xl font-semibold">Pengadaan</h2><p className="text-sm text-slate-500">Kelola permintaan, pesanan, dan penerimaan barang atau jasa.</p></header>
     {error && <p role="alert" className="rounded-lg bg-rose-100 p-3 text-rose-900">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-100 p-3 text-emerald-900">{notice}</p>}
-    <ERPTabs compactOnNarrow ariaLabel="Bagian Pengadaan" value={tab} onChange={setTab}
-      tabs={[{ id: "requests", label: "Permintaan" }, { id: "orders", label: "Pesanan & Penerimaan" }, { id: "suppliers", label: "Pemasok" }]} />
+    <ERPSectionNavigation label="Bagian Pengadaan" value={tab} onChange={setTab}
+      items={[{ id: "requests", label: "Permintaan" }, { id: "orders", label: "Pesanan & Penerimaan" }, { id: "suppliers", label: "Pemasok" }]}>
     {tab === "requests" && create && <div className={panel}>
       <h3 className="font-semibold">Ajukan permintaan</h3>
       <label className="grid gap-1 text-sm">Badan hukum<select className={field} value={entity} onChange={e => setEntity(e.target.value)}>
@@ -164,5 +164,6 @@ export function GaProcurementWorkspace() {
         </>}
       </article>) : <p className="rounded-lg border border-dashed border-slate-300 p-6 text-sm">Belum ada {tab === "requests" ? "permintaan" : "pesanan"}.</p>;
     })()}
+    </ERPSectionNavigation>
   </section>;
 }
