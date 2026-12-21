@@ -43,6 +43,15 @@ import { ERPFeatureStatus, ERPNotice } from '../components/ERPDesignSystem';
 const SUPABASE_SYSTEM_SETTINGS = SYSTEM_SETTINGS_RUNTIME_ENABLED;
 const SUPABASE_SYSTEM_SETTINGS_IMPORT = legacyArchiveImportEnabled;
 
+const SETTINGS_SECTIONS = [
+  { id: 'general', label: 'Umum & Kalender', icon: <Globe className="w-4 h-4" /> },
+  { id: 'organization', label: 'Profil Institusi', icon: <Building className="w-4 h-4" /> },
+  { id: 'security', label: 'Peran & Matriks RBAC', icon: <Shield className="w-4 h-4" /> },
+  { id: 'integrations', label: 'Integrasi Layanan', icon: <Database className="w-4 h-4" /> },
+  { id: 'mobile', label: 'Portal Wali & Santri', icon: <Smartphone className="w-4 h-4" /> },
+  { id: 'backup', label: 'Cadangan & Utilitas', icon: <Download className="w-4 h-4" /> },
+] as const;
+
 export function SettingsManager() {
   const { role, user, refreshProfile } = useAuth();
   const { 
@@ -291,20 +300,20 @@ export function SettingsManager() {
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         {/* Navigation Sidebar */}
-        <div className="md:col-span-1 border-r border-slate-200 dark:border-white/5 pr-4">
-          <div className="flex flex-col gap-1.5">
+        <div className="md:col-span-1 md:border-r border-slate-200 dark:border-white/5 md:pr-4">
+          <label className="block md:hidden">
+            <span className="mb-1 block text-sm font-semibold">Bagian Pengaturan</span>
+            <select data-erp-section-select value={activeTab} onChange={event => setActiveTab(event.target.value as typeof activeTab)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
+              {SETTINGS_SECTIONS.map(tab => <option key={tab.id} value={tab.id}>{tab.label}</option>)}
+            </select>
+          </label>
+          <div className="hidden flex-col gap-1.5 md:flex">
             <label className="mb-2 block text-xs font-medium text-slate-500">Cari pengaturan
               <input value={settingsSearch} onChange={e => setSettingsSearch(e.target.value)} placeholder="Nama pengaturan"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
             </label>
-            {[
-              { id: 'general', label: 'Umum & Kalender', icon: <Globe className="w-4 h-4" /> },
-              { id: 'organization', label: 'Profil Institusi', icon: <Building className="w-4 h-4" /> },
-              { id: 'security', label: 'Peran & Matriks RBAC', icon: <Shield className="w-4 h-4" /> },
-              { id: 'integrations', label: 'Integrasi Layanan', icon: <Database className="w-4 h-4" /> },
-              { id: 'mobile', label: 'Portal Wali & Santri', icon: <Smartphone className="w-4 h-4" /> },
-              { id: 'backup', label: 'Cadangan & Utilitas', icon: <Download className="w-4 h-4" /> },
-            ].filter(tab => tab.label.toLocaleLowerCase('id-ID').includes(settingsSearch.trim().toLocaleLowerCase('id-ID'))).map(tab => (
+            {SETTINGS_SECTIONS.filter(tab => tab.label.toLocaleLowerCase('id-ID').includes(settingsSearch.trim().toLocaleLowerCase('id-ID'))).map(tab => (
               <button
                 key={tab.id}
                 aria-pressed={activeTab === tab.id}
@@ -323,7 +332,7 @@ export function SettingsManager() {
           </div>
 
           {/* Quick Info Box */}
-          <div className="mt-8 p-4 rounded-xl bg-slate-100 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 text-xs space-y-2 text-slate-500">
+          <div className="mt-8 hidden p-4 rounded-xl bg-slate-100 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 text-xs space-y-2 text-slate-500 md:block">
             <div className="font-semibold text-slate-700 dark:text-slate-300">Periode Aktif Terpusat</div>
             <div className="text-emerald-500 font-medium">T.A. {generalSettings.academicYear} - {generalSettings.semester}</div>
             <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-white/5">
