@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ERPSectionNavigation } from "../../src/components/ERPSectionNavigation";
 import { ERPTabs } from "../../src/components/ERPDesignSystem";
+import { ERPCategoryNavigation } from "../../src/components/ERPCategoryNavigation";
 import "../../src/index.css";
 
 const items = [
@@ -24,6 +25,12 @@ function CompactExample({ width, name }: { width: number; name: string }) {
     <p data-selected={value}>{value}</p></div>;
 }
 
+function CategoryExample() {
+  const [value, setValue] = useState("Gedung");
+  return <div id="categories"><ERPCategoryNavigation categories={["Gedung", "Kamar", "Kelas"]} value={value} onChange={setValue} />
+    <p data-selected={value}>{value}</p></div>;
+}
+
 function Test() {
   const [result, setResult] = useState("pending");
   useEffect(() => {
@@ -38,6 +45,17 @@ function Test() {
         const compactDesktop = document.querySelector("#compact-desktop")!, compactMobile = document.querySelector("#compact-mobile")!;
         if (visible(compactDesktop.querySelector("select")) || !visible(compactDesktop.querySelector(".erp-tabs"))) throw Error("compact desktop layout");
         if (!visible(compactMobile.querySelector("select")) || visible(compactMobile.querySelector(".erp-tabs"))) throw Error("compact mobile layout");
+        const categories = document.querySelector("#categories")!;
+        const categorySelect = categories.querySelector("select")!;
+        const categoryNav = categories.querySelector("nav")!;
+        if (window.innerWidth < 768) {
+          if (!visible(categorySelect) || visible(categoryNav)) throw Error("category mobile layout");
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(categorySelect, "Kamar");
+          categorySelect.dispatchEvent(new Event("change", { bubbles: true }));
+        } else {
+          if (visible(categorySelect) || !visible(categoryNav)) throw Error("category desktop layout");
+          (categoryNav.querySelectorAll("button")[1] as HTMLButtonElement).click();
+        }
         const select = compactMobile.querySelector("select")!;
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "reports");
         select.dispatchEvent(new Event("change", { bubbles: true }));
@@ -47,7 +65,8 @@ function Test() {
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
-            && compactMobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports";
+            && compactMobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
+            && categories.querySelector("[data-selected]")?.getAttribute("data-selected") === "Kamar";
           setResult(ok ? "passed" : "selection failed");
         }, 100);
       } catch (error) { setResult(String(error)); }
@@ -56,6 +75,7 @@ function Test() {
   }, []);
   return <><Example width={900} name="desktop" /><Example width={350} name="mobile" />
     <CompactExample width={900} name="compact-desktop" /><CompactExample width={350} name="compact-mobile" />
+    <CategoryExample />
     <output id="test-result">{result}</output></>;
 }
 createRoot(document.getElementById("root")!).render(<Test />);
