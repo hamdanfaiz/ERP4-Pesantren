@@ -9,6 +9,8 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../rbac";
+import { PrintableCardsDialog } from "../components/PrintableCardsDialog";
+import { parseWalletCardReference } from "../lib/printableCard";
 type CooperativeStaffRow = { uid: string; name: string; email: string; role: string; status: string; hasCooperativeAccess: boolean };
 
 type Product = { id: string; sku: string; name: string; category: string; stock: number; costPrice: number | null; price: number | null; reorderPoint: number | null; expiryDate: string | null; status: string };
@@ -135,6 +137,7 @@ export function SupabaseCooperativeManager() {
   const canViewProductCosts = canCooperativePermission("cooperative.field.product-costs");
   const canViewProductPrices = canCooperativePermission("cooperative.field.product-prices");
   const canViewWalletIdentifiers = canCooperativePermission("cooperative.field.wallet-identifiers");
+  const canPrintWalletCard = canCooperativePermission("cooperative.action.print-wallet-card");
   const canViewWalletBalances = canCooperativePermission("cooperative.field.wallet-balances");
   const canViewSupplierContact = canCooperativePermission("cooperative.field.supplier-contact");
   const canViewSupplierPic = canCooperativePermission("cooperative.field.supplier-pic");
@@ -153,6 +156,15 @@ export function SupabaseCooperativeManager() {
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [walletId, setWalletId] = useState("");
+  const [cardWalletId, setCardWalletId] = useState("");
+  const [printWallet, setPrintWallet] = useState<WalletAccount | null>(null);
+  const [cardScan, setCardScan] = useState("");
+  const selectWalletCard = () => {
+    const id = parseWalletCardReference(cardScan);
+    const wallet = snapshot.wallets.find(w => w.id.toLowerCase() === id && w.status === "Active");
+    if (!wallet) { setError("Kartu tidak ditemukan atau dompet tidak aktif pada pesantren ini."); return; }
+    setWalletId(wallet.id); setCardScan(""); setError(""); setNotice("Dompet dipilih. Periksa keranjang sebelum memproses pembayaran.");
+  };
   const [productDraft, setProductDraft] = useState<ProductDraft | null>(null);
   const [supplierDraft, setSupplierDraft] = useState<SupplierDraft | null>(null);
   const [topUpWallet, setTopUpWallet] = useState<WalletAccount | null>(null);
@@ -401,6 +413,24 @@ export function SupabaseCooperativeManager() {
   if (!isModuleAccessible(role as UserRole, "cooperative", user?.modulePermissions)) return <div className="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Modul Koperasi belum diberikan kepada akun ini.</div>;
 
   return <main className="mx-auto max-w-7xl space-y-6 pb-10">
+    {printWallet && <PrintableCardsDialog cards={[{ kind: "wallet", name: printWallet.student,
+      number: printWallet.nis ? "NIS " + printWallet.nis : "", detail: printWallet.grade, walletId: printWallet.id }]}
+      onClose={() => setPrintWallet(null)} />}
+    {activeTab === "wallets" && canPrintWalletCard && <section className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+      <h2 className="font-semibold">Cetak kartu dompet</h2>
+      <div className="flex flex-wrap gap-2"><select aria-label="Pilih dompet untuk kartu" value={cardWalletId}
+        onChange={e => setCardWalletId(e.target.value)} className={inputClass}>
+        <option value="">Pilih dompet aktif</option>
+        {snapshot.wallets.filter(w => w.status === "Active" && w.nis).map(w => <option key={w.id} value={w.id}>{w.student} · {w.nis}</option>)}
+      </select><button type="button" className={outlineClass} disabled={!cardWalletId}
+        onClick={() => setPrintWallet(snapshot.wallets.find(w => w.id === cardWalletId && w.status === "Active") || null)}>Pratinjau kartu</button></div>
+    </section>}
+    {activeTab === "pos" && canProcessSale && <div className="flex flex-wrap items-center gap-2">
+      <input aria-label="Referensi QR kartu dompet" placeholder="Pindai QR kartu dompet" value={cardScan}
+        onChange={e => setCardScan(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); selectWalletCard(); } }}
+        className={inputClass} />
+      <button type="button" className={outlineClass} disabled={!cardScan.trim()} onClick={selectWalletCard}>Pilih dompet</button>
+    </div>}
     <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
       <div><div className="mb-2 inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-800 dark:bg-orange-400/10 dark:text-orange-200"><Wallet className="h-3.5 w-3.5" />Data pesantren</div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Canteen</h1><p className="mt-1 text-sm text-slate-500">Kelola kasir, inventaris, pemasok, dan dompet santri dalam modul ini.</p></div>
       <button type="button" onClick={() => { setLoading(true); void refresh().catch((e: any) => setError(toERPUserMessage(e, "Data belum dapat dimuat."))).finally(() => setLoading(false)); }} disabled={loading || busy} className={outlineClass}><RefreshCw className={loading ? "h-4 w-4 animate-spin" : "h-4 w-4"} />Muat ulang</button>

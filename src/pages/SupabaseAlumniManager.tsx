@@ -8,6 +8,8 @@ import { createAlumniClientRequestId, getStableAlumniRequestIdentity, submitAlum
 import { normalizeTenantTimeZone, tenantDate, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 import { ERPTabs } from "../components/ERPDesignSystem";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
+import { PrintableCardsDialog } from "../components/PrintableCardsDialog";
+import type { PrintableCard } from "../lib/printableCard";
 
 type Alumni = { id: string; studentId: string; name: string; nis: string; grade: string; graduationYear: number; graduatedAt: string };
 type EligibleStudent = { id: string; name: string; nis: string; grade: string; status: string };
@@ -91,6 +93,7 @@ export function SupabaseAlumniManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
+  const [printCards, setPrintCards] = useState<PrintableCard[] | null>(null);
   const [studentId, setStudentId] = useState("");
   const [graduatedAt, setGraduatedAt] = useState(() => tenantDate(new Date(), timeZone));
   const [saving, setSaving] = useState(false);
@@ -104,6 +107,7 @@ export function SupabaseAlumniManager() {
   const canCreateCommunityEvent = can("alumni.action.create-community-event");
   const canTransitionCommunityEvent = can("alumni.action.transition-community-event");
   const canReadStudentIdentifiers = can("alumni.field.student-identifiers");
+  const canPrintCards = can("alumni.action.print-card");
   const canReadCommunityMembers = can("alumni.field.community-members");
 
   useEffect(() => {
@@ -184,6 +188,7 @@ export function SupabaseAlumniManager() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
+      {printCards && <PrintableCardsDialog cards={printCards} onClose={() => setPrintCards(null)} />}
       <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
         <div>
           <div className="mb-2 inline-flex rounded-lg bg-slate-100 p-2.5 dark:bg-slate-800"><GraduationCap className="h-5 w-5 text-slate-700 dark:text-slate-200" /></div>
@@ -199,6 +204,13 @@ export function SupabaseAlumniManager() {
       <ERPTabs tabs={visibleTabs} value={tab} onChange={(id) => setTab(id as AlumniTab)} ariaLabel="Bagian Alumni" />
 
       {tab === "directory" ? <>
+      {canPrintCards && filteredAlumni.length > 0 && <div className="flex items-center gap-3">
+        <button type="button" disabled={filteredAlumni.length > 100} className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50 dark:border-slate-700"
+          onClick={() => setPrintCards(filteredAlumni.map(a => ({ kind: "alumni", name: a.name, number: a.nis, detail: "Angkatan " + a.graduationYear })))}>
+          Cetak kartu alumni ({filteredAlumni.length})
+        </button>
+        {filteredAlumni.length > 100 && <span className="text-xs">Persempit pencarian hingga maksimal 100 alumni.</span>}
+      </div>}
       <section className="grid gap-4 sm:grid-cols-3">
         {[
           { label: "Total Alumni", value: alumni.length, icon: Users },

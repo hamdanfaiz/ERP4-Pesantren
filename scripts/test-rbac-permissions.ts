@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { ALL_SYSTEM_MODULE_IDS, findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
+import { parseWalletCardReference, walletCardReference } from "../src/lib/printableCard";
 import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
 import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "../src/server/lmsPermissions";
 import { getHrisVisibleTabIds, projectHrisSnapshotForPermissions } from "../src/lib/hrisPermissions";
@@ -1634,5 +1635,22 @@ assert.match(authContextSource, /const latestUserId = latest\?\.data\.session\?\
 assert.match(authContextSource, /setAuthSession\(null\);\s*setUser\(null\);\s*setRole\('Public'\);/, "terminal profile denials immediately clear stale client identity and permissions");
 assert.match(authContextSource, /signOut\(\{ scope: 'local' \}\)/, "invalid profiles revoke only the current browser session");
 assert.match(authContextSource, /transient errors preserve the profile/, "the focus refresh preserves the UI profile when the service is temporarily unavailable");
+
+for (const [permission, field] of [
+  ["master-data.action.print-student-card", "master-data.field.student-identifiers"],
+  ["alumni.action.print-card", "alumni.field.student-identifiers"],
+  ["cooperative.action.print-wallet-card", "cooperative.field.wallet-identifiers"],
+]) {
+  assert.equal(isRolePermissionAllowed("Admin", permission), true);
+  assert.equal(isRolePermissionAllowed("Admin", permission, { [field]: false }), false);
+  assert.equal(isRolePermissionAllowed("Admin", permission, { [permission]: false }), false);
+  assert.equal(isRolePermissionAllowed("Santri", permission), false);
+}
+const walletRef = walletCardReference("a1700000-0000-4000-8000-000000000031")!;
+assert.deepEqual(JSON.parse(walletRef), { type: "erp4-wallet-reference", id: "a1700000-0000-4000-8000-000000000031" });
+assert.equal(parseWalletCardReference(walletRef), "a1700000-0000-4000-8000-000000000031");
+assert.equal(parseWalletCardReference('{"type":"other","id":"a1700000-0000-4000-8000-000000000031"}'), undefined);
+assert.equal(parseWalletCardReference("invalid"), undefined);
+assert.equal(walletCardReference("invalid"), undefined);
 
 console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, Dokumen Digital, dan sesi profil ditolak lulus.");

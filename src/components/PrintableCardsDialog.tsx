@@ -1,0 +1,80 @@
+import React, { useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { type PrintableCard, walletCardReference } from "../lib/printableCard";
+
+export const cardStyles = `
+  .erp-card-grid { display:grid; grid-template-columns:repeat(auto-fit,85.6mm); gap:5mm; }
+  .erp-card { box-sizing:border-box; width:85.6mm; height:54mm; overflow:hidden; border:1px solid #b7c9c2;
+    border-radius:2mm; background:#fff; color:#17382e; font-family:Arial,sans-serif; display:flex; flex-direction:column; }
+  .erp-card-head { background:#075c48; color:#fff; padding:3mm 4mm; font-size:10pt; font-weight:700; line-height:1.2; }
+  .erp-card-body { padding:3mm 4mm; display:flex; gap:3mm; flex:1; align-items:center; min-width:0; }
+  .erp-card-text { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .erp-card-kind { color:#076449; font-size:8pt; font-weight:700; text-transform:uppercase; }
+  .erp-card-name { font-size:13pt; line-height:1.15; font-weight:700; margin:1.5mm 0; }
+  .erp-card-meta { font-size:8pt; line-height:1.35; color:#344d42; }
+  .erp-card-qr { flex:none; width:19mm; height:19mm; }
+  .erp-card-qr svg { width:100%; height:100%; }
+  .erp-card-foot { height:1.5mm; background:#0e9f76; }
+  .erp-card-alt .erp-card-head { background:#183c58; } .erp-card-alt .erp-card-foot { background:#3480ad; }
+`;
+
+export function printCardGrid(grid: HTMLElement) {
+  const frame = document.createElement("iframe");
+  frame.title = "Cetak kartu";
+  frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
+  document.body.appendChild(frame);
+  const doc = frame.contentDocument, win = frame.contentWindow;
+  if (!doc || !win) { frame.remove(); throw new Error("Pratinjau cetak belum tersedia."); }
+  doc.open(); doc.write("<!doctype html><html lang='id'><head><meta charset='utf-8'></head><body></body></html>"); doc.close();
+  const style = doc.createElement("style");
+  style.textContent = cardStyles + "@page{size:A4 portrait;margin:12mm}body{margin:0} .erp-card-grid{grid-template-columns:repeat(2,85.6mm)} .erp-card{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}";
+  doc.head.appendChild(style); doc.body.appendChild(doc.importNode(grid, true));
+  const cleanup = () => frame.remove();
+  win.addEventListener("afterprint", cleanup, { once: true });
+  window.setTimeout(() => { if (frame.isConnected) { try { win.focus(); win.print(); } catch { cleanup(); } } }, 100);
+  window.setTimeout(cleanup, 120000);
+}
+
+export function PrintableCardFace({ card, institution, design }: { card: PrintableCard; institution: string; design: "green" | "blue" }) {
+  const labels = { student: "Kartu Santri", alumni: "Kartu Alumni", wallet: "Kartu Dompet Santri" };
+  const reference = card.kind === "wallet" ? walletCardReference(card.walletId || "") : undefined;
+  return <article className={"erp-card" + (design === "blue" ? " erp-card-alt" : "")}>
+    <div className="erp-card-head">{institution}</div>
+    <div className="erp-card-body"><div className="erp-card-text"><div className="erp-card-kind">{labels[card.kind]}</div>
+      <div className="erp-card-name">{card.name}</div><div className="erp-card-meta">{card.number}</div>
+      {card.detail && <div className="erp-card-meta">{card.detail}</div>}</div>
+      {reference && <div className="erp-card-qr"><QRCodeSVG value={reference} level="M" marginSize={2} /></div>}
+    </div><div className="erp-card-foot" />
+  </article>;
+}
+
+export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[]; onClose: () => void }) {
+  const head = useReportLetterhead();
+  const grid = useRef<HTMLDivElement>(null);
+  const [design, setDesign] = useState<"green" | "blue">("green");
+  const [error, setError] = useState("");
+  const valid = !!head && cards.length > 0 && cards.length <= 100
+    && cards.every(c => c.name.trim() && c.number.trim() && (c.kind !== "wallet" || !!walletCardReference(c.walletId || "")));
+  function print() {
+    if (!valid || !grid.current) return;
+    try { printCardGrid(grid.current); } catch { setError("Pratinjau cetak belum tersedia."); }
+  }
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-label="Pratinjau kartu" className="max-h-[90vh] w-full max-w-4xl space-y-4 overflow-y-auto rounded-xl bg-white p-5 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+      <style>{cardStyles}</style>
+      <div className="flex items-center justify-between"><h2 className="font-semibold">Pratinjau kartu</h2>
+        <button type="button" onClick={onClose} className="rounded border px-3 py-1">Tutup</button></div>
+      <label className="block text-sm">Desain kartu{" "}
+        <select value={design} onChange={e => setDesign(e.target.value as "green" | "blue")} className="rounded border bg-white px-2 py-1 text-slate-900">
+          <option value="green">Hijau lembaga</option><option value="blue">Biru lembaga</option>
+        </select></label>
+      <div ref={grid} className="erp-card-grid overflow-x-auto">
+        {cards.map((card, index) => <PrintableCardFace key={index} card={card} design={design} institution={head?.name || "Nama lembaga belum tersedia"} />)}
+      </div>
+      {!valid && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">Identitas lembaga dan nomor kartu harus tersedia. Maksimal 100 kartu per cetak.</p>}
+      {error && <p role="alert">{error}</p>}
+      <button type="button" disabled={!valid} onClick={print} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Cetak {cards.length} kartu</button>
+    </section>
+  </div>;
+}

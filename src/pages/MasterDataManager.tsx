@@ -49,6 +49,8 @@ import { downloadMasterDataTemplate } from "../utils/masterDataTemplates";
 import { ERPTabs, ERPNotice } from "../components/ERPDesignSystem";
 import { SupabaseMasterDataAuditPanel } from "../components/SupabaseMasterDataAuditPanel";
 import { SupabaseNamingSeriesManager } from "../components/SupabaseNamingSeriesManager";
+import { PrintableCardsDialog } from "../components/PrintableCardsDialog";
+import type { PrintableCard } from "../lib/printableCard";
 import { downloadTransferCsv } from "../utils/dataTransferCsv";
 import { legacyArchiveImportEnabled, supabaseRuntimeEnabled } from "../runtimeBackend";
 import { isRolePermissionAllowed } from "../rbac";
@@ -245,6 +247,7 @@ export function MasterDataManager() {
   const isSupabaseStructureMap = SUPABASE_MASTER_DATA_RUNTIME && activeTab === "structure" && activeSubTab === "Peta Struktur";
   const isTenantConfigurationTab = activeTab === "naming";
   const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
+  const [cardStudents, setCardStudents] = useState<PrintableCard[] | null>(null);
   const [roomHistory, setRoomHistory] = useState<SupabaseStudentRoomAssignmentHistoryEntry[]>([]);
   const [roomHistoryStudentId, setRoomHistoryStudentId] = useState("");
   const [roomHistoryLoading, setRoomHistoryLoading] = useState(false);
@@ -1724,6 +1727,13 @@ export function MasterDataManager() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {SUPABASE_MASTER_DATA_RUNTIME && activeTab === "entities" && activeSubTab === "Santri"
+            && canPermission("master-data.action.print-student-card") && paginatedData.length > 0 && paginatedData.length <= 100 &&
+            <button type="button" disabled={paginatedData.some(r => !r.nis)} onClick={() => setCardStudents(paginatedData.map(r => ({
+              kind: "student", name: String(r.name || ""), number: "NIS " + String(r.nis), detail: String(r.className || r.grade || ""),
+            })))} className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50 dark:border-slate-700">
+              <Printer className="mr-2 inline h-4 w-4" /> Kartu santri halaman ini
+            </button>}
           {SUPABASE_MASTER_DATA_RUNTIME && (canImportStudents || canExportStudents || canImportStructures || canExportStructures) &&
             <button type="button" onClick={() => setExchangeOpen(true)}
               className="rounded-lg border border-emerald-600/40 px-3.5 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
@@ -3291,6 +3301,14 @@ export function MasterDataManager() {
                     </div>
 
                     <div className="p-4 border-t border-slate-200 dark:border-white/5 bg-black/40 flex gap-2 print:hidden">
+                      {SUPABASE_MASTER_DATA_RUNTIME && activeTab === "entities" && activeSubTab === "Santri"
+                        && canPermission("master-data.action.print-student-card") && selectedRecord.nis && (
+                        <button type="button" onClick={() => setCardStudents([{ kind: "student", name: String(selectedRecord.name || ""),
+                          number: "NIS " + String(selectedRecord.nis), detail: String(selectedRecord.className || selectedRecord.grade || "") }])}
+                          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-white/15">
+                          <Printer className="h-4 w-4" /> Kartu santri
+                        </button>
+                      )}
                       {(!SUPABASE_MASTER_DATA_RUNTIME || canManageCurrentRecords) && (
                         <button
                           onClick={() => handleEditClick(selectedRecord)}
@@ -3745,6 +3763,7 @@ export function MasterDataManager() {
         />
       )}
 
+      {cardStudents && <PrintableCardsDialog cards={cardStudents} onClose={() => setCardStudents(null)} />}
     </div>
   );
 }

@@ -26,6 +26,7 @@ const bundle = await build({
     import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport } from "./src/utils/printReport";
     import { documentLetterTable } from "./src/lib/documentLetter";
+    import { PrintableCardFace, cardStyles, printCardGrid } from "./src/components/PrintableCardsDialog";
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
     import { Pph23Estimator } from "./src/components/Pph23Estimator";
     import { PphFinalRentEstimator } from "./src/components/PphFinalRentEstimator";
@@ -71,6 +72,11 @@ const bundle = await build({
       )}>PDF berkepala</button></div>
       <div id="letter"><button onClick={()=>{printReport(letter);document.querySelector('iframe[title="Pratinjau cetak"]').contentWindow.print=()=>{};}}>Cetak</button>
         <button onClick={()=>void downloadAccountingPdf(letter,"surat-uji.pdf")}>PDF</button></div>
+      <div id="cards"><style>{cardStyles}</style><div className="erp-card-grid">
+        <PrintableCardFace institution="Pesantren Uji" design="green" card={{kind:"student",name:"Santri Uji",number:"NIS 123"}} />
+        <PrintableCardFace institution="Pesantren Uji" design="blue" card={{kind:"alumni",name:"Alumni Uji",number:"NIS 456",detail:"Angkatan 2026"}} />
+        <PrintableCardFace institution="Pesantren Uji" design="green" card={{kind:"wallet",name:"Santri Uji",number:"NIS 123",walletId:"a1700000-0000-4000-8000-000000000031"}} />
+      </div><button onClick={()=>{printCardGrid(document.querySelector("#cards .erp-card-grid"));document.querySelector('iframe[title="Cetak kartu"]').contentWindow.print=()=>{};}}>Cetak kartu</button></div>
     </>);
   ` },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
@@ -140,6 +146,11 @@ try {
   const letterPdf = path.join(profile, "surat-uji.pdf");
   await wait(() => existsSync(letterPdf) && readFileSync(letterPdf).length > 100, "PDF surat");
   assert.match(readFileSync(letterPdf).toString("latin1"), /Pesantren Uji/);
+  await evaluate('document.querySelector("#cards button").click()');
+  const cardPrint = await evaluate('(() => {const d=document.querySelector(\'iframe[title="Cetak kartu"]\').contentDocument;return {text:d.body.textContent,cards:d.querySelectorAll(".erp-card").length,qr:d.querySelectorAll("svg").length,css:d.head.textContent}})()');
+  assert.match(cardPrint.text, /Kartu Santri/); assert.match(cardPrint.text, /Kartu Alumni/);
+  assert.match(cardPrint.text, /Kartu Dompet Santri/); assert.equal(cardPrint.cards, 3); assert.equal(cardPrint.qr, 1);
+  assert.match(cardPrint.css, /85.6mm/);
   // Exercise controlled tax forms in an isolated browser, without calling an API.
   async function exerciseTaxForm(config) {
     const root = document.querySelector("#" + config.id);
