@@ -138,6 +138,11 @@ function Test() {
           await pause();
           if (root.querySelector("[data-selected]")?.getAttribute("data-selected") !== "discount") throw Error("keyboard search selection");
           if (root.querySelector('[role="combobox"]')) throw Error("search did not close");
+          const position = root.querySelector('[aria-label="Posisi bagian"]');
+          const region = root.querySelector('[role="region"]');
+          if (!position?.textContent?.includes("Laporan") || !position.textContent.includes("Potongan dan Beasiswa")
+            || region?.getAttribute("aria-label") !== "Potongan dan Beasiswa" || document.activeElement !== region)
+            throw Error("search destination and current location");
         }
         change(mobileSelect, "periods");
         await pause();
