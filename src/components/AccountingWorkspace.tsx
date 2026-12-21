@@ -3062,6 +3062,51 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity }:
   </div>;
 }
 
+function ReportSourceLedger({ entity, period, unit, account, fund, label, onClose }: {
+  entity: string; period: string; unit: string; account: string; fund: string; label: string; onClose: () => void;
+}) {
+  const [page, setPage] = useState<Row | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const sequence = useRef(0);
+  const load = useCallback(async (start: number) => {
+    const current = ++sequence.current;
+    setBusy(true); setError(""); setPage(null);
+    try {
+      const data = await request("report-ledger?" + new URLSearchParams({
+        entity, period, unit, account, fund, offset: String(start),
+      }));
+      if (current === sequence.current) { setPage(data); setOffset(start); }
+    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    finally { if (current === sequence.current) setBusy(false); }
+  }, [entity, period, unit, account, fund]);
+  useEffect(() => { void load(0); return () => { sequence.current++; }; }, [load]);
+  return <section aria-label="Sumber jurnal laporan" className={panel}>
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <h4 className="font-semibold">Sumber jurnal · {label}</h4>
+      <button type="button" className={field} onClick={onClose}>Tutup</button>
+    </header>
+    <p className="text-sm text-slate-500">Jurnal terposting terkini pada cakupan laporan. Saldo sumber memakai debit dikurangi kredit. Muat ulang laporan jika angka berubah.</p>
+    {busy && <p role="status">Memuat sumber jurnal…</p>}
+    {error && <p role="alert">{error} <button className={field} onClick={() => void load(offset)}>Coba lagi</button></p>}
+    {page && <>
+      <p className="text-sm">Saldo awal {money(page.opening)} · Mutasi {money(page.movement)} · Saldo akhir {money(page.closing)}</p>
+      {!page.count && <p>Belum ada jurnal terposting pada periode ini.</p>}
+      <div className="overflow-x-auto"><table className="w-full text-left text-sm">
+        <thead><tr>{["Tanggal", "Nomor jurnal", "Uraian", "Debit", "Kredit"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+        <tbody>{(page.rows || []).map((r: Row) => <tr key={r.journal_id + ":" + r.line_no} className="border-t border-slate-300 dark:border-slate-700">
+          <td className="p-2">{r.journal_date}</td><td>{r.number}</td><td>{r.description}</td><td>{money(r.debit)}</td><td>{money(r.credit)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <div className="flex flex-wrap gap-2">
+        {offset > 0 && <button className={field} onClick={() => void load(Math.max(0, offset - 100))}>Sebelumnya</button>}
+        {offset + 100 < page.count && <button className={field} onClick={() => void load(offset + 100)}>Berikutnya</button>}
+      </div>
+    </>}
+  </section>;
+}
+
 export function FinancialReports({ entity, entityName, period, accounts, funds, periods, units }: {
   entity: string; entityName: string; period: string; accounts: Row[]; funds: Row[]; periods: Row[]; units: Row[];
 }) {
@@ -3091,6 +3136,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [cashOffset, setCashOffset] = useState(0);
   const [tags, setTags] = useState<Record<string, Row>>({});
   const [archived, setArchived] = useState(false);
+  const [sourceRow, setSourceRow] = useState<{ account: string; fund: string; label: string } | null>(null);
   const [archivedNotes, setArchivedNotes] = useState("");
   const [comparisonCurrent, setComparisonCurrent] = useState("");
   const [comparisonPrevious, setComparisonPrevious] = useState("");
@@ -3108,7 +3154,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
   useEffect(() => {
     ++previewSequence.current; previewInFlight.current = false;
-    setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setResult(null); setArchived(false);
+    setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setResult(null); setArchived(false); setSourceRow(null);
     setArchivedNotes(""); setCashRows([]); setCashOffset(0);
     return () => { ++previewSequence.current; previewInFlight.current = false; };
   }, [entity, period, template, unit, fund]);
@@ -3155,7 +3201,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   }
   async function openRun(id: string) {
     const sequence = ++previewSequence.current;
-    previewInFlight.current = false; setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setArchived(false);
+    previewInFlight.current = false; setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setArchived(false); setSourceRow(null);
     setError(""); setResult(null);
     try {
       const run = await request("report-run?" + new URLSearchParams({ entity, id }));
@@ -3312,11 +3358,13 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         ? "Pencocokan seimbang." : "Periksa pemetaan akun dan klasifikasi arus kas sebelum menyimpan."}
           {" "}Akun belum dipetakan {result.unmapped} · Baris kas belum diklasifikasi {result.untaggedCash} · Perpindahan internal tidak seimbang {result.invalidInternal}</p>
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
-          {["Akun", "Kelompok", "Awal", "Mutasi", "Akhir"].map((h) => <th key={h} className="p-2">{h}</th>)}
+          {["Akun", "Kelompok", "Awal", "Mutasi", "Akhir", ...(!archived ? ["Sumber"] : [])].map((h) => <th key={h} className="p-2">{h}</th>)}
         </tr></thead><tbody>{(result.rows || []).map((r: Row) => <tr key={r.accountId + ":" + r.fundId} className="border-t border-slate-300 dark:border-slate-700">
-          <td className="p-2">{r.code} · {r.label}</td><td>{reportSectionLabels[r.section] || r.section}</td>
+          <td className="p-2">{r.code} · {r.label}<span className="block text-xs text-slate-500">{r.fundId ? (funds.find(f => f.id === r.fundId)?.name || "Dana terpilih") : "Tanpa dana"}</span></td><td>{reportSectionLabels[r.section] || r.section}</td>
           <td>{money(r.opening)}</td><td>{money(r.movement)}</td><td>{money(r.closing)}</td>
+          {!archived && <td className="p-2"><button className={field} onClick={() => setSourceRow({ account: r.accountId, fund: r.fundId || "", label: r.code + " · " + r.label })}>Lihat jurnal</button></td>}
         </tr>)}</tbody></table></div>
+        {!archived && sourceRow && <ReportSourceLedger key={[entity, period, unit, sourceRow.account, sourceRow.fund].join(":")} entity={entity} period={period} unit={unit} account={sourceRow.account} fund={sourceRow.fund} label={sourceRow.label} onClose={() => setSourceRow(null)} />}
         <div className="flex flex-wrap gap-2">
           <button className={field} onClick={() => {
             const table = exportTable(); if (!table) return;
