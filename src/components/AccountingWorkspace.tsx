@@ -3,12 +3,13 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
-import { ERPTabs } from "./ERPDesignSystem";
+import { ERPLoadingSkeleton, ERPTabs } from "./ERPDesignSystem";
 import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { PayrollRegister } from "./PayrollRegister";
 import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { AccountingFundPeriodReport } from "./AccountingFundPeriodReport";
+import { FinancialReportVisuals } from "./FinancialReportVisuals";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
 import { Pph23Estimator } from "./Pph23Estimator";
@@ -3053,6 +3054,10 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
   const [name, setName] = useState("");
   const [maps, setMaps] = useState<Row[]>([{ accountId: "", section: "", label: "", isCash: false }]);
   const [result, setResult] = useState<Row | null>(null);
+  const [lastRead, setLastRead] = useState<Date | null>(null);
+  const [refreshingPreview, setRefreshingPreview] = useState(false);
+  const previewSequence = useRef(0);
+  const previewInFlight = useRef(false);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -3074,7 +3079,13 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
     if (entity) setData(await request("reports?" + new URLSearchParams({ entity })));
   }, [entity]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
-  useEffect(() => { setResult(null); setArchived(false); setArchivedNotes(""); setCashRows([]); setCashOffset(0); }, [period, template, unit, fund, cashAccount]);
+  useEffect(() => {
+    ++previewSequence.current; previewInFlight.current = false;
+    setRefreshingPreview(false); setLastRead(null); setResult(null); setArchived(false);
+    setArchivedNotes(""); setCashRows([]); setCashOffset(0);
+    return () => { ++previewSequence.current; previewInFlight.current = false; };
+  }, [entity, period, template, unit, fund]);
+  useEffect(() => { setCashRows([]); setCashOffset(0); }, [cashAccount]);
   async function mutate(payload: Row) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -3087,17 +3098,40 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
       if (payload.action === "save_report") setNotes("");
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  async function preview() {
-    setError(""); setResult(null); setArchived(false); setArchivedNotes("");
+  const refreshPreview = useCallback(async () => {
+    if (!entity || !template || !period || previewInFlight.current) return;
+    const sequence = ++previewSequence.current;
+    previewInFlight.current = true; setRefreshingPreview(true); setError("");
     try {
       const q = new URLSearchParams({ entity, template, period, unit, fund });
-      setResult(await request("report-preview?" + q));
-    } catch (e) { setError((e as Error).message); }
+      const report = await request("report-preview?" + q);
+      if (sequence === previewSequence.current) { setResult(report); setLastRead(new Date()); }
+    } catch (e) { if (sequence === previewSequence.current) setError((e as Error).message); }
+    finally {
+      if (sequence === previewSequence.current) { previewInFlight.current = false; setRefreshingPreview(false); }
+    }
+  }, [entity, template, period, unit, fund]);
+  const livePreview = Boolean(result) && !archived;
+  useEffect(() => {
+    if (!livePreview) return;
+    const refreshVisible = () => { if (document.visibilityState === "visible") void refreshPreview(); };
+    const timer = window.setInterval(refreshVisible, 30000);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refreshVisible); };
+  }, [livePreview, refreshPreview]);
+  async function preview() {
+    setResult(null); setArchived(false); setArchivedNotes("");
+    await refreshPreview();
   }
   async function openRun(id: string) {
+    const sequence = ++previewSequence.current;
+    previewInFlight.current = false; setRefreshingPreview(false); setLastRead(null);
     setError(""); setResult(null);
-    try { const run = await request("report-run?" + new URLSearchParams({ entity, id })); setResult(run.snapshot); setArchived(true); setArchivedNotes(run.notes || ""); }
-    catch (e) { setError((e as Error).message); }
+    try {
+      const run = await request("report-run?" + new URLSearchParams({ entity, id }));
+      if (sequence === previewSequence.current) { setResult(run.snapshot); setArchived(true); setArchivedNotes(run.notes || ""); }
+    }
+    catch (e) { if (sequence === previewSequence.current) setError((e as Error).message); }
   }
   async function compareRuns() {
     setError(""); setComparison(null); setNonprofitComparison(null); setCategoryPair(null); setComparing(true);
@@ -3197,12 +3231,20 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
           .map((t: Row) => ({ id: t.id, name: t.name + " · Versi " + t.version }))} placeholder="Templat disetujui" />
         <Select value={unit} onChange={setUnit} items={units.filter((u) => u.entityId === entity)} placeholder="Semua unit" />
         <Select value={fund} onChange={setFund} items={funds} placeholder="Semua dana" />
-        <button className={button} disabled={!entity || !template || !period} onClick={preview}>Tampilkan laporan</button>
+        <button className={button} disabled={!entity || !template || !period || refreshingPreview} onClick={preview}>Tampilkan laporan</button>
       </div>
+      {refreshingPreview && !result && <ERPLoadingSkeleton variant="panel" label="Memuat laporan keuangan…" />}
       {entity && template && period && cashAccounts.length > 0 && <CashBook
         key={[entity, template, period, unit, fund].join(":")} entity={entity} template={template} period={period}
         unit={unit} fund={fund} accounts={cashAccounts} />}
       {result && <>
+        {!archived && <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span role="status">{lastRead ? "Diperbarui " + lastRead.toLocaleTimeString("id-ID") : ""} · Pembaruan otomatis setiap 30 detik</span>
+          <button className={field} disabled={refreshingPreview} onClick={() => void refreshPreview()}>
+            {refreshingPreview ? "Memuat laporan…" : "Perbarui laporan"}
+          </button>
+        </div>}
+        <FinancialReportVisuals report={result} formatAmount={money} />
         {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={(result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
             + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />

@@ -4,6 +4,10 @@ import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
+import { accountingVisualSeries } from "../src/utils/accountingReportVisuals";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FinancialReportVisuals } from "../src/components/FinancialReportVisuals";
 import { buildFinanceStudentStatement, financeStudentStatementTable } from "../src/lib/financeStudentStatement";
 import { buildInstallmentReceipt } from "../src/lib/financeBillReceipt";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
@@ -16,6 +20,34 @@ import { privateEntityComparativeTable, privateEntityReport } from "../src/utils
 import { prepareAccountingDraftBatch } from "../src/lib/accountingDraftBatch";
 import { reportNoteAmounts } from "../src/utils/accountingReportNoteAmounts";
 import { compareConsolidations, type ConsolidationReport } from "../src/utils/accountingConsolidationComparison";
+
+assert.deepEqual(accountingVisualSeries([{ label: "Aset", amount: "9007199254740993" },
+  { label: "Defisit", amount: "-9007199254740993" }]), {
+  zero: 50, points: [
+    { label: "Aset", amount: "9007199254740993", left: 50, width: 50 },
+    { label: "Defisit", amount: "-9007199254740993", left: 0, width: 50 },
+  ],
+});
+assert.deepEqual(accountingVisualSeries([{ label: "Nol", amount: "0" }]), {
+  zero: 0, points: [{ label: "Nol", amount: "0", left: 0, width: 0 }],
+});
+assert.equal(accountingVisualSeries([{ label: "Tidak tersedia", amount: null }]), null);
+assert.equal(accountingVisualSeries([{ label: "Tidak valid", amount: "12abc" }]), null);
+assert.equal(accountingVisualSeries([{ label: "Tidak presisi", amount: Number.MAX_SAFE_INTEGER + 1 }]), null);
+const visualReport = renderToStaticMarkup(React.createElement(FinancialReportVisuals, {
+  report: { rows: [{}], profile: "sak_emkm", assets: "100", liabilities: "30",
+    netAssetsIncludingResult: "70", periodIncome: "40", periodExpense: "10", unmapped: 1 },
+  formatAmount: value => "Rp " + value,
+}));
+assert.match(visualReport, /Posisi keuangan/);
+assert.match(visualReport, /Ekuitas/);
+assert.match(visualReport, /Kinerja periode/);
+assert.match(visualReport, /Rp 100/);
+assert.match(visualReport, /belum dipetakan/);
+const emptyVisual = renderToStaticMarkup(React.createElement(FinancialReportVisuals, {
+  report: { rows: [] }, formatAmount: value => value,
+}));
+assert.match(emptyVisual, /Belum ada akun terpetakan/);
 
 const installmentReceipt = buildInstallmentReceipt({ santriName: "Santri Uji", type: "SPP", period: "A" },
   { receiptNo: "KWT-UJI", amount: 25000, method: "Tunai Kasir", date: "2026-12-20T10:00:00Z" }, "Pesantren", "Asia/Jakarta");
