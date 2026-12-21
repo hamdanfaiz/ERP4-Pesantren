@@ -12,6 +12,7 @@
 - Pemeriksaan TypeScript, build, pengujian ekspor, serta cetak dan PDF sintetis pada Chrome terisolasi lulus lokal.
 - Pengujian pgTAP ditambahkan untuk akses, isolasi tenant, versi, pengulangan dan penguncian saat telaah. Hasil migrasi dan pgTAP harus dikonfirmasi melalui CI Supabase sebelum merge.
 - Migrasi hanya ditambahkan ke sumber. Tidak ada migrasi cloud, perubahan data, atau aktivasi flag.
+- Inventaris dan urutan simulasi terisolasi diperbarui ke r78. Seluruh langkah r77 dipertahankan dan satu migrasi surat ditambahkan sebelum bridge penutup. Snapshot bukti Production tetap sama dan tidak memberi izin penerapan.
 
 ## Kelanjutan
 
