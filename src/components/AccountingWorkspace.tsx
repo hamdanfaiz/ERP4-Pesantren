@@ -3139,6 +3139,8 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [archived, setArchived] = useState(false);
   const [archiveStatus, setArchiveStatus] = useState<"Tersimpan" | "Disetujui">("Tersimpan");
   const [sourceRow, setSourceRow] = useState<{ account: string; fund: string; label: string } | null>(null);
+  const sourceLedgerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (sourceRow) sourceLedgerRef.current?.focus(); }, [sourceRow]);
   const [archivedNotes, setArchivedNotes] = useState("");
   const [comparisonCurrent, setComparisonCurrent] = useState("");
   const [comparisonPrevious, setComparisonPrevious] = useState("");
@@ -3340,7 +3342,10 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         </div>}
         {!archived && previewStale && <p role="alert" className="rounded-lg border border-amber-500/50 p-3 text-sm text-amber-800 dark:text-amber-300">Pembaruan gagal. Angka yang terlihat berasal dari pembacaan terakhir. Perbarui laporan sebelum mencetak, mengunduh, atau menyimpan.</p>}
         <fieldset disabled={!archived && (previewStale || refreshingPreview)} className="min-w-0 space-y-4 border-0 p-0">
-        <FinancialReportVisuals report={result} formatAmount={money} />
+        <FinancialReportVisuals key={[entity, period, template, unit, fund, archived ? "archive" : "live"].join(":")}
+          report={result} formatAmount={money} onAccount={archived ? undefined : entry => {
+            if (entry.account) setSourceRow({ account: entry.account, fund: entry.fund || "", label: entry.label });
+          }} />
         {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={(result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
             + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />
@@ -3372,7 +3377,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           <td>{money(r.opening)}</td><td>{money(r.movement)}</td><td>{money(r.closing)}</td>
           {!archived && <td className="p-2"><button className={field} onClick={() => setSourceRow({ account: r.accountId, fund: r.fundId || "", label: r.code + " · " + r.label })}>Lihat jurnal</button></td>}
         </tr>)}</tbody></table></div>
-        {!archived && sourceRow && <ReportSourceLedger key={[entity, period, unit, sourceRow.account, sourceRow.fund].join(":")} entity={entity} period={period} unit={unit} account={sourceRow.account} fund={sourceRow.fund} label={sourceRow.label} onClose={() => setSourceRow(null)} />}
+        {!archived && sourceRow && <div ref={sourceLedgerRef} tabIndex={-1}><ReportSourceLedger key={[entity, period, unit, sourceRow.account, sourceRow.fund].join(":")} entity={entity} period={period} unit={unit} account={sourceRow.account} fund={sourceRow.fund} label={sourceRow.label} onClose={() => setSourceRow(null)} /></div>}
         <div className="flex flex-wrap gap-2">
           <button className={field} onClick={() => {
             const table = exportTable(); if (!table) return;
