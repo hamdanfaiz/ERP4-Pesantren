@@ -4,7 +4,8 @@ import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
-export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
+export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string };
+export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
 
@@ -146,26 +147,46 @@ export async function downloadAccountingPdf(table: ExportTable, filename = "lapo
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = "";
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  const doc = new jsPDF({ orientation: "landscape" });
+  const doc = new jsPDF({ orientation: table.letter ? "portrait" : "landscape" });
   doc.setProperties({ title: table.title, subject: table.subtitle, author: table.letterhead?.name || "ERP4 Pesantren" });
   doc.addFileToVFS("Amiri-Regular.ttf", btoa(binary));
   doc.addFont("Amiri-Regular.ttf", "Amiri", "normal");
   doc.setFont("Amiri", "normal");
+  const pageWidth = table.letter ? 182 : 265;
   let titleY = 15;
   if (table.letterhead) {
     doc.setFontSize(13);
-    const name = doc.splitTextToSize(table.letterhead.name, 265) as string[];
+    const name = doc.splitTextToSize(table.letterhead.name, pageWidth) as string[];
     doc.text(name, 14, 15);
     let y = 15 + name.length * 5;
     doc.setFontSize(9);
     for (const detail of letterheadDetails(table.letterhead)) {
-      const lines = doc.splitTextToSize(detail, 265) as string[];
+      const lines = doc.splitTextToSize(detail, pageWidth) as string[];
       doc.text(lines, 14, y); y += lines.length * 4;
     }
-    doc.setDrawColor(4, 120, 87); doc.line(14, y, 283, y);
+    doc.setDrawColor(4, 120, 87); doc.line(14, y, 14 + pageWidth, y);
     titleY = y + 7;
   }
-  doc.setFontSize(15); doc.text(table.title, 14, titleY);
+  doc.setFontSize(15);
+  const titleLines = table.letter ? doc.splitTextToSize(table.title, pageWidth) as string[] : [table.title];
+  doc.text(titleLines, 14, titleY);
+  if (table.letter) {
+    doc.setFontSize(11);
+    let y = titleY + titleLines.length * 6 + 4;
+    const write = (text: string) => {
+      const lines = doc.splitTextToSize(text, pageWidth) as string[];
+      for (const line of lines) {
+        if (y > 275) { doc.addPage(); y = 20; }
+        doc.text(line, 14, y); y += 5;
+      }
+    };
+    write("Nomor: " + table.letter.number); write("Tanggal: " + table.letter.date);
+    if (table.letter.recipient) write("Kepada: " + table.letter.recipient);
+    y += 4;
+    for (const paragraph of table.letter.body.split(/\r?\n/)) { if (paragraph) write(paragraph); else y += 5; }
+    if (table.letter.sender) { y += 6; write("Pengirim: " + table.letter.sender); }
+    doc.save(filename); return;
+  }
   doc.setFontSize(10);
   const subtitle = doc.splitTextToSize(table.subtitle, 265) as string[];
   doc.text(subtitle, 14, titleY + 7);

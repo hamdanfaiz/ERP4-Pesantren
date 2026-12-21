@@ -25,6 +25,7 @@ const bundle = await build({
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport } from "./src/utils/printReport";
+    import { documentLetterTable } from "./src/lib/documentLetter";
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
     import { Pph23Estimator } from "./src/components/Pph23Estimator";
     import { PphFinalRentEstimator } from "./src/components/PphFinalRentEstimator";
@@ -37,6 +38,9 @@ const bundle = await build({
     const card=academicReportCardTable({studentName:"Santri Uji",nis:"123",className:"VII",status:"published",comment:"Baik",
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]},"Semester 1");
     const boarding=boardingAttendanceReport([{studentId:"s",studentName:"Santri Uji",nis:"123",roomId:"r",room:"Kamar Uji",status:"Hadir",markedAt:null}],"2026-12-18");
+    const letter=documentLetterTable({documentId:"uji",number:"001/UJI",subject:"Undangan Uji",date:"2026-12-21",
+      sender:"Pimpinan",recipient:"Wali",status:"approved",version:1,template:"invitation",
+      body:"Dengan hormat,\\n\\nHadir pada hari Senin."},{name:"Pesantren Uji"});
     createRoot(document.getElementById("root")).render(<>
       <div id="monthly"><Pph21MonthlyEstimator /></div><div id="annual"><Pph21AnnualEstimator /></div>
       <div id="pph23"><Pph23Estimator /></div><div id="ppn"><PpnEstimator /></div>
@@ -65,6 +69,8 @@ const bundle = await build({
       }}>Cetak berkepala</button><button onClick={()=>void downloadAccountingPdf(
         {...card,letterhead:{name:"Pesantren Uji",address:"Jalan Uji"}}, "laporan-berkop-uji.pdf"
       )}>PDF berkepala</button></div>
+      <div id="letter"><button onClick={()=>{printReport(letter);document.querySelector('iframe[title="Pratinjau cetak"]').contentWindow.print=()=>{};}}>Cetak</button>
+        <button onClick={()=>void downloadAccountingPdf(letter,"surat-uji.pdf")}>PDF</button></div>
     </>);
   ` },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
@@ -122,10 +128,18 @@ try {
   await evaluate('document.querySelector("#letterhead button").click()');
   const printedHead = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.querySelector("header").textContent');
   assert.match(printedHead, /Pesantren Uji/); assert.match(printedHead, /Jalan Uji/); assert.match(printedHead, /uji@example.invalid/);
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove()');
   await evaluate('document.querySelectorAll("#letterhead button")[1].click()');
   const letterheadPdf = path.join(profile, "laporan-berkop-uji.pdf");
   await wait(() => existsSync(letterheadPdf) && readFileSync(letterheadPdf).length > 100, "PDF berkepala");
   assert.match(readFileSync(letterheadPdf).toString("latin1"), /Pesantren Uji/);
+  await evaluate('document.querySelector("#letter button").click()');
+  const printedLetter = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent');
+  assert.match(printedLetter, /Undangan Uji/); assert.match(printedLetter, /Hadir pada hari Senin/);
+  await evaluate('document.querySelectorAll("#letter button")[1].click()');
+  const letterPdf = path.join(profile, "surat-uji.pdf");
+  await wait(() => existsSync(letterPdf) && readFileSync(letterPdf).length > 100, "PDF surat");
+  assert.match(readFileSync(letterPdf).toString("latin1"), /Pesantren Uji/);
   // Exercise controlled tax forms in an isolated browser, without calling an API.
   async function exerciseTaxForm(config) {
     const root = document.querySelector("#" + config.id);

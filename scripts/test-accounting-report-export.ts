@@ -6,6 +6,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
 import { accountingVisualSeries } from "../src/utils/accountingReportVisuals";
 import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
+import { documentLetterTable, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FinancialReportVisuals } from "../src/components/FinancialReportVisuals";
@@ -21,6 +22,17 @@ import { privateEntityComparativeTable, privateEntityReport } from "../src/utils
 import { prepareAccountingDraftBatch } from "../src/lib/accountingDraftBatch";
 import { reportNoteAmounts } from "../src/utils/accountingReportNoteAmounts";
 import { compareConsolidations, type ConsolidationReport } from "../src/utils/accountingConsolidationComparison";
+
+const testLetter: DocumentLetter = { documentId: "uji", number: "001/UJI", subject: "Undangan",
+  date: "2026-12-21", sender: "Pimpinan", recipient: "Wali", status: "approved", version: 1,
+  template: "invitation", body: "Dengan hormat,\n\nHadir pada hari Senin." };
+const letterTable = documentLetterTable(testLetter, { name: "Pesantren Uji" });
+assert.equal(letterTable.letter?.body, testLetter.body);
+assert.equal(letterTable.letterhead?.name, "Pesantren Uji");
+assert.throws(() => documentLetterTable({ ...testLetter, status: "in_review" }, { name: "Pesantren Uji" }));
+assert.throws(() => documentLetterTable({ ...testLetter, version: 0 }, { name: "Pesantren Uji" }));
+assert.throws(() => documentLetterTable(testLetter, undefined));
+assert.ok(LETTER_TEMPLATES.invitation.body.includes("\n"));
 
 const letterhead = reportLetterhead({ schoolName: "  Pesantren\nUji ", address: "Jalan Uji",
   phone: "123", email: "uji@example.invalid" });
