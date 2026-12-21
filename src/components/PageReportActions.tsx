@@ -2,6 +2,7 @@ import React, { useEffect, useState, type RefObject } from "react";
 import { Download, FileText, Printer } from "lucide-react";
 import { downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { printReport } from "../utils/printReport";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
 
 type TableChoice = { element: HTMLTableElement; label: string };
 function visible(node: Element) {
@@ -40,6 +41,7 @@ function tableReport(choice: TableChoice, moduleName: string): ExportTable | nul
     headers: indices.map(i => i.text), rows };
 }
 export function PageReportActions({ root, moduleName }: { root: RefObject<HTMLDivElement | null>; moduleName: string }) {
+  const letterhead = useReportLetterhead();
   const [tables, setTables] = useState<TableChoice[]>([]);
   const [selected, setSelected] = useState(0);
   const [error, setError] = useState("");
@@ -62,8 +64,9 @@ export function PageReportActions({ root, moduleName }: { root: RefObject<HTMLDi
     try {
       const choice = tables[index]; const report = choice && tableReport(choice, moduleName);
       if (!report) throw new Error("Tabel belum tersedia untuk dicetak.");
-      if (format === "print") printReport(report);
-      else if (format === "pdf") await downloadAccountingPdf(report, "laporan.pdf");
+      const document = { ...report, letterhead };
+      if (format === "print") printReport(document);
+      else if (format === "pdf") await downloadAccountingPdf(document, "laporan.pdf");
       else downloadAccountingWorkbook(report, "laporan.xlsx");
     } catch (e) { setError(e instanceof Error ? e.message : "Laporan belum dapat dibuat."); }
     finally { setBusy(false); }

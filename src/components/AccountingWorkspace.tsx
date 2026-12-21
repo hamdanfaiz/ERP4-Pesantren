@@ -10,6 +10,8 @@ import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { AccountingFundPeriodReport } from "./AccountingFundPeriodReport";
 import { FinancialReportVisuals } from "./FinancialReportVisuals";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { printReport } from "../utils/printReport";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
 import { Pph23Estimator } from "./Pph23Estimator";
@@ -324,6 +326,7 @@ export function AccountingWorkspace() {
       <SppReconciliation key={"reconciliation-" + entity} entity={entity} />
     </div>}
     {tab === "reports" && amounts && <FinancialReports key={entity} entity={entity} period={period}
+      entityName={data.entities.find(e => e.id === entity)?.name || ""}
       accounts={postingAccounts} funds={data.funds} periods={data.periods} units={data.units} />}
     {tab === "bank" && amounts && <BankReconciliation key={entity} entity={entity} accounts={postingAccounts} />}
     {tab === "payroll" && payrollAccess && <PayrollRegister key={entity} entity={entity} accounts={postingAccounts}
@@ -3041,10 +3044,11 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity }:
   </div>;
 }
 
-function FinancialReports({ entity, period, accounts, funds, periods, units }: {
-  entity: string; period: string; accounts: Row[]; funds: Row[]; periods: Row[]; units: Row[];
+function FinancialReports({ entity, entityName, period, accounts, funds, periods, units }: {
+  entity: string; entityName: string; period: string; accounts: Row[]; funds: Row[]; periods: Row[]; units: Row[];
 }) {
   const { role, user } = useAuth();
+  const letterhead = useReportLetterhead(entityName);
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const [data, setData] = useState<Row>({ templates: [], mappings: [], runs: [] });
   const [template, setTemplate] = useState("");
@@ -3179,14 +3183,16 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
       const scope = (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
         + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana");
       const snapshot = result as NonprofitSnapshot & { profile?: string };
-      return result.profile === "sak_ep" ? privateEntityReport(snapshot, archived ? archivedNotes : notes, scope)
+      const table = result.profile === "sak_ep" ? privateEntityReport(snapshot, archived ? archivedNotes : notes, scope)
         : emkmReportTable(snapshot, archived ? archivedNotes : notes, scope);
+      return { ...table, letterhead };
     }
     const cell = (value: unknown, numeric = false) => ({ text: String(value ?? ""), numeric });
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
     const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
     return {
       title: "Laporan keuangan",
+      letterhead,
       subtitle: String(result.startsOn || "") + " – " + String(result.endsOn || "") +
         " · Versi templat " + String(result.templateVersion || "") + " · " + unitName + " · " + fundName,
       summary: [
@@ -3276,6 +3282,10 @@ function FinancialReports({ entity, period, accounts, funds, periods, units }: {
           <td>{money(r.opening)}</td><td>{money(r.movement)}</td><td>{money(r.closing)}</td>
         </tr>)}</tbody></table></div>
         <div className="flex flex-wrap gap-2">
+          <button className={field} onClick={() => {
+            const table = exportTable(); if (!table) return;
+            try { printReport(table); } catch { setError("Laporan belum dapat dicetak."); }
+          }}>Cetak laporan</button>
           <button className={field} onClick={exportCsv}>Ekspor CSV</button>
           <button className={field} onClick={() => {
             const table = exportTable(); if (!table) return;

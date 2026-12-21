@@ -1,4 +1,5 @@
 import type { ExportTable } from "./accountingReportExport";
+import { letterheadDetails } from "./reportLetterhead";
 
 export function printReport(report: ExportTable) {
   const frame = document.createElement("iframe");
@@ -31,7 +32,11 @@ export function printReport(report: ExportTable) {
     parent.appendChild(node); return node;
   };
   const header = doc.createElement("header"); doc.body.appendChild(header);
-  add(header, "div", "ERP4 PESANTREN", "brand"); add(header, "h1", report.title);
+  if (report.letterhead) {
+    add(header, "div", report.letterhead.name, "brand");
+    letterheadDetails(report.letterhead).forEach(detail => add(header, "p", detail, "meta"));
+  } else add(header, "div", "ERP4 PESANTREN", "brand");
+  add(header, "h1", report.title);
   add(header, "p", report.subtitle, "meta");
   add(header, "p", "Dicetak " + new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short" }).format(new Date()), "meta");
   const table = (headers: string[], rows: ExportTable["rows"]) => {
