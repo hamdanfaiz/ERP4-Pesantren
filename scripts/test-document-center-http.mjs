@@ -164,6 +164,31 @@ async function main() {
     }
     assert.ok(ready, 'API server did not become ready on its configured test port.');
 
+    const unitId = randomUUID(), foreignUnitId = randomUUID();
+    const { error: unitError } = await admin.from('organization_units').insert([
+      { id: unitId, tenant_id: tenantId, code: 'UAT-UNIT', name: 'Unit Uji', unit_type: 'sekolah',
+        location: 'Alamat Uji', created_by_user_id: documentAdmin.uid, updated_by_user_id: documentAdmin.uid },
+      { id: foreignUnitId, tenant_id: foreignTenantId, code: 'UAT-UNIT', name: 'Unit Asing', unit_type: 'sekolah',
+        location: 'Alamat Asing', created_by_user_id: foreignAdmin.uid, updated_by_user_id: foreignAdmin.uid },
+    ]);
+    if (unitError) throw new Error('Unable to create synthetic letterhead units.');
+    const { error: profileError } = await admin.from('profiles').update({ organization_unit_id: unitId })
+      .eq('tenant_id', tenantId).eq('user_id', documentAdmin.uid);
+    if (profileError) throw new Error('Unable to link synthetic letterhead unit.');
+    const letterheads = async token => expectJson(await fetch(`${apiBase}/api/document-letterhead-units`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }), 200, 'Authorized letterhead list');
+    const ownHeaders = await letterheads(adminToken);
+    assert.equal(ownHeaders.defaultUnitId, unitId);
+    assert.deepEqual(ownHeaders.units.map(unit => unit.id), [unitId]);
+    const foreignHeaders = await letterheads(foreignToken);
+    assert.equal(foreignHeaders.defaultUnitId, null);
+    assert.deepEqual(foreignHeaders.units.map(unit => unit.id), [foreignUnitId]);
+    const deniedHeaders = await fetch(`${apiBase}/api/document-letterhead-units`, {
+      headers: { Authorization: `Bearer ${deniedToken}` },
+    });
+    await expectJson(deniedHeaders, 403, 'Letterhead list requires document permission');
+
     const unauthenticated = await fetch(`${apiBase}/api/documents`);
     await expectJson(unauthenticated, 401, 'Unauthenticated users must not list documents');
 

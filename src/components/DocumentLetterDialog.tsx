@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../authSession";
-import { documentLetterTable, LETTER_TEMPLATES, unitReportLetterhead, type DocumentLetter, type LetterTemplate, type LetterheadUnit } from "../lib/documentLetter";
+import { documentLetterTable, initialLetterheadUnit, LETTER_TEMPLATES, unitReportLetterhead, type DocumentLetter, type LetterTemplate, type LetterheadUnit } from "../lib/documentLetter";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
@@ -39,7 +39,9 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
   const [templateError, setTemplateError] = useState("");
   const [body, setBody] = useState("");
   const [units, setUnits] = useState<LetterheadUnit[]>([]);
+  const [profileUnitId, setProfileUnitId] = useState<string | null | undefined>(undefined);
   const [unitId, setUnitId] = useState("");
+  const initializedUnit = useRef<string | null>(null);
   const [unitError, setUnitError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -78,10 +80,17 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
       });
       if (!response.ok) throw new Error();
       const data = await response.json();
-      if (active) setUnits(data.units || []);
+      if (active) { setUnits(data.units || []); setProfileUnitId(data.defaultUnitId || null); }
     })().catch(() => { if (active) setUnitError("Daftar kop unit belum dapat dimuat."); });
     return () => { active = false; };
   }, [canSelectUnit]);
+
+  useEffect(() => {
+    if (!canSelectUnit || !letter || letter.documentId !== documentId || profileUnitId === undefined
+      || initializedUnit.current === documentId) return;
+    initializedUnit.current = documentId;
+    if (!letter.unitLetterhead) setUnitId(initialLetterheadUnit(letter, units, profileUnitId));
+  }, [canSelectUnit, documentId, letter, profileUnitId, units]);
 
   const tenantOption = (item: TenantLetterTemplate) => "tenant:" + item.id + ":" + item.version;
   function applyTemplate() {

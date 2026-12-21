@@ -6,7 +6,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
 import { accountingVisualSeries } from "../src/utils/accountingReportVisuals";
 import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
-import { documentLetterTable, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
+import { documentLetterTable, initialLetterheadUnit, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FinancialReportVisuals } from "../src/components/FinancialReportVisuals";
@@ -33,6 +33,13 @@ assert.throws(() => documentLetterTable({ ...testLetter, status: "in_review" }, 
 assert.throws(() => documentLetterTable({ ...testLetter, version: 0 }, { name: "Pesantren Uji" }));
 assert.throws(() => documentLetterTable(testLetter, undefined));
 assert.ok(LETTER_TEMPLATES.invitation.body.includes("\n"));
+const units = [{ id: "unit-a", name: "Unit A", location: "Alamat A" }];
+const newLetter = { ...testLetter, status: "registered", version: 0 };
+assert.equal(initialLetterheadUnit(newLetter, units, "unit-a"), "unit-a");
+assert.equal(initialLetterheadUnit(newLetter, units, "unit-b"), "");
+assert.equal(initialLetterheadUnit(newLetter, units, null), "");
+assert.equal(initialLetterheadUnit({ ...newLetter, version: 1 }, units, "unit-a"), "");
+assert.equal(initialLetterheadUnit({ ...newLetter, status: "approved" }, units, "unit-a"), "");
 
 const letterhead = reportLetterhead({ schoolName: "  Pesantren\nUji ", address: "Jalan Uji",
   phone: "123", email: "uji@example.invalid" });

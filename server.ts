@@ -3567,7 +3567,7 @@ async function startServer() {
       for (const permission of ["document.tab.outgoing", "document.field.correspondents", "document.field.summary", "document.action.select-letterhead"]) {
         requireDocumentPermission(actor, permission);
       }
-      return res.json({ units: await listSupabaseLetterheadUnits(actor.tenantId, actor.uid, actor.role) });
+      return res.json(await listSupabaseLetterheadUnits(actor.tenantId, actor.uid, actor.role));
     } catch (error) { return documentRouteError(res, error); }
   });
 
