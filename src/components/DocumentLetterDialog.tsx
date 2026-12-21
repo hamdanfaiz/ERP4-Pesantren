@@ -105,6 +105,7 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
         <div className="space-y-1"><p className="font-semibold">{letter.subject}</p>
           <p className="text-sm">{letter.number} · {letter.date} · Versi {letter.version}</p>
           {letter.templateId && <p className="text-sm">Templat lembaga · versi {letter.templateVersion}</p>}
+          {letter.approval && <p className="text-sm">Disetujui oleh {letter.approval.name}</p>}
           {letter.recipient && <p className="text-sm">Kepada: {letter.recipient}</p>}</div>
         {editable && <div className="space-y-2">
           <label className="block text-sm">Templat

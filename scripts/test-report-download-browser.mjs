@@ -49,6 +49,7 @@ const bundle = await build({
     const boarding=boardingAttendanceReport([{studentId:"s",studentName:"Santri Uji",nis:"123",roomId:"r",room:"Kamar Uji",status:"Hadir",markedAt:null}],"2026-12-18");
     const letter=documentLetterTable({documentId:"uji",number:"001/UJI",subject:"Undangan Uji",date:"2026-12-21",
       sender:"Pimpinan",recipient:"Wali",status:"approved",version:1,template:"invitation",
+      approval:{name:"Admin Persetujuan",at:"2026-12-21T00:00:00Z"},
       body:"Dengan hormat,\\n\\nHadir pada hari Senin."},{name:"Pesantren Uji"});
     createRoot(document.getElementById("root")).render(<>
       <div id="monthly"><Pph21MonthlyEstimator /></div><div id="annual"><Pph21AnnualEstimator /></div>
@@ -165,10 +166,21 @@ try {
   await evaluate('document.querySelector("#letter button").click()');
   const printedLetter = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent');
   assert.match(printedLetter, /Undangan Uji/); assert.match(printedLetter, /Hadir pada hari Senin/);
+  assert.match(printedLetter, /Disetujui oleh: Admin Persetujuan/);
   await evaluate('document.querySelectorAll("#letter button")[1].click()');
   const letterPdf = path.join(profile, "surat-uji.pdf");
   await wait(() => existsSync(letterPdf) && readFileSync(letterPdf).length > 100, "PDF surat");
   assert.match(readFileSync(letterPdf).toString("latin1"), /Pesantren Uji/);
+  const letterPdfSource = readFileSync(letterPdf).toString("latin1");
+  const glyphs = new Map();
+  for (const section of letterPdfSource.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const pair of section[1].matchAll(/<([0-9a-f]{4})><([0-9a-f]{4})>/gi)) {
+      glyphs.set(pair[1].toLowerCase(), String.fromCharCode(parseInt(pair[2], 16)));
+    }
+  }
+  const pdfText = [...letterPdfSource.matchAll(/<([0-9a-f]+)> Tj/gi)].map(match =>
+    (match[1].match(/.{4}/g) || []).map(code => glyphs.get(code.toLowerCase()) || "").join("")).join("\n");
+  assert.ok(pdfText.includes("Admin Persetujuan"), "Nama pemberi persetujuan tercetak di PDF");
   await evaluate('document.querySelectorAll(\'iframe[title="Pratinjau cetak"]\').forEach(frame => frame.remove())');
   await evaluate('document.querySelector("#class-cards button").click()');
   const batchPrint = await evaluate(`(() => {
