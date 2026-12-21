@@ -2,7 +2,7 @@
 
 ## Baseline
 
-Kode `main` pada `1285e5c81e5650f294d5fe0ebca42a8976101c2a` mencakup PR #505. Acuan ruang lingkup tetap [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md) dan [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md). Penggabungan kode belum membuktikan penerapan migrasi atau peluncuran Production.
+Kode `main` pada `cbcb5c67e3da58548c1c8d460fb37a100bae8d4b` mencakup PR #512 dan #513. Acuan ruang lingkup tetap [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md) dan [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md). Penggabungan kode belum membuktikan penerapan migrasi atau peluncuran Production.
 
 ## Bukti pengembangan dan pengujian
 
@@ -24,6 +24,10 @@ Kode `main` pada `1285e5c81e5650f294d5fe0ebca42a8976101c2a` mencakup PR #505. Ac
 | Kesegaran laporan | [PR #504](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/504), `src/components/AccountingWorkspace.tsx`, `scripts/test-financial-report-freshness-browser.mjs` | Ketika pembaruan gagal, waktu baca terakhir ditampilkan dan keluaran pratinjau dinonaktifkan sampai pembacaan berhasil. Laporan tersimpan tetap tersedia. CI Chrome dan pengujian database lulus. |
 | Persiapan laporan | [PR #505](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/505), `FinancialReports` dalam `src/components/AccountingWorkspace.tsx` | Kondisi tanpa periode atau templat disetujui memberi petunjuk. Uji browser sintetis mencakup kondisi kosong dan pemulihan. |
 | Navigasi lintas modul | `src/components/ERPHierarchicalNavigation.tsx`, `scripts/test-module-navigation-browser-uat.mjs`, `scripts/test-hierarchical-navigation-browser.mjs` | CI memeriksa navigasi modul dan tab dengan akun sintetis serta tampilan desktop dan seluler. Accounting dan Finance & Billing memakai kelompok dan kategori. Modul dengan sedikit bagian tetap memakai tab ringkas. Uji perangkat nyata dan penilaian kemudahan penggunaan masih terbuka. |
+| Navigasi adaptif | [PR #507](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/507), [PR #509](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/509), [PR #512](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/512), `src/components/ERPHierarchicalNavigation.tsx` | Kelompok dan kategori menyesuaikan lebar ruang. Kategori memakai pemilih pada ruang sempit dan daftar samping saat cukup lebar. CI memeriksa navigasi dan pembatasan izin dengan Chrome. |
+| Sumber laporan keuangan | [PR #508](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/508), `supabase/migrations/20270807000000_accounting_report_source_ledger.sql`, `src/components/AccountingWorkspace.tsx` | Laporan menelusuri akun sumber buku besar. Pengujian basis data sintetis mencakup batas akses dan sumber laporan. Pemetaan akun lembaga tetap perlu disetujui. |
+| Kartu dan riwayat cetak | [PR #510](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/510), [PR #511](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/511), `supabase/migrations/20270808000000_printable_card_history.sql` | Foto opsional dan permintaan cetak tercatat sesuai izin dan tenant. CI memeriksa migrasi dan riwayat. Hasil printer fisik masih perlu UAT. |
+| Pratinjau rapor | [PR #513](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/513), `src/components/AcademicReportCardPreview.tsx`, `src/server/supabaseAcademic.ts` | Draf membaca nilai sesuai cakupan wali kelas. Rapor terbit memakai rincian tersimpan. CI memeriksa pratinjau, batas akses dan alur publikasi sintetis. |
 
 CI PR #492 mencakup pengujian database, migrasi dan browser serta simulasi pemulihan sintetis. CI PR #493 memeriksa enam bagian Pengaturan pada lebar 390 piksel. CI PR #494 menjalankan UAT API pengadaan pada Supabase lokal terisolasi. Tidak ada perubahan data Production dalam pengujian tersebut.
 
