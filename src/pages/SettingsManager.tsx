@@ -39,6 +39,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { getAccessToken } from '../authSession';
 import { legacyArchiveImportEnabled } from '../runtimeBackend';
 import { ERPFeatureStatus, ERPNotice } from '../components/ERPDesignSystem';
+import { ERPSectionNavigation } from '../components/ERPSectionNavigation';
 
 const SUPABASE_SYSTEM_SETTINGS = SYSTEM_SETTINGS_RUNTIME_ENABLED;
 const SUPABASE_SYSTEM_SETTINGS_IMPORT = legacyArchiveImportEnabled;
@@ -68,7 +69,6 @@ export function SettingsManager() {
   } = useSystemSettings();
 
   const [activeTab, setActiveTab] = useState<'general' | 'organization' | 'security' | 'integrations' | 'mobile' | 'backup'>('general');
-  const [settingsSearch, setSettingsSearch] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [settingsConflict, setSettingsConflict] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
@@ -298,51 +298,11 @@ export function SettingsManager() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-        {/* Navigation Sidebar */}
-        <div className="md:col-span-1 md:border-r border-slate-200 dark:border-white/5 md:pr-4">
-          <label className="block md:hidden">
-            <span className="mb-1 block text-sm font-semibold">Bagian Pengaturan</span>
-            <select data-erp-section-select value={activeTab} onChange={event => setActiveTab(event.target.value as typeof activeTab)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
-              {SETTINGS_SECTIONS.map(tab => <option key={tab.id} value={tab.id}>{tab.label}</option>)}
-            </select>
-          </label>
-          <div className="hidden flex-col gap-1.5 md:flex">
-            <label className="mb-2 block text-xs font-medium text-slate-500">Cari pengaturan
-              <input value={settingsSearch} onChange={e => setSettingsSearch(e.target.value)} placeholder="Nama pengaturan"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-white/15" />
-            </label>
-            {SETTINGS_SECTIONS.filter(tab => tab.label.toLocaleLowerCase('id-ID').includes(settingsSearch.trim().toLocaleLowerCase('id-ID'))).map(tab => (
-              <button
-                key={tab.id}
-                aria-pressed={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={cn("erp-tab-control", 
-                  "flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all w-full text-left",
-                  activeTab === tab.id 
-                    ? "bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-sm" 
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5"
-                )}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Quick Info Box */}
-          <div className="mt-8 hidden p-4 rounded-xl bg-slate-100 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 text-xs space-y-2 text-slate-500 md:block">
-            <div className="font-semibold text-slate-700 dark:text-slate-300">Periode Aktif Terpusat</div>
-            <div className="text-emerald-500 font-medium">T.A. {generalSettings.academicYear} - {generalSettings.semester}</div>
-            <div className="text-[11px] text-slate-400 pt-1 border-t border-slate-200 dark:border-white/5">
-              Perubahan langsung berdampak pada modul Akademik, Rapor, CBT, dan Keuangan.
-            </div>
-          </div>
-        </div>
-
-        {/* Content Tabs */}
-        <div className="md:col-span-3">
+      <ERPSectionNavigation label="Bagian Pengaturan" items={SETTINGS_SECTIONS} value={activeTab} onChange={id => setActiveTab(id as typeof activeTab)}>
+        {activeTab === "general" && <div className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-700">
+          <p className="font-semibold">Periode aktif</p><p>T.A. {generalSettings.academicYear} · {generalSettings.semester}</p>
+          <p className="text-xs text-slate-500">Perubahan periode memengaruhi Akademik, Rapor, CBT, dan Keuangan.</p>
+        </div>}
           <div className="bg-slate-50 dark:bg-[#0a0a0a] rounded-2xl border border-slate-200 dark:border-white/5 shadow-sm overflow-hidden">
 
             {/* General Settings */}
@@ -868,8 +828,7 @@ export function SettingsManager() {
             )}
 
           </div>
-        </div>
-      </div>
+      </ERPSectionNavigation>
     </div>
   );
 }
