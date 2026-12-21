@@ -276,13 +276,13 @@ BEGIN
   DECLARE legacy_id uuid; changed_id uuid;
   BEGIN
     INSERT INTO public.accounting_report_runs(tenant_id,entity_id,template_id,period_id,notes,snapshot,created_by)
-      SELECT tenant_id,entity_id,template_id,period_id,notes,snapshot-'monthlyActivity',created_by
-      FROM public.accounting_report_runs WHERE id=report_id RETURNING id INTO legacy_id;
+      SELECT rr.tenant_id,rr.entity_id,rr.template_id,rr.period_id,rr.notes,rr.snapshot-'monthlyActivity',rr.created_by
+      FROM public.accounting_report_runs rr WHERE rr.id=report_id RETURNING id INTO legacy_id;
     PERFORM public.accounting_report_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object(
       'action','approve_report','entityId',ent,'id',legacy_id));
     INSERT INTO public.accounting_report_runs(tenant_id,entity_id,template_id,period_id,notes,snapshot,created_by)
-      SELECT tenant_id,entity_id,template_id,period_id,notes,jsonb_set(snapshot-'monthlyActivity','{periodIncome}','"999"'),created_by
-      FROM public.accounting_report_runs WHERE id=report_id RETURNING id INTO changed_id;
+      SELECT rr.tenant_id,rr.entity_id,rr.template_id,rr.period_id,rr.notes,jsonb_set(rr.snapshot-'monthlyActivity','{periodIncome}','"999"'),rr.created_by
+      FROM public.accounting_report_runs rr WHERE rr.id=report_id RETURNING id INTO changed_id;
     PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_report_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,checker,'admin',
       jsonb_build_object('action','approve_report','entityId',ent,'id',changed_id)));
   END;
