@@ -5,6 +5,8 @@ Folder ini berisi dokumen pekerjaan, fitur, dan rancangan arsitektur yang **masi
 Setelah fitur diterapkan dan digabung, pindahkan dokumentasinya ke folder `completed` atau gabungkan ke panduan utama bila sesuai.
 
 ## Kesiapan produk
+- [Goal Pengembangan V2](00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md) — sasaran laporan, cetakan, dan tahapan penerimaan.
+- [PRD versi 2 dan analisis gap kompetitor](02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md) — draf prioritas pengembangan bertahap, bukti sumber, dan keputusan yang memerlukan persetujuan.
 - [**Agent Start Here**](00_PRODUCT/AGENT_START_HERE.md) — wajib dibaca semua agent sebelum mengubah kode, skema, flag, atau data.
 - [Pembaruan Progres ERP4 — 11 Des 2026](00_PRODUCT/PROGRESS_UPDATE_2026-12-11.md) — persentase source/runtime dan UAT/cutover, verifikasi terbaru, serta gerbang tersisa.
 - [Rekonsiliasi PR #1–#13 — 11 Des 2026](00_PRODUCT/PR_1_11_RECONCILIATION_2026-12-11.md) — status lama, padanan pada source aktif, dan alasan tidak menggabungkan branch lama secara massal.
