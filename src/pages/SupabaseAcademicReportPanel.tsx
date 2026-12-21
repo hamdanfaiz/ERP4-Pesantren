@@ -2,7 +2,7 @@ import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, FileText, Loader2 } from "lucide-react";
 import { getAccessToken } from "../authSession";
-import { academicClassReportCards, academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable, withAcademicReportLetterhead } from "../lib/academicReportExport";
+import { academicClassReportCards, academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable, withAcademicReportLetterhead, type AcademicReportTemplate } from "../lib/academicReportExport";
 import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { printReport, printReports } from "../utils/printReport";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
@@ -21,9 +21,10 @@ type ReportStudent = {
   comment: string | null;
   lines: ReportLine[] | null;
   publishedAt: string | null;
-  publicationIdentity?: { version: number; studentName: string; nis: string; className: string; termName: string; letterhead: import("../utils/reportLetterhead").ReportLetterhead } | null;
+  publicationIdentity?: { version: number; studentName: string; nis: string; className: string; termName: string; letterhead: import("../utils/reportLetterhead").ReportLetterhead; template?: Omit<AcademicReportTemplate, "version"> } | null;
 };
 type ReportWorkspace = {
+  template: AcademicReportTemplate;
   threshold: number;
   term: ReportTerm | null;
   homerooms: Array<{ classId: string; className: string; teacherUserId: string; teacherName: string }>;
@@ -59,7 +60,7 @@ function lineLabel(status: string) {
   return status === "Needed" ? "Perlu tindak lanjut" : status === "None" ? "Tuntas" : "Status belum tersedia";
 }
 
-export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }: { isAdmin: boolean; canExportClass?: boolean }) {
+export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, canManageTemplate = false }: { isAdmin: boolean; canExportClass?: boolean; canManageTemplate?: boolean }) {
   const letterhead = useReportLetterhead();
   const [workspace, setWorkspace] = useState<ReportWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
@@ -70,6 +71,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [threshold, setThreshold] = useState("75");
+  const [templateDraft, setTemplateDraft] = useState<AcademicReportTemplate>({ version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true });
   const [classId, setClassId] = useState("");
   const [teacherUserId, setTeacherUserId] = useState("");
   const [comments, setComments] = useState<Record<string, string>>({});
@@ -83,10 +85,10 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
     setPreviewLoading(student.studentId); setError("");
     try {
       const result = await reportRequest("/api/academic/report-card-preview?studentId=" + encodeURIComponent(student.studentId)) as {
-        term: ReportTerm; student: ReportStudent; isPublished: boolean;
+        term: ReportTerm; student: ReportStudent; template: AcademicReportTemplate; isPublished: boolean;
       };
       if (!result.term || result.student?.studentId !== student.studentId) throw new Error("Pratinjau rapor belum dapat dibaca.");
-      setPreview({ table: withAcademicReportLetterhead(academicReportCardPreviewTable(result.student, result.term.name), letterhead), published: result.isPublished === true });
+      setPreview({ table: withAcademicReportLetterhead(academicReportCardPreviewTable(result.student, result.term.name, result.template), letterhead), published: result.isPublished === true });
     } catch (cause) { setError(toERPUserMessage(cause, "Pratinjau rapor belum dapat dibuka.")); }
     finally { setPreviewLoading(""); }
   };
@@ -139,6 +141,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
     try {
       const payload = await reportRequest("/api/academic/report-cards") as ReportWorkspace;
       setWorkspace(payload);
+      if (payload.template) setTemplateDraft(payload.template);
       setThreshold(String(payload.threshold ?? 75));
       if (payload.term) {
         setTermName(payload.term.name);
@@ -217,6 +220,24 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
         </form>
       </div>}
       {!isAdmin && <p className="text-sm text-slate-500">Ambang KKTP semester ini {workspace.threshold}. Anda melihat kelas yang menunjuk Anda sebagai wali.</p>}
+      {isAdmin && canManageTemplate && workspace.template && <form className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-white/10"
+        onSubmit={event => { event.preventDefault(); void act("save_report_template", templateDraft); }}>
+        <h3 className="font-semibold">Templat rapor · versi {workspace.template.version}</h3>
+        <p className="text-sm text-slate-500">Perubahan membuat versi baru untuk rapor yang diterbitkan selanjutnya. Rapor terbit mempertahankan templatnya.</p>
+        <label className="block text-sm">Judul rapor<input required maxLength={80} className={fieldClass} value={templateDraft.title}
+          onChange={event => setTemplateDraft({ ...templateDraft, title: event.target.value })} /></label>
+        <label className="block text-sm">Teks penutup<input maxLength={500} className={fieldClass} value={templateDraft.footer}
+          onChange={event => setTemplateDraft({ ...templateDraft, footer: event.target.value })} /></label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={templateDraft.showFollowUp}
+          onChange={event => setTemplateDraft({ ...templateDraft, showFollowUp: event.target.checked })} />Tampilkan kolom tindak lanjut</label>
+        <div className="rounded-lg border border-slate-200 p-3 text-sm dark:border-white/10">
+          <p className="text-xs text-slate-500">Pratinjau format</p>
+          <p className="font-semibold">{templateDraft.title || "Judul rapor"}</p>
+          <p className="mt-1 text-slate-500">Mata pelajaran · Jenis penilaian · Kategori · Nilai{templateDraft.showFollowUp && " · Tindak lanjut"}</p>
+          {templateDraft.footer && <p className="mt-1">{templateDraft.footer}</p>}
+        </div>
+        <button type="submit" disabled={saving || !templateDraft.title.trim()} className={buttonClass}>Simpan versi baru</button>
+      </form>}
       {workspace.homerooms.length > 0 && <p className="text-xs text-slate-500">{workspace.homerooms.map((item) => `${item.className}: ${item.teacherName}`).join(" · ")}</p>}
       {workspace.students.length === 0 ? <p className="rounded-xl border border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10">Belum ada santri pada kelas yang sudah memiliki wali untuk semester ini.</p> : <div className="space-y-3">{workspace.students.map((student) => <article key={student.studentId} className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
         <div className="flex flex-wrap items-start justify-between gap-2">

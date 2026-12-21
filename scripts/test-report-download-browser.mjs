@@ -68,6 +68,16 @@ const bundle = await build({
     if (JSON.stringify(redacted).includes("123")) throw Error("NIS rapor terbatas bocor");
     if (withAcademicReportLetterhead(academicReportCardPreviewTable(draft,"Semester 1"),branded).letterhead !== branded)
       throw Error("Pratinjau draf kehilangan kop saat ini");
+    const custom={version:2,title:"Rapor Semester",footer:"Disahkan wali kelas",showFollowUp:false};
+    const draftFormat=academicReportCardPreviewTable(draft,"Semester 1",custom);
+    if (draftFormat.title !== "Pratinjau Rapor Semester" || draftFormat.headers.includes("Tindak lanjut")
+      || !draftFormat.notes.includes("Disahkan wali kelas")) throw Error("Pratinjau templat tidak sesuai");
+    const customPublished=academicReportCardTable({...draft,status:"published",publicationIdentity:{
+      version:2,studentName:"Nama Terbit",nis:"123",className:"VII A",termName:"Semester Lama",
+      letterhead:{name:"Lembaga Terbit"},template:custom}},"Semester Baru");
+    if (customPublished.title !== "Rapor Semester" || customPublished.headers.length !== 4
+      || !customPublished.identity.some(item=>item.label==="Versi templat" && item.value==="2"))
+      throw Error("Templat terbit tidak dipertahankan");
     let rejectedDraft=false;
     try { academicReportCardTable(draft,"Semester 1"); } catch { rejectedDraft=true; }
     if (!rejectedDraft) throw Error("Draf tidak boleh diekspor sebagai rapor terbit");

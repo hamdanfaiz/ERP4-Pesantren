@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(43);
+SELECT plan(52);
 
 INSERT INTO public.tenants(id, slug, name, status)
 VALUES
@@ -81,6 +81,13 @@ INSERT INTO public.tenant_settings(tenant_id,settings) VALUES ('e2900000-0000-40
   ON CONFLICT (tenant_id) DO UPDATE SET settings=excluded.settings;
 SELECT is((SELECT publication_identity #>> '{letterhead,name}' FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),'Academic Report Test','later settings do not change the published letterhead');
 SELECT throws_ok($$UPDATE public.academic_report_cards SET publication_identity='{}' WHERE student_id='e2900000-0000-4000-8000-000000000301'$$,'23514',NULL,'published identity cannot be edited');
+SELECT ok(NOT has_table_privilege('authenticated','public.academic_report_templates','SELECT'),'browser users cannot read template history directly');
+SELECT ok(NOT has_table_privilege('service_role','public.academic_report_templates','UPDATE'),'saved template revisions cannot be updated by the server');
+SELECT is((public.save_academic_report_template('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin',1,'e2900000-0000-4000-8000-000000000601','Rapor Semester','Disahkan wali kelas',false)->>'version'),'2','saving creates template version two');
+SELECT is((public.save_academic_report_template('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin',1,'e2900000-0000-4000-8000-000000000601','Rapor Semester','Disahkan wali kelas',false)->>'version'),'2','retry returns the same template revision');
+SELECT throws_ok($$SELECT public.save_academic_report_template('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin',1,'e2900000-0000-4000-8000-000000000602','Judul lain','',true)$$,'40001','Versi templat berubah. Muat ulang pengaturan','stale edits cannot overwrite a newer version');
+SELECT throws_ok($$SELECT public.save_academic_report_template('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000012','ustadz',1,'e2900000-0000-4000-8000-000000000603','Judul lain','',true)$$,'22023','Permintaan rapor akademik tidak valid','teachers cannot manage report templates');
+SELECT is((SELECT publication_identity->>'version' FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),'1','old publications keep their original version');
 SELECT is((public.apply_academic_report_action('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin','publish_card','{"studentId":"e2900000-0000-4000-8000-000000000301"}'::jsonb,'e2900000-0000-4000-8000-000000000513')->>'alreadyApplied'),'true','the same publication request can be retried');
 SELECT is((SELECT jsonb_array_length(lines) FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),2,'the frozen card keeps only scores inside the term');
 SELECT is((SELECT lines->0->>'remedialStatus' FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),'Needed','a score below the saved threshold is marked for follow-up');
@@ -99,6 +106,14 @@ SELECT throws_ok($$SELECT public.apply_academic_report_action('e2900000-0000-400
 SELECT is(jsonb_array_length(public.get_published_academic_report_cards('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000301')),1,'the portal read returns the published card for that student');
 SELECT ok((public.get_academic_report_workspace('e2900000-0000-4000-8000-000000000002','e2900000-0000-4000-8000-000000000014','admin')->>'term') IS NULL,'another tenant does not see this semester');
 SELECT is(jsonb_array_length(public.get_academic_report_workspace('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000013','ustadz')->'students'),0,'a teacher without a homeroom assignment sees no students');
+
+INSERT INTO public.academic_terms(id,tenant_id,name,starts_on,ends_on,status,created_by,updated_by)
+VALUES ('e2900000-0000-4000-8000-000000000701','e2900000-0000-4000-8000-000000000001','Arsip Uji','2025-01-01','2025-06-01','closed','e2900000-0000-4000-8000-000000000011','e2900000-0000-4000-8000-000000000011');
+INSERT INTO public.academic_report_cards(tenant_id,term_id,student_id,class_id,status,homeroom_comment,score_fingerprint,kktp_threshold,lines,homeroom_user_id,validated_by,validated_at,published_by,published_at,created_by,updated_by)
+SELECT tenant_id,'e2900000-0000-4000-8000-000000000701',student_id,class_id,status,homeroom_comment,score_fingerprint,kktp_threshold,lines,homeroom_user_id,validated_by,validated_at,published_by,published_at,created_by,updated_by
+FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301';
+SELECT is((SELECT publication_identity #>> '{template,title}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701'),'Rapor Semester','new publications capture the latest template');
+SELECT is((SELECT publication_identity #>> '{template,showFollowUp}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701'),'false','new publications capture the column setting');
 
 SELECT * FROM finish();
 ROLLBACK;
