@@ -22,21 +22,49 @@ const bundle = await build({
     import React, { useState } from 'react';
     import { createRoot } from 'react-dom/client';
     import { PpdbStageBoard } from './src/components/PpdbStageBoard';
+    import { SupabasePpdbManager } from './src/pages/SupabasePpdbManager';
     import { PPDB_STAGES } from './src/utils/ppdbBulkStage';
     const labels = Object.fromEntries(PPDB_STAGES.map(stage => [stage, stage]));
     const candidates = Array.from({length: 26}, (_, i) => ({
       id: String(i), registrationId: 'PPDB-' + i, name: 'Calon ' + i, stage: 'Registered'
     }));
     window.moves = [];
+    window.ppdbWrites = [];
+    const candidate = {id:'c1',registrationId:'PPDB-UJI',name:'Calon Uji',stage:'Registered',gender:'L',
+      examScores:{},interviewScores:{},religiousScores:{},notes:'',documents:{kk:false,birthCertificate:false,
+        reportCards:false,ijazah:false,skhun:false,pasPhoto:false,downloadable:{}}};
+    const originalFetch=window.fetch.bind(window);
+    window.fetch=async (url,options) => {
+      if(typeof url !== 'string' || !url.startsWith('/api/ppdb/')) return originalFetch(url,options);
+      if(url.endsWith('/search')) return Response.json({candidates:[candidate],gradeLevels:[]});
+      if(options?.method==='PATCH') window.ppdbWrites.push(JSON.parse(options.body));
+      return Response.json({});
+    };
     function Fixture() {
       const [canMove, setCanMove] = useState(false);
-      return <><button id="permission" onClick={() => setCanMove(!canMove)}>Ubah izin uji</button>
+      const [page,setPage]=useState(false);
+      return <><button id="mount-page" onClick={()=>setPage(!page)}>Detail PPDB</button>
+        {page && <SupabasePpdbManager />}
+        <button id="permission" onClick={() => setCanMove(!canMove)}>Ubah izin uji</button>
         <PpdbStageBoard candidates={candidates} labels={labels} canMove={canMove}
           onMove={(id, stage) => window.moves.push([id, stage])} /></>;
     }
     createRoot(document.getElementById('root')).render(<Fixture />);
   ` }, bundle: true, write: false, platform: 'browser', format: 'iife', jsx: 'automatic',
   define: { 'process.env.NODE_ENV': '"production"' },
+  plugins: [{ name: 'ppdb-synthetic-auth', setup(builder) {
+    builder.onResolve({filter:/\.ttf\?url$/}, () => ({path:'font',namespace:'ppdb-font'}));
+    builder.onLoad({filter:/.*/,namespace:'ppdb-font'}, () => ({contents:'export default "/unused-font.ttf"',loader:'js'}));
+    builder.onResolve({filter:/\/(authSession|runtimeConfig|contexts\/AuthContext)$/}, args => {
+      if(!args.importer.endsWith('SupabasePpdbManager.tsx')) return;
+      return {path:args.path,namespace:'ppdb-fixture'};
+    });
+    builder.onLoad({filter:/.*/,namespace:'ppdb-fixture'}, args => ({loader:'js',contents:
+      args.path.endsWith('authSession') ? 'export async function getAccessToken(){return "synthetic"}' :
+      args.path.endsWith('runtimeConfig') ? 'export function publicRuntimeConfigValue(k){return k==="VITE_SUPABASE_PPDB_RUNTIME_ENABLED"?"true":"false"}' :
+      'export function useAuth(){return {role:"Admin",user:{uid:"test",tenantId:"test",modulePermissions:window.fixturePermissions||{}}}}'
+    }));
+  }}],
 });
 const server = createServer((req, res) => {
   if (req.url === '/fixture.js') {
@@ -107,6 +135,35 @@ try {
   await evaluate(`(() => {const d = new DataTransfer(); d.setData('application/x-erp4-ppdb-candidate', '2');
     document.querySelectorAll('section')[4].dispatchEvent(new DragEvent('drop', {bubbles: true, dataTransfer: d}));})()`);
   assert.equal((await evaluate('window.moves')).length, 2, 'read-only mode rejects drag and drop');
+  await evaluate('document.querySelector("#mount-page").click()');
+  for(let i=0;i<100 && !(await evaluate('Boolean([...document.querySelectorAll("button")].find(b=>b.textContent.includes("Detail & nilai")))'));i++) await delay(100);
+  await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Detail & nilai")).click()');
+  for(let i=0;i<50 && !(await evaluate('Boolean(document.querySelector("dialog[open]"))'));i++) await delay(100);
+  assert.equal(await evaluate('Boolean(document.querySelector("dialog[open]"))'),true);
+  assert.match(await evaluate('document.querySelector("dialog[open]").textContent'),/Nilai ujian masuk/);
+  await evaluate(`(() => { const input=document.querySelector('dialog[open] input[type="number"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'80');
+    input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await evaluate(`[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.includes('Tahfidz')).click()`); await delay(50);
+  assert.match(await evaluate('document.querySelector("dialog[open]").textContent'),/Penilaian Al-Qur/);
+  await evaluate(`(() => { const input=document.querySelector('dialog[open] input[type="number"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'75'); input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await evaluate(`[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.includes('Simpan perubahan')).click()`); await delay(50);
+  assert.match(await evaluate('document.querySelector("dialog[open] [role=alert]").textContent'),/tiga nilai/);
+  await evaluate(`(() => { const input=document.querySelector('dialog[open] input[type="number"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,''); input.dispatchEvent(new Event('input',{bubbles:true})); })()`);
+  await evaluate(`[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.trim()==='Ujian masuk').click()`); await delay(50);
+  assert.equal(await evaluate('document.querySelector(\'dialog[open] input[type="number"]\').value'),'80');
+  await evaluate(`[...document.querySelectorAll('dialog[open] button')].find(b=>b.textContent.includes('Simpan perubahan')).click()`);
+  for(let i=0;i<50 && !(await evaluate('window.ppdbWrites.length'));i++) await delay(100);
+  assert.equal((await evaluate('window.ppdbWrites'))[0].workflow.examScores.math,80);
+  await evaluate('document.querySelector("#mount-page").click()'); await delay(50);
+  await evaluate('window.fixturePermissions={"ppdb.field.religious-assessment":false}; document.querySelector("#mount-page").click()');
+  for(let i=0;i<100 && !(await evaluate('Boolean([...document.querySelectorAll("button")].find(b=>b.textContent.includes("Detail & nilai")))'));i++) await delay(100);
+  await evaluate('[...document.querySelectorAll("button")].find(b=>b.textContent.includes("Detail & nilai")).click()'); await delay(100);
+  assert.equal(await evaluate(`[...document.querySelectorAll('dialog[open] button')].some(b=>b.textContent.includes('Tahfidz'))`),false);
+  await evaluate('document.querySelector(\'dialog[open] button[aria-label="Tutup detail calon santri"]\').click()');
+  assert.equal(await evaluate('Boolean(document.querySelector("dialog[open]"))'),false);
   console.log('PPDB browser component test passed with synthetic candidates.');
 } finally {
   if (socket) socket.close();
