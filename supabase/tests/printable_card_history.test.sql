@@ -1,0 +1,71 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions;
+SELECT no_plan();
+INSERT INTO tenants(id,slug,name,status) VALUES
+ ('c4700000-0000-4000-8000-000000000001','card-history-a','Lembaga A','active'),
+ ('c4700000-0000-4000-8000-000000000002','card-history-b','Lembaga B','active');
+INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ VALUES ('c4700000-0000-4000-8000-000000000011','00000000-0000-0000-0000-000000000000','authenticated','authenticated',
+ 'cards-admin@example.invalid','',now(),'{}','{}',now(),now()),
+ ('c4700000-0000-4000-8000-000000000012','00000000-0000-0000-0000-000000000000','authenticated','authenticated',
+ 'cards-admin-b@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO profiles(user_id,tenant_id,email,display_name,role,status) VALUES
+ ('c4700000-0000-4000-8000-000000000011','c4700000-0000-4000-8000-000000000001','cards-admin@example.invalid','Admin','admin','active'),
+ ('c4700000-0000-4000-8000-000000000012','c4700000-0000-4000-8000-000000000002','cards-admin-b@example.invalid','Admin B','admin','active');
+INSERT INTO tenant_settings(tenant_id,settings) VALUES
+ ('c4700000-0000-4000-8000-000000000001','{"orgInfo":{"schoolName":"Pesantren A"}}');
+\ir test_support/seed_tenant_reference_catalogs.psql
+INSERT INTO candidates(id,tenant_id,registration_id,name,nik_ciphertext,nik_fingerprint,grade)
+ SELECT ('c4700000-0000-4000-8000-'||lpad((100+n)::text,12,'0'))::uuid,
+ ('c4700000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'CARD-'||n,'Santri '||n,
+ decode(lpad(to_hex(n),88,'0'),'hex'),decode(lpad(to_hex(n),64,'0'),'hex'),'VII' FROM generate_series(1,2) n;
+INSERT INTO students(id,tenant_id,source_candidate_id,nis,name,gender,grade,nik_ciphertext,nik_fingerprint,status)
+ SELECT ('c4700000-0000-4000-8000-'||lpad((200+n)::text,12,'0'))::uuid,
+ ('c4700000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,
+ ('c4700000-0000-4000-8000-'||lpad((100+n)::text,12,'0'))::uuid,
+ '984000000'||n,'Santri '||n,'L','VII',decode(lpad(to_hex(n),88,'0'),'hex'),
+ decode(lpad(to_hex(n),64,'0'),'hex'),'Active' FROM generate_series(1,2) n;
+INSERT INTO alumni_profiles(id,tenant_id,student_id,graduation_year,graduated_at,created_by_user_id)
+ VALUES ('c4700000-0000-4000-8000-000000000301','c4700000-0000-4000-8000-000000000001',
+ 'c4700000-0000-4000-8000-000000000201',2026,'2026-06-01','c4700000-0000-4000-8000-000000000011');
+SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.printable_card_batches'::regclass),'history forces RLS');
+SELECT ok(NOT has_function_privilege('authenticated','public.record_printable_card_batch(uuid,uuid,uuid,text,text,uuid[],boolean[])','EXECUTE'),'RPC is server only');
+SELECT ok(NOT has_table_privilege('service_role','public.printable_card_batches','UPDATE'),'history cannot be updated by service role');
+CREATE TEMP TABLE card_results(key text PRIMARY KEY, result jsonb);
+GRANT ALL ON card_results TO service_role;
+SET LOCAL ROLE service_role;
+INSERT INTO card_results VALUES ('student',record_printable_card_batch(
+ 'c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011','c4700000-0000-4000-8000-000000000501',
+ 'student','green',ARRAY['c4700000-0000-4000-8000-000000000201'::uuid],ARRAY[true]));
+SELECT is((SELECT result->>'institution' FROM card_results WHERE key='student'),'Pesantren A','uses configured institution');
+SELECT is((SELECT result->'cards'->0->>'number' FROM card_results WHERE key='student'),'NIS 9840000001','uses canonical student number');
+SELECT is((SELECT result->'cards'->0->>'hasPhoto' FROM card_results WHERE key='student'),'true','records photo presence only');
+SELECT is(record_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000501','student','green',ARRAY['c4700000-0000-4000-8000-000000000201'::uuid],ARRAY[true]),
+ (SELECT result FROM card_results WHERE key='student'),'retry returns same snapshot');
+SELECT throws_ok($q$SELECT record_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000501','student','blue',ARRAY['c4700000-0000-4000-8000-000000000201'::uuid],ARRAY[true])$q$,
+ '23505',NULL,'request id cannot be reused with different input');
+SELECT throws_ok($q$SELECT record_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'student','green',ARRAY['c4700000-0000-4000-8000-000000000202'::uuid],ARRAY[false])$q$,'P0002',NULL,'foreign tenant source rejected');
+SELECT throws_ok($q$SELECT record_printable_card_batch('c4700000-0000-4000-8000-000000000002','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'student','green',ARRAY['c4700000-0000-4000-8000-000000000202'::uuid],ARRAY[false])$q$,'42501',NULL,'foreign tenant actor rejected');
+SELECT throws_ok($q$SELECT record_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'student','green',ARRAY['c4700000-0000-4000-8000-000000000201'::uuid,'c4700000-0000-4000-8000-000000000201'::uuid],ARRAY[false,false])$q$,
+ '22023',NULL,'duplicate sources rejected');
+SELECT is(record_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'alumni','blue',ARRAY['c4700000-0000-4000-8000-000000000301'::uuid],ARRAY[false])->'cards'->0->>'detail',
+ 'Angkatan 2026','alumni snapshot uses graduation year');
+SELECT is(record_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'wallet','green',(SELECT ARRAY[id] FROM cooperative_wallets WHERE student_id='c4700000-0000-4000-8000-000000000201'),ARRAY[false])->'cards'->0->>'walletId',
+ (SELECT id::text FROM cooperative_wallets WHERE student_id='c4700000-0000-4000-8000-000000000201'),'wallet snapshot preserves reference');
+RESET ROLE;
+UPDATE students SET name='Nama Baru' WHERE id='c4700000-0000-4000-8000-000000000201';
+SET LOCAL ROLE service_role;
+SELECT is(record_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000501','student','green',ARRAY['c4700000-0000-4000-8000-000000000201'::uuid],ARRAY[true])
+ ->'cards'->0->>'name','Santri 1','historical snapshot survives source rename');
+RESET ROLE;
+SELECT * FROM finish();
+ROLLBACK;

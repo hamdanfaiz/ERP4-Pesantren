@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
+import { getAccessToken } from "../authSession";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { type PrintableCard, walletCardReference } from "../lib/printableCard";
 import { prepareCardPhoto } from "../lib/printableCardPhoto";
@@ -69,6 +71,13 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
   const [photos, setPhotos] = useState<Record<number, { data: string; authorized: boolean }>>({});
   const [photoError, setPhotoError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const [prepared, setPrepared] = useState<{ institution: string; cards: PrintableCard[] }>();
+  const [history, setHistory] = useState<Array<{ id: string; created_at: string; template_version: number; design: string; cards: PrintableCard[] }> | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const pendingRequest = useRef<{ fingerprint: string; id: string } | undefined>(undefined);
   const photoSequence = useRef(0);
   useEffect(() => () => { photoSequence.current++; }, []);
   async function selectPhoto(file?: File) {
@@ -96,20 +105,61 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     && (!head.logoUrl || logo?.source === head.logoUrl)
     && !photoBusy && !photoError && Object.values(photos).every(photo => photo.authorized)
     && cards.every(c => c.name.trim() && c.number.trim() && (c.kind !== "wallet" || !!walletCardReference(c.walletId || "")));
-  function print() {
-    if (!valid || !grid.current) return;
-    try { printCardGrid(grid.current); } catch { setError("Pratinjau cetak belum tersedia."); }
+  const kind = cards[0]?.kind;
+  const sourcesReady = !!kind && cards.every(card => card.kind === kind && !!card.sourceId);
+  async function cardRequest(path: string, body?: object) {
+    const token = await getAccessToken();
+    if (!token) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+    const response = await fetch("/api/printable-cards/" + kind + "/" + path, {
+      method: body ? "POST" : "GET", cache: "no-store",
+      headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Riwayat kartu belum dapat diproses.");
+    return payload;
+  }
+  async function print() {
+    if (!valid || !sourcesReady || !grid.current || printing) return;
+    const input = { design, sources: cards.map(card => card.sourceId), photos: cards.map((_, index) => !!photos[index]) };
+    const fingerprint = JSON.stringify(input);
+    if (pendingRequest.current?.fingerprint !== fingerprint)
+      pendingRequest.current = { fingerprint, id: crypto.randomUUID() };
+    setPrinting(true); setError("");
+    try {
+      const batch = await cardRequest("requests", { ...input, requestId: pendingRequest.current.id });
+      if (batch.version !== 1 || batch.design !== design || typeof batch.institution !== "string"
+        || !Array.isArray(batch.cards) || batch.cards.length !== cards.length
+        || batch.cards.some((card: PrintableCard, index: number) => card.kind !== kind || card.sourceId !== cards[index].sourceId
+          || !card.name || !card.number || (kind === "wallet" && !walletCardReference(card.walletId || ""))))
+        throw new Error("Pratinjau kartu belum dapat dikonfirmasi.");
+      flushSync(() => setPrepared({ institution: batch.institution, cards: batch.cards }));
+      if (!grid.current) throw new Error("Pratinjau cetak belum tersedia.");
+      printCardGrid(grid.current);
+      pendingRequest.current = undefined;
+      setHistory(null); setHistoryOpen(false);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pratinjau cetak belum tersedia."); }
+    finally { setPrinting(false); }
+  }
+  async function toggleHistory() {
+    if (historyOpen) { setHistoryOpen(false); return; }
+    setHistoryOpen(true);
+    if (history) return;
+    setHistoryBusy(true); setHistoryError("");
+    try { const result = await cardRequest("history"); setHistory(Array.isArray(result.batches) ? result.batches : []); }
+    catch (cause) { setHistoryError(cause instanceof Error ? cause.message : "Riwayat kartu belum tersedia."); }
+    finally { setHistoryBusy(false); }
   }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
     <section role="dialog" aria-modal="true" aria-label="Pratinjau kartu" className="max-h-[90vh] w-full max-w-4xl space-y-4 overflow-y-auto rounded-xl bg-white p-5 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
       <style>{cardStyles}</style>
       <div className="flex items-center justify-between"><h2 className="font-semibold">Pratinjau kartu</h2>
-        <button type="button" onClick={onClose} className="rounded border px-3 py-1">Tutup</button></div>
+        <button type="button" disabled={printing} onClick={onClose} className="rounded border px-3 py-1">Tutup</button></div>
       <label className="block text-sm">Desain kartu{" "}
-        <select value={design} onChange={e => setDesign(e.target.value as "green" | "blue")} className="rounded border bg-white px-2 py-1 text-slate-900">
+        <select disabled={printing} value={design} onChange={e => { setDesign(e.target.value as "green" | "blue"); setPrepared(undefined); }} className="rounded border bg-white px-2 py-1 text-slate-900">
           <option value="green">Hijau lembaga</option><option value="blue">Biru lembaga</option>
         </select></label>
-      {cards.length > 0 && cards.length <= 100 && <fieldset className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
+      {cards.length > 0 && cards.length <= 100 && <fieldset disabled={printing} className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
         <legend className="px-1 text-sm font-semibold">Foto kartu (opsional)</legend>
         {cards.length > 1 && <label className="block text-sm">Pilih kartu
           <select className="ml-2 rounded border bg-white px-2 py-1 text-slate-900" value={photoIndex} onChange={event => {
@@ -131,11 +181,21 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
         <p className="text-xs text-slate-500">Foto hanya digunakan selama dialog cetak ini terbuka.</p>
       </fieldset>}
       <div ref={grid} className="erp-card-grid overflow-x-auto">
-        {cards.map((card, index) => <PrintableCardFace key={index} card={card} photo={photos[index]?.data} design={design} institution={head?.name || "Nama lembaga belum tersedia"} logo={logo && logo.source === head?.logoUrl ? logo.data : undefined} />)}
+        {(prepared?.cards || cards).map((card, index) => <PrintableCardFace key={index} card={card} photo={photos[index]?.data} design={design} institution={prepared?.institution || head?.name || "Nama lembaga belum tersedia"} logo={logo && logo.source === head?.logoUrl ? logo.data : undefined} />)}
       </div>
       {(!head || !cards.length || cards.length > 100 || cards.some(c => !c.name.trim() || !c.number.trim() || (c.kind === "wallet" && !walletCardReference(c.walletId || "")))) && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">Identitas lembaga dan nomor kartu harus tersedia. Maksimal 100 kartu per cetak.</p>}
       {error && <p role="alert">{error}</p>}
-      <button type="button" disabled={!valid} onClick={print} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Cetak {cards.length} kartu</button>
+      {sourcesReady && <div className="space-y-2">
+        <button type="button" aria-expanded={historyOpen} onClick={() => void toggleHistory()} className="rounded border px-3 py-1 text-sm">Riwayat permintaan cetak</button>
+        {historyOpen && <div className="space-y-2 text-sm">
+          {historyBusy ? <p role="status">Memuat riwayat…</p> : historyError ? <p role="alert">{historyError}</p>
+            : history?.length === 0 ? <p>Belum ada permintaan cetak.</p> : history?.map(batch => <details key={batch.id} className="rounded border p-2">
+              <summary>{new Date(batch.created_at).toLocaleString("id-ID")} · {batch.cards.length} kartu · {batch.design === "green" ? "Hijau" : "Biru"} v{batch.template_version}</summary>
+              <ul className="mt-2 list-disc pl-5">{batch.cards.map((card, index) => <li key={index}>{card.name} · {card.number}</li>)}</ul>
+            </details>)}
+        </div>}
+      </div>}
+      <button type="button" disabled={!valid || !sourcesReady || printing} onClick={() => void print()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{printing ? "Menyiapkan cetak…" : `Cetak ${cards.length} kartu`}</button>
     </section>
   </div>;
 }

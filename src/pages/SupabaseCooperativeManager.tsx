@@ -414,7 +414,7 @@ export function SupabaseCooperativeManager() {
   if (!isModuleAccessible(role as UserRole, "cooperative", user?.modulePermissions)) return <div className="mx-auto max-w-3xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">Modul Koperasi belum diberikan kepada akun ini.</div>;
 
   return <main className="mx-auto max-w-7xl space-y-6 pb-10">
-    {printWallet && <PrintableCardsDialog cards={[{ kind: "wallet", name: printWallet.student,
+    {printWallet && <PrintableCardsDialog cards={[{ kind: "wallet", sourceId: printWallet.id, name: printWallet.student,
       number: printWallet.nis ? "NIS " + printWallet.nis : "", detail: printWallet.grade, walletId: printWallet.id }]}
       onClose={() => setPrintWallet(null)} />}
     {activeTab === "wallets" && canPrintWalletCard && <section className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-800">

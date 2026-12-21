@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { listAcademicAttendanceClasses, getAcademicClassAttendance, saveAcademicClassAttendance } from "./src/server/supabaseAcademic";
 import { academicClassAttendanceTrend } from "./src/server/supabaseAcademic";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
+import { isPrintableCardKind, listPrintableCardHistory, recordPrintableCards, PrintableCardHistoryError } from "./src/server/printableCardHistory";
 import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
@@ -1321,6 +1322,50 @@ async function startServer() {
       throw new SupabaseAlumniError(403, "Akun ini tidak memiliki izin untuk bagian, tindakan, atau data Alumni tersebut.");
     }
   };
+
+  const printableCardActor = async (uid: string, kind: "student" | "alumni" | "wallet") => {
+    if (!uid) throw new PrintableCardHistoryError(401, "Autentikasi diperlukan.");
+    if (kind === "student") {
+      if (!masterDataRuntimeEnabled) throw new PrintableCardHistoryError(503, FEATURE_UNAVAILABLE_MESSAGE);
+      const actor = await loadMasterDataActor(uid, "master-data");
+      requireMasterDataAdmin(actor);
+      for (const permission of ["master-data.tab.students", "master-data.action.print-student-card"]) requireActorRolePermission(actor, permission);
+      return actor;
+    }
+    if (kind === "alumni") {
+      if (!alumniRuntimeEnabled) throw new PrintableCardHistoryError(503, FEATURE_UNAVAILABLE_MESSAGE);
+      const actor = await loadAlumniActor(uid);
+      requireAlumniPermission(actor, "alumni.action.print-card");
+      return actor;
+    }
+    if (!cooperativeRuntimeEnabled) throw new PrintableCardHistoryError(503, FEATURE_UNAVAILABLE_MESSAGE);
+    const actor = await loadCooperativeActor(uid);
+    requireCooperativePermission(actor, "cooperative.action.print-wallet-card");
+    return actor;
+  };
+  const printableCardRouteError = (res: express.Response, error: unknown) => {
+    if (error instanceof PrintableCardHistoryError || error instanceof SupabaseOnboardingError
+      || error instanceof SupabaseAlumniError || error instanceof SupabaseCooperativeError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    return res.status(503).json({ error: "Riwayat kartu belum dapat diproses." });
+  };
+  app.get("/api/printable-cards/:kind/history", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (!isPrintableCardKind(req.params.kind)) throw new PrintableCardHistoryError(400, "Jenis kartu tidak valid.");
+      const actor = await printableCardActor(String((req as any).user?.uid || ""), req.params.kind);
+      return res.json({ batches: await listPrintableCardHistory(actor.tenantId, req.params.kind) });
+    } catch (error) { return printableCardRouteError(res, error); }
+  });
+  app.post("/api/printable-cards/:kind/requests", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (!isPrintableCardKind(req.params.kind)) throw new PrintableCardHistoryError(400, "Jenis kartu tidak valid.");
+      const actor = await printableCardActor(String((req as any).user?.uid || ""), req.params.kind);
+      return res.json(await recordPrintableCards(actor.tenantId, actor.uid, req.params.kind, req.body));
+    } catch (error) { return printableCardRouteError(res, error); }
+  });
 
   app.get("/api/alumni", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");

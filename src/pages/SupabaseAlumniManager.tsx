@@ -206,7 +206,7 @@ export function SupabaseAlumniManager() {
       {tab === "directory" ? <>
       {canPrintCards && filteredAlumni.length > 0 && <div className="flex items-center gap-3">
         <button type="button" disabled={filteredAlumni.length > 100} className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50 dark:border-slate-700"
-          onClick={() => setPrintCards(filteredAlumni.map(a => ({ kind: "alumni", name: a.name, number: a.nis, detail: "Angkatan " + a.graduationYear })))}>
+          onClick={() => setPrintCards(filteredAlumni.map(a => ({ kind: "alumni", sourceId: a.id, name: a.name, number: a.nis, detail: "Angkatan " + a.graduationYear })))}>
           Cetak kartu alumni ({filteredAlumni.length})
         </button>
         {filteredAlumni.length > 100 && <span className="text-xs">Persempit pencarian hingga maksimal 100 alumni.</span>}

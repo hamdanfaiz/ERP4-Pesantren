@@ -29,6 +29,16 @@ const bundle = await build({
     import { LetterPrintPreview } from "./src/components/LetterPrintPreview";
     import { reportLetterhead, entityReportLetterhead } from "./src/utils/reportLetterhead";
     import { PrintableCardFace, PrintableCardsDialog, cardStyles, printCardGrid } from "./src/components/PrintableCardsDialog";
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = async (url, options) => {
+      if (typeof url !== "string" || !url.startsWith("/api/printable-cards/")) return originalFetch(url, options);
+      if (url.endsWith("/history")) return Response.json({batches:[]});
+      const request = JSON.parse(options.body);
+      window.lastCardRequest = request;
+      return Response.json({version:1, design:request.design, institution:"Pesantren Uji",
+        cards:request.sources.map((sourceId,index)=>({kind:"student",sourceId,name:index ? "Santri Kedua" : "Santri Uji",
+          number:index ? "NIS 456" : "NIS 123",hasPhoto:request.photos[index]}))});
+    };
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
     import { Pph23Estimator } from "./src/components/Pph23Estimator";
     import { PphFinalRentEstimator } from "./src/components/PphFinalRentEstimator";
@@ -57,8 +67,8 @@ const bundle = await build({
     function PhotoDialogFixture() {
       const [open, setOpen] = React.useState(false);
       return <div id="photo-dialog-fixture"><button onClick={()=>setOpen(true)}>Buka kartu</button>
-        {open && <PrintableCardsDialog cards={[{kind:"student",name:"Santri Uji",number:"123"},
-          {kind:"wallet",name:"Santri Kedua",number:"456",walletId:"a1700000-0000-4000-8000-000000000031"}]} onClose={()=>setOpen(false)} />}</div>;
+        {open && <PrintableCardsDialog cards={[{kind:"student",sourceId:"a1700000-0000-4000-8000-000000000031",name:"Santri Uji",number:"NIS 123"},
+          {kind:"student",sourceId:"a1700000-0000-4000-8000-000000000032",name:"Santri Kedua",number:"NIS 456"}]} onClose={()=>setOpen(false)} />}</div>;
     }
     createRoot(document.getElementById("root")).render(<>
       <PhotoDialogFixture />
@@ -112,7 +122,11 @@ const bundle = await build({
   plugins: [{ name: "report-font-url", setup(builder) {
     builder.onResolve({ filter: /useReportLetterhead$/ }, args => args.importer.endsWith("PrintableCardsDialog.tsx")
       ? { path: "card-letterhead", namespace: "card-fixture" } : undefined);
-    builder.onLoad({ filter: /.*/, namespace: "card-fixture" }, () => ({ contents: 'export function useReportLetterhead() { return { name: "Pesantren Uji" }; }', loader: "js" }));
+    builder.onResolve({ filter: /authSession$/ }, args => args.importer.endsWith("PrintableCardsDialog.tsx")
+      ? { path: "card-auth", namespace: "card-fixture" } : undefined);
+    builder.onLoad({ filter: /.*/, namespace: "card-fixture" }, args => ({ contents: args.path === "card-auth"
+      ? 'export async function getAccessToken() { return "fixture-token"; }'
+      : 'export function useReportLetterhead() { return { name: "Pesantren Uji" }; }', loader: "js" }));
     builder.onResolve({ filter: /Amiri-Regular\.ttf\?url$/ }, () => ({ path: "font", namespace: "fixture" }));
     builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({ contents: 'export default "/font.ttf"', loader: "js" }));
   } }],
@@ -227,6 +241,8 @@ try {
   await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\')?.remove()');
   await evaluate('document.querySelector("#photo-dialog-fixture button").click()');
   await wait(() => evaluate('Boolean(document.querySelector(\'[aria-label="Pratinjau kartu"] input[type="file"]\'))'), "Dialog foto kartu");
+  await evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"] button[aria-expanded]\').click()');
+  await wait(() => evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"]\').textContent.includes("Belum ada permintaan cetak")'), "Riwayat kartu");
   await evaluate(`(async () => {
     const canvas = document.createElement("canvas"); canvas.width=80; canvas.height=100;
     canvas.getContext("2d").fillRect(0,0,80,100);
@@ -253,7 +269,11 @@ try {
   assert.equal(await evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"] > button\').disabled'), true);
   await evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"] [role="alert"] button\').click()');
   await wait(() => evaluate('!document.querySelector(\'[aria-label="Pratinjau kartu"] > button\').disabled'), "Cetak tanpa foto kedua");
-  await evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"] > button\').click(); document.querySelector(\'iframe[title="Cetak kartu"]\').contentWindow.print=()=>{}');
+  await evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"] > button\').click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'iframe[title="Cetak kartu"]\'))'), "Pratinjau cetak tersiapkan");
+  await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').contentWindow.print=()=>{}');
+  assert.deepEqual(await evaluate('window.lastCardRequest.photos'), [true,false]);
+  assert.equal(await evaluate('JSON.stringify(window.lastCardRequest).includes("data:image")'), false);
   assert.equal(await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').contentDocument.querySelectorAll(".erp-card-photo").length'), 1);
   await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').remove(); document.querySelector(\'[aria-label="Pratinjau kartu"] button\').click()');
   // Exercise controlled tax forms in an isolated browser, without calling an API.

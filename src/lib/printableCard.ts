@@ -1,5 +1,6 @@
 export type PrintableCard = {
   kind: "student" | "alumni" | "wallet";
+  sourceId?: string;
   name: string;
   number: string;
   detail?: string;
