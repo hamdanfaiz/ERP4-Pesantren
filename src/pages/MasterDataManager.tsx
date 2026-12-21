@@ -1607,7 +1607,7 @@ export function MasterDataManager() {
   }
 
   return (
-    <div className="space-y-6 max-w-7xl w-full mx-auto pb-12 relative">
+    <div className="@container space-y-6 max-w-7xl w-full mx-auto pb-12 relative">
       {notification && (
         <ERPNotice
           tone={notification.type}
@@ -1817,7 +1817,7 @@ export function MasterDataManager() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {["NIS dan nomor pendaftaran", "Nomor pegawai", "Gedung, kamar, dan kelas", "Dokumen dan kuitansi", "Aset, persediaan, dan wakaf", "Laundry, koperasi, dan marketplace"].map((label) => <div key={label} className="rounded-xl border border-slate-200 p-4 text-sm font-medium text-slate-700 dark:border-white/10 dark:text-slate-200">{label}</div>)}
         </div>
-      </section>) : <div className="bg-white/[0.02] rounded-2xl shadow-sm border border-slate-200 dark:border-white/5 overflow-hidden flex flex-col md:flex-row min-h-[600px] relative print:border-none print:shadow-none print:bg-transparent print:min-h-0 print:block">
+      </section>) : <div className="bg-white/[0.02] rounded-2xl shadow-sm border border-slate-200 dark:border-white/5 overflow-hidden flex flex-col @2xl:flex-row min-h-[600px] relative print:border-none print:shadow-none print:bg-transparent print:min-h-0 print:block">
         {/* Left Sidebar / Sub-nav */}
         <ERPCategoryNavigation categories={visibleSubTabs} value={activeSubTab} onChange={(sub) => {
             setSelectedSubTab(sub);
