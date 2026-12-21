@@ -717,6 +717,9 @@ jobs:
       - name: Verify all module navigation and standard tabs in isolated Chrome
         run: node scripts/test-module-navigation-browser-uat.mjs
 
+      - name: Verify hierarchical navigation on desktop and mobile
+        run: node scripts/test-hierarchical-navigation-browser.mjs
+
       - name: Verify role, field and tab permissions in isolated Chrome
         run: ERP4_SUPABASE_TEST_TARGET=local ERP4_RBAC_BROWSER_LOCAL_UAT=true node scripts/test-rbac-browser-uat.mjs
 
