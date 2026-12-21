@@ -88,7 +88,31 @@ async function connectPage(debugPort, origin, { email, password }) {
   };
   const button = (label) => `Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === ${JSON.stringify(label)} && b.getClientRects().length > 0)`;
   const hasButton = (label) => evaluate(`Boolean(${button(label)})`);
+  // Inspect every permitted category through the same group controls used by the UI.
+  const section = async (label, activate = false) => evaluate(`(async () => {
+    const label = ${JSON.stringify(label)}, activate = ${JSON.stringify(activate)};
+    const groupButtons = () => Array.from(document.querySelectorAll('main [data-erp-section-groups] button'));
+    const categoryButtons = () => Array.from(document.querySelectorAll('main .erp-section-navigation button'))
+      .filter(b => b.getClientRects().length > 0);
+    const pause = () => new Promise(resolve => setTimeout(resolve, 60));
+    const groups = groupButtons();
+    const originalGroup = groups.find(b => b.getAttribute('aria-pressed') === 'true')?.textContent.trim();
+    const originalCategory = categoryButtons().find(b => b.getAttribute('aria-current') === 'page')?.textContent.trim();
+    for (const group of groups) {
+      group.click(); await pause();
+      const found = categoryButtons().find(b => b.textContent.trim() === label);
+      if (found && activate) { found.click(); return true; }
+      if (found) {
+        groupButtons().find(b => b.textContent.trim() === originalGroup)?.click(); await pause();
+        categoryButtons().find(b => b.textContent.trim() === originalCategory)?.click(); return true;
+      }
+    }
+    groupButtons().find(b => b.textContent.trim() === originalGroup)?.click(); await pause();
+    categoryButtons().find(b => b.textContent.trim() === originalCategory)?.click(); return false;
+  })()`);
+  const hasSection = async label => await hasButton(label) || await section(label);
   const click = async (label) => {
+    if (!(await hasButton(label)) && await section(label, true)) return;
     await waitFor(() => evaluate(`Boolean(${button(label)} && !(${button(label)}).disabled)`),
       `Button ${label} was not available.`, 25000);
     await evaluate(`${button(label)}.click()`);
@@ -118,7 +142,7 @@ async function connectPage(debugPort, origin, { email, password }) {
     await waitFor(hasNotifications, 'Notification control was not available.');
     await evaluate(`${notificationButton}.click()`);
   };
-  return { hasButton, click, hasNotifications, clickNotifications, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`),
+  return { hasButton, hasSection, click, hasNotifications, clickNotifications, hasText: (value) => evaluate(`document.body.innerText.includes(${JSON.stringify(value)})`),
     hasHeading: (value) => evaluate(`Array.from(document.querySelectorAll('main h1')).some(h => h.textContent.trim() === ${JSON.stringify(value)})`),
     hasTableText: (value) => evaluate(`Array.from(document.querySelectorAll('td,th')).some(td => td.textContent.includes(${JSON.stringify(value)}))`), focus: async () => {
     await command('Page.bringToFront');
@@ -301,7 +325,7 @@ try {
 
   const teacher = await createAccount('ustadz');
   const baseline = await connectPage(debugPort, origin, teacher);
-  assert.equal(await baseline.hasButton('Pencapaian Tahfidz'), true, 'Default Ustadz permission shows the tab.');
+  assert.equal(await baseline.hasSection('Pencapaian Tahfidz'), true, 'Default Ustadz permission shows the tab.');
   assert.equal(await baseline.hasButton('Input Setoran'), true, 'Default Ustadz permission shows the action.');
   const savePermissions = async (permissions) => {
     const update = await admin.from('profiles').update({ module_permissions: permissions })
@@ -311,17 +335,17 @@ try {
   };
   await savePermissions({ 'tahfidz.tab.badges': false, 'tahfidz.action.record-setoran': false });
   await baseline.focus();
-  await waitFor(async () => !(await baseline.hasButton('Pencapaian Tahfidz'))
-    && !(await baseline.hasButton('Input Setoran')) && await baseline.hasButton('Riwayat Setoran'),
+  await waitFor(async () => !(await baseline.hasSection('Pencapaian Tahfidz'))
+    && !(await baseline.hasButton('Input Setoran')) && await baseline.hasSection('Riwayat Setoran'),
   'The open session did not refresh its permissions on focus.');
   const restricted = await connectPage(debugPort, origin, teacher);
-  assert.equal(await restricted.hasButton('Pencapaian Tahfidz'), false, 'The restricted tab must be hidden after login.');
+  assert.equal(await restricted.hasSection('Pencapaian Tahfidz'), false, 'The restricted tab must be hidden after login.');
   assert.equal(await restricted.hasButton('Input Setoran'), false, 'The restricted action must be hidden after login.');
-  assert.equal(await restricted.hasButton('Riwayat Setoran'), true, 'An allowed tab must remain visible.');
+  assert.equal(await restricted.hasSection('Riwayat Setoran'), true, 'An allowed tab must remain visible.');
   await restricted.close();
   await savePermissions({});
   await baseline.focus();
-  await waitFor(async () => await baseline.hasButton('Pencapaian Tahfidz') && await baseline.hasButton('Input Setoran'),
+  await waitFor(async () => await baseline.hasSection('Pencapaian Tahfidz') && await baseline.hasButton('Input Setoran'),
     'The open session did not refresh restored permissions.');
   await baseline.close();
   const { learner, guardian, studentId, otherStudentId } = await createLearnerAndGuardian();
@@ -364,13 +388,13 @@ try {
   const learnerPage = await connectPage(debugPort, origin, learner);
   assert.equal(await learnerPage.hasNotifications(), false, 'Learners without communication access cannot open notifications.');
   assert.equal(await learnerPage.hasButton('Input Setoran'), false, 'Santri cannot record staff submissions.');
-  assert.equal(await learnerPage.hasButton('Portal Wali Santri'), false, 'Santri cannot access the guardian tab.');
-  assert.equal(await learnerPage.hasButton('Penilaian Antar-Santri'), true, 'Santri can access peer review.');
+  assert.equal(await learnerPage.hasSection('Portal Wali Santri'), false, 'Santri cannot access the guardian tab.');
+  assert.equal(await learnerPage.hasSection('Penilaian Antar-Santri'), true, 'Santri can access peer review.');
   await learnerPage.close();
   const guardianPage = await connectPage(debugPort, origin, guardian);
   assert.equal(await guardianPage.hasButton('Input Setoran'), false, 'Wali cannot record staff submissions.');
-  assert.equal(await guardianPage.hasButton('Portal Wali Santri'), true, 'Wali can access the guardian tab.');
-  assert.equal(await guardianPage.hasButton('Penilaian Antar-Santri'), false, 'Wali cannot access peer review.');
+  assert.equal(await guardianPage.hasSection('Portal Wali Santri'), true, 'Wali can access the guardian tab.');
+  assert.equal(await guardianPage.hasSection('Penilaian Antar-Santri'), false, 'Wali cannot access peer review.');
   await guardianPage.click('Portal Wali Santri');
   await waitFor(() => guardianPage.hasText('Santri UAT Browser'), 'Guardian portal did not display the linked student.');
   assert.equal(await guardianPage.hasText('Santri Pembanding UAT'), false, 'Guardian portal excludes unlinked students.');
