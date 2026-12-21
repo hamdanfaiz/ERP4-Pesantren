@@ -1,8 +1,9 @@
 import React from "react";
-import { financialReportVisuals, monthlyAccountingActivity, monthlyActivityChart, type FinancialVisualSource, type ReportVisualSeries } from "../utils/accountingReportVisuals";
+import { financialReportVisuals, financialVisualSource, monthlyAccountingActivity, monthlyActivityChart, type FinancialVisualSource, type ReportVisualSeries, type VisualSourceEntry } from "../utils/accountingReportVisuals";
 
-function VisualPanel({ title, series, formatAmount }: {
+function VisualPanel({ title, series, formatAmount, canTrace, onTrace }: {
   title: string; series: ReportVisualSeries | null; formatAmount: (value: string) => string;
+  canTrace: (label: string, amount: string) => boolean; onTrace: (label: string) => void;
 }) {
   if (!series) return null;
   return <figure className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
@@ -18,23 +19,43 @@ function VisualPanel({ title, series, formatAmount }: {
           {series.zero > 0 && series.zero < 100 &&
             <span className="absolute inset-y-0 w-px bg-slate-500" style={{ left: `${series.zero}%` }} />}
         </div>
+        {canTrace(point.label, point.amount) && <button type="button" className="text-xs font-medium text-emerald-700 underline dark:text-emerald-300"
+          onClick={() => onTrace(point.label)} aria-label={`Lihat rincian ${point.label}`}>Lihat rincian</button>}
       </div>)}
     </div>
   </figure>;
 }
 
-export function FinancialReportVisuals({ report, formatAmount }: {
-  report: FinancialVisualSource; formatAmount: (value: string) => string;
+export function FinancialReportVisuals({ report, formatAmount, onAccount }: {
+  report: FinancialVisualSource; formatAmount: (value: string) => string; onAccount?: (entry: VisualSourceEntry) => void;
 }) {
+  const [selection, setSelection] = React.useState<{ panel: string; label: string } | null>(null);
+  const detailRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => { if (selection && detailRef.current) detailRef.current.focus(); }, [selection]);
   if (!Array.isArray(report.rows) || !report.rows.length) {
     return <p className="text-sm text-slate-600 dark:text-slate-300">Belum ada akun terpetakan dalam laporan ini.</p>;
   }
   const activity = monthlyAccountingActivity(report);
   const chart = activity ? monthlyActivityChart(activity) : null;
+  const panels = financialReportVisuals(report);
+  const selectedPoint = panels.find(p => p.title === selection?.panel)?.series.points.find(p => p.label === selection?.label);
+  const detail = selection && selectedPoint ? financialVisualSource(report, selection.panel, selection.label, selectedPoint.amount) : null;
   return <section aria-label="Ringkasan visual laporan" className="space-y-2">
     <div className="grid gap-3 md:grid-cols-2">
-      {financialReportVisuals(report).map(panel => <VisualPanel key={panel.title} {...panel} formatAmount={formatAmount} />)}
+      {panels.map(panel => <VisualPanel key={panel.title} {...panel} formatAmount={formatAmount}
+        canTrace={(label, amount) => Boolean(financialVisualSource(report, panel.title, label, amount))}
+        onTrace={label => setSelection({ panel: panel.title, label })} />)}
     </div>
+    {detail && <section ref={detailRef} tabIndex={-1} aria-label="Rincian sumber ringkasan" className="space-y-3 rounded-xl border border-slate-300 p-4 dark:border-slate-700">
+      <header className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Rincian · {detail.title}</h4>
+        <button type="button" className="text-sm underline" onClick={() => setSelection(null)}>Tutup rincian</button></header>
+      <p className="text-sm">{detail.basis} · Total {formatAmount(detail.total)}</p>
+      {!detail.entries.length && <p className="text-sm">Tidak ada kontribusi pada cakupan ini.</p>}
+      <ul className="divide-y divide-slate-300 dark:divide-slate-700">{detail.entries.map(entry => <li key={entry.key} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+        <span>{entry.journal ? `Jurnal ${entry.journal} · ${entry.label}` : entry.label}</span><span className="tabular-nums">{formatAmount(entry.amount)}</span>
+        {entry.account && onAccount && <button type="button" className="underline" onClick={() => onAccount(entry)}>Lihat jurnal</button>}
+      </li>)}</ul>
+    </section>}
     {chart && activity && <figure className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
       <figcaption className="font-semibold">Penghasilan dan beban bulanan</figcaption>
       <div className="flex flex-wrap gap-4 text-sm"><span className="text-emerald-700 dark:text-emerald-300">● Penghasilan</span>

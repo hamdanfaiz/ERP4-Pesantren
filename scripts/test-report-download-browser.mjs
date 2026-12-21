@@ -27,6 +27,7 @@ const bundle = await build({
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
     import { financialReportVisuals, financialVisualNotice } from "./src/utils/accountingReportVisuals";
+    import { FinancialReportVisuals } from "./src/components/FinancialReportVisuals";
     import { documentLetterTable, unitReportLetterhead } from "./src/lib/documentLetter";
     import { LetterPrintPreview } from "./src/components/LetterPrintPreview";
     import { reportLetterhead, entityReportLetterhead } from "./src/utils/reportLetterhead";
@@ -116,6 +117,13 @@ const bundle = await build({
           {kind:"student",sourceId:"a1700000-0000-4000-8000-000000000032",name:"Santri Kedua",number:"NIS 456"}]} onClose={()=>setOpen(false)} />}</div>;
     }
     createRoot(document.getElementById("root")).render(<>
+      <div id="financial-source-fixture"><FinancialReportVisuals formatAmount={v=>v}
+        report={{profile:"sak_ep",assets:"100",liabilities:"30",netAssetsIncludingResult:"70",periodIncome:"40",periodExpense:"10",
+          rows:[{accountId:"a",code:"1",label:"Kas",section:"asset",closing:"100",movement:"20"},
+            {accountId:"l",code:"2",label:"Utang",section:"liability",closing:"30",movement:"0"},
+            {accountId:"i",code:"4",label:"Pendapatan",section:"income",closing:"40",movement:"40"},
+            {accountId:"e",code:"5",label:"Beban",section:"expense",closing:"10",movement:"10"}]}}
+        onAccount={entry=>{window.selectedFinancialAccount=entry.account}} /></div>
       <PhotoDialogFixture />
       <AcademicPreviewFixture />
       <div id="letter-preview"><LetterPrintPreview letterhead={branded} title="Pratinjau Uji" number="001/UJI"
@@ -225,6 +233,15 @@ try {
   await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  await evaluate('document.querySelector(\'#financial-source-fixture [aria-label="Lihat rincian Laba / rugi"]\').click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'#financial-source-fixture [aria-label="Rincian sumber ringkasan"]\'))'), "Rincian grafik keuangan");
+  assert.match(await evaluate('document.querySelector(\'#financial-source-fixture [aria-label="Rincian sumber ringkasan"]\').textContent'), /Pendapatan.*Beban/);
+  await evaluate('document.querySelector(\'#financial-source-fixture [aria-label="Rincian sumber ringkasan"] li button\').click()');
+  await wait(() => evaluate('window.selectedFinancialAccount === "i"'), "Jurnal akun sumber");
+  assert.equal(await evaluate('window.selectedFinancialAccount'), "i");
+  await evaluate('document.querySelector(\'#financial-source-fixture [aria-label="Rincian sumber ringkasan"] header button\').click()');
+  await wait(() => evaluate('!document.querySelector(\'#financial-source-fixture [aria-label="Rincian sumber ringkasan"]\')'), "Tutup rincian");
+  assert.equal(await evaluate('Boolean(document.querySelector(\'#financial-source-fixture [aria-label="Rincian sumber ringkasan"]\'))'), false);
   await evaluate('document.querySelector("#academic-preview-fixture button").click()');
   await wait(() => evaluate('Boolean(document.querySelector("#academic-preview-fixture dialog[open]"))'), "Pratinjau rapor");
   const academicPreview = await evaluate('document.querySelector("#academic-preview-fixture dialog").textContent');

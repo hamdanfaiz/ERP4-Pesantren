@@ -7,6 +7,56 @@ export type FinancialVisualSource = {
   monthlyActivity?: unknown;
 };
 export type FinancialVisual = { title: string; series: ReportVisualSeries };
+export type VisualSourceEntry = { key: string; label: string; amount: string; account?: string; fund?: string; journal?: string };
+export type VisualSourceDetail = { title: string; basis: string; total: string; entries: VisualSourceEntry[] };
+
+// Use the same signed sections as accounting_report_preview. Only offer a
+// breakdown when its exact total reconciles with the displayed figure.
+export function financialVisualSource(report: FinancialVisualSource, panel: string, label: string, amount: string): VisualSourceDetail | null {
+  if (!/^-?\d+$/.test(amount)) return null;
+  const income = ["income_without", "income_with", "income"];
+  const expense = ["expense_without", "expense_with", "expense"];
+  const net = ["net_without", "net_with", "equity", ...income, "oci"];
+  const equityLabel = report.profile === "sak_emkm" || report.profile === "sak_ep" ? "Ekuitas" : "Aset neto";
+  const definitions: Record<string, { basis: "closing" | "movement"; plus: string[]; minus?: string[] }> = {
+    "Posisi keuangan:Aset": { basis: "closing", plus: ["asset"] },
+    "Posisi keuangan:Liabilitas": { basis: "closing", plus: ["liability"] },
+    ["Posisi keuangan:" + equityLabel]: { basis: "closing", plus: net, minus: expense },
+    "Kinerja periode:Penghasilan": { basis: "movement", plus: income },
+    "Kinerja periode:Beban": { basis: "movement", plus: expense },
+    ["Kinerja periode:" + (equityLabel === "Ekuitas" ? "Laba / rugi" : "Surplus / defisit")]:
+      { basis: "movement", plus: income, minus: expense },
+  };
+  const entries: VisualSourceEntry[] = [];
+  let basis: string;
+  if (panel === "Arus kas neto per aktivitas") {
+    const category: Record<string, string> = { Operasi: "operating", Investasi: "investing", Pendanaan: "financing" };
+    if (!category[label] || !Array.isArray(report.cashFlows)) return null;
+    basis = "Arus kas neto";
+    for (const f of report.cashFlows) {
+      if (!f || f.category !== category[label]) continue;
+      if (typeof f.receipt !== "string" || typeof f.payment !== "string" || !/^\d+$/.test(f.receipt) || !/^\d+$/.test(f.payment)
+        || typeof f.journalId !== "string" || !Number.isSafeInteger(f.lineNo)) return null;
+      const value = BigInt(f.receipt) - BigInt(f.payment);
+      if (value) entries.push({ key: f.journalId + ":" + f.lineNo, label: "Baris " + f.lineNo, journal: f.journalId, amount: String(value) });
+    }
+  } else {
+    const def = definitions[panel + ":" + label];
+    if (!def || !Array.isArray(report.rows)) return null;
+    basis = def.basis === "closing" ? "Saldo akhir" : "Mutasi periode";
+    for (const item of report.rows) {
+      if (!item || typeof item !== "object") return null;
+      const r = item as Record<string, any>;
+      if (!def.plus.includes(r.section) && !def.minus?.includes(r.section)) continue;
+      if (typeof r[def.basis] !== "string" || !/^-?\d+$/.test(r[def.basis]) || typeof r.accountId !== "string") return null;
+      const value = BigInt(r[def.basis]) * (def.minus?.includes(r.section) ? -1n : 1n);
+      if (value) entries.push({ key: r.accountId + ":" + (r.fundId || ""), label: `${r.code} · ${r.label}`,
+        account: r.accountId, fund: r.fundId || "", amount: String(value) });
+    }
+  }
+  if (entries.reduce((sum, entry) => sum + BigInt(entry.amount), 0n) !== BigInt(amount)) return null;
+  return { title: label, basis, total: amount, entries };
+}
 export const formatVisualRupiah = (amount: string) => "Rp " + BigInt(amount).toLocaleString("id-ID");
 
 export type MonthlyActivity = { month: string; income: string; expense: string; net: string; lines: number };

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, withMonthlyAccountingActivity } from "../src/utils/accountingReportExport";
-import { accountingVisualSeries, cashFlowVisualSeries, monthlyAccountingActivity, monthlyActivityChart } from "../src/utils/accountingReportVisuals";
+import { accountingVisualSeries, cashFlowVisualSeries, financialVisualSource, monthlyAccountingActivity, monthlyActivityChart } from "../src/utils/accountingReportVisuals";
 import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
 import { documentLetterTable, initialLetterheadUnit, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
 import { academicClassReportTable, academicReportCardTable } from "../src/lib/academicReportExport";
@@ -367,6 +367,20 @@ const financialSheet = strFromU8(unzipSync(accountingWorkbook({ title: "Laporan"
   headers: ["Akun"], rows: [] }))["xl/worksheets/sheet1.xml"]);
 for (const value of ["Yayasan Uji", "Unit A", "Dana B", "Versi templat", "Disetujui"]) assert.ok(financialSheet.includes(value), value);
 const font = readFileSync("src/assets/fonts/Amiri-Regular.ttf");
+const traceReport = { profile: "sak_ep", rows: [
+  { accountId: "a", fundId: null, code: "1", label: "Kas", section: "asset", closing: "100", movement: "40" },
+  { accountId: "i", code: "4", label: "Pendapatan", section: "income", closing: "90", movement: "70" },
+  { accountId: "e", code: "5", label: "Beban", section: "expense", closing: "30", movement: "20" },
+  { accountId: "o", code: "6", label: "Komprehensif", section: "oci", closing: "5", movement: "5" },
+], cashFlows: [{ journalId: "j", lineNo: 1, category: "operating", receipt: "50", payment: "10" },
+  { journalId: "j", lineNo: 2, category: "internal", receipt: "10", payment: "0" }] };
+assert.equal(financialVisualSource(traceReport, "Posisi keuangan", "Aset", "100")?.entries[0].account, "a");
+assert.deepEqual(financialVisualSource(traceReport, "Posisi keuangan", "Ekuitas", "65")?.entries.map(e => e.amount), ["90", "-30", "5"]);
+assert.deepEqual(financialVisualSource(traceReport, "Kinerja periode", "Laba / rugi", "50")?.entries.map(e => e.amount), ["70", "-20"]);
+assert.equal(financialVisualSource(traceReport, "Kinerja periode", "Penghasilan", "71"), null);
+assert.equal(financialVisualSource(traceReport, "Arus kas neto per aktivitas", "Operasi", "40")?.entries[0].journal, "j");
+assert.equal(financialVisualSource(traceReport, "Arus kas neto per aktivitas", "Investasi", "0")?.entries.length, 0);
+assert.equal(financialVisualSource({ ...traceReport, rows: [{ ...traceReport.rows[0], closing: "bad" }] }, "Posisi keuangan", "Aset", "100"), null);
 assert.equal(createHash("sha256").update(font).digest("hex"), "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7");
 const pdf = new jsPDF();
 pdf.addFileToVFS("Amiri-Regular.ttf", font.toString("base64"));
