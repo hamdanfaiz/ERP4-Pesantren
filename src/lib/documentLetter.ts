@@ -14,7 +14,13 @@ export type DocumentLetter = {
   recipient: string | null; status: string; version: number; template: LetterTemplate | null; body: string | null;
   templateId?: string | null; templateVersion?: number | null;
   approval?: { name: string; at: string } | null;
+  unitLetterhead?: LetterheadUnit | null;
 };
+export type LetterheadUnit = { id: string; name: string; location: string };
+
+export function unitReportLetterhead(unit: LetterheadUnit): ReportLetterhead {
+  return { name: unit.name, address: unit.location || undefined };
+}
 
 export function documentLetterTable(letter: DocumentLetter, letterhead: ReportLetterhead | undefined): ExportTable {
   if (letter.status !== "approved" || !letter.version || !letter.body?.trim() || !letterhead) {

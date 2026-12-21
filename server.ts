@@ -177,6 +177,7 @@ import {
   listSupabaseDocumentRecords,
   listSupabaseLetterTemplates,
   listSupabaseLetterTemplateHistory,
+  listSupabaseLetterheadUnits,
   readSupabaseDocumentLetter,
   reserveSupabaseDocumentAttachmentUpload,
   saveSupabaseDocumentLetter,
@@ -3496,6 +3497,20 @@ async function startServer() {
     } catch (error) { return documentRouteError(res, error); }
   });
 
+  app.get("/api/document-letterhead-units", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!documentRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadDocumentActor(uid);
+      for (const permission of ["document.tab.outgoing", "document.field.correspondents", "document.field.summary", "document.action.select-letterhead"]) {
+        requireDocumentPermission(actor, permission);
+      }
+      return res.json({ units: await listSupabaseLetterheadUnits(actor.tenantId, actor.uid, actor.role) });
+    } catch (error) { return documentRouteError(res, error); }
+  });
+
   app.all("/api/document-letter-templates", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (req.method !== "GET" && req.method !== "POST") return res.status(405).end();
@@ -3537,6 +3552,7 @@ async function startServer() {
         return res.json(await readSupabaseDocumentLetter(actor.tenantId, actor.uid, actor.role, req.params.documentId));
       }
       requireDocumentPermission(actor, "document.action.create");
+      if (req.body?.headerUnitId != null) requireDocumentPermission(actor, "document.action.select-letterhead");
       const result = await saveSupabaseDocumentLetter(actor.tenantId, actor.uid, actor.role, req.params.documentId, req.body || {});
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return documentRouteError(res, error); }

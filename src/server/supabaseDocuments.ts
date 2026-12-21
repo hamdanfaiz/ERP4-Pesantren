@@ -100,12 +100,17 @@ export async function readSupabaseDocumentLetter(tenantId: string, actorId: stri
     .select("approver_name,approved_at").eq("tenant_id", tenantId).eq("document_id", documentId)
     .eq("letter_version", Number(data.version)).maybeSingle();
   if (imprintError) throwServiceError(imprintError, "Identitas persetujuan belum dapat dimuat.");
+  const { data: header, error: headerError } = await getClient().from("document_letter_unit_letterheads")
+    .select("unit_id,unit_name,unit_location").eq("tenant_id", tenantId).eq("document_id", documentId)
+    .eq("letter_version", Number(data.version)).maybeSingle();
+  if (headerError) throwServiceError(headerError, "Kop surat belum dapat dimuat.");
   return { ...data, templateId: link?.template_id || null, templateVersion: link?.template_version || null,
-    approval: imprint ? { name: imprint.approver_name, at: imprint.approved_at } : null };
+    approval: imprint ? { name: imprint.approver_name, at: imprint.approved_at } : null,
+    unitLetterhead: header ? { id: header.unit_id, name: header.unit_name, location: header.unit_location } : null };
 }
 
 export async function saveSupabaseDocumentLetter(tenantId: string, actorId: string, role: string, documentId: string,
-  input: { requestId?: unknown; version?: unknown; template?: unknown; body?: unknown; templateId?: unknown; templateVersion?: unknown }) {
+  input: { requestId?: unknown; version?: unknown; template?: unknown; body?: unknown; templateId?: unknown; templateVersion?: unknown; headerUnitId?: unknown }) {
   if (![tenantId, actorId, documentId, input?.requestId].every(isUuid) ||
     !Number.isSafeInteger(input?.version) || Number(input.version) < 0 ||
     !["custom", "notification", "invitation", "assignment"].includes(String(input.template)) ||
@@ -116,19 +121,24 @@ export async function saveSupabaseDocumentLetter(tenantId: string, actorId: stri
   if (input.templateId != null && (!isUuid(input.templateId) || !Number.isSafeInteger(input.templateVersion) || Number(input.templateVersion) < 1)) {
     throw new SupabaseDocumentError(400, "Referensi templat tidak valid.");
   }
-  const common = {
-    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: documentDbRole(role), p_document_id: documentId,
+  if (input.headerUnitId != null && !isUuid(input.headerUnitId)) throw new SupabaseDocumentError(400, "Kop unit tidak valid.");
+  const { data, error } = await getClient().rpc("save_tenant_letter_with_letterhead", {
+    p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role), p_document_id: documentId,
     p_request_id: input.requestId, p_expected_version: input.version, p_template: input.template, p_body: input.body,
-  };
-  const { data, error } = input.templateId
-    ? await getClient().rpc("save_tenant_letter_from_template", {
-      p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role), p_document_id: documentId,
-      p_request_id: input.requestId, p_expected_version: input.version, p_body: input.body,
-      p_template_id: input.templateId, p_template_version: input.templateVersion,
-    })
-    : await getClient().rpc("save_tenant_document_letter", common);
+    p_template_id: input.templateId || null, p_template_version: input.templateId ? input.templateVersion : null,
+    p_unit_id: input.headerUnitId || null,
+  });
   if (error) throwServiceError(error, "Surat belum dapat disimpan.");
   return data as { version: number; alreadyApplied: boolean };
+}
+
+export async function listSupabaseLetterheadUnits(tenantId: string, actorId: string, role: string) {
+  if (![tenantId, actorId].every(isUuid)) throw new SupabaseDocumentError(400, "Tenant tidak valid.");
+  const { data, error } = await getClient().rpc("list_tenant_letterhead_units", {
+    p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role),
+  });
+  if (error) throwServiceError(error, "Daftar kop unit belum dapat dimuat.");
+  return data as Array<{ id: string; name: string; location: string }>;
 }
 
 export async function listSupabaseLetterTemplates(tenantId: string, actorId: string, role: string) {

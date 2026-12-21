@@ -25,7 +25,7 @@ const bundle = await build({
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
-    import { documentLetterTable } from "./src/lib/documentLetter";
+    import { documentLetterTable, unitReportLetterhead } from "./src/lib/documentLetter";
     import { LetterPrintPreview } from "./src/components/LetterPrintPreview";
     import { reportLetterhead, entityReportLetterhead } from "./src/utils/reportLetterhead";
     import { PrintableCardFace, cardStyles, printCardGrid } from "./src/components/PrintableCardsDialog";
@@ -38,6 +38,8 @@ const bundle = await build({
     const logo="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
     const branded=reportLetterhead({schoolName:"Pesantren Uji",logoUrl:logo});
     if (entityReportLetterhead("Badan Lain",{schoolName:"Pesantren Uji",logoUrl:logo}).logoUrl) throw Error("Logo lintas badan hukum");
+    const unitHead=unitReportLetterhead({id:"unit",name:"Unit Uji",location:"Alamat Unit"});
+    if (unitHead.logoUrl || unitHead.name !== "Unit Uji" || unitHead.address !== "Alamat Unit") throw Error("Kop unit tidak sesuai");
     const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,status:"unpaid",dueDate:"2026-12-01"};
     const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
@@ -55,6 +57,7 @@ const bundle = await build({
     createRoot(document.getElementById("root")).render(<>
       <div id="letter-preview"><LetterPrintPreview letterhead={branded} title="Pratinjau Uji" number="001/UJI"
         recipient="Wali Uji" body={"Isi <b>surat</b>"} approvedBy="Admin Persetujuan" /></div>
+      <div id="unit-preview"><LetterPrintPreview letterhead={unitHead} title="Surat Unit" body="Isi unit" /></div>
       <div id="monthly"><Pph21MonthlyEstimator /></div><div id="annual"><Pph21AnnualEstimator /></div>
       <div id="pph23"><Pph23Estimator /></div><div id="ppn"><PpnEstimator /></div>
       <div id="pph-final-rent"><PphFinalRentEstimator /></div>
@@ -154,6 +157,9 @@ try {
   const previewText = await evaluate('document.querySelector("#letter-preview").textContent');
   assert.match(previewText, /Pratinjau Uji/); assert.match(previewText, /001\/UJI/);
   assert.match(previewText, /Isi <b>surat<\/b>/); assert.match(previewText, /Admin Persetujuan/);
+  const unitPreview = await evaluate('document.querySelector("#unit-preview").textContent');
+  assert.match(unitPreview, /Unit Uji/); assert.match(unitPreview, /Alamat Unit/);
+  assert.equal(await evaluate('document.querySelectorAll("#unit-preview img").length'), 0);
   await evaluate('document.querySelector("#letterhead button").click()');
   const printedHead = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.querySelector("header").textContent');
   assert.match(printedHead, /Pesantren Uji/); assert.match(printedHead, /Jalan Uji/); assert.match(printedHead, /uji@example.invalid/);

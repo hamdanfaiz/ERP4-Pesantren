@@ -1026,6 +1026,9 @@ assertRoutePermissions('app.post("/api/communication/tickets/:ticketId/status"',
 assertRoutePermissions('app.post("/api/communication/messages"', ["communication.tab.messages", "communication.action.send-message"]);
 assertRoutePermissions('app.post("/api/communication/messages/:messageId/status"', ["communication.tab.messages", "communication.action.update-message-status"]);
 assertRoutePermissions('app.post("/api/communication/templates"', ["communication.tab.templates", "communication.action.manage-templates"]);
+assertRoutePermissions('app.get("/api/document-letterhead-units"', ["document.tab.outgoing", "document.action.select-letterhead"]);
+assert.equal(isRolePermissionAllowed("Admin", "document.action.select-letterhead", { document: true, "document.action.select-letterhead": false }), false);
+assert.equal(isRolePermissionAllowed("Pegawai", "document.action.select-letterhead", { document: true, "document.action.select-letterhead": true }), false);
 assertRoutePermissions('app.post("/api/cbt/exams"', ["cbt.tab.exams", "cbt.field.student-roster", "cbt.action.manage-exams", "cbt.action.manage-assignments"]);
 assertRoutePermissions('app.post("/api/cbt/exams/:examId/start"', ["cbt.tab.student-exam", "cbt.action.start-exam", "cbt.action.save-answer", "cbt.action.submit-exam"]);
 assertRoutePermissions('app.post("/api/ppdb/candidates/search"', ["ppdb.tab.candidates", "projectPpdbCandidatePage"]);
