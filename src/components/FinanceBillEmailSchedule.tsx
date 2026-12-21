@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
+import { billReminderStatusLabels, summarizeBillReminderStatuses, type BillReminderStatus } from "../lib/billReminderStatus";
 
 type Bill = { id: string; santriName: string; type: string; period: string; status: string; dueDate?: string | null };
 type Job = { id: string; bill_id: string; scheduled_at: string; status: string; series_id?: string | null; occurrence?: number };
-const labels: Record<string, string> = {
-  queued: "Terjadwal", leased: "Diproses", sent: "Diterima penyedia", cancelled: "Dibatalkan",
-  failed: "Gagal", review: "Perlu ditinjau",
-};
+const labels: Record<string, string> = billReminderStatusLabels;
 export function FinanceBillEmailSchedule({ bills, timeZone, request }: {
   bills: Bill[]; timeZone: string; request: (path: string, init?: RequestInit) => Promise<Record<string, any>>;
 }) {
@@ -15,6 +13,7 @@ export function FinanceBillEmailSchedule({ bills, timeZone, request }: {
   const [selected, setSelected] = useState<string[]>([]), [seriesWhen, setSeriesWhen] = useState("");
   const [stepDays, setStepDays] = useState(7), [repeatCount, setRepeatCount] = useState(2);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const [statusFilter, setStatusFilter] = useState<BillReminderStatus | "all">("all");
   const load = useCallback(async () => {
     const data = await request("/api/finance/bill-email");
     setEnabled(data.enabled === true); setJobs(Array.isArray(data.jobs) ? data.jobs : []);
@@ -36,6 +35,8 @@ export function FinanceBillEmailSchedule({ bills, timeZone, request }: {
   }
   if (!enabled && !jobs.length) return null;
   const eligible = bills.filter(b => ["unpaid", "partial"].includes(b.status) && !!b.dueDate);
+  const { counts, unknown } = summarizeBillReminderStatuses(jobs);
+  const visibleJobs = statusFilter === "all" ? jobs : jobs.filter(job => job.status === statusFilter);
   const field = "rounded-lg border border-slate-500/50 bg-transparent p-2 text-sm";
   return <details className="rounded-xl border border-slate-500/40 p-4">
     <summary className="cursor-pointer font-semibold">Pengingat tagihan melalui email</summary>
@@ -92,7 +93,25 @@ export function FinanceBillEmailSchedule({ bills, timeZone, request }: {
         </form>
       </details>}
       {message && <p role="status" className="text-sm">{message}</p>}
-      {jobs.map(j => <div key={j.id} className="flex flex-wrap items-center gap-3 text-sm">
+      <div className="space-y-3 rounded-lg border border-slate-500/30 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">Status pengiriman</h3>
+          <button type="button" className={field} disabled={busy} onClick={async () => {
+            setBusy(true); setMessage("");
+            try { await load(); } catch (e) { setMessage((e as Error).message); } finally { setBusy(false); }
+          }}>Muat ulang status</button>
+        </div>
+        <p className="text-xs text-slate-500">Ringkasan dari maksimal 100 pengingat terbaru. Diterima penyedia berarti permintaan diterima untuk dikirim.</p>
+        <div className="flex flex-wrap gap-2" aria-label="Filter status pengingat">
+          <button type="button" className={field} aria-pressed={statusFilter === "all"} onClick={() => setStatusFilter("all")}>Semua ({jobs.length})</button>
+          {(Object.keys(billReminderStatusLabels) as BillReminderStatus[]).map(status => <button type="button" key={status}
+            className={field} aria-pressed={statusFilter === status} onClick={() => setStatusFilter(status)}>{labels[status]} ({counts[status]})</button>)}
+        </div>
+        {unknown > 0 && <p className="text-sm">Status lainnya ({unknown})</p>}
+        {(counts.failed > 0 || counts.review > 0) && <p className="text-sm">Periksa konfigurasi pengiriman dan status tagihan sebelum menjadwalkan pengingat berikutnya.</p>}
+        {!visibleJobs.length && <p className="text-sm">Belum ada pengingat untuk status ini.</p>}
+      </div>
+      {visibleJobs.map(j => <div key={j.id} className="flex flex-wrap items-center gap-3 text-sm">
         <span>{bills.find(b => b.id === j.bill_id)?.santriName || "Tagihan"} · {new Intl.DateTimeFormat("id-ID", { timeZone, dateStyle: "medium", timeStyle: "short" }).format(new Date(j.scheduled_at))} · {labels[j.status] || j.status}{j.series_id && ` · Pengingat ${(j.occurrence || 0) + 1}`}</span>
         {j.status === "queued" && <button className={field} disabled={busy} onClick={() => {
           if (window.confirm("Batalkan jadwal pengingat ini?")) void act({ action: "cancel", id: j.id });
