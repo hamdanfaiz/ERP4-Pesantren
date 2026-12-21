@@ -91,24 +91,57 @@ async function connectPage(debugPort, origin, { email, password }) {
   // Inspect every permitted category through the same group controls used by the UI.
   const section = async (label, activate = false) => evaluate(`(async () => {
     const label = ${JSON.stringify(label)}, activate = ${JSON.stringify(activate)};
-    const groupButtons = () => Array.from(document.querySelectorAll('main [data-erp-section-groups] button'));
-    const categoryButtons = () => Array.from(document.querySelectorAll('main .erp-section-navigation button'))
-      .filter(b => b.getClientRects().length > 0);
+    const visible = el => !!el && el.getClientRects().length > 0;
+    const groupSelect = () => document.querySelector('main [data-erp-group-select]');
+    const sectionSelect = () => document.querySelector('main [data-erp-section-select]');
+    const groupButtons = () => Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).filter(visible);
+    const categoryButtons = () => Array.from(document.querySelectorAll('main .erp-section-navigation button')).filter(visible);
+    const setSelect = (select, value) => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const groups = () => visible(groupSelect()) ? Array.from(groupSelect().options, o => o.textContent.trim())
+      : groupButtons().map(b => b.textContent.trim());
+    const currentGroup = () => visible(groupSelect()) ? groupSelect().selectedOptions[0]?.textContent.trim()
+      : groupButtons().find(b => b.getAttribute('aria-pressed') === 'true')?.textContent.trim();
+    const chooseGroup = name => {
+      if (visible(groupSelect())) {
+        const option = Array.from(groupSelect().options).find(o => o.textContent.trim() === name);
+        if (option) setSelect(groupSelect(), option.value);
+      } else groupButtons().find(b => b.textContent.trim() === name)?.click();
+    };
+    const currentCategory = () => visible(sectionSelect()) ? sectionSelect().selectedOptions[0]?.textContent.trim()
+      : categoryButtons().find(b => b.getAttribute('aria-current') === 'page')?.textContent.trim();
+    const chooseCategory = name => {
+      if (visible(sectionSelect())) {
+        const option = Array.from(sectionSelect().options).find(o => o.textContent.trim() === name);
+        if (!option) return false;
+        setSelect(sectionSelect(), option.value); return true;
+      }
+      const button = categoryButtons().find(b => b.textContent.trim() === name);
+      if (!button) return false;
+      button.click(); return true;
+    };
     const pause = () => new Promise(resolve => setTimeout(resolve, 60));
-    const groups = groupButtons();
-    const originalGroup = groups.find(b => b.getAttribute('aria-pressed') === 'true')?.textContent.trim();
-    const originalCategory = categoryButtons().find(b => b.getAttribute('aria-current') === 'page')?.textContent.trim();
-    for (const group of groups) {
-      group.click(); await pause();
-      const found = categoryButtons().find(b => b.textContent.trim() === label);
-      if (found && activate) { found.click(); return true; }
-      if (found) {
-        groupButtons().find(b => b.textContent.trim() === originalGroup)?.click(); await pause();
-        categoryButtons().find(b => b.textContent.trim() === originalCategory)?.click(); return true;
+    const originalGroup = currentGroup(), originalCategory = currentCategory();
+    for (const group of groups()) {
+      chooseGroup(group); await pause();
+      if (currentCategory() === label || (visible(sectionSelect())
+        ? Array.from(sectionSelect().options).some(o => o.textContent.trim() === label)
+        : categoryButtons().some(b => b.textContent.trim() === label))) {
+        if (activate) return chooseCategory(label);
+        if (originalGroup) { chooseGroup(originalGroup); await pause(); }
+        if (originalCategory) chooseCategory(originalCategory);
+        return true;
       }
     }
-    groupButtons().find(b => b.textContent.trim() === originalGroup)?.click(); await pause();
-    categoryButtons().find(b => b.textContent.trim() === originalCategory)?.click(); return false;
+    if (!groups().length && chooseCategory(label)) {
+      if (!activate && originalCategory) chooseCategory(originalCategory);
+      return true;
+    }
+    if (originalGroup) { chooseGroup(originalGroup); await pause(); }
+    if (originalCategory) chooseCategory(originalCategory);
+    return false;
   })()`);
   const hasSection = async label => await hasButton(label) || await section(label);
   const click = async (label) => {
