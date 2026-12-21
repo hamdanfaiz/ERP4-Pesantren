@@ -1,10 +1,11 @@
 import React from "react";
-import { accountingVisualSeries, type ReportVisualSeries } from "../utils/accountingReportVisuals";
+import { accountingVisualSeries, cashFlowVisualSeries, type ReportVisualSeries } from "../utils/accountingReportVisuals";
 
 type ReportValues = {
   assets?: unknown; liabilities?: unknown; netAssetsIncludingResult?: unknown;
   periodIncome?: unknown; periodExpense?: unknown; rows?: unknown[];
   profile?: string; unmapped?: number;
+  cashFlows?: unknown; untaggedCash?: number; invalidInternal?: number; cashReconciled?: boolean;
 };
 
 function VisualPanel({ title, series, formatAmount }: {
@@ -48,13 +49,19 @@ export function FinancialReportVisuals({ report, formatAmount }: {
     label: equity === "Ekuitas" ? "Laba / rugi" : "Surplus / defisit",
     amount: (BigInt(incomeBase.points[0].amount) - BigInt(incomeBase.points[1].amount)).toString(),
   }]) : null;
+  const cashFlow = cashFlowVisualSeries(report.cashFlows);
   return <section aria-label="Ringkasan visual laporan" className="space-y-2">
     <div className="grid gap-3 md:grid-cols-2">
       <VisualPanel title="Posisi keuangan" series={position} formatAmount={formatAmount} />
       <VisualPanel title="Kinerja periode" series={income} formatAmount={formatAmount} />
+      <VisualPanel title="Arus kas neto per aktivitas" series={cashFlow} formatAmount={formatAmount} />
     </div>
     {!!report.unmapped && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
       Ringkasan belum lengkap. Ada akun yang belum dipetakan.
     </p>}
+    {!!(report.untaggedCash || report.invalidInternal || report.cashReconciled === false) &&
+      <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+        Arus kas belum cocok. Periksa klasifikasi dan perpindahan kas internal.
+      </p>}
   </section>;
 }

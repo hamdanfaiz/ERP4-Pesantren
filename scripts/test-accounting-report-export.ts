@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
-import { accountingVisualSeries } from "../src/utils/accountingReportVisuals";
+import { accountingVisualSeries, cashFlowVisualSeries } from "../src/utils/accountingReportVisuals";
 import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
 import { documentLetterTable, initialLetterheadUnit, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
 import React from "react";
@@ -66,9 +66,22 @@ assert.deepEqual(accountingVisualSeries([{ label: "Nol", amount: "0" }]), {
 assert.equal(accountingVisualSeries([{ label: "Tidak tersedia", amount: null }]), null);
 assert.equal(accountingVisualSeries([{ label: "Tidak valid", amount: "12abc" }]), null);
 assert.equal(accountingVisualSeries([{ label: "Tidak presisi", amount: Number.MAX_SAFE_INTEGER + 1 }]), null);
+const cashVisual = cashFlowVisualSeries([
+  { category: "operating", receipt: "9007199254740993", payment: "3" },
+  { category: "investing", receipt: "0", payment: "12" },
+  { category: "financing", receipt: "7", payment: "2" },
+  { category: "internal", receipt: "500", payment: "0" },
+]);
+assert.deepEqual(cashVisual?.points.map(p => [p.label, p.amount]),
+  [["Operasi", "9007199254740990"], ["Investasi", "-12"], ["Pendanaan", "5"]]);
+assert.equal(cashFlowVisualSeries([]), null);
+assert.equal(cashFlowVisualSeries([{ category: "internal", receipt: "5", payment: "5" }]), null);
+assert.equal(cashFlowVisualSeries([{ category: "unknown", receipt: "5", payment: "0" }]), null);
+assert.equal(cashFlowVisualSeries([{ category: "operating", receipt: "invalid", payment: "0" }]), null);
 const visualReport = renderToStaticMarkup(React.createElement(FinancialReportVisuals, {
   report: { rows: [{}], profile: "sak_emkm", assets: "100", liabilities: "30",
-    netAssetsIncludingResult: "70", periodIncome: "40", periodExpense: "10", unmapped: 1 },
+    netAssetsIncludingResult: "70", periodIncome: "40", periodExpense: "10", unmapped: 1,
+    cashFlows: [{ category: "investing", receipt: "0", payment: "12" }], cashReconciled: false },
   formatAmount: value => "Rp " + value,
 }));
 assert.match(visualReport, /Posisi keuangan/);
@@ -76,6 +89,9 @@ assert.match(visualReport, /Ekuitas/);
 assert.match(visualReport, /Kinerja periode/);
 assert.match(visualReport, /Rp 100/);
 assert.match(visualReport, /belum dipetakan/);
+assert.match(visualReport, /Arus kas neto per aktivitas/);
+assert.match(visualReport, /Rp -12/);
+assert.match(visualReport, /Arus kas belum cocok/);
 const emptyVisual = renderToStaticMarkup(React.createElement(FinancialReportVisuals, {
   report: { rows: [] }, formatAmount: value => value,
 }));

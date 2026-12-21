@@ -1,6 +1,28 @@
 export type ReportVisualPoint = { label: string; amount: string; left: number; width: number };
 export type ReportVisualSeries = { zero: number; points: ReportVisualPoint[] };
 
+// Match the direct cash flow statement. Internal transfers do not contribute
+// to operating, investing or financing cash flows.
+export function cashFlowVisualSeries(flows: unknown): ReportVisualSeries | null {
+  if (!Array.isArray(flows) || !flows.length) return null;
+  const totals = { operating: 0n, investing: 0n, financing: 0n };
+  let classified = false;
+  for (const flow of flows) {
+    if (!flow || typeof flow !== "object" || typeof flow.receipt !== "string" || typeof flow.payment !== "string"
+      || !/^\d+$/.test(flow.receipt) || !/^\d+$/.test(flow.payment)) return null;
+    if (flow.category === "internal") continue;
+    if (flow.category !== "operating" && flow.category !== "investing" && flow.category !== "financing") return null;
+    totals[flow.category] += BigInt(flow.receipt) - BigInt(flow.payment);
+    classified = true;
+  }
+  if (!classified) return null;
+  return accountingVisualSeries([
+    { label: "Operasi", amount: totals.operating.toString() },
+    { label: "Investasi", amount: totals.investing.toString() },
+    { label: "Pendanaan", amount: totals.financing.toString() },
+  ]);
+}
+
 // Rupiah amounts are integer strings from PostgreSQL. Keep calculations exact
 // until converting bounded percentages for the display.
 export function accountingVisualSeries(values: { label: string; amount: unknown }[]): ReportVisualSeries | null {
