@@ -69,6 +69,7 @@ export function printReports(reports: ExportTable[]) {
     add(parent, "p", report.letter.body, "letter-body");
     if (report.letter.sender) add(parent, "p", "Pengirim: " + report.letter.sender);
     if (report.letter.approvedBy) add(parent, "p", "Disetujui oleh: " + report.letter.approvedBy);
+    if (report.letter.approvedAt) add(parent, "p", "Waktu persetujuan: " + report.letter.approvedAt);
     if (report.letter.signatoryName) {
       const signature = doc.createElement("section");
       signature.style.cssText = "margin-top: 16pt; break-inside: avoid; page-break-inside: avoid";

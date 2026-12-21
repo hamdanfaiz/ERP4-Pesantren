@@ -3,6 +3,7 @@ import type { ReportLetterhead } from "../utils/reportLetterhead";
 
 export type AcademicReportTemplate = { version: number; title: string; footer: string; showFollowUp: boolean };
 const defaultTemplate: AcademicReportTemplate = { version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true };
+const reportStatuses: Record<string, string> = { unstarted: "Belum dimulai", draft: "Draf", validated: "Tervalidasi", published: "Terbit" };
 
 type PublishedCard = {
   studentName: string; nis: string; className: string; status: string; comment: string | null;
@@ -27,6 +28,7 @@ function academicCardTable(student: PublishedCard, term: string, preview: boolea
     ...(identity ? { letterhead: identity.letterhead } : {}),
     identity: [{ label: "Nama santri", value: name }, ...(nis ? [{ label: "NIS", value: nis }] : []),
       { label: "Kelas", value: className }, { label: "Semester", value: termName },
+      { label: "Status", value: reportStatuses[student.status] || "Status belum tersedia" },
       ...(identity ? [{ label: "Versi templat", value: String(identity.version) }] : [])],
     headers: ["Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", ...(template.showFollowUp ? ["Tindak lanjut"] : [])],
     rows: student.lines.map(line => [{ text: line.subject }, { text: line.assessmentType }, { text: line.category },
@@ -54,15 +56,19 @@ export function academicClassReportTable(students: PublishedCard[], term: string
   if (!students.length || students.some(student => student.status !== "published" || !Array.isArray(student.lines) || student.className !== className)) {
     throw new Error("Rapor kelas belum dapat diunduh.");
   }
-  const rows = students.flatMap(student => (student.lines || []).map(line => [
-    { text: student.publicationIdentity?.version ? student.publicationIdentity.studentName : student.studentName },
-    { text: student.nis ? (student.publicationIdentity?.version ? student.publicationIdentity.nis : student.nis) : "" }, { text: line.subject },
-    { text: line.assessmentType }, { text: line.category }, { text: String(line.score), numeric: true },
-    { text: line.remedialStatus === "Needed" ? "Perlu tindak lanjut" : line.remedialStatus === "None" ? "Tuntas" : "Status belum tersedia" },
-  ]));
+  const rows = students.flatMap(student => (student.lines || []).map(line => {
+    const identity = student.publicationIdentity && student.publicationIdentity.version >= 1 ? student.publicationIdentity : null;
+    return [
+      { text: identity ? identity.studentName : student.studentName },
+      { text: student.nis ? (identity ? identity.nis : student.nis) : "" }, { text: line.subject },
+      { text: line.assessmentType }, { text: line.category }, { text: String(line.score), numeric: true },
+      { text: identity?.template?.showFollowUp === false ? "" : line.remedialStatus === "Needed" ? "Perlu tindak lanjut" : line.remedialStatus === "None" ? "Tuntas" : "Status belum tersedia" },
+      { text: "Terbit" }, { text: identity ? String(identity.version) : "" },
+    ];
+  }));
   if (!rows.length || rows.length > 5000) throw new Error("Jumlah rincian rapor berada di luar batas unduhan.");
   return { title: "Rekap Rapor Akademik Kelas", subtitle: [term, className].filter(Boolean).join(" · "),
-    headers: ["Santri", "NIS", "Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", "Tindak lanjut"], rows };
+    headers: ["Santri", "NIS", "Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", "Tindak lanjut", "Status", "Versi templat"], rows };
 }
 
 export function academicClassReportCards(students: PublishedCard[], term: string, className: string): ExportTable[] {

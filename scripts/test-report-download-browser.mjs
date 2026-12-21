@@ -60,6 +60,7 @@ const bundle = await build({
     const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
     const card=academicReportCardTable({studentName:"Santri Uji",nis:"123",className:"VII",status:"published",comment:"Baik",
+      publicationIdentity:{version:3,studentName:"Santri Terbit",nis:"123",className:"VII",termName:"Semester Terbit",letterhead:{name:"Kop Terbit"}},
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]},"Semester 1");
     const draft={studentName:"Santri Uji",nis:"123",className:"VII",status:"draft",comment:"Baik",
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]};
@@ -282,6 +283,7 @@ try {
   const pdfText = [...letterPdfSource.matchAll(/<([0-9a-f]+)> Tj/gi)].map(match =>
     (match[1].match(/.{4}/g) || []).map(code => glyphs.get(code.toLowerCase()) || "").join("")).join("\n");
   assert.ok(pdfText.includes("Admin Persetujuan"), "Nama pemberi persetujuan tercetak di PDF");
+  assert.ok(pdfText.includes("2026-12-21T00:00:00Z"), "Waktu persetujuan tercetak di PDF");
   await evaluate('document.querySelectorAll(\'iframe[title="Pratinjau cetak"]\').forEach(frame => frame.remove())');
   await evaluate('document.querySelector("#class-cards button").click()');
   const batchPrint = await evaluate(`(() => {
@@ -417,7 +419,17 @@ try {
       else {
         assert.equal(bytes.subarray(0, 2).toString(), "PK");
         const sheet = strFromU8(unzipSync(bytes)["xl/worksheets/sheet1.xml"]);
-        assert.match(sheet, section === "boarding" ? /Kamar Uji/ : /Santri Uji|Pegawai Uji/);
+        assert.match(sheet, section === "boarding" ? /Kamar Uji/ : section === "academic" ? /Santri Terbit/ : /Santri Uji|Pegawai Uji/);
+        if (section === "academic") {
+          assert.match(sheet, /Santri Terbit/); assert.match(sheet, /Kop Terbit/);
+          assert.match(sheet, /Versi templat/); assert.match(sheet, /Terbit/);
+          const parts = unzipSync(bytes);
+          for (const name of ["xl/styles.xml", "xl/worksheets/sheet1.xml", "xl/_rels/workbook.xml.rels"]) {
+            const xml = strFromU8(parts[name]);
+            assert.equal(await evaluate(`!new DOMParser().parseFromString(${JSON.stringify(xml)}, "application/xml").querySelector("parsererror")`), true, name);
+          }
+          assert.match(sheet, /<autoFilter ref="A\d+:E\d+"\/>/);
+        }
       }
     }
   }

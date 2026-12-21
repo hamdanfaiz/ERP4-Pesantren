@@ -11,6 +11,18 @@ export type ExportTable = { title: string; subtitle: string; letterhead?: Report
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
 
+export function financialReportIdentity(scope: {
+  entity: string; startsOn?: string; endsOn?: string; unit: string; fund: string; templateVersion?: number; status: "Pratinjau" | "Tersimpan" | "Disetujui";
+}): NonNullable<ExportTable["identity"]> {
+  return [
+    { label: "Badan hukum", value: scope.entity },
+    { label: "Periode", value: [scope.startsOn, scope.endsOn].filter(Boolean).join(" – ") || "Belum tersedia" },
+    { label: "Unit", value: scope.unit }, { label: "Dana", value: scope.fund },
+    { label: "Versi templat", value: scope.templateVersion == null ? "Belum tersedia" : String(scope.templateVersion) },
+    { label: "Status", value: scope.status },
+  ];
+}
+
 export function comparativeReportTable(
   rows: ReturnType<typeof compareAccountingReports>,
   scope: { current: string; previous: string; unit: string; fund: string; fundNames?: Record<string, string> },
@@ -91,6 +103,7 @@ export function accountingWorkbook(table: ExportTable): Uint8Array {
       { ...table, separateSheets: false, sections: [] },
       ...(table.sections || []).map(section => ({
         title: section.title, subtitle: table.subtitle, headers: section.headers, rows: section.rows,
+        letterhead: table.letterhead, identity: table.identity,
       })),
     ];
     const base = unzipSync(accountingWorkbook(sheets[0]));
@@ -102,7 +115,8 @@ export function accountingWorkbook(table: ExportTable): Uint8Array {
     base["xl/workbook.xml"] = encode(decl + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
       + names.map((name, i) => '<sheet name="' + xml(name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join("") + '</sheets></workbook>');
     base["xl/_rels/workbook.xml.rels"] = encode(decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + sheets.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join("") + '</Relationships>');
+      + sheets.map((_, i) => '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join("")
+      + '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
     base["[Content_Types].xml"] = encode(decode("[Content_Types].xml").replace("</Types>",
       sheets.slice(1).map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 2) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") + "</Types>"));
     sheets.slice(1).forEach((sheet, i) => {
@@ -111,22 +125,52 @@ export function accountingWorkbook(table: ExportTable): Uint8Array {
     return zipSync(base);
   }
   const text = (value: string): ExportCell => ({ text: value });
-  const rows = [[text(table.title)], [text(table.subtitle)], ...(table.summary || []).map(s => [text(s)]), ...(table.notes ? [[text(table.notes)]] : []),
-    table.headers.map(text), ...table.rows, ...(table.sections || []).flatMap(section => [[], [text(section.title)],
-      section.headers.map(text), ...section.rows])];
+  const head = table.letterhead;
+  const letter = table.letter;
+  const preamble = [
+    ...(head ? [[text(head.name)], ...letterheadDetails(head).map(detail => [text(detail)])] : []),
+    [text(table.title)], [text(table.subtitle)],
+    ...(table.identity || []).map(item => [text(item.label), text(item.value)]),
+    ...(letter ? [
+      [text("Nomor"), text(letter.number)], [text("Tanggal"), text(letter.date)],
+      ...(letter.recipient ? [[text("Kepada"), text(letter.recipient)]] : []),
+      ...letter.body.split(/\r?\n/).map(line => [text(line)]),
+      ...(letter.sender ? [[text("Pengirim"), text(letter.sender)]] : []),
+      ...(letter.approvedBy ? [[text("Disetujui oleh"), text(letter.approvedBy)]] : []),
+      ...(letter.approvedAt ? [[text("Waktu persetujuan"), text(letter.approvedAt)]] : []),
+      ...(letter.signatoryName ? [[text("Penandatangan"), text(letter.signatoryName)]] : []),
+    ] : []),
+    ...(table.visualNotice ? [[text(table.visualNotice)]] : []),
+    ...(table.summary || []).map(s => [text(s)]), ...(table.notes ? [[text(table.notes)]] : []),
+  ];
+  const rows = [...preamble, table.headers.map(text), ...table.rows, ...(table.sections || []).flatMap(section => [[], [text(section.title)],
+      section.headers.map(text), ...section.rows]), ...(table.visuals || []).flatMap(visual => [
+        [], [text(visual.title), text("Nilai")],
+        ...visual.series.points.map(point => [text(point.label), { text: point.amount, numeric: true }]),
+      ])];
+  const titleIndex = (head ? 1 + letterheadDetails(head).length : 0);
+  const headerIndex = preamble.length;
+  const widths = Array.from({ length: Math.max(table.visuals?.length ? 2 : 1, table.headers.length, ...(table.sections || []).map(s => s.headers.length)) }, (_, j) => {
+    const cells = [table.headers[j] || "", ...table.rows.map(row => row[j]?.text || ""),
+      ...(table.sections || []).flatMap(section => [section.headers[j] || "", ...section.rows.map(row => row[j]?.text || "")])];
+    const longest = cells.reduce((max, value) => value.split(/\r?\n/).reduce((n, line) => Math.max(n, line.length), max), 0);
+    return Math.min(table.letter && j === 0 ? 72 : 44, Math.max(12, longest + 3, table.letter ? 48 : 0));
+  });
   const sheet = rows.map((row, i) => `<row r="${i + 1}">${row.map((cell, j) => {
     const ref = column(j) + (i + 1);
+    const style = i === titleIndex ? ' s="1"' : i === headerIndex ? ' s="2"' : cell.text.includes("\n") || cell.text.length > 60 ? ' s="3"' : "";
     return cell.numeric && excelNumber(cell.text)
       ? `<c r="${ref}"><v>${cell.text}</v></c>`
-      : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xml(cell.text)}</t></is></c>`;
+      : `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xml(cell.text)}</t></is></c>`;
   }).join("")}</row>`).join("");
   const decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const files: Record<string, string> = {
-    "[Content_Types].xml": decl + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    "[Content_Types].xml": decl + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
     "_rels/.rels": decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
     "xl/workbook.xml": decl + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Laporan" sheetId="1" r:id="rId1"/></sheets></workbook>',
-    "xl/_rels/workbook.xml.rels": decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-    "xl/worksheets/sheet1.xml": decl + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheet}</sheetData></worksheet>`,
+    "xl/_rels/workbook.xml.rels": decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+    "xl/styles.xml": decl + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF047857"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+    "xl/worksheets/sheet1.xml": decl + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join("")}</cols><sheetData>${sheet}</sheetData>${table.headers.length && table.rows.length ? `<autoFilter ref="A${headerIndex + 1}:${column(table.headers.length - 1)}${headerIndex + 1 + table.rows.length}"/>` : ""}</worksheet>`,
   };
   return zipSync(Object.fromEntries(Object.entries(files).map(([name, value]) => [name, strToU8(value)])));
 }
@@ -212,6 +256,7 @@ export async function downloadAccountingPdfBatch(tables: ExportTable[], filename
     for (const paragraph of table.letter.body.split(/\r?\n/)) { if (paragraph) write(paragraph); else y += 5; }
     if (table.letter.sender) { y += 6; write("Pengirim: " + table.letter.sender); }
     if (table.letter.approvedBy) { y += 6; write("Disetujui oleh: " + table.letter.approvedBy); }
+    if (table.letter.approvedAt) write("Waktu persetujuan: " + table.letter.approvedAt);
     if (table.letter.signatoryName) {
       if (y + 35 > 275) { doc.addPage(); y = 20; }
       y += 6; write("Penandatangan,"); y += 25; write(table.letter.signatoryName);
