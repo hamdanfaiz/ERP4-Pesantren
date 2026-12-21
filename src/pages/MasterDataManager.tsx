@@ -47,6 +47,7 @@ import { MasterDataTransferModal } from "../components/MasterDataTransferModal";
 import { MasterDataExchange } from "../components/MasterDataExchange";
 import { downloadMasterDataTemplate } from "../utils/masterDataTemplates";
 import { ERPTabs, ERPNotice } from "../components/ERPDesignSystem";
+import { ERPCategoryNavigation } from "../components/ERPCategoryNavigation";
 import { SupabaseMasterDataAuditPanel } from "../components/SupabaseMasterDataAuditPanel";
 import { SupabaseNamingSeriesManager } from "../components/SupabaseNamingSeriesManager";
 import { PrintableCardsDialog } from "../components/PrintableCardsDialog";
@@ -1797,6 +1798,7 @@ export function MasterDataManager() {
       </div>
 
       <ERPTabs
+        compactOnNarrow
         tabs={visibleTabs.map(({ id, label, icon: Icon }) => ({ id, label, icon: <Icon className="w-4 h-4" /> }))}
         value={activeTab}
         onChange={handleTabChange}
@@ -1817,34 +1819,12 @@ export function MasterDataManager() {
         </div>
       </section>) : <div className="bg-white/[0.02] rounded-2xl shadow-sm border border-slate-200 dark:border-white/5 overflow-hidden flex flex-col md:flex-row min-h-[600px] relative print:border-none print:shadow-none print:bg-transparent print:min-h-0 print:block">
         {/* Left Sidebar / Sub-nav */}
-        <div className="w-full md:w-56 border-b md:border-b-0 md:border-r border-slate-200 dark:border-white/5 bg-black/20 p-4 print:hidden">
-          <div className="text-[10px] uppercase font-semibold text-slate-500 tracking-widest mb-3 px-2">
-            Kategori
-          </div>
-          <div className="space-y-1">
-            {visibleSubTabs.map((sub) => {
-              const isActive = activeSubTab === sub;
-              return (
-                <button
-                  key={sub}
-                  onClick={() => {
-                                    setSelectedSubTab(sub);
-                    setSelectedRecord(null);
-                    setCurrentPage(1);
-                    serverStudentCursorHistory.current = { 1: null };
-                  }}
-                  className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
-                    isActive
-                      ? "bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-slate-200 shadow-sm "
-                      : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:bg-white/5 hover:text-slate-700 dark:text-slate-300"
-                  }`}
-                >
-                  {sub}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <ERPCategoryNavigation categories={visibleSubTabs} value={activeSubTab} onChange={(sub) => {
+            setSelectedSubTab(sub);
+            setSelectedRecord(null);
+            setCurrentPage(1);
+            serverStudentCursorHistory.current = { 1: null };
+          }} />
 
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col relative overflow-hidden">

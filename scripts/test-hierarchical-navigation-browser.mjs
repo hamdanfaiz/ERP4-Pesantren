@@ -16,12 +16,14 @@ try {
   await server.listen();
   const address = server.httpServer.address();
   assert.ok(address && typeof address !== "string");
-  const args = ["--headless=new", "--disable-gpu", "--disable-background-networking", "--no-first-run",
-    "--no-default-browser-check", `--user-data-dir=${profile}`, "--virtual-time-budget=8000", "--dump-dom",
-    `http://127.0.0.1:${address.port}/scripts/fixtures/hierarchical-navigation.html`];
-  if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox");
-  const { stdout } = await promisify(execFile)(chrome, args, { timeout: 60000, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
-  assert.match(stdout, /<output id="test-result">passed<\/output>/, "Desktop and mobile navigation must render and switch groups.");
+  for (const width of [1100, 600]) {
+    const args = ["--headless=new", `--window-size=${width},900`, "--disable-gpu", "--disable-background-networking", "--no-first-run",
+      "--no-default-browser-check", `--user-data-dir=${profile}`, "--virtual-time-budget=8000", "--dump-dom",
+      `http://127.0.0.1:${address.port}/scripts/fixtures/hierarchical-navigation.html`];
+    if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox");
+    const { stdout } = await promisify(execFile)(chrome, args, { timeout: 60000, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
+    assert.match(stdout, /<output id="test-result">passed<\/output>/, "Desktop and mobile navigation must render and switch groups.");
+  }
   console.log("Navigasi desktop dan seluler lulus.");
 } finally {
   await server.close();
