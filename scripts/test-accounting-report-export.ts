@@ -5,6 +5,7 @@ import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
 import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
 import { accountingVisualSeries } from "../src/utils/accountingReportVisuals";
+import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FinancialReportVisuals } from "../src/components/FinancialReportVisuals";
@@ -20,6 +21,16 @@ import { privateEntityComparativeTable, privateEntityReport } from "../src/utils
 import { prepareAccountingDraftBatch } from "../src/lib/accountingDraftBatch";
 import { reportNoteAmounts } from "../src/utils/accountingReportNoteAmounts";
 import { compareConsolidations, type ConsolidationReport } from "../src/utils/accountingConsolidationComparison";
+
+const letterhead = reportLetterhead({ schoolName: "  Pesantren\nUji ", address: "Jalan Uji",
+  phone: "123", email: "uji@example.invalid" });
+assert.equal(letterhead?.name, "Pesantren Uji");
+assert.deepEqual(letterheadDetails(letterhead!), ["Jalan Uji", "Telp. 123 · Email uji@example.invalid"]);
+assert.equal(reportLetterhead({ schoolName: " " }), undefined);
+assert.deepEqual(entityReportLetterhead("Yayasan Lain", { schoolName: "Pesantren Uji", address: "Alamat lain" }),
+  { name: "Yayasan Lain" });
+assert.equal(entityReportLetterhead("pesantren uji", { schoolName: "Pesantren Uji", address: "Jalan Uji" })?.address, "Jalan Uji");
+assert.equal(entityReportLetterhead(""), undefined);
 
 assert.deepEqual(accountingVisualSeries([{ label: "Aset", amount: "9007199254740993" },
   { label: "Defisit", amount: "-9007199254740993" }]), {

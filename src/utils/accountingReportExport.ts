@@ -1,9 +1,10 @@
 import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import type { compareAccountingReports } from "./accountingReportComparison";
+import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
-export type ExportTable = { title: string; subtitle: string; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
+export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
 
@@ -146,15 +147,30 @@ export async function downloadAccountingPdf(table: ExportTable, filename = "lapo
   let binary = "";
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
   const doc = new jsPDF({ orientation: "landscape" });
+  doc.setProperties({ title: table.title, subject: table.subtitle, author: table.letterhead?.name || "ERP4 Pesantren" });
   doc.addFileToVFS("Amiri-Regular.ttf", btoa(binary));
   doc.addFont("Amiri-Regular.ttf", "Amiri", "normal");
   doc.setFont("Amiri", "normal");
-  doc.setFontSize(15); doc.text(table.title, 14, 15);
+  let titleY = 15;
+  if (table.letterhead) {
+    doc.setFontSize(13);
+    const name = doc.splitTextToSize(table.letterhead.name, 265) as string[];
+    doc.text(name, 14, 15);
+    let y = 15 + name.length * 5;
+    doc.setFontSize(9);
+    for (const detail of letterheadDetails(table.letterhead)) {
+      const lines = doc.splitTextToSize(detail, 265) as string[];
+      doc.text(lines, 14, y); y += lines.length * 4;
+    }
+    doc.setDrawColor(4, 120, 87); doc.line(14, y, 283, y);
+    titleY = y + 7;
+  }
+  doc.setFontSize(15); doc.text(table.title, 14, titleY);
   doc.setFontSize(10);
   const subtitle = doc.splitTextToSize(table.subtitle, 265) as string[];
-  doc.text(subtitle, 14, 22);
+  doc.text(subtitle, 14, titleY + 7);
   const styles = { font: "Amiri", fontStyle: "normal" as const, overflow: "linebreak" as const };
-  autoTable(doc, { startY: 26 + subtitle.length * 4, head: [table.headers], body: table.rows.map(row => row.map(cell => cell.text)),
+  autoTable(doc, { startY: titleY + 11 + subtitle.length * 4, head: [table.headers], body: table.rows.map(row => row.map(cell => cell.text)),
     theme: "striped", styles: { ...styles, fontSize: 8 }, headStyles: { ...styles, fillColor: [4, 120, 87] } });
   for (const section of table.sections || []) autoTable(doc, { head: [[{ content: section.title, colSpan: section.headers.length }], section.headers],
     body: section.rows.map(row => row.map(cell => cell.text)), styles: { ...styles, fontSize: 9 }, headStyles: styles });

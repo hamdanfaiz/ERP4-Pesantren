@@ -24,6 +24,7 @@ const bundle = await build({
     import { academicReportCardTable } from "./src/lib/academicReportExport";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
+    import { printReport } from "./src/utils/printReport";
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
     import { Pph23Estimator } from "./src/components/Pph23Estimator";
     import { PphFinalRentEstimator } from "./src/components/PphFinalRentEstimator";
@@ -57,6 +58,13 @@ const bundle = await build({
         <button onClick={()=>downloadAccountingWorkbook(boarding,"rekap-kehadiran-asrama-2026-12-18.xlsx")}>Excel</button></div>
       <div id="academic"><button onClick={()=>void downloadAccountingPdf(card,"rapor-akademik-test.pdf")}>PDF</button>
         <button onClick={()=>downloadAccountingWorkbook(card,"rapor-akademik-test.xlsx")}>Excel</button></div>
+      <div id="letterhead"><button onClick={()=>{
+        printReport({...card,letterhead:{name:"Pesantren Uji",address:"Jalan Uji",email:"uji@example.invalid"}});
+        const frame=document.querySelector('iframe[title="Pratinjau cetak"]');
+        frame.contentWindow.print=()=>{};
+      }}>Cetak berkepala</button><button onClick={()=>void downloadAccountingPdf(
+        {...card,letterhead:{name:"Pesantren Uji",address:"Jalan Uji"}}, "laporan-berkop-uji.pdf"
+      )}>PDF berkepala</button></div>
     </>);
   ` },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
@@ -111,6 +119,13 @@ try {
   await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  await evaluate('document.querySelector("#letterhead button").click()');
+  const printedHead = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.querySelector("header").textContent');
+  assert.match(printedHead, /Pesantren Uji/); assert.match(printedHead, /Jalan Uji/); assert.match(printedHead, /uji@example.invalid/);
+  await evaluate('document.querySelectorAll("#letterhead button")[1].click()');
+  const letterheadPdf = path.join(profile, "laporan-berkop-uji.pdf");
+  await wait(() => existsSync(letterheadPdf) && readFileSync(letterheadPdf).length > 100, "PDF berkepala");
+  assert.match(readFileSync(letterheadPdf).toString("latin1"), /Pesantren Uji/);
   // Exercise controlled tax forms in an isolated browser, without calling an API.
   async function exerciseTaxForm(config) {
     const root = document.querySelector("#" + config.id);

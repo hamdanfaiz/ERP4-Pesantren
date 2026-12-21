@@ -3,11 +3,13 @@ import { Download, Printer } from "lucide-react";
 import { buildBillReceipt, buildInstallmentReceipt } from "../lib/financeBillReceipt";
 import { downloadAccountingPdf } from "../utils/accountingReportExport";
 import { printReport } from "../utils/printReport";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
 
 export function FinanceBillReceipt({ bill, institution, timeZone }: {
   bill: Parameters<typeof buildBillReceipt>[0]; institution: string; timeZone?: string;
 }) {
   const [error, setError] = useState("");
+  const letterhead = useReportLetterhead();
   if (bill.status !== "paid" || !bill.receiptNo || !bill.paidAt) return null;
   async function output(format: "pdf" | "print") {
     try {
@@ -16,8 +18,9 @@ export function FinanceBillReceipt({ bill, institution, timeZone }: {
         ? buildInstallmentReceipt(bill, { receiptNo: bill.receiptNo, amount: bill.lastPaymentAmount,
           method: bill.paymentMethod || null, date: bill.paidAt }, institution, timeZone)
         : buildBillReceipt(bill, institution, timeZone);
-      if (format === "print") printReport(receipt);
-      else await downloadAccountingPdf(receipt, "kuitansi-pembayaran.pdf");
+      const document = { ...receipt, letterhead };
+      if (format === "print") printReport(document);
+      else await downloadAccountingPdf(document, "kuitansi-pembayaran.pdf");
     } catch { setError("Kuitansi belum dapat disiapkan."); }
   }
   return <span className="inline-flex flex-col items-end gap-1">
