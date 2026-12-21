@@ -21,10 +21,10 @@ const bundle = await build({
     import { FinanceStudentStatement } from "./src/components/FinanceStudentStatement";
     import { StaffAttendanceRecap } from "./src/components/StaffAttendanceRecap";
     import { TahfidzRankingExport } from "./src/components/TahfidzRankingExport";
-    import { academicReportCardTable } from "./src/lib/academicReportExport";
+    import { academicClassReportCards, academicReportCardTable } from "./src/lib/academicReportExport";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
-    import { downloadAccountingPdf, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
-    import { printReport } from "./src/utils/printReport";
+    import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
+    import { printReport, printReports } from "./src/utils/printReport";
     import { documentLetterTable } from "./src/lib/documentLetter";
     import { PrintableCardFace, cardStyles, printCardGrid } from "./src/components/PrintableCardsDialog";
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
@@ -38,6 +38,10 @@ const bundle = await build({
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
     const card=academicReportCardTable({studentName:"Santri Uji",nis:"123",className:"VII",status:"published",comment:"Baik",
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]},"Semester 1");
+    const cards=academicClassReportCards(["Santri Uji","Santri Kedua"].map(studentName=>({
+      studentName,nis:"123",className:"VII",status:"published",comment:"Baik",
+      lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]
+    })),"Semester 1","VII").map(c=>({...c,letterhead:{name:"Pesantren Uji"}}));
     const boarding=boardingAttendanceReport([{studentId:"s",studentName:"Santri Uji",nis:"123",roomId:"r",room:"Kamar Uji",status:"Hadir",markedAt:null}],"2026-12-18");
     const letter=documentLetterTable({documentId:"uji",number:"001/UJI",subject:"Undangan Uji",date:"2026-12-21",
       sender:"Pimpinan",recipient:"Wali",status:"approved",version:1,template:"invitation",
@@ -63,6 +67,8 @@ const bundle = await build({
         <button onClick={()=>downloadAccountingWorkbook(boarding,"rekap-kehadiran-asrama-2026-12-18.xlsx")}>Excel</button></div>
       <div id="academic"><button onClick={()=>void downloadAccountingPdf(card,"rapor-akademik-test.pdf")}>PDF</button>
         <button onClick={()=>downloadAccountingWorkbook(card,"rapor-akademik-test.xlsx")}>Excel</button></div>
+      <div id="class-cards"><button onClick={()=>{printReports(cards);document.querySelector('iframe[title="Pratinjau cetak"]').contentWindow.print=()=>{};}}>Cetak</button>
+        <button onClick={()=>void downloadAccountingPdfBatch(cards,"rapor-kelas-uji.pdf")}>PDF</button></div>
       <div id="letterhead"><button onClick={()=>{
         printReport({...card,letterhead:{name:"Pesantren Uji",address:"Jalan Uji",email:"uji@example.invalid"}});
         const frame=document.querySelector('iframe[title="Pratinjau cetak"]');
@@ -146,6 +152,21 @@ try {
   const letterPdf = path.join(profile, "surat-uji.pdf");
   await wait(() => existsSync(letterPdf) && readFileSync(letterPdf).length > 100, "PDF surat");
   assert.match(readFileSync(letterPdf).toString("latin1"), /Pesantren Uji/);
+  await evaluate('document.querySelectorAll(\'iframe[title="Pratinjau cetak"]\').forEach(frame => frame.remove())');
+  await evaluate('document.querySelector("#class-cards button").click()');
+  const batchPrint = await evaluate(`(() => {
+    const d = document.querySelector('iframe[title="Pratinjau cetak"]').contentDocument;
+    return { pages: d.querySelectorAll(".print-page").length, text: d.body.textContent, css: d.head.textContent };
+  })()`);
+  assert.equal(batchPrint.pages, 2); assert.match(batchPrint.text, /Santri Uji/); assert.match(batchPrint.text, /Santri Kedua/);
+  assert.match(batchPrint.css, /break-before: page/);
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove()');
+  await evaluate('document.querySelectorAll("#class-cards button")[1].click()');
+  const batchPdf = path.join(profile, "rapor-kelas-uji.pdf");
+  await wait(() => existsSync(batchPdf) && readFileSync(batchPdf).length > 100, "PDF rapor kelas");
+  const batchBytes = readFileSync(batchPdf).toString("latin1");
+  assert.match(batchBytes, /^%PDF/);
+  assert.ok((batchBytes.match(/\/Type \/Page\b/g) || []).length >= 2, "Setiap rapor harus dimulai pada halaman baru.");
   await evaluate('document.querySelector("#cards button").click()');
   const cardPrint = await evaluate('(() => {const d=document.querySelector(\'iframe[title="Cetak kartu"]\').contentDocument;return {text:d.body.textContent,cards:d.querySelectorAll(".erp-card").length,qr:d.querySelectorAll("svg").length,css:d.head.textContent}})()');
   assert.match(cardPrint.text, /Kartu Santri/); assert.match(cardPrint.text, /Kartu Alumni/);
