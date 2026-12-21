@@ -26,6 +26,7 @@ const bundle = await build({
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
     import { documentLetterTable } from "./src/lib/documentLetter";
+    import { reportLetterhead, entityReportLetterhead } from "./src/utils/reportLetterhead";
     import { PrintableCardFace, cardStyles, printCardGrid } from "./src/components/PrintableCardsDialog";
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
     import { Pph23Estimator } from "./src/components/Pph23Estimator";
@@ -33,6 +34,9 @@ const bundle = await build({
     import { PpnEstimator } from "./src/components/PpnEstimator";
     import { ZakatFitrahEstimator } from "./src/components/ZakatFitrahEstimator";
     import { DonationReceiptReport } from "./src/components/DonationReceiptReport";
+    const logo="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const branded=reportLetterhead({schoolName:"Pesantren Uji",logoUrl:logo});
+    if (entityReportLetterhead("Badan Lain",{schoolName:"Pesantren Uji",logoUrl:logo}).logoUrl) throw Error("Logo lintas badan hukum");
     const bill={id:"b",santriName:"Santri Uji",type:"SPP",period:"Desember",amount:100,paidAmount:20,status:"unpaid",dueDate:"2026-12-01"};
     const ranking={rankingMode:"lifetime_hafalan",periodStart:null,businessDate:"2026-12-18",hasMore:true,
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
@@ -76,13 +80,18 @@ const bundle = await build({
       }}>Cetak berkepala</button><button onClick={()=>void downloadAccountingPdf(
         {...card,letterhead:{name:"Pesantren Uji",address:"Jalan Uji"}}, "laporan-berkop-uji.pdf"
       )}>PDF berkepala</button></div>
+      <div id="logo-test"><button onClick={()=>{
+        printReport({...card,letterhead:branded});
+        document.querySelector('iframe[title="Pratinjau cetak"]').contentWindow.print=()=>{};
+      }}>Cetak logo</button><button onClick={()=>void downloadAccountingPdf({...card,letterhead:branded},"laporan-logo-uji.pdf")}>PDF logo</button></div>
       <div id="letter"><button onClick={()=>{printReport(letter);document.querySelector('iframe[title="Pratinjau cetak"]').contentWindow.print=()=>{};}}>Cetak</button>
         <button onClick={()=>void downloadAccountingPdf(letter,"surat-uji.pdf")}>PDF</button></div>
       <div id="cards"><style>{cardStyles}</style><div className="erp-card-grid">
         <PrintableCardFace institution="Pesantren Uji" design="green" card={{kind:"student",name:"Santri Uji",number:"NIS 123"}} />
         <PrintableCardFace institution="Pesantren Uji" design="blue" card={{kind:"alumni",name:"Alumni Uji",number:"NIS 456",detail:"Angkatan 2026"}} />
         <PrintableCardFace institution="Pesantren Uji" design="green" card={{kind:"wallet",name:"Santri Uji",number:"NIS 123",walletId:"a1700000-0000-4000-8000-000000000031"}} />
-      </div><button onClick={()=>{printCardGrid(document.querySelector("#cards .erp-card-grid"));document.querySelector('iframe[title="Cetak kartu"]').contentWindow.print=()=>{};}}>Cetak kartu</button></div>
+      </div><button onClick={()=>{printCardGrid(document.querySelector("#cards .erp-card-grid"));document.querySelector('iframe[title="Cetak kartu"]').contentWindow.print=()=>{};}}>Cetak kartu</button>
+        <PrintableCardFace institution="Pesantren Uji" logo={logo} design="green" card={{kind:"student",name:"Santri Logo",number:"123"}} /></div>
     </>);
   ` },
   bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' },
@@ -145,6 +154,14 @@ try {
   const letterheadPdf = path.join(profile, "laporan-berkop-uji.pdf");
   await wait(() => existsSync(letterheadPdf) && readFileSync(letterheadPdf).length > 100, "PDF berkepala");
   assert.match(readFileSync(letterheadPdf).toString("latin1"), /Pesantren Uji/);
+  await evaluate('document.querySelector("#logo-test button").click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'iframe[title="Pratinjau cetak"]\')?.contentDocument.querySelector(".letterhead-logo")?.src.startsWith("data:image/png"))'), "Logo cetak");
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove()');
+  await evaluate('document.querySelectorAll("#logo-test button")[1].click()');
+  const logoPdf = path.join(profile, "laporan-logo-uji.pdf");
+  await wait(() => existsSync(logoPdf) && readFileSync(logoPdf).length > 100, "PDF logo");
+  assert.match(readFileSync(logoPdf).toString("latin1"), /\/Subtype \/Image/);
+  assert.equal(await evaluate('document.querySelectorAll("#cards .erp-card-logo").length'), 1);
   await evaluate('document.querySelector("#letter button").click()');
   const printedLetter = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent');
   assert.match(printedLetter, /Undangan Uji/); assert.match(printedLetter, /Hadir pada hari Senin/);

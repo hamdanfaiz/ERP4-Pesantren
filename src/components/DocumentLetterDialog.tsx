@@ -4,6 +4,7 @@ import { documentLetterTable, LETTER_TEMPLATES, type DocumentLetter, type Letter
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { downloadAccountingPdf } from "../utils/accountingReportExport";
 import { printReport } from "../utils/printReport";
+import { listLetterTemplates, type TenantLetterTemplate } from "../services/documentLetterTemplates";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700 disabled:opacity-50";
@@ -27,6 +28,10 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
   const letterhead = useReportLetterhead();
   const [letter, setLetter] = useState<DocumentLetter | null>(null);
   const [template, setTemplate] = useState<LetterTemplate>("custom");
+  const [tenantTemplates, setTenantTemplates] = useState<TenantLetterTemplate[]>([]);
+  const [selection, setSelection] = useState("custom");
+  const [applied, setApplied] = useState<{ id: string; version: number } | null>(null);
+  const [templateError, setTemplateError] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -38,19 +43,43 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
     letterRequest(documentId).then((data: DocumentLetter) => {
       if (!active) return;
       setLetter(data); setTemplate(data.template || "custom"); setBody(data.body || "");
+      if (data.templateId && data.templateVersion) {
+        setApplied({ id: data.templateId, version: data.templateVersion });
+        setSelection("tenant:" + data.templateId + ":" + data.templateVersion);
+      } else { setApplied(null); setSelection(data.template || "custom"); }
     }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [documentId]);
+
+  useEffect(() => {
+    let active = true;
+    if (canEdit) listLetterTemplates().then(rows => { if (active) setTenantTemplates(rows.filter(t => t.active)); })
+      .catch(() => { if (active) setTemplateError("Templat lembaga belum dapat dimuat."); });
+    return () => { active = false; };
+  }, [canEdit]);
+
+  const tenantOption = (item: TenantLetterTemplate) => "tenant:" + item.id + ":" + item.version;
+  function applyTemplate() {
+    const item = tenantTemplates.find(t => tenantOption(t) === selection);
+    if (item) { setBody(item.body); setTemplate("custom"); setApplied({ id: item.id, version: item.version }); }
+    else if (selection in LETTER_TEMPLATES) {
+      const code = selection as LetterTemplate;
+      setBody(LETTER_TEMPLATES[code].body); setTemplate(code); setApplied(null);
+    }
+    setNotice("");
+  }
 
   const editable = canEdit && !!letter && ["registered", "rejected"].includes(letter.status);
   async function save() {
     if (!letter || !editable || !body.trim()) return;
     setBusy(true); setError(""); setNotice("");
-    const payload = JSON.stringify({ version: letter.version, template, body: body.trim() });
+    const payload = JSON.stringify({ version: letter.version, template, body: body.trim(),
+      ...(applied ? { templateId: applied.id, templateVersion: applied.version } : {}) });
     if (!pending.current || pending.current.payload !== payload) pending.current = { payload, id: crypto.randomUUID() };
     try {
       const result = await letterRequest(documentId, { ...JSON.parse(payload), requestId: pending.current.id });
-      setLetter({ ...letter, version: result.version, template, body: body.trim() });
+      setLetter({ ...letter, version: result.version, template, body: body.trim(),
+        templateId: applied?.id || null, templateVersion: applied?.version || null });
       pending.current = null; setNotice("Versi surat berhasil disimpan.");
     } catch (e) { setError(e instanceof Error ? e.message : "Surat belum dapat disimpan."); }
     finally { setBusy(false); }
@@ -75,14 +104,20 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
       {letter && <>
         <div className="space-y-1"><p className="font-semibold">{letter.subject}</p>
           <p className="text-sm">{letter.number} · {letter.date} · Versi {letter.version}</p>
+          {letter.templateId && <p className="text-sm">Templat lembaga · versi {letter.templateVersion}</p>}
           {letter.recipient && <p className="text-sm">Kepada: {letter.recipient}</p>}</div>
         {editable && <div className="space-y-2">
           <label className="block text-sm">Templat
-            <select className={field} value={template} onChange={e => setTemplate(e.target.value as LetterTemplate)}>
+            <select className={field} value={selection} onChange={e => setSelection(e.target.value)}>
               {Object.entries(LETTER_TEMPLATES).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}
+              {applied && !tenantTemplates.some(t => tenantOption(t) === "tenant:" + applied.id + ":" + applied.version)
+                && <option value={"tenant:" + applied.id + ":" + applied.version}>Versi templat tersimpan · {applied.version}</option>}
+              {tenantTemplates.map(item => <option key={item.id} value={tenantOption(item)}>{item.name} · versi {item.version}</option>)}
             </select></label>
-          <button type="button" className={button} disabled={busy || template === "custom"}
-            onClick={() => { setBody(LETTER_TEMPLATES[template].body); setNotice(""); }}>Ganti isi dengan templat</button>
+          {templateError && <p role="status" className="text-sm text-slate-500">{templateError}</p>}
+          <button type="button" className={button} disabled={busy || selection === "custom"
+            || (selection.startsWith("tenant:") && !tenantTemplates.some(t => tenantOption(t) === selection))}
+            onClick={applyTemplate}>Ganti isi dengan templat</button>
         </div>}
         <label className="block text-sm">Isi surat
           <textarea className={field} rows={10} maxLength={12000} value={body} readOnly={!editable}

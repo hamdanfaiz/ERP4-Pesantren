@@ -388,6 +388,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "document.tab.archive": ["Admin", "SuperAdmin"],
   "document.tab.ocr": ["Admin", "SuperAdmin"],
   "document.action.create": ["Admin", "SuperAdmin"],
+  "document.action.manage-templates": ["Admin", "SuperAdmin"],
   "document.action.transition-status": ["Admin", "SuperAdmin"],
   "document.action.upload-attachment": ["Admin", "SuperAdmin"],
   "document.action.download-attachment": ["Admin", "SuperAdmin"],
@@ -842,6 +843,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "ppdb.field.onboarding-status": ["ppdb.tab.candidates"],
 
   "document.action.create": ["document.tab.all"],
+  "document.action.manage-templates": ["document.tab.outgoing"],
   "document.action.transition-status": ["document.tab.all", "document.tab.approval", "document.tab.archive"],
   "document.action.upload-attachment": ["document.tab.all", "document.tab.incoming", "document.tab.outgoing", "document.tab.approval", "document.tab.ocr"],
   "document.action.download-attachment": ["document.tab.all", "document.tab.incoming", "document.tab.outgoing", "document.tab.approval", "document.tab.archive", "document.tab.ocr"],
@@ -1414,6 +1416,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "document.tab.archive",
   "document.tab.ocr",
   "document.action.create",
+  "document.action.manage-templates",
   "document.action.transition-status",
   "document.action.upload-attachment",
   "document.action.download-attachment",

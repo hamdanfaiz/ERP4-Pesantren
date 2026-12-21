@@ -175,9 +175,12 @@ import {
   createSupabaseDocumentRecord,
   finalizeSupabaseDocumentAttachmentUpload,
   listSupabaseDocumentRecords,
+  listSupabaseLetterTemplates,
+  listSupabaseLetterTemplateHistory,
   readSupabaseDocumentLetter,
   reserveSupabaseDocumentAttachmentUpload,
   saveSupabaseDocumentLetter,
+  saveSupabaseLetterTemplate,
   SupabaseDocumentError,
   transitionSupabaseDocument,
 } from "./src/server/supabaseDocuments";
@@ -3490,6 +3493,32 @@ async function startServer() {
       requireDocumentCreateFieldAccess(actor, input);
       const result = await createSupabaseDocumentRecord(actor.tenantId, actor.uid, actor.role, input);
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return documentRouteError(res, error); }
+  });
+
+  app.all("/api/document-letter-templates", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method !== "GET" && req.method !== "POST") return res.status(405).end();
+    if (!documentRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadDocumentActor(uid);
+      for (const permission of ["document.tab.outgoing", "document.field.correspondents", "document.field.summary"]) {
+        requireDocumentPermission(actor, permission);
+      }
+      if (req.method === "POST") {
+        requireDocumentPermission(actor, "document.action.manage-templates");
+        const result = await saveSupabaseLetterTemplate(actor.tenantId, actor.uid, actor.role, req.body || {});
+        return res.status(result.alreadyApplied ? 200 : 201).json(result);
+      }
+      if (req.query.templateId !== undefined) {
+        requireDocumentPermission(actor, "document.action.manage-templates");
+        return res.json({ templates: await listSupabaseLetterTemplateHistory(actor.tenantId, req.query.templateId) });
+      }
+      const templates = await listSupabaseLetterTemplates(actor.tenantId, actor.uid, actor.role);
+      return res.json({ templates: isRolePermissionAllowed(actor.role as UserRole, "document.action.manage-templates", actor.modulePermissions)
+        ? templates : templates.filter(template => template.active) });
     } catch (error) { return documentRouteError(res, error); }
   });
 
