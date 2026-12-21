@@ -1,12 +1,5 @@
 import React from "react";
-import { accountingVisualSeries, cashFlowVisualSeries, type ReportVisualSeries } from "../utils/accountingReportVisuals";
-
-type ReportValues = {
-  assets?: unknown; liabilities?: unknown; netAssetsIncludingResult?: unknown;
-  periodIncome?: unknown; periodExpense?: unknown; rows?: unknown[];
-  profile?: string; unmapped?: number;
-  cashFlows?: unknown; untaggedCash?: number; invalidInternal?: number; cashReconciled?: boolean;
-};
+import { financialReportVisuals, type FinancialVisualSource, type ReportVisualSeries } from "../utils/accountingReportVisuals";
 
 function VisualPanel({ title, series, formatAmount }: {
   title: string; series: ReportVisualSeries | null; formatAmount: (value: string) => string;
@@ -31,30 +24,14 @@ function VisualPanel({ title, series, formatAmount }: {
 }
 
 export function FinancialReportVisuals({ report, formatAmount }: {
-  report: ReportValues; formatAmount: (value: string) => string;
+  report: FinancialVisualSource; formatAmount: (value: string) => string;
 }) {
   if (!Array.isArray(report.rows) || !report.rows.length) {
     return <p className="text-sm text-slate-600 dark:text-slate-300">Belum ada akun terpetakan dalam laporan ini.</p>;
   }
-  const equity = report.profile === "sak_emkm" || report.profile === "sak_ep" ? "Ekuitas" : "Aset neto";
-  const position = accountingVisualSeries([
-    { label: "Aset", amount: report.assets }, { label: "Liabilitas", amount: report.liabilities },
-    { label: equity, amount: report.netAssetsIncludingResult },
-  ]);
-  const incomeValues = [
-    { label: "Penghasilan", amount: report.periodIncome }, { label: "Beban", amount: report.periodExpense },
-  ];
-  const incomeBase = accountingVisualSeries(incomeValues);
-  const income = incomeBase ? accountingVisualSeries([...incomeValues, {
-    label: equity === "Ekuitas" ? "Laba / rugi" : "Surplus / defisit",
-    amount: (BigInt(incomeBase.points[0].amount) - BigInt(incomeBase.points[1].amount)).toString(),
-  }]) : null;
-  const cashFlow = cashFlowVisualSeries(report.cashFlows);
   return <section aria-label="Ringkasan visual laporan" className="space-y-2">
     <div className="grid gap-3 md:grid-cols-2">
-      <VisualPanel title="Posisi keuangan" series={position} formatAmount={formatAmount} />
-      <VisualPanel title="Kinerja periode" series={income} formatAmount={formatAmount} />
-      <VisualPanel title="Arus kas neto per aktivitas" series={cashFlow} formatAmount={formatAmount} />
+      {financialReportVisuals(report).map(panel => <VisualPanel key={panel.title} {...panel} formatAmount={formatAmount} />)}
     </div>
     {!!report.unmapped && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
       Ringkasan belum lengkap. Ada akun yang belum dipetakan.

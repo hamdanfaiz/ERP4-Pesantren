@@ -26,6 +26,7 @@ const bundle = await build({
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
+    import { financialReportVisuals, financialVisualNotice } from "./src/utils/accountingReportVisuals";
     import { documentLetterTable, unitReportLetterhead } from "./src/lib/documentLetter";
     import { LetterPrintPreview } from "./src/components/LetterPrintPreview";
     import { reportLetterhead, entityReportLetterhead } from "./src/utils/reportLetterhead";
@@ -47,6 +48,10 @@ const bundle = await build({
     import { ZakatFitrahEstimator } from "./src/components/ZakatFitrahEstimator";
     import { DonationReceiptReport } from "./src/components/DonationReceiptReport";
     const logo="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const financialSource={rows:[{}],profile:"sak_emkm",assets:"100",liabilities:"30",netAssetsIncludingResult:"70",
+      periodIncome:"40",periodExpense:"50",cashFlows:[{category:"investing",receipt:"0",payment:"12"}],cashReconciled:false};
+    const financial={title:"Laporan keuangan",subtitle:"Uji",headers:["Akun"],rows:[[{text:"Kas"}]],
+      visuals:financialReportVisuals(financialSource),visualNotice:financialVisualNotice(financialSource)};
     const branded=reportLetterhead({schoolName:"Pesantren Uji",logoUrl:logo});
     if (entityReportLetterhead("Badan Lain",{schoolName:"Pesantren Uji",logoUrl:logo}).logoUrl) throw Error("Logo lintas badan hukum");
     const unitHead=unitReportLetterhead({id:"unit",name:"Unit Uji",location:"Alamat Unit"});
@@ -128,6 +133,8 @@ const bundle = await build({
         <button onClick={()=>downloadAccountingWorkbook(boarding,"rekap-kehadiran-asrama-2026-12-18.xlsx")}>Excel</button></div>
       <div id="academic"><button onClick={()=>void downloadAccountingPdf(card,"rapor-akademik-test.pdf")}>PDF</button>
         <button onClick={()=>downloadAccountingWorkbook(card,"rapor-akademik-test.xlsx")}>Excel</button></div>
+      <div id="financial-visual"><button onClick={()=>{printReport(financial);document.querySelector('iframe[title="Pratinjau cetak"]').contentWindow.print=()=>{};}}>Cetak</button>
+        <button onClick={()=>void downloadAccountingPdf(financial,"visual-keuangan-uji.pdf")}>PDF</button></div>
       <div id="class-cards"><button onClick={()=>{printReports(cards);document.querySelector('iframe[title="Pratinjau cetak"]').contentWindow.print=()=>{};}}>Cetak</button>
         <button onClick={()=>void downloadAccountingPdfBatch(cards,"rapor-kelas-uji.pdf")}>PDF</button></div>
       <div id="letterhead"><button onClick={()=>{
@@ -222,6 +229,25 @@ try {
   const unitPreview = await evaluate('document.querySelector("#unit-preview").textContent');
   assert.match(unitPreview, /Unit Uji/); assert.match(unitPreview, /Alamat Unit/);
   assert.equal(await evaluate('document.querySelectorAll("#unit-preview img").length'), 0);
+  await evaluate('document.querySelector("#financial-visual button").click()');
+  const financialPrint = await evaluate(`(() => { const d=document.querySelector('iframe[title="Pratinjau cetak"]').contentDocument;
+    return {text:d.body.textContent,tracks:d.querySelectorAll(".visual-track").length,negative:d.querySelectorAll(".visual-negative").length}; })()`);
+  assert.match(financialPrint.text, /Arus kas neto per aktivitas/); assert.match(financialPrint.text, /Rp -12/);
+  assert.match(financialPrint.text, /Ringkasan belum lengkap/); assert.equal(financialPrint.tracks, 9);
+  assert.ok(financialPrint.negative >= 2);
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove()');
+  await evaluate('document.querySelectorAll("#financial-visual button")[1].click()');
+  const visualPdf = path.join(profile, "visual-keuangan-uji.pdf");
+  await wait(() => existsSync(visualPdf) && readFileSync(visualPdf).length > 100, "PDF visual keuangan");
+  assert.equal(readFileSync(visualPdf).subarray(0, 4).toString(), "%PDF");
+  const visualPdfSource = readFileSync(visualPdf).toString("latin1"), visualGlyphs = new Map();
+  for (const section of visualPdfSource.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
+    for (const pair of section[1].matchAll(/<([0-9a-f]{4})><([0-9a-f]{4})>/gi))
+      visualGlyphs.set(pair[1].toLowerCase(), String.fromCharCode(parseInt(pair[2], 16)));
+  }
+  const visualPdfText = [...visualPdfSource.matchAll(/<([0-9a-f]+)> Tj/gi)].map(match =>
+    (match[1].match(/.{4}/g) || []).map(code => visualGlyphs.get(code.toLowerCase()) || "").join("")).join("\n");
+  assert.match(visualPdfText, /Arus kas neto per aktivitas/); assert.match(visualPdfText, /Ringkasan belum lengkap/);
   await evaluate('document.querySelector("#letterhead button").click()');
   const printedHead = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.querySelector("header").textContent');
   assert.match(printedHead, /Pesantren Uji/); assert.match(printedHead, /Jalan Uji/); assert.match(printedHead, /uji@example.invalid/);
