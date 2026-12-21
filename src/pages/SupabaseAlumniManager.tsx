@@ -6,7 +6,7 @@ import { getAccessToken } from "../authSession";
 import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../rbac";
 import { createAlumniClientRequestId, getStableAlumniRequestIdentity, submitAlumniGraduation, type AlumniRequestIdentity } from "../lib/alumniWorkflow";
 import { normalizeTenantTimeZone, tenantDate, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { PrintableCardsDialog } from "../components/PrintableCardsDialog";
 import type { PrintableCard } from "../lib/printableCard";
@@ -201,7 +201,7 @@ export function SupabaseAlumniManager() {
       {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
       {notice && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">{notice}</div>}
 
-      <ERPTabs compactOnNarrow tabs={visibleTabs} value={tab} onChange={(id) => setTab(id as AlumniTab)} ariaLabel="Bagian Alumni" />
+      <ERPSectionNavigation label="Bagian Alumni" items={groupERPSections(visibleTabs, { "Data Alumni": ["directory", "community"], "Pemantauan": ["tracer", "donations"] })} value={tab} onChange={(id) => setTab(id as AlumniTab)}>
 
       {tab === "directory" ? <>
       {canPrintCards && filteredAlumni.length > 0 && <div className="flex items-center gap-3">
@@ -239,7 +239,8 @@ export function SupabaseAlumniManager() {
             : <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800"><table className="w-full min-w-[480px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950/50"><tr><th className="px-4 py-3">Angkatan</th><th className="px-4 py-3 text-right">Jumlah alumni</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{Object.entries(alumni.reduce<Record<string, number>>((acc, item) => { const key = String(item.graduationYear); acc[key] = (acc[key] || 0) + 1; return acc; }, {})).sort((a, b) => Number(b[0]) - Number(a[0])).map(([year, count]) => <tr key={year}><td className="px-4 py-3 font-medium">{year}</td><td className="px-4 py-3 text-right tabular-nums">{count}</td></tr>)}</tbody></table></div>}
         </section>
         : tab === "community" && ALUMNI_EVENTS_RUNTIME_ENABLED ? <AlumniCommunityPanel canCreate={canCreateCommunityEvent} canTransition={canTransitionCommunityEvent} canReadMembers={canReadCommunityMembers} canReadStudentIdentifiers={canReadStudentIdentifiers} timeZone={timeZone} members={filteredAlumni} /> : <AlumniDonationsPanel />}
-    </div>
+    </ERPSectionNavigation>
+</div>
   );
 }
 

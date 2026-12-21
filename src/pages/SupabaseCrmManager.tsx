@@ -4,7 +4,7 @@ import { Activity, ArrowDown, ArrowUp, Building2, Check, ChevronDown, Loader2, M
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { pendingMutationIds } from "../utils/pendingMutationId";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 
 type CrmTab = "directory" | "pipeline" | "broadcast" | "analytics";
@@ -296,14 +296,14 @@ export function SupabaseCrmManager() {
       </div>
     </header>
 
-    <ERPTabs compactOnNarrow tabs={visibleTabs} value={effectiveTab} onChange={(id) => {
+    <ERPSectionNavigation label="Bagian Relasi Wali dan Donatur" items={groupERPSections(visibleTabs, { "Relasi": ["directory", "pipeline"], "Komunikasi": ["broadcast"], "Laporan": ["analytics"] })} value={effectiveTab} onChange={(id) => {
       const next = id as CrmTab;
       setTab(next);
       setFormOpen(false);
       setError("");
       if (next === "pipeline" && !stageFilter) setStageFilter("lead");
       if (next === "directory" && stageFilter === "lead") setStageFilter("");
-    }} ariaLabel="Bagian Relasi Wali dan Donatur" />
+    }}>
 
     {effectiveTab === "broadcast" && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900/70">
       <div>
@@ -452,5 +452,6 @@ export function SupabaseCrmManager() {
         <div className="mt-5 flex flex-col-reverse justify-end gap-2 sm:flex-row"><button type="button" onClick={() => setFormOpen(false)} className={buttonClass}>Batal</button><button disabled={saving || (editingId ? !canUpdateContact : !canManage)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{editingId ? "Simpan perubahan" : "Simpan kontak"}</button></div>
       </form>
     </div>}
-  </section>;
+  </ERPSectionNavigation>
+</section>;
 }
