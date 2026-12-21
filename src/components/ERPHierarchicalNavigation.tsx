@@ -14,7 +14,6 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
 }) {
   const selectId = useId();
   const compactSelectId = useId();
-  const groupSelectId = useId();
   const lastSelection = useRef(new Map<string, string>());
   const tabStrip = useRef<HTMLElement>(null);
   const [scroll, setScroll] = useState({ left: false, right: false });
@@ -52,20 +51,16 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   };
   return <div className="@container min-w-0 space-y-4">
     <ERPSectionSearch items={items} value={value} onChange={onChange} />
-    <div className="space-y-3 @2xl:hidden">
-      {groups.length > 1 && <div>
-        <label htmlFor={groupSelectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Submodul</label>
-        <select id={groupSelectId} data-erp-group-select data-erp-section-group-select value={activeGroup} onChange={event => selectGroup(event.target.value)}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-          {groups.map(group => <option key={group} value={group}>{group}</option>)}
-        </select>
-      </div>}
+    <div className="space-y-2 @2xl:hidden">
       <div>
-        <label htmlFor={compactSelectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{groups.length > 1 ? "Kategori" : label}</label>
+        <label htmlFor={compactSelectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{groups.length > 1 ? "Bagian modul" : label}</label>
         <select id={compactSelectId} data-erp-section-select value={value} onChange={event => onChange(event.target.value)}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-          {activeItems.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+          className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+          {groups.length > 1 ? groups.map(group => <optgroup key={group} label={group}>
+            {items.filter(item => (item.group || "Umum") === group).map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+          </optgroup>) : items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select>
+        {groups.length > 1 && selectedItem && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Submodul · {activeGroup}</p>}
       </div>
     </div>
     <div className="hidden @2xl:block @4xl:hidden">
