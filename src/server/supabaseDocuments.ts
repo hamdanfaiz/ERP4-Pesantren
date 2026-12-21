@@ -81,6 +81,32 @@ export type DocumentDraft = {
   summary?: string | null;
 };
 
+export async function readSupabaseDocumentLetter(tenantId: string, actorId: string, role: string, documentId: string) {
+  if (![tenantId, actorId, documentId].every(isUuid)) throw new SupabaseDocumentError(400, "ID surat tidak valid.");
+  const { data, error } = await getClient().rpc("read_tenant_document_letter", {
+    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: role.toLowerCase(), p_document_id: documentId,
+  });
+  if (error) throwServiceError(error, "Surat belum dapat dimuat.");
+  return data;
+}
+
+export async function saveSupabaseDocumentLetter(tenantId: string, actorId: string, role: string, documentId: string,
+  input: { requestId?: unknown; version?: unknown; template?: unknown; body?: unknown }) {
+  if (![tenantId, actorId, documentId, input?.requestId].every(isUuid) ||
+    !Number.isSafeInteger(input?.version) || Number(input.version) < 0 ||
+    !["custom", "notification", "invitation", "assignment"].includes(String(input.template)) ||
+    typeof input.body !== "string" || !input.body.trim() || input.body.trim().length > 12000 ||
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(input.body)) {
+    throw new SupabaseDocumentError(400, "Isi atau templat surat tidak valid.");
+  }
+  const { data, error } = await getClient().rpc("save_tenant_document_letter", {
+    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: role.toLowerCase(), p_document_id: documentId,
+    p_request_id: input.requestId, p_expected_version: input.version, p_template: input.template, p_body: input.body,
+  });
+  if (error) throwServiceError(error, "Surat belum dapat disimpan.");
+  return data as { version: number; alreadyApplied: boolean };
+}
+
 function validateDocumentDraft(input: DocumentDraft) {
   if (!isUuid(input?.clientRequestId)) throw new SupabaseDocumentError(400, "ID permintaan dokumen tidak valid.");
   const direction = input.direction;

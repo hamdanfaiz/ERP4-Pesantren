@@ -175,7 +175,9 @@ import {
   createSupabaseDocumentRecord,
   finalizeSupabaseDocumentAttachmentUpload,
   listSupabaseDocumentRecords,
+  readSupabaseDocumentLetter,
   reserveSupabaseDocumentAttachmentUpload,
+  saveSupabaseDocumentLetter,
   SupabaseDocumentError,
   transitionSupabaseDocument,
 } from "./src/server/supabaseDocuments";
@@ -3407,6 +3409,26 @@ async function startServer() {
       const input = req.body?.document && typeof req.body.document === "object" ? req.body.document : {};
       requireDocumentCreateFieldAccess(actor, input);
       const result = await createSupabaseDocumentRecord(actor.tenantId, actor.uid, actor.role, input);
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return documentRouteError(res, error); }
+  });
+
+  app.all("/api/documents/:documentId/letter", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (req.method !== "GET" && req.method !== "POST") return res.status(405).end();
+    if (!documentRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadDocumentActor(uid);
+      for (const permission of ["document.tab.outgoing", "document.field.correspondents", "document.field.summary"]) {
+        requireDocumentPermission(actor, permission);
+      }
+      if (req.method === "GET") {
+        return res.json(await readSupabaseDocumentLetter(actor.tenantId, actor.uid, actor.role, req.params.documentId));
+      }
+      requireDocumentPermission(actor, "document.action.create");
+      const result = await saveSupabaseDocumentLetter(actor.tenantId, actor.uid, actor.role, req.params.documentId, req.body || {});
       return res.status(result.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return documentRouteError(res, error); }
   });

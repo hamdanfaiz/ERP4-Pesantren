@@ -8,6 +8,7 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { tenantBusinessDate } from "../utils/businessDate";
 import { ERPTabs } from "../components/ERPDesignSystem";
 import { isRolePermissionAllowed } from "../rbac";
+import { DocumentLetterDialog } from "../components/DocumentLetterDialog";
 
 type Direction = "incoming" | "outgoing" | "internal";
 type Status = "registered" | "in_review" | "approved" | "rejected" | "archived";
@@ -70,6 +71,7 @@ export function SupabaseDocumentManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [formOpen, setFormOpen] = useState(false);
+  const [letterDocumentId, setLetterDocumentId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(INITIAL_DRAFT);
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploadTarget, setUploadTarget] = useState("");
@@ -94,6 +96,7 @@ export function SupabaseDocumentManager() {
   const canTransition = canPermission("document.action.transition-status");
   const canUploadAttachment = canPermission("document.action.upload-attachment");
   const canDownloadAttachment = canPermission("document.action.download-attachment");
+  const canViewLetters = canReadCorrespondents && canReadSummary && canPermission("document.tab.outgoing");
 
   const fetchPage = useCallback(async (cursor?: string | null, append = false) => {
     const sequence = ++listRequestSequence.current;
@@ -329,7 +332,8 @@ export function SupabaseDocumentManager() {
                   {canReadSummary && document.summary && <p className="mt-2 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">{document.summary}</p>}
                   {document.attachments.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{document.attachments.map(renderAttachment)}</div>}
                 </div>
-                {(canUploadAttachment || canTransition) && <div className="flex shrink-0 flex-wrap gap-2 lg:max-w-xs lg:justify-end">
+                {(canUploadAttachment || canTransition || canViewLetters && document.direction === "outgoing") && <div className="flex shrink-0 flex-wrap gap-2 lg:max-w-xs lg:justify-end">
+                  {canViewLetters && document.direction === "outgoing" && document.status !== "archived" && <button type="button" onClick={() => setLetterDocumentId(document.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"><FileText className="h-3.5 w-3.5" /> {canCreate && ["registered", "rejected"].includes(document.status) ? "Susun surat" : "Lihat surat"}</button>}
                   {canUploadAttachment && document.status !== "archived" && <button type="button" disabled={busyDocumentId === document.id} onClick={() => chooseAttachment(document.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"><UploadCloud className="h-3.5 w-3.5" /> Tambah PDF</button>}
                   {canTransition && statusActions(document).map((action) => <button key={action.status} type="button" disabled={busyDocumentId === document.id} onClick={() => void changeStatus(document, action.status)} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-200 disabled:opacity-50 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10">{busyDocumentId === document.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : action.icon}{action.label}</button>)}
                 </div>}
@@ -341,6 +345,7 @@ export function SupabaseDocumentManager() {
       </div>
 
       <input ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAttachment(file); }} />
+      {letterDocumentId && <DocumentLetterDialog documentId={letterDocumentId} canEdit={canCreate} onClose={() => setLetterDocumentId(null)} />}
 
       {formOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setFormOpen(false); }}>
         <form onSubmit={createDocument} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-slate-900 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="document-dialog-title">
