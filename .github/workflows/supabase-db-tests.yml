@@ -723,6 +723,9 @@ jobs:
       - name: Verify all module navigation and standard tabs in isolated Chrome
         run: node scripts/test-module-navigation-browser-uat.mjs
 
+      - name: Verify financial report freshness in Chrome
+        run: node scripts/test-financial-report-freshness-browser.mjs
+
       - name: Verify hierarchical navigation on desktop and mobile
         run: node scripts/test-hierarchical-navigation-browser.mjs
 

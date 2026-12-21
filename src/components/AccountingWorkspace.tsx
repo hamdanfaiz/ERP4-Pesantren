@@ -3059,7 +3059,7 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity }:
   </div>;
 }
 
-function FinancialReports({ entity, entityName, period, accounts, funds, periods, units }: {
+export function FinancialReports({ entity, entityName, period, accounts, funds, periods, units }: {
   entity: string; entityName: string; period: string; accounts: Row[]; funds: Row[]; periods: Row[]; units: Row[];
 }) {
   const { role, user } = useAuth();
@@ -3074,6 +3074,7 @@ function FinancialReports({ entity, entityName, period, accounts, funds, periods
   const [maps, setMaps] = useState<Row[]>([{ accountId: "", section: "", label: "", isCash: false }]);
   const [result, setResult] = useState<Row | null>(null);
   const [lastRead, setLastRead] = useState<Date | null>(null);
+  const [previewStale, setPreviewStale] = useState(false);
   const [refreshingPreview, setRefreshingPreview] = useState(false);
   const previewSequence = useRef(0);
   const previewInFlight = useRef(false);
@@ -3100,12 +3101,15 @@ function FinancialReports({ entity, entityName, period, accounts, funds, periods
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
   useEffect(() => {
     ++previewSequence.current; previewInFlight.current = false;
-    setRefreshingPreview(false); setLastRead(null); setResult(null); setArchived(false);
+    setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setResult(null); setArchived(false);
     setArchivedNotes(""); setCashRows([]); setCashOffset(0);
     return () => { ++previewSequence.current; previewInFlight.current = false; };
   }, [entity, period, template, unit, fund]);
   useEffect(() => { setCashRows([]); setCashOffset(0); }, [cashAccount]);
   async function mutate(payload: Row) {
+    if (payload.action === "save_report" && (previewStale || refreshingPreview || !result || archived)) {
+      setError("Perbarui laporan sebelum menyimpan."); return;
+    }
     setBusy(true); setError(""); setNotice("");
     try {
       const full = { ...payload, entityId: entity };
@@ -3124,8 +3128,8 @@ function FinancialReports({ entity, entityName, period, accounts, funds, periods
     try {
       const q = new URLSearchParams({ entity, template, period, unit, fund });
       const report = await request("report-preview?" + q);
-      if (sequence === previewSequence.current) { setResult(report); setLastRead(new Date()); }
-    } catch (e) { if (sequence === previewSequence.current) setError((e as Error).message); }
+      if (sequence === previewSequence.current) { setResult(report); setLastRead(new Date()); setPreviewStale(false); }
+    } catch (e) { if (sequence === previewSequence.current) { setPreviewStale(true); setError((e as Error).message); } }
     finally {
       if (sequence === previewSequence.current) { previewInFlight.current = false; setRefreshingPreview(false); }
     }
@@ -3139,12 +3143,12 @@ function FinancialReports({ entity, entityName, period, accounts, funds, periods
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refreshVisible); };
   }, [livePreview, refreshPreview]);
   async function preview() {
-    setResult(null); setArchived(false); setArchivedNotes("");
+    setResult(null); setArchived(false); setPreviewStale(false); setLastRead(null); setArchivedNotes("");
     await refreshPreview();
   }
   async function openRun(id: string) {
     const sequence = ++previewSequence.current;
-    previewInFlight.current = false; setRefreshingPreview(false); setLastRead(null);
+    previewInFlight.current = false; setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setArchived(false);
     setError(""); setResult(null);
     try {
       const run = await request("report-run?" + new URLSearchParams({ entity, id }));
@@ -3193,7 +3197,7 @@ function FinancialReports({ entity, entityName, period, accounts, funds, periods
   const cashAccounts = accounts.filter((a) => (data.mappings || []).some((m: Row) =>
     m.template_id === template && m.account_id === a.id && m.is_cash));
   function exportTable(): ExportTable | null {
-    if (!result) return null;
+    if (!result || (!archived && (previewStale || refreshingPreview))) return null;
     if (result.profile === "sak_emkm" || result.profile === "sak_ep") {
       const scope = (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
         + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana");
@@ -3229,7 +3233,7 @@ function FinancialReports({ entity, entityName, period, accounts, funds, periods
     try { await downloadAccountingPdf(table); } catch { setError("Laporan PDF belum dapat diunduh."); }
   }
   function exportCsv() {
-    if (!result) return;
+    if (!result || (!archived && (previewStale || refreshingPreview))) return;
     const escape = (v: unknown) => {
       let s = String(v ?? "");
       if (/^\s*[=+@]/.test(s) || /^\s*-[^\d]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
@@ -3260,11 +3264,13 @@ function FinancialReports({ entity, entityName, period, accounts, funds, periods
         unit={unit} fund={fund} accounts={cashAccounts} />}
       {result && <>
         {!archived && <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span role="status">{lastRead ? "Diperbarui " + lastRead.toLocaleTimeString("id-ID") : ""} · Pembaruan otomatis setiap 30 detik</span>
+          <span role="status">{lastRead ? "Terakhir dibaca " + lastRead.toLocaleTimeString("id-ID") : ""} · Pembaruan otomatis setiap 30 detik</span>
           <button className={field} disabled={refreshingPreview} onClick={() => void refreshPreview()}>
             {refreshingPreview ? "Memuat laporan…" : "Perbarui laporan"}
           </button>
         </div>}
+        {!archived && previewStale && <p role="alert" className="rounded-lg border border-amber-500/50 p-3 text-sm text-amber-800 dark:text-amber-300">Pembaruan gagal. Angka yang terlihat berasal dari pembacaan terakhir. Perbarui laporan sebelum mencetak, mengunduh, atau menyimpan.</p>}
+        <fieldset disabled={!archived && (previewStale || refreshingPreview)} className="min-w-0 space-y-4 border-0 p-0">
         <FinancialReportVisuals report={result} formatAmount={money} />
         {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={(result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
@@ -3314,6 +3320,7 @@ function FinancialReports({ entity, entityName, period, accounts, funds, periods
             || !!result.unmapped || !!result.untaggedCash || !!result.invalidInternal}
             onClick={() => mutate({ action: "save_report", templateId: template, periodId: period, unitId: unit, fundId: fund, notes })}>Simpan laporan</button>
         </div>}
+        </fieldset>
       </>}
       <div className={panel}>
         <h3 className="font-semibold">Perbandingan laporan</h3>
