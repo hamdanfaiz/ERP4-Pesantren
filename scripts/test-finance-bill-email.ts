@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { summarizeBillReminderStatuses } from "../src/lib/billReminderStatus";
 import { billEmailConfig, deliverBillEmail, dispatchBillEmails, scheduleBillEmailSeries, cancelBillEmailSeries } from "../src/server/financeBillEmail";
 
 const original = { ...process.env };
@@ -6,6 +7,12 @@ const tenant = "00000000-0000-4000-8000-000000000001";
 const id = "00000000-0000-4000-8000-000000000002";
 const lease = "00000000-0000-4000-8000-000000000003";
 try {
+  assert.deepEqual(summarizeBillReminderStatuses([]), {
+    counts: { queued: 0, leased: 0, sent: 0, cancelled: 0, failed: 0, review: 0 }, unknown: 0,
+  });
+  assert.deepEqual(summarizeBillReminderStatuses([
+    { status: "queued" }, { status: "sent" }, { status: "sent" }, { status: "review" }, { status: "unexpected" },
+  ]), { counts: { queued: 1, leased: 0, sent: 2, cancelled: 0, failed: 0, review: 1 }, unknown: 1 });
   delete process.env.BILL_EMAIL_ENABLED;
   assert.equal(billEmailConfig(), null);
   let calls = 0;
