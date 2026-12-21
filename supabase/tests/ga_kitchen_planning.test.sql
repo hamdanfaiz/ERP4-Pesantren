@@ -32,10 +32,10 @@ SELECT throws_ok($q$SELECT pg_temp.kitchen('e8460000-0000-4000-8000-000000000201
 UPDATE kitchen_test SET plan=(pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','plan','recipeId',recipe,'date','2026-12-21','meal','lunch','portions',2))->>'id')::uuid;
 UPDATE kitchen_test SET big_plan=(pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','plan','recipeId',recipe,'date','2026-12-22','meal','lunch','portions',4))->>'id')::uuid;
 SELECT throws_ok($q$SELECT pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','produce','planId',big_plan)) FROM kitchen_test$q$,'23514',NULL,'insufficient stock rejects production');
-SELECT is((SELECT quantity FROM ga_inventory_items WHERE item_code='B1' AND tenant_id='e8460000-0000-4000-8000-000000000001'),10,'failed production rolls back all stock');
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE id='e8460000-0000-4000-8000-000000000101' AND tenant_id='e8460000-0000-4000-8000-000000000001'),10,'failed production rolls back all stock');
 SELECT ok(pg_temp.kitchen('e8460000-0000-4000-8000-000000000202',jsonb_build_object('action','produce','planId',plan)) IS NOT NULL,'production recorded') FROM kitchen_test;
-SELECT is((SELECT quantity FROM ga_inventory_items WHERE item_code='B1' AND tenant_id='e8460000-0000-4000-8000-000000000001'),7,'first ingredient consumed');
-SELECT is((SELECT quantity FROM ga_inventory_items WHERE item_code='B2' AND tenant_id='e8460000-0000-4000-8000-000000000001'),0,'second ingredient consumed');
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE id='e8460000-0000-4000-8000-000000000101' AND tenant_id='e8460000-0000-4000-8000-000000000001'),7,'first ingredient consumed');
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE id='e8460000-0000-4000-8000-000000000102' AND tenant_id='e8460000-0000-4000-8000-000000000001'),0,'second ingredient consumed');
 SELECT is((pg_temp.kitchen('e8460000-0000-4000-8000-000000000202',jsonb_build_object('action','produce','planId',plan))->>'alreadyApplied')::boolean,true,'production replay idempotent') FROM kitchen_test;
 SELECT ok(pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','cancel','planId',big_plan)) IS NOT NULL,'planned menu can be cancelled') FROM kitchen_test;
 SELECT throws_ok($q$SELECT pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','cancel','planId',plan)) FROM kitchen_test$q$,'23514',NULL,'produced menu cannot be cancelled');
