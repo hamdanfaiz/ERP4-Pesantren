@@ -2,7 +2,7 @@
 
 ## Baseline
 
-Kode `main` pada `6fb6998244488eaa2164f2b1f8020a4e8697c25f` mencakup PR #494. Acuan ruang lingkup tetap [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md) dan [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md). Penggabungan kode belum membuktikan penerapan migrasi atau peluncuran Production.
+Kode `main` pada `04729102a47390fd3ebeeda3ae2a9bdb09506ef6` mencakup PR #501. Acuan ruang lingkup tetap [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md) dan [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md). Penggabungan kode belum membuktikan penerapan migrasi atau peluncuran Production.
 
 ## Bukti pengembangan dan pengujian
 
@@ -15,6 +15,10 @@ Kode `main` pada `6fb6998244488eaa2164f2b1f8020a4e8697c25f` mencakup PR #494. Ac
 | Navigasi panjang | PR #484, #487, #488, #490, #491 dan #493, `src/components/ERPSectionNavigation.tsx`, `src/components/ERPHierarchicalNavigation.tsx` | CI memeriksa perpindahan bagian dan navigasi desktop/seluler. Pengaturan memakai pemilih pada layar kecil. Uji perangkat nyata dan aksesibilitas dengan pengguna tetap diperlukan. |
 | Pengingat dan kunjungan | PR #486 dan #489, `src/server/communicationOps.ts`, `src/server/boardingGuardianVisits.ts` | Status pengingat dan kapasitas reservasi diperluas. Pengiriman eksternal memerlukan kanal dan persetujuan yang disepakati. |
 | Pengadaan | PR #492 dan #494, `src/components/GaProcurementWorkspace.tsx`, `supabase/migrations/20270802000000_ga_procurement_workflow.sql`, `scripts/test-ga-procurement-uat-http.mjs` | CI lulus untuk permintaan, pemeriksaan terpisah, penerbitan, penerimaan sebagian, stok, pengulangan dan isolasi tenant. Tagihan pemasok dan jurnal tetap mengikuti proses akuntansi yang ada. |
+| Navigasi panjang lanjutan | PR #496 dan #498, `src/components/ERPHierarchicalNavigation.tsx`, `src/components/ERPSectionNavigation.tsx` | Accounting dan Finance & Billing memakai kelompok bagian yang ringkas. Navigasi menyesuaikan lebar layar dan izin. Kenyamanan perangkat nyata tetap perlu UAT. |
+| Kop dan templat surat | [PR #499](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/499), `src/utils/reportLogo.ts`, `src/components/LetterTemplateManager.tsx`, `supabase/migrations/20270804000000_tenant_letter_templates.sql` | Uji Chrome, pgTAP, dan replay migrasi CI lulus. Logo jarak jauh memerlukan CORS. Cetak fisik dan penerapan migrasi di lingkungan tujuan belum dibuktikan. |
+| Atribusi persetujuan | [PR #500](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/500), `supabase/migrations/20270805000000_document_letter_approval_imprints.sql` | CI memeriksa versi, riwayat nama dan isolasi. Atribusi menunjukkan akun pemberi persetujuan. Kebijakan penandatangan yang didelegasikan dan sertifikasi elektronik masih memerlukan keputusan. |
+| Pratinjau surat | [PR #501](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/501), `src/components/LetterPrintPreview.tsx` | Uji browser dan CI lulus untuk pratinjau kop serta isi surat dan templat. Pratinjau mengikuti formulir saat ini. |
 
 CI PR #492 mencakup pengujian database, migrasi dan browser serta simulasi pemulihan sintetis. CI PR #493 memeriksa enam bagian Pengaturan pada lebar 390 piksel. CI PR #494 menjalankan UAT API pengadaan pada Supabase lokal terisolasi. Tidak ada perubahan data Production dalam pengujian tersebut.
 
