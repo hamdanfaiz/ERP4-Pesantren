@@ -949,6 +949,14 @@ export async function getSupabaseAcademicReportWorkspace(tenantId: string, actor
     body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: expectedRole }),
   });
   if (!result || result.success !== true) throw new SupabaseAcademicError(503, "Ruang rapor akademik belum dapat dibaca.");
+  const templateParams = new URLSearchParams({ select: "version,title,footer,show_follow_up",
+    tenant_id: "eq." + tenantId, order: "version.desc", limit: "1" });
+  const templates = await request("/rest/v1/academic_report_templates?" + templateParams.toString());
+  if (!Array.isArray(templates)) throw new SupabaseAcademicError(503, "Templat rapor belum dapat dibaca.");
+  const template = templates[0];
+  result.template = template
+    ? { version: template.version, title: template.title, footer: template.footer, showFollowUp: template.show_follow_up }
+    : { version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true };
   // Only fetch snapshots for published students already authorized by the workspace RPC.
   const published = Array.isArray(result.students)
     ? result.students.filter((student: Row) => student.status === "published" && isUuid(student.studentId)) : [];
@@ -977,7 +985,7 @@ export async function getSupabaseAcademicReportPreview(tenantId: string, actorId
   if (!student) throw new SupabaseAcademicError(403, "Santri berada di luar cakupan akses Anda.");
   if (student.status === "published") {
     if (!Array.isArray(student.lines)) throw new SupabaseAcademicError(503, "Rapor terbit belum dapat dibaca.");
-    return { term: workspace.term, student, isPublished: true };
+    return { term: workspace.term, student, template: workspace.template, isPublished: true };
   }
   const threshold = Number(workspace.threshold);
   const { startsOn, endsOn } = workspace.term;
@@ -991,7 +999,7 @@ export async function getSupabaseAcademicReportPreview(tenantId: string, actorId
       p_ends_on: endsOn, p_threshold: threshold }),
   });
   if (!snapshot || !Array.isArray(snapshot.lines)) throw new SupabaseAcademicError(503, "Nilai rapor belum dapat dibaca.");
-  return { term: workspace.term, student: { ...student, lines: snapshot.lines }, isPublished: false };
+  return { term: workspace.term, student: { ...student, lines: snapshot.lines }, template: workspace.template, isPublished: false };
 }
 
 export async function getPublishedAcademicClassStudentIds(tenantId: string, termId: string, classId: string) {
@@ -1014,6 +1022,21 @@ export async function applySupabaseAcademicReportAction(tenantId: string, actorI
   const action = String(body.action || "");
   const clientRequestId = String(body.clientRequestId || "");
   const payload = body.payload;
+  if (action === "save_report_template") {
+    if (!["admin", "super_admin"].includes(expectedRole) || !isUuid(clientRequestId)
+      || !payload || typeof payload !== "object" || Array.isArray(payload)
+      || !Number.isSafeInteger(payload.version) || payload.version < 1
+      || typeof payload.title !== "string" || typeof payload.footer !== "string" || typeof payload.showFollowUp !== "boolean") {
+      throw new SupabaseAcademicError(400, "Pengaturan templat rapor tidak valid.");
+    }
+    const result = await request("/rest/v1/rpc/save_academic_report_template", {
+      method: "POST", body: JSON.stringify({ t: tenantId, a: actorId, expected_role: expectedRole,
+        expected_version: payload.version, request_id: clientRequestId, template_title: payload.title,
+        template_footer: payload.footer, show_follow_up: payload.showFollowUp }),
+    });
+    if (!result || result.success !== true) throw new SupabaseAcademicError(503, "Templat rapor belum dapat disimpan.");
+    return result as Row;
+  }
   if (!REPORT_ACTIONS.includes(action as typeof REPORT_ACTIONS[number]) || !isUuid(clientRequestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new SupabaseAcademicError(400, "Permintaan rapor akademik tidak valid.");
   }
