@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { ERPSectionNavigation } from "../../src/components/ERPSectionNavigation";
+import { ERPTabs } from "../../src/components/ERPDesignSystem";
 import "../../src/index.css";
 
 const items = [
@@ -17,6 +18,12 @@ function Example({ width, name }: { width: number; name: string }) {
   </ERPSectionNavigation></div>;
 }
 
+function CompactExample({ width, name }: { width: number; name: string }) {
+  const [value, setValue] = useState("accounts");
+  return <div id={name} style={{ width }}><ERPTabs compactOnNarrow ariaLabel="Bagian ringkas" tabs={items} value={value} onChange={setValue} />
+    <p data-selected={value}>{value}</p></div>;
+}
+
 function Test() {
   const [result, setResult] = useState("pending");
   useEffect(() => {
@@ -26,17 +33,29 @@ function Test() {
         const visible = (el: Element | null) => Boolean(el && el.getClientRects().length);
         if (!visible(desktop.querySelector(".erp-section-navigation")) || visible(desktop.querySelector("select"))) throw Error("desktop layout");
         if (!visible(mobile.querySelector("select")) || visible(mobile.querySelector(".erp-section-navigation"))) throw Error("mobile layout");
+        const groupSelect = mobile.querySelector("[data-erp-group-select]") as HTMLSelectElement;
+        if (!visible(groupSelect)) throw Error("mobile group selector");
+        const compactDesktop = document.querySelector("#compact-desktop")!, compactMobile = document.querySelector("#compact-mobile")!;
+        if (visible(compactDesktop.querySelector("select")) || !visible(compactDesktop.querySelector(".erp-tabs"))) throw Error("compact desktop layout");
+        if (!visible(compactMobile.querySelector("select")) || visible(compactMobile.querySelector(".erp-tabs"))) throw Error("compact mobile layout");
+        const select = compactMobile.querySelector("select")!;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "reports");
+        select.dispatchEvent(new Event("change", { bubbles: true }));
         (desktop.querySelectorAll("[data-erp-section-groups] button")[1] as HTMLButtonElement).click();
-        (mobile.querySelectorAll("[data-erp-section-groups] button")[2] as HTMLButtonElement).click();
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(groupSelect, "Laporan");
+        groupSelect.dispatchEvent(new Event("change", { bubbles: true }));
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
-            && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports";
+            && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
+            && compactMobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports";
           setResult(ok ? "passed" : "selection failed");
         }, 100);
       } catch (error) { setResult(String(error)); }
     }, 300);
     return () => window.clearTimeout(timer);
   }, []);
-  return <><Example width={900} name="desktop" /><Example width={350} name="mobile" /><output id="test-result">{result}</output></>;
+  return <><Example width={900} name="desktop" /><Example width={350} name="mobile" />
+    <CompactExample width={900} name="compact-desktop" /><CompactExample width={350} name="compact-mobile" />
+    <output id="test-result">{result}</output></>;
 }
 createRoot(document.getElementById("root")!).render(<Test />);

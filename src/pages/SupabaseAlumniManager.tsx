@@ -201,7 +201,7 @@ export function SupabaseAlumniManager() {
       {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
       {notice && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">{notice}</div>}
 
-      <ERPTabs tabs={visibleTabs} value={tab} onChange={(id) => setTab(id as AlumniTab)} ariaLabel="Bagian Alumni" />
+      <ERPTabs compactOnNarrow tabs={visibleTabs} value={tab} onChange={(id) => setTab(id as AlumniTab)} ariaLabel="Bagian Alumni" />
 
       {tab === "directory" ? <>
       {canPrintCards && filteredAlumni.length > 0 && <div className="flex items-center gap-3">

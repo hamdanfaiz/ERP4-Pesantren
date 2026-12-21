@@ -296,7 +296,7 @@ export function SupabaseCrmManager() {
       </div>
     </header>
 
-    <ERPTabs tabs={visibleTabs} value={effectiveTab} onChange={(id) => {
+    <ERPTabs compactOnNarrow tabs={visibleTabs} value={effectiveTab} onChange={(id) => {
       const next = id as CrmTab;
       setTab(next);
       setFormOpen(false);
