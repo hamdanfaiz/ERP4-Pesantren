@@ -41,8 +41,20 @@ export async function recordPrintableCards(tenantId: string, actorId: string, ki
 export async function listPrintableCardHistory(tenantId: string, kind: PrintableCardKind) {
   if (!uuid.test(tenantId)) throw new PrintableCardHistoryError(403, "Akses kartu ditolak.");
   const { data, error } = await client().from("printable_card_batches")
-    .select("id,design,template_version,institution,cards,created_at,requested_by")
+    .select("id,design,template_version,institution,cards,created_at,requested_by,request_payload")
     .eq("tenant_id", tenantId).eq("kind", kind).order("created_at", { ascending: false }).limit(20);
   if (error) failure(error);
   return data || [];
+}
+
+export async function reprintPrintableCards(tenantId: string, actorId: string, kind: PrintableCardKind, input: any) {
+  if (!uuid.test(tenantId) || !uuid.test(actorId) || typeof input?.requestId !== "string" || !uuid.test(input.requestId)
+    || typeof input?.originalId !== "string" || !uuid.test(input.originalId)) {
+    throw new PrintableCardHistoryError(400, "Data kartu tidak valid.");
+  }
+  const { data, error } = await client().rpc("reprint_printable_card_batch", {
+    t: tenantId, a: actorId, request_id: input.requestId, card_kind: kind, original_id: input.originalId,
+  });
+  if (error) failure(error);
+  return data;
 }

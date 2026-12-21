@@ -34,8 +34,15 @@ const bundle = await build({
     const originalFetch = window.fetch.bind(window);
     window.fetch = async (url, options) => {
       if (typeof url !== "string" || !url.startsWith("/api/printable-cards/")) return originalFetch(url, options);
-      if (url.endsWith("/history")) return Response.json({batches:[]});
+      const originalId="a1700000-0000-4000-8000-000000000041";
+      const originalCard={kind:"student",sourceId:"a1700000-0000-4000-8000-000000000031",name:"Santri Historis",number:"NIS 123",hasPhoto:false};
+      if (url.endsWith("/history")) return Response.json({batches:[{id:originalId,created_at:"2026-12-18T00:00:00Z",
+        template_version:1,design:"blue",cards:[originalCard]}]});
       const request = JSON.parse(options.body);
+      if (url.endsWith("/reprints")) {
+        window.lastReprintRequest=request;
+        return Response.json({reprintOf:originalId,version:1,design:"blue",institution:"Pesantren Historis",cards:[originalCard]});
+      }
       window.lastCardRequest = request;
       return Response.json({version:1, design:request.design, institution:"Pesantren Uji",
         cards:request.sources.map((sourceId,index)=>({kind:"student",sourceId,name:index ? "Santri Kedua" : "Santri Uji",
@@ -308,7 +315,7 @@ try {
   await evaluate('document.querySelector("#photo-dialog-fixture button").click()');
   await wait(() => evaluate('Boolean(document.querySelector(\'[aria-label="Pratinjau kartu"] input[type="file"]\'))'), "Dialog foto kartu");
   await evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"] button[aria-expanded]\').click()');
-  await wait(() => evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"]\').textContent.includes("Belum ada permintaan cetak")'), "Riwayat kartu");
+  await wait(() => evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"]\').textContent.includes("Santri Historis")'), "Riwayat kartu");
   await evaluate(`(async () => {
     const canvas = document.createElement("canvas"); canvas.width=80; canvas.height=100;
     canvas.getContext("2d").fillRect(0,0,80,100);
@@ -341,6 +348,15 @@ try {
   assert.deepEqual(await evaluate('window.lastCardRequest.photos'), [true,false]);
   assert.equal(await evaluate('JSON.stringify(window.lastCardRequest).includes("data:image")'), false);
   assert.equal(await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').contentDocument.querySelectorAll(".erp-card-photo").length'), 1);
+  await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').remove(); document.querySelector(\'[aria-label="Pratinjau kartu"] button[aria-expanded]\').click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'[aria-label="Pratinjau kartu"] details button\'))'), "Cetak ulang tersedia");
+  await evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"] details button\').click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'iframe[title="Cetak kartu"]\'))'), "Cetak ulang tersiapkan");
+  await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').contentWindow.print=()=>{}');
+  const reprint = await evaluate('(() => {const d=document.querySelector(\'iframe[title="Cetak kartu"]\').contentDocument;return {text:d.body.textContent,images:d.querySelectorAll("img").length,blue:!!d.querySelector(".erp-card-alt")}})()');
+  assert.match(reprint.text, /Santri Historis/); assert.match(reprint.text, /Pesantren Historis/);
+  assert.equal(reprint.images, 0); assert.equal(reprint.blue, true);
+  assert.equal(await evaluate('window.lastReprintRequest.originalId'), "a1700000-0000-4000-8000-000000000041");
   await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').remove(); document.querySelector(\'[aria-label="Pratinjau kartu"] button\').click()');
   // Exercise controlled tax forms in an isolated browser, without calling an API.
   async function exerciseTaxForm(config) {

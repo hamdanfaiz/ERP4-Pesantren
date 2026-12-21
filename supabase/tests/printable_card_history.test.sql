@@ -31,6 +31,7 @@ INSERT INTO alumni_profiles(id,tenant_id,student_id,graduation_year,graduated_at
  'c4700000-0000-4000-8000-000000000201',2026,'2026-06-01','c4700000-0000-4000-8000-000000000011');
 SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.printable_card_batches'::regclass),'history forces RLS');
 SELECT ok(NOT has_function_privilege('authenticated','public.record_printable_card_batch(uuid,uuid,uuid,text,text,uuid[],boolean[])','EXECUTE'),'RPC is server only');
+SELECT ok(NOT has_function_privilege('authenticated','public.reprint_printable_card_batch(uuid,uuid,uuid,text,uuid)','EXECUTE'),'reprint RPC is server only');
 SELECT ok(NOT has_table_privilege('service_role','public.printable_card_batches','UPDATE'),'history cannot be updated by service role');
 CREATE TEMP TABLE card_results(key text PRIMARY KEY, result jsonb);
 GRANT ALL ON card_results TO service_role;
@@ -66,6 +67,25 @@ SET LOCAL ROLE service_role;
 SELECT is(record_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
  'c4700000-0000-4000-8000-000000000501','student','green',ARRAY['c4700000-0000-4000-8000-000000000201'::uuid],ARRAY[true])
  ->'cards'->0->>'name','Santri 1','historical snapshot survives source rename');
+INSERT INTO card_results VALUES ('reprint',reprint_printable_card_batch(
+ 'c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000502','student',(SELECT (result->>'id')::uuid FROM card_results WHERE key='student')));
+SELECT is((SELECT result->'cards'->0->>'name' FROM card_results WHERE key='reprint'),'Santri 1','reprint uses original identity');
+SELECT is((SELECT result->'cards'->0->>'hasPhoto' FROM card_results WHERE key='reprint'),'false','reprint excludes photo');
+SELECT is((SELECT result->>'reprintOf' FROM card_results WHERE key='reprint'),
+ (SELECT result->>'id' FROM card_results WHERE key='student'),'reprint identifies original');
+SELECT is(reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000502','student',(SELECT (result->>'id')::uuid FROM card_results WHERE key='student')),
+ (SELECT result FROM card_results WHERE key='reprint'),'reprint retry is idempotent');
+SELECT throws_ok($q$SELECT reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000502','alumni',(SELECT (result->>'id')::uuid FROM card_results WHERE key='student'))$q$,
+ '23505',NULL,'reprint request cannot be reused for another kind');
+SELECT throws_ok($q$SELECT reprint_printable_card_batch('c4700000-0000-4000-8000-000000000002','c4700000-0000-4000-8000-000000000012',
+ gen_random_uuid(),'student',(SELECT (result->>'id')::uuid FROM card_results WHERE key='student'))$q$,
+ 'P0002',NULL,'foreign tenant history rejected');
+SELECT throws_ok($q$SELECT reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'alumni',(SELECT (result->>'id')::uuid FROM card_results WHERE key='student'))$q$,
+ 'P0002',NULL,'wrong card kind rejected');
 RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;
