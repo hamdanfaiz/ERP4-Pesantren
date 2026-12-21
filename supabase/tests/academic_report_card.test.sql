@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(38);
+SELECT plan(43);
 
 INSERT INTO public.tenants(id, slug, name, status)
 VALUES
@@ -74,6 +74,13 @@ SELECT is((public.apply_academic_report_action('e2900000-0000-4000-8000-00000000
 SELECT is((public.apply_academic_report_action('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000012','ustadz','validate_card','{"studentId":"e2900000-0000-4000-8000-000000000301"}'::jsonb,'e2900000-0000-4000-8000-000000000511')->>'status'),'validated','homeroom teacher validates the updated scores');
 SELECT throws_ok($$SELECT public.apply_academic_report_action('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000012','ustadz','publish_card','{"studentId":"e2900000-0000-4000-8000-000000000301"}'::jsonb,'e2900000-0000-4000-8000-000000000512')$$,'22023','Permintaan rapor akademik tidak valid','a homeroom teacher cannot publish');
 SELECT is((public.apply_academic_report_action('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin','publish_card','{"studentId":"e2900000-0000-4000-8000-000000000301"}'::jsonb,'e2900000-0000-4000-8000-000000000513')->>'status'),'published','admin publication freezes the card');
+SELECT is((SELECT publication_identity->>'version' FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),'1','publication captures template version');
+SELECT is((SELECT publication_identity->>'studentName' FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),'Santri Rapor','publication captures student identity');
+SELECT is((SELECT publication_identity #>> '{letterhead,name}' FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),'Academic Report Test','publication captures tenant letterhead');
+INSERT INTO public.tenant_settings(tenant_id,settings) VALUES ('e2900000-0000-4000-8000-000000000001','{"orgInfo":{"schoolName":"Nama Baru"}}')
+  ON CONFLICT (tenant_id) DO UPDATE SET settings=excluded.settings;
+SELECT is((SELECT publication_identity #>> '{letterhead,name}' FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),'Academic Report Test','later settings do not change the published letterhead');
+SELECT throws_ok($$UPDATE public.academic_report_cards SET publication_identity='{}' WHERE student_id='e2900000-0000-4000-8000-000000000301'$$,'23514',NULL,'published identity cannot be edited');
 SELECT is((public.apply_academic_report_action('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin','publish_card','{"studentId":"e2900000-0000-4000-8000-000000000301"}'::jsonb,'e2900000-0000-4000-8000-000000000513')->>'alreadyApplied'),'true','the same publication request can be retried');
 SELECT is((SELECT jsonb_array_length(lines) FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),2,'the frozen card keeps only scores inside the term');
 SELECT is((SELECT lines->0->>'remedialStatus' FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301'),'Needed','a score below the saved threshold is marked for follow-up');

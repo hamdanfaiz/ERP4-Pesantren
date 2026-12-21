@@ -21,7 +21,7 @@ const bundle = await build({
     import { FinanceStudentStatement } from "./src/components/FinanceStudentStatement";
     import { StaffAttendanceRecap } from "./src/components/StaffAttendanceRecap";
     import { TahfidzRankingExport } from "./src/components/TahfidzRankingExport";
-    import { academicClassReportCards, academicReportCardTable, academicReportCardPreviewTable } from "./src/lib/academicReportExport";
+    import { academicClassReportCards, academicReportCardTable, academicReportCardPreviewTable, withAcademicReportLetterhead } from "./src/lib/academicReportExport";
     import { AcademicReportCardPreview } from "./src/components/AcademicReportCardPreview";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
@@ -58,6 +58,16 @@ const bundle = await build({
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]},"Semester 1");
     const draft={studentName:"Santri Uji",nis:"123",className:"VII",status:"draft",comment:"Baik",
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]};
+    const frozen=academicReportCardTable({...draft,status:"published",publicationIdentity:{version:1,
+      studentName:"Nama Terbit",nis:"123",className:"VII A",termName:"Semester Lama",letterhead:{name:"Lembaga Terbit"}}},"Semester Baru");
+    const printed=withAcademicReportLetterhead(frozen,branded);
+    if (printed.letterhead.name !== "Lembaga Terbit" || !printed.subtitle.includes("Nama Terbit")
+      || !printed.identity.some(item=>item.label==="Versi templat" && item.value==="1")) throw Error("Identitas rapor terbit berubah");
+    const redacted=academicReportCardTable({...draft,nis:"",status:"published",publicationIdentity:{version:1,
+      studentName:"Nama Terbit",nis:"123",className:"VII A",termName:"Semester Lama",letterhead:{name:"Lembaga Terbit"}}},"Semester Baru");
+    if (JSON.stringify(redacted).includes("123")) throw Error("NIS rapor terbatas bocor");
+    if (withAcademicReportLetterhead(academicReportCardPreviewTable(draft,"Semester 1"),branded).letterhead !== branded)
+      throw Error("Pratinjau draf kehilangan kop saat ini");
     let rejectedDraft=false;
     try { academicReportCardTable(draft,"Semester 1"); } catch { rejectedDraft=true; }
     if (!rejectedDraft) throw Error("Draf tidak boleh diekspor sebagai rapor terbit");

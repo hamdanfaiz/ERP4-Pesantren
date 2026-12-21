@@ -1,22 +1,37 @@
 import type { ExportTable } from "../utils/accountingReportExport";
+import type { ReportLetterhead } from "../utils/reportLetterhead";
 
 type PublishedCard = {
   studentName: string; nis: string; className: string; status: string; comment: string | null;
   lines: { subject: string; assessmentType: string; category: string; score: number; remedialStatus: string }[] | null;
+  publicationIdentity?: { version: number; studentName: string; nis: string; className: string; termName: string; letterhead: ReportLetterhead } | null;
 };
 
 function academicCardTable(student: PublishedCard, term: string, title: string): ExportTable {
   if (!Array.isArray(student.lines)) throw new Error("Rincian rapor belum tersedia.");
+  const identity = student.status === "published" && student.publicationIdentity?.version === 1
+    ? student.publicationIdentity : null;
+  const name = identity?.studentName ?? student.studentName;
+  const nis = identity ? (student.nis ? identity.nis : "") : student.nis;
+  const className = identity?.className ?? student.className;
+  const termName = identity?.termName ?? term;
   const followUp = (status: string) => status === "Needed" ? "Perlu tindak lanjut" : status === "None" ? "Tuntas" : "Status belum tersedia";
   return {
-    title, orientation: "portrait", subtitle: [term, student.studentName, student.nis ? "NIS " + student.nis : "", student.className].filter(Boolean).join(" · "),
-    identity: [{ label: "Nama santri", value: student.studentName }, ...(student.nis ? [{ label: "NIS", value: student.nis }] : []),
-      { label: "Kelas", value: student.className }, { label: "Semester", value: term }],
+    title, orientation: "portrait", subtitle: [termName, name, nis ? "NIS " + nis : "", className].filter(Boolean).join(" · "),
+    ...(identity ? { letterhead: identity.letterhead } : {}),
+    identity: [{ label: "Nama santri", value: name }, ...(nis ? [{ label: "NIS", value: nis }] : []),
+      { label: "Kelas", value: className }, { label: "Semester", value: termName },
+      ...(identity ? [{ label: "Versi templat", value: String(identity.version) }] : [])],
     headers: ["Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", "Tindak lanjut"],
     rows: student.lines.map(line => [{ text: line.subject }, { text: line.assessmentType }, { text: line.category },
       { text: String(line.score), numeric: true }, { text: followUp(line.remedialStatus) }]),
     ...(student.comment ? { notes: "Catatan wali kelas: " + student.comment } : {}),
   };
+}
+
+// Legacy reports and drafts use the current letterhead until a publication snapshot exists.
+export function withAcademicReportLetterhead(table: ExportTable, current?: ReportLetterhead): ExportTable {
+  return { ...table, letterhead: table.letterhead ?? current };
 }
 
 export function academicReportCardTable(student: PublishedCard, term: string): ExportTable {
@@ -34,7 +49,8 @@ export function academicClassReportTable(students: PublishedCard[], term: string
     throw new Error("Rapor kelas belum dapat diunduh.");
   }
   const rows = students.flatMap(student => (student.lines || []).map(line => [
-    { text: student.studentName }, { text: student.nis || "" }, { text: line.subject },
+    { text: student.publicationIdentity?.version === 1 ? student.publicationIdentity.studentName : student.studentName },
+    { text: student.nis ? (student.publicationIdentity?.version === 1 ? student.publicationIdentity.nis : student.nis) : "" }, { text: line.subject },
     { text: line.assessmentType }, { text: line.category }, { text: String(line.score), numeric: true },
     { text: line.remedialStatus === "Needed" ? "Perlu tindak lanjut" : line.remedialStatus === "None" ? "Tuntas" : "Status belum tersedia" },
   ]));
