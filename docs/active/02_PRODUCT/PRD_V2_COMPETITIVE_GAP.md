@@ -1,6 +1,6 @@
 # PRD ERP4 Pesantren versi 2
 
-**Status** Draf untuk persetujuan pemilik produk
+**Status** Disetujui secara prinsip oleh pemilik produk pada 21 Desember 2026. Keputusan integrasi dan peluncuran tetap terbuka.
 
 **Tanggal** 21 Desember 2026
 
@@ -11,6 +11,8 @@
 ## 1. Ringkasan keputusan
 
 ERP4 telah memiliki banyak alur yang juga disebut dalam acuan pembanding, termasuk tagihan, pembukuan, akademik, Tahfidz, PPDB, asrama, dan portal wali. Pengembangan berikutnya diarahkan pada kelengkapan alur dan bukti penggunaan. Kandidat prioritas adalah pengingat lintas kanal yang terukur, alur portal publik yang dapat dikelola, dan penguatan integrasi serta ketahanan operasi sesuai kebutuhan nyata.
+
+Pemilik produk juga memprioritaskan keterlihatan laporan keuangan, templat dan cetakan operasional. Sasaran dan kriteria penerimaan rinci tercatat pada [Goal Pengembangan V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md).
 
 PRD ini mengusulkan urutan kerja. Implementasi tiap tahap menunggu persetujuan ruang lingkup. Keberadaan kode atau migrasi tidak membuktikan fitur aktif pada Production.
 
