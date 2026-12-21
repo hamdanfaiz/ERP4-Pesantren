@@ -13,6 +13,7 @@ export type DocumentLetter = {
   documentId: string; number: string; subject: string; date: string; sender: string | null;
   recipient: string | null; status: string; version: number; template: LetterTemplate | null; body: string | null;
   templateId?: string | null; templateVersion?: number | null;
+  approval?: { name: string; at: string } | null;
 };
 
 export function documentLetterTable(letter: DocumentLetter, letterhead: ReportLetterhead | undefined): ExportTable {
@@ -20,5 +21,6 @@ export function documentLetterTable(letter: DocumentLetter, letterhead: ReportLe
     throw new Error("Surat harus disetujui dan kop lembaga tersedia sebelum dicetak.");
   }
   return { title: letter.subject, subtitle: letter.number, letterhead, headers: [], rows: [],
-    letter: { number: letter.number, date: letter.date, recipient: letter.recipient, sender: letter.sender, body: letter.body } };
+    letter: { number: letter.number, date: letter.date, recipient: letter.recipient, sender: letter.sender, body: letter.body,
+      approvedBy: letter.approval?.name, approvedAt: letter.approval?.at } };
 }

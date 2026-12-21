@@ -96,7 +96,12 @@ export async function readSupabaseDocumentLetter(tenantId: string, actorId: stri
     .select("template_id,template_version").eq("tenant_id", tenantId).eq("document_id", documentId)
     .eq("letter_version", Number(data.version)).maybeSingle();
   if (linkError) throwServiceError(linkError, "Referensi templat belum dapat dimuat.");
-  return { ...data, templateId: link?.template_id || null, templateVersion: link?.template_version || null };
+  const { data: imprint, error: imprintError } = await getClient().from("document_letter_approval_imprints")
+    .select("approver_name,approved_at").eq("tenant_id", tenantId).eq("document_id", documentId)
+    .eq("letter_version", Number(data.version)).maybeSingle();
+  if (imprintError) throwServiceError(imprintError, "Identitas persetujuan belum dapat dimuat.");
+  return { ...data, templateId: link?.template_id || null, templateVersion: link?.template_version || null,
+    approval: imprint ? { name: imprint.approver_name, at: imprint.approved_at } : null };
 }
 
 export async function saveSupabaseDocumentLetter(tenantId: string, actorId: string, role: string, documentId: string,
