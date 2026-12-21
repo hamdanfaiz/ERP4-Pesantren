@@ -4,7 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { toERPUserMessage } from "../utils/userMessages";
-import { ERPTabs } from "./ERPDesignSystem";
+import { ERPSectionNavigation } from "./ERPSectionNavigation";
 
 type Item = { id: string; item_code: string; name: string; unit: string; quantity: number };
 type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
@@ -94,8 +94,8 @@ export function GaKitchenWorkspace() {
     setLines(old => old.map((line, i) => i === index ? { ...line, ...patch } : line));
   if (loading) return <p role="status">Memuat data dapur…</p>;
   return <section className="min-w-0 space-y-4">
-    <ERPTabs compactOnNarrow ariaLabel="Bagian Dapur & Katering" tabs={sections} value={section}
-      onChange={id => { setSection(id); setError(""); setNotice(""); }} />
+    <ERPSectionNavigation label="Bagian Dapur & Katering" items={sections} value={section}
+      onChange={id => { setSection(id); setError(""); setNotice(""); }}>
     {error && <p role="alert" className="rounded-lg bg-rose-100 p-3 text-sm text-rose-900">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-100 p-3 text-sm text-emerald-900">{notice}</p>}
     {section === "recipes" && <>
@@ -165,5 +165,6 @@ export function GaKitchenWorkspace() {
         {p.status !== "planned" && <p className="text-sm text-slate-500">{p.status === "produced" ? "Produksi tercatat" : "Dibatalkan"}</p>}
       </article>)}
     </div>}
+    </ERPSectionNavigation>
   </section>;
 }

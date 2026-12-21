@@ -13,6 +13,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
 }) {
   const selectId = useId();
   const compactSelectId = useId();
+  const groupSelectId = useId();
   const lastSelection = useRef(new Map<string, string>());
   const tabStrip = useRef<HTMLElement>(null);
   const [scroll, setScroll] = useState({ left: false, right: false });
@@ -49,18 +50,25 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
     if (first && group !== activeGroup) onChange(first.id);
   };
   return <div className="@container min-w-0 space-y-4">
-    <div className="@2xl:hidden">
-      <label htmlFor={compactSelectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</label>
-      <select id={compactSelectId} data-erp-section-select value={value} onChange={event => onChange(event.target.value)}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
-        {groups.length > 1 ? groups.map(group => <optgroup key={group} label={group}>
-          {items.filter(item => (item.group || "Umum") === group).map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </optgroup>) : items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-      </select>
+    <div className="space-y-3 @2xl:hidden">
+      {groups.length > 1 && <div>
+        <label htmlFor={groupSelectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Submodul</label>
+        <select id={groupSelectId} data-erp-group-select data-erp-section-group-select value={activeGroup} onChange={event => selectGroup(event.target.value)}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+          {groups.map(group => <option key={group} value={group}>{group}</option>)}
+        </select>
+      </div>}
+      <div>
+        <label htmlFor={compactSelectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{groups.length > 1 ? "Kategori" : label}</label>
+        <select id={compactSelectId} data-erp-section-select value={value} onChange={event => onChange(event.target.value)}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+          {activeItems.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </div>
     </div>
     <div className="hidden @2xl:block @4xl:hidden">
       <div>
-        <label htmlFor={selectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{groups.length > 1 ? "Bagian" : label}</label>
+        <label htmlFor={selectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{groups.length > 1 ? "Kategori" : label}</label>
         <select id={selectId} data-erp-section-select value={value} onChange={event => onChange(event.target.value)}
           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
           {activeItems.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
@@ -68,6 +76,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
       </div>
     </div>
     {groups.length > 1 && <div className="hidden min-w-0 items-center gap-1 rounded-xl border border-slate-300 bg-slate-50 p-1.5 dark:border-slate-700 dark:bg-slate-900 @2xl:flex">
+      <span className="shrink-0 px-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Submodul</span>
       {scroll.left && <button type="button" aria-label="Gulir tab ke kiri" onClick={() => move(-1)} className="shrink-0 rounded-lg p-2"><ChevronLeft size={18} /></button>}
       <nav ref={tabStrip} data-erp-section-groups aria-label={label} className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
       {groups.map(group => {
