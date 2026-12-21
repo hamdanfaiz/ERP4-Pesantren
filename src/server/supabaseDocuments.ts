@@ -104,13 +104,18 @@ export async function readSupabaseDocumentLetter(tenantId: string, actorId: stri
     .select("unit_id,unit_name,unit_location").eq("tenant_id", tenantId).eq("document_id", documentId)
     .eq("letter_version", Number(data.version)).maybeSingle();
   if (headerError) throwServiceError(headerError, "Kop surat belum dapat dimuat.");
+  const { data: signer, error: signerError } = await getClient().from("document_letter_signatories")
+    .select("signer_id,signer_name").eq("tenant_id", tenantId).eq("document_id", documentId)
+    .eq("letter_version", Number(data.version)).maybeSingle();
+  if (signerError) throwServiceError(signerError, "Penandatangan belum dapat dimuat.");
   return { ...data, templateId: link?.template_id || null, templateVersion: link?.template_version || null,
     approval: imprint ? { name: imprint.approver_name, at: imprint.approved_at } : null,
+    signatory: signer ? { id: signer.signer_id, name: signer.signer_name } : null,
     unitLetterhead: header ? { id: header.unit_id, name: header.unit_name, location: header.unit_location } : null };
 }
 
 export async function saveSupabaseDocumentLetter(tenantId: string, actorId: string, role: string, documentId: string,
-  input: { requestId?: unknown; version?: unknown; template?: unknown; body?: unknown; templateId?: unknown; templateVersion?: unknown; headerUnitId?: unknown }) {
+  input: { requestId?: unknown; version?: unknown; template?: unknown; body?: unknown; templateId?: unknown; templateVersion?: unknown; headerUnitId?: unknown; signerId?: unknown }) {
   if (![tenantId, actorId, documentId, input?.requestId].every(isUuid) ||
     !Number.isSafeInteger(input?.version) || Number(input.version) < 0 ||
     !["custom", "notification", "invitation", "assignment"].includes(String(input.template)) ||
@@ -122,14 +127,26 @@ export async function saveSupabaseDocumentLetter(tenantId: string, actorId: stri
     throw new SupabaseDocumentError(400, "Referensi templat tidak valid.");
   }
   if (input.headerUnitId != null && !isUuid(input.headerUnitId)) throw new SupabaseDocumentError(400, "Kop unit tidak valid.");
-  const { data, error } = await getClient().rpc("save_tenant_letter_with_letterhead", {
+  if (input.signerId != null && !isUuid(input.signerId)) throw new SupabaseDocumentError(400, "Penandatangan tidak valid.");
+  const { data, error } = await getClient().rpc("save_tenant_letter_with_signatory", {
     p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role), p_document_id: documentId,
     p_request_id: input.requestId, p_expected_version: input.version, p_template: input.template, p_body: input.body,
     p_template_id: input.templateId || null, p_template_version: input.templateId ? input.templateVersion : null,
     p_unit_id: input.headerUnitId || null,
+    p_signer_id: input.signerId || null,
   });
   if (error) throwServiceError(error, "Surat belum dapat disimpan.");
   return data as { version: number; alreadyApplied: boolean };
+}
+
+export async function listSupabaseLetterSignatories(tenantId: string, actorId: string, role: string, unitId: unknown) {
+  if (![tenantId, actorId].every(isUuid) || (unitId != null && !isUuid(unitId)))
+    throw new SupabaseDocumentError(400, "Unit surat tidak valid.");
+  const { data, error } = await getClient().rpc("list_tenant_letter_signatories", {
+    p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role), p_unit_id: unitId || null,
+  });
+  if (error) throwServiceError(error, "Daftar penandatangan belum dapat dimuat.");
+  return data as Array<{ id: string; name: string }>;
 }
 
 export async function listSupabaseLetterheadUnits(tenantId: string, actorId: string, role: string) {

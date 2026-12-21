@@ -381,6 +381,37 @@ async function main() {
     if (foreignRowsError) throw new Error('Unable to verify foreign tenant isolation.');
     assert.equal(foreignRows, 0, 'Document rows must remain scoped to the tenant that created them.');
 
+    const { error: signGrantError } = await admin.from('profiles').update({
+      module_permissions: { document: true, 'document.action.sign-letter': true },
+    }).eq('tenant_id', tenantId).eq('user_id', documentAdmin.uid);
+    if (signGrantError) throw new Error('Unable to designate synthetic signatory.');
+    const signatories = await expectJson(await fetch(
+      `${apiBase}/api/document-letter-signatories?unitId=${unitId}`,
+      { headers: { Authorization: `Bearer ${adminToken}` } }), 200, 'Authorized signatory list');
+    assert.deepEqual(signatories.signatories.map(item => item.id), [documentAdmin.uid]);
+    await expectJson(await fetch(`${apiBase}/api/document-letter-signatories?unitId=${foreignUnitId}`,
+      { headers: { Authorization: `Bearer ${adminToken}` } }), 403, 'Foreign unit signatories denied');
+    await expectJson(await fetch(`${apiBase}/api/document-letter-signatories`,
+      { headers: { Authorization: `Bearer ${deniedToken}` } }), 403, 'Signatory list requires document access');
+    const outgoing = await expectJson(await requestJson(`${apiBase}/api/documents`, adminToken, {
+      document: { clientRequestId: randomUUID(), direction: 'outgoing', subject: 'Surat penandatangan uji',
+        senderName: 'Unit Uji', recipientName: 'Wali Uji', documentDate: '2027-02-10', summary: 'Uji sintetis' },
+    }), 201, 'Register synthetic outgoing letter');
+    const letterUrl = `${apiBase}/api/documents/${outgoing.documentId}/letter`;
+    const letterDraft = { requestId: randomUUID(), version: 0, template: 'custom', body: 'Isi surat uji.',
+      headerUnitId: unitId, signerId: documentAdmin.uid };
+    const savedLetter = await expectJson(await requestJson(letterUrl, adminToken, letterDraft), 201, 'Save designated signatory');
+    assert.equal(savedLetter.version, 1);
+    const readLetter = await expectJson(await fetch(letterUrl, { headers: { Authorization: `Bearer ${adminToken}` } }),
+      200, 'Read designated signatory');
+    assert.equal(readLetter.signatory.id, documentAdmin.uid);
+    const { error: revokeError } = await admin.from('profiles').update({
+      module_permissions: { document: true, 'document.action.select-signatory': false },
+    }).eq('tenant_id', tenantId).eq('user_id', documentAdmin.uid);
+    if (revokeError) throw new Error('Unable to revoke synthetic selection permission.');
+    await expectJson(await requestJson(letterUrl, adminToken, { ...letterDraft, requestId: randomUUID(), version: 1, signerId: null }),
+      403, 'Removing a signatory requires selection permission');
+
     console.log(`Document Center HTTP tests passed (${target}): document create/read, generated numbering, tenant/permission isolation, workflow audit, signed private PDF upload/download, hash validation, and idempotent retries.`);
   } finally {
     if (serverProcess && serverProcess.exitCode === null) {

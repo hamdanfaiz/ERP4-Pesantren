@@ -1028,6 +1028,12 @@ assertRoutePermissions('app.post("/api/communication/messages/:messageId/status"
 assertRoutePermissions('app.post("/api/communication/templates"', ["communication.tab.templates", "communication.action.manage-templates"]);
 assertRoutePermissions('app.get("/api/document-letterhead-units"', ["document.tab.outgoing", "document.action.select-letterhead"]);
 assert.equal(isRolePermissionAllowed("Admin", "document.action.select-letterhead", { document: true, "document.action.select-letterhead": false }), false);
+assertRoutePermissions('app.get("/api/document-letter-signatories"', ["document.tab.outgoing", "document.action.select-signatory"]);
+assert.equal(isRolePermissionAllowed("Admin", "document.action.sign-letter"), false);
+assert.equal(isRolePermissionAllowed("Admin", "document.action.sign-letter", { "document.action.sign-letter": true }), true);
+assert.equal(isRolePermissionAllowed("Admin", "document.action.sign-letter", { "document.action.sign-letter": true, "document.tab.outgoing": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "document.action.sign-letter", { "document.action.sign-letter": true }), false);
+assert.equal(isRolePermissionAllowed("SuperAdmin", "document.action.sign-letter", { "document.action.sign-letter": true }), false);
 assert.equal(isRolePermissionAllowed("Pegawai", "document.action.select-letterhead", { document: true, "document.action.select-letterhead": true }), false);
 assertRoutePermissions('app.post("/api/cbt/exams"', ["cbt.tab.exams", "cbt.field.student-roster", "cbt.action.manage-exams", "cbt.action.manage-assignments"]);
 assertRoutePermissions('app.post("/api/cbt/exams/:examId/start"', ["cbt.tab.student-exam", "cbt.action.start-exam", "cbt.action.save-answer", "cbt.action.submit-exam"]);

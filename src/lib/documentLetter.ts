@@ -14,6 +14,7 @@ export type DocumentLetter = {
   recipient: string | null; status: string; version: number; template: LetterTemplate | null; body: string | null;
   templateId?: string | null; templateVersion?: number | null;
   approval?: { name: string; at: string } | null;
+  signatory?: { id: string; name: string } | null;
   unitLetterhead?: LetterheadUnit | null;
 };
 export type LetterheadUnit = { id: string; name: string; location: string };
@@ -34,5 +35,5 @@ export function documentLetterTable(letter: DocumentLetter, letterhead: ReportLe
   }
   return { title: letter.subject, subtitle: letter.number, letterhead, headers: [], rows: [],
     letter: { number: letter.number, date: letter.date, recipient: letter.recipient, sender: letter.sender, body: letter.body,
-      approvedBy: letter.approval?.name, approvedAt: letter.approval?.at } };
+      approvedBy: letter.approval?.name, approvedAt: letter.approval?.at, signatoryName: letter.signatory?.name } };
 }

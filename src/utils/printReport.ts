@@ -65,6 +65,13 @@ export function printReports(reports: ExportTable[]) {
     add(parent, "p", report.letter.body, "letter-body");
     if (report.letter.sender) add(parent, "p", "Pengirim: " + report.letter.sender);
     if (report.letter.approvedBy) add(parent, "p", "Disetujui oleh: " + report.letter.approvedBy);
+    if (report.letter.signatoryName) {
+      const signature = doc.createElement("section");
+      signature.style.cssText = "margin-top: 16pt; break-inside: avoid; page-break-inside: avoid";
+      add(signature, "p", "Penandatangan,");
+      const name = doc.createElement("p"); name.style.marginTop = "32pt";
+      name.textContent = report.letter.signatoryName; signature.appendChild(name); parent.appendChild(signature);
+    }
   } else {
   if (!report.identity?.length) add(header, "p", report.subtitle, "meta");
   add(header, "p", "Dicetak " + new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short" }).format(new Date()), "meta");

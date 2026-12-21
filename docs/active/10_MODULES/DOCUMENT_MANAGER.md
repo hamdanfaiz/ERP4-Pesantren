@@ -41,3 +41,9 @@ UAT tersebut membuktikan satu alur dokumen sintetis pada tenant staging. UAT ini
 - Jika tanda tangan digital/QR diperlukan, itu perlu menjadi fungsi tersendiri dengan identitas penanda tangan, bukti persetujuan, waktu, validasi, serta audit yang dapat diverifikasi.
 
 Dokumen ini menjelaskan implementasi ERP4 saat ini. Hindari mengacu pada rencana migrasi Firebase atau klaim OCR AI lama; runtime aktif untuk modul ini adalah backend Supabase.
+
+# Penandatangan surat keluar
+
+Administrator dapat memberi izin **Penetapan sebagai penandatangan surat** pada akun Admin aktif yang berwenang. Akun pemilih memerlukan izin **Pemilihan penandatangan surat**. Daftar dibatasi ke lembaga dan unit kop yang dipilih. Akun yang ditetapkan muncul pada pilihan surat keluar.
+
+Nama dan identitas penandatangan disimpan pada versi surat. Pratinjau, cetak, dan PDF menyediakan tempat tanda tangan manual. Persetujuan surat tetap dicatat terpisah. Pengaturan ini belum menyediakan tanda tangan elektronik tersertifikasi.

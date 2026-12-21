@@ -5,7 +5,7 @@ import { notifyPrintFailure, prepareReportLogo, type ReportLogo } from "./report
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
-export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string; approvedBy?: string; approvedAt?: string };
+export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string; approvedBy?: string; approvedAt?: string; signatoryName?: string };
 export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
@@ -211,6 +211,10 @@ export async function downloadAccountingPdfBatch(tables: ExportTable[], filename
     for (const paragraph of table.letter.body.split(/\r?\n/)) { if (paragraph) write(paragraph); else y += 5; }
     if (table.letter.sender) { y += 6; write("Pengirim: " + table.letter.sender); }
     if (table.letter.approvedBy) { y += 6; write("Disetujui oleh: " + table.letter.approvedBy); }
+    if (table.letter.signatoryName) {
+      if (y + 35 > 275) { doc.addPage(); y = 20; }
+      y += 6; write("Penandatangan,"); y += 25; write(table.letter.signatoryName);
+    }
     continue;
   }
   doc.setFontSize(10);

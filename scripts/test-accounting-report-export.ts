@@ -28,6 +28,8 @@ const testLetter: DocumentLetter = { documentId: "uji", number: "001/UJI", subje
   template: "invitation", body: "Dengan hormat,\n\nHadir pada hari Senin." };
 const letterTable = documentLetterTable(testLetter, { name: "Pesantren Uji" });
 assert.equal(letterTable.letter?.body, testLetter.body);
+assert.equal(documentLetterTable({ ...testLetter, signatory: { id: "uji", name: "Admin Uji" } },
+  { name: "Pesantren Uji" }).letter?.signatoryName, "Admin Uji");
 assert.equal(letterTable.letterhead?.name, "Pesantren Uji");
 assert.throws(() => documentLetterTable({ ...testLetter, status: "in_review" }, { name: "Pesantren Uji" }));
 assert.throws(() => documentLetterTable({ ...testLetter, version: 0 }, { name: "Pesantren Uji" }));
