@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../authSession";
 import { documentLetterTable, LETTER_TEMPLATES, type DocumentLetter, type LetterTemplate } from "../lib/documentLetter";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { LetterPrintPreview } from "./LetterPrintPreview";
 import { downloadAccountingPdf } from "../utils/accountingReportExport";
 import { printReport } from "../utils/printReport";
 import { listLetterTemplates, type TenantLetterTemplate } from "../services/documentLetterTemplates";
@@ -33,6 +34,7 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
   const [applied, setApplied] = useState<{ id: string; version: number } | null>(null);
   const [templateError, setTemplateError] = useState("");
   const [body, setBody] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -123,6 +125,12 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
         <label className="block text-sm">Isi surat
           <textarea className={field} rows={10} maxLength={12000} value={body} readOnly={!editable}
             onChange={e => { setBody(e.target.value); setNotice(""); }} /></label>
+        <details className="space-y-3" onToggle={event => setPreviewOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer text-sm font-semibold">Pratinjau surat</summary>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Pratinjau mengikuti isi formulir saat ini.</p>
+          {previewOpen && <LetterPrintPreview letterhead={letterhead} title={letter.subject} number={letter.number} date={letter.date}
+            recipient={letter.recipient} sender={letter.sender} body={body} approvedBy={letter.approval?.name} />}
+        </details>
         {editable && <button type="button" className={button} disabled={busy || !body.trim()} onClick={() => void save()}>Simpan versi surat</button>}
         {letter.status === "approved" && <div className="flex gap-2">
           <button type="button" className={button} disabled={!letter.version || !letter.body} onClick={() => void output("print")}>Cetak surat</button>
