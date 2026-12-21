@@ -8,17 +8,18 @@ const result = document.createElement("output");
 result.id = "test-result"; result.textContent = "pending"; document.body.append(result);
 supabase.auth.getSession = async () => ({ data: { session: { access_token: "test", user: { id: "test" } } }, error: null }) as any;
 const originalFetch = window.fetch.bind(window);
-let fail = false, reads = 0;
+let fail = false, noTemplates = false, reads = 0;
 window.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("/api/erp/accounting/")) return originalFetch(input, init);
-  if (url.includes("reports?")) return Response.json({ templates: [{ id: "t", name: "Templat", version: 1, status: "approved" }], mappings: [], runs: [{ id: "r", created_at: "2026-12-01", approved_at: "2026-12-02" }] });
+  if (url.includes("reports?")) return Response.json({ templates: noTemplates ? [] : [{ id: "t", name: "Templat", version: 1, status: "approved" }], mappings: [], runs: [{ id: "r", created_at: "2026-12-01", approved_at: "2026-12-02" }] });
   const snapshot = { startsOn: "2026-01-01", endsOn: "2026-12-31", rows: [], cashFlows: [], openingCash: "0", closingCash: "0", templateVersion: 1, assets: "10", liabilities: "0", netAssetsIncludingResult: "10", balanced: true, cashReconciled: true };
   if (url.includes("report-preview?")) { reads++; return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json(snapshot); }
   if (url.includes("report-run?")) return Response.json({ snapshot, notes: "" });
   return Response.json({});
 };
-createRoot(document.getElementById("root")!).render(<FinancialReports entity="e" entityName="Entitas" period="p" accounts={[]} funds={[]} periods={[]} units={[]} />);
+const root = createRoot(document.getElementById("root")!);
+root.render(<FinancialReports entity="e" entityName="Entitas" period="p" accounts={[]} funds={[]} periods={[]} units={[]} />);
 let stage = "initial";
 const wait = async (condition: () => boolean) => {
   for (let n = 0; n < 100; n++) { if (condition()) return; await new Promise(r => setTimeout(r, 50)); }
@@ -43,6 +44,11 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     button("Lihat laporan").click();
     stage = "archive"; await wait(() => [...document.querySelectorAll("p")].some(p => p.textContent?.startsWith("Laporan tersimpan ·")));
     if (button("Cetak laporan").matches(":disabled") || reads !== 3) throw Error("Archived output or refresh count");
+    noTemplates = true;
+    root.render(<FinancialReports key="empty" entity="other" entityName="Entitas" period="" accounts={[]} funds={[]} periods={[]} units={[]} />);
+    stage = "prerequisites";
+    await wait(() => !!document.body.textContent?.includes("Belum ada templat disetujui."));
+    if (!document.body.textContent?.includes("Pilih periode pada bagian Akuntansi.")) throw Error("Missing period guidance");
     result.textContent = "passed";
   } catch (e) { result.textContent = stage + ": " + String(e) + " buttons=" + [...document.querySelectorAll("button")].map(b=>b.textContent?.trim()).join("|"); }
 })();

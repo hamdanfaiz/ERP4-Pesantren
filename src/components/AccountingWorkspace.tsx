@@ -73,7 +73,7 @@ async function request(path: string, body?: unknown): Promise<Row> {
 function Select({ value, onChange, items, placeholder }: {
   value: string; onChange: (value: string) => void; items: Row[]; placeholder: string;
 }) {
-  return <select className={field} value={value} onChange={(e) => onChange(e.target.value)}>
+  return <select aria-label={placeholder} className={field} value={value} onChange={(e) => onChange(e.target.value)}>
     <option value="">{placeholder}</option>{items.map((x) => <option key={x.id} value={x.id}>{x.code ? x.code + " · " : ""}{x.name}</option>)}
   </select>;
 }
@@ -3066,6 +3066,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const letterhead = useReportLetterhead(entityName);
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const [data, setData] = useState<Row>({ templates: [], mappings: [], runs: [] });
+  const [dataLoaded, setDataLoaded] = useState(false);
   const [template, setTemplate] = useState("");
   const [profile, setProfile] = useState<"pesantren_2024" | "sak_emkm" | "sak_ep">("pesantren_2024");
   const [unit, setUnit] = useState("");
@@ -3096,7 +3097,10 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [categoryPair, setCategoryPair] = useState<{ current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string } | null>(null);
   const [comparing, setComparing] = useState(false);
   const refresh = useCallback(async () => {
-    if (entity) setData(await request("reports?" + new URLSearchParams({ entity })));
+    if (entity) {
+      const reports = await request("reports?" + new URLSearchParams({ entity }));
+      setData(reports); setDataLoaded(true);
+    }
   }, [entity]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
   useEffect(() => {
@@ -3194,6 +3198,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const changeMap = (i: number, value: Row) => setMaps((old) => old.map((m, n) => n === i ? { ...m, ...value } : m));
   const selectedPeriod = periods.find((p) => p.id === period);
   const templates = data.templates || [];
+  const approvedTemplates = templates.filter((t: Row) => t.status === "approved");
   const cashAccounts = accounts.filter((a) => (data.mappings || []).some((m: Row) =>
     m.template_id === template && m.account_id === a.id && m.is_cash));
   function exportTable(): ExportTable | null {
@@ -3251,8 +3256,15 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       <p className="text-sm text-slate-500">Pilih templat yang telah disetujui dan periode dari bagian atas. Laporan tersimpan menggunakan jurnal terposting pada periode tertutup.</p>
       {entity && period && <FoundationReportingAdvisory key={entity + ":" + period} />}
       {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+      {(!period || (dataLoaded && !approvedTemplates.length)) && <div role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm text-amber-800 dark:text-amber-300">
+        <p className="font-semibold">Persiapan laporan</p>
+        <ul className="mt-1 list-disc space-y-1 pl-5">
+          {!period && <li>Pilih periode pada bagian Akuntansi. Jika belum tersedia, buat periode melalui Bagan Akun &amp; Periode.</li>}
+          {dataLoaded && !approvedTemplates.length && <li>Belum ada templat disetujui. Siapkan pemetaan akun pada Pemetaan templat laporan, lalu minta pengguna berwenang menyetujuinya.</li>}
+        </ul>
+      </div>}
       <div className="flex flex-wrap gap-2">
-        <Select value={template} onChange={setTemplate} items={templates.filter((t: Row) => t.status === "approved")
+        <Select value={template} onChange={setTemplate} items={approvedTemplates
           .map((t: Row) => ({ id: t.id, name: t.name + " · Versi " + t.version }))} placeholder="Templat disetujui" />
         <Select value={unit} onChange={setUnit} items={units.filter((u) => u.entityId === entity)} placeholder="Semua unit" />
         <Select value={fund} onChange={setFund} items={funds} placeholder="Semua dana" />
