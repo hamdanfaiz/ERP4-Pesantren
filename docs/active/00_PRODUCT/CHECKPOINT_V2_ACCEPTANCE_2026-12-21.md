@@ -52,3 +52,7 @@ Uji mencakup pembekuan identitas, perubahan profil setelah penerbitan, pembatasa
 Admin yang memiliki izin pengelolaan rapor dapat menyimpan judul, teks penutup, dan pilihan kolom tindak lanjut. Setiap penyimpanan membuat versi baru dengan pemeriksaan konflik dan pengulangan permintaan. Draf memakai versi aktif saat pratinjau. Rapor terbit mempertahankan versi dan pengaturan saat penerbitan. Riwayat versi disimpan di `academic_report_templates` dan dikelola melalui API server.
 
 Verifikasi meliputi akses, konflik versi, pengulangan, hasil pratinjau, dan penggunaan versi lama pada cetakan. Penerapan migrasi dan persetujuan format pilot tetap mengikuti proses rilis.
+
+## Pencarian bagian modul
+
+Navigasi dengan sedikitnya enam bagian menyediakan pencarian submodul dan kategori. Hasil berasal dari bagian yang sudah tersedia bagi akun. Pengguna dapat memilih dengan penunjuk, tombol panah dan Enter, atau menutup pencarian dengan Escape. Uji Chrome mencakup perpindahan kelompok, hasil kosong, fokus, dan pilihan pada lebar desktop serta seluler.

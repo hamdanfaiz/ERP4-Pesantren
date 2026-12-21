@@ -39,6 +39,22 @@ function CategoryExample() {
     <p data-selected={value}>{value}</p></div>;
 }
 
+function SearchExample({ width, name }: { width: number; name: string }) {
+  const [value, setValue] = useState("bills");
+  const sections = [
+    { id: "bills", label: "Daftar Tagihan", group: "Tagihan" },
+    { id: "waiver", label: "Pembebasan Tagihan", group: "Tagihan" },
+    { id: "cashier", label: "Loket Pembayaran", group: "Pembayaran" },
+    { id: "aging", label: "Umur Tagihan", group: "Laporan" },
+    { id: "discount", label: "Potongan dan Beasiswa", group: "Laporan" },
+    { id: "statement", label: "Mutasi Santri", group: "Laporan" },
+    { id: "settings", label: "Pengaturan", group: "Pengaturan" },
+  ];
+  return <div id={name} style={{ width }}><ERPSectionNavigation label="Bagian keuangan" items={sections} value={value} onChange={setValue}>
+    <p data-selected={value}>{value}</p>
+  </ERPSectionNavigation></div>;
+}
+
 function Test() {
   const [result, setResult] = useState("pending");
   useEffect(() => {
@@ -93,6 +109,36 @@ function Test() {
           select.dispatchEvent(new Event("change", { bubbles: true }));
         };
         const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
+        for (const root of [document.querySelector("#search-desktop")!, document.querySelector("#search-mobile")!]) {
+          (Array.from(root.querySelectorAll("button")).find(button => button.textContent?.includes("Cari bagian")) as HTMLButtonElement).click();
+          await pause();
+          const input = root.querySelector<HTMLInputElement>('[role="combobox"]')!;
+          if (!input || document.activeElement !== input) throw Error("search focus");
+          const type = (text: string) => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+          };
+          type("bagian tanpa izin");
+          await pause();
+          if (root.querySelectorAll('[role="option"]').length || !root.textContent?.includes("Tidak ada bagian yang cocok."))
+            throw Error("search empty state");
+          input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          await pause();
+          if (root.querySelector('[role="combobox"]') || !root.contains(document.activeElement)) throw Error("search escape focus");
+          (Array.from(root.querySelectorAll("button")).find(button => button.textContent?.includes("Cari bagian")) as HTMLButtonElement).click();
+          await pause();
+          const reopened = root.querySelector<HTMLInputElement>('[role="combobox"]')!;
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(reopened, "laporan");
+          reopened.dispatchEvent(new Event("input", { bubbles: true }));
+          await pause();
+          if (root.querySelectorAll('[role="option"]').length !== 3) throw Error("search across groups");
+          reopened.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+          await pause();
+          reopened.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+          await pause();
+          if (root.querySelector("[data-selected]")?.getAttribute("data-selected") !== "discount") throw Error("keyboard search selection");
+          if (root.querySelector('[role="combobox"]')) throw Error("search did not close");
+        }
         change(mobileSelect, "periods");
         await pause();
         change(mobileGroup, "Laporan");
@@ -119,6 +165,7 @@ function Test() {
     <CompactExample width={900} name="compact-desktop" /><CompactExample width={350} name="compact-mobile" />
     <UngroupedExample width={900} name="plain-desktop" /><UngroupedExample width={350} name="plain-mobile" />
     <CategoryExample />
+    <SearchExample width={900} name="search-desktop" /><SearchExample width={350} name="search-mobile" />
     <output id="test-result">{result}</output></>;
 }
 createRoot(document.getElementById("root")!).render(<Test />);

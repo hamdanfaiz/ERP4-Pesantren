@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, Settings2, SlidersHorizontal, Workflow } from "lucide-react";
 import type { ERPSectionItem } from "./ERPSectionNavigation";
+import { ERPSectionSearch } from "./ERPSectionSearch";
 
 const icons: Record<string, typeof Layers> = {
   Pengaturan: Settings2, "Buku & Rekonsiliasi": BookOpen, Laporan: FileText,
@@ -50,6 +51,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
     if (first && group !== activeGroup) onChange(first.id);
   };
   return <div className="@container min-w-0 space-y-4">
+    <ERPSectionSearch items={items} value={value} onChange={onChange} />
     <div className="space-y-3 @2xl:hidden">
       {groups.length > 1 && <div>
         <label htmlFor={groupSelectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Submodul</label>
