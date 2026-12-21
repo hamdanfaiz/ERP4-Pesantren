@@ -25,6 +25,14 @@ function CompactExample({ width, name }: { width: number; name: string }) {
     <p data-selected={value}>{value}</p></div>;
 }
 
+function UngroupedExample({ width, name }: { width: number; name: string }) {
+  const [value, setValue] = useState("accounts");
+  const sections = items.map(({ id, label }) => ({ id, label }));
+  return <div id={name} style={{ width }}><ERPSectionNavigation label="Kategori uji" items={sections} value={value} onChange={setValue}>
+    <p data-selected={value}>{value}</p>
+  </ERPSectionNavigation></div>;
+}
+
 function CategoryExample() {
   const [value, setValue] = useState("Gedung");
   return <div id="categories" className="@container"><ERPCategoryNavigation categories={["Gedung", "Kamar", "Kelas"]} value={value} onChange={setValue} />
@@ -42,6 +50,12 @@ function Test() {
         if (!visible(mobile.querySelector("select")) || visible(mobile.querySelector(".erp-section-navigation"))) throw Error("mobile layout");
         const groupSelect = mobile.querySelector("[data-erp-section-select]") as HTMLSelectElement;
         if (!visible(groupSelect) || groupSelect.querySelectorAll("optgroup").length !== 3) throw Error("mobile grouped selector");
+        const plainDesktop = document.querySelector("#plain-desktop")!, plainMobile = document.querySelector("#plain-mobile")!;
+        if (!visible(plainDesktop.querySelector(".erp-section-navigation")) || visible(plainDesktop.querySelector("[data-erp-section-groups]"))) throw Error("plain desktop layout");
+        if (!visible(plainMobile.querySelector("select")) || visible(plainMobile.querySelector(".erp-section-navigation"))) throw Error("plain mobile layout");
+        const plainSelect = plainMobile.querySelector("select")!;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(plainSelect, "periods");
+        plainSelect.dispatchEvent(new Event("change", { bubbles: true }));
         const compactDesktop = document.querySelector("#compact-desktop")!, compactMobile = document.querySelector("#compact-mobile")!;
         if (visible(compactDesktop.querySelector("select")) || !visible(compactDesktop.querySelector(".erp-tabs"))) throw Error("compact desktop layout");
         if (!visible(compactMobile.querySelector("select")) || visible(compactMobile.querySelector(".erp-tabs"))) throw Error("compact mobile layout");
@@ -66,6 +80,7 @@ function Test() {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
             && compactMobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
+            && plainMobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "periods"
             && categories.querySelector("[data-selected]")?.getAttribute("data-selected") === "Kamar";
           setResult(ok ? "passed" : "selection failed");
         }, 100);
@@ -75,6 +90,7 @@ function Test() {
   }, []);
   return <><Example width={900} name="desktop" /><Example width={350} name="mobile" />
     <CompactExample width={900} name="compact-desktop" /><CompactExample width={350} name="compact-mobile" />
+    <UngroupedExample width={900} name="plain-desktop" /><UngroupedExample width={350} name="plain-mobile" />
     <CategoryExample />
     <output id="test-result">{result}</output></>;
 }
