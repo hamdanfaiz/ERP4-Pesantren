@@ -49,7 +49,9 @@ function Test() {
         if (!visible(desktop.querySelector(".erp-section-navigation")) || visible(desktop.querySelector("select"))) throw Error("desktop layout");
         if (!visible(mobile.querySelector("select")) || visible(mobile.querySelector(".erp-section-navigation"))) throw Error("mobile layout");
         const groupSelect = mobile.querySelector("[data-erp-section-select]") as HTMLSelectElement;
-        if (!visible(groupSelect) || groupSelect.querySelectorAll("optgroup").length !== 3) throw Error("mobile grouped selector");
+        const mobileGroup = mobile.querySelector("[data-erp-group-select]") as HTMLSelectElement;
+        if (!visible(groupSelect) || !visible(mobileGroup) || mobileGroup.options.length !== 3
+          || groupSelect.options.length !== 2) throw Error("mobile grouped selector");
         const plainDesktop = document.querySelector("#plain-desktop")!, plainMobile = document.querySelector("#plain-mobile")!;
         if (!visible(plainDesktop.querySelector(".erp-section-navigation")) || visible(plainDesktop.querySelector("[data-erp-section-groups]"))) throw Error("plain desktop layout");
         if (!visible(plainMobile.querySelector("select")) || visible(plainMobile.querySelector(".erp-section-navigation"))) throw Error("plain mobile layout");
@@ -74,8 +76,8 @@ function Test() {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "reports");
         select.dispatchEvent(new Event("change", { bubbles: true }));
         (desktop.querySelectorAll("[data-erp-section-groups] button")[1] as HTMLButtonElement).click();
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(groupSelect, "reports");
-        groupSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mobileGroup, "Laporan");
+        mobileGroup.dispatchEvent(new Event("change", { bubbles: true }));
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"

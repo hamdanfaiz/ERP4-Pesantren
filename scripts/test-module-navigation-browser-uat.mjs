@@ -241,16 +241,31 @@ try {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, option.value);
       select.dispatchEvent(new Event("change", { bubbles: true })); return true;
     }).toString() + ")(" + JSON.stringify(name) + ")");
-    const groupNames = () => evaluate(`Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).map(b => b.textContent.trim())`);
+    const groupNames = () => evaluate("(" + (() => {
+      const select = document.querySelector('main [data-erp-group-select]');
+      if (select && select.getClientRects().length) return Array.from(select.options).map(o => o.textContent.trim());
+      return Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).map(b => b.textContent.trim());
+    }).toString() + ")()");
+    const activeGroupName = () => evaluate("(" + (() => {
+      const select = document.querySelector('main [data-erp-group-select]');
+      return select && select.getClientRects().length ? select.value
+        : document.querySelector('main [data-erp-section-groups] [aria-pressed="true"]')?.textContent.trim();
+    }).toString() + ")()");
     const selectGroup = async name => {
-      const button = `Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).find(b => b.textContent.trim() === ${JSON.stringify(name)})`;
-      await evaluate(`(${button})?.click()`);
-      await waitFor(() => evaluate(`(${button})?.getAttribute('aria-pressed') === 'true'`), 'Group did not activate: ' + name);
+      await evaluate("(" + (group => {
+        const select = document.querySelector('main [data-erp-group-select]');
+        if (select && select.getClientRects().length) {
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, group);
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        } else Array.from(document.querySelectorAll('main [data-erp-section-groups] button'))
+          .find(b => b.textContent.trim() === group)?.click();
+      }).toString() + ")(" + JSON.stringify(name) + ")");
+      await waitFor(async () => await activeGroupName() === name, 'Group did not activate: ' + name);
     };
     const sectionControls = async () => {
       const names = await groupNames();
       if (!names.length) return currentSectionControls();
-      const active = await evaluate(`document.querySelector('main [data-erp-section-groups] [aria-pressed="true"]')?.textContent.trim()`);
+      const active = await activeGroupName();
       const sections = [];
       for (const name of names) { await selectGroup(name); sections.push(...await currentSectionControls()); }
       if (active) await selectGroup(active);
@@ -291,7 +306,7 @@ try {
             ? nav.querySelector('[aria-current="page"]')?.textContent.trim()
             : select?.selectedOptions[0]?.textContent.trim();
         }).toString() + ")()");
-        return current === name || (name === "Akuntansi" && current === "Bagan Akun & Periode");
+        return current === name || (name === "Akuntansi" && current === "Bagan Akun");
       }, "Section did not activate: " + label + " / " + name);
       await assertRendered(label + " / " + name);
       checkedSections.add(name); tabsChecked++;
