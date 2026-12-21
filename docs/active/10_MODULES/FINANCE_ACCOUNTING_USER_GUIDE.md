@@ -51,6 +51,12 @@ berlatih dan ikuti kebijakan persetujuan lembaga sebelum mencatat transaksi riil
 
 ## Laporan dan perpajakan
 
+Pratinjau laporan menampilkan penghasilan dan beban bulanan dari jurnal terposting
+dalam periode, badan hukum, unit, dan dana yang dipilih. Buka **Rincian bulanan**
+untuk melihat nominal setiap bulan. Total bulanan dicocokkan dengan total laporan.
+PDF dan Excel menyertakan rincian ini untuk laporan yang memiliki data bulanan.
+Laporan lama yang telah disetujui tetap menggunakan snapshot saat diterbitkan.
+
 1. Pada Laporan Keuangan, pilih templat yang disetujui, periode, unit dan dana.
    Periksa keseimbangan, pemetaan serta arus kas pada pratinjau. Isi catatan
    pendukung, simpan laporan, lalu minta pengguna lain menyetujuinya.

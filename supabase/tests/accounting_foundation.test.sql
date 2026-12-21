@@ -180,6 +180,36 @@ BEGIN
   snapshot := public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
   IF NOT (snapshot->>'balanced')::boolean OR NOT (snapshot->>'cashReconciled')::boolean OR (snapshot->>'untaggedCash')::integer<>0 THEN
     RAISE EXCEPTION 'Report reconciliation invalid: %',snapshot; END IF;
+  IF jsonb_array_length(snapshot->'monthlyActivity')<>12 OR
+    (SELECT sum((x->>'income')::numeric) FROM jsonb_array_elements(snapshot->'monthlyActivity') x) IS DISTINCT FROM (snapshot->>'periodIncome')::numeric OR
+    (SELECT sum((x->>'expense')::numeric) FROM jsonb_array_elements(snapshot->'monthlyActivity') x) IS DISTINCT FROM (snapshot->>'periodExpense')::numeric THEN
+    RAISE EXCEPTION 'Monthly activity must reconcile with the report'; END IF;
+  -- Posting changes the matching month only. Drafts do not enter the report.
+  DECLARE monthly_journal uuid; monthly_reversal uuid; before_report jsonb; after_report jsonb;
+  BEGIN
+    before_report:=snapshot;
+    monthly_journal:=(public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','create_journal','entityId',ent,'date','2026-12-15','description','Tren bulanan uji',
+      'lines',jsonb_build_array(jsonb_build_object('accountId',cash,'debit','123','credit','0'),
+        jsonb_build_object('accountId',revenue,'debit','0','credit','123'))))->>'id')::uuid;
+    after_report:=public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
+    IF after_report->'monthlyActivity' IS DISTINCT FROM before_report->'monthlyActivity' THEN RAISE EXCEPTION 'Draft entered monthly report'; END IF;
+    PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',monthly_journal));
+    after_report:=public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
+    IF (after_report->>'periodIncome')::numeric <> (before_report->>'periodIncome')::numeric+123 OR
+      (after_report->'monthlyActivity'->11->>'income')::numeric <> (before_report->'monthlyActivity'->11->>'income')::numeric+123 OR
+      after_report->'monthlyActivity'->10 IS DISTINCT FROM before_report->'monthlyActivity'->10 THEN
+      RAISE EXCEPTION 'Posted journal must update only its month'; END IF;
+    monthly_reversal:=(public.accounting_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','reverse_journal','entityId',ent,'id',monthly_journal,'date','2026-12-16','description','Pembalik tren uji'))->>'id')::uuid;
+    PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',monthly_reversal));
+    after_report:=public.accounting_report_preview(t,maker,'admin',ent,template_id,period,NULL,NULL);
+    IF after_report->'monthlyActivity'->11->>'income' IS DISTINCT FROM before_report->'monthlyActivity'->11->>'income' OR
+      after_report->>'periodIncome' IS DISTINCT FROM before_report->>'periodIncome' THEN
+      RAISE EXCEPTION 'Posted reversal must offset monthly income'; END IF;
+    RAISE EXCEPTION USING ERRCODE='PZ001',MESSAGE='Rollback monthly activity fixture';
+  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
+  END;
   payload:=jsonb_build_object('action','create_template','entityId',ent,'name','Templat EMKM uji','profile','sak_emkm',
     'mappings',jsonb_build_array(jsonb_build_object('accountId',cash,'section','asset','label','Kas','isCash',true),
       jsonb_build_object('accountId',revenue,'section','income_without','label','Pendapatan')));
@@ -243,6 +273,19 @@ BEGIN
   result := public.accounting_report_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object('action','save_report','entityId',ent,
     'templateId',template_id,'periodId',period,'notes','Catatan uji'));
   report_id := (result->>'id')::uuid;
+  DECLARE legacy_id uuid; changed_id uuid;
+  BEGIN
+    INSERT INTO public.accounting_report_runs(tenant_id,entity_id,template_id,period_id,notes,snapshot,created_by)
+      SELECT tenant_id,entity_id,template_id,period_id,notes,snapshot-'monthlyActivity',created_by
+      FROM public.accounting_report_runs WHERE id=report_id RETURNING id INTO legacy_id;
+    PERFORM public.accounting_report_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object(
+      'action','approve_report','entityId',ent,'id',legacy_id));
+    INSERT INTO public.accounting_report_runs(tenant_id,entity_id,template_id,period_id,notes,snapshot,created_by)
+      SELECT tenant_id,entity_id,template_id,period_id,notes,jsonb_set(snapshot-'monthlyActivity','{periodIncome}','"999"'),created_by
+      FROM public.accounting_report_runs WHERE id=report_id RETURNING id INTO changed_id;
+    PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_report_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,checker,'admin',
+      jsonb_build_object('action','approve_report','entityId',ent,'id',changed_id)));
+  END;
   PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_report_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,maker,'admin',
     jsonb_build_object('action','approve_report','entityId',ent,'id',report_id)));
   PERFORM public.accounting_report_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','approve_report','entityId',ent,'id',report_id));

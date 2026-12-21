@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
-import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity } from "../src/utils/accountingReportExport";
-import { accountingVisualSeries, cashFlowVisualSeries } from "../src/utils/accountingReportVisuals";
+import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, withMonthlyAccountingActivity } from "../src/utils/accountingReportExport";
+import { accountingVisualSeries, cashFlowVisualSeries, monthlyAccountingActivity, monthlyActivityChart } from "../src/utils/accountingReportVisuals";
 import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
 import { documentLetterTable, initialLetterheadUnit, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
 import { academicClassReportTable, academicReportCardTable } from "../src/lib/academicReportExport";
@@ -97,6 +97,25 @@ const emptyVisual = renderToStaticMarkup(React.createElement(FinancialReportVisu
   report: { rows: [] }, formatAmount: value => value,
 }));
 assert.match(emptyVisual, /Belum ada akun terpetakan/);
+
+const monthly = { rows: [{}], periodIncome: "9007199254740990", periodExpense: "8", monthlyActivity: [
+  { month: "2026-01-01", income: "9007199254740993", expense: "10", lines: 2 },
+  { month: "2026-02-01", income: "-3", expense: "-2", lines: 2 },
+] };
+const months = monthlyAccountingActivity(monthly)!;
+assert.equal(months[0].net, "9007199254740983");
+assert.equal(months[1].net, "-1");
+assert.ok(monthlyActivityChart(months).zero > 0);
+assert.equal(monthlyAccountingActivity({ ...monthly, periodIncome: "1" }), null);
+assert.equal(monthlyAccountingActivity({ ...monthly, monthlyActivity: [...monthly.monthlyActivity].reverse() }), null);
+assert.equal(monthlyAccountingActivity({ ...monthly, monthlyActivity: [{ ...monthly.monthlyActivity[0], income: "bad" }] }), null);
+const monthlyMarkup = renderToStaticMarkup(React.createElement(FinancialReportVisuals, { report: monthly, formatAmount: v => v }));
+assert.match(monthlyMarkup, /Penghasilan dan beban bulanan/);
+assert.match(monthlyMarkup, /2026-02/);
+const monthlyTable = withMonthlyAccountingActivity({ title: "Laporan", subtitle: "Uji", headers: ["Akun"], rows: [] }, monthly);
+assert.equal(monthlyTable.sections?.[0].rows[1][3].text, "-1");
+const monthlySheet = strFromU8(unzipSync(accountingWorkbook(monthlyTable))["xl/worksheets/sheet1.xml"]);
+assert.match(monthlySheet, /2026-02/);
 
 const installmentReceipt = buildInstallmentReceipt({ santriName: "Santri Uji", type: "SPP", period: "A" },
   { receiptNo: "KWT-UJI", amount: 25000, method: "Tunai Kasir", date: "2026-12-20T10:00:00Z" }, "Pesantren", "Asia/Jakarta");
