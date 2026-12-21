@@ -11,6 +11,7 @@ const AssetsInventory = lazy(() => import("./SupabaseGeneralAffairsAssets").then
 const FacilityBooking = lazy(() => import("../components/FacilityBooking").then((module) => ({ default: module.FacilityBooking })));
 const FacilityOps = lazy(() => import("./SupabaseBoardingFacilityOpsManager").then((module) => ({ default: module.SupabaseBoardingFacilityOpsManager })));
 const Procurement = lazy(() => import("../components/GaProcurementWorkspace").then(module => ({ default: module.GaProcurementWorkspace })));
+const Kitchen = lazy(() => import("../components/GaKitchenWorkspace").then(module => ({ default: module.GaKitchenWorkspace })));
 
 type Tab = "master" | "maintenance" | "assets" | "booking" | "procurement" | "fleet" | "housekeeping" | "kitchen";
 type Facility = { id: string; asset_code: string; name: string; category: string; location: string; condition: string; status: string; custodian: string };
@@ -42,7 +43,7 @@ async function requestGa(path: string, init: RequestInit = {}) {
   return body;
 }
 
-function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet" | "kitchen"; canAdjustStock: boolean }) {
+function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"; canAdjustStock: boolean }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -77,7 +78,7 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
         body: JSON.stringify({
           itemId: item.id,
           delta: quantity,
-          reason: mode === "kitchen" ? "Restock dapur/catering" : "Restock pengadaan",
+          reason: "Restock pengadaan",
           clientRequestId: crypto.randomUUID(),
         }),
       });
@@ -115,16 +116,7 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
     </section>;
   }
 
-  const kitchenItems = snapshot.inventory.filter((item) => /dapur|makan|bahan|catering|kitchen|food|minum|beras|minyak|sabun/i.test(`${item.category} ${item.name} ${item.location}`));
-  const rows = kitchenItems.length ? kitchenItems : snapshot.inventory;
-  return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-    <div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Persediaan dapur & catering</h2><p className="mt-1 text-sm text-slate-500">{kitchenItems.length ? "Item dapur/konsumsi dari inventaris pesantren. Restock mencatat mutasi masuk." : "Menampilkan inventaris pesantren. Fitur menu dan resep katering belum tersedia."}</p></div>
-    {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
-    {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</div>}
-    <div className="grid gap-3 sm:grid-cols-3"><Metric label="Item ditampilkan" value={rows.length} /><Metric label="Stok rendah" value={rows.filter((item) => Number(item.quantity) <= Number(item.minimum_quantity)).length} /><Metric label="SKU total" value={snapshot.inventory.length} /></div>
-    {rows.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada inventaris. Tambahkan di Aset & Inventaris.</p>
-      : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Item</th><th className="px-4 py-3">Lokasi</th><th className="px-4 py-3 text-right">Stok</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Restock</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{rows.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.category}</div></td><td className="px-4 py-3">{item.location}</td><td className="px-4 py-3 text-right tabular-nums">{item.quantity} {item.unit}</td><td className="px-4 py-3">{item.stockStatus}</td><td className="px-4 py-3">{canAdjustStock ? <div className="flex flex-wrap items-center gap-2"><input type="number" min={1} className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-sm dark:border-white/10 dark:bg-slate-950" value={restockQty[item.id] || ""} onChange={(event) => setRestockQty((current) => ({ ...current, [item.id]: event.target.value }))} aria-label={`Jumlah restock ${item.name}`} /><button type="button" disabled={busy} onClick={() => void restock(item)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Catat masuk</button></div> : <span className="text-xs text-slate-500">Akses pencatatan dibatasi</span>}</td></tr>)}</tbody></table></div>}
-  </section>;
+  return null;
 }
 
 function Metric({ label, value }: { label: string; value: number }) {
@@ -146,7 +138,7 @@ export function SupabaseGeneralAffairManager() {
     if (tab.id === "housekeeping") return canUseFacilityOps && canReadFacilityAudits;
     if (tab.id === "booking" || tab.id === "fleet") return canReadFacilities;
     if (tab.id === "procurement") return can("ga.tab.procurement");
-    if (tab.id === "kitchen") return canReadInventory;
+    if (tab.id === "kitchen") return canReadInventory && can("ga.tab.kitchen");
     return false;
   });
   const selectedTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : visibleTabs[0]?.id;
@@ -166,7 +158,7 @@ export function SupabaseGeneralAffairManager() {
         {canReadInventory && <details><summary className="cursor-pointer text-sm font-semibold">Kebutuhan stok dan restock</summary>
           <div className="mt-3"><GaLinkedPanel mode="procurement" canAdjustStock={canAdjustStock} /></div></details>}</div>
       : selectedTab === "fleet" ? <GaLinkedPanel mode="fleet" canAdjustStock={canAdjustStock} />
-      : <GaLinkedPanel mode="kitchen" canAdjustStock={canAdjustStock} />}
+      : <Suspense fallback={<p role="status">Memuat dapur…</p>}><Kitchen /></Suspense>}
     </ERPSectionNavigation>
   </div>;
 }

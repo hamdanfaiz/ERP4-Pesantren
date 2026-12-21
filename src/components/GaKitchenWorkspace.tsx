@@ -1,0 +1,169 @@
+import { useCallback, useEffect, useState } from "react";
+import { getAccessToken } from "../authSession";
+import { useAuth } from "../contexts/AuthContext";
+import { isRolePermissionAllowed } from "../rbac";
+import { pendingMutationIds } from "../utils/pendingMutationId";
+import { toERPUserMessage } from "../utils/userMessages";
+import { ERPTabs } from "./ERPDesignSystem";
+
+type Item = { id: string; item_code: string; name: string; unit: string; quantity: number };
+type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
+type Ingredient = { recipe_id: string; item_id: string; quantity: number };
+type Plan = { id: string; recipe_id: string; planned_on: string; meal: string; portions: number; status: string };
+type Snapshot = { inventory: Item[]; recipes: Recipe[]; ingredients: Ingredient[]; plans: Plan[] };
+const empty: Snapshot = { inventory: [], recipes: [], ingredients: [], plans: [] };
+const meals: Record<string, string> = { breakfast: "Sarapan", lunch: "Makan siang", dinner: "Makan malam", snack: "Selingan" };
+const allergens: Record<string, string> = { gluten: "Gluten", milk: "Susu", egg: "Telur", fish: "Ikan", shellfish: "Kerang",
+  peanut: "Kacang tanah", "tree-nut": "Kacang pohon", soy: "Kedelai", sesame: "Wijen" };
+const sections = [{ id: "plans", label: "Rencana Menu", group: "Operasional" },
+  { id: "production", label: "Produksi & Pemakaian", group: "Operasional" },
+  { id: "recipes", label: "Resep & Bahan", group: "Referensi" }];
+const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
+const panel = "space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700";
+const button = "rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50";
+const newLine = () => ({ itemId: "", quantity: "1" });
+
+async function request(body?: object): Promise<Snapshot> {
+  const token = await getAccessToken();
+  if (!token) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+  const response = await fetch("/api/ga/kitchen", { method: body ? "POST" : "GET", cache: "no-store",
+    headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}) });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Data dapur belum dapat diproses.");
+  return result;
+}
+
+export function GaKitchenWorkspace() {
+  const { role, user } = useAuth();
+  const can = (id: string) => isRolePermissionAllowed(role, id, user?.modulePermissions);
+  const [data, setData] = useState<Snapshot>(empty);
+  const [section, setSection] = useState("plans");
+  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
+  const [error, setError] = useState(""), [notice, setNotice] = useState("");
+  const [name, setName] = useState(""), [yieldCount, setYieldCount] = useState("1");
+  const [lines, setLines] = useState([newLine()]);
+  const [tags, setTags] = useState<string[]>([]), [reviewed, setReviewed] = useState(false);
+  const [recipeId, setRecipeId] = useState(""), [date, setDate] = useState("");
+  const [meal, setMeal] = useState("lunch"), [portions, setPortions] = useState("1");
+  const refresh = useCallback(async () => { setData(await request()); }, []);
+  useEffect(() => {
+    let active = true;
+    refresh().catch(e => { if (active) setError(toERPUserMessage(e, "Data dapur belum dapat dimuat.")); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [refresh]);
+  async function send(payload: Record<string, unknown>) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const lease = await pendingMutationIds.acquire("ga:kitchen:" + payload.action,
+        { tenantId: user?.tenantId, actorId: user?.uid, payload });
+      await request({ requestId: lease.requestId, payload });
+      lease.clear();
+      if (payload.action === "recipe") { setName(""); setYieldCount("1"); setLines([newLine()]); setTags([]); setReviewed(false); }
+      if (payload.action === "plan") { setRecipeId(""); setPortions("1"); }
+      setNotice("Perubahan berhasil disimpan.");
+      await refresh();
+    } catch (e) { setError(toERPUserMessage(e, "Perubahan dapur belum dapat disimpan.")); }
+    finally { setBusy(false); }
+  }
+  const positive = (v: string) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 1000000;
+  function saveRecipe() {
+    if (!name.trim() || !positive(yieldCount) || lines.some(l => !l.itemId || !positive(l.quantity))
+      || new Set(lines.map(l => l.itemId)).size !== lines.length) {
+      setError("Lengkapi nama, hasil resep, dan bahan yang berbeda dengan jumlah positif."); return;
+    }
+    void send({ action: "recipe", name: name.trim(), yield: Number(yieldCount), allergens: tags, reviewed,
+      ingredients: lines.map(l => ({ itemId: l.itemId, quantity: Number(l.quantity) })) });
+  }
+  function savePlan() {
+    if (!recipeId || !date || !positive(portions)) { setError("Pilih resep, tanggal, dan jumlah porsi."); return; }
+    void send({ action: "plan", recipeId, date, meal, portions: Number(portions) });
+  }
+  const recipe = (id: string) => data.recipes.find(r => r.id === id);
+  const item = (id: string) => data.inventory.find(i => i.id === id);
+  const requirements = (p: Plan) => {
+    const r = recipe(p.recipe_id);
+    const batches = r ? Math.ceil(p.portions / r.yield_portions) : 0;
+    return data.ingredients.filter(i => i.recipe_id === p.recipe_id).map(i => ({
+      id: i.item_id, name: item(i.item_id)?.name || "Bahan diarsipkan", unit: item(i.item_id)?.unit || "",
+      quantity: i.quantity * batches, available: item(i.item_id)?.quantity ?? 0,
+    }));
+  };
+  const updateLine = (index: number, patch: Partial<ReturnType<typeof newLine>>) =>
+    setLines(old => old.map((line, i) => i === index ? { ...line, ...patch } : line));
+  if (loading) return <p role="status">Memuat data dapur…</p>;
+  return <section className="min-w-0 space-y-4">
+    <ERPTabs compactOnNarrow ariaLabel="Bagian Dapur & Katering" tabs={sections} value={section}
+      onChange={id => { setSection(id); setError(""); setNotice(""); }} />
+    {error && <p role="alert" className="rounded-lg bg-rose-100 p-3 text-sm text-rose-900">{error}</p>}
+    {notice && <p role="status" className="rounded-lg bg-emerald-100 p-3 text-sm text-emerald-900">{notice}</p>}
+    {section === "recipes" && <>
+      {can("ga.action.manage-kitchen") && <form className={panel} onSubmit={e => { e.preventDefault(); saveRecipe(); }}>
+        <h2 className="font-semibold">Tambah resep</h2>
+        <label className="grid gap-1 text-sm">Nama resep<input required maxLength={180} className={field} value={name} onChange={e => setName(e.target.value)} /></label>
+        <label className="grid gap-1 text-sm">Hasil per resep (porsi)<input className={field} type="number" min={1} max={1000000} value={yieldCount} onChange={e => setYieldCount(e.target.value)} /></label>
+        <h3 className="text-sm font-semibold">Bahan per resep</h3>
+        {lines.map((line, index) => <div key={index} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
+          <select aria-label={"Bahan " + (index + 1)} className={field} value={line.itemId} onChange={e => updateLine(index, { itemId: e.target.value })}>
+            <option value="">Pilih bahan inventaris</option>{data.inventory.map(i => <option key={i.id} value={i.id}>{i.item_code} · {i.name} ({i.unit})</option>)}
+          </select>
+          <input aria-label={"Jumlah bahan " + (index + 1)} className={field} type="number" min={1} max={1000000} value={line.quantity} onChange={e => updateLine(index, { quantity: e.target.value })} />
+          <button type="button" disabled={lines.length === 1} onClick={() => setLines(old => old.filter((_, i) => i !== index))} className="text-sm text-rose-700 disabled:opacity-40 dark:text-rose-300">Hapus</button>
+        </div>)}
+        <button type="button" disabled={lines.length >= 100} onClick={() => setLines(old => [...old, newLine()])} className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">+ Tambah bahan</button>
+        <fieldset className="space-y-2"><legend className="text-sm font-semibold">Alergen yang diketahui</legend>
+          <div className="flex flex-wrap gap-3">{Object.entries(allergens).map(([id, label]) => <label key={id} className="flex items-center gap-1 text-sm">
+            <input type="checkbox" checked={tags.includes(id)} onChange={e => setTags(old => e.target.checked ? [...old, id] : old.filter(t => t !== id))} />{label}</label>)}</div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} />Bahan dan alergen sudah ditinjau</label>
+        </fieldset>
+        <button className={button} disabled={busy}>Simpan resep</button>
+      </form>}
+      <div className={panel}><h2 className="font-semibold">Daftar resep</h2>
+        {!data.recipes.length && <p className="text-sm text-slate-500">Belum ada resep.</p>}
+        {data.recipes.map(r => <article key={r.id} className="border-t border-slate-200 pt-3 dark:border-slate-700">
+          <h3 className="font-medium">{r.name} · {r.yield_portions} porsi</h3>
+          <p className="text-sm text-slate-500">{r.allergen_reviewed ? "Alergen ditinjau" : "Alergen belum ditinjau"} · {r.allergens.map(a => allergens[a] || a).join(", ") || "Tidak ada yang dicatat"}</p>
+          <ul className="mt-1 text-sm">{data.ingredients.filter(i => i.recipe_id === r.id).map(i => <li key={i.item_id}>{item(i.item_id)?.name || "Bahan diarsipkan"} · {i.quantity} {item(i.item_id)?.unit}</li>)}</ul>
+          {r.active && can("ga.action.manage-kitchen") && <button type="button" disabled={busy} className="mt-2 text-sm text-rose-700 dark:text-rose-300"
+            onClick={() => { if (window.confirm("Arsipkan resep ini? Rencana yang sudah dibuat tetap tersimpan.")) void send({ action: "archive", recipeId: r.id }); }}>Arsipkan resep</button>}
+          {!r.active && <p className="text-xs text-slate-500">Diarsipkan</p>}
+        </article>)}
+      </div>
+    </>}
+    {section === "plans" && <>
+      {can("ga.action.plan-kitchen") && <form className={panel} onSubmit={e => { e.preventDefault(); savePlan(); }}>
+        <h2 className="font-semibold">Susun rencana menu</h2>
+        <label className="grid gap-1 text-sm">Resep<select className={field} value={recipeId} onChange={e => setRecipeId(e.target.value)}>
+          <option value="">Pilih resep</option>{data.recipes.filter(r => r.active).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        {!data.recipes.some(r => r.active) && <p className="text-sm text-slate-500">Tambahkan resep aktif di bagian Resep & Bahan terlebih dahulu.</p>}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="grid gap-1 text-sm">Tanggal<input type="date" className={field} value={date} onChange={e => setDate(e.target.value)} /></label>
+          <label className="grid gap-1 text-sm">Waktu makan<select className={field} value={meal} onChange={e => setMeal(e.target.value)}>{Object.entries(meals).map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="grid gap-1 text-sm">Porsi<input type="number" min={1} max={1000000} className={field} value={portions} onChange={e => setPortions(e.target.value)} /></label>
+        </div><button className={button} disabled={busy}>Simpan rencana</button>
+      </form>}
+      <div className={panel}><h2 className="font-semibold">Jadwal menu</h2>
+        {!data.plans.length && <p className="text-sm text-slate-500">Belum ada rencana menu.</p>}
+        {data.plans.map(p => <article key={p.id} className="border-t border-slate-200 pt-3 dark:border-slate-700">
+          <p className="font-medium">{recipe(p.recipe_id)?.name || "Resep"} · {p.portions} porsi</p>
+          <p className="text-sm text-slate-500">{p.planned_on} · {meals[p.meal]} · {p.status === "planned" ? "Direncanakan" : p.status === "produced" ? "Diproduksi" : "Dibatalkan"}</p>
+          {p.status === "planned" && can("ga.action.plan-kitchen") && <button type="button" disabled={busy} className="mt-2 text-sm text-rose-700 dark:text-rose-300"
+            onClick={() => { if (window.confirm("Batalkan rencana ini?")) void send({ action: "cancel", planId: p.id }); }}>Batalkan rencana</button>}
+        </article>)}
+      </div>
+    </>}
+    {section === "production" && <div className={panel}><h2 className="font-semibold">Produksi & pemakaian bahan</h2>
+      <p className="text-sm text-slate-500">Kebutuhan dihitung dalam satuan inventaris per resep utuh. Stok berkurang saat produksi dicatat.</p>
+      {!data.plans.length && <p className="text-sm text-slate-500">Belum ada rencana menu.</p>}
+      {data.plans.map(p => <article key={p.id} className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+        <h3 className="font-medium">{recipe(p.recipe_id)?.name || "Resep"} · {p.planned_on} · {p.portions} porsi</h3>
+        <ul className="text-sm">{requirements(p).map(i => <li key={i.id}>{i.name} · {i.quantity} {i.unit}
+          {p.status === "planned" && <span className={i.available < i.quantity ? "text-rose-700 dark:text-rose-300" : "text-slate-500"}> · stok {i.available}</span>}</li>)}</ul>
+        {p.status === "planned" && can("ga.action.produce-kitchen") && can("ga.action.adjust-stock") && <button type="button" className={button} disabled={busy || requirements(p).some(i => i.available < i.quantity)}
+          onClick={() => { if (window.confirm("Catat produksi dan kurangi stok bahan?")) void send({ action: "produce", planId: p.id }); }}>Catat produksi</button>}
+        {p.status !== "planned" && <p className="text-sm text-slate-500">{p.status === "produced" ? "Produksi tercatat" : "Dibatalkan"}</p>}
+      </article>)}
+    </div>}
+  </section>;
+}
