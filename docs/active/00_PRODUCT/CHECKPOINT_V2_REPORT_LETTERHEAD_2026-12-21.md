@@ -2,7 +2,7 @@
 
 ## Cakupan
 
-- Menambahkan kop teks dari profil lembaga pada cetak dan PDF laporan halaman serta kuitansi tagihan. Laporan keuangan memakai nama badan hukum yang dipilih. Kontak profil lembaga digunakan bila namanya cocok.
+- Menambahkan kop teks dari profil lembaga pada cetak dan PDF laporan halaman, rapor terbit, rekap rapor kelas serta kuitansi tagihan. Laporan keuangan memakai nama badan hukum yang dipilih. Kontak profil lembaga digunakan bila namanya cocok.
 - Identitas diambil dari pengaturan lembaga yang sudah ada. Templat surat khusus pengguna, logo, versi templat, kartu dan penerbitan kelompok masih memerlukan pengerjaan berikutnya.
 - Tidak ada perubahan skema, transaksi, izin atau konfigurasi lingkungan.
 
@@ -14,6 +14,6 @@
 
 ## Kelanjutan
 
-1. Integrasikan identitas dan logo yang disetujui pada templat surat, rapor dan kartu. Periksa kewenangan pengirim serta ukuran cetak.
+1. Integrasikan logo yang disetujui pada templat surat, rapor dan kartu. Periksa kewenangan pengirim serta ukuran cetak.
 2. Lengkapi alur penerbitan dan versi templat, lalu jalankan pengujian hak akses dan keluaran per lembaga.
 3. Lanjutkan gerbang Goal V2 untuk laporan, gap operasional, regresi dan UAT.

@@ -4,6 +4,8 @@ import { AlertCircle, Check, FileText, Loader2 } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { academicClassReportTable, academicReportCardTable } from "../lib/academicReportExport";
 import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
+import { printReport } from "../utils/printReport";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
 
 type ReportTerm = { id: string; name: string; startsOn: string; endsOn: string; status: string };
 type ReportChoice = { id: string; name: string };
@@ -56,6 +58,7 @@ function lineLabel(status: string) {
 }
 
 export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }: { isAdmin: boolean; canExportClass?: boolean }) {
+  const letterhead = useReportLetterhead();
   const [workspace, setWorkspace] = useState<ReportWorkspace | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -71,7 +74,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
   const [exportClassId, setExportClassId] = useState("");
   const [exporting, setExporting] = useState(false);
 
-  const exportClass = async (format: "pdf" | "xlsx") => {
+  const exportClass = async (format: "pdf" | "xlsx" | "print") => {
     if (!exportClassId || !canExportClass || exporting) return;
     setExporting(true);
     setError("");
@@ -79,19 +82,21 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
       const data = await reportRequest("/api/academic/class-report-export?classId=" + encodeURIComponent(exportClassId)) as {
         term: ReportTerm | null; className: string; students: ReportStudent[];
       };
-      const table = academicClassReportTable(data.students, data.term?.name || "Semester", data.className);
-      if (format === "pdf") await downloadAccountingPdf(table, "rekap-rapor-kelas.pdf");
+      const table = { ...academicClassReportTable(data.students, data.term?.name || "Semester", data.className), letterhead };
+      if (format === "print") printReport(table);
+      else if (format === "pdf") await downloadAccountingPdf(table, "rekap-rapor-kelas.pdf");
       else downloadAccountingWorkbook(table, "rekap-rapor-kelas.xlsx");
     } catch (cause) { setError(toERPUserMessage(cause, "Rekap rapor kelas belum dapat diunduh.")); }
     finally { setExporting(false); }
   };
 
-  const exportCard = async (student: ReportStudent, format: "pdf" | "xlsx") => {
+  const exportCard = async (student: ReportStudent, format: "pdf" | "xlsx" | "print") => {
     try {
       setError("");
-      const table = academicReportCardTable(student, workspace?.term?.name || "Semester");
+      const table = { ...academicReportCardTable(student, workspace?.term?.name || "Semester"), letterhead };
       const filename = "rapor-akademik-" + student.studentId;
-      if (format === "pdf") await downloadAccountingPdf(table, filename + ".pdf");
+      if (format === "print") printReport(table);
+      else if (format === "pdf") await downloadAccountingPdf(table, filename + ".pdf");
       else downloadAccountingWorkbook(table, filename + ".xlsx");
     } catch (cause) { setError(toERPUserMessage(cause, "Rapor belum dapat diunduh.")); }
   };
@@ -150,8 +155,8 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
             <option value="">Pilih kelas</option>{workspace.homerooms.map(room => <option key={room.classId} value={room.classId}>{room.className}</option>)}
           </select>
         </label>
-        {(["pdf", "xlsx"] as const).map(format => <button key={format} type="button" disabled={!exportClassId || exporting}
-          onClick={() => void exportClass(format)} className={buttonClass}>Unduh {format === "pdf" ? "PDF" : "Excel"}</button>)}
+        {(["print", "pdf", "xlsx"] as const).map(format => <button key={format} type="button" disabled={!exportClassId || exporting}
+          onClick={() => void exportClass(format)} className={buttonClass}>{format === "print" ? "Cetak" : "Unduh " + (format === "pdf" ? "PDF" : "Excel")}</button>)}
         <p className="w-full text-xs text-slate-500">Rekap mencakup rapor yang sudah diterbitkan pada semester terbuka.</p>
       </div>}
       {isAdmin && <div className="grid gap-4 lg:grid-cols-3">
@@ -184,10 +189,10 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
         </div>
         <label className="mt-3 block text-sm text-slate-600 dark:text-slate-300">Catatan wali kelas<textarea maxLength={2000} rows={3} className={fieldClass} value={comments[student.studentId] || ""} onChange={(event) => setComments((current) => ({ ...current, [student.studentId]: event.target.value }))} disabled={student.status === "validated" || student.status === "published"} /></label>
         <div className="mt-3 flex flex-wrap gap-2">
-          {student.status === "published" && Array.isArray(student.lines) && (["pdf", "xlsx"] as const).map(format =>
+                {student.status === "published" && Array.isArray(student.lines) && (["print", "pdf", "xlsx"] as const).map(format =>
             <button key={format} type="button" onClick={() => void exportCard(student, format)}
               className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold dark:border-white/10">
-              Unduh {format === "pdf" ? "PDF" : "Excel"}</button>)}
+                    {format === "print" ? "Cetak rapor" : "Unduh " + (format === "pdf" ? "PDF" : "Excel")}</button>)}
           {student.status !== "validated" && student.status !== "published" && <button type="button" disabled={saving} onClick={() => void act("save_comment", { studentId: student.studentId, comment: (comments[student.studentId] || "").trim() })} className={buttonClass}>Simpan catatan</button>}
           {student.status === "draft" && <button type="button" disabled={saving} onClick={() => void act("validate_card", { studentId: student.studentId })} className={buttonClass}>Validasi</button>}
           {student.status === "validated" && <button type="button" disabled={saving} onClick={() => void act("reopen_card", { studentId: student.studentId })} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200">Buka kembali</button>}
