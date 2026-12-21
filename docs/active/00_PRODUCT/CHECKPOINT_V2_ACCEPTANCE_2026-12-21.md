@@ -40,3 +40,9 @@ CI PR #492 mencakup pengujian database, migrasi dan browser serta simulasi pemul
 5. Tinjau rencana migrasi, pemulihan dan konfigurasi sebelum rilis. Penerapan Production memerlukan proses rilis tersendiri.
 
 Goal V2 tetap terbuka sampai kriteria penerimaan disetujui dan bukti UAT tersedia. Persentase akhir belum dihitung karena cakupan pilot dan keputusan pada butir 1–3 belum dibekukan.
+
+## Identitas rapor saat penerbitan
+
+Migrasi `20270810000000_academic_report_publication_identity.sql` menyimpan versi templat, identitas santri, kelas, semester, dan kop lembaga ketika rapor diterbitkan. Pratinjau dan cetakan memakai salinan tersebut. Hak melihat NIS tetap diperiksa pada API. Rapor lama tanpa salinan tetap dapat dicetak menggunakan identitas yang tersedia saat ini. Alamat logo disimpan sebagai referensi sehingga perubahan isi berkas logo masih memengaruhi hasil cetak.
+
+Uji mencakup pembekuan identitas, perubahan profil setelah penerbitan, pembatasan NIS, dan pratinjau. Migrasi memerlukan penerapan melalui proses rilis yang disetujui. Cetak fisik dan persetujuan format lembaga pilot tetap terbuka.

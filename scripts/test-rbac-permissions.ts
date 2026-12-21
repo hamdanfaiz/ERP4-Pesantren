@@ -1670,6 +1670,13 @@ for (const [permission, field] of [
   assert.equal(isRolePermissionAllowed("Admin", permission, { [permission]: false }), false);
   assert.equal(isRolePermissionAllowed("Santri", permission), false);
 }
+const publishedIdentity = [{ nis: "123", publicationIdentity: { version: 1, nis: "123", studentName: "Santri Uji" } }];
+assert.equal(projectAcademicStudentIdentifiers(publishedIdentity, "Admin")[0].publicationIdentity.nis, "123");
+const hiddenPublishedIdentity = projectAcademicStudentIdentifiers(publishedIdentity, "Admin", { "academic.field.student-identifiers": false });
+assert.equal(hiddenPublishedIdentity[0].nis, "");
+assert.equal(hiddenPublishedIdentity[0].publicationIdentity.nis, "");
+assert.equal(publishedIdentity[0].publicationIdentity.nis, "123");
+
 const walletRef = walletCardReference("a1700000-0000-4000-8000-000000000031")!;
 assert.deepEqual(JSON.parse(walletRef), { type: "erp4-wallet-reference", id: "a1700000-0000-4000-8000-000000000031" });
 assert.equal(parseWalletCardReference(walletRef), "a1700000-0000-4000-8000-000000000031");

@@ -2,7 +2,7 @@ import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, FileText, Loader2 } from "lucide-react";
 import { getAccessToken } from "../authSession";
-import { academicClassReportCards, academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable } from "../lib/academicReportExport";
+import { academicClassReportCards, academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable, withAcademicReportLetterhead } from "../lib/academicReportExport";
 import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { printReport, printReports } from "../utils/printReport";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
@@ -21,6 +21,7 @@ type ReportStudent = {
   comment: string | null;
   lines: ReportLine[] | null;
   publishedAt: string | null;
+  publicationIdentity?: { version: number; studentName: string; nis: string; className: string; termName: string; letterhead: import("../utils/reportLetterhead").ReportLetterhead } | null;
 };
 type ReportWorkspace = {
   threshold: number;
@@ -85,7 +86,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
         term: ReportTerm; student: ReportStudent; isPublished: boolean;
       };
       if (!result.term || result.student?.studentId !== student.studentId) throw new Error("Pratinjau rapor belum dapat dibaca.");
-      setPreview({ table: { ...academicReportCardPreviewTable(result.student, result.term.name), letterhead }, published: result.isPublished === true });
+      setPreview({ table: withAcademicReportLetterhead(academicReportCardPreviewTable(result.student, result.term.name), letterhead), published: result.isPublished === true });
     } catch (cause) { setError(toERPUserMessage(cause, "Pratinjau rapor belum dapat dibuka.")); }
     finally { setPreviewLoading(""); }
   };
@@ -109,7 +110,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
   const exportCard = async (student: ReportStudent, format: "pdf" | "xlsx" | "print") => {
     try {
       setError("");
-      const table = { ...academicReportCardTable(student, workspace?.term?.name || "Semester"), letterhead };
+      const table = withAcademicReportLetterhead(academicReportCardTable(student, workspace?.term?.name || "Semester"), letterhead);
       const filename = "rapor-akademik-" + student.studentId;
       if (format === "print") printReport(table);
       else if (format === "pdf") await downloadAccountingPdf(table, filename + ".pdf");
@@ -125,7 +126,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
         term: ReportTerm | null; className: string; students: ReportStudent[];
       };
       const cards = academicClassReportCards(data.students, data.term?.name || "Semester", data.className)
-        .map(card => ({ ...card, letterhead }));
+        .map(card => withAcademicReportLetterhead(card, letterhead));
       if (format === "print") printReports(cards);
       else await downloadAccountingPdfBatch(cards, "rapor-kelas-" + exportClassId + ".pdf");
     } catch (cause) { setError(toERPUserMessage(cause, "Rapor kelas belum dapat dicetak.")); }

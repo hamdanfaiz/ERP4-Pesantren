@@ -44,7 +44,10 @@ export function projectAcademicStudentIdentifiers<T extends { nis?: string | nul
   permissions?: Record<string, boolean> | null,
 ): T[] {
   if (can(role, permissions, "academic.field.student-identifiers")) return students;
-  return students.map((student) => ({ ...student, nis: "" }));
+  return students.map((student) => {
+    const identity = (student as T & { publicationIdentity?: Record<string, unknown> | null }).publicationIdentity;
+    return { ...student, nis: "", ...(identity ? { publicationIdentity: { ...identity, nis: "" } } : {}) };
+  });
 }
 
 /**

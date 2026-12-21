@@ -949,6 +949,20 @@ export async function getSupabaseAcademicReportWorkspace(tenantId: string, actor
     body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: expectedRole }),
   });
   if (!result || result.success !== true) throw new SupabaseAcademicError(503, "Ruang rapor akademik belum dapat dibaca.");
+  // Only fetch snapshots for published students already authorized by the workspace RPC.
+  const published = Array.isArray(result.students)
+    ? result.students.filter((student: Row) => student.status === "published" && isUuid(student.studentId)) : [];
+  const identities = new Map<string, unknown>();
+  for (let offset = 0; offset < published.length; offset += 100) {
+    const ids = published.slice(offset, offset + 100).map((student: Row) => student.studentId);
+    const params = new URLSearchParams({ select: "student_id,publication_identity", tenant_id: "eq." + tenantId,
+      term_id: "eq." + result.term.id, student_id: "in.(" + ids.join(",") + ")", status: "eq.published" });
+    const rows = await request("/rest/v1/academic_report_cards?" + params.toString());
+    if (!Array.isArray(rows)) throw new SupabaseAcademicError(503, "Identitas rapor terbit belum dapat dibaca.");
+    for (const row of rows) identities.set(String(row.student_id), row.publication_identity);
+  }
+  if (published.length) result.students = result.students.map((student: Row) => student.status === "published"
+    ? { ...student, publicationIdentity: identities.get(student.studentId) ?? null } : student);
   return result as Row;
 }
 
