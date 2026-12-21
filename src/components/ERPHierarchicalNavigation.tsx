@@ -12,12 +12,16 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   items: readonly ERPSectionItem[]; value: string; onChange: (id: string) => void; label: string; children: ReactNode;
 }) {
   const selectId = useId();
+  const lastSelection = useRef(new Map<string, string>());
   const tabStrip = useRef<HTMLElement>(null);
   const [scroll, setScroll] = useState({ left: false, right: false });
   const groups = [...new Set(items.map(item => item.group || "Umum"))];
   const selectedItem = items.find(item => item.id === value);
   const activeGroup = selectedItem ? selectedItem.group || "Umum" : groups[0];
   const activeItems = items.filter(item => (item.group || "Umum") === activeGroup);
+  useEffect(() => {
+    if (selectedItem) lastSelection.current.set(selectedItem.group || "Umum", selectedItem.id);
+  }, [selectedItem?.id, activeGroup]);
   useEffect(() => {
     const strip = tabStrip.current;
     if (!strip) return;
@@ -36,17 +40,20 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   }, [activeGroup]);
   const move = (direction: number) => tabStrip.current?.scrollBy({ left: direction * 200, behavior: "smooth" });
   const selectGroup = (group: string) => {
-    const first = items.find(item => (item.group || "Umum") === group);
+    const members = items.filter(item => (item.group || "Umum") === group);
+    const first = members.find(item => item.id === lastSelection.current.get(group)) || members[0];
     if (first && group !== activeGroup) onChange(first.id);
   };
   return <div className="@container min-w-0 space-y-4">
-    {groups.length > 1 && <label className="block @2xl:hidden">
-      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Bagian</span>
-      <select data-erp-group-select value={activeGroup} onChange={event => selectGroup(event.target.value)}
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900">
-        {groups.map(group => <option key={group} value={group}>{group}</option>)}
+    <div className="block @2xl:hidden">
+      <label htmlFor={selectId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</label>
+      <select id={selectId} data-erp-section-select value={value} onChange={event => onChange(event.target.value)}
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
+        {groups.map(group => <optgroup key={group} label={group}>
+          {items.filter(item => (item.group || "Umum") === group).map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </optgroup>)}
       </select>
-    </label>}
+    </div>
     {groups.length > 0 && <div className="hidden min-w-0 items-center gap-1 rounded-xl border border-slate-300 bg-slate-50 p-1.5 dark:border-slate-700 dark:bg-slate-900 @2xl:flex">
       {scroll.left && <button type="button" aria-label="Gulir tab ke kiri" onClick={() => move(-1)} className="shrink-0 rounded-lg p-2"><ChevronLeft size={18} /></button>}
       <nav ref={tabStrip} data-erp-section-groups aria-label={label} className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
@@ -61,14 +68,10 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
       </nav>
       {scroll.right && <button type="button" aria-label="Gulir tab ke kanan" onClick={() => move(1)} className="shrink-0 rounded-lg p-2"><ChevronRight size={18} /></button>}
     </div>}
-    <div className="grid min-w-0 items-start rounded-xl border border-slate-200 dark:border-slate-700 @2xl:grid-cols-[minmax(11rem,15rem)_minmax(0,1fr)]">
-      <div className="border-b border-slate-200 p-3 dark:border-slate-700 @2xl:border-b-0 @2xl:border-r">
-        <label htmlFor={selectId} className="mb-2 block px-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Kategori</label>
-        <select id={selectId} data-erp-section-select value={value} onChange={event => onChange(event.target.value)}
-          className="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-slate-700 dark:bg-slate-900 @2xl:hidden">
-          {activeItems.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
-        </select>
-        <nav aria-label={label + " — kategori"} className="erp-section-navigation hidden space-y-1 @2xl:block">
+    <div className="grid min-w-0 items-start @2xl:rounded-xl @2xl:border @2xl:border-slate-200 dark:@2xl:border-slate-700 @2xl:grid-cols-[minmax(11rem,15rem)_minmax(0,1fr)]">
+      <div className="hidden border-r border-slate-200 p-3 dark:border-slate-700 @2xl:block">
+        <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Kategori</p>
+        <nav aria-label={label + " — kategori"} className="erp-section-navigation space-y-1">
           {activeItems.map(item => <button type="button" key={item.id} aria-current={value === item.id ? "page" : undefined}
             aria-pressed={value === item.id} onClick={() => onChange(item.id)}
             className={`block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium ${value === item.id
@@ -76,7 +79,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
               : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>{item.label}</button>)}
         </nav>
       </div>
-      <div className="min-w-0 space-y-4 p-3 md:p-4">{children}</div>
+      <div className="min-w-0 space-y-4 @2xl:p-4">{children}</div>
     </div>
   </div>;
 }

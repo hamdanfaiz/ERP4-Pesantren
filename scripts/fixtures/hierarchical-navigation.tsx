@@ -27,7 +27,7 @@ function CompactExample({ width, name }: { width: number; name: string }) {
 
 function CategoryExample() {
   const [value, setValue] = useState("Gedung");
-  return <div id="categories"><ERPCategoryNavigation categories={["Gedung", "Kamar", "Kelas"]} value={value} onChange={setValue} />
+  return <div id="categories" className="@container"><ERPCategoryNavigation categories={["Gedung", "Kamar", "Kelas"]} value={value} onChange={setValue} />
     <p data-selected={value}>{value}</p></div>;
 }
 
@@ -40,8 +40,8 @@ function Test() {
         const visible = (el: Element | null) => Boolean(el && el.getClientRects().length);
         if (!visible(desktop.querySelector(".erp-section-navigation")) || visible(desktop.querySelector("select"))) throw Error("desktop layout");
         if (!visible(mobile.querySelector("select")) || visible(mobile.querySelector(".erp-section-navigation"))) throw Error("mobile layout");
-        const groupSelect = mobile.querySelector("[data-erp-group-select]") as HTMLSelectElement;
-        if (!visible(groupSelect)) throw Error("mobile group selector");
+        const groupSelect = mobile.querySelector("[data-erp-section-select]") as HTMLSelectElement;
+        if (!visible(groupSelect) || groupSelect.querySelectorAll("optgroup").length !== 3) throw Error("mobile grouped selector");
         const compactDesktop = document.querySelector("#compact-desktop")!, compactMobile = document.querySelector("#compact-mobile")!;
         if (visible(compactDesktop.querySelector("select")) || !visible(compactDesktop.querySelector(".erp-tabs"))) throw Error("compact desktop layout");
         if (!visible(compactMobile.querySelector("select")) || visible(compactMobile.querySelector(".erp-tabs"))) throw Error("compact mobile layout");
@@ -60,7 +60,7 @@ function Test() {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "reports");
         select.dispatchEvent(new Event("change", { bubbles: true }));
         (desktop.querySelectorAll("[data-erp-section-groups] button")[1] as HTMLButtonElement).click();
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(groupSelect, "Laporan");
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(groupSelect, "reports");
         groupSelect.dispatchEvent(new Event("change", { bubbles: true }));
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"

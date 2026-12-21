@@ -493,11 +493,17 @@ export function SupabaseFinanceManager() {
   const canShowCollections = isAdmin && canExportFinanceLedger && canSeeBills && financeTabs.some(item => item.id === "ledger");
   const effectiveExtra = extraSection === "collections" && canShowCollections ? "collections"
     : extraSection === "references" && isAdmin ? "references" : null;
+  const billSectionGroups: Record<string, string> = {
+    bills: "Tagihan", waivers: "Tagihan", reminders: "Tagihan",
+    cashier: "Pembayaran", aging: "Laporan", discounts: "Laporan", "student-statement": "Laporan",
+  };
   const financeSections = [...financeTabs.flatMap(item => item.id === "bills"
-    ? billSections.map(section => ({ ...section, group: "Tagihan" }))
-    : [{ ...item, group: item.id === "gateway" ? "Pembayaran" : item.id === "ledger" ? "Buku & Laporan" : "Pengeluaran" }]),
-    ...(canShowCollections ? [{ id: "collections", label: "Laporan Penerimaan", group: "Buku & Laporan" }] : []),
-    ...(isAdmin ? [{ id: "references", label: "Pengaturan Referensi", group: "Pengaturan" }] : [])];
+    ? billSections.map(section => ({ ...section, group: billSectionGroups[section.id] }))
+    : [{ ...item, group: item.id === "gateway" ? "Pembayaran" : item.id === "ledger" ? "Buku & Rekonsiliasi" : "Pengeluaran" }]),
+    ...(canShowCollections ? [{ id: "collections", label: "Laporan Penerimaan", group: "Laporan" }] : []),
+    ...(isAdmin ? [{ id: "references", label: "Pengaturan Referensi", group: "Pengaturan" }] : [])]
+    .sort((a, b) => ["Tagihan", "Pembayaran", "Pengeluaran", "Buku & Rekonsiliasi", "Laporan", "Pengaturan"].indexOf(a.group)
+      - ["Tagihan", "Pembayaran", "Pengeluaran", "Buku & Rekonsiliasi", "Laporan", "Pengaturan"].indexOf(b.group));
   const activeFinanceSection = effectiveExtra || (effectiveFinanceTab === "bills" ? activeBillSection : effectiveFinanceTab);
   const selectFinanceSection = (id: string) => {
     if (id === "collections" || id === "references") { setExtraSection(id); return; }
