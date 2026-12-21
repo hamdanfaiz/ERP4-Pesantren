@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, LayoutGrid, LogIn, Search, ShieldCheck, Users, Wallet } from "lucide-react";
 
 const PublicRegistrationForm = React.lazy(() => import("../components/PublicRegistrationForm").then(module => ({ default: module.PublicRegistrationForm })));
@@ -14,29 +14,32 @@ const programs = [
   { icon: HeartHandshake, title: "Donasi & Wakaf", desc: "Mengenal dukungan bagi program pendidikan pesantren." },
 ];
 
-function DashboardPreview() {
+type PreviewKind = "dashboard" | "tahfidz" | "academic";
+
+function PreviewScreen({ kind }: { kind: PreviewKind }) {
   const navigation = [
     { label: "Dashboard", icon: LayoutDashboard }, { label: "Master Data", icon: Users },
     { label: "Tahfidz", icon: BookOpen }, { label: "Academic", icon: GraduationCap }, { label: "Finance", icon: Wallet },
   ];
-  return <figure className="erp-public-preview" aria-label="Pratinjau ilustratif dasbor ERP4 Pesantren">
-    <div className="erp-preview-screen" aria-hidden="true">
+  const title = { dashboard: "Dashboard", tahfidz: "Tahfidz", academic: "Academic" }[kind];
+  const subtitle = { dashboard: "Ringkasan pesantren", tahfidz: "Pemantauan hafalan", academic: "Kegiatan akademik" }[kind];
+  return <div className={"erp-preview-screen is-" + kind} aria-hidden="true">
       <div className="erp-preview-sidebar">
         <div className="erp-preview-brand"><span>P</span><strong>Pesantren</strong></div>
         <small>CORE MODUL</small>
-        {navigation.map(({ label, icon: Icon }, index) => <div key={label} className={index === 0 ? "is-active" : ""}><Icon size={14} /><span>{label}</span></div>)}
+        {navigation.map(({ label, icon: Icon }) => <div key={label} className={label === title ? "is-active" : ""}><Icon size={14} /><span>{label}</span></div>)}
       </div>
       <div className="erp-preview-dashboard">
         <div className="erp-preview-toolbar"><span className="erp-preview-search"><Search size={13} /> Cari data...</span>
           <div><Bell size={14} /><span className="erp-preview-avatar">A</span></div></div>
         <div className="erp-preview-content">
-          <div className="erp-preview-heading"><div><small>Ringkasan pesantren</small><strong>Dashboard</strong></div><span className="erp-preview-period"><CalendarDays size={12} /> Bulan ini</span></div>
+          <div className="erp-preview-heading"><div><small>{subtitle}</small><strong>{title}</strong></div><span className="erp-preview-period"><CalendarDays size={12} /> Bulan ini</span></div>
           <div className="erp-preview-metrics">
-            {[{ label: "Santri aktif", value: "1.248", icon: Users, tone: "mint" }, { label: "Kelas aktif", value: "42", icon: GraduationCap, tone: "violet" },
-              { label: "Tagihan lunas", value: "94%", icon: Wallet, tone: "blue" }].map(({ label, value, icon: Icon, tone }) =>
+            {(kind === "tahfidz" ? [{ label: "Santri", value: "328", icon: Users, tone: "mint" }, { label: "Halaqah", value: "18", icon: BookOpen, tone: "violet" }, { label: "Target", value: "86%", icon: Wallet, tone: "blue" }] : kind === "academic" ? [{ label: "Kelas aktif", value: "42", icon: GraduationCap, tone: "mint" }, { label: "Pengajar", value: "64", icon: Users, tone: "violet" }, { label: "Jadwal", value: "126", icon: CalendarDays, tone: "blue" }] : [{ label: "Santri aktif", value: "1.248", icon: Users, tone: "mint" }, { label: "Kelas aktif", value: "42", icon: GraduationCap, tone: "violet" },
+              { label: "Tagihan lunas", value: "94%", icon: Wallet, tone: "blue" }]).map(({ label, value, icon: Icon, tone }) =>
               <div className={"erp-preview-metric is-" + tone} key={label}><span><Icon size={15} /></span><small>{label}</small><strong>{value}</strong></div>)}
           </div>
-          <div className="erp-preview-chart"><div><Activity size={15} /><strong>Aktivitas pesantren</strong><small>6 bulan</small></div>
+          <div className="erp-preview-chart"><div><Activity size={15} /><strong>{kind === "tahfidz" ? "Capaian hafalan" : kind === "academic" ? "Aktivitas kelas" : "Aktivitas pesantren"}</strong><small>6 bulan</small></div>
             <svg className="erp-preview-trend" viewBox="0 0 300 72" preserveAspectRatio="none" aria-hidden="true">
               <defs><linearGradient id="erp-preview-fill" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#36d399" stopOpacity=".42" /><stop offset="1" stopColor="#36d399" stopOpacity="0" /></linearGradient></defs>
               <path d="M0 61 C18 60 26 43 43 48 S67 59 88 40 S112 44 135 31 S158 37 179 25 S204 30 224 18 S248 24 266 12 S285 15 300 5 L300 72 L0 72 Z" fill="url(#erp-preview-fill)" />
@@ -46,6 +49,15 @@ function DashboardPreview() {
           </div>
         </div>
       </div>
+    </div>;
+}
+
+function DashboardPreview() {
+  return <figure className="erp-public-preview" aria-label="Pratinjau ilustratif dasbor ERP4 Pesantren">
+    <div className="erp-preview-stack" aria-hidden="true">
+      <PreviewScreen kind="academic" />
+      <PreviewScreen kind="tahfidz" />
+      <PreviewScreen kind="dashboard" />
     </div>
     <figcaption>Pratinjau antarmuka ERP4 Pesantren</figcaption>
   </figure>;
@@ -54,6 +66,13 @@ function DashboardPreview() {
 export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
   const [activeView, setActiveView] = useState<"home" | "ppdb">("home");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 24);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   const showHomeSection = (id?: string) => {
     setActiveView("home");
     setMenuOpen(false);
@@ -63,8 +82,8 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
     }, 0);
   };
   const register = () => { setActiveView("ppdb"); setMenuOpen(false); window.scrollTo({ top: 0 }); };
-  return <div className="erp-public-landing erp-public-v2">
-    <header className="erp-public-header">
+  return <div className={"erp-public-landing erp-public-v2 " + (activeView === "home" ? "is-home" : "is-registration")}>
+    <header className={scrolled ? "erp-public-header is-scrolled" : "erp-public-header"}>
       <div className="erp-public-header-inner">
         <button type="button" className="erp-public-brand" onClick={() => showHomeSection()}>
           {branding.logoUrl ? <img src={branding.logoUrl} alt="" /> : <span className="erp-public-mark">{branding.schoolName.charAt(0) || "P"}</span>}
