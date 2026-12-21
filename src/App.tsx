@@ -16,6 +16,7 @@ import { Tenant, ModuleId } from './types';
 import { ROLE_MODULES } from './rbac';
 import { useSystemSettings } from './hooks/useSystemSettings';
 import { isPasswordRecoveryCallback } from './utils/passwordRecoveryRoute';
+import type { SidebarTarget } from './lib/gaNavigation';
 
 // Module pages are loaded on demand to keep the initial bundle small.
 const SupabaseDashboardOverview = React.lazy(() => import('./pages/SupabaseDashboardOverview').then((module) => ({ default: module.SupabaseDashboardOverview })));
@@ -39,6 +40,7 @@ const SupabaseDonationManager = React.lazy(() => import('./pages/SupabaseDonatio
 const SupabaseLaundryManager = React.lazy(() => import('./pages/SupabaseLaundryManager').then((module) => ({ default: module.SupabaseLaundryManager })));
 const SettingsManager = React.lazy(() => import('./pages/SettingsManager').then((module) => ({ default: module.SettingsManager })));
 const SupabaseGeneralAffairManager = React.lazy(() => import('./pages/SupabaseGeneralAffairManager').then((module) => ({ default: module.SupabaseGeneralAffairManager })));
+const GaKitchenPage = React.lazy(() => import('./pages/GaKitchenPage').then(module => ({ default: module.GaKitchenPage })));
 const SupabaseAlumniManager = React.lazy(() => import('./pages/SupabaseAlumniManager').then((module) => ({ default: module.SupabaseAlumniManager })));
 const SupabaseLMSManager = React.lazy(() => import('./pages/SupabaseLMSManager').then((module) => ({ default: module.SupabaseLMSManager })));
 const SupabaseMarketplaceManager = React.lazy(() => import('./pages/SupabaseMarketplaceManager').then((module) => ({ default: module.SupabaseMarketplaceManager })));
@@ -64,7 +66,7 @@ const MODULE_LABELS: Record<ModuleId, string> = {
   settings: 'Pengaturan',
   enterprise: 'Multi-unit',
   erp: 'Accounting',
-  ga: 'Asset',
+  ga: 'Sarana & Prasarana',
   alumni: 'Alumni',
   crm: 'Donor',
   lms: 'LMS',
@@ -97,6 +99,11 @@ export default function App() {
   const [mobileNavigation, setMobileNavigation] = useState(false);
   const [printError, setPrintError] = useState("");
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [kitchenSurface, setKitchenSurface] = useState(false);
+  const navigate = (target: SidebarTarget) => {
+    setKitchenSurface(target === 'ga-kitchen');
+    setActiveModule(target === 'ga-kitchen' ? 'ga' : target);
+  };
   const [branding, setBranding] = useState({
     logoUrl: '',
     schoolName: 'ERP4 Pesantren'
@@ -242,7 +249,7 @@ export default function App() {
       case 'erp':
         return <SupabaseFinanceBudgetManager />;
       case 'ga':
-        return <SupabaseGeneralAffairManager />;
+        return kitchenSurface ? <GaKitchenPage /> : <SupabaseGeneralAffairManager />;
       case 'alumni':
         return <SupabaseAlumniManager />;
       case 'crm':
@@ -295,7 +302,7 @@ export default function App() {
   return (
     <div className="flex h-screen bg-transparent font-sans text-slate-700 dark:text-slate-300 overflow-hidden print:h-auto print:overflow-visible">
       <ForcePasswordChangeModal />
-      <Sidebar activeModule={activeModule} onNavigate={setActiveModule} branding={branding} mobileOpen={mobileNavigation} onCloseMobile={() => setMobileNavigation(false)} />
+      <Sidebar activeModule={activeModule === 'ga' && kitchenSurface ? 'ga-kitchen' : activeModule} onNavigate={navigate} branding={branding} mobileOpen={mobileNavigation} onCloseMobile={() => setMobileNavigation(false)} />
       
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative bg-transparent print:h-auto print:overflow-visible print:bg-white print:text-black">
         <Header onOpenNavigation={() => setMobileNavigation(true)} navigationOpen={mobileNavigation} currentTenant={currentTenant} branding={branding} onOpenCommunication={() => setActiveModule("communication")} />
@@ -304,7 +311,7 @@ export default function App() {
           {printError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 print:hidden">
             <span>{printError}</span><button type="button" onClick={() => setPrintError("")} className="font-semibold">Tutup</button>
           </div>}
-          <PageReportActions root={moduleContent} moduleName={MODULE_LABELS[activeModule]} />
+          <PageReportActions root={moduleContent} moduleName={activeModule === 'ga' && kitchenSurface ? 'Dapur & Katering' : MODULE_LABELS[activeModule]} />
           <div ref={moduleContent} key={activeModule}>
           <ModuleErrorBoundary key={`${activeModule}:${moduleStateScopeKey}`} moduleName={MODULE_LABELS[activeModule]}>
             <Suspense

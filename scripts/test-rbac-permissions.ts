@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { canOpenKitchen, transportAssets } from "../src/lib/gaNavigation";
 import { readFileSync } from "node:fs";
 import { ALL_SYSTEM_MODULE_IDS, findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
@@ -1684,4 +1685,13 @@ assert.equal(parseWalletCardReference('{"type":"other","id":"a1700000-0000-4000-
 assert.equal(parseWalletCardReference("invalid"), undefined);
 assert.equal(walletCardReference("invalid"), undefined);
 
+assert.equal(canOpenKitchen("Admin"), true);
+assert.equal(canOpenKitchen("Admin", { ga: false }), false);
+assert.equal(canOpenKitchen("Admin", { "ga.tab.inventory": false }), false);
+assert.equal(canOpenKitchen("Admin", { "ga.tab.kitchen": false }), false);
+assert.equal(canOpenKitchen("Pegawai", { ga: true, "ga.tab.inventory": true, "ga.tab.kitchen": true }), false);
+const transportFixture = [{ id: "1", category_reference_id: "vehicle", status: "Active" },
+  { id: "2", category_reference_id: "building", status: "Active" }, { id: "3", category_reference_id: "vehicle", status: "Disposed" }];
+assert.deepEqual(transportAssets(transportFixture, "").map(a => a.id), []);
+assert.deepEqual(transportAssets(transportFixture, "vehicle").map(a => a.id), ["1"]);
 console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, Dokumen Digital, dan sesi profil ditolak lulus.");

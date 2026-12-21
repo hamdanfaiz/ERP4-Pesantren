@@ -5,19 +5,19 @@ import { SupabaseModuleReferenceSettings } from "../components/SupabaseReference
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
-import { AlertCircle, Box, CalendarDays, Car, ClipboardList, Coffee, Database, Loader2, ShoppingCart } from "lucide-react";
+import { AlertCircle, Box, CalendarDays, Car, ClipboardList, Database, Loader2, ShoppingCart } from "lucide-react";
+import { transportAssets } from "../lib/gaNavigation";
 
 const AssetsInventory = lazy(() => import("./SupabaseGeneralAffairsAssets").then((module) => ({ default: module.SupabaseGeneralAffairsAssets })));
 const FacilityBooking = lazy(() => import("../components/FacilityBooking").then((module) => ({ default: module.FacilityBooking })));
 const FacilityOps = lazy(() => import("./SupabaseBoardingFacilityOpsManager").then((module) => ({ default: module.SupabaseBoardingFacilityOpsManager })));
 const Procurement = lazy(() => import("../components/GaProcurementWorkspace").then(module => ({ default: module.GaProcurementWorkspace })));
-const Kitchen = lazy(() => import("../components/GaKitchenWorkspace").then(module => ({ default: module.GaKitchenWorkspace })));
 
-type Tab = "master" | "maintenance" | "assets" | "booking" | "procurement" | "fleet" | "housekeeping" | "kitchen";
-type Facility = { id: string; asset_code: string; name: string; category: string; location: string; condition: string; status: string; custodian: string };
+type Tab = "master" | "maintenance" | "assets" | "booking" | "procurement" | "fleet" | "housekeeping";
+type Facility = { id: string; asset_code: string; name: string; category: string; category_reference_id: string | null; location: string; condition: string; status: string; custodian: string };
 type InventoryItem = { id: string; item_code: string; name: string; category: string; quantity: number; minimum_quantity: number; unit: string; location: string; stockStatus: string };
 type Movement = { id: string; itemName: string; reason: string; quantity_delta: number; balance_after: number; created_at: string };
-type GaSnap = { facilities: Facility[]; inventory: InventoryItem[]; movements: Movement[] };
+type GaSnap = { facilities: Facility[]; inventory: InventoryItem[]; movements: Movement[]; assetCategories: { id: string; name: string; status: string }[] };
 
 const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "master", label: "Master Data", icon: <Database className="h-4 w-4" /> },
@@ -25,9 +25,8 @@ const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "assets", label: "Aset & Inventaris", icon: <Box className="h-4 w-4" /> },
   { id: "booking", label: "Pemesanan Fasilitas", icon: <CalendarDays className="h-4 w-4" /> },
   { id: "procurement", label: "Pengadaan", icon: <ShoppingCart className="h-4 w-4" /> },
-  { id: "fleet", label: "Fleet & Logistik", icon: <Car className="h-4 w-4" /> },
+  { id: "fleet", label: "Transportasi & Logistik", icon: <Car className="h-4 w-4" /> },
   { id: "housekeeping", label: "Housekeeping", icon: <CalendarDays className="h-4 w-4" /> },
-  { id: "kitchen", label: "Kitchen & Catering", icon: <Coffee className="h-4 w-4" /> },
 ];
 
 async function requestGa(path: string, init: RequestInit = {}) {
@@ -48,7 +47,8 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [snapshot, setSnapshot] = useState<GaSnap>({ facilities: [], inventory: [], movements: [] });
+  const [snapshot, setSnapshot] = useState<GaSnap>({ facilities: [], inventory: [], movements: [], assetCategories: [] });
+  const [transportCategory, setTransportCategory] = useState("");
   const [restockQty, setRestockQty] = useState<Record<string, string>>({});
   const refresh = useCallback(async () => {
     const result = await requestGa("/api/ga/assets-snapshot");
@@ -56,6 +56,7 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
       facilities: Array.isArray(result.facilities) ? result.facilities : [],
       inventory: Array.isArray(result.inventory) ? result.inventory : [],
       movements: Array.isArray(result.movements) ? result.movements : [],
+      assetCategories: Array.isArray(result.assetCategories) ? result.assetCategories : [],
     });
   }, []);
   useEffect(() => {
@@ -106,13 +107,17 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
   }
 
   if (mode === "fleet") {
-    const activeAssets = snapshot.facilities.filter((item) => item.status !== "Disposed");
+    const activeAssets = transportAssets(snapshot.facilities, transportCategory);
     return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-      <div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Aset operasional & logistik</h2><p className="mt-1 text-sm text-slate-500">Register aset pesantren dipakai sebagai armada/peralatan operasional. Modul trip/logistik armada khusus belum tersedia.</p></div>
-      <div className="grid gap-3 sm:grid-cols-3"><Metric label="Aset aktif" value={activeAssets.length} /><Metric label="Perlu servis" value={activeAssets.filter((item) => item.condition !== "Baik").length} /><Metric label="Mutasi stok" value={snapshot.movements.length} /></div>
-      {activeAssets.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada aset. Tambahkan di Aset & Inventaris.</p>
+      <div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Aset transportasi & logistik</h2><p className="mt-1 text-sm text-slate-500">Lihat aset berdasarkan kategori yang terdaftar.</p></div>
+      <label className="grid gap-1 text-sm">Kategori aset<select value={transportCategory} onChange={e => setTransportCategory(e.target.value)}
+        className="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+        <option value="">Pilih kategori transportasi atau logistik</option>
+        {snapshot.assetCategories.filter(c => c.status === "active" || c.id === transportCategory).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select></label>
+      {transportCategory && <div className="grid gap-3 sm:grid-cols-2"><Metric label="Aset terdaftar" value={activeAssets.length} /><Metric label="Kondisi selain baik" value={activeAssets.filter((item) => item.condition !== "Baik").length} /></div>}
+      {activeAssets.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">{transportCategory ? "Belum ada aset dalam kategori ini." : "Pilih kategori untuk melihat aset."}</p>
         : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Aset</th><th className="px-4 py-3">Kategori</th><th className="px-4 py-3">Lokasi / penanggung jawab</th><th className="px-4 py-3">Kondisi</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{activeAssets.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.asset_code}</div></td><td className="px-4 py-3">{item.category}</td><td className="px-4 py-3">{item.location}<div className="text-xs text-slate-400">{item.custodian || "—"}</div></td><td className="px-4 py-3">{item.condition}</td></tr>)}</tbody></table></div>}
-      {snapshot.movements.length > 0 && <div className="rounded-xl border border-slate-200 p-4 dark:border-white/10"><h3 className="mb-3 font-semibold text-slate-900 dark:text-white">Mutasi stok terbaru</h3><div className="space-y-2">{snapshot.movements.slice(0, 15).map((movement) => <div key={movement.id} className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-2 text-sm last:border-0 dark:border-white/10"><span>{movement.itemName} · {movement.reason}</span><span className={movement.quantity_delta > 0 ? "text-emerald-700" : "text-rose-700"}>{movement.quantity_delta > 0 ? "+" : ""}{movement.quantity_delta} · saldo {movement.balance_after}</span></div>)}</div></div>}
     </section>;
   }
 
@@ -138,18 +143,16 @@ export function SupabaseGeneralAffairManager() {
     if (tab.id === "housekeeping") return canUseFacilityOps && canReadFacilityAudits;
     if (tab.id === "booking" || tab.id === "fleet") return canReadFacilities;
     if (tab.id === "procurement") return can("ga.tab.procurement");
-    if (tab.id === "kitchen") return canReadInventory && can("ga.tab.kitchen");
     return false;
   });
   const selectedTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : visibleTabs[0]?.id;
   const activeLabel = visibleTabs.find((tab) => tab.id === selectedTab)?.label || "Sarana & Prasarana";
   if (!selectedTab) return <main className="mx-auto max-w-4xl rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Akses tab sarana, fasilitas, dan inventaris belum diberikan kepada akun ini.</main>;
   return <div className="mx-auto max-w-7xl space-y-6">
-    <header className="border-b border-slate-200 pb-5 dark:border-slate-800"><div className="mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 dark:bg-indigo-400/10 dark:text-indigo-200">Sarana dan Prasarana Pesantren</div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Asset</h1><p className="mt-1 text-sm text-slate-500">{activeLabel} · operasi pesantren.</p></header>
-    <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-100">Semua tab memakai data pesantren yang sudah ada: katalog, tiket asrama, aset/inventaris, pemesanan, kebutuhan restock, aset operasional, audit kebersihan, dan persediaan.</div>
+    <header className="border-b border-slate-200 pb-5 dark:border-slate-800"><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Sarana & Prasarana</h1><p className="mt-1 text-sm text-slate-500">{activeLabel} · operasi pesantren.</p></header>
     <ERPSectionNavigation label="Bagian Sarana & Prasarana" value={selectedTab} onChange={(id) => setActiveTab(id as Tab)}
-      items={groupERPSections(visibleTabs, { "Data & Aset": ["master", "assets"],
-        "Operasional": ["maintenance", "booking", "housekeeping"], "Layanan Pendukung": ["procurement", "fleet", "kitchen"] })}>
+      items={groupERPSections(visibleTabs, { "Data & Aset": ["master", "assets", "fleet"],
+        "Operasional": ["maintenance", "booking", "housekeeping"], "Pengadaan": ["procurement"] })}>
     {selectedTab === "master" ? <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Katalog referensi sarana</h2><p className="text-sm text-slate-500">Kategori dan fasilitas di bawah dipakai register aset, inventaris, dan pemesanan.</p>{canReadFacilities && <SupabaseModuleReferenceSettings domains={["facility_resource", "ga_asset_category"]} editable={can("ga.action.manage-assets")} />}{canReadInventory && <SupabaseModuleReferenceSettings domains={["ga_inventory_category", "ga_inventory_unit"]} editable={can("ga.action.manage-inventory")} />}</section>
       : selectedTab === "maintenance" || selectedTab === "housekeeping" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat tiket & audit fasilitas…</div>}><FacilityOps /></Suspense>
       : selectedTab === "assets" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat register aset pesantren…</div>}><AssetsInventory /></Suspense>
@@ -157,8 +160,7 @@ export function SupabaseGeneralAffairManager() {
       : selectedTab === "procurement" ? <div className="space-y-5"><Suspense fallback={<p role="status">Memuat pengadaan…</p>}><Procurement /></Suspense>
         {canReadInventory && <details><summary className="cursor-pointer text-sm font-semibold">Kebutuhan stok dan restock</summary>
           <div className="mt-3"><GaLinkedPanel mode="procurement" canAdjustStock={canAdjustStock} /></div></details>}</div>
-      : selectedTab === "fleet" ? <GaLinkedPanel mode="fleet" canAdjustStock={canAdjustStock} />
-      : <Suspense fallback={<p role="status">Memuat dapur…</p>}><Kitchen /></Suspense>}
+      : selectedTab === "fleet" ? <GaLinkedPanel mode="fleet" canAdjustStock={canAdjustStock} /> : null}
     </ERPSectionNavigation>
   </div>;
 }

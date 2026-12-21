@@ -2,11 +2,12 @@ import React, { useEffect, useState } from "react";
 import { Building2, LayoutDashboard, Users, FileText, BookOpen, Home, Wallet, MessageSquare,
   Settings, BrainCircuit, GraduationCap, Stethoscope, Store, Briefcase, FileBox, Library,
   HeartHandshake, Shirt, PieChart, ShieldCheck, MonitorPlay, ShoppingBag, Gift,
-  Wrench, PanelLeftClose, PanelLeftOpen, ChevronDown, X } from "lucide-react";
+  Wrench, Coffee, PanelLeftClose, PanelLeftOpen, ChevronDown, X } from "lucide-react";
 import { cn } from "../lib/utils";
 import { ModuleId } from "../types";
 import { useAuth } from "../contexts/AuthContext";
 import { ROLE_MODULES } from "../rbac";
+import { canOpenKitchen, type SidebarTarget } from "../lib/gaNavigation";
 import { useSystemSettings } from "../hooks/useSystemSettings";
 
 export const MENU_GROUPS = [
@@ -31,12 +32,13 @@ export const MENU_GROUPS = [
     { id: "healthcare", label: "Clinic", icon: Stethoscope },
     { id: "cooperative", label: "Canteen", icon: Store },
     { id: "laundry", label: "Laundry", icon: Shirt },
+    { id: "ga-kitchen", label: "Dapur & Katering", icon: Coffee },
   ] },
   { label: "Resource Management", items: [
     { id: "enterprise", label: "Multi-unit", icon: Building2 },
     { id: "erp", label: "Accounting", icon: PieChart },
     { id: "hris", label: "HCM", icon: Briefcase },
-    { id: "ga", label: "Asset", icon: Wrench },
+    { id: "ga", label: "Sarana & Prasarana", icon: Wrench },
     { id: "document", label: "E-Document", icon: FileBox },
   ] },
   { label: "Relation & Ecosystem", items: [
@@ -48,7 +50,7 @@ export const MENU_GROUPS = [
   { label: "Analytics", items: [
     { id: "intelligence", label: "Research Center", icon: BrainCircuit },
   ] },
-] satisfies Array<{ label: string; items: Array<{ id: ModuleId; label: string; icon: typeof Users }> }>;
+] satisfies Array<{ label: string; items: Array<{ id: SidebarTarget; label: string; icon: typeof Users }> }>;
 
 const preference = "erp4.sidebar.collapsed";
 function initialCollapsed() {
@@ -56,8 +58,8 @@ function initialCollapsed() {
 }
 
 interface SidebarProps {
-  activeModule: ModuleId;
-  onNavigate: (mod: ModuleId) => void;
+  activeModule: SidebarTarget;
+  onNavigate: (mod: SidebarTarget) => void;
   branding?: { logoUrl?: string; schoolName?: string };
   mobileOpen: boolean;
   onCloseMobile: () => void;
@@ -93,7 +95,8 @@ export function Sidebar({ activeModule, onNavigate, branding, mobileOpen, onClos
       </div>
       <nav className="erp-sidebar-nav" aria-label="Modul ERP4">
         {MENU_GROUPS.map(group => {
-          const items = group.items.filter(item => allowed.includes(item.id));
+          const items = group.items.filter(item => item.id === "ga-kitchen"
+            ? allowed.includes("ga") && canOpenKitchen(role, user?.modulePermissions) : allowed.includes(item.id));
           if (!items.length) return null;
           const closed = closedGroups.includes(group.label);
           return <section key={group.label} className="erp-sidebar-group">
