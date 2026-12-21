@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { FinancialReports } from "../../src/components/AccountingWorkspace";
 import { supabase } from "../../src/utils/supabase";
+import { AuthContext } from "../../src/contexts/AuthContext";
 import "../../src/index.css";
 
 const result = document.createElement("output");
@@ -25,7 +26,16 @@ window.fetch = async (input, init) => {
   return Response.json({});
 };
 const root = createRoot(document.getElementById("root")!);
-root.render(<FinancialReports entity="e" entityName="Entitas" period="p" accounts={[]} funds={[]} periods={[]} units={[]} />);
+function renderReport(allowed: boolean, key = "active", entity = "e", period = "p") {
+  const user = { uid: "test", name: "Penguji", role: "Admin" as const, tenantId: "tenant", tenantName: "Uji", status: "active",
+    modulePermissions: { "erp.action.export-accounting-reports": allowed } };
+  root.render(<AuthContext.Provider value={{ user, role: "Admin", isAuthenticated: true, isLoading: false,
+    login: async () => {}, logout: async () => {}, refreshProfile: async () => {}, changeInitialPassword: async () => {},
+    completeGuardianInvitation: () => {}, beginGuardianRegistration: () => {}, completeGuardianRegistration: () => {}, completePasswordRecovery: () => {} }}>
+    <FinancialReports key={key} entity={entity} entityName="Entitas" period={period} accounts={[]} funds={[]} periods={[]} units={[]} />
+  </AuthContext.Provider>);
+}
+renderReport(true);
 let stage = "initial";
 const wait = async (condition: () => boolean) => {
   for (let n = 0; n < 100; n++) { if (condition()) return; await new Promise(r => setTimeout(r, 50)); }
@@ -57,8 +67,14 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     stage = "archive"; await wait(() => [...document.querySelectorAll("p")].some(p => p.textContent?.startsWith("Laporan tersimpan ·")));
     if (button("Cetak laporan").matches(":disabled") || reads !== 3) throw Error("Archived output or refresh count");
     if (button("Lihat jurnal")) throw Error("Archived snapshot linked to current ledger");
+    stage = "export permission";
+    renderReport(false);
+    await wait(() => !button("Cetak laporan") && !button("Ekspor PDF"));
+    if (button("Unduh laporan Excel") || button("Unduh laporan PDF")) throw Error("Restricted report export visible");
+    renderReport(true);
+    await wait(() => !!button("Cetak laporan") && !!button("Ekspor PDF"));
     noTemplates = true;
-    root.render(<FinancialReports key="empty" entity="other" entityName="Entitas" period="" accounts={[]} funds={[]} periods={[]} units={[]} />);
+    renderReport(true, "empty", "other", "");
     stage = "prerequisites";
     await wait(() => !!document.body.textContent?.includes("Belum ada templat disetujui."));
     if (!document.body.textContent?.includes("Pilih periode pada bagian Akuntansi.")) throw Error("Missing period guidance");
