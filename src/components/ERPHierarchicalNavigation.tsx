@@ -17,6 +17,9 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   const compactGroupId = useId();
   const lastSelection = useRef(new Map<string, string>());
   const tabStrip = useRef<HTMLElement>(null);
+  const categoryList = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const pendingFocus = useRef<number | null>(null);
   const [scroll, setScroll] = useState({ left: false, right: false });
   const groups = [...new Set(items.map(item => item.group || "Umum"))];
   const selectedItem = items.find(item => item.id === value);
@@ -25,6 +28,15 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   useEffect(() => {
     if (selectedItem) lastSelection.current.set(selectedItem.group || "Umum", selectedItem.id);
   }, [selectedItem?.id, activeGroup]);
+  useEffect(() => () => { if (pendingFocus.current !== null) window.cancelAnimationFrame(pendingFocus.current); }, []);
+  useEffect(() => {
+    const list = categoryList.current;
+    const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !current || !list.clientHeight) return;
+    const bounds = list.getBoundingClientRect(), item = current.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+  }, [value, activeGroup]);
   useEffect(() => {
     const strip = tabStrip.current;
     if (!strip) return;
@@ -50,8 +62,26 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
     const first = members.find(item => item.id === lastSelection.current.get(group)) || members[0];
     if (first && group !== activeGroup) onChange(first.id);
   };
+  const selectSearchResult = (id: string) => {
+    onChange(id);
+    if (pendingFocus.current !== null) window.cancelAnimationFrame(pendingFocus.current);
+    pendingFocus.current = window.requestAnimationFrame(() => {
+      pendingFocus.current = null;
+      const target = content.current;
+      if (!target) return;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
+  };
   return <div className="@container min-w-0 space-y-4">
-    <ERPSectionSearch items={items} value={value} onChange={onChange} />
+    <ERPSectionSearch items={items} value={value} onChange={selectSearchResult} />
+    {selectedItem && <nav aria-label="Posisi bagian" className="text-sm text-slate-600 dark:text-slate-400 print:hidden">
+      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <li>{label}</li>
+        {groups.length > 1 && <li className="inline-flex items-center gap-1.5"><ChevronRight size={14} aria-hidden="true" />{activeGroup}</li>}
+        <li aria-current="page" className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 dark:text-emerald-300"><ChevronRight size={14} aria-hidden="true" />{selectedItem.label}</li>
+      </ol>
+    </nav>}
     <div className="space-y-2 @2xl:hidden">
       {groups.length > 1 && <div>
         <label htmlFor={compactGroupId} className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Bagian modul</label>
@@ -95,7 +125,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
     <div className="grid min-w-0 items-start @4xl:rounded-xl @4xl:border @4xl:border-slate-200 dark:@4xl:border-slate-700 @4xl:grid-cols-[minmax(11rem,15rem)_minmax(0,1fr)]">
       <div className="hidden min-w-0 border-r border-slate-200 p-3 dark:border-slate-700 @4xl:block">
         <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Kategori</p>
-        <nav aria-label={label + " — kategori"} className="erp-section-navigation max-h-[65vh] space-y-1 overflow-y-auto">
+        <nav ref={categoryList} aria-label={label + " — kategori"} className="erp-section-navigation max-h-[65vh] space-y-1 overflow-y-auto">
           {activeItems.map(item => <button type="button" key={item.id} aria-current={value === item.id ? "page" : undefined}
             aria-pressed={value === item.id} onClick={() => onChange(item.id)}
             className={`block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium ${value === item.id
@@ -103,7 +133,8 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
               : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}>{item.label}</button>)}
         </nav>
       </div>
-      <div className="min-w-0 space-y-4 @4xl:p-4">{children}</div>
+      <div ref={content} tabIndex={-1} role="region" aria-label={selectedItem?.label || label}
+        className="min-w-0 scroll-mt-24 space-y-4 @4xl:p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600">{children}</div>
     </div>
   </div>;
 }

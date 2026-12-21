@@ -22,7 +22,8 @@ try {
       `http://127.0.0.1:${address.port}/scripts/fixtures/hierarchical-navigation.html`];
     if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox");
     const { stdout } = await promisify(execFile)(chrome, args, { timeout: 60000, maxBuffer: 4 * 1024 * 1024, windowsHide: true });
-    assert.match(stdout, /<output id="test-result">passed<\/output>/, "Desktop and mobile navigation must render and switch groups.");
+    const result = stdout.match(/<output id="test-result">([^<]*)<\/output>/)?.[1];
+    assert.equal(result, "passed", `Desktop and mobile navigation: ${result || "no result"}`);
   }
   console.log("Navigasi desktop dan seluler lulus.");
 } finally {
