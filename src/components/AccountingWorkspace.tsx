@@ -11,6 +11,7 @@ import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { AccountingFundPeriodReport } from "./AccountingFundPeriodReport";
 import { FinancialReportVisuals } from "./FinancialReportVisuals";
+import { financialReportVisuals, financialVisualNotice } from "../utils/accountingReportVisuals";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { printReport } from "../utils/printReport";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
@@ -3258,7 +3259,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       const snapshot = result as NonprofitSnapshot & { profile?: string };
       const table = result.profile === "sak_ep" ? privateEntityReport(snapshot, archived ? archivedNotes : notes, scope)
         : emkmReportTable(snapshot, archived ? archivedNotes : notes, scope);
-      return { ...table, letterhead };
+      return { ...table, letterhead, visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result) };
     }
     const cell = (value: unknown, numeric = false) => ({ text: String(value ?? ""), numeric });
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
@@ -3266,6 +3267,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     return {
       title: "Laporan keuangan",
       letterhead,
+      visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result),
       subtitle: String(result.startsOn || "") + " – " + String(result.endsOn || "") +
         " · Versi templat " + String(result.templateVersion || "") + " · " + unitName + " · " + fundName,
       summary: [

@@ -1,5 +1,34 @@
 export type ReportVisualPoint = { label: string; amount: string; left: number; width: number };
 export type ReportVisualSeries = { zero: number; points: ReportVisualPoint[] };
+export type FinancialVisualSource = {
+  assets?: unknown; liabilities?: unknown; netAssetsIncludingResult?: unknown;
+  periodIncome?: unknown; periodExpense?: unknown; rows?: unknown[]; profile?: string;
+  cashFlows?: unknown; untaggedCash?: number; invalidInternal?: number; cashReconciled?: boolean; unmapped?: number;
+};
+export type FinancialVisual = { title: string; series: ReportVisualSeries };
+export const formatVisualRupiah = (amount: string) => "Rp " + BigInt(amount).toLocaleString("id-ID");
+
+export function financialVisualNotice(report: FinancialVisualSource): string | undefined {
+  if (report.unmapped || report.untaggedCash || report.invalidInternal || report.cashReconciled === false)
+    return "Ringkasan belum lengkap. Periksa pemetaan akun dan klasifikasi arus kas.";
+  return undefined;
+}
+
+export function financialReportVisuals(report: FinancialVisualSource): FinancialVisual[] {
+  if (!report.rows?.length) return [];
+  const equity = report.profile === "sak_emkm" || report.profile === "sak_ep" ? "Ekuitas" : "Aset neto";
+  const position = accountingVisualSeries([{ label: "Aset", amount: report.assets },
+    { label: "Liabilitas", amount: report.liabilities }, { label: equity, amount: report.netAssetsIncludingResult }]);
+  const incomeValues = [{ label: "Penghasilan", amount: report.periodIncome }, { label: "Beban", amount: report.periodExpense }];
+  const incomeBase = accountingVisualSeries(incomeValues);
+  const income = incomeBase ? accountingVisualSeries([...incomeValues, {
+    label: equity === "Ekuitas" ? "Laba / rugi" : "Surplus / defisit",
+    amount: (BigInt(incomeBase.points[0].amount) - BigInt(incomeBase.points[1].amount)).toString(),
+  }]) : null;
+  const panels = [{ title: "Posisi keuangan", series: position }, { title: "Kinerja periode", series: income },
+    { title: "Arus kas neto per aktivitas", series: cashFlowVisualSeries(report.cashFlows) }];
+  return panels.filter((panel): panel is FinancialVisual => panel.series !== null);
+}
 
 // Match the direct cash flow statement. Internal transfers do not contribute
 // to operating, investing or financing cash flows.

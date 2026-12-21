@@ -2,11 +2,12 @@ import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import type { compareAccountingReports } from "./accountingReportComparison";
 import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 import { notifyPrintFailure, prepareReportLogo, type ReportLogo } from "./reportLogo";
+import { formatVisualRupiah, type FinancialVisual } from "./accountingReportVisuals";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
 export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string; approvedBy?: string; approvedAt?: string; signatoryName?: string };
-export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
+export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; visualNotice?: string; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
 
@@ -225,6 +226,31 @@ export async function downloadAccountingPdfBatch(tables: ExportTable[], filename
   if (table.identity?.length) {
     autoTable(doc, { startY, body: table.identity.map(item => [item.label, item.value]), theme: "plain",
       styles: { ...styles, fontSize: 10, cellPadding: 1.5 }, columnStyles: { 0: { cellWidth: 32 } } });
+    startY = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
+  }
+  for (const visual of table.visuals || []) {
+    autoTable(doc, { startY, head: [[visual.title, "Nilai", "Skala relatif"]],
+      body: visual.series.points.map(point => [point.label, formatVisualRupiah(point.amount), ""]),
+      styles: { ...styles, fontSize: 9, minCellHeight: 8 }, headStyles: { ...styles, fillColor: [4, 120, 87] },
+      columnStyles: { 2: { cellWidth: 55 } },
+      didDrawCell: data => {
+        if (data.section !== "body" || data.column.index !== 2) return;
+        const point = visual.series.points[data.row.index];
+        if (!point) return;
+        const x = data.cell.x + 2, y = data.cell.y + data.cell.height / 2 - 1, width = data.cell.width - 4;
+        doc.setDrawColor(180, 195, 187); doc.setLineWidth(0.2); doc.line(x, y + 1, x + width, y + 1);
+        doc.setFillColor(point.amount.startsWith("-") ? 175 : 4, point.amount.startsWith("-") ? 55 : 120, point.amount.startsWith("-") ? 65 : 87);
+        if (point.width > 0) doc.rect(x + width * point.left / 100, y, width * point.width / 100, 2, "F");
+        if (visual.series.zero > 0 && visual.series.zero < 100) {
+          const zero = x + width * visual.series.zero / 100;
+          doc.setDrawColor(80, 99, 90); doc.line(zero, y - 1, zero, y + 3);
+        }
+      },
+    });
+    startY = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
+  }
+  if (table.visualNotice) {
+    autoTable(doc, { startY, body: [[table.visualNotice]], theme: "plain", styles: { ...styles, fontSize: 9 } });
     startY = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
   }
   autoTable(doc, { startY, head: [table.headers], body: table.rows.map(row => row.map(cell => cell.text)),

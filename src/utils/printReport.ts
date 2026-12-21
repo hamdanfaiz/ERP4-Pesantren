@@ -1,6 +1,7 @@
 import type { ExportTable } from "./accountingReportExport";
 import { letterheadDetails } from "./reportLetterhead";
 import { notifyPrintFailure, prepareReportLogo } from "./reportLogo";
+import { formatVisualRupiah } from "./accountingReportVisuals";
 
 export function printReport(report: ExportTable) {
   printReports([report]);
@@ -38,6 +39,9 @@ export function printReports(reports: ExportTable[]) {
     .print-page + .print-page { break-before: page; }
     .identity { display: grid; grid-template-columns: 30mm 1fr; gap: 3pt 8pt; margin: 10pt 0; }
     .identity dt { font-weight: bold; } .identity dd { margin: 0; overflow-wrap: anywhere; }
+    .visual { break-inside: avoid; } .visual-track { position:relative; height:4mm; border:1px solid #a9b8af; margin:2pt 0 5pt; }
+    .visual-bar { position:absolute; top:1px; bottom:1px; background:#08775c; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    .visual-negative { background:#a73845; } .visual-zero { position:absolute; top:0; bottom:0; border-left:1px solid #50635a; }
   `;
   doc.head.appendChild(style);
   const add = (parent: Element, tag: string, value: string, className = "") => {
@@ -87,6 +91,22 @@ export function printReports(reports: ExportTable[]) {
     parent.appendChild(node);
   };
   if (report.summary?.length) { add(parent, "h2", "Ringkasan"); report.summary.forEach(s => add(parent, "p", s)); }
+  for (const visual of report.visuals || []) {
+    const section = doc.createElement("section"); section.className = "visual";
+    add(section, "h2", visual.title);
+    for (const point of visual.series.points) {
+      add(section, "p", point.label + " · " + formatVisualRupiah(point.amount));
+      const track = doc.createElement("div"); track.className = "visual-track"; track.setAttribute("aria-hidden", "true");
+      const bar = doc.createElement("span"); bar.className = "visual-bar" + (point.amount.startsWith("-") ? " visual-negative" : "");
+      bar.style.left = point.left + "%"; bar.style.width = point.width + "%"; track.appendChild(bar);
+      if (visual.series.zero > 0 && visual.series.zero < 100) {
+        const zero = doc.createElement("span"); zero.className = "visual-zero"; zero.style.left = visual.series.zero + "%"; track.appendChild(zero);
+      }
+      section.appendChild(track);
+    }
+    parent.appendChild(section);
+  }
+  if (report.visualNotice) add(parent, "p", report.visualNotice, "meta");
   table(report.headers, report.rows);
   report.sections?.forEach(section => { add(parent, "h2", section.title); table(section.headers, section.rows); });
   if (report.notes) { add(parent, "h2", "Catatan"); add(parent, "p", report.notes, "notes"); }
