@@ -45,9 +45,20 @@ function Test() {
     const timer = window.setTimeout(() => {
       try {
         const desktop = document.querySelector("#desktop")!, mobile = document.querySelector("#mobile")!;
+        const medium = document.querySelector("#medium")!;
         const visible = (el: Element | null) => Boolean(el && el.getClientRects().length);
         if (!visible(desktop.querySelector(".erp-section-navigation")) || visible(desktop.querySelector("select"))) throw Error("desktop layout");
         if (!visible(mobile.querySelector("select")) || visible(mobile.querySelector(".erp-section-navigation"))) throw Error("mobile layout");
+        if (visible(medium.querySelector(".erp-section-navigation")) || !visible(medium.querySelector("[data-erp-section-select]"))
+          || visible(medium.querySelector("[data-erp-group-select]")) || !visible(medium.querySelector("[data-erp-section-groups]")))
+          throw Error("medium layout");
+        if (visible(document.querySelector("#below-wide .erp-section-navigation"))
+          || !visible(document.querySelector("#below-wide [data-erp-section-select]"))
+          || !visible(document.querySelector("#wide .erp-section-navigation"))
+          || visible(document.querySelector("#wide [data-erp-section-select]"))) throw Error("wide breakpoint");
+        const mediumSelect = medium.querySelector("[data-erp-section-select]") as HTMLSelectElement;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mediumSelect, "periods");
+        mediumSelect.dispatchEvent(new Event("change", { bubbles: true }));
         const groupSelect = mobile.querySelector("[data-erp-section-select]") as HTMLSelectElement;
         const mobileGroup = mobile.querySelector("[data-erp-group-select]") as HTMLSelectElement;
         if (!visible(groupSelect) || !visible(mobileGroup) || mobileGroup.options.length !== 3
@@ -81,6 +92,7 @@ function Test() {
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
+            && medium.querySelector("[data-selected]")?.getAttribute("data-selected") === "periods"
             && compactMobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
             && plainMobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "periods"
             && categories.querySelector("[data-selected]")?.getAttribute("data-selected") === "Kamar";
@@ -90,7 +102,8 @@ function Test() {
     }, 300);
     return () => window.clearTimeout(timer);
   }, []);
-  return <><Example width={900} name="desktop" /><Example width={350} name="mobile" />
+  return <><Example width={900} name="desktop" /><Example width={896} name="wide" /><Example width={895} name="below-wide" />
+    <Example width={760} name="medium" /><Example width={350} name="mobile" />
     <CompactExample width={900} name="compact-desktop" /><CompactExample width={350} name="compact-mobile" />
     <UngroupedExample width={900} name="plain-desktop" /><UngroupedExample width={350} name="plain-mobile" />
     <CategoryExample />
