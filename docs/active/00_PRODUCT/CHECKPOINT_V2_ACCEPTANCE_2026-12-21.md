@@ -2,7 +2,7 @@
 
 ## Baseline
 
-Kode `main` pada `04729102a47390fd3ebeeda3ae2a9bdb09506ef6` mencakup PR #501. Acuan ruang lingkup tetap [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md) dan [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md). Penggabungan kode belum membuktikan penerapan migrasi atau peluncuran Production.
+Kode `main` pada `1285e5c81e5650f294d5fe0ebca42a8976101c2a` mencakup PR #505. Acuan ruang lingkup tetap [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md) dan [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md). Penggabungan kode belum membuktikan penerapan migrasi atau peluncuran Production.
 
 ## Bukti pengembangan dan pengujian
 
@@ -19,6 +19,11 @@ Kode `main` pada `04729102a47390fd3ebeeda3ae2a9bdb09506ef6` mencakup PR #501. Ac
 | Kop dan templat surat | [PR #499](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/499), `src/utils/reportLogo.ts`, `src/components/LetterTemplateManager.tsx`, `supabase/migrations/20270804000000_tenant_letter_templates.sql` | Uji Chrome, pgTAP, dan replay migrasi CI lulus. Logo jarak jauh memerlukan CORS. Cetak fisik dan penerapan migrasi di lingkungan tujuan belum dibuktikan. |
 | Atribusi persetujuan | [PR #500](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/500), `supabase/migrations/20270805000000_document_letter_approval_imprints.sql` | CI memeriksa versi, riwayat nama dan isolasi. Atribusi menunjukkan akun pemberi persetujuan. Kebijakan penandatangan yang didelegasikan dan sertifikasi elektronik masih memerlukan keputusan. |
 | Pratinjau surat | [PR #501](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/501), `src/components/LetterPrintPreview.tsx` | Uji browser dan CI lulus untuk pratinjau kop serta isi surat dan templat. Pratinjau mengikuti formulir saat ini. |
+
+| Kop per unit | [PR #503](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/503), `supabase/migrations/20270806000000_document_letter_unit_letterheads.sql`, `src/components/DocumentLetterDialog.tsx` | Pilihan unit dibatasi kewenangan akun. Versi surat menyimpan salinan kop. CI meliputi pgTAP dan browser sintetis. Hasil cetak fisik dan kebijakan penandatangan tetap perlu ditinjau. |
+| Kesegaran laporan | [PR #504](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/504), `src/components/AccountingWorkspace.tsx`, `scripts/test-financial-report-freshness-browser.mjs` | Ketika pembaruan gagal, waktu baca terakhir ditampilkan dan keluaran pratinjau dinonaktifkan sampai pembacaan berhasil. Laporan tersimpan tetap tersedia. CI Chrome dan pengujian database lulus. |
+| Persiapan laporan | [PR #505](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/505), `FinancialReports` dalam `src/components/AccountingWorkspace.tsx` | Kondisi tanpa periode atau templat disetujui memberi petunjuk. Uji browser sintetis mencakup kondisi kosong dan pemulihan. |
+| Navigasi lintas modul | `src/components/ERPHierarchicalNavigation.tsx`, `scripts/test-module-navigation-browser-uat.mjs`, `scripts/test-hierarchical-navigation-browser.mjs` | CI memeriksa navigasi modul dan tab dengan akun sintetis serta tampilan desktop dan seluler. Accounting dan Finance & Billing memakai kelompok dan kategori. Modul dengan sedikit bagian tetap memakai tab ringkas. Uji perangkat nyata dan penilaian kemudahan penggunaan masih terbuka. |
 
 CI PR #492 mencakup pengujian database, migrasi dan browser serta simulasi pemulihan sintetis. CI PR #493 memeriksa enam bagian Pengaturan pada lebar 390 piksel. CI PR #494 menjalankan UAT API pengadaan pada Supabase lokal terisolasi. Tidak ada perubahan data Production dalam pengujian tersebut.
 
