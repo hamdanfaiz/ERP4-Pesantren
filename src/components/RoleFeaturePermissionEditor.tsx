@@ -307,6 +307,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "visit-contacts": "Identitas pengunjung",
   "request-visit": "Pengajuan kunjungan",
   "process-visit": "Pemrosesan kunjungan",
+  "manage-visit-spaces": "Mengelola ruang dan kapasitas kunjungan",
   "permit-identifiers": "NIS santri pada perizinan",
   permits: "Perizinan",
   "private-learning-notes": "Catatan belajar pribadi",
