@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, FileText, Layers, Settings2, SlidersHorizontal, Workflow } from "lucide-react";
 import type { ERPSectionItem } from "./ERPSectionNavigation";
 import { ERPSectionSearch } from "./ERPSectionSearch";
@@ -19,7 +19,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   const tabStrip = useRef<HTMLElement>(null);
   const categoryList = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const pendingFocus = useRef<number | null>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
   const [scroll, setScroll] = useState({ left: false, right: false });
   const groups = [...new Set(items.map(item => item.group || "Umum"))];
   const selectedItem = items.find(item => item.id === value);
@@ -28,7 +28,12 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   useEffect(() => {
     if (selectedItem) lastSelection.current.set(selectedItem.group || "Umum", selectedItem.id);
   }, [selectedItem?.id, activeGroup]);
-  useEffect(() => () => { if (pendingFocus.current !== null) window.cancelAnimationFrame(pendingFocus.current); }, []);
+  useLayoutEffect(() => {
+    if (!focusRequest || !content.current) return;
+    const target = content.current;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [focusRequest]);
   useEffect(() => {
     const list = categoryList.current;
     const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -64,14 +69,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   };
   const selectSearchResult = (id: string) => {
     onChange(id);
-    if (pendingFocus.current !== null) window.cancelAnimationFrame(pendingFocus.current);
-    pendingFocus.current = window.requestAnimationFrame(() => {
-      pendingFocus.current = null;
-      const target = content.current;
-      if (!target) return;
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    });
+    setFocusRequest(count => count + 1);
   };
   return <div className="@container min-w-0 space-y-4">
     <ERPSectionSearch items={items} value={value} onChange={selectSearchResult} />
