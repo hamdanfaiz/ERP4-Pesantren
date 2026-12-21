@@ -1731,7 +1731,7 @@ export function MasterDataManager() {
           {SUPABASE_MASTER_DATA_RUNTIME && activeTab === "entities" && activeSubTab === "Santri"
             && canPermission("master-data.action.print-student-card") && paginatedData.length > 0 && paginatedData.length <= 100 &&
             <button type="button" disabled={paginatedData.some(r => !r.nis)} onClick={() => setCardStudents(paginatedData.map(r => ({
-              kind: "student", name: String(r.name || ""), number: "NIS " + String(r.nis), detail: String(r.className || r.grade || ""),
+              kind: "student", sourceId: String(r.id || ""), name: String(r.name || ""), number: "NIS " + String(r.nis), detail: String(r.className || r.grade || ""),
             })))} className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50 dark:border-slate-700">
               <Printer className="mr-2 inline h-4 w-4" /> Kartu santri halaman ini
             </button>}
@@ -3283,7 +3283,7 @@ export function MasterDataManager() {
                     <div className="p-4 border-t border-slate-200 dark:border-white/5 bg-black/40 flex gap-2 print:hidden">
                       {SUPABASE_MASTER_DATA_RUNTIME && activeTab === "entities" && activeSubTab === "Santri"
                         && canPermission("master-data.action.print-student-card") && selectedRecord.nis && (
-                        <button type="button" onClick={() => setCardStudents([{ kind: "student", name: String(selectedRecord.name || ""),
+                        <button type="button" onClick={() => setCardStudents([{ kind: "student", sourceId: String(selectedRecord.id || ""), name: String(selectedRecord.name || ""),
                           number: "NIS " + String(selectedRecord.nis), detail: String(selectedRecord.className || selectedRecord.grade || "") }])}
                           className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-white/15">
                           <Printer className="h-4 w-4" /> Kartu santri
