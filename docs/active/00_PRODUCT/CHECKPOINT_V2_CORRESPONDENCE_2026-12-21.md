@@ -19,3 +19,9 @@
 1. Uji alur surat pada staging terisolasi dengan akun berizin, termasuk penolakan akses dan pencocokan hasil cetak.
 2. Lengkapi pengelolaan templat lembaga, logo, pilihan pengirim dan penandatangan sesuai kewenangan, serta jejak versi templat.
 3. Lanjutkan kartu santri, alumni dan dompet, kemudian gerbang operasional dan regresi Goal V2.
+
+## Kop unit sesuai profil pengguna
+
+- Untuk surat yang belum memiliki versi, pilihan awal kop mengikuti unit aktif pada profil pengguna jika akun memiliki izin memilih kop dan unit tersebut termasuk daftar yang diizinkan.
+- Pengguna dapat memilih kop lembaga atau unit lain yang diizinkan. Surat yang sudah memiliki versi mempertahankan kop tersimpan.
+- Pengujian mencakup pilihan awal, surat lama, pembatasan tenant dan izin endpoint. Penyimpanan tetap memakai pemeriksaan unit pada server.

@@ -138,7 +138,12 @@ export async function listSupabaseLetterheadUnits(tenantId: string, actorId: str
     p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role),
   });
   if (error) throwServiceError(error, "Daftar kop unit belum dapat dimuat.");
-  return data as Array<{ id: string; name: string; location: string }>;
+  const units = data as Array<{ id: string; name: string; location: string }>;
+  const { data: profile, error: profileError } = await getClient().from("profiles")
+    .select("organization_unit_id").eq("tenant_id", tenantId).eq("user_id", actorId).single();
+  if (profileError) throwServiceError(profileError, "Kop unit pengguna belum dapat dimuat.");
+  const defaultUnitId = units.find(unit => unit.id === profile.organization_unit_id)?.id || null;
+  return { units, defaultUnitId };
 }
 
 export async function listSupabaseLetterTemplates(tenantId: string, actorId: string, role: string) {

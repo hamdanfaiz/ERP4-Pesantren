@@ -18,6 +18,12 @@ export type DocumentLetter = {
 };
 export type LetterheadUnit = { id: string; name: string; location: string };
 
+// Suggest only a currently permitted profile unit for an unsaved letter.
+export function initialLetterheadUnit(letter: DocumentLetter, units: LetterheadUnit[], profileUnitId: string | null) {
+  if (letter.version !== 0 || !["registered", "rejected"].includes(letter.status)) return "";
+  return units.some(unit => unit.id === profileUnitId) ? profileUnitId || "" : "";
+}
+
 export function unitReportLetterhead(unit: LetterheadUnit): ReportLetterhead {
   return { name: unit.name, address: unit.location || undefined };
 }
