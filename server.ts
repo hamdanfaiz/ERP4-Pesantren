@@ -2483,7 +2483,7 @@ async function startServer() {
 
   app.get("/api/ga/procurement", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
       requireGeneralAffairsPermission(actor, "ga.tab.procurement");
@@ -2494,7 +2494,7 @@ async function startServer() {
 
   app.post("/api/ga/procurement", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
       const permissions: Record<string, string> = { create: "ga.action.request-procurement",
@@ -2512,7 +2512,7 @@ async function startServer() {
 
   app.post("/api/ga/procurement/suppliers", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const uid = String((req as any).user?.uid || "");
       const gaActor = await loadGeneralAffairsActor(uid);
