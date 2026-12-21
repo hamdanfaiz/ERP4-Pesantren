@@ -303,6 +303,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "manage-exam-rubrics": "Pengaturan bobot ujian Tahfidz",
   "manage-targets": "Pengelolaan target",
   "manage-templates": "Pengelolaan templat",
+  "select-letterhead": "Pemilihan kop surat unit",
   "material-comments": "Komentar materi santri",
   "mark-attendance": "Pencatatan kehadiran",
   messages: "Pesan",

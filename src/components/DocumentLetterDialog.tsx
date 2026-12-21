@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { getAccessToken } from "../authSession";
-import { documentLetterTable, LETTER_TEMPLATES, type DocumentLetter, type LetterTemplate } from "../lib/documentLetter";
+import { documentLetterTable, LETTER_TEMPLATES, unitReportLetterhead, type DocumentLetter, type LetterTemplate, type LetterheadUnit } from "../lib/documentLetter";
+import { useAuth } from "../contexts/AuthContext";
+import { isRolePermissionAllowed } from "../rbac";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { LetterPrintPreview } from "./LetterPrintPreview";
 import { downloadAccountingPdf } from "../utils/accountingReportExport";
@@ -27,6 +29,8 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
   documentId: string; canEdit: boolean; onClose: () => void;
 }) {
   const letterhead = useReportLetterhead();
+  const { role, user } = useAuth();
+  const canSelectUnit = canEdit && isRolePermissionAllowed(role, "document.action.select-letterhead", user?.modulePermissions);
   const [letter, setLetter] = useState<DocumentLetter | null>(null);
   const [template, setTemplate] = useState<LetterTemplate>("custom");
   const [tenantTemplates, setTenantTemplates] = useState<TenantLetterTemplate[]>([]);
@@ -34,6 +38,9 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
   const [applied, setApplied] = useState<{ id: string; version: number } | null>(null);
   const [templateError, setTemplateError] = useState("");
   const [body, setBody] = useState("");
+  const [units, setUnits] = useState<LetterheadUnit[]>([]);
+  const [unitId, setUnitId] = useState("");
+  const [unitError, setUnitError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -45,6 +52,7 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
     letterRequest(documentId).then((data: DocumentLetter) => {
       if (!active) return;
       setLetter(data); setTemplate(data.template || "custom"); setBody(data.body || "");
+      setUnitId(data.unitLetterhead?.id || "");
       if (data.templateId && data.templateVersion) {
         setApplied({ id: data.templateId, version: data.templateVersion });
         setSelection("tenant:" + data.templateId + ":" + data.templateVersion);
@@ -60,6 +68,21 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
     return () => { active = false; };
   }, [canEdit]);
 
+  useEffect(() => {
+    let active = true;
+    if (canSelectUnit) void (async () => {
+      const token = await getAccessToken();
+      if (!token) throw new Error();
+      const response = await fetch("/api/document-letterhead-units", {
+        headers: { Authorization: "Bearer " + token }, cache: "no-store",
+      });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (active) setUnits(data.units || []);
+    })().catch(() => { if (active) setUnitError("Daftar kop unit belum dapat dimuat."); });
+    return () => { active = false; };
+  }, [canSelectUnit]);
+
   const tenantOption = (item: TenantLetterTemplate) => "tenant:" + item.id + ":" + item.version;
   function applyTemplate() {
     const item = tenantTemplates.find(t => tenantOption(t) === selection);
@@ -72,10 +95,12 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
   }
 
   const editable = canEdit && !!letter && ["registered", "rejected"].includes(letter.status);
+  const selectedUnit = units.find(unit => unit.id === unitId)
+    || (letter?.unitLetterhead?.id === unitId ? letter.unitLetterhead : null);
   async function save() {
     if (!letter || !editable || !body.trim()) return;
     setBusy(true); setError(""); setNotice("");
-    const payload = JSON.stringify({ version: letter.version, template, body: body.trim(),
+    const payload = JSON.stringify({ version: letter.version, template, body: body.trim(), headerUnitId: unitId || null,
       ...(applied ? { templateId: applied.id, templateVersion: applied.version } : {}) });
     if (!pending.current || pending.current.payload !== payload) pending.current = { payload, id: crypto.randomUUID() };
     try {
@@ -83,6 +108,8 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
       setLetter({ ...letter, version: result.version, template, body: body.trim(),
         templateId: applied?.id || null, templateVersion: applied?.version || null });
       pending.current = null; setNotice("Versi surat berhasil disimpan.");
+      try { setLetter(await letterRequest(documentId)); }
+      catch { setNotice("Versi surat tersimpan. Muat ulang surat untuk memperbarui kop."); }
     } catch (e) { setError(e instanceof Error ? e.message : "Surat belum dapat disimpan."); }
     finally { setBusy(false); }
   }
@@ -90,7 +117,7 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
     if (!letter) return;
     setError("");
     try {
-      const table = documentLetterTable(letter, letterhead);
+      const table = documentLetterTable(letter, letter.unitLetterhead ? unitReportLetterhead(letter.unitLetterhead) : letterhead);
       if (format === "print") printReport(table);
       else await downloadAccountingPdf(table, "surat-" + letter.documentId + ".pdf");
     } catch (e) { setError(e instanceof Error ? e.message : "Surat belum dapat dicetak."); }
@@ -110,6 +137,15 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
           {letter.approval && <p className="text-sm">Disetujui oleh {letter.approval.name}</p>}
           {letter.recipient && <p className="text-sm">Kepada: {letter.recipient}</p>}</div>
         {editable && <div className="space-y-2">
+          {canSelectUnit && <label className="block text-sm">Kop surat
+            <select className={field} value={unitId} onChange={e => { setUnitId(e.target.value); setNotice(""); }}>
+              <option value="">Lembaga</option>
+              {unitId && !units.some(unit => unit.id === unitId) && <option value={unitId}>Kop unit tersimpan</option>}
+              {units.map(unit => <option key={unit.id} value={unit.id}>{unit.name}</option>)}
+            </select>
+          </label>}
+          {unitError && <p role="status" className="text-sm">{unitError}</p>}
+          {unitId && !canSelectUnit && <p role="status" className="text-sm">Akses pemilihan kop unit belum diberikan kepada akun ini.</p>}
           <label className="block text-sm">Templat
             <select className={field} value={selection} onChange={e => setSelection(e.target.value)}>
               {Object.entries(LETTER_TEMPLATES).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}
@@ -128,10 +164,12 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
         <details className="space-y-3" onToggle={event => setPreviewOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer text-sm font-semibold">Pratinjau surat</summary>
           <p className="text-xs text-slate-500 dark:text-slate-400">Pratinjau mengikuti isi formulir saat ini.</p>
-          {previewOpen && <LetterPrintPreview letterhead={letterhead} title={letter.subject} number={letter.number} date={letter.date}
+          {previewOpen && <LetterPrintPreview letterhead={unitId
+            ? (selectedUnit ? unitReportLetterhead(selectedUnit) : undefined) : letterhead}
+            title={letter.subject} number={letter.number} date={letter.date}
             recipient={letter.recipient} sender={letter.sender} body={body} approvedBy={letter.approval?.name} />}
         </details>
-        {editable && <button type="button" className={button} disabled={busy || !body.trim()} onClick={() => void save()}>Simpan versi surat</button>}
+        {editable && <button type="button" className={button} disabled={busy || !body.trim() || (!!unitId && !canSelectUnit)} onClick={() => void save()}>Simpan versi surat</button>}
         {letter.status === "approved" && <div className="flex gap-2">
           <button type="button" className={button} disabled={!letter.version || !letter.body} onClick={() => void output("print")}>Cetak surat</button>
           <button type="button" className={button} disabled={!letter.version || !letter.body} onClick={() => void output("pdf")}>Unduh PDF</button>
