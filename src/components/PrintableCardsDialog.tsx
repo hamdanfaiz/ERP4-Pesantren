@@ -64,6 +64,7 @@ export function PrintableCardFace({ card, institution, design, logo, photo }: { 
 export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[]; onClose: () => void }) {
   const head = useReportLetterhead();
   const grid = useRef<HTMLDivElement>(null);
+  const reprintGrid = useRef<HTMLDivElement>(null);
   const [design, setDesign] = useState<"green" | "blue">("green");
   const [error, setError] = useState("");
   const [logo, setLogo] = useState<{ source: string; data: string }>();
@@ -73,11 +74,13 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
   const [photoBusy, setPhotoBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [prepared, setPrepared] = useState<{ institution: string; cards: PrintableCard[] }>();
-  const [history, setHistory] = useState<Array<{ id: string; created_at: string; template_version: number; design: string; cards: PrintableCard[] }> | null>(null);
+  const [reprinted, setReprinted] = useState<{ institution: string; design: "green" | "blue"; cards: PrintableCard[] }>();
+  const [history, setHistory] = useState<Array<{ id: string; created_at: string; template_version: number; design: string; cards: PrintableCard[]; request_payload?: { reprintOf?: string } }> | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const pendingRequest = useRef<{ fingerprint: string; id: string } | undefined>(undefined);
+  const pendingReprint = useRef<{ originalId: string; id: string } | undefined>(undefined);
   const photoSequence = useRef(0);
   useEffect(() => () => { photoSequence.current++; }, []);
   async function selectPhoto(file?: File) {
@@ -150,6 +153,27 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     catch (cause) { setHistoryError(cause instanceof Error ? cause.message : "Riwayat kartu belum tersedia."); }
     finally { setHistoryBusy(false); }
   }
+  async function reprint(originalId: string) {
+    if (printing) return;
+    if (pendingReprint.current?.originalId !== originalId)
+      pendingReprint.current = { originalId, id: crypto.randomUUID() };
+    setPrinting(true); setError("");
+    try {
+      const batch = await cardRequest("reprints", { originalId, requestId: pendingReprint.current.id });
+      if (batch.reprintOf !== originalId || batch.version !== 1 || !["green", "blue"].includes(batch.design)
+        || typeof batch.institution !== "string" || !batch.institution.trim() || !Array.isArray(batch.cards)
+        || batch.cards.length < 1 || batch.cards.length > 100 || batch.cards.some((card: PrintableCard & { hasPhoto?: boolean }) =>
+          card.kind !== kind || !card.name || !card.number || card.hasPhoto !== false
+          || (kind === "wallet" && !walletCardReference(card.walletId || ""))))
+        throw new Error("Riwayat kartu belum dapat dikonfirmasi.");
+      flushSync(() => setReprinted({ institution: batch.institution, design: batch.design, cards: batch.cards }));
+      if (!reprintGrid.current) throw new Error("Pratinjau cetak belum tersedia.");
+      printCardGrid(reprintGrid.current);
+      pendingReprint.current = undefined;
+      setHistory(null); setHistoryOpen(false);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pratinjau cetak belum tersedia."); }
+    finally { setPrinting(false); }
+  }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
     <section role="dialog" aria-modal="true" aria-label="Pratinjau kartu" className="max-h-[90vh] w-full max-w-4xl space-y-4 overflow-y-auto rounded-xl bg-white p-5 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
       <style>{cardStyles}</style>
@@ -183,6 +207,10 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
       <div ref={grid} className="erp-card-grid overflow-x-auto">
         {(prepared?.cards || cards).map((card, index) => <PrintableCardFace key={index} card={card} photo={photos[index]?.data} design={design} institution={prepared?.institution || head?.name || "Nama lembaga belum tersedia"} logo={logo && logo.source === head?.logoUrl ? logo.data : undefined} />)}
       </div>
+      {reprinted && <div aria-hidden="true" style={{ position: "fixed", left: -10000, top: 0 }}>
+        <div ref={reprintGrid} className="erp-card-grid">{reprinted.cards.map((card, index) =>
+          <PrintableCardFace key={index} card={card} institution={reprinted.institution} design={reprinted.design} />)}</div>
+      </div>}
       {(!head || !cards.length || cards.length > 100 || cards.some(c => !c.name.trim() || !c.number.trim() || (c.kind === "wallet" && !walletCardReference(c.walletId || "")))) && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">Identitas lembaga dan nomor kartu harus tersedia. Maksimal 100 kartu per cetak.</p>}
       {error && <p role="alert">{error}</p>}
       {sourcesReady && <div className="space-y-2">
@@ -190,8 +218,10 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
         {historyOpen && <div className="space-y-2 text-sm">
           {historyBusy ? <p role="status">Memuat riwayat…</p> : historyError ? <p role="alert">{historyError}</p>
             : history?.length === 0 ? <p>Belum ada permintaan cetak.</p> : history?.map(batch => <details key={batch.id} className="rounded border p-2">
-              <summary>{new Date(batch.created_at).toLocaleString("id-ID")} · {batch.cards.length} kartu · {batch.design === "green" ? "Hijau" : "Biru"} v{batch.template_version}</summary>
+              <summary>{new Date(batch.created_at).toLocaleString("id-ID")} · {batch.cards.length} kartu · {batch.design === "green" ? "Hijau" : "Biru"} v{batch.template_version}{batch.request_payload?.reprintOf ? " · Cetak ulang" : ""}</summary>
               <ul className="mt-2 list-disc pl-5">{batch.cards.map((card, index) => <li key={index}>{card.name} · {card.number}</li>)}</ul>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Menggunakan identitas dan desain saat permintaan dibuat. Foto dan logo tidak disimpan.</p>
+              <button type="button" disabled={printing} onClick={() => void reprint(batch.id)} className="mt-2 rounded border px-3 py-1 disabled:opacity-50">Cetak ulang tanpa foto dan logo</button>
             </details>)}
         </div>}
       </div>}

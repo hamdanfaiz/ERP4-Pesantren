@@ -7,7 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { listAcademicAttendanceClasses, getAcademicClassAttendance, saveAcademicClassAttendance } from "./src/server/supabaseAcademic";
 import { academicClassAttendanceTrend } from "./src/server/supabaseAcademic";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
-import { isPrintableCardKind, listPrintableCardHistory, recordPrintableCards, PrintableCardHistoryError } from "./src/server/printableCardHistory";
+import { isPrintableCardKind, listPrintableCardHistory, recordPrintableCards, reprintPrintableCards, PrintableCardHistoryError } from "./src/server/printableCardHistory";
 import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
@@ -1366,6 +1366,14 @@ async function startServer() {
       if (!isPrintableCardKind(req.params.kind)) throw new PrintableCardHistoryError(400, "Jenis kartu tidak valid.");
       const actor = await printableCardActor(String((req as any).user?.uid || ""), req.params.kind);
       return res.json(await recordPrintableCards(actor.tenantId, actor.uid, req.params.kind, req.body));
+    } catch (error) { return printableCardRouteError(res, error); }
+  });
+  app.post("/api/printable-cards/:kind/reprints", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      if (!isPrintableCardKind(req.params.kind)) throw new PrintableCardHistoryError(400, "Jenis kartu tidak valid.");
+      const actor = await printableCardActor(String((req as any).user?.uid || ""), req.params.kind);
+      return res.json(await reprintPrintableCards(actor.tenantId, actor.uid, req.params.kind, req.body));
     } catch (error) { return printableCardRouteError(res, error); }
   });
 
