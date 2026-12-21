@@ -254,8 +254,10 @@ assert.match(hrisUi, /Saldo cuti dan jadwal kehadiran belum diperbarui otomatis/
   "HRIS UI must clearly state the user-visible leave balance and attendance limitation");
 assert.match(hrisUi, /hindari mencantumkan rincian diagnosis kesehatan/,
   "HRIS UI must preserve the privacy reminder for leave reasons");
-assert.match(tahfidzUi, /<ERPTabs[\s\S]*ariaLabel="Bagian Sistem Tahfidz"/,
-  "Tahfidz sections must use the shared horizontally scrollable tab control");
+assert.match(tahfidzUi, /<ERPSectionNavigation[\s\S]*label="Bagian Tahfidz"[\s\S]*groupERPSections\(visibleTahfidzTabs/,
+  "Tahfidz sections must use the shared permission-filtered section navigation");
+assert.match(tahfidzUi, /isRolePermissionAllowed\(role, .tahfidz\.tab\./,
+  "Tahfidz section navigation must retain tab permissions");
 assert.match(documentUi, /import\s*\{[^}]*\bERPTabs\b[^}]*\}\s*from\s*["']\.\.\/components\/ERPDesignSystem["']/,
   "Digital Documents must import the shared tab control");
 assert.match(documentUi, /<ERPTabs[\s\S]*ariaLabel="Bagian Dokumen Digital"/,
