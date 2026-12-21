@@ -69,11 +69,14 @@ try {
   const mutation = (who, payload, requestId = randomUUID(), status = 200) => call('/api/ga/procurement', who, { requestId, payload }, status);
   const entity = await call('/api/erp/accounting/mutations', requester, { requestId: randomUUID(), payload: { action: 'create_entity', code: 'UAT', name: 'Badan UAT' } });
   const supplier = await call('/api/ga/procurement/suppliers', reviewer, { requestId: randomUUID(), entityId: entity.id, code: 'SUP', name: 'Pemasok UAT' });
-  const refs = ['ga_inventory_category', 'ga_inventory_unit'].map((domain, index) => ({ id: randomUUID(), tenant_id: id, domain,
-    code: `UAT${index}`, name: index ? 'Pcs' : 'Alat Tulis', status: 'active', created_by_user_id: requester.uid, updated_by_user_id: requester.uid }));
-  assert.ok(!(await admin.from('tenant_reference_items').insert(refs)).error, 'Synthetic references creation failed.');
+  const refs = await admin.from('tenant_reference_items').select('id,domain,code').eq('tenant_id', id)
+    .in('domain', ['ga_inventory_category', 'ga_inventory_unit']).in('code', ['ATK', 'PCS']);
+  assert.ok(!refs.error, 'Synthetic reference lookup failed.');
+  const category = refs.data.find(row => row.domain === 'ga_inventory_category' && row.code === 'ATK');
+  const unit = refs.data.find(row => row.domain === 'ga_inventory_unit' && row.code === 'PCS');
+  assert.ok(category && unit, 'Default inventory references missing.');
   const inventory = await call('/api/ga/inventory', requester, { action: 'create', clientRequestId: randomUUID(),
-    categoryReferenceId: refs[0].id, unitReferenceId: refs[1].id, name: 'Buku UAT', initialQuantity: 10, minimumQuantity: 1, unitCost: 100, location: 'Gudang UAT' }, 201);
+    categoryReferenceId: category.id, unitReferenceId: unit.id, name: 'Buku UAT', initialQuantity: 10, minimumQuantity: 1, unitCost: 100, location: 'Gudang UAT' }, 201);
   const payload = { action: 'create', entityId: entity.id, title: 'Buku UAT', lines: [{ inventoryId: inventory.id, description: 'Buku UAT', quantity: 5 }] };
   const key = randomUUID(), purchase = await mutation(requester, payload, key);
   assert.equal((await mutation(requester, payload, key)).alreadyApplied, true);
