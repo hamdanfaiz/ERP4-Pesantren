@@ -1,6 +1,6 @@
 import { toERPUserMessage } from "../utils/userMessages";
 import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
@@ -153,7 +153,9 @@ export function SupabaseGeneralAffairManager() {
   return <div className="mx-auto max-w-7xl space-y-6">
     <header className="border-b border-slate-200 pb-5 dark:border-slate-800"><div className="mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-800 dark:bg-indigo-400/10 dark:text-indigo-200">Sarana dan Prasarana Pesantren</div><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Asset</h1><p className="mt-1 text-sm text-slate-500">{activeLabel} · operasi pesantren.</p></header>
     <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-100">Semua tab memakai data pesantren yang sudah ada: katalog, tiket asrama, aset/inventaris, pemesanan, kebutuhan restock, aset operasional, audit kebersihan, dan persediaan.</div>
-    <ERPTabs tabs={visibleTabs} value={selectedTab} onChange={(id) => setActiveTab(id as Tab)} ariaLabel="Navigasi modul Sarana & Prasarana" />
+    <ERPSectionNavigation label="Bagian Sarana & Prasarana" value={selectedTab} onChange={(id) => setActiveTab(id as Tab)}
+      items={groupERPSections(visibleTabs, { "Data & Aset": ["master", "assets"],
+        "Operasional": ["maintenance", "booking", "housekeeping"], "Layanan Pendukung": ["procurement", "fleet", "kitchen"] })}>
     {selectedTab === "master" ? <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900"><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Katalog referensi sarana</h2><p className="text-sm text-slate-500">Kategori dan fasilitas di bawah dipakai register aset, inventaris, dan pemesanan.</p>{canReadFacilities && <SupabaseModuleReferenceSettings domains={["facility_resource", "ga_asset_category"]} editable={can("ga.action.manage-assets")} />}{canReadInventory && <SupabaseModuleReferenceSettings domains={["ga_inventory_category", "ga_inventory_unit"]} editable={can("ga.action.manage-inventory")} />}</section>
       : selectedTab === "maintenance" || selectedTab === "housekeeping" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat tiket & audit fasilitas…</div>}><FacilityOps /></Suspense>
       : selectedTab === "assets" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat register aset pesantren…</div>}><AssetsInventory /></Suspense>
@@ -161,5 +163,6 @@ export function SupabaseGeneralAffairManager() {
       : selectedTab === "procurement" ? <GaLinkedPanel mode="procurement" canAdjustStock={canAdjustStock} />
       : selectedTab === "fleet" ? <GaLinkedPanel mode="fleet" canAdjustStock={canAdjustStock} />
       : <GaLinkedPanel mode="kitchen" canAdjustStock={canAdjustStock} />}
+    </ERPSectionNavigation>
   </div>;
 }

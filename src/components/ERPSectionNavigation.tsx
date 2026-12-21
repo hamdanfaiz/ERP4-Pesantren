@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react";
+import { ERPHierarchicalNavigation } from "./ERPHierarchicalNavigation";
 
 export type ERPSectionItem = { id: string; label: string; group?: string };
 
@@ -17,6 +18,7 @@ export function ERPSectionNavigation({ items, value, onChange, label, children }
 }) {
   const selectId = useId();
   const groups = [...new Set(items.map(item => item.group || ""))];
+  if (items.some(item => item.group)) return <ERPHierarchicalNavigation items={items} value={value} onChange={onChange} label={label}>{children}</ERPHierarchicalNavigation>;
   return <div className={`grid min-w-0 items-start gap-4 ${items.length ? "md:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)]" : ""}`}>
     {items.length > 0 && <>
       <div className="md:hidden">
