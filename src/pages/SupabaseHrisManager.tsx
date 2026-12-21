@@ -6,7 +6,7 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { StaffAttendanceRecap } from "../components/StaffAttendanceRecap";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { pendingMutationIds } from "../utils/pendingMutationId";
@@ -494,7 +494,7 @@ export function SupabaseHrisManager() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200"><CheckCircle2 className="h-4 w-4" />{notice}</div>}
 
-      {visibleHrisTabs.length > 0 && <ERPTabs tabs={allowCached && !verifiedSnapshot ? visibleHrisTabs.filter(item => item.id === "attendance") : visibleHrisTabs} value={tab} onChange={(id) => setTab(id as HrisTab)} ariaLabel="Bagian Sumber Daya Manusia" />}
+      <ERPSectionNavigation label="Bagian Sumber Daya Manusia" items={groupERPSections(allowCached && !verifiedSnapshot ? visibleHrisTabs.filter(item => item.id === "attendance") : visibleHrisTabs, { "Data Pegawai": ["employees", "hiring"], "Operasional": ["attendance", "tracking", "shifts", "leave"], "Pengelolaan": ["payroll", "performance", "analytics"] })} value={tab} onChange={id => setTab(id as HrisTab)}>
       {canManageJobTitles && !allowCached && <SupabaseModuleReferenceSettings domains={["hris_job_title"]} label="Pengaturan jabatan pegawai" defaultOpen onSaved={async () => {
         setError(""); setNotice(""); setRefreshingSnapshot(true);
         try {
@@ -629,6 +629,7 @@ export function SupabaseHrisManager() {
         <label className="block text-xs font-medium text-slate-600 dark:text-slate-300">Catatan review{leaveDecision === "rejected" && <span className="text-rose-600"> · wajib diisi</span>}<textarea required={leaveDecision === "rejected"} minLength={leaveDecision === "rejected" ? 3 : undefined} maxLength={1000} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm dark:border-white/10 dark:bg-slate-950" /></label>
         <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-white/10"><button type="button" disabled={saving} onClick={() => setReviewingLeave(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-sm dark:border-white/10">Batal</button><button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan keputusan</button></div>
       </form></div>}
+      </ERPSectionNavigation>
     </main>
   );
 }

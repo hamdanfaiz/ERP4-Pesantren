@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { AlertCircle, Archive, Check, ChevronDown, Loader2, Plus, RefreshCw, Save, Settings2, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { ERPTabs } from "./ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "./ERPSectionNavigation";
 import {
   listSupabaseReferenceItems,
   saveSupabaseReferenceItem,
@@ -30,6 +31,13 @@ const DOMAINS: Array<{ id: SupabaseReferenceDomain; label: string; help: string 
   { id: "ga_inventory_category", label: "Kategori Inventaris GA", help: "Klasifikasi barang habis pakai dan persediaan operasional." },
   { id: "ga_inventory_unit", label: "Satuan Inventaris GA", help: "Satuan jumlah barang inventaris, seperti pcs, box, atau kilogram." },
 ];
+const REFERENCE_GROUPS = {
+  "Pendidikan": ["academic_subject", "academic_curriculum", "academic_assessment_type", "academic_grade_level", "cbt_question_template", "library_book_category"],
+  "Keuangan & Usaha": ["finance_fee_type", "finance_expense_category", "marketplace_product_category", "cooperative_product_category", "cooperative_supplier_category"],
+  "Sumber Daya Manusia": ["hris_job_title"],
+  "Kesehatan": ["healthcare_medicine_category", "healthcare_medicine_unit"],
+  "Sarana & Prasarana": ["facility_resource", "ga_asset_category", "ga_inventory_category", "ga_inventory_unit"],
+};
 const FIELD = "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-slate-950 dark:text-slate-100";
 const SECONDARY = "inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5";
 const PRIMARY = "inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50";
@@ -129,7 +137,7 @@ export function SupabaseReferenceCatalogManager({ domains, onSaved, editable = t
   const tabs = availableDomains.map((item) => ({ id: item.id, label: item.label }));
   return <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900">
     <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Kategori dan referensi pesantren</h2><p className="mt-1 max-w-3xl text-sm text-slate-500 dark:text-slate-400">Nama menjadi pilihan baku antar-modul. Deskripsi menjelaskan arti atau aturan penggunaannya. Referensi yang sudah dipakai dinonaktifkan, bukan dihapus.</p></div><button type="button" className={SECONDARY} onClick={() => void refresh()} disabled={loading || saving}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button></header>
-    <ERPTabs tabs={tabs} value={domain} onChange={(value) => { setDomain(value as SupabaseReferenceDomain); setEditing(null); setFormOpen(false); setError(""); setNotice(""); }} ariaLabel="Kategori referensi pesantren" />
+    <ReferenceNavigation tabs={tabs} value={domain} onChange={(value) => { setDomain(value as SupabaseReferenceDomain); setEditing(null); setFormOpen(false); setError(""); setNotice(""); }}>
     <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-400/20 dark:bg-sky-400/10 dark:text-sky-100">{selectedDomain.help}</div>
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
     {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"><Check className="h-4 w-4" />{notice}</div>}
@@ -151,7 +159,16 @@ export function SupabaseReferenceCatalogManager({ domains, onSaved, editable = t
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-white/10"><button type="button" className={SECONDARY} onClick={closeForm} disabled={saving}>Batal</button><button type="submit" className={PRIMARY} disabled={saving || !form.name.trim() || form.description.trim().length < 8 || form.description.trim().toLocaleLowerCase("id-ID") === form.name.trim().toLocaleLowerCase("id-ID")}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{saving ? "Menyimpan…" : "Simpan"}</button></div>
       </form>}
     </div>
+    </ReferenceNavigation>
   </section>;
+}
+
+function ReferenceNavigation({ tabs, value, onChange, children }: {
+  tabs: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void; children: React.ReactNode;
+}) {
+  if (tabs.length <= 3) return <><ERPTabs tabs={tabs} value={value} onChange={onChange} ariaLabel="Kategori referensi pesantren" />{children}</>;
+  return <ERPSectionNavigation label="Kategori referensi pesantren" items={groupERPSections(tabs, REFERENCE_GROUPS)}
+    value={value} onChange={onChange}>{children}</ERPSectionNavigation>;
 }
 
 export function SupabaseModuleReferenceSettings({ domains, onSaved, label, defaultOpen = false, editable = true }: { domains: SupabaseReferenceDomain[]; onSaved?: () => void; label?: string; defaultOpen?: boolean; editable?: boolean }) {

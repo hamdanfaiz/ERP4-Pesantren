@@ -254,12 +254,14 @@ assert.match(hrisUi, /Saldo cuti dan jadwal kehadiran belum diperbarui otomatis/
   "HRIS UI must clearly state the user-visible leave balance and attendance limitation");
 assert.match(hrisUi, /hindari mencantumkan rincian diagnosis kesehatan/,
   "HRIS UI must preserve the privacy reminder for leave reasons");
-assert.match(tahfidzUi, /<ERPTabs[\s\S]*ariaLabel="Bagian Sistem Tahfidz"/,
-  "Tahfidz sections must use the shared horizontally scrollable tab control");
-assert.match(documentUi, /import\s*\{[^}]*\bERPTabs\b[^}]*\}\s*from\s*["']\.\.\/components\/ERPDesignSystem["']/,
-  "Digital Documents must import the shared tab control");
-assert.match(documentUi, /<ERPTabs[\s\S]*ariaLabel="Bagian Dokumen Digital"/,
-  "Digital Documents sections must use the shared horizontally scrollable tab control");
+assert.match(tahfidzUi, /<ERPSectionNavigation[\s\S]*label="Bagian Tahfidz"[\s\S]*groupERPSections\(visibleTahfidzTabs/,
+  "Tahfidz sections must use the shared permission-filtered section navigation");
+assert.match(tahfidzUi, /isRolePermissionAllowed\(role, .tahfidz\.tab\./,
+  "Tahfidz section navigation must retain tab permissions");
+assert.match(documentUi, /import\s*\{[^}]*\bERPSectionNavigation\b[^}]*\}\s*from\s*["']\.\.\/components\/ERPSectionNavigation["']/,
+  "Digital Documents must import the shared section control");
+assert.match(documentUi, /<ERPSectionNavigation[\s\S]*label="Bagian Dokumen Digital"[\s\S]*groupERPSections\(availableTabs/,
+  "Digital Documents sections must use permission-filtered hierarchical navigation");
 assert.match(gaAssetsUi, /import\s*\{[^}]*\bERPTabs\b[^}]*\}\s*from\s*["']\.\.\/components\/ERPDesignSystem["']/,
   "General Affairs asset sections must import the shared tab control");
 assert.match(gaAssetsUi, /<ERPTabs[\s\S]*ariaLabel="Bagian aset dan inventaris GA"/,

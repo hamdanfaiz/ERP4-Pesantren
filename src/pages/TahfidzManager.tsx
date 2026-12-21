@@ -6,7 +6,7 @@ import { getAccessToken } from '../authSession';
 import React, { useState, useEffect, useRef } from "react";
 import { TahfidzStudentSearchSelect } from "../components/TahfidzStudentSearchSelect";
 import { TahfidzRankingExport } from "../components/TahfidzRankingExport";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { toERPUserMessage } from "../utils/userMessages";
 import { enqueueTahfidz, offlineDeviceEnabled, OFFLINE_PREF_CHANGED, OUTBOX_SYNCED,
   readOfflineReference, writeOfflineReference } from "../lib/offlineOutbox";
@@ -4191,12 +4191,8 @@ export function TahfidzManager() {
         <button type="button" onClick={() => void loadMoreTahfidzRoster()} disabled={rosterLoadingMore} className="shrink-0 font-semibold underline underline-offset-2 disabled:opacity-50">{rosterLoadingMore ? "Memuat…" : "Muat santri berikutnya"}</button>
       </div>}
 
-      <ERPTabs
-        tabs={visibleTahfidzTabs}
-        value={renderedTahfidzTab}
-        onChange={setActiveTab}
-        ariaLabel="Bagian Sistem Tahfidz"
-      />
+      <ERPSectionNavigation label="Bagian Tahfidz" items={groupERPSections(visibleTahfidzTabs, { "Pemantauan": ["dashboard", "records", "targets", "badges"], "Halaqah": ["halaqah", "talaqqi", "exams", "peer-review"], "Akses": ["parent", "quran"] })} value={renderedTahfidzTab} onChange={setActiveTab}>
+
 
       {renderedTahfidzTab === "dashboard" && (SUPABASE_TAHFIDZ_RUNTIME ? renderSupabaseDashboard() : canViewUnscopedTahfidzDemo ? renderDashboard() : renderScopedTahfidzUnavailable("Ringkasan Tahfidz"))}
       {renderedTahfidzTab === "halaqah" && (SUPABASE_TAHFIDZ_RUNTIME || canViewUnscopedTahfidzDemo ? renderHalaqahManagement() : renderScopedTahfidzUnavailable("Data halaqah"))}
@@ -4222,6 +4218,7 @@ export function TahfidzManager() {
       )}
       {SUPABASE_TAHFIDZ_RUNTIME && renderedTahfidzTab === "peer-review" && <SupabaseTahfidzPeerReview />}
 
+      </ERPSectionNavigation>
       {/* Target Harian Modal */}
       {isTargetModalOpen && canManageTargets && canViewTargetsTab && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm animate-in fade-in">

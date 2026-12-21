@@ -8,7 +8,7 @@ import { SupabaseBoardingAttendanceManager } from "./SupabaseBoardingAttendanceM
 import { SupabaseBoardingAssignmentsManager } from "./SupabaseBoardingAssignmentsManager";
 import { SupabaseBoardingFacilityOpsManager } from "./SupabaseBoardingFacilityOpsManager";
 import { SupabaseBoardingRoomsManager } from "./SupabaseBoardingRoomsManager";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 
@@ -46,7 +46,9 @@ export function SupabaseBoardingManager() {
   return <div className="erp-boarding-theme space-y-5">
     <header><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Boarding</h1>
       <p className="mt-1 text-sm text-slate-500">Kelola penempatan dan kegiatan asrama.</p></header>
-    <ERPTabs tabs={tabs} value={selected.id} onChange={(id) => setSection(id as Section)} ariaLabel="Navigasi modul Asrama" />
+    <ERPSectionNavigation label="Bagian Asrama" value={selected.id} onChange={(id) => setSection(id as Section)}
+      items={groupERPSections(tabs, { "Pengelolaan Santri": ["rooms", "permits", "visits", "discipline"],
+        "Operasional": ["attendance", "assignments", "facility-ops"] })}>
     {!selected.enabled ? <UnavailableSection label={selected.label} />
       : selected.id === "rooms" ? <SupabaseBoardingRoomsManager key={`${role}:${user?.uid || ""}`} />
       : selected.id === "visits" ? <SupabaseBoardingVisitsManager key={role + ":" + (user?.uid || "")} />
@@ -55,6 +57,7 @@ export function SupabaseBoardingManager() {
         : selected.id === "attendance" ? <SupabaseBoardingAttendanceManager key={`${role}:${user?.uid || ""}`} />
           : selected.id === "assignments" ? <SupabaseBoardingAssignmentsManager key={`${role}:${user?.uid || ""}`} />
             : <SupabaseBoardingFacilityOpsManager key={`${role}:${user?.uid || ""}`} />}
+    </ERPSectionNavigation>
   </div>;
 }
 

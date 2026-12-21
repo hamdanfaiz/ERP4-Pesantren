@@ -3,7 +3,8 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
-import { ERPLoadingSkeleton, ERPTabs } from "./ERPDesignSystem";
+import { ERPLoadingSkeleton } from "./ERPDesignSystem";
+import { ERPSectionNavigation } from "./ERPSectionNavigation";
 import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { PayrollRegister } from "./PayrollRegister";
 import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
@@ -26,6 +27,14 @@ import { privateEntityComparativeTable, privateEntityReport } from "../utils/acc
 import { prepareAccountingDraftBatch } from "../lib/accountingDraftBatch";
 import { planAccountingAccruals } from "../lib/accountingAccrualPlan";
 import { planAccountingDonations } from "../lib/accountingDonationPlan";
+
+const accountingGroup = (id: string) => {
+  if (["masters", "dimensions"].includes(id)) return "Pengaturan";
+  if (["journals", "balance", "ledger", "bank"].includes(id)) return "Buku & Rekonsiliasi";
+  if (["reports", "presentation", "consolidation", "funds"].includes(id)) return "Laporan";
+  if (["tax", "payroll", "payables", "assets", "budget"].includes(id)) return "Pengelolaan";
+  return "Jurnal Lintas Modul";
+};
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
@@ -191,8 +200,10 @@ export function AccountingWorkspace() {
         <button className={field} onClick={() => reload().catch((e) => setError(e.message))}>Muat ulang</button>
       </div>
     </div>
-    <ERPTabs ariaLabel="Bagian Akuntansi" value={tab} onChange={(v) => { setTab(v); setForm({}); setNotice(""); setError(""); }}
-      tabs={[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
+    <ERPSectionNavigation label="Bagian Akuntansi" value={tab} onChange={(v) => {
+      setTab(v); setForm({}); setNotice(""); setError("");
+    }}
+      items={[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
         ...(amounts ? [{ id: "balance", label: "Neraca Saldo" }, { id: "ledger", label: "Buku Besar" }, { id: "reports", label: "Laporan Keuangan" }, { id: "bank", label: "Pencocokan Bank" }] : []),
         ...(amounts ? [{ id: "dimensions", label: "Pusat Biaya & Proyek" }] : []),
         ...(amounts && can("erp.field.consolidation-data") ? [{ id: "consolidation", label: "Konsolidasi" }] : []),
@@ -208,7 +219,7 @@ export function AccountingWorkspace() {
         ...(cooperativeAccess ? [{ id: "cooperative", label: "Jurnal Koperasi" }] : []),
         ...(sppAccess ? [{ id: "spp", label: "Pratinjau SPP" }] : []),
         ...(sppAccess ? [{ id: "savings", label: "Tabungan Santri" }] : []),
-        ...(donationAccess ? [{ id: "donations", label: "Jurnal Donasi" }] : [])]} />
+        ...(donationAccess ? [{ id: "donations", label: "Jurnal Donasi" }] : [])].map(item => ({ ...item, group: accountingGroup(item.id) }))}>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
     {tab === "masters" && <div className="space-y-4">
@@ -257,6 +268,8 @@ export function AccountingWorkspace() {
       {manage && entity && <div className={panel}><h3 className="font-semibold">Hubungkan unit organisasi</h3>
         <Select value={form.unitId || ""} onChange={(v) => set("unitId", v)} items={data.units.filter((u) => !u.entityId)} placeholder="Pilih unit" /> {submit("link_unit")}</div>}
     </div>}
+    {tab !== "masters" && !entity && <p className={panel}>Buat atau pilih badan hukum pada Bagan Akun &amp; Periode untuk membuka bagian ini.</p>}
+    {entity && <>
     {tab === "journals" && <div className="space-y-4">
       {create && entity && <div className={panel}><h3 className="font-semibold">Buat rancangan jurnal</h3>
         <div className="flex flex-wrap items-end gap-3">{input("date", "Tanggal", "date")}{input("description", "Uraian")}
@@ -316,7 +329,7 @@ export function AccountingWorkspace() {
       dimensions={data.dimensions || []} />}
     {tab === "consolidation" && amounts && can("erp.field.consolidation-data") && entity && <ConsolidationWorkspace key={entity + ":" + period} parent={entity}
       entities={data.entities} accounts={data.accounts} period={data.periods.find(p => p.id === period)} />}
-    {tab === "presentation" && amounts && <PresentationReport key={entity} entity={entity} period={period}
+    {tab === "presentation" && amounts && entity && <PresentationReport key={entity} entity={entity} period={period}
       periods={data.periods} accounts={postingAccounts} dimensions={data.dimensions} />}
     {tab === "tax" && amounts && <TaxRegister key={entity + ":" + period} entity={entity}
       period={data.periods.find(p => p.id === period)} />}
@@ -344,6 +357,8 @@ export function AccountingWorkspace() {
     {tab === "cooperative" && cooperativeAccess && <CooperativePosting key={entity} entity={entity} accounts={postingAccounts}
       units={data.units.filter(u => u.entityId === entity)} onChanged={reload} />}
     {tab === "donations" && donationAccess && <DonationPosting key={entity} entity={entity} accounts={postingAccounts} funds={data.funds} />}
+    </>}
+    </ERPSectionNavigation>
   </section>;
 }
 

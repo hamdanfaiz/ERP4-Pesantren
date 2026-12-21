@@ -30,7 +30,7 @@ export function FinanceDiscountReport({ bills, date, unit }: { bills: Bills; dat
       else downloadAccountingWorkbook(table, "potongan-tagihan-" + until + ".xlsx");
     } catch { setError("Laporan belum dapat diunduh. Silakan coba kembali."); }
   }
-  return <details className="m-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+  return <details open className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Laporan potongan dan beasiswa</summary>
     <div className="mt-3 flex flex-wrap gap-3">{([["Dari", from, setFrom], ["Sampai", until, setUntil]] as const).map(([label, value, change]) =>
       <label key={label} className="text-sm">{label}<input type="date" value={value} onChange={e => change(e.target.value)}

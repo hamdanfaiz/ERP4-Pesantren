@@ -6,7 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { financeCashflowReport, summarizeFinanceCashflow } from "../utils/financeCashflow";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections, type ERPSectionItem } from "../components/ERPSectionNavigation";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { AccountingWorkspace } from "../components/AccountingWorkspace";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
@@ -128,7 +128,15 @@ export function SupabaseFinanceBudgetManager() {
   const visibleTabs = useMemo(() => BUDGET_TABS.filter((tab) => can(`erp.tab.${tab.id}`) &&
     (tab.id !== "accounting" || publicRuntimeConfigValue("VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED").toLowerCase() === "true")), [role, user?.modulePermissions]);
   const [view, setView] = useState<BudgetTab>("budget");
+  const [lastBudgetView, setLastBudgetView] = useState<BudgetTab>("budget");
   const effectiveView = visibleTabs.some((tab) => tab.id === view) ? view : visibleTabs[0]?.id || "budget";
+  const budgetTabs = visibleTabs.filter(tab => tab.id !== "accounting");
+  const hasAccounting = visibleTabs.some(tab => tab.id === "accounting");
+  const openView = (id: BudgetTab) => {
+    setView(id);
+    if (id !== "accounting") setLastBudgetView(id);
+    setError(""); setNotice("");
+  };
   const canReadPlans = can("erp.field.budget-plans");
   const canReadAllocations = can("erp.field.budget-allocations");
   const canReadActuals = can("erp.field.budget-actuals");
@@ -308,7 +316,7 @@ export function SupabaseFinanceBudgetManager() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="mb-2 inline-flex rounded-lg bg-emerald-50 p-2.5 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><ClipboardList className="h-5 w-5" /></div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Finance & Budget</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Accounting</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">Susun RKAT per periode dan pantau realisasi dari pengeluaran yang disetujui serta tercatat di buku Keuangan.</p>
         </div>
         {effectiveView !== "accounting" && <button type="button" className={OUTLINE} disabled={loading || saving} onClick={() => { setLoading(true); setError(""); refresh().catch((e: any) => setError(toERPUserMessage(e, "Data anggaran belum dapat dimuat."))).finally(() => setLoading(false)); }}>
@@ -316,7 +324,17 @@ export function SupabaseFinanceBudgetManager() {
         </button>}
       </header>
 
-      <ERPTabs tabs={visibleTabs} value={effectiveView} onChange={(id) => { setView(id as BudgetTab); setError(""); setNotice(""); }} ariaLabel="Bagian Keuangan dan Anggaran" />
+      {budgetTabs.length > 0 && hasAccounting && <nav aria-label="Submodul Accounting" className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Submodul</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={effectiveView !== "accounting"} onClick={() => openView(
+            budgetTabs.some(tab => tab.id === lastBudgetView) ? lastBudgetView : budgetTabs[0].id)}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${effectiveView !== "accounting" ? "bg-emerald-700 text-white" : "text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-800"}`}>Anggaran & Keuangan</button>
+          <button type="button" aria-pressed={effectiveView === "accounting"} onClick={() => openView("accounting")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${effectiveView === "accounting" ? "bg-emerald-700 text-white" : "text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-800"}`}>Akuntansi</button>
+        </div>
+      </nav>}
+      <BudgetSectionNavigation view={effectiveView} items={budgetTabs} onChange={(id) => openView(id as BudgetTab)}>
       {effectiveView !== "accounting" && canManagePlans && <SupabaseModuleReferenceSettings domains={["finance_expense_category"]} />}
       {effectiveView === "accounting" && <AccountingWorkspace />}
 
@@ -473,8 +491,21 @@ export function SupabaseFinanceBudgetManager() {
               </>;
           })()}
       </section> : null}
+      </BudgetSectionNavigation>
     </main>
   );
+}
+
+function BudgetSectionNavigation({ view, items, onChange, children }: {
+  view: BudgetTab; items: readonly ERPSectionItem[]; onChange: (id: string) => void; children: React.ReactNode;
+}) {
+  if (view === "accounting") return <>{children}</>;
+  return <ERPSectionNavigation label="Bagian Anggaran & Keuangan" items={groupERPSections(items, {
+    "Perencanaan": ["budget", "forecast"], "Pengendalian": ["expenses", "approvals"],
+    "Buku & Laporan": ["books", "statements", "cashflow"],
+  })} value={view} onChange={onChange}>
+    {children}
+  </ERPSectionNavigation>;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {

@@ -6,7 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../utils/supabase";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { tenantBusinessDate } from "../utils/businessDate";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { isRolePermissionAllowed } from "../rbac";
 import { DocumentLetterDialog } from "../components/DocumentLetterDialog";
 
@@ -294,12 +294,11 @@ export function SupabaseDocumentManager() {
         })}
       </div>
 
-      {availableTabs.length > 0 ? <ERPTabs
-        tabs={availableTabs}
-        value={activeTab || availableTabs[0].id}
-        onChange={(value) => { setTab(value as ViewTab); setDirectionFilter("all"); }}
-        ariaLabel="Bagian Dokumen Digital"
-      /> : <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Akses tab Dokumen Digital belum diberikan kepada akun ini.</div>}
+      {!availableTabs.length && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Akses tab Dokumen Digital belum diberikan kepada akun ini.</div>}
+      <ERPSectionNavigation label="Bagian Dokumen Digital" value={activeTab || ""}
+        items={groupERPSections(availableTabs, { "Daftar Dokumen": ["all", "incoming", "outgoing"],
+          "Pengelolaan": ["approval", "archive", "ocr"] })}
+        onChange={(value) => { setTab(value as ViewTab); setDirectionFilter("all"); }}>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900/60">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 dark:border-white/10 xl:flex-row xl:items-center xl:justify-between xl:px-5">
@@ -363,6 +362,7 @@ export function SupabaseDocumentManager() {
           <div className="mt-5 flex justify-end gap-2"><button type="button" disabled={saving} onClick={() => setFormOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">Batal</button><button type="submit" disabled={saving || !canCreate} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50">{saving && <Loader2 className="h-4 w-4 animate-spin" />}Simpan dokumen</button></div>
         </form>
       </div>}
+      </ERPSectionNavigation>
     </section>
   );
 }
