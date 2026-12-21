@@ -952,6 +952,34 @@ export async function getSupabaseAcademicReportWorkspace(tenantId: string, actor
   return result as Row;
 }
 
+// Resolve the student through the same homeroom-scoped workspace used by the UI.
+// Published reports retain their frozen lines. Other previews read current scores.
+export async function getSupabaseAcademicReportPreview(tenantId: string, actorId: string, role: string, studentId: string) {
+  if (!isUuid(studentId)) throw new SupabaseAcademicError(400, "Pilihan santri tidak valid.");
+  const workspace = await getSupabaseAcademicReportWorkspace(tenantId, actorId, role);
+  if (!workspace.term) throw new SupabaseAcademicError(409, "Semester terbuka belum tersedia.");
+  const student = Array.isArray(workspace.students)
+    ? workspace.students.find((row: Row) => row.studentId === studentId) : undefined;
+  if (!student) throw new SupabaseAcademicError(403, "Santri berada di luar cakupan akses Anda.");
+  if (student.status === "published") {
+    if (!Array.isArray(student.lines)) throw new SupabaseAcademicError(503, "Rapor terbit belum dapat dibaca.");
+    return { term: workspace.term, student, isPublished: true };
+  }
+  const threshold = Number(workspace.threshold);
+  const { startsOn, endsOn } = workspace.term;
+  if (!Number.isFinite(threshold) || threshold < 0 || threshold > 100
+    || !/^\d{4}-\d{2}-\d{2}$/.test(String(startsOn)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(endsOn))) {
+    throw new SupabaseAcademicError(503, "Pengaturan semester belum dapat dibaca.");
+  }
+  const snapshot = await request("/rest/v1/rpc/academic_report_score_snapshot", {
+    method: "POST",
+    body: JSON.stringify({ p_tenant_id: tenantId, p_student_id: studentId, p_starts_on: startsOn,
+      p_ends_on: endsOn, p_threshold: threshold }),
+  });
+  if (!snapshot || !Array.isArray(snapshot.lines)) throw new SupabaseAcademicError(503, "Nilai rapor belum dapat dibaca.");
+  return { term: workspace.term, student: { ...student, lines: snapshot.lines }, isPublished: false };
+}
+
 export async function getPublishedAcademicClassStudentIds(tenantId: string, termId: string, classId: string) {
   if (!isUuid(tenantId) || !isUuid(termId) || !classId || classId.length > 160) {
     throw new SupabaseAcademicError(400, "Kelas atau semester tidak valid.");

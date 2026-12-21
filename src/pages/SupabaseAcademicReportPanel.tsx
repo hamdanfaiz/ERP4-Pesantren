@@ -2,10 +2,11 @@ import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Check, FileText, Loader2 } from "lucide-react";
 import { getAccessToken } from "../authSession";
-import { academicClassReportCards, academicClassReportTable, academicReportCardTable } from "../lib/academicReportExport";
-import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "../utils/accountingReportExport";
+import { academicClassReportCards, academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable } from "../lib/academicReportExport";
+import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { printReport, printReports } from "../utils/printReport";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { AcademicReportCardPreview } from "../components/AcademicReportCardPreview";
 
 type ReportTerm = { id: string; name: string; startsOn: string; endsOn: string; status: string };
 type ReportChoice = { id: string; name: string };
@@ -73,6 +74,21 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
   const [comments, setComments] = useState<Record<string, string>>({});
   const [exportClassId, setExportClassId] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState("");
+  const [preview, setPreview] = useState<{ table: ExportTable; published: boolean } | null>(null);
+
+  const openPreview = async (student: ReportStudent) => {
+    if (previewLoading) return;
+    setPreviewLoading(student.studentId); setError("");
+    try {
+      const result = await reportRequest("/api/academic/report-card-preview?studentId=" + encodeURIComponent(student.studentId)) as {
+        term: ReportTerm; student: ReportStudent; isPublished: boolean;
+      };
+      if (!result.term || result.student?.studentId !== student.studentId) throw new Error("Pratinjau rapor belum dapat dibaca.");
+      setPreview({ table: { ...academicReportCardPreviewTable(result.student, result.term.name), letterhead }, published: result.isPublished === true });
+    } catch (cause) { setError(toERPUserMessage(cause, "Pratinjau rapor belum dapat dibuka.")); }
+    finally { setPreviewLoading(""); }
+  };
 
   const exportClass = async (format: "pdf" | "xlsx" | "print") => {
     if (!exportClassId || !canExportClass || exporting) return;
@@ -157,6 +173,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
   };
 
   return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
+    {preview && <AcademicReportCardPreview table={preview.table} published={preview.published} onClose={() => setPreview(null)} />}
     <div>
       <h2 className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white"><FileText className="h-4 w-4 text-emerald-700" />E-Rapor semester</h2>
       <p className="mt-1 text-sm leading-6 text-slate-500">Satu semester terbuka menampung catatan wali kelas. Validasi mengunci susunan nilai saat itu. Penerbitan oleh Admin membekukan rapor. Nilai yang berubah sesudah validasi harus divalidasi ulang.</p>
@@ -206,6 +223,10 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
         </div>
         <label className="mt-3 block text-sm text-slate-600 dark:text-slate-300">Catatan wali kelas<textarea maxLength={2000} rows={3} className={fieldClass} value={comments[student.studentId] || ""} onChange={(event) => setComments((current) => ({ ...current, [student.studentId]: event.target.value }))} disabled={student.status === "validated" || student.status === "published"} /></label>
         <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" disabled={!!previewLoading || (comments[student.studentId] || "") !== (student.comment || "")}
+            onClick={() => void openPreview(student)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold disabled:opacity-50 dark:border-white/10">
+            {previewLoading === student.studentId ? "Memuat pratinjau…" : "Pratinjau rapor"}
+          </button>
                 {student.status === "published" && Array.isArray(student.lines) && (["print", "pdf", "xlsx"] as const).map(format =>
             <button key={format} type="button" onClick={() => void exportCard(student, format)}
               className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold dark:border-white/10">
@@ -215,6 +236,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false }:
           {student.status === "validated" && <button type="button" disabled={saving} onClick={() => void act("reopen_card", { studentId: student.studentId })} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200">Buka kembali</button>}
           {isAdmin && student.status === "validated" && <button type="button" disabled={saving} onClick={() => void act("publish_card", { studentId: student.studentId })} className={buttonClass}>Terbitkan</button>}
         </div>
+        {(comments[student.studentId] || "") !== (student.comment || "") && <p className="mt-2 text-xs text-slate-500">Simpan catatan sebelum membuka pratinjau.</p>}
         {student.status === "published" && Array.isArray(student.lines) && <ul className="mt-3 space-y-1 text-sm text-slate-600 dark:text-slate-300">{student.lines.map((line, index) => <li key={`${line.subject}-${line.assessmentType}-${index}`}>{line.subject} · {line.assessmentType} · {line.score} · {lineLabel(line.remedialStatus)}</li>)}</ul>}
       </article>)}</div>}
     </>}

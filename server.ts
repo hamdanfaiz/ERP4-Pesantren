@@ -263,6 +263,7 @@ import {
   getPublishedAcademicReportCards,
   getPublishedAcademicClassStudentIds,
   getSupabaseAcademicReportWorkspace,
+  getSupabaseAcademicReportPreview,
   getSupabaseUnmappedAcademicClasses,
   listAcademicDiniyahRules,
   saveAcademicDiniyahRule,
@@ -2105,6 +2106,20 @@ async function startServer() {
           ? projectAcademicStudentIdentifiers(workspace.students, actor.role, actor.modulePermissions)
           : [],
       });
+    } catch (error) { return academicRouteError(res, error); }
+  });
+
+  app.get("/api/academic/report-card-preview", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!academicRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadAcademicActor(String((req as any).user?.uid || ""));
+      if (!["academic.tab.report-card", "academic.field.student-roster"].every(
+        permission => isRolePermissionAllowed(actor.role as UserRole, permission as Parameters<typeof isRolePermissionAllowed>[1], actor.modulePermissions),
+      )) return res.status(403).json({ error: "Akses ke pratinjau rapor tidak diberikan kepada akun ini." });
+      const preview = await getSupabaseAcademicReportPreview(actor.tenantId, actor.uid, actor.role,
+        typeof req.query.studentId === "string" ? req.query.studentId : "");
+      return res.json({ ...preview, student: projectAcademicStudentIdentifiers([preview.student], actor.role, actor.modulePermissions)[0] });
     } catch (error) { return academicRouteError(res, error); }
   });
 

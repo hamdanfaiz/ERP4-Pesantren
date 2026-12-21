@@ -21,7 +21,8 @@ const bundle = await build({
     import { FinanceStudentStatement } from "./src/components/FinanceStudentStatement";
     import { StaffAttendanceRecap } from "./src/components/StaffAttendanceRecap";
     import { TahfidzRankingExport } from "./src/components/TahfidzRankingExport";
-    import { academicClassReportCards, academicReportCardTable } from "./src/lib/academicReportExport";
+    import { academicClassReportCards, academicReportCardTable, academicReportCardPreviewTable } from "./src/lib/academicReportExport";
+    import { AcademicReportCardPreview } from "./src/components/AcademicReportCardPreview";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
@@ -55,6 +56,17 @@ const bundle = await build({
       students:[{rank:1,name:"Santri Uji",grade:"VII",halaqah:"A",hafalanAyahs:100,ziyadahAyahs:null,ziyadahRecords:2,ziyadahActiveDays:2}]};
     const card=academicReportCardTable({studentName:"Santri Uji",nis:"123",className:"VII",status:"published",comment:"Baik",
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]},"Semester 1");
+    const draft={studentName:"Santri Uji",nis:"123",className:"VII",status:"draft",comment:"Baik",
+      lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]};
+    let rejectedDraft=false;
+    try { academicReportCardTable(draft,"Semester 1"); } catch { rejectedDraft=true; }
+    if (!rejectedDraft) throw Error("Draf tidak boleh diekspor sebagai rapor terbit");
+    function AcademicPreviewFixture() {
+      const [open,setOpen]=React.useState(false);
+      return <div id="academic-preview-fixture"><button onClick={()=>setOpen(true)}>Pratinjau</button>
+        {open && <AcademicReportCardPreview table={{...academicReportCardPreviewTable(draft,"Semester 1"),letterhead:branded}}
+          published={false} onClose={()=>setOpen(false)} />}</div>;
+    }
     const cards=academicClassReportCards(["Santri Uji","Santri Kedua"].map(studentName=>({
       studentName,nis:"123",className:"VII",status:"published",comment:"Baik",
       lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Pengetahuan",score:85,remedialStatus:"None"}]
@@ -72,6 +84,7 @@ const bundle = await build({
     }
     createRoot(document.getElementById("root")).render(<>
       <PhotoDialogFixture />
+      <AcademicPreviewFixture />
       <div id="letter-preview"><LetterPrintPreview letterhead={branded} title="Pratinjau Uji" number="001/UJI"
         recipient="Wali Uji" body={"Isi <b>surat</b>"} approvedBy="Admin Persetujuan" /></div>
       <div id="unit-preview"><LetterPrintPreview letterhead={unitHead} title="Surat Unit" body="Isi unit" /></div>
@@ -177,6 +190,11 @@ try {
   await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  await evaluate('document.querySelector("#academic-preview-fixture button").click()');
+  await wait(() => evaluate('Boolean(document.querySelector("#academic-preview-fixture dialog[open]"))'), "Pratinjau rapor");
+  const academicPreview = await evaluate('document.querySelector("#academic-preview-fixture dialog").textContent');
+  assert.match(academicPreview, /Draf pratinjau/); assert.match(academicPreview, /Fikih/); assert.match(academicPreview, /85/);
+  await evaluate('document.querySelector("#academic-preview-fixture dialog button").click()');
   await wait(() => evaluate('Boolean(document.querySelector("#letter-preview img")?.src.startsWith("data:image/png"))'), "Logo pratinjau surat");
   const previewText = await evaluate('document.querySelector("#letter-preview").textContent');
   assert.match(previewText, /Pratinjau Uji/); assert.match(previewText, /001\/UJI/);
