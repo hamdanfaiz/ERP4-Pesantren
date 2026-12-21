@@ -14,7 +14,7 @@ import { FinancialReportVisuals } from "./FinancialReportVisuals";
 import { financialReportVisuals, financialVisualNotice } from "../utils/accountingReportVisuals";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { printReport } from "../utils/printReport";
-import { cashFlowSection, comparativeReportTable, financialStatementSections, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
+import { cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
 import { Pph23Estimator } from "./Pph23Estimator";
 import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
@@ -3137,6 +3137,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [cashOffset, setCashOffset] = useState(0);
   const [tags, setTags] = useState<Record<string, Row>>({});
   const [archived, setArchived] = useState(false);
+  const [archiveStatus, setArchiveStatus] = useState<"Tersimpan" | "Disetujui">("Tersimpan");
   const [sourceRow, setSourceRow] = useState<{ account: string; fund: string; label: string } | null>(null);
   const [archivedNotes, setArchivedNotes] = useState("");
   const [comparisonCurrent, setComparisonCurrent] = useState("");
@@ -3206,7 +3207,10 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     setError(""); setResult(null);
     try {
       const run = await request("report-run?" + new URLSearchParams({ entity, id }));
-      if (sequence === previewSequence.current) { setResult(run.snapshot); setArchived(true); setArchivedNotes(run.notes || ""); }
+      if (sequence === previewSequence.current) {
+        setResult(run.snapshot); setArchived(true); setArchivedNotes(run.notes || "");
+        setArchiveStatus(run.approved_at ? "Disetujui" : "Tersimpan");
+      }
     }
     catch (e) { if (sequence === previewSequence.current) setError((e as Error).message); }
   }
@@ -3253,20 +3257,22 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     m.template_id === template && m.account_id === a.id && m.is_cash));
   function exportTable(): ExportTable | null {
     if (!result || (!archived && (previewStale || refreshingPreview))) return null;
+    const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
+    const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
+    const identity = financialReportIdentity({ entity: entityName, startsOn: result.startsOn, endsOn: result.endsOn,
+      unit: unitName, fund: fundName, templateVersion: result.templateVersion, status: archived ? archiveStatus : "Pratinjau" });
     if (result.profile === "sak_emkm" || result.profile === "sak_ep") {
       const scope = (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
         + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana");
       const snapshot = result as NonprofitSnapshot & { profile?: string };
       const table = result.profile === "sak_ep" ? privateEntityReport(snapshot, archived ? archivedNotes : notes, scope)
         : emkmReportTable(snapshot, archived ? archivedNotes : notes, scope);
-      return { ...table, letterhead, visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result) };
+      return { ...table, letterhead, identity, visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result) };
     }
     const cell = (value: unknown, numeric = false) => ({ text: String(value ?? ""), numeric });
-    const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
-    const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
     return {
       title: "Laporan keuangan",
-      letterhead,
+      letterhead, identity,
       visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result),
       subtitle: String(result.startsOn || "") + " – " + String(result.endsOn || "") +
         " · Versi templat " + String(result.templateVersion || "") + " · " + unitName + " · " + fundName,

@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
-import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections } from "../src/utils/accountingReportExport";
+import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity } from "../src/utils/accountingReportExport";
 import { accountingVisualSeries, cashFlowVisualSeries } from "../src/utils/accountingReportVisuals";
 import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
 import { documentLetterTable, initialLetterheadUnit, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
+import { academicClassReportTable, academicReportCardTable } from "../src/lib/academicReportExport";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FinancialReportVisuals } from "../src/components/FinancialReportVisuals";
@@ -291,7 +292,7 @@ const workbook = unzipSync(accountingWorkbook({
   ],
 }));
 assert.deepEqual(Object.keys(workbook).sort(), [
-  "[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/workbook.xml", "xl/worksheets/sheet1.xml",
+  "[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml",
 ].sort());
 const sheet = strFromU8(workbook["xl/worksheets/sheet1.xml"]);
 assert.match(sheet, /Laporan &amp; &lt;uji&gt;/);
@@ -301,6 +302,51 @@ assert.match(sheet, /t="inlineStr"><is><t xml:space="preserve">00100/);
 assert.match(sheet, /<c r="B7"><v>-25<\/v><\/c>/);
 assert.doesNotMatch(sheet, /<f>|\u0001/);
 assert.match(sheet, /Arus kas langsung/);
+assert.match(sheet, /<cols><col min="1" max="1" width="\d+" customWidth="1"\/>/);
+assert.match(sheet, /<autoFilter ref="A4:B8"\/>/);
+assert.match(strFromU8(workbook["xl/styles.xml"]), /patternType="solid"/);
+assert.match(strFromU8(workbook["xl/_rels/workbook.xml.rels"]), /styles\.xml/);
+
+// Published report identity and permissions must survive the actual XLSX export.
+const publishedCard = { studentName: "Nama sekarang", nis: "", className: "VII", status: "published", comment: "Baik",
+  publicationIdentity: { version: 3, studentName: "Nama terbit", nis: "NIS-RAHASIA", className: "VII", termName: "Semester lama",
+    letterhead: { name: "Kop terbit", address: "Alamat terbit", logoUrl: "https://example.invalid/logo" } },
+  lines: [{ subject: "Matematika", assessmentType: "Ujian", category: "Nilai", score: 90, remedialStatus: "None" }] };
+const cardSheet = strFromU8(unzipSync(accountingWorkbook(academicReportCardTable(publishedCard, "Semester baru")))["xl/worksheets/sheet1.xml"]);
+for (const value of ["Kop terbit", "Alamat terbit", "Nama terbit", "Semester lama", "Versi templat", "Terbit", "<v>90</v>", "Baik"])
+  assert.ok(cardSheet.includes(value), value);
+assert.doesNotMatch(cardSheet, /NIS-RAHASIA|Nama sekarang|example\.invalid\/logo/);
+const classSheet = strFromU8(unzipSync(accountingWorkbook(academicClassReportTable([publishedCard], "Semester baru", "VII")))["xl/worksheets/sheet1.xml"]);
+assert.match(classSheet, /Versi templat/);
+assert.doesNotMatch(classSheet, /NIS-RAHASIA/);
+const hiddenFollowUp = academicClassReportTable([{ ...publishedCard, lines: [{ ...publishedCard.lines[0], remedialStatus: "Needed" }],
+  publicationIdentity: { ...publishedCard.publicationIdentity, template: { title: "Rapor", footer: "", showFollowUp: false } } }], "Semester", "VII");
+assert.equal(hiddenFollowUp.rows[0][6].text, "");
+
+const letterSheet = strFromU8(unzipSync(accountingWorkbook(documentLetterTable({ ...testLetter,
+  approval: { name: "Admin Uji", at: "2026-12-21T10:00:00Z" }, signatory: { id: "uji", name: "Pimpinan Uji" },
+}, { name: "Kop Uji" })))["xl/worksheets/sheet1.xml"]);
+for (const value of ["Kop Uji", "001/UJI", "Hadir pada hari Senin.", "Admin Uji", "Pimpinan Uji", "2026-12-21T10:00:00Z"])
+  assert.ok(letterSheet.includes(value), value);
+
+const visualWorkbook = unzipSync(accountingWorkbook({ title: "Laporan", subtitle: "Periode", headers: ["Akun"], rows: [],
+  visualNotice: "Pemetaan belum lengkap", visuals: [{ title: "Posisi", series: { zero: 0,
+    points: [{ label: "Aset", amount: "12345", left: 0, width: 100 }] } }], separateSheets: true,
+  identity: [{ label: "Status", value: "Disetujui" }], letterhead: { name: "Yayasan" },
+  sections: [{ title: "Rincian", headers: ["Akun"], rows: [[{ text: "Aset" }]] }] }));
+const visualSheet = strFromU8(visualWorkbook["xl/worksheets/sheet1.xml"]);
+assert.match(visualSheet, /Pemetaan belum lengkap/);
+assert.match(visualSheet, /<v>12345<\/v>/);
+const detailSheet = strFromU8(visualWorkbook["xl/worksheets/sheet2.xml"]);
+assert.match(detailSheet, /Yayasan/);
+assert.match(detailSheet, /Disetujui/);
+assert.match(strFromU8(visualWorkbook["xl/_rels/workbook.xml.rels"]), /styles\.xml/);
+const financialIdentity = financialReportIdentity({ entity: "Yayasan Uji", startsOn: "2026-01-01", endsOn: "2026-12-31",
+  unit: "Unit A", fund: "Dana B", templateVersion: 4, status: "Disetujui" });
+assert.deepEqual(financialIdentity.map(item => item.value), ["Yayasan Uji", "2026-01-01 – 2026-12-31", "Unit A", "Dana B", "4", "Disetujui"]);
+const financialSheet = strFromU8(unzipSync(accountingWorkbook({ title: "Laporan", subtitle: "", identity: financialIdentity,
+  headers: ["Akun"], rows: [] }))["xl/worksheets/sheet1.xml"]);
+for (const value of ["Yayasan Uji", "Unit A", "Dana B", "Versi templat", "Disetujui"]) assert.ok(financialSheet.includes(value), value);
 const font = readFileSync("src/assets/fonts/Amiri-Regular.ttf");
 assert.equal(createHash("sha256").update(font).digest("hex"), "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7");
 const pdf = new jsPDF();
