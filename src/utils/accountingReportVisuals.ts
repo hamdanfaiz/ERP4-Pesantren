@@ -4,9 +4,44 @@ export type FinancialVisualSource = {
   assets?: unknown; liabilities?: unknown; netAssetsIncludingResult?: unknown;
   periodIncome?: unknown; periodExpense?: unknown; rows?: unknown[]; profile?: string;
   cashFlows?: unknown; untaggedCash?: number; invalidInternal?: number; cashReconciled?: boolean; unmapped?: number;
+  monthlyActivity?: unknown;
 };
 export type FinancialVisual = { title: string; series: ReportVisualSeries };
 export const formatVisualRupiah = (amount: string) => "Rp " + BigInt(amount).toLocaleString("id-ID");
+
+export type MonthlyActivity = { month: string; income: string; expense: string; net: string; lines: number };
+
+// Reject incomplete or inconsistent series so a chart cannot contradict its statement.
+export function monthlyAccountingActivity(report: FinancialVisualSource): MonthlyActivity[] | null {
+  if (!Array.isArray(report.monthlyActivity) || !report.monthlyActivity.length || report.monthlyActivity.length > 120
+    || typeof report.periodIncome !== "string" || !/^-?\d+$/.test(report.periodIncome)
+    || typeof report.periodExpense !== "string" || !/^-?\d+$/.test(report.periodExpense)) return null;
+  const result: MonthlyActivity[] = [];
+  let income = 0n, expense = 0n, previous = "";
+  for (const entry of report.monthlyActivity) {
+    if (!entry || typeof entry.month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])-01$/.test(entry.month)
+      || entry.month <= previous || typeof entry.income !== "string" || !/^-?\d+$/.test(entry.income)
+      || typeof entry.expense !== "string" || !/^-?\d+$/.test(entry.expense)
+      || !Number.isSafeInteger(entry.lines) || entry.lines < 0) return null;
+    previous = entry.month;
+    income += BigInt(entry.income); expense += BigInt(entry.expense);
+    result.push({ month: entry.month, income: entry.income, expense: entry.expense,
+      net: String(BigInt(entry.income) - BigInt(entry.expense)), lines: entry.lines });
+  }
+  return income === BigInt(report.periodIncome) && expense === BigInt(report.periodExpense) ? result : null;
+}
+
+export function monthlyActivityChart(points: MonthlyActivity[]) {
+  const values = points.flatMap(p => [BigInt(p.income), BigInt(p.expense)]);
+  const min = values.reduce((a, b) => b < a ? b : a, 0n);
+  const max = values.reduce((a, b) => b > a ? b : a, 0n);
+  const range = max - min || 1n;
+  const y = (value: bigint) => 180 - Number((value - min) * 16000n / range) / 100;
+  const x = (index: number) => points.length === 1 ? 500 : Math.round(20 + index * 960 / (points.length - 1));
+  return { zero: y(0n), income: points.map((p, i) => `${x(i)},${y(BigInt(p.income))}`).join(" "),
+    expense: points.map((p, i) => `${x(i)},${y(BigInt(p.expense))}`).join(" "),
+    dots: points.map((p, i) => ({ x: x(i), income: y(BigInt(p.income)), expense: y(BigInt(p.expense)) })) };
+}
 
 export function financialVisualNotice(report: FinancialVisualSource): string | undefined {
   if (report.unmapped || report.untaggedCash || report.invalidInternal || report.cashReconciled === false)

@@ -2,12 +2,20 @@ import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import type { compareAccountingReports } from "./accountingReportComparison";
 import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 import { notifyPrintFailure, prepareReportLogo, type ReportLogo } from "./reportLogo";
-import { formatVisualRupiah, type FinancialVisual } from "./accountingReportVisuals";
+import { formatVisualRupiah, monthlyAccountingActivity, type FinancialVisual, type FinancialVisualSource } from "./accountingReportVisuals";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
 export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string; approvedBy?: string; approvedAt?: string; signatoryName?: string };
 export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; visualNotice?: string; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
+
+export function withMonthlyAccountingActivity(table: ExportTable, report: FinancialVisualSource): ExportTable {
+  const points = monthlyAccountingActivity(report);
+  if (!points) return table;
+  const section: ExportSection = { title: "Penghasilan dan beban bulanan", headers: ["Bulan", "Penghasilan", "Beban", "Selisih"],
+    rows: points.map(p => [{ text: p.month.slice(0, 7) }, ...[p.income, p.expense, p.net].map(text => ({ text, numeric: true }))]) };
+  return { ...table, sections: [...(table.sections || []), section] };
+}
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
 

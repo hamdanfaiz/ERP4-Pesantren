@@ -1,5 +1,5 @@
 import React from "react";
-import { financialReportVisuals, type FinancialVisualSource, type ReportVisualSeries } from "../utils/accountingReportVisuals";
+import { financialReportVisuals, monthlyAccountingActivity, monthlyActivityChart, type FinancialVisualSource, type ReportVisualSeries } from "../utils/accountingReportVisuals";
 
 function VisualPanel({ title, series, formatAmount }: {
   title: string; series: ReportVisualSeries | null; formatAmount: (value: string) => string;
@@ -29,10 +29,37 @@ export function FinancialReportVisuals({ report, formatAmount }: {
   if (!Array.isArray(report.rows) || !report.rows.length) {
     return <p className="text-sm text-slate-600 dark:text-slate-300">Belum ada akun terpetakan dalam laporan ini.</p>;
   }
+  const activity = monthlyAccountingActivity(report);
+  const chart = activity ? monthlyActivityChart(activity) : null;
   return <section aria-label="Ringkasan visual laporan" className="space-y-2">
     <div className="grid gap-3 md:grid-cols-2">
       {financialReportVisuals(report).map(panel => <VisualPanel key={panel.title} {...panel} formatAmount={formatAmount} />)}
     </div>
+    {chart && activity && <figure className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+      <figcaption className="font-semibold">Penghasilan dan beban bulanan</figcaption>
+      <div className="flex flex-wrap gap-4 text-sm"><span className="text-emerald-700 dark:text-emerald-300">● Penghasilan</span>
+        <span className="text-blue-700 dark:text-blue-300">● Beban</span></div>
+      <svg viewBox="0 0 1000 200" role="img" aria-label="Tren penghasilan dan beban per bulan. Rincian tersedia pada tabel."
+        className="h-40 w-full" preserveAspectRatio="none">
+        <line x1="20" x2="980" y1={chart.zero} y2={chart.zero} stroke="currentColor" opacity="0.35" strokeDasharray="5 5" />
+        <polyline points={chart.income} fill="none" stroke="#059669" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+        <polyline points={chart.expense} fill="none" stroke="#2563eb" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+        {chart.dots.map((p, i) => <g key={i}><circle cx={p.x} cy={p.income} r="4" fill="#059669" />
+          <circle cx={p.x} cy={p.expense} r="4" fill="#2563eb" /></g>)}
+      </svg>
+      {!activity.some(p => p.lines > 0) && <p className="text-sm text-slate-500">Belum ada jurnal terposting untuk penghasilan atau beban pada cakupan ini.</p>}
+      <details><summary className="cursor-pointer text-sm font-medium">Rincian bulanan</summary>
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm tabular-nums">
+          <thead><tr>{["Bulan", "Penghasilan", "Beban", "Selisih"].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+          <tbody>{activity.map(p => <tr key={p.month} className="border-t border-slate-200 dark:border-slate-700">
+            <th scope="row" className="p-2">{p.month.slice(0, 7)}</th><td>{formatAmount(p.income)}</td>
+            <td>{formatAmount(p.expense)}</td><td>{formatAmount(p.net)}</td></tr>)}</tbody>
+        </table></div>
+      </details>
+    </figure>}
+    {report.monthlyActivity != null && !activity && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+      Rincian bulanan belum dapat dicocokkan dengan total laporan.
+    </p>}
     {!!report.unmapped && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
       Ringkasan belum lengkap. Ada akun yang belum dipetakan.
     </p>}

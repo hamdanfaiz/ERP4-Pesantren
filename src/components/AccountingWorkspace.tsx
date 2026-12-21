@@ -14,7 +14,7 @@ import { FinancialReportVisuals } from "./FinancialReportVisuals";
 import { financialReportVisuals, financialVisualNotice } from "../utils/accountingReportVisuals";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { printReport } from "../utils/printReport";
-import { cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
+import { cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, withMonthlyAccountingActivity, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
 import { Pph23Estimator } from "./Pph23Estimator";
 import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
@@ -3267,10 +3267,10 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       const snapshot = result as NonprofitSnapshot & { profile?: string };
       const table = result.profile === "sak_ep" ? privateEntityReport(snapshot, archived ? archivedNotes : notes, scope)
         : emkmReportTable(snapshot, archived ? archivedNotes : notes, scope);
-      return { ...table, letterhead, identity, visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result) };
+      return withMonthlyAccountingActivity({ ...table, letterhead, identity, visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result) }, result);
     }
     const cell = (value: unknown, numeric = false) => ({ text: String(value ?? ""), numeric });
-    return {
+    return withMonthlyAccountingActivity({
       title: "Laporan keuangan",
       letterhead, identity,
       visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result),
@@ -3287,7 +3287,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         cell(r.fundId ? funds.find(f => f.id === r.fundId)?.name || r.fundId : "Tanpa dana"),
         cell(r.opening, true), cell(r.movement, true), cell(r.closing, true)]),
       sections: [...financialStatementSections(result.rows || []), cashFlowSection(result.cashFlows || [])],
-    };
+    }, result);
   }
   async function exportPdf() {
     const table = exportTable();
