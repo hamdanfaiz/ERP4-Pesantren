@@ -304,6 +304,8 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "manage-targets": "Pengelolaan target",
   "manage-templates": "Pengelolaan templat",
   "select-letterhead": "Pemilihan kop surat unit",
+  "select-signatory": "Pemilihan penandatangan surat",
+  "sign-letter": "Penetapan sebagai penandatangan surat",
   "material-comments": "Komentar materi santri",
   "mark-attendance": "Pencatatan kehadiran",
   messages: "Pesan",

@@ -390,6 +390,8 @@ export const ROLE_PERMISSION_POLICIES = {
   "document.action.create": ["Admin", "SuperAdmin"],
   "document.action.manage-templates": ["Admin", "SuperAdmin"],
   "document.action.select-letterhead": ["Admin", "SuperAdmin"],
+  "document.action.select-signatory": ["Admin", "SuperAdmin"],
+  "document.action.sign-letter": ["Admin"],
   "document.action.transition-status": ["Admin", "SuperAdmin"],
   "document.action.upload-attachment": ["Admin", "SuperAdmin"],
   "document.action.download-attachment": ["Admin", "SuperAdmin"],
@@ -846,6 +848,8 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "document.action.create": ["document.tab.all"],
   "document.action.manage-templates": ["document.tab.outgoing"],
   "document.action.select-letterhead": ["document.tab.outgoing"],
+  "document.action.select-signatory": ["document.tab.outgoing"],
+  "document.action.sign-letter": ["document.tab.outgoing"],
   "document.action.transition-status": ["document.tab.all", "document.tab.approval", "document.tab.archive"],
   "document.action.upload-attachment": ["document.tab.all", "document.tab.incoming", "document.tab.outgoing", "document.tab.approval", "document.tab.ocr"],
   "document.action.download-attachment": ["document.tab.all", "document.tab.incoming", "document.tab.outgoing", "document.tab.approval", "document.tab.archive", "document.tab.ocr"],
@@ -1420,6 +1424,8 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "document.action.create",
   "document.action.manage-templates",
   "document.action.select-letterhead",
+  "document.action.select-signatory",
+  "document.action.sign-letter",
   "document.action.transition-status",
   "document.action.upload-attachment",
   "document.action.download-attachment",
@@ -1805,6 +1811,8 @@ export function isRolePermissionAllowed(
     isRolePermissionAllowed(role, parentTabId, userPermissions))) return false;
   const requiredParents = getRolePermissionRequiredParents(permissionId);
   if (requiredParents.some((parentId) => !isRolePermissionAllowed(role, parentId, userPermissions))) return false;
+  // Paper signatories are explicitly designated per account by an administrator.
+  if (permissionId === "document.action.sign-letter") return userPermissions?.[permissionId] === true;
   if (role === "SuperAdmin") return true;
   // Role policies are the maximum. An account may choose among supported
   // permissions in that baseline, but a stored true cannot add a role the

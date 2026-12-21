@@ -11,10 +11,11 @@ type Props = {
   sender?: string | null;
   body: string;
   approvedBy?: string | null;
+  signatoryName?: string | null;
 };
 
 /** Read-only preview of the same text and letterhead used for printing. */
-export function LetterPrintPreview({ letterhead, title, number, date, recipient, sender, body, approvedBy }: Props) {
+export function LetterPrintPreview({ letterhead, title, number, date, recipient, sender, body, approvedBy, signatoryName }: Props) {
   const [logo, setLogo] = useState<{ source: string; data: string } | null>(null);
   const [logoError, setLogoError] = useState("");
   const source = letterhead?.logoUrl;
@@ -44,5 +45,6 @@ export function LetterPrintPreview({ letterhead, title, number, date, recipient,
     <p className="my-4 whitespace-pre-wrap break-words text-sm leading-relaxed">{body || "Isi surat belum diisi."}</p>
     {sender && <p className="text-sm">Pengirim: {sender}</p>}
     {approvedBy && <p className="mt-3 text-sm">Disetujui oleh: {approvedBy}</p>}
+    {signatoryName && <div className="mt-5 break-words text-sm"><p>Penandatangan,</p><p className="mt-12 font-semibold">{signatoryName}</p></div>}
   </article>;
 }
