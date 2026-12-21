@@ -29,9 +29,9 @@ import { planAccountingAccruals } from "../lib/accountingAccrualPlan";
 import { planAccountingDonations } from "../lib/accountingDonationPlan";
 
 const accountingGroup = (id: string) => {
-  if (["masters", "dimensions"].includes(id)) return "Pengaturan";
+  if (["masters", "entities", "periods", "funds-master", "dimensions-master", "unit-links"].includes(id)) return "Pengaturan";
   if (["journals", "balance", "ledger", "bank"].includes(id)) return "Buku & Rekonsiliasi";
-  if (["reports", "presentation", "consolidation", "funds"].includes(id)) return "Laporan";
+  if (["reports", "presentation", "consolidation", "funds", "dimensions"].includes(id)) return "Laporan";
   if (["tax", "payroll", "payables", "assets", "budget"].includes(id)) return "Pengelolaan";
   return "Jurnal Lintas Modul";
 };
@@ -203,9 +203,12 @@ export function AccountingWorkspace() {
     <ERPSectionNavigation label="Bagian Akuntansi" value={tab} onChange={(v) => {
       setTab(v); setForm({}); setNotice(""); setError("");
     }}
-      items={[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
+      items={[{ id: "masters", label: "Bagan Akun" }, ...(manage ? [{ id: "entities", label: "Badan Hukum" }] : []),
+        { id: "periods", label: "Periode Fiskal" }, { id: "funds-master", label: "Dana" },
+        { id: "dimensions-master", label: "Pusat Biaya & Proyek" }, ...(manage ? [{ id: "unit-links", label: "Relasi Unit" }] : []),
+        { id: "journals", label: "Jurnal" },
         ...(amounts ? [{ id: "balance", label: "Neraca Saldo" }, { id: "ledger", label: "Buku Besar" }, { id: "reports", label: "Laporan Keuangan" }, { id: "bank", label: "Pencocokan Bank" }] : []),
-        ...(amounts ? [{ id: "dimensions", label: "Pusat Biaya & Proyek" }] : []),
+        ...(amounts ? [{ id: "dimensions", label: "Laporan Pusat Biaya & Proyek" }] : []),
         ...(amounts && can("erp.field.consolidation-data") ? [{ id: "consolidation", label: "Konsolidasi" }] : []),
         ...(amounts ? [{ id: "presentation", label: "Penyajian PSAK 118" }] : []),
         ...(amounts ? [{ id: "tax", label: "Perpajakan" }] : []),
@@ -222,9 +225,9 @@ export function AccountingWorkspace() {
         ...(donationAccess ? [{ id: "donations", label: "Jurnal Donasi" }] : [])].map(item => ({ ...item, group: accountingGroup(item.id) }))}>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
+    {tab === "entities" && manage && <div className={panel}><h3 className="font-semibold">Badan hukum</h3><div className="flex flex-wrap gap-3">
+      {input("code", "Kode")}{input("name", "Nama")}{submit("create_entity")}</div></div>}
     {tab === "masters" && <div className="space-y-4">
-      {manage && <div className={panel}><h3 className="font-semibold">Badan hukum</h3><div className="flex flex-wrap gap-3">
-        {input("code", "Kode")}{input("name", "Nama")}{submit("create_entity")}</div></div>}
       <div className={panel}><h3 className="font-semibold">Bagan akun</h3>
         {data.accounts.map((a) => <div key={a.id} className="flex items-center justify-between text-sm">
           <span>{a.code} · {a.name} · {kinds.find((k) => k.id === a.kind)?.name}{!a.active && " · Nonaktif"}</span>
@@ -241,7 +244,8 @@ export function AccountingWorkspace() {
           {submit("create_account", { postingAllowed: form.postingAllowed === "true" })}
         </div>}
       </div>
-      <div className={panel}><h3 className="font-semibold">Periode fiskal</h3>
+    </div>}
+    {tab === "periods" && <div className={panel}><h3 className="font-semibold">Periode fiskal</h3>
         {data.periods.map((p) => <div key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
           <span>{p.name} · {p.starts_on} – {p.ends_on} · {p.status === "open" ? "Terbuka" : "Ditutup"}</span>
           {((p.status === "open" && can("erp.action.close-period")) || (p.status === "closed" && can("erp.action.reopen-period"))) &&
@@ -249,26 +253,25 @@ export function AccountingWorkspace() {
             <button className={field} disabled={busy || !form["reason-" + p.id]} onClick={() => mutate({ action: p.status === "open" ? "close_period" : "reopen_period", id: p.id, reason: form["reason-" + p.id] })}>{p.status === "open" ? "Tutup" : "Buka kembali"}</button></>}
         </div>)}
         {manage && entity && <div className="flex flex-wrap items-end gap-3">{input("name", "Nama periode")}{input("startsOn", "Mulai", "date")}{input("endsOn", "Akhir", "date")}{submit("create_period")}</div>}
-      </div>
-      <div className={panel}><h3 className="font-semibold">Dana</h3>
+      </div>}
+    {tab === "funds-master" && <div className={panel}><h3 className="font-semibold">Dana</h3>
         {data.funds.map((f) => <p key={f.id}>{f.code} · {f.name} · {f.restriction}</p>)}
         {manage && entity && <div className="flex flex-wrap items-end gap-3">{input("code", "Kode dana")}{input("name", "Nama dana")}
           <label className="grid gap-1">Pembatasan<Select value={form.restriction || ""} onChange={(v) => set("restriction", v)}
             items={[{ id: "unrestricted", name: "Tanpa pembatasan" }, { id: "external", name: "Pembatasan eksternal" }, { id: "unclassified", name: "Belum ditetapkan" }]} placeholder="Pilih pembatasan" /></label>
           {input("terms", "Ketentuan dana")}{submit("create_fund")}</div>}
-      </div>
-      <div className={panel}><h3 className="font-semibold">Pusat biaya dan proyek</h3>
+      </div>}
+    {tab === "dimensions-master" && <div className={panel}><h3 className="font-semibold">Pusat biaya dan proyek</h3>
         {(data.dimensions || []).map(d => <p key={d.id}>{d.kind === "cost_center" ? "Pusat biaya" : "Proyek"} · {d.code} · {d.name}</p>)}
         {manage && entity && <div className="flex flex-wrap items-end gap-3">
           <label className="grid gap-1">Jenis<Select value={form.dimensionKind || ""} onChange={v => set("dimensionKind", v)}
             items={[{ id: "cost_center", name: "Pusat biaya" }, { id: "project", name: "Proyek" }]} placeholder="Pilih jenis" /></label>
           {input("code", "Kode")}{input("name", "Nama")}{submit("create_dimension")}
         </div>}
-      </div>
-      {manage && entity && <div className={panel}><h3 className="font-semibold">Hubungkan unit organisasi</h3>
-        <Select value={form.unitId || ""} onChange={(v) => set("unitId", v)} items={data.units.filter((u) => !u.entityId)} placeholder="Pilih unit" /> {submit("link_unit")}</div>}
-    </div>}
-    {tab !== "masters" && !entity && <p className={panel}>Buat atau pilih badan hukum pada Bagan Akun &amp; Periode untuk membuka bagian ini.</p>}
+      </div>}
+    {tab === "unit-links" && manage && entity && <div className={panel}><h3 className="font-semibold">Hubungkan unit organisasi</h3>
+      <Select value={form.unitId || ""} onChange={(v) => set("unitId", v)} items={data.units.filter((u) => !u.entityId)} placeholder="Pilih unit" /> {submit("link_unit")}</div>}
+    {tab !== "masters" && tab !== "entities" && !entity && <p className={panel}>Buat atau pilih badan hukum untuk membuka bagian ini.</p>}
     {entity && <>
     {tab === "journals" && <div className="space-y-4">
       {create && entity && <div className={panel}><h3 className="font-semibold">Buat rancangan jurnal</h3>
