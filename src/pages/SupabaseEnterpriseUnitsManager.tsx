@@ -1,3 +1,4 @@
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { toERPUserMessage } from "../utils/userMessages";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Building2, Check, CircleOff, Loader2, Pencil, Plus, RefreshCw, Search, X } from "lucide-react";
@@ -5,7 +6,7 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
-import { ERPFeatureStatus, ERPTabs } from "../components/ERPDesignSystem";
+import { ERPFeatureStatus } from "../components/ERPDesignSystem";
 
 type UnitType = "pesantren" | "sekolah" | "klinik" | "usaha" | "yayasan" | "lainnya";
 type UnitStatus = "active" | "inactive";
@@ -443,7 +444,8 @@ export function SupabaseEnterpriseUnitsManager() {
       {error && <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
       {notice && <div role="status" className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200"><Check className="mt-0.5 h-4 w-4 shrink-0" /><span>{notice}</span></div>}
 
-      {visibleTabs.length === 0 ? <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">Akses ke bagian Manajemen Multi-Unit belum diberikan.</p> : <ERPTabs tabs={visibleTabs} value={effectiveTab} onChange={(id) => { setPendingUnitAssignment(null); setActiveTab(id as EnterpriseTab); }} ariaLabel="Bagian Manajemen Multi-Unit" />}
+      {visibleTabs.length === 0 && <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">Akses ke bagian Manajemen Multi-Unit belum diberikan.</p>}
+      {visibleTabs.length > 0 && <ERPSectionNavigation label="Bagian Manajemen Multi-Unit" items={groupERPSections(visibleTabs, { "Ringkasan": ["dashboard", "analytics"], "Pengelolaan Unit": ["registry", "transfers", "billing"] })} value={effectiveTab} onChange={(id) => { setPendingUnitAssignment(null); setActiveTab(id as EnterpriseTab); }}>
 
       {effectiveTab === "dashboard" ? <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
@@ -599,6 +601,7 @@ export function SupabaseEnterpriseUnitsManager() {
             })}</tbody></table></div>}
         </section>
       </div> : null}
+      </ERPSectionNavigation>}
     </section>
   );
 }
