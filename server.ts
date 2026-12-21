@@ -353,6 +353,8 @@ import {
 import {
   adjustSupabaseGeneralAffairsStock,
   getSupabaseGeneralAffairsSnapshot,
+  getGaProcurementSnapshot,
+  mutateGaProcurement,
   manageSupabaseGeneralAffairsFacility,
   manageSupabaseGeneralAffairsInventory,
   SupabaseGeneralAffairsError,
@@ -2477,6 +2479,54 @@ async function startServer() {
       code: "LEGACY_ARCHIVE_IMPORT_REMOVED",
       error: "Impor arsip lama telah dihentikan. Buat data awal langsung melalui modul ERP.",
     });
+  });
+
+  app.get("/api/ga/procurement", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      requireGeneralAffairsPermission(actor, "ga.tab.procurement");
+      const prices = isRolePermissionAllowed(actor.role as UserRole, "ga.field.procurement-prices", actor.modulePermissions);
+      return res.json(await getGaProcurementSnapshot(actor.tenantId, prices));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.post("/api/ga/procurement", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, string> = { create: "ga.action.request-procurement",
+        approve: "ga.action.review-procurement", reject: "ga.action.review-procurement",
+        issue: "ga.action.issue-procurement", receive: "ga.action.receive-procurement", cancel: "ga.action.review-procurement" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan pengadaan tidak valid." });
+      requireGeneralAffairsPermission(actor, "ga.tab.procurement");
+      requireGeneralAffairsPermission(actor, permission as RolePermissionId);
+      if (["approve", "reject"].includes(req.body.payload.action)) requireGeneralAffairsPermission(actor, "ga.field.procurement-prices");
+      if (req.body.payload.action === "receive") requireGeneralAffairsPermission(actor, "ga.action.adjust-stock");
+      return res.json(await mutateGaProcurement(actor.tenantId, actor.uid, actor.role, req.body.requestId, req.body.payload));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.post("/api/ga/procurement/suppliers", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      const gaActor = await loadGeneralAffairsActor(uid);
+      requireGeneralAffairsPermission(gaActor, "ga.action.review-procurement");
+      requireGeneralAffairsPermission(gaActor, "ga.field.procurement-prices");
+      const actor = await loadAccountingActor(uid);
+      accountingPermission(actor, "erp.action.manage-accounting");
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      const payload = { action: "create_supplier", entityId: req.body?.entityId, code: req.body?.code, name: req.body?.name };
+      return res.json(await mutateAccountingPayable(actor, payload, req.body?.requestId));
+    } catch (error) {
+      if (error instanceof AccountingError) return res.status(error.status).json({ error: error.message });
+      return generalAffairsRouteError(res, error);
+    }
   });
 
   app.get("/api/ga/assets-snapshot", limitExpensiveRead, requireAuth, async (req, res) => {

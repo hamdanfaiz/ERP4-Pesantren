@@ -65,7 +65,7 @@ assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visi
 const retiredModule = "ecosystem" as ModuleId;
 
 const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));
-assert.equal(generalAffairsPermissionIds.length, 12, "the General Affairs permission matrix stays explicit and complete");
+assert.equal(generalAffairsPermissionIds.length, 18, "the General Affairs permission matrix stays explicit and complete");
 assert.equal(isModuleAssignableToRole("Pegawai", "ga"), false, "General Affairs remains outside the operational staff module ceiling");
 for (const permissionId of generalAffairsPermissionIds) {
   assert.equal(isRolePermissionAssignable("Pegawai", permissionId), false);
@@ -909,7 +909,7 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
   const block = apiSource.slice(start, nextRoute < 0 ? undefined : nextRoute);
   for (const permission of permissions) {
     const token = [
-      "loadGeneralAffairsActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot",
+      "loadGeneralAffairsActor", "loadAccountingActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot",
       "hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions", "canReadAcademicStudentRoster",
       "hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions", "listSupabaseBoardingSnapshot",
       "getSupabaseBoardingAttendance", "listSupabaseBoardingDiscipline", "listSupabaseBoardingPermits",
@@ -946,6 +946,14 @@ assertRoutePermissions('app.post("/api/ga/inventory"', [
   "loadGeneralAffairsActor", "ga.action.archive-inventory", "ga.action.manage-inventory", "ga.field.inventory-costs",
 ]);
 assertRoutePermissions('app.post("/api/ga/stock-adjustments"', ["loadGeneralAffairsActor", "ga.action.adjust-stock"]);
+assertRoutePermissions('app.get("/api/ga/procurement"', ["loadGeneralAffairsActor", "ga.tab.procurement", "ga.field.procurement-prices"]);
+assertRoutePermissions('app.post("/api/ga/procurement"', ["loadGeneralAffairsActor", "ga.tab.procurement",
+  "ga.action.request-procurement", "ga.action.review-procurement", "ga.action.issue-procurement",
+  "ga.action.receive-procurement", "ga.action.adjust-stock", "ga.field.procurement-prices"]);
+assertRoutePermissions('app.post("/api/ga/procurement/suppliers"', ["loadGeneralAffairsActor", "loadAccountingActor",
+  "ga.action.review-procurement", "erp.action.manage-accounting", "erp.field.accounting-amounts"]);
+assert.equal(isRolePermissionAllowed("Admin", "ga.action.review-procurement", { "ga.tab.procurement": false }), false);
+assert.equal(isRolePermissionAllowed("Santri", "ga.action.receive-procurement", { "ga.action.receive-procurement": true }), false);
 const generalAffairsGuardStart = apiSource.indexOf("const requireGeneralAffairsPermission");
 const generalAffairsGuardEnd = apiSource.indexOf("\n  app.", generalAffairsGuardStart);
 assert.ok(generalAffairsGuardStart >= 0 && apiSource.slice(generalAffairsGuardStart, generalAffairsGuardEnd).includes(

@@ -10,6 +10,7 @@ import { AlertCircle, Box, CalendarDays, Car, ClipboardList, Coffee, Database, L
 const AssetsInventory = lazy(() => import("./SupabaseGeneralAffairsAssets").then((module) => ({ default: module.SupabaseGeneralAffairsAssets })));
 const FacilityBooking = lazy(() => import("../components/FacilityBooking").then((module) => ({ default: module.FacilityBooking })));
 const FacilityOps = lazy(() => import("./SupabaseBoardingFacilityOpsManager").then((module) => ({ default: module.SupabaseBoardingFacilityOpsManager })));
+const Procurement = lazy(() => import("../components/GaProcurementWorkspace").then(module => ({ default: module.GaProcurementWorkspace })));
 
 type Tab = "master" | "maintenance" | "assets" | "booking" | "procurement" | "fleet" | "housekeeping" | "kitchen";
 type Facility = { id: string; asset_code: string; name: string; category: string; location: string; condition: string; status: string; custodian: string };
@@ -22,7 +23,7 @@ const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "maintenance", label: "Tiket & Pemeliharaan", icon: <ClipboardList className="h-4 w-4" /> },
   { id: "assets", label: "Aset & Inventaris", icon: <Box className="h-4 w-4" /> },
   { id: "booking", label: "Pemesanan Fasilitas", icon: <CalendarDays className="h-4 w-4" /> },
-  { id: "procurement", label: "Procurement", icon: <ShoppingCart className="h-4 w-4" /> },
+  { id: "procurement", label: "Pengadaan", icon: <ShoppingCart className="h-4 w-4" /> },
   { id: "fleet", label: "Fleet & Logistik", icon: <Car className="h-4 w-4" /> },
   { id: "housekeeping", label: "Housekeeping", icon: <CalendarDays className="h-4 w-4" /> },
   { id: "kitchen", label: "Kitchen & Catering", icon: <Coffee className="h-4 w-4" /> },
@@ -144,7 +145,8 @@ export function SupabaseGeneralAffairManager() {
     if (tab.id === "maintenance") return canUseFacilityOps;
     if (tab.id === "housekeeping") return canUseFacilityOps && canReadFacilityAudits;
     if (tab.id === "booking" || tab.id === "fleet") return canReadFacilities;
-    if (tab.id === "procurement" || tab.id === "kitchen") return canReadInventory;
+    if (tab.id === "procurement") return can("ga.tab.procurement");
+    if (tab.id === "kitchen") return canReadInventory;
     return false;
   });
   const selectedTab = visibleTabs.some((tab) => tab.id === activeTab) ? activeTab : visibleTabs[0]?.id;
@@ -160,7 +162,9 @@ export function SupabaseGeneralAffairManager() {
       : selectedTab === "maintenance" || selectedTab === "housekeeping" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat tiket & audit fasilitas…</div>}><FacilityOps /></Suspense>
       : selectedTab === "assets" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat register aset pesantren…</div>}><AssetsInventory /></Suspense>
       : selectedTab === "booking" ? <Suspense fallback={<div role="status" className="rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900">Memuat pemesanan fasilitas pesantren…</div>}><FacilityBooking /></Suspense>
-      : selectedTab === "procurement" ? <GaLinkedPanel mode="procurement" canAdjustStock={canAdjustStock} />
+      : selectedTab === "procurement" ? <div className="space-y-5"><Suspense fallback={<p role="status">Memuat pengadaan…</p>}><Procurement /></Suspense>
+        {canReadInventory && <details><summary className="cursor-pointer text-sm font-semibold">Kebutuhan stok dan restock</summary>
+          <div className="mt-3"><GaLinkedPanel mode="procurement" canAdjustStock={canAdjustStock} /></div></details>}</div>
       : selectedTab === "fleet" ? <GaLinkedPanel mode="fleet" canAdjustStock={canAdjustStock} />
       : <GaLinkedPanel mode="kitchen" canAdjustStock={canAdjustStock} />}
     </ERPSectionNavigation>
