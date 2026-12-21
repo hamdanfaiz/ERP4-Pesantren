@@ -26,19 +26,22 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
     const strip = tabStrip.current;
     if (!strip) return;
     const update = () => setScroll({ left: strip.scrollLeft > 1, right: strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1 });
-    const observer = new ResizeObserver(update);
-    observer.observe(strip); strip.addEventListener("scroll", update, { passive: true }); update();
-    return () => { observer.disconnect(); strip.removeEventListener("scroll", update); };
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : undefined;
+    observer?.observe(strip); strip.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update); update();
+    return () => { observer?.disconnect(); strip.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
   }, [groups.length]);
   useEffect(() => {
     const strip = tabStrip.current;
     const selected = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!strip || !selected) return;
     const bounds = strip.getBoundingClientRect(), tab = selected.getBoundingClientRect();
-    if (tab.left < bounds.left) strip.scrollBy({ left: tab.left - bounds.left, behavior: "smooth" });
-    else if (tab.right > bounds.right) strip.scrollBy({ left: tab.right - bounds.right, behavior: "smooth" });
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    if (tab.left < bounds.left) strip.scrollBy({ left: tab.left - bounds.left, behavior });
+    else if (tab.right > bounds.right) strip.scrollBy({ left: tab.right - bounds.right, behavior });
   }, [activeGroup]);
-  const move = (direction: number) => tabStrip.current?.scrollBy({ left: direction * 200, behavior: "smooth" });
+  const move = (direction: number) => tabStrip.current?.scrollBy({ left: direction * 200,
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   const selectGroup = (group: string) => {
     const members = items.filter(item => (item.group || "Umum") === group);
     const first = members.find(item => item.id === lastSelection.current.get(group)) || members[0];
@@ -54,7 +57,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
         </optgroup>)}
       </select>
     </div>
-    {groups.length > 0 && <div className="hidden min-w-0 items-center gap-1 rounded-xl border border-slate-300 bg-slate-50 p-1.5 dark:border-slate-700 dark:bg-slate-900 @2xl:flex">
+    {groups.length > 1 && <div className="hidden min-w-0 items-center gap-1 rounded-xl border border-slate-300 bg-slate-50 p-1.5 dark:border-slate-700 dark:bg-slate-900 @2xl:flex">
       {scroll.left && <button type="button" aria-label="Gulir tab ke kiri" onClick={() => move(-1)} className="shrink-0 rounded-lg p-2"><ChevronLeft size={18} /></button>}
       <nav ref={tabStrip} data-erp-section-groups aria-label={label} className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
       {groups.map(group => {
@@ -69,9 +72,9 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
       {scroll.right && <button type="button" aria-label="Gulir tab ke kanan" onClick={() => move(1)} className="shrink-0 rounded-lg p-2"><ChevronRight size={18} /></button>}
     </div>}
     <div className="grid min-w-0 items-start @2xl:rounded-xl @2xl:border @2xl:border-slate-200 dark:@2xl:border-slate-700 @2xl:grid-cols-[minmax(11rem,15rem)_minmax(0,1fr)]">
-      <div className="hidden border-r border-slate-200 p-3 dark:border-slate-700 @2xl:block">
+      <div className="hidden min-w-0 border-r border-slate-200 p-3 dark:border-slate-700 @2xl:block">
         <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Kategori</p>
-        <nav aria-label={label + " — kategori"} className="erp-section-navigation space-y-1">
+        <nav aria-label={label + " — kategori"} className="erp-section-navigation max-h-[65vh] space-y-1 overflow-y-auto">
           {activeItems.map(item => <button type="button" key={item.id} aria-current={value === item.id ? "page" : undefined}
             aria-pressed={value === item.id} onClick={() => onChange(item.id)}
             className={`block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium ${value === item.id
