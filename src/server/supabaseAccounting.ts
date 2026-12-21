@@ -147,6 +147,14 @@ export async function accountingLedger(actor: Actor, entity: unknown, account: u
   return rpc("accounting_ledger_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
     e: entity, acct: account, per: optionalId(period), off: n });
 }
+export async function accountingReportLedger(actor: Actor, query: Record<string, unknown>) {
+  const off = Number(query.offset || 0);
+  if (!isAccountingId(query.entity) || !isAccountingId(query.account) || !isAccountingId(query.period)
+    || !Number.isSafeInteger(off) || off < 0 || off > 2147483547) throw new AccountingError(400, "Parameter sumber laporan tidak valid.");
+  const auth = args(actor);
+  return rpc("accounting_report_ledger", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: query.entity,
+    acct: query.account, per: query.period, unit: optionalId(query.unit), row_fund: optionalId(query.fund), off });
+}
 export async function accountingDimensions(actor: Actor, query: Record<string, unknown>) {
   const offset = Number(query.offset || 0);
   if (!isAccountingId(query.entity) || !Number.isSafeInteger(offset) || offset < 0 || offset > 2147483547) {
