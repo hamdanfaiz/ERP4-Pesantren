@@ -306,6 +306,15 @@ try {
     await click('Pengaturan', true);
     await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
     await assertRendered('Pengaturan');
+    await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+    await waitFor(() => evaluate('Boolean(document.querySelector("main [data-erp-section-select]")?.getClientRects().length)'), 'Mobile settings selector missing.');
+    const settingsOptions = await evaluate('Array.from(document.querySelector("main [data-erp-section-select]").options, option => option.value)');
+    assert.deepEqual(settingsOptions, ['general', 'organization', 'security', 'integrations', 'mobile', 'backup']);
+    for (const value of settingsOptions) {
+      await evaluate(`(() => { const select = document.querySelector('main [data-erp-section-select]'); select.value = ${JSON.stringify(value)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await waitFor(() => evaluate(`document.querySelector('main [data-erp-section-select]')?.value === ${JSON.stringify(value)}`), 'Mobile settings section did not activate: ' + value);
+    }
+    await command('Emulation.clearDeviceMetricsOverride');
   }
   // Exercise actual sign-in and sidebar boundaries for each role and assigned staff scope.
   // Each account belongs only to this synthetic tenant and is isolated in finally.
