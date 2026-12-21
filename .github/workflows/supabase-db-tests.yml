@@ -702,6 +702,9 @@ jobs:
       - name: Verify local synthetic UAT inventaris dan Marketplace
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-inventory-marketplace-uat-http.mjs
 
+      - name: Verify local synthetic UAT pengadaan dan penerimaan
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-ga-procurement-uat-http.mjs
+
       - name: Verify local synthetic UAT Analitik dan batas izin
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-intelligence-rbac-uat-http.mjs
 
