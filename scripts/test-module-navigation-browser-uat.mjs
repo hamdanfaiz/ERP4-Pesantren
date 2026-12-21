@@ -41,7 +41,7 @@ assert.equal(typeof WebSocket, 'function', 'Node.js 22 or newer is required.');
 
 const labels = ['Dashboard', 'Master Data', 'Users', 'PPDB', 'CBT', 'Tahfidz', 'Boarding',
   'Academic', 'LMS', 'Library', 'Finance & Billing', 'Communications', 'Clinic', 'Canteen', 'Laundry',
-  'Multi-unit', 'Finance & Budget', 'HCM', 'Asset', 'E-Document', 'Alumni', 'Donor', 'ZIZWAF',
+  'Multi-unit', 'Accounting', 'HCM', 'Asset', 'E-Document', 'Alumni', 'Donor', 'ZIZWAF',
   'Marketplace', 'Research Center'];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(check, message, timeout = 30000) {
@@ -220,6 +220,49 @@ try {
         `Tab ${tabName} did not activate in ${label}.`);
       await assertRendered(`${label} / ${tabName}`);
       tabsChecked++;
+    }
+    // Exercise the vertical section menu and its mobile select.
+    const sectionControls = () => evaluate("(" + (() => {
+      const nav = document.querySelector("main .erp-section-navigation");
+      const select = document.querySelector("main [data-erp-section-select]");
+      if (nav && nav.getClientRects().length) return Array.from(nav.querySelectorAll("button")).map(b => b.textContent.trim());
+      return select ? Array.from(select.options).map(o => o.textContent.trim()) : [];
+    }).toString() + ")()");
+    const selectSection = name => evaluate("(" + (name => {
+      const nav = document.querySelector("main .erp-section-navigation");
+      const select = document.querySelector("main [data-erp-section-select]");
+      if (nav && nav.getClientRects().length) {
+        const button = Array.from(nav.querySelectorAll("button")).find(b => b.textContent.trim() === name);
+        if (!button) return false;
+        button.click(); return true;
+      }
+      const option = select && Array.from(select.options).find(o => o.textContent.trim() === name);
+      if (!option) return false;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(select, option.value);
+      select.dispatchEvent(new Event("change", { bubbles: true })); return true;
+    }).toString() + ")(" + JSON.stringify(name) + ")");
+    const checkedSections = new Set();
+    const sectionQueue = await sectionControls();
+    for (let index = 0; index < sectionQueue.length && index < 60; index++) {
+      const name = sectionQueue[index];
+      if (checkedSections.has(name)) continue;
+      if (!await selectSection(name)) {
+        assert.ok(await selectSection("Akuntansi"), "Section disappeared in " + label);
+        assert.ok(await selectSection(name), "Section could not be opened in " + label);
+      }
+      await waitFor(async () => {
+        const current = await evaluate("(" + (() => {
+          const nav = document.querySelector("main .erp-section-navigation");
+          const select = document.querySelector("main [data-erp-section-select]");
+          return nav && nav.getClientRects().length
+            ? nav.querySelector('[aria-current="page"]')?.textContent.trim()
+            : select?.selectedOptions[0]?.textContent.trim();
+        }).toString() + ")()");
+        return current === name || (name === "Akuntansi" && current === "Bagan Akun & Periode");
+      }, "Section did not activate: " + label + " / " + name);
+      await assertRendered(label + " / " + name);
+      checkedSections.add(name); tabsChecked++;
+      for (const next of await sectionControls()) if (!sectionQueue.includes(next)) sectionQueue.push(next);
     }
   }
   if (target === 'local') {

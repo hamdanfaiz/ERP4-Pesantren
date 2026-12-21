@@ -3,7 +3,8 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
-import { ERPLoadingSkeleton, ERPTabs } from "./ERPDesignSystem";
+import { ERPLoadingSkeleton } from "./ERPDesignSystem";
+import { ERPSectionNavigation, type ERPSectionItem } from "./ERPSectionNavigation";
 import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { PayrollRegister } from "./PayrollRegister";
 import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
@@ -26,6 +27,14 @@ import { privateEntityComparativeTable, privateEntityReport } from "../utils/acc
 import { prepareAccountingDraftBatch } from "../lib/accountingDraftBatch";
 import { planAccountingAccruals } from "../lib/accountingAccrualPlan";
 import { planAccountingDonations } from "../lib/accountingDonationPlan";
+
+const accountingGroup = (id: string) => {
+  if (["masters", "dimensions"].includes(id)) return "Pengaturan";
+  if (["journals", "balance", "ledger", "bank"].includes(id)) return "Buku & Rekonsiliasi";
+  if (["reports", "presentation", "consolidation", "funds"].includes(id)) return "Laporan";
+  if (["tax", "payroll", "payables", "assets", "budget"].includes(id)) return "Pengelolaan";
+  return "Jurnal Lintas Modul";
+};
 
 type Row = Record<string, any>;
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
@@ -68,7 +77,10 @@ function Select({ value, onChange, items, placeholder }: {
     <option value="">{placeholder}</option>{items.map((x) => <option key={x.id} value={x.id}>{x.code ? x.code + " · " : ""}{x.name}</option>)}
   </select>;
 }
-export function AccountingWorkspace() {
+export function AccountingWorkspace({ sectionLinks = [], onSectionLink }: {
+  sectionLinks?: readonly ERPSectionItem[];
+  onSectionLink?: (id: string) => void;
+} = {}) {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const amounts = can("erp.field.accounting-amounts");
@@ -191,8 +203,11 @@ export function AccountingWorkspace() {
         <button className={field} onClick={() => reload().catch((e) => setError(e.message))}>Muat ulang</button>
       </div>
     </div>
-    <ERPTabs ariaLabel="Bagian Akuntansi" value={tab} onChange={(v) => { setTab(v); setForm({}); setNotice(""); setError(""); }}
-      tabs={[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
+    <ERPSectionNavigation label="Bagian Akuntansi" value={tab} onChange={(v) => {
+      if (sectionLinks.some(item => item.id === v)) { onSectionLink?.(v); return; }
+      setTab(v); setForm({}); setNotice(""); setError("");
+    }}
+      items={[...sectionLinks, ...[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
         ...(amounts ? [{ id: "balance", label: "Neraca Saldo" }, { id: "ledger", label: "Buku Besar" }, { id: "reports", label: "Laporan Keuangan" }, { id: "bank", label: "Pencocokan Bank" }] : []),
         ...(amounts ? [{ id: "dimensions", label: "Pusat Biaya & Proyek" }] : []),
         ...(amounts && can("erp.field.consolidation-data") ? [{ id: "consolidation", label: "Konsolidasi" }] : []),
@@ -208,7 +223,7 @@ export function AccountingWorkspace() {
         ...(cooperativeAccess ? [{ id: "cooperative", label: "Jurnal Koperasi" }] : []),
         ...(sppAccess ? [{ id: "spp", label: "Pratinjau SPP" }] : []),
         ...(sppAccess ? [{ id: "savings", label: "Tabungan Santri" }] : []),
-        ...(donationAccess ? [{ id: "donations", label: "Jurnal Donasi" }] : [])]} />
+        ...(donationAccess ? [{ id: "donations", label: "Jurnal Donasi" }] : [])].map(item => ({ ...item, group: accountingGroup(item.id) }))]}>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
     {tab === "masters" && <div className="space-y-4">
@@ -344,6 +359,7 @@ export function AccountingWorkspace() {
     {tab === "cooperative" && cooperativeAccess && <CooperativePosting key={entity} entity={entity} accounts={postingAccounts}
       units={data.units.filter(u => u.entityId === entity)} onChanged={reload} />}
     {tab === "donations" && donationAccess && <DonationPosting key={entity} entity={entity} accounts={postingAccounts} funds={data.funds} />}
+    </ERPSectionNavigation>
   </section>;
 }
 

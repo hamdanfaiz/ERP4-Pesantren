@@ -65,7 +65,7 @@ export function FinanceReceivableAging({ bills, date, unit, ledger, timeZone }: 
       else downloadAccountingWorkbook(table, filename + ".xlsx");
     } catch { setError("Laporan belum dapat diunduh. Silakan coba kembali."); }
   };
-  return <details className="m-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+  return <details open className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Laporan umur piutang</summary>
     {ledger && timeZone && <label className="mt-3 flex flex-wrap items-center gap-2 text-sm">Tanggal posisi
       <input type="date" value={reportDate} max={date} onChange={event => { setError(""); setSelectedDate(event.target.value); }}

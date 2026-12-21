@@ -63,7 +63,7 @@ const MODULE_LABELS: Record<ModuleId, string> = {
   laundry: 'Laundry',
   settings: 'Pengaturan',
   enterprise: 'Multi-unit',
-  erp: 'Finance & Budget',
+  erp: 'Accounting',
   ga: 'Asset',
   alumni: 'Alumni',
   crm: 'Donor',

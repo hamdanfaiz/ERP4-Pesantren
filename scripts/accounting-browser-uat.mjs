@@ -72,7 +72,7 @@ export async function runAccountingBrowser(origin, { email, password }, { report
     }
     await click('Masuk');
     await wait(() => evaluate('Boolean(document.querySelector(".erp-sidebar-panel"))'), 'Dashboard tidak terbuka.');
-    await click('Finance & Budget'); await click('Akuntansi');
+    await click('Accounting'); await click('Akuntansi');
     await wait(() => evaluate('Boolean(document.querySelector("main")?.innerText.includes("Bagan Akun"))'), 'Akuntansi tidak terbuka.');
     // Select the fixture explicitly; another legal entity may sort first.
     const entitySelect = `Array.from(document.querySelectorAll('main select')).find(s => Array.from(s.options).some(o => o.value === ${JSON.stringify(entity)}))`;

@@ -7,7 +7,8 @@ import { AlertCircle, BookOpen, CalendarDays, Check, ClipboardList, FileText, Lo
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { SupabaseAcademicPortal } from "./SupabaseAcademicPortal";
-import { ERPLoadingSkeleton, ERPTabs } from "../components/ERPDesignSystem";
+import { ERPLoadingSkeleton } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { DiniyahRuleSettings, DiniyahScoreFields, type DiniyahRule } from "../components/DiniyahRuleSettings";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { SupabaseAcademicReportPanel } from "./SupabaseAcademicReportPanel";
@@ -819,7 +820,7 @@ export function SupabaseAcademicManager() {
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
     {notice && <div role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-200"><Check className="h-4 w-4" />{notice}</div>}
 
-    <ERPTabs tabs={visibleAcademicTabs.map((tab) => ({ ...tab, icon: <tab.icon className="h-4 w-4" /> }))} value={effectiveActiveTab} onChange={(id) => { setActiveTab(id as Tab); if (id !== "schedule") setEditingScheduleId(""); setError(""); setNotice(""); }} ariaLabel="Bagian akademik" />
+    <ERPSectionNavigation label="Bagian Akademik" items={groupERPSections(visibleAcademicTabs, { "Referensi": ["teachers", "subjects", "curricula"], "Kegiatan Belajar": ["schedule", "conflict-resolver", "attendance", "journal"], "Penilaian": ["assessment", "report-card"] })} value={effectiveActiveTab} onChange={id => { setActiveTab(id as Tab); if (id !== "schedule") setEditingScheduleId(""); setError(""); setNotice(""); }}>
     <SupabaseModuleReferenceSettings domains={["academic_subject", "academic_curriculum", "academic_assessment_type", "academic_grade_level"]} />
 
     {effectiveActiveTab === "report-card" ? <SupabaseAcademicReportPanel isAdmin={isAdmin} canExportClass={isRolePermissionAllowed(role, "academic.action.export-class-report", user?.modulePermissions)} /> : effectiveActiveTab === "conflict-resolver" ? <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
@@ -890,6 +891,7 @@ export function SupabaseAcademicManager() {
         </form>}
       </section>
     </div>}
+    </ERPSectionNavigation>
   </main>;
 }
 

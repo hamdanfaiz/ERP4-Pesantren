@@ -6,7 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { financeCashflowReport, summarizeFinanceCashflow } from "../utils/financeCashflow";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, type ERPSectionItem } from "../components/ERPSectionNavigation";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { AccountingWorkspace } from "../components/AccountingWorkspace";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
@@ -308,7 +308,7 @@ export function SupabaseFinanceBudgetManager() {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="mb-2 inline-flex rounded-lg bg-emerald-50 p-2.5 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><ClipboardList className="h-5 w-5" /></div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Finance & Budget</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Accounting</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">Susun RKAT per periode dan pantau realisasi dari pengeluaran yang disetujui serta tercatat di buku Keuangan.</p>
         </div>
         {effectiveView !== "accounting" && <button type="button" className={OUTLINE} disabled={loading || saving} onClick={() => { setLoading(true); setError(""); refresh().catch((e: any) => setError(toERPUserMessage(e, "Data anggaran belum dapat dimuat."))).finally(() => setLoading(false)); }}>
@@ -316,9 +316,11 @@ export function SupabaseFinanceBudgetManager() {
         </button>}
       </header>
 
-      <ERPTabs tabs={visibleTabs} value={effectiveView} onChange={(id) => { setView(id as BudgetTab); setError(""); setNotice(""); }} ariaLabel="Bagian Keuangan dan Anggaran" />
+      <BudgetSectionNavigation view={effectiveView} items={visibleTabs} onChange={(id) => { setView(id as BudgetTab); setError(""); setNotice(""); }}>
       {effectiveView !== "accounting" && canManagePlans && <SupabaseModuleReferenceSettings domains={["finance_expense_category"]} />}
-      {effectiveView === "accounting" && <AccountingWorkspace />}
+      {effectiveView === "accounting" && <AccountingWorkspace
+        sectionLinks={visibleTabs.filter(item => item.id !== "accounting").map(item => ({ id: "budget:" + item.id, label: item.label, group: "Anggaran dan Keuangan" }))}
+        onSectionLink={id => { setView(id.slice("budget:".length) as BudgetTab); setError(""); setNotice(""); }} />}
 
       {error && <div role="alert" className="flex gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {notice && <div role="status" className="flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"><Check className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
@@ -473,8 +475,18 @@ export function SupabaseFinanceBudgetManager() {
               </>;
           })()}
       </section> : null}
+      </BudgetSectionNavigation>
     </main>
   );
+}
+
+function BudgetSectionNavigation({ view, items, onChange, children }: {
+  view: BudgetTab; items: readonly ERPSectionItem[]; onChange: (id: string) => void; children: React.ReactNode;
+}) {
+  if (view === "accounting") return <>{children}</>;
+  return <ERPSectionNavigation label="Bagian Accounting" items={items} value={view} onChange={onChange}>
+    {children}
+  </ERPSectionNavigation>;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {

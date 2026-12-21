@@ -34,7 +34,7 @@ export function FinanceWaiverManager({ bills, fees, actor, manage, submit, revie
     if (why.length >= 3 && why.length <= 1000 && window.confirm("Simpan keputusan pembebasan ini?"))
       void mutate({ action, id, reason: why });
   };
-  return <details className="rounded-xl border border-slate-500/40 p-4">
+  return <details open className="rounded-xl border border-slate-500/40 p-4">
     <summary className="cursor-pointer font-semibold">Pembebasan tagihan</summary>
     <div className="mt-4 space-y-4">
       <p className="text-sm">Pembebasan penuh memerlukan kebijakan aktif dan persetujuan pengguna lain. Tagihan yang sudah dibayar atau memiliki riwayat gateway tidak dapat dibebaskan.</p>

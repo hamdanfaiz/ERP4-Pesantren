@@ -34,7 +34,7 @@ export const MENU_GROUPS = [
   ] },
   { label: "Resource Management", items: [
     { id: "enterprise", label: "Multi-unit", icon: Building2 },
-    { id: "erp", label: "Finance & Budget", icon: PieChart },
+    { id: "erp", label: "Accounting", icon: PieChart },
     { id: "hris", label: "HCM", icon: Briefcase },
     { id: "ga", label: "Asset", icon: Wrench },
     { id: "document", label: "E-Document", icon: FileBox },

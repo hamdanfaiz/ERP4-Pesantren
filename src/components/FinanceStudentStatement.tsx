@@ -30,7 +30,7 @@ export function FinanceStudentStatement({ bills, ledger, date, timeZone, unit }:
       else downloadAccountingWorkbook(table, "mutasi-tagihan-" + until + ".xlsx");
     } catch { setError("Laporan belum dapat diunduh. Silakan coba kembali."); }
   }
-  return <details className="m-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+  return <details open className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Mutasi tagihan per santri</summary>
     <div className="mt-3 grid gap-3 sm:grid-cols-3">
       <label className="text-sm">Santri / calon santri<select value={name ? subject : ""} onChange={e => { setSubject(e.target.value); setError(""); }}

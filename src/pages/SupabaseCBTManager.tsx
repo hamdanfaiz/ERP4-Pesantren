@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Activity, AlertCircle, BookOpen, Boxes, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, ClipboardList, Eye, Loader2, Plus, Radio, RefreshCw, ShieldCheck, SlidersHorizontal, Users, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
-import { ERPTabs } from "../components/ERPDesignSystem";
+import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { CbtParticipantCards } from "../components/CbtParticipantCards";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { buildCbtCalendarGrid, cbtTenantMonthKey, groupCbtExamsByTenantDate, shiftCbtCalendarMonth } from "../lib/cbtCalendar";
@@ -949,7 +949,8 @@ export function SupabaseCBTManager() {
     </div>}
     {canReadDashboard && summaryError && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">{summaryError}</div>}
 
-    {visibleTabs.length > 0 ? <ERPTabs tabs={visibleTabs} value={tab} onChange={(id) => { setTab(id as Tab); setError(""); setNotice(""); }} ariaLabel="Bagian Ujian Berbasis Komputer" /> : <div role="note" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">Bagian CBT belum diberikan untuk akun ini.</div>}
+    <ERPSectionNavigation label="Bagian Ujian Berbasis Komputer" items={groupERPSections(visibleTabs, { "Ringkasan": ["dashboard", "calendar"], "Persiapan": ["packages", "questions"], "Pelaksanaan": ["exams", "monitor"], "Evaluasi": ["results"], "Pengaturan": ["settings", "import"] })} value={tab} onChange={id => { setTab(id as Tab); setError(""); setNotice(""); }}>
+    {visibleTabs.length === 0 && <div role="note" className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">Bagian CBT belum diberikan untuk akun ini.</div>}
     {canManageSettings && <SupabaseModuleReferenceSettings domains={["cbt_question_template"]} />}
 
     {tab === "dashboard" && <div className="space-y-5">
@@ -1230,5 +1231,6 @@ export function SupabaseCBTManager() {
         </footer>
       </div>
     </div>}
+    </ERPSectionNavigation>
   </main>;
 }
