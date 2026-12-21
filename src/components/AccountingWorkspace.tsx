@@ -268,6 +268,8 @@ export function AccountingWorkspace() {
       {manage && entity && <div className={panel}><h3 className="font-semibold">Hubungkan unit organisasi</h3>
         <Select value={form.unitId || ""} onChange={(v) => set("unitId", v)} items={data.units.filter((u) => !u.entityId)} placeholder="Pilih unit" /> {submit("link_unit")}</div>}
     </div>}
+    {tab !== "masters" && !entity && <p className={panel}>Buat atau pilih badan hukum pada Bagan Akun &amp; Periode untuk membuka bagian ini.</p>}
+    {entity && <>
     {tab === "journals" && <div className="space-y-4">
       {create && entity && <div className={panel}><h3 className="font-semibold">Buat rancangan jurnal</h3>
         <div className="flex flex-wrap items-end gap-3">{input("date", "Tanggal", "date")}{input("description", "Uraian")}
@@ -327,7 +329,6 @@ export function AccountingWorkspace() {
       dimensions={data.dimensions || []} />}
     {tab === "consolidation" && amounts && can("erp.field.consolidation-data") && entity && <ConsolidationWorkspace key={entity + ":" + period} parent={entity}
       entities={data.entities} accounts={data.accounts} period={data.periods.find(p => p.id === period)} />}
-    {tab === "presentation" && amounts && !entity && <p className={panel}>Buat atau pilih badan hukum untuk menampilkan penyajian laporan.</p>}
     {tab === "presentation" && amounts && entity && <PresentationReport key={entity} entity={entity} period={period}
       periods={data.periods} accounts={postingAccounts} dimensions={data.dimensions} />}
     {tab === "tax" && amounts && <TaxRegister key={entity + ":" + period} entity={entity}
@@ -356,6 +357,7 @@ export function AccountingWorkspace() {
     {tab === "cooperative" && cooperativeAccess && <CooperativePosting key={entity} entity={entity} accounts={postingAccounts}
       units={data.units.filter(u => u.entityId === entity)} onChanged={reload} />}
     {tab === "donations" && donationAccess && <DonationPosting key={entity} entity={entity} accounts={postingAccounts} funds={data.funds} />}
+    </>}
     </ERPSectionNavigation>
   </section>;
 }
