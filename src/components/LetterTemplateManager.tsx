@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { listLetterTemplates, listLetterTemplateHistory, saveLetterTemplate, type TenantLetterTemplate } from "../services/documentLetterTemplates";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { LetterPrintPreview } from "./LetterPrintPreview";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700 disabled:opacity-50";
 
 export function LetterTemplateManager() {
+  const letterhead = useReportLetterhead();
   const [templates, setTemplates] = useState<TenantLetterTemplate[]>([]);
   const [draft, setDraft] = useState({ id: "", version: 0, name: "", body: "", active: true });
   const [busy, setBusy] = useState(true);
@@ -12,6 +15,7 @@ export function LetterTemplateManager() {
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState<TenantLetterTemplate[]>([]);
   const [historyError, setHistoryError] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
   const pending = useRef<{ signature: string; requestId: string } | undefined>(undefined);
   const refresh = async () => setTemplates(await listLetterTemplates());
   useEffect(() => {
@@ -74,6 +78,10 @@ export function LetterTemplateManager() {
             onChange={e => setDraft({ ...draft, body: e.target.value })} /></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.active}
           onChange={e => setDraft({ ...draft, active: e.target.checked })} />Aktif untuk surat baru</label>
+        <details className="space-y-3" onToggle={event => setPreviewOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer text-sm font-semibold">Pratinjau templat</summary>
+          {previewOpen && <LetterPrintPreview letterhead={letterhead} title={draft.name} body={draft.body} />}
+        </details>
         <button type="submit" className={button} disabled={busy || draft.name.trim().length < 2 || !draft.body.trim()}>Simpan versi templat</button>
       </form>}
       {draft.version > 0 && <details className="text-sm">

@@ -26,6 +26,7 @@ const bundle = await build({
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
     import { documentLetterTable } from "./src/lib/documentLetter";
+    import { LetterPrintPreview } from "./src/components/LetterPrintPreview";
     import { reportLetterhead, entityReportLetterhead } from "./src/utils/reportLetterhead";
     import { PrintableCardFace, cardStyles, printCardGrid } from "./src/components/PrintableCardsDialog";
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
@@ -52,6 +53,8 @@ const bundle = await build({
       approval:{name:"Admin Persetujuan",at:"2026-12-21T00:00:00Z"},
       body:"Dengan hormat,\\n\\nHadir pada hari Senin."},{name:"Pesantren Uji"});
     createRoot(document.getElementById("root")).render(<>
+      <div id="letter-preview"><LetterPrintPreview letterhead={branded} title="Pratinjau Uji" number="001/UJI"
+        recipient="Wali Uji" body={"Isi <b>surat</b>"} approvedBy="Admin Persetujuan" /></div>
       <div id="monthly"><Pph21MonthlyEstimator /></div><div id="annual"><Pph21AnnualEstimator /></div>
       <div id="pph23"><Pph23Estimator /></div><div id="ppn"><PpnEstimator /></div>
       <div id="pph-final-rent"><PphFinalRentEstimator /></div>
@@ -147,6 +150,10 @@ try {
   await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  await wait(() => evaluate('Boolean(document.querySelector("#letter-preview img")?.src.startsWith("data:image/png"))'), "Logo pratinjau surat");
+  const previewText = await evaluate('document.querySelector("#letter-preview").textContent');
+  assert.match(previewText, /Pratinjau Uji/); assert.match(previewText, /001\/UJI/);
+  assert.match(previewText, /Isi <b>surat<\/b>/); assert.match(previewText, /Admin Persetujuan/);
   await evaluate('document.querySelector("#letterhead button").click()');
   const printedHead = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.querySelector("header").textContent');
   assert.match(printedHead, /Pesantren Uji/); assert.match(printedHead, /Jalan Uji/); assert.match(printedHead, /uji@example.invalid/);
