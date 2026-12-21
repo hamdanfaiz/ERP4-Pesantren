@@ -1,13 +1,15 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { type PrintableCard, walletCardReference } from "../lib/printableCard";
+import { notifyPrintFailure, prepareReportLogo } from "../utils/reportLogo";
 
 export const cardStyles = `
   .erp-card-grid { display:grid; grid-template-columns:repeat(auto-fit,85.6mm); gap:5mm; }
   .erp-card { box-sizing:border-box; width:85.6mm; height:54mm; overflow:hidden; border:1px solid #b7c9c2;
     border-radius:2mm; background:#fff; color:#17382e; font-family:Arial,sans-serif; display:flex; flex-direction:column; }
-  .erp-card-head { background:#075c48; color:#fff; padding:3mm 4mm; font-size:10pt; font-weight:700; line-height:1.2; }
+  .erp-card-head { background:#075c48; color:#fff; padding:3mm 4mm; font-size:10pt; font-weight:700; line-height:1.2; display:flex; gap:2mm; align-items:center; }
+  .erp-card-logo { width:8mm; height:8mm; object-fit:contain; flex:none; }
   .erp-card-body { padding:3mm 4mm; display:flex; gap:3mm; flex:1; align-items:center; min-width:0; }
   .erp-card-text { flex:1; min-width:0; overflow-wrap:anywhere; }
   .erp-card-kind { color:#076449; font-size:8pt; font-weight:700; text-transform:uppercase; }
@@ -32,15 +34,19 @@ export function printCardGrid(grid: HTMLElement) {
   doc.head.appendChild(style); doc.body.appendChild(doc.importNode(grid, true));
   const cleanup = () => frame.remove();
   win.addEventListener("afterprint", cleanup, { once: true });
-  window.setTimeout(() => { if (frame.isConnected) { try { win.focus(); win.print(); } catch { cleanup(); } } }, 100);
+  const start = () => window.setTimeout(() => { if (frame.isConnected) { try { win.focus(); win.print(); } catch (error) { cleanup(); notifyPrintFailure(error); } } }, 100);
+  if (doc.images.length) {
+    void Promise.all(Array.from(doc.images, image => image.decode())).then(start)
+      .catch(error => { cleanup(); notifyPrintFailure(error); });
+  } else start();
   window.setTimeout(cleanup, 120000);
 }
 
-export function PrintableCardFace({ card, institution, design }: { card: PrintableCard; institution: string; design: "green" | "blue" }) {
+export function PrintableCardFace({ card, institution, design, logo }: { card: PrintableCard; institution: string; design: "green" | "blue"; logo?: string }) {
   const labels = { student: "Kartu Santri", alumni: "Kartu Alumni", wallet: "Kartu Dompet Santri" };
   const reference = card.kind === "wallet" ? walletCardReference(card.walletId || "") : undefined;
   return <article className={"erp-card" + (design === "blue" ? " erp-card-alt" : "")}>
-    <div className="erp-card-head">{institution}</div>
+    <div className="erp-card-head">{logo && <img className="erp-card-logo" src={logo} alt="" />}<span>{institution}</span></div>
     <div className="erp-card-body"><div className="erp-card-text"><div className="erp-card-kind">{labels[card.kind]}</div>
       <div className="erp-card-name">{card.name}</div><div className="erp-card-meta">{card.number}</div>
       {card.detail && <div className="erp-card-meta">{card.detail}</div>}</div>
@@ -54,7 +60,19 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
   const grid = useRef<HTMLDivElement>(null);
   const [design, setDesign] = useState<"green" | "blue">("green");
   const [error, setError] = useState("");
+  const [logo, setLogo] = useState<{ source: string; data: string }>();
+  useEffect(() => {
+    let active = true;
+    setLogo(undefined); setError("");
+    if (head?.logoUrl) {
+      const source = head.logoUrl;
+      prepareReportLogo(source).then(result => { if (active) setLogo({ source, data: result.data }); })
+        .catch(cause => { if (active) setError(cause.message); });
+    }
+    return () => { active = false; };
+  }, [head?.logoUrl]);
   const valid = !!head && cards.length > 0 && cards.length <= 100
+    && (!head.logoUrl || logo?.source === head.logoUrl)
     && cards.every(c => c.name.trim() && c.number.trim() && (c.kind !== "wallet" || !!walletCardReference(c.walletId || "")));
   function print() {
     if (!valid || !grid.current) return;
@@ -70,7 +88,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
           <option value="green">Hijau lembaga</option><option value="blue">Biru lembaga</option>
         </select></label>
       <div ref={grid} className="erp-card-grid overflow-x-auto">
-        {cards.map((card, index) => <PrintableCardFace key={index} card={card} design={design} institution={head?.name || "Nama lembaga belum tersedia"} />)}
+        {cards.map((card, index) => <PrintableCardFace key={index} card={card} design={design} institution={head?.name || "Nama lembaga belum tersedia"} logo={logo && logo.source === head?.logoUrl ? logo.data : undefined} />)}
       </div>
       {!valid && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">Identitas lembaga dan nomor kartu harus tersedia. Maksimal 100 kartu per cetak.</p>}
       {error && <p role="alert">{error}</p>}

@@ -30,6 +30,10 @@ function getClient(): SupabaseClient {
   return serviceClient;
 }
 
+function documentDbRole(role: string) {
+  return role === "SuperAdmin" ? "super_admin" : String(role || "").toLowerCase();
+}
+
 function isUuid(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -84,14 +88,19 @@ export type DocumentDraft = {
 export async function readSupabaseDocumentLetter(tenantId: string, actorId: string, role: string, documentId: string) {
   if (![tenantId, actorId, documentId].every(isUuid)) throw new SupabaseDocumentError(400, "ID surat tidak valid.");
   const { data, error } = await getClient().rpc("read_tenant_document_letter", {
-    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: role.toLowerCase(), p_document_id: documentId,
+    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: documentDbRole(role), p_document_id: documentId,
   });
   if (error) throwServiceError(error, "Surat belum dapat dimuat.");
-  return data;
+  if (!data || !Number(data.version)) return data;
+  const { data: link, error: linkError } = await getClient().from("document_letter_template_links")
+    .select("template_id,template_version").eq("tenant_id", tenantId).eq("document_id", documentId)
+    .eq("letter_version", Number(data.version)).maybeSingle();
+  if (linkError) throwServiceError(linkError, "Referensi templat belum dapat dimuat.");
+  return { ...data, templateId: link?.template_id || null, templateVersion: link?.template_version || null };
 }
 
 export async function saveSupabaseDocumentLetter(tenantId: string, actorId: string, role: string, documentId: string,
-  input: { requestId?: unknown; version?: unknown; template?: unknown; body?: unknown }) {
+  input: { requestId?: unknown; version?: unknown; template?: unknown; body?: unknown; templateId?: unknown; templateVersion?: unknown }) {
   if (![tenantId, actorId, documentId, input?.requestId].every(isUuid) ||
     !Number.isSafeInteger(input?.version) || Number(input.version) < 0 ||
     !["custom", "notification", "invitation", "assignment"].includes(String(input.template)) ||
@@ -99,11 +108,57 @@ export async function saveSupabaseDocumentLetter(tenantId: string, actorId: stri
     /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(input.body)) {
     throw new SupabaseDocumentError(400, "Isi atau templat surat tidak valid.");
   }
-  const { data, error } = await getClient().rpc("save_tenant_document_letter", {
-    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: role.toLowerCase(), p_document_id: documentId,
+  if (input.templateId != null && (!isUuid(input.templateId) || !Number.isSafeInteger(input.templateVersion) || Number(input.templateVersion) < 1)) {
+    throw new SupabaseDocumentError(400, "Referensi templat tidak valid.");
+  }
+  const common = {
+    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: documentDbRole(role), p_document_id: documentId,
     p_request_id: input.requestId, p_expected_version: input.version, p_template: input.template, p_body: input.body,
-  });
+  };
+  const { data, error } = input.templateId
+    ? await getClient().rpc("save_tenant_letter_from_template", {
+      p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role), p_document_id: documentId,
+      p_request_id: input.requestId, p_expected_version: input.version, p_body: input.body,
+      p_template_id: input.templateId, p_template_version: input.templateVersion,
+    })
+    : await getClient().rpc("save_tenant_document_letter", common);
   if (error) throwServiceError(error, "Surat belum dapat disimpan.");
+  return data as { version: number; alreadyApplied: boolean };
+}
+
+export async function listSupabaseLetterTemplates(tenantId: string, actorId: string, role: string) {
+  if (![tenantId, actorId].every(isUuid)) throw new SupabaseDocumentError(400, "Tenant tidak valid.");
+  const { data, error } = await getClient().rpc("list_tenant_letter_templates", {
+    p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role),
+  });
+  if (error) throwServiceError(error, "Templat surat belum dapat dimuat.");
+  return data as Array<{ id: string; version: number; name: string; body: string; active: boolean; createdAt: string }>;
+}
+
+export async function listSupabaseLetterTemplateHistory(tenantId: string, templateId: unknown) {
+  if (!isUuid(tenantId) || !isUuid(templateId)) throw new SupabaseDocumentError(400, "ID templat tidak valid.");
+  const { data, error } = await getClient().from("document_letter_template_versions")
+    .select("template_id,version,name,body,active,created_at").eq("tenant_id", tenantId).eq("template_id", templateId)
+    .order("version", { ascending: false }).limit(100);
+  if (error) throwServiceError(error, "Riwayat templat belum dapat dimuat.");
+  return (data || []).map(row => ({ id: row.template_id, version: row.version, name: row.name,
+    body: row.body, active: row.active, createdAt: row.created_at }));
+}
+
+export async function saveSupabaseLetterTemplate(tenantId: string, actorId: string, role: string,
+  input: { id?: unknown; requestId?: unknown; version?: unknown; name?: unknown; body?: unknown; active?: unknown }) {
+  if (![tenantId, actorId, input.id, input.requestId].every(isUuid) || !Number.isSafeInteger(input.version)
+    || Number(input.version) < 0 || typeof input.active !== "boolean" || typeof input.body !== "string"
+    || !input.body.trim() || input.body.trim().length > 12000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(input.body)) {
+    throw new SupabaseDocumentError(400, "Data templat surat tidak valid.");
+  }
+  const name = requiredText(input.name, 120, "Nama templat");
+  if (name.length < 2) throw new SupabaseDocumentError(400, "Nama templat minimal dua karakter.");
+  const { data, error } = await getClient().rpc("save_tenant_letter_template", {
+    p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role), p_template_id: input.id,
+    p_request_id: input.requestId, p_expected_version: input.version, p_name: name, p_body: input.body, p_active: input.active,
+  });
+  if (error) throwServiceError(error, "Templat surat belum dapat disimpan.");
   return data as { version: number; alreadyApplied: boolean };
 }
 
@@ -134,7 +189,7 @@ export async function createSupabaseDocumentRecord(
   const { data, error } = await getClient().rpc("register_tenant_document", {
     p_tenant_id: tenantId,
     p_actor_user_id: actorId,
-    p_expected_role: String(role || "").toLowerCase(),
+    p_expected_role: documentDbRole(role),
     p_client_request_id: input.clientRequestId,
     p_document_id: documentId,
     p_document_number: null,
@@ -159,7 +214,7 @@ export async function transitionSupabaseDocument(
   const { data, error } = await getClient().rpc("transition_tenant_document", {
     p_tenant_id: tenantId,
     p_actor_user_id: actorId,
-    p_expected_role: String(role || "").toLowerCase(),
+    p_expected_role: documentDbRole(role),
     p_document_id: documentId,
     p_next_status: nextStatus,
     p_note: cleanNote,
@@ -346,7 +401,7 @@ export async function reserveSupabaseDocumentAttachmentUpload(
   const input = validateUpload(rawInput);
   const attachmentId = randomUUID();
   const { data, error } = await getClient().rpc("reserve_tenant_document_attachment_upload", {
-    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: String(role || "").toLowerCase(),
+    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: documentDbRole(role),
     p_client_request_id: input.clientRequestId, p_attachment_id: attachmentId,
     p_document_id: input.documentId, p_original_file_name: input.fileName,
     p_declared_file_size: input.fileSize, p_content_sha256: input.contentSha256,
@@ -376,7 +431,7 @@ export async function finalizeSupabaseDocumentAttachmentUpload(
     .select("attachment_id,document_id,actor_user_id,expected_role,status,declared_file_size,content_sha256,storage_path")
     .eq("tenant_id", tenantId).eq("client_request_id", clientRequestId).maybeSingle();
   if (requestError) throwServiceError(requestError, "Status lampiran belum dapat dimuat.");
-  if (!request || request.actor_user_id !== actorId || request.expected_role !== String(role || "").toLowerCase()) {
+  if (!request || request.actor_user_id !== actorId || request.expected_role !== documentDbRole(role)) {
     throw new SupabaseDocumentError(404, "Permintaan lampiran tidak ditemukan pada tenant ini.");
   }
   if (request.status === "completed") return { alreadyApplied: true, attachmentId: String(request.attachment_id) };
@@ -384,7 +439,7 @@ export async function finalizeSupabaseDocumentAttachmentUpload(
   if (!/^[0-9a-f]{64}$/.test(expectedHash)) throw new SupabaseDocumentError(503, "Sidik lampiran belum dapat dimuat.");
   const verified = await verifyStorageObject(String(request.storage_path), Number(request.declared_file_size), expectedHash);
   const { data, error } = await client.rpc("finalize_tenant_document_attachment_upload", {
-    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: String(role || "").toLowerCase(),
+    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: documentDbRole(role),
     p_client_request_id: clientRequestId, p_verified_file_size: verified.fileSize,
     p_verified_content_type: verified.contentType, p_verified_content_sha256: expectedHash,
   });

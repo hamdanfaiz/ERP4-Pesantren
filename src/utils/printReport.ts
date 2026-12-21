@@ -1,5 +1,6 @@
 import type { ExportTable } from "./accountingReportExport";
 import { letterheadDetails } from "./reportLetterhead";
+import { notifyPrintFailure, prepareReportLogo } from "./reportLogo";
 
 export function printReport(report: ExportTable) {
   printReports([report]);
@@ -23,6 +24,8 @@ export function printReports(reports: ExportTable[]) {
     @page { size: A4 ${report.orientation || (!report.letter && report.headers.length > 5 ? "landscape" : "portrait")}; margin: 16mm 14mm; }
     * { box-sizing: border-box; } body { font: 10pt/1.45 Arial, sans-serif; color: #172b25; margin: 0; }
     header { border-bottom: 2px solid #08775c; padding-bottom: 10pt; margin-bottom: 14pt; }
+    .letterhead-logo { float:left; width:18mm; height:18mm; object-fit:contain; margin:0 4mm 2mm 0; }
+    header::after { content:""; display:block; clear:both; }
     .brand { font-size: 9pt; font-weight: bold; letter-spacing: .12em; color: #08775c; }
     h1 { font-size: 20pt; margin: 6pt 0 2pt; } h2 { font-size: 13pt; margin: 15pt 0 5pt; }
     p { margin: 3pt 0; } .meta { color: #50635a; font-size: 9pt; }
@@ -41,11 +44,16 @@ export function printReports(reports: ExportTable[]) {
     const node = doc.createElement(tag); node.textContent = value; if (className) node.className = className;
     parent.appendChild(node); return node;
   };
+  const logos: Array<{ image: HTMLImageElement; source: string }> = [];
   for (const report of reports) {
   const parent = reports.length === 1 ? doc.body : doc.createElement("article");
   if (parent !== doc.body) { parent.className = "print-page"; doc.body.appendChild(parent); }
   const header = doc.createElement("header"); parent.appendChild(header);
   if (report.letterhead) {
+    if (report.letterhead.logoUrl) {
+      const image = doc.createElement("img"); image.className = "letterhead-logo"; image.alt = "";
+      header.appendChild(image); logos.push({ image, source: report.letterhead.logoUrl });
+    }
     add(header, "div", report.letterhead.name, "brand");
     letterheadDetails(report.letterhead).forEach(detail => add(header, "p", detail, "meta"));
   } else add(header, "div", "ERP4 PESANTREN", "brand");
@@ -78,6 +86,14 @@ export function printReports(reports: ExportTable[]) {
   }
   const cleanup = () => frame.remove();
   win.addEventListener("afterprint", cleanup, { once: true });
-  window.setTimeout(() => { if (frame.isConnected) { try { win.focus(); win.print(); } catch { cleanup(); } } }, 100);
+  const startPrint = () => window.setTimeout(() => { if (frame.isConnected) { try { win.focus(); win.print(); } catch (error) { cleanup(); notifyPrintFailure(error); } } }, 100);
+  if (logos.length) {
+    const prepared = new Map<string, ReturnType<typeof prepareReportLogo>>();
+    void Promise.all(logos.map(async ({ image, source }) => {
+      if (!prepared.has(source)) prepared.set(source, prepareReportLogo(source));
+      image.src = (await prepared.get(source)!).data;
+      await image.decode();
+    })).then(startPrint).catch(error => { cleanup(); notifyPrintFailure(error); });
+  } else startPrint();
   window.setTimeout(cleanup, 120000);
 }

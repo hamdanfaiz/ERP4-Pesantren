@@ -12,6 +12,7 @@ export type LetterTemplate = keyof typeof LETTER_TEMPLATES;
 export type DocumentLetter = {
   documentId: string; number: string; subject: string; date: string; sender: string | null;
   recipient: string | null; status: string; version: number; template: LetterTemplate | null; body: string | null;
+  templateId?: string | null; templateVersion?: number | null;
 };
 
 export function documentLetterTable(letter: DocumentLetter, letterhead: ReportLetterhead | undefined): ExportTable {

@@ -1,6 +1,6 @@
-export type ReportLetterhead = { name: string; address?: string; phone?: string; email?: string };
+export type ReportLetterhead = { name: string; address?: string; phone?: string; email?: string; logoUrl?: string };
 
-type OrganizationInfo = { schoolName?: string; address?: string; phone?: string; email?: string };
+type OrganizationInfo = { schoolName?: string; address?: string; phone?: string; email?: string; logoUrl?: string };
 
 const line = (value: string | undefined, limit: number) =>
   (value || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, limit);
@@ -10,7 +10,7 @@ export function reportLetterhead(info: OrganizationInfo | null | undefined): Rep
   const name = line(info.schoolName, 180);
   if (!name) return undefined;
   return { name, address: line(info.address, 500) || undefined, phone: line(info.phone, 80) || undefined,
-    email: line(info.email, 180) || undefined };
+    email: line(info.email, 180) || undefined, logoUrl: info.logoUrl?.trim() || undefined };
 }
 
 // A selected legal entity may differ from the tenant's school profile.

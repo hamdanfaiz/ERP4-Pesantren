@@ -1,6 +1,7 @@
 import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import type { compareAccountingReports } from "./accountingReportComparison";
 import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
+import { notifyPrintFailure, prepareReportLogo, type ReportLogo } from "./reportLogo";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
@@ -144,6 +145,12 @@ export async function downloadAccountingPdf(table: ExportTable, filename = "lapo
 
 export async function downloadAccountingPdfBatch(tables: ExportTable[], filename = "laporan-keuangan.pdf") {
   if (!tables.length || tables.length > 500) throw new Error("Jumlah dokumen di luar batas cetak.");
+  const logos = new Map<string, ReportLogo>();
+  try {
+    for (const source of new Set(tables.map(item => item.letterhead?.logoUrl).filter((value): value is string => !!value))) {
+      logos.set(source, await prepareReportLogo(source));
+    }
+  } catch (error) { notifyPrintFailure(error); return; }
   const orientation = (table: ExportTable) => table.orientation || (table.letter ? "portrait" : "landscape");
   const table = tables[0];
   const [{ jsPDF }, { default: autoTable }, { default: fontUrl }] = await Promise.all([
@@ -164,15 +171,24 @@ export async function downloadAccountingPdfBatch(tables: ExportTable[], filename
   const pageWidth = orientation(table) === "portrait" ? 182 : 265;
   let titleY = 15;
   if (table.letterhead) {
+    const logo = table.letterhead.logoUrl ? logos.get(table.letterhead.logoUrl) : undefined;
+    let textX = 14, textWidth = pageWidth;
+    if (logo) {
+      const scale = 18 / Math.max(logo.width, logo.height);
+      const width = logo.width * scale, height = logo.height * scale;
+      doc.addImage(logo.data, "PNG", 14 + (18 - width) / 2, 10 + (18 - height) / 2, width, height);
+      textX += 22; textWidth -= 22;
+    }
     doc.setFontSize(13);
-    const name = doc.splitTextToSize(table.letterhead.name, pageWidth) as string[];
-    doc.text(name, 14, 15);
+    const name = doc.splitTextToSize(table.letterhead.name, textWidth) as string[];
+    doc.text(name, textX, 15);
     let y = 15 + name.length * 5;
     doc.setFontSize(9);
     for (const detail of letterheadDetails(table.letterhead)) {
-      const lines = doc.splitTextToSize(detail, pageWidth) as string[];
-      doc.text(lines, 14, y); y += lines.length * 4;
+      const lines = doc.splitTextToSize(detail, textWidth) as string[];
+      doc.text(lines, textX, y); y += lines.length * 4;
     }
+    if (logo) y = Math.max(y, 31);
     doc.setDrawColor(4, 120, 87); doc.line(14, y, 14 + pageWidth, y);
     titleY = y + 7;
   }

@@ -9,6 +9,7 @@ import { tenantBusinessDate } from "../utils/businessDate";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { isRolePermissionAllowed } from "../rbac";
 import { DocumentLetterDialog } from "../components/DocumentLetterDialog";
+import { LetterTemplateManager } from "../components/LetterTemplateManager";
 
 type Direction = "incoming" | "outgoing" | "internal";
 type Status = "registered" | "in_review" | "approved" | "rejected" | "archived";
@@ -295,6 +296,8 @@ export function SupabaseDocumentManager() {
       </div>
 
       {!availableTabs.length && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">Akses tab Dokumen Digital belum diberikan kepada akun ini.</div>}
+      {canViewLetters && canPermission("document.action.manage-templates") && (activeTab === "all" || activeTab === "outgoing")
+        && <LetterTemplateManager />}
       <ERPSectionNavigation label="Bagian Dokumen Digital" value={activeTab || ""}
         items={groupERPSections(availableTabs, { "Daftar Dokumen": ["all", "incoming", "outgoing"],
           "Pengelolaan": ["approval", "archive", "ocr"] })}
