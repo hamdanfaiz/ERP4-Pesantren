@@ -5,7 +5,7 @@ import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
 export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string };
-export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
+export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
 
@@ -139,6 +139,13 @@ export function downloadAccountingWorkbook(table: ExportTable, filename = "lapor
 }
 
 export async function downloadAccountingPdf(table: ExportTable, filename = "laporan-keuangan.pdf") {
+  return downloadAccountingPdfBatch([table], filename);
+}
+
+export async function downloadAccountingPdfBatch(tables: ExportTable[], filename = "laporan-keuangan.pdf") {
+  if (!tables.length || tables.length > 500) throw new Error("Jumlah dokumen di luar batas cetak.");
+  const orientation = (table: ExportTable) => table.orientation || (table.letter ? "portrait" : "landscape");
+  const table = tables[0];
   const [{ jsPDF }, { default: autoTable }, { default: fontUrl }] = await Promise.all([
     import("jspdf"), import("jspdf-autotable"), import("../assets/fonts/Amiri-Regular.ttf?url"),
   ]);
@@ -147,12 +154,14 @@ export async function downloadAccountingPdf(table: ExportTable, filename = "lapo
   const bytes = new Uint8Array(await response.arrayBuffer());
   let binary = "";
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  const doc = new jsPDF({ orientation: table.letter ? "portrait" : "landscape" });
+  const doc = new jsPDF({ orientation: orientation(table) });
   doc.setProperties({ title: table.title, subject: table.subtitle, author: table.letterhead?.name || "ERP4 Pesantren" });
   doc.addFileToVFS("Amiri-Regular.ttf", btoa(binary));
   doc.addFont("Amiri-Regular.ttf", "Amiri", "normal");
+  for (const [index, table] of tables.entries()) {
+  if (index > 0) doc.addPage("a4", orientation(table));
   doc.setFont("Amiri", "normal");
-  const pageWidth = table.letter ? 182 : 265;
+  const pageWidth = orientation(table) === "portrait" ? 182 : 265;
   let titleY = 15;
   if (table.letterhead) {
     doc.setFontSize(13);
@@ -168,7 +177,7 @@ export async function downloadAccountingPdf(table: ExportTable, filename = "lapo
     titleY = y + 7;
   }
   doc.setFontSize(15);
-  const titleLines = table.letter ? doc.splitTextToSize(table.title, pageWidth) as string[] : [table.title];
+  const titleLines = orientation(table) === "portrait" ? doc.splitTextToSize(table.title, pageWidth) as string[] : [table.title];
   doc.text(titleLines, 14, titleY);
   if (table.letter) {
     doc.setFontSize(11);
@@ -185,13 +194,19 @@ export async function downloadAccountingPdf(table: ExportTable, filename = "lapo
     y += 4;
     for (const paragraph of table.letter.body.split(/\r?\n/)) { if (paragraph) write(paragraph); else y += 5; }
     if (table.letter.sender) { y += 6; write("Pengirim: " + table.letter.sender); }
-    doc.save(filename); return;
+    continue;
   }
   doc.setFontSize(10);
-  const subtitle = doc.splitTextToSize(table.subtitle, 265) as string[];
-  doc.text(subtitle, 14, titleY + 7);
+  const subtitle = doc.splitTextToSize(table.subtitle, pageWidth) as string[];
+  if (!table.identity?.length) doc.text(subtitle, 14, titleY + 7);
   const styles = { font: "Amiri", fontStyle: "normal" as const, overflow: "linebreak" as const };
-  autoTable(doc, { startY: titleY + 11 + subtitle.length * 4, head: [table.headers], body: table.rows.map(row => row.map(cell => cell.text)),
+  let startY = titleY + 11 + (table.identity?.length ? 0 : subtitle.length * 4);
+  if (table.identity?.length) {
+    autoTable(doc, { startY, body: table.identity.map(item => [item.label, item.value]), theme: "plain",
+      styles: { ...styles, fontSize: 10, cellPadding: 1.5 }, columnStyles: { 0: { cellWidth: 32 } } });
+    startY = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
+  }
+  autoTable(doc, { startY, head: [table.headers], body: table.rows.map(row => row.map(cell => cell.text)),
     theme: "striped", styles: { ...styles, fontSize: 8 }, headStyles: { ...styles, fillColor: [4, 120, 87] } });
   for (const section of table.sections || []) autoTable(doc, { head: [[{ content: section.title, colSpan: section.headers.length }], section.headers],
     body: section.rows.map(row => row.map(cell => cell.text)), styles: { ...styles, fontSize: 9 }, headStyles: styles });
@@ -199,5 +214,14 @@ export async function downloadAccountingPdf(table: ExportTable, filename = "lapo
     styles: { ...styles, fontSize: 9 }, headStyles: styles });
   if (table.notes) autoTable(doc, { head: [["Catatan atas laporan"]], body: [[table.notes]],
     styles: { ...styles, fontSize: 9 }, headStyles: styles, rowPageBreak: "auto" });
+  }
+  if (tables.some(item => item.identity?.length)) {
+    const pages = doc.getNumberOfPages();
+    for (let page = 1; page <= pages; page++) {
+      doc.setPage(page); doc.setFont("Amiri", "normal"); doc.setFontSize(9); doc.setTextColor(80, 99, 90);
+      doc.text("Halaman " + page + " dari " + pages, doc.internal.pageSize.getWidth() - 14,
+        doc.internal.pageSize.getHeight() - 9, { align: "right" });
+    }
+  }
   doc.save(filename);
 }

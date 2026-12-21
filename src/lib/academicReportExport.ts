@@ -9,7 +9,9 @@ export function academicReportCardTable(student: PublishedCard, term: string): E
   if (student.status !== "published" || !Array.isArray(student.lines)) throw new Error("Rapor belum diterbitkan.");
   const followUp = (status: string) => status === "Needed" ? "Perlu tindak lanjut" : status === "None" ? "Tuntas" : "Status belum tersedia";
   return {
-    title: "Rapor Akademik", subtitle: [term, student.studentName, student.nis ? "NIS " + student.nis : "", student.className].filter(Boolean).join(" · "),
+    title: "Rapor Akademik", orientation: "portrait", subtitle: [term, student.studentName, student.nis ? "NIS " + student.nis : "", student.className].filter(Boolean).join(" · "),
+    identity: [{ label: "Nama santri", value: student.studentName }, ...(student.nis ? [{ label: "NIS", value: student.nis }] : []),
+      { label: "Kelas", value: student.className }, { label: "Semester", value: term }],
     headers: ["Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", "Tindak lanjut"],
     rows: student.lines.map(line => [{ text: line.subject }, { text: line.assessmentType }, { text: line.category },
       { text: String(line.score), numeric: true }, { text: followUp(line.remedialStatus) }]),
@@ -29,4 +31,11 @@ export function academicClassReportTable(students: PublishedCard[], term: string
   if (!rows.length || rows.length > 5000) throw new Error("Jumlah rincian rapor berada di luar batas unduhan.");
   return { title: "Rekap Rapor Akademik Kelas", subtitle: [term, className].filter(Boolean).join(" · "),
     headers: ["Santri", "NIS", "Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", "Tindak lanjut"], rows };
+}
+
+export function academicClassReportCards(students: PublishedCard[], term: string, className: string): ExportTable[] {
+  if (!students.length || students.length > 500 || students.some(student => student.className !== className)) {
+    throw new Error("Rapor kelas belum dapat dicetak.");
+  }
+  return students.map(student => academicReportCardTable(student, term));
 }
