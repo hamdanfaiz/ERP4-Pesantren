@@ -3262,7 +3262,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       {(!period || (dataLoaded && !approvedTemplates.length)) && <div role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm text-amber-800 dark:text-amber-300">
         <p className="font-semibold">Persiapan laporan</p>
         <ul className="mt-1 list-disc space-y-1 pl-5">
-          {!period && <li>Pilih periode pada bagian Akuntansi. Jika belum tersedia, buat periode melalui Bagan Akun &amp; Periode.</li>}
+          {!period && <li>Pilih periode pada bagian Akuntansi. Jika belum tersedia, buat periode melalui Pengaturan → Periode Fiskal.</li>}
           {dataLoaded && !approvedTemplates.length && <li>Belum ada templat disetujui. Siapkan pemetaan akun pada Pemetaan templat laporan, lalu minta pengguna berwenang menyetujuinya.</li>}
         </ul>
       </div>}
