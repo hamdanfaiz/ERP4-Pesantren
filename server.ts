@@ -355,6 +355,8 @@ import {
   getSupabaseGeneralAffairsSnapshot,
   getGaProcurementSnapshot,
   mutateGaProcurement,
+  getGaKitchenSnapshot,
+  mutateGaKitchen,
   manageSupabaseGeneralAffairsFacility,
   manageSupabaseGeneralAffairsInventory,
   SupabaseGeneralAffairsError,
@@ -2479,6 +2481,34 @@ async function startServer() {
       code: "LEGACY_ARCHIVE_IMPORT_REMOVED",
       error: "Impor arsip lama telah dihentikan. Buat data awal langsung melalui modul ERP.",
     });
+  });
+
+  app.get("/api/ga/kitchen", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      requireGeneralAffairsPermission(actor, "ga.tab.kitchen");
+      requireGeneralAffairsPermission(actor, "ga.tab.inventory");
+      return res.json(await getGaKitchenSnapshot(actor.tenantId));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.post("/api/ga/kitchen", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      const permissions: Record<string, RolePermissionId> = { recipe: "ga.action.manage-kitchen", archive: "ga.action.manage-kitchen", plan: "ga.action.plan-kitchen",
+        cancel: "ga.action.plan-kitchen", produce: "ga.action.produce-kitchen" };
+      const permission = permissions[String(req.body?.payload?.action || "")];
+      if (!permission) return res.status(400).json({ error: "Tindakan dapur tidak valid." });
+      requireGeneralAffairsPermission(actor, "ga.tab.kitchen");
+      requireGeneralAffairsPermission(actor, "ga.tab.inventory");
+      requireGeneralAffairsPermission(actor, permission);
+      if (req.body.payload.action === "produce") requireGeneralAffairsPermission(actor, "ga.action.adjust-stock");
+      return res.json(await mutateGaKitchen(actor.tenantId, actor.uid, actor.role, req.body.requestId, req.body.payload));
+    } catch (error) { return generalAffairsRouteError(res, error); }
   });
 
   app.get("/api/ga/procurement", limitExpensiveRead, requireAuth, async (req, res) => {

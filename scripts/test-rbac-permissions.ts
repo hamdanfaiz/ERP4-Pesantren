@@ -65,7 +65,7 @@ assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visi
 const retiredModule = "ecosystem" as ModuleId;
 
 const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));
-assert.equal(generalAffairsPermissionIds.length, 18, "the General Affairs permission matrix stays explicit and complete");
+assert.equal(generalAffairsPermissionIds.length, 22, "the General Affairs permission matrix stays explicit and complete");
 assert.equal(isModuleAssignableToRole("Pegawai", "ga"), false, "General Affairs remains outside the operational staff module ceiling");
 for (const permissionId of generalAffairsPermissionIds) {
   assert.equal(isRolePermissionAssignable("Pegawai", permissionId), false);
@@ -953,6 +953,10 @@ assertRoutePermissions('app.post("/api/ga/procurement"', ["loadGeneralAffairsAct
 assertRoutePermissions('app.post("/api/ga/procurement/suppliers"', ["loadGeneralAffairsActor", "loadAccountingActor",
   "ga.action.review-procurement", "erp.action.manage-accounting", "erp.field.accounting-amounts"]);
 assert.equal(isRolePermissionAllowed("Admin", "ga.action.review-procurement", { "ga.tab.procurement": false }), false);
+assertRoutePermissions('app.get("/api/ga/kitchen"', ["loadGeneralAffairsActor", "ga.tab.kitchen", "ga.tab.inventory"]);
+assertRoutePermissions('app.post("/api/ga/kitchen"', ["loadGeneralAffairsActor", "ga.tab.kitchen", "ga.tab.inventory",
+  "ga.action.manage-kitchen", "ga.action.plan-kitchen", "ga.action.produce-kitchen", "ga.action.adjust-stock"]);
+assert.equal(isRolePermissionAllowed("Admin", "ga.action.produce-kitchen", { "ga.tab.kitchen": false }), false);
 assert.equal(isRolePermissionAllowed("Santri", "ga.action.receive-procurement", { "ga.action.receive-procurement": true }), false);
 const generalAffairsGuardStart = apiSource.indexOf("const requireGeneralAffairsPermission");
 const generalAffairsGuardEnd = apiSource.indexOf("\n  app.", generalAffairsGuardStart);

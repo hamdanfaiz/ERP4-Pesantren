@@ -1,0 +1,43 @@
+-- Synthetic kitchen planning and inventory checks. Everything rolls back.
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
+SET LOCAL search_path=public,extensions;
+SELECT no_plan();
+INSERT INTO tenants(id,slug,name,status) VALUES
+ ('e8460000-0000-4000-8000-000000000001','kitchen-test','Dapur Uji','active'),
+ ('e8460000-0000-4000-8000-000000000002','kitchen-other','Tenant Lain','active');
+INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+ VALUES ('e8460000-0000-4000-8000-000000000011','00000000-0000-0000-0000-000000000000','authenticated','authenticated',
+ 'kitchen-test@example.invalid','',now(),'{}','{}',now(),now());
+INSERT INTO profiles(user_id,tenant_id,email,display_name,role,status,module_permissions) VALUES
+ ('e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000001','kitchen-test@example.invalid','Dapur Uji','admin','active','{"ga":true}');
+\ir test_support/seed_tenant_reference_catalogs.psql
+INSERT INTO ga_inventory_items(id,tenant_id,item_code,name,category,unit,quantity,client_request_id,created_by,updated_by) VALUES
+ ('e8460000-0000-4000-8000-000000000101','e8460000-0000-4000-8000-000000000001','B1','Beras Uji','Konsumsi','Pcs',10,gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011'),
+ ('e8460000-0000-4000-8000-000000000102','e8460000-0000-4000-8000-000000000001','B2','Telur Uji','Konsumsi','Pcs',2,gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011');
+CREATE FUNCTION pg_temp.kitchen(req uuid,p jsonb) RETURNS jsonb LANGUAGE sql AS $$
+ SELECT public.ga_kitchen_mutate('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','admin',req,p)
+$$;
+CREATE TEMP TABLE kitchen_test(recipe uuid, plan uuid, big_plan uuid);
+SELECT ok(NOT has_function_privilege('authenticated','public.ga_kitchen_mutate(uuid,uuid,text,uuid,jsonb)','EXECUTE'),'browser cannot mutate');
+SELECT ok(has_function_privilege('service_role','public.ga_kitchen_mutate(uuid,uuid,text,uuid,jsonb)','EXECUTE'),'server can mutate');
+SELECT ok((SELECT bool_and(relrowsecurity AND relforcerowsecurity) FROM pg_class WHERE oid IN
+ ('public.ga_kitchen_recipes'::regclass,'public.ga_kitchen_ingredients'::regclass,'public.ga_kitchen_plans'::regclass,'public.ga_kitchen_events'::regclass)),'all tables force RLS');
+SELECT throws_ok($q$SELECT public.ga_kitchen_mutate('e8460000-0000-4000-8000-000000000002','e8460000-0000-4000-8000-000000000011','admin',gen_random_uuid(),'{}')$q$,'42501',NULL,'other tenant denied');
+INSERT INTO kitchen_test(recipe) SELECT (pg_temp.kitchen('e8460000-0000-4000-8000-000000000201',
+ '{"action":"recipe","name":"Menu Uji","yield":2,"allergens":["egg"],"reviewed":true,"ingredients":[{"itemId":"e8460000-0000-4000-8000-000000000101","quantity":3},{"itemId":"e8460000-0000-4000-8000-000000000102","quantity":2}]}')->>'id')::uuid;
+SELECT is((pg_temp.kitchen('e8460000-0000-4000-8000-000000000201',
+ '{"action":"recipe","name":"Menu Uji","yield":2,"allergens":["egg"],"reviewed":true,"ingredients":[{"itemId":"e8460000-0000-4000-8000-000000000101","quantity":3},{"itemId":"e8460000-0000-4000-8000-000000000102","quantity":2}]}')->>'alreadyApplied')::boolean,true,'recipe replay idempotent');
+SELECT throws_ok($q$SELECT pg_temp.kitchen('e8460000-0000-4000-8000-000000000201','{"action":"plan"}')$q$,'23505',NULL,'changed replay rejected');
+UPDATE kitchen_test SET plan=(pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','plan','recipeId',recipe,'date','2026-12-21','meal','lunch','portions',2))->>'id')::uuid;
+UPDATE kitchen_test SET big_plan=(pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','plan','recipeId',recipe,'date','2026-12-22','meal','lunch','portions',4))->>'id')::uuid;
+SELECT throws_ok($q$SELECT pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','produce','planId',big_plan)) FROM kitchen_test$q$,'23514',NULL,'insufficient stock rejects production');
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE item_code='B1' AND tenant_id='e8460000-0000-4000-8000-000000000001'),10,'failed production rolls back all stock');
+SELECT ok(pg_temp.kitchen('e8460000-0000-4000-8000-000000000202',jsonb_build_object('action','produce','planId',plan)) IS NOT NULL,'production recorded') FROM kitchen_test;
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE item_code='B1' AND tenant_id='e8460000-0000-4000-8000-000000000001'),7,'first ingredient consumed');
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE item_code='B2' AND tenant_id='e8460000-0000-4000-8000-000000000001'),0,'second ingredient consumed');
+SELECT is((pg_temp.kitchen('e8460000-0000-4000-8000-000000000202',jsonb_build_object('action','produce','planId',plan))->>'alreadyApplied')::boolean,true,'production replay idempotent') FROM kitchen_test;
+SELECT ok(pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','cancel','planId',big_plan)) IS NOT NULL,'planned menu can be cancelled') FROM kitchen_test;
+SELECT throws_ok($q$SELECT pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','cancel','planId',plan)) FROM kitchen_test$q$,'23514',NULL,'produced menu cannot be cancelled');
+SELECT * FROM finish();
+ROLLBACK;

@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:net';
+import { createClient } from '@supabase/supabase-js';
+import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
+
+const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment();
+assertSyntheticUatTarget(target, url);
+const options = { auth: { persistSession: false, autoRefreshToken: false } };
+const admin = createClient(url, serviceKey, options);
+const tenants = [], users = [], profiles = [];
+let server;
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function tenant() {
+  const id = randomUUID();
+  const result = await admin.from('tenants').insert({ id, slug: 'kitchen-' + id.slice(0, 12), name: 'Dapur UAT Sintetis', status: 'active' });
+  assert.ok(!result.error, 'Synthetic tenant creation failed.');
+  tenants.push(id);
+  return id;
+}
+async function actor(tenantId, permissions = {}) {
+  const email = 'kitchen-' + randomUUID() + '@example.test', password = 'Uat-' + randomUUID() + '-Aa1!';
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  assert.ok(!created.error && created.data.user, 'Synthetic account creation failed.');
+  const uid = created.data.user.id; users.push(uid);
+  const profile = await admin.from('profiles').insert({ user_id: uid, tenant_id: tenantId, email,
+    display_name: 'Admin Dapur UAT', role: 'admin', status: 'active', module_permissions: permissions });
+  assert.ok(!profile.error, 'Synthetic profile creation failed.'); profiles.push(uid);
+  const login = await createClient(url, anonKey, options).auth.signInWithPassword({ email, password });
+  assert.ok(!login.error && login.data.session, 'Synthetic login failed.');
+  return login.data.session.access_token;
+}
+async function availablePort() {
+  const listener = createServer();
+  await new Promise((resolve, reject) => listener.once('error', reject).listen(0, '127.0.0.1', resolve));
+  const port = listener.address().port;
+  await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+try {
+  const id = await tenant(), other = await tenant();
+  const token = await actor(id), denied = await actor(id, { 'ga.tab.kitchen': false }), outsider = await actor(other);
+  const port = await availablePort(), origin = 'http://127.0.0.1:' + port;
+  server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { windowsHide: true, stdio: 'ignore', env: {
+    ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'development', SUPABASE_URL: url,
+    SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '', SUPABASE_GA_ASSETS_RUNTIME_ENABLED: 'true',
+  } });
+  let ready = false;
+  for (const deadline = Date.now() + 60000; Date.now() < deadline && server.exitCode === null;) {
+    try { const response = await fetch(origin + '/api/ga/kitchen'); ready = response.status === 401; await response.body?.cancel(); } catch { /* Starting. */ }
+    if (ready) break;
+    await delay(250);
+  }
+  assert.ok(ready, 'Isolated server did not start.');
+  async function call(route, access, body, status = 200) {
+    const response = await fetch(origin + route, { method: body ? 'POST' : 'GET', redirect: 'error', headers: {
+      Authorization: 'Bearer ' + access, ...(body ? { 'Content-Type': 'application/json' } : {}),
+    }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    assert.equal(response.status, status, route + ' unexpected status.');
+    return response.json();
+  }
+  const mutate = (payload, requestId = randomUUID(), access = token, status = 200) =>
+    call('/api/ga/kitchen', access, { requestId, payload }, status);
+  const refs = await admin.from('tenant_reference_items').select('id,domain,code').eq('tenant_id', id)
+    .in('domain', ['ga_inventory_category', 'ga_inventory_unit']).in('code', ['ATK', 'PCS']);
+  assert.ok(!refs.error, 'Synthetic references unavailable.');
+  const category = refs.data.find(r => r.domain === 'ga_inventory_category' && r.code === 'ATK');
+  const unit = refs.data.find(r => r.domain === 'ga_inventory_unit' && r.code === 'PCS');
+  assert.ok(category && unit);
+  const inventory = await call('/api/ga/inventory', token, { action: 'create', clientRequestId: randomUUID(),
+    categoryReferenceId: category.id, unitReferenceId: unit.id, name: 'Bahan UAT', initialQuantity: 10, minimumQuantity: 0, unitCost: 0, location: 'Dapur UAT' }, 201);
+  const recipe = await mutate({ action: 'recipe', name: 'Menu UAT', yield: 2, allergens: ['egg'], reviewed: true,
+    ingredients: [{ itemId: inventory.id, quantity: 3 }] });
+  const plan = await mutate({ action: 'plan', recipeId: recipe.id, date: '2026-12-21', meal: 'lunch', portions: 3 });
+  const key = randomUUID(), payload = { action: 'produce', planId: plan.id };
+  await mutate(payload, key);
+  assert.equal((await mutate(payload, key)).alreadyApplied, true);
+  await mutate(payload, randomUUID(), token, 409);
+  await mutate(payload, randomUUID(), outsider, 404);
+  await call('/api/ga/kitchen', denied, undefined, 403);
+  assert.equal((await call('/api/ga/kitchen', outsider)).plans.length, 0);
+  const snapshot = await call('/api/ga/kitchen', token);
+  assert.equal(Number(snapshot.inventory.find(i => i.id === inventory.id).quantity), 4);
+  assert.equal(snapshot.plans.find(p => p.id === plan.id).status, 'produced');
+  console.log('Dapur HTTP UAT passed: recipe, plan, stock, replay and tenant permissions.');
+} finally {
+  server?.kill();
+  try { await isolateSyntheticTenantFixture(admin, { tenantIds: tenants, userIds: profiles }); }
+  finally { for (const uid of users.filter(id => !profiles.includes(id))) {
+    const result = await admin.auth.admin.updateUserById(uid, { ban_duration: '876600h' });
+    if (result.error) throw new Error('Synthetic account isolation failed.');
+  } }
+}
