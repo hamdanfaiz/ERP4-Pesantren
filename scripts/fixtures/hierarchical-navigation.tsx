@@ -47,22 +47,22 @@ function Test() {
         const desktop = document.querySelector("#desktop")!, mobile = document.querySelector("#mobile")!;
         const medium = document.querySelector("#medium")!;
         const visible = (el: Element | null) => Boolean(el && el.getClientRects().length);
+        const visibleSelect = (root: Element) => Array.from(root.querySelectorAll<HTMLSelectElement>("[data-erp-section-select]")).find(visible) || null;
         if (!visible(desktop.querySelector(".erp-section-navigation")) || visible(desktop.querySelector("select"))) throw Error("desktop layout");
         if (!visible(mobile.querySelector("select")) || visible(mobile.querySelector(".erp-section-navigation"))) throw Error("mobile layout");
-        if (visible(medium.querySelector(".erp-section-navigation")) || !visible(medium.querySelector("[data-erp-section-select]"))
-          || visible(medium.querySelector("[data-erp-group-select]")) || !visible(medium.querySelector("[data-erp-section-groups]")))
+        if (visible(medium.querySelector(".erp-section-navigation")) || !visible(visibleSelect(medium))
+          || !visible(medium.querySelector("[data-erp-section-groups]")))
           throw Error("medium layout");
         if (visible(document.querySelector("#below-wide .erp-section-navigation"))
-          || !visible(document.querySelector("#below-wide [data-erp-section-select]"))
+          || !visible(visibleSelect(document.querySelector("#below-wide")!))
           || !visible(document.querySelector("#wide .erp-section-navigation"))
           || visible(document.querySelector("#wide [data-erp-section-select]"))) throw Error("wide breakpoint");
-        const mediumSelect = medium.querySelector("[data-erp-section-select]") as HTMLSelectElement;
+        const mediumSelect = visibleSelect(medium)!;
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mediumSelect, "periods");
         mediumSelect.dispatchEvent(new Event("change", { bubbles: true }));
-        const groupSelect = mobile.querySelector("[data-erp-section-select]") as HTMLSelectElement;
-        const mobileGroup = mobile.querySelector("[data-erp-group-select]") as HTMLSelectElement;
-        if (!visible(groupSelect) || !visible(mobileGroup) || mobileGroup.options.length !== 3
-          || groupSelect.options.length !== 2) throw Error("mobile grouped selector");
+        const mobileSelect = visibleSelect(mobile)!;
+        if (!mobileSelect || mobileSelect.querySelectorAll("optgroup").length !== 3
+          || mobileSelect.options.length !== 4 || visible(mobile.querySelector("[data-erp-section-groups]"))) throw Error("mobile grouped selector");
         const plainDesktop = document.querySelector("#plain-desktop")!, plainMobile = document.querySelector("#plain-mobile")!;
         if (!visible(plainDesktop.querySelector(".erp-section-navigation")) || visible(plainDesktop.querySelector("[data-erp-section-groups]"))) throw Error("plain desktop layout");
         if (!visible(plainMobile.querySelector("select")) || visible(plainMobile.querySelector(".erp-section-navigation"))) throw Error("plain mobile layout");
@@ -87,8 +87,8 @@ function Test() {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "reports");
         select.dispatchEvent(new Event("change", { bubbles: true }));
         (desktop.querySelectorAll("[data-erp-section-groups] button")[1] as HTMLButtonElement).click();
-        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mobileGroup, "Laporan");
-        mobileGroup.dispatchEvent(new Event("change", { bubbles: true }));
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mobileSelect, "reports");
+        mobileSelect.dispatchEvent(new Event("change", { bubbles: true }));
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"

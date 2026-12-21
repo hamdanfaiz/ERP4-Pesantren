@@ -87,7 +87,7 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
         const name = ${JSON.stringify(label)};
         const button = Array.from(document.querySelectorAll('main .erp-section-navigation button')).find(b => b.textContent.trim() === name);
         if (button && button.getClientRects().length) { button.click(); return true; }
-        const select = document.querySelector('main [data-erp-section-select]');
+        const select = Array.from(document.querySelectorAll('main [data-erp-section-select]')).find(s => s.getClientRects().length);
         const option = select && Array.from(select.options).find(o => o.textContent.trim() === name);
         if (!option) return false;
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, option.value);
@@ -95,7 +95,7 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
       })()`;
       let selected = await evaluate(findAndSelect);
       if (!selected) {
-        const groups = await evaluate(`Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).map(b => b.textContent.trim())`);
+        const groups = await evaluate(`Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).filter(b => b.getClientRects().length).map(b => b.textContent.trim())`);
         for (const group of groups) {
           const button = `Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).find(b => b.textContent.trim() === ${JSON.stringify(group)})`;
           await evaluate(`(${button}).click()`);

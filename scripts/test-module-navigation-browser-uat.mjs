@@ -224,13 +224,13 @@ try {
     // Exercise the vertical section menu and its mobile select.
     const currentSectionControls = () => evaluate("(" + (() => {
       const nav = document.querySelector("main .erp-section-navigation");
-      const select = document.querySelector("main [data-erp-section-select]");
+      const select = Array.from(document.querySelectorAll("main [data-erp-section-select]")).find(el => el.getClientRects().length);
       if (nav && nav.getClientRects().length) return Array.from(nav.querySelectorAll("button")).map(b => b.textContent.trim());
       return select ? Array.from(select.options).map(o => o.textContent.trim()) : [];
     }).toString() + ")()");
     const selectVisibleSection = name => evaluate("(" + (name => {
       const nav = document.querySelector("main .erp-section-navigation");
-      const select = document.querySelector("main [data-erp-section-select]");
+      const select = Array.from(document.querySelectorAll("main [data-erp-section-select]")).find(el => el.getClientRects().length);
       if (nav && nav.getClientRects().length) {
         const button = Array.from(nav.querySelectorAll("button")).find(b => b.textContent.trim() === name);
         if (!button) return false;
@@ -244,12 +244,13 @@ try {
     const groupNames = () => evaluate("(" + (() => {
       const select = document.querySelector('main [data-erp-group-select]');
       if (select && select.getClientRects().length) return Array.from(select.options).map(o => o.textContent.trim());
-      return Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).map(b => b.textContent.trim());
+      return Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).filter(b => b.getClientRects().length).map(b => b.textContent.trim());
     }).toString() + ")()");
     const activeGroupName = () => evaluate("(" + (() => {
       const select = document.querySelector('main [data-erp-group-select]');
+      const button = document.querySelector('main [data-erp-section-groups] [aria-pressed="true"]');
       return select && select.getClientRects().length ? select.value
-        : document.querySelector('main [data-erp-section-groups] [aria-pressed="true"]')?.textContent.trim();
+        : button && button.getClientRects().length ? button.textContent.trim() : undefined;
     }).toString() + ")()");
     const selectGroup = async name => {
       await evaluate("(" + (group => {
@@ -301,7 +302,7 @@ try {
       await waitFor(async () => {
         const current = await evaluate("(" + (() => {
           const nav = document.querySelector("main .erp-section-navigation");
-          const select = document.querySelector("main [data-erp-section-select]");
+          const select = Array.from(document.querySelectorAll("main [data-erp-section-select]")).find(el => el.getClientRects().length);
           return nav && nav.getClientRects().length
             ? nav.querySelector('[aria-current="page"]')?.textContent.trim()
             : select?.selectedOptions[0]?.textContent.trim();
@@ -322,12 +323,12 @@ try {
     await waitFor(() => evaluate('Boolean(document.querySelector("main h1, main h2"))'), 'Platform settings did not render.');
     await assertRendered('Pengaturan');
     await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
-    await waitFor(() => evaluate('Boolean(document.querySelector("main [data-erp-section-select]")?.getClientRects().length)'), 'Mobile settings selector missing.');
-    const settingsOptions = await evaluate('Array.from(document.querySelector("main [data-erp-section-select]").options, option => option.value)');
+    await waitFor(() => evaluate('Boolean(Array.from(document.querySelectorAll("main [data-erp-section-select]")).find(el => el.getClientRects().length))'), 'Mobile settings selector missing.');
+    const settingsOptions = await evaluate('Array.from(Array.from(document.querySelectorAll("main [data-erp-section-select]")).find(el => el.getClientRects().length).options, option => option.value)');
     assert.deepEqual(settingsOptions, ['general', 'organization', 'security', 'integrations', 'mobile', 'backup']);
     for (const value of settingsOptions) {
-      await evaluate(`(() => { const select = document.querySelector('main [data-erp-section-select]'); select.value = ${JSON.stringify(value)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-      await waitFor(() => evaluate(`document.querySelector('main [data-erp-section-select]')?.value === ${JSON.stringify(value)}`), 'Mobile settings section did not activate: ' + value);
+      await evaluate(`(() => { const select = Array.from(document.querySelectorAll('main [data-erp-section-select]')).find(el => el.getClientRects().length); select.value = ${JSON.stringify(value)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await waitFor(() => evaluate(`Array.from(document.querySelectorAll('main [data-erp-section-select]')).find(el => el.getClientRects().length)?.value === ${JSON.stringify(value)}`), 'Mobile settings section did not activate: ' + value);
     }
     await command('Emulation.clearDeviceMetricsOverride');
   }

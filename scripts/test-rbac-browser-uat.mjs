@@ -93,7 +93,7 @@ async function connectPage(debugPort, origin, { email, password }) {
     const label = ${JSON.stringify(label)}, activate = ${JSON.stringify(activate)};
     const visible = el => !!el && el.getClientRects().length > 0;
     const groupSelect = () => document.querySelector('main [data-erp-group-select]');
-    const sectionSelect = () => document.querySelector('main [data-erp-section-select]');
+    const sectionSelect = () => Array.from(document.querySelectorAll('main [data-erp-section-select]')).find(visible);
     const groupButtons = () => Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).filter(visible);
     const categoryButtons = () => Array.from(document.querySelectorAll('main .erp-section-navigation button')).filter(visible);
     const setSelect = (select, value) => {
