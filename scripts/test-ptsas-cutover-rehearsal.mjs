@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r78.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r79.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
@@ -10,10 +10,10 @@ assert.deepEqual(actual.pending_in_source_order.slice(0, previous.pending_count)
 assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256);
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);
 assert.equal(actual.baseline_count, 100);
-const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r77.json', 'utf8'));
+const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r78.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, prior.pending_count), prior.pending_in_source_order);
 assert.equal(actual.pending_count, prior.pending_count + 1);
-assert.equal(actual.pending_in_source_order.at(-1).file, '20270731000000_document_letter_versions.sql');
+assert.equal(actual.pending_in_source_order.at(-1).file, '20270801000000_boarding_visit_space_capacity.sql');
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, last.pending_count), last.pending_in_source_order);
 assert.equal(actual.pending_at_or_before_high_water, 49);

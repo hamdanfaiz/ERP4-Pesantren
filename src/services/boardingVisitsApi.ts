@@ -11,9 +11,13 @@ async function request<T>(path: string, body?: object): Promise<T> {
   return payload as T;
 }
 export type GuardianVisit = { id: string; studentId: string; studentName: string; visitors: string[] | null;
-  startsAt: string; endsAt: string; status: string; note: string | null; requesterId: string | null };
-export type VisitSnapshot = { students: Array<{ id: string; name: string }>; visits: GuardianVisit[] };
+  startsAt: string; endsAt: string; status: string; note: string | null; requesterId: string | null;
+  spaceId: string | null; spaceName: string | null };
+export type VisitSpace = { id: string; name: string; capacity: number; active: boolean };
+export type VisitSnapshot = { students: Array<{ id: string; name: string }>; visits: GuardianVisit[];
+  spaces: VisitSpace[]; capacityRequired: boolean };
 export const listGuardianVisits = () => request<VisitSnapshot>("/api/boarding/visits");
 export const createGuardianVisit = (body: object) => request("/api/boarding/visits", body);
+export const saveVisitSpace = (body: object) => request("/api/boarding/visit-spaces", body);
 export const changeGuardianVisit = (id: string, body: object) =>
   request("/api/boarding/visits/" + encodeURIComponent(id) + "/status", body);

@@ -56,6 +56,9 @@ assert.deepEqual(
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visit"), true);
 assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.visits", { boarding: true }), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.process-visit"), false);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.manage-visit-spaces"), true);
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-visit-spaces"), false);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.manage-visit-spaces", { "boarding.field.visit-contacts": false }), false);
 assert.equal(isRolePermissionAllowed("Admin", "boarding.action.process-visit", { "boarding.field.visit-contacts": false }), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visit", { "boarding.tab.visits": false }), false);
 
