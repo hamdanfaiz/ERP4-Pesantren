@@ -83,14 +83,28 @@ export async function runAccountingBrowser(origin, { email, password }, { report
     }
     await evaluate(`(() => { const s = ${entitySelect}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(entity)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan', 'Pencocokan Bank', 'Konsolidasi', 'Utang Pemasok', 'Aset Tetap', 'RKAT vs Buku Besar', 'Penggunaan Dana', 'Jurnal Pengeluaran', 'Persediaan Sarana', 'Jurnal Koperasi', 'Pratinjau SPP', 'Jurnal Donasi']) {
-      const tab = `Array.from(document.querySelectorAll('[aria-label="Bagian Akuntansi"] button')).find(b => b.textContent.trim() === ${JSON.stringify(label)})`;
-      try { await wait(() => evaluate(`Boolean(${tab})`), 'Tab tidak ditemukan: ' + label); }
-      catch (error) {
-        const labels = await evaluate(`Array.from(document.querySelectorAll('[aria-label="Bagian Akuntansi"] button')).map(b=>b.textContent.trim()).join(' | ')`);
-        throw new Error(error.message + ' · Tab tersedia ' + labels + ' · Kesalahan UI ' + failures.join(', '));
+      const findAndSelect = `(() => {
+        const name = ${JSON.stringify(label)};
+        const button = Array.from(document.querySelectorAll('main .erp-section-navigation button')).find(b => b.textContent.trim() === name);
+        if (button && button.getClientRects().length) { button.click(); return true; }
+        const select = document.querySelector('main [data-erp-section-select]');
+        const option = select && Array.from(select.options).find(o => o.textContent.trim() === name);
+        if (!option) return false;
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, option.value);
+        select.dispatchEvent(new Event('change', { bubbles: true })); return true;
+      })()`;
+      let selected = await evaluate(findAndSelect);
+      if (!selected) {
+        const groups = await evaluate(`Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).map(b => b.textContent.trim())`);
+        for (const group of groups) {
+          const button = `Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).find(b => b.textContent.trim() === ${JSON.stringify(group)})`;
+          await evaluate(`(${button}).click()`);
+          await wait(() => evaluate(`(${button})?.getAttribute('aria-pressed') === 'true'`), 'Kelompok tidak aktif: ' + group);
+          if (await evaluate(findAndSelect)) { selected = true; break; }
+        }
       }
-      await evaluate(`(${tab}).click()`);
-      await wait(() => evaluate(`(${tab})?.getAttribute('aria-pressed') === 'true'`), 'Tab tidak aktif: ' + label);
+      if (!selected) throw new Error('Bagian tidak ditemukan: ' + label);
+      await wait(() => evaluate(`Boolean(Array.from(document.querySelectorAll('main .erp-section-navigation [aria-current="page"]')).find(b => b.textContent.trim() === ${JSON.stringify(label)}) || Array.from(document.querySelectorAll('main [data-erp-section-select]')).some(s => s.selectedOptions[0]?.textContent.trim() === ${JSON.stringify(label)}))`), 'Bagian tidak aktif: ' + label);
       await pause(800);
       await wait(() => evaluate(`Boolean(document.querySelector("main") && !document.querySelector("main").innerText.includes("Fitur ini belum tersedia"))`),
         'Konten tab belum tersedia: ' + label);

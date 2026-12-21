@@ -258,10 +258,10 @@ assert.match(tahfidzUi, /<ERPSectionNavigation[\s\S]*label="Bagian Tahfidz"[\s\S
   "Tahfidz sections must use the shared permission-filtered section navigation");
 assert.match(tahfidzUi, /isRolePermissionAllowed\(role, .tahfidz\.tab\./,
   "Tahfidz section navigation must retain tab permissions");
-assert.match(documentUi, /import\s*\{[^}]*\bERPTabs\b[^}]*\}\s*from\s*["']\.\.\/components\/ERPDesignSystem["']/,
-  "Digital Documents must import the shared tab control");
-assert.match(documentUi, /<ERPTabs[\s\S]*ariaLabel="Bagian Dokumen Digital"/,
-  "Digital Documents sections must use the shared horizontally scrollable tab control");
+assert.match(documentUi, /import\s*\{[^}]*\bERPSectionNavigation\b[^}]*\}\s*from\s*["']\.\.\/components\/ERPSectionNavigation["']/,
+  "Digital Documents must import the shared section control");
+assert.match(documentUi, /<ERPSectionNavigation[\s\S]*label="Bagian Dokumen Digital"[\s\S]*groupERPSections\(availableTabs/,
+  "Digital Documents sections must use permission-filtered hierarchical navigation");
 assert.match(gaAssetsUi, /import\s*\{[^}]*\bERPTabs\b[^}]*\}\s*from\s*["']\.\.\/components\/ERPDesignSystem["']/,
   "General Affairs asset sections must import the shared tab control");
 assert.match(gaAssetsUi, /<ERPTabs[\s\S]*ariaLabel="Bagian aset dan inventaris GA"/,

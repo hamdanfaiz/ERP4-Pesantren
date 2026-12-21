@@ -495,8 +495,8 @@ export function SupabaseFinanceManager() {
     : extraSection === "references" && isAdmin ? "references" : null;
   const financeSections = [...financeTabs.flatMap(item => item.id === "bills"
     ? billSections.map(section => ({ ...section, group: "Tagihan" }))
-    : [{ ...item, group: "Keuangan" }]),
-    ...(canShowCollections ? [{ id: "collections", label: "Laporan Penerimaan", group: "Keuangan" }] : []),
+    : [{ ...item, group: item.id === "gateway" ? "Pembayaran" : item.id === "ledger" ? "Buku & Laporan" : "Pengeluaran" }]),
+    ...(canShowCollections ? [{ id: "collections", label: "Laporan Penerimaan", group: "Buku & Laporan" }] : []),
     ...(isAdmin ? [{ id: "references", label: "Pengaturan Referensi", group: "Pengaturan" }] : [])];
   const activeFinanceSection = effectiveExtra || (effectiveFinanceTab === "bills" ? activeBillSection : effectiveFinanceTab);
   const selectFinanceSection = (id: string) => {

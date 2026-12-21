@@ -4,7 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPLoadingSkeleton } from "./ERPDesignSystem";
-import { ERPSectionNavigation, type ERPSectionItem } from "./ERPSectionNavigation";
+import { ERPSectionNavigation } from "./ERPSectionNavigation";
 import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { PayrollRegister } from "./PayrollRegister";
 import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
@@ -77,10 +77,7 @@ function Select({ value, onChange, items, placeholder }: {
     <option value="">{placeholder}</option>{items.map((x) => <option key={x.id} value={x.id}>{x.code ? x.code + " · " : ""}{x.name}</option>)}
   </select>;
 }
-export function AccountingWorkspace({ sectionLinks = [], onSectionLink }: {
-  sectionLinks?: readonly ERPSectionItem[];
-  onSectionLink?: (id: string) => void;
-} = {}) {
+export function AccountingWorkspace() {
   const { role, user } = useAuth();
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const amounts = can("erp.field.accounting-amounts");
@@ -204,10 +201,9 @@ export function AccountingWorkspace({ sectionLinks = [], onSectionLink }: {
       </div>
     </div>
     <ERPSectionNavigation label="Bagian Akuntansi" value={tab} onChange={(v) => {
-      if (sectionLinks.some(item => item.id === v)) { onSectionLink?.(v); return; }
       setTab(v); setForm({}); setNotice(""); setError("");
     }}
-      items={[...sectionLinks, ...[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
+      items={[{ id: "masters", label: "Bagan Akun & Periode" }, { id: "journals", label: "Jurnal" },
         ...(amounts ? [{ id: "balance", label: "Neraca Saldo" }, { id: "ledger", label: "Buku Besar" }, { id: "reports", label: "Laporan Keuangan" }, { id: "bank", label: "Pencocokan Bank" }] : []),
         ...(amounts ? [{ id: "dimensions", label: "Pusat Biaya & Proyek" }] : []),
         ...(amounts && can("erp.field.consolidation-data") ? [{ id: "consolidation", label: "Konsolidasi" }] : []),
@@ -223,7 +219,7 @@ export function AccountingWorkspace({ sectionLinks = [], onSectionLink }: {
         ...(cooperativeAccess ? [{ id: "cooperative", label: "Jurnal Koperasi" }] : []),
         ...(sppAccess ? [{ id: "spp", label: "Pratinjau SPP" }] : []),
         ...(sppAccess ? [{ id: "savings", label: "Tabungan Santri" }] : []),
-        ...(donationAccess ? [{ id: "donations", label: "Jurnal Donasi" }] : [])].map(item => ({ ...item, group: accountingGroup(item.id) }))]}>
+        ...(donationAccess ? [{ id: "donations", label: "Jurnal Donasi" }] : [])].map(item => ({ ...item, group: accountingGroup(item.id) }))}>
     {error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-rose-800">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{notice}</p>}
     {tab === "masters" && <div className="space-y-4">
@@ -331,7 +327,8 @@ export function AccountingWorkspace({ sectionLinks = [], onSectionLink }: {
       dimensions={data.dimensions || []} />}
     {tab === "consolidation" && amounts && can("erp.field.consolidation-data") && entity && <ConsolidationWorkspace key={entity + ":" + period} parent={entity}
       entities={data.entities} accounts={data.accounts} period={data.periods.find(p => p.id === period)} />}
-    {tab === "presentation" && amounts && <PresentationReport key={entity} entity={entity} period={period}
+    {tab === "presentation" && amounts && !entity && <p className={panel}>Buat atau pilih badan hukum untuk menampilkan penyajian laporan.</p>}
+    {tab === "presentation" && amounts && entity && <PresentationReport key={entity} entity={entity} period={period}
       periods={data.periods} accounts={postingAccounts} dimensions={data.dimensions} />}
     {tab === "tax" && amounts && <TaxRegister key={entity + ":" + period} entity={entity}
       period={data.periods.find(p => p.id === period)} />}
