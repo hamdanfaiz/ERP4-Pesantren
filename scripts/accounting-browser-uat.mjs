@@ -95,11 +95,16 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
       })()`;
       let selected = await evaluate(findAndSelect);
       if (!selected) {
-        const groups = await evaluate(`Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).filter(b => b.getClientRects().length).map(b => b.textContent.trim())`);
+        const groups = await evaluate(`(() => { const s = document.querySelector('main [data-erp-group-select]');
+          return s?.getClientRects().length ? Array.from(s.options, o => o.value) :
+          Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).filter(b => b.getClientRects().length).map(b => b.textContent.trim()); })()`);
         for (const group of groups) {
           const button = `Array.from(document.querySelectorAll('main [data-erp-section-groups] button')).find(b => b.textContent.trim() === ${JSON.stringify(group)})`;
-          await evaluate(`(${button}).click()`);
-          await wait(() => evaluate(`(${button})?.getAttribute('aria-pressed') === 'true'`), 'Kelompok tidak aktif: ' + group);
+          await evaluate(`(() => { const s = document.querySelector('main [data-erp-group-select]');
+            if (s?.getClientRects().length) { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(group)}); s.dispatchEvent(new Event('change', { bubbles: true })); }
+            else (${button})?.click(); })()`);
+          await wait(() => evaluate(`(() => { const s = document.querySelector('main [data-erp-group-select]');
+            return s?.getClientRects().length ? s.value === ${JSON.stringify(group)} : (${button})?.getAttribute('aria-pressed') === 'true'; })()`), 'Kelompok tidak aktif: ' + group);
           if (await evaluate(findAndSelect)) { selected = true; break; }
         }
       }

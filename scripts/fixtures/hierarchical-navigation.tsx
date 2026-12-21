@@ -77,8 +77,9 @@ function Test() {
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mediumSelect, "periods");
         mediumSelect.dispatchEvent(new Event("change", { bubbles: true }));
         const mobileSelect = visibleSelect(mobile)!;
-        if (!mobileSelect || mobileSelect.querySelectorAll("optgroup").length !== 3
-          || mobileSelect.options.length !== 4 || visible(mobile.querySelector("[data-erp-section-groups]"))) throw Error("mobile grouped selector");
+        const mobileGroup = mobile.querySelector<HTMLSelectElement>("[data-erp-group-select]")!;
+        if (!mobileSelect || !visible(mobileGroup) || mobileGroup.options.length !== 3
+          || mobileSelect.options.length !== 2 || visible(mobile.querySelector("[data-erp-section-groups]"))) throw Error("mobile grouped selector");
         const plainDesktop = document.querySelector("#plain-desktop")!, plainMobile = document.querySelector("#plain-mobile")!;
         if (!visible(plainDesktop.querySelector(".erp-section-navigation")) || visible(plainDesktop.querySelector("[data-erp-section-groups]"))) throw Error("plain desktop layout");
         if (!visible(plainMobile.querySelector("select")) || visible(plainMobile.querySelector(".erp-section-navigation"))) throw Error("plain mobile layout");
@@ -140,12 +141,13 @@ function Test() {
         }
         change(mobileSelect, "periods");
         await pause();
-        change(mobileSelect, "reports");
+        change(mobileGroup, "Laporan");
         await pause();
-        change(mobileSelect, "journals");
+        if (visibleSelect(mobile)?.value !== "reports") throw Error("mobile group selection");
+        change(mobileGroup, "Buku & Rekonsiliasi");
         await pause();
         if (visibleSelect(mobile)?.value !== "journals") throw Error("mobile cross-group selection");
-        change(mobileSelect, "reports");
+        change(mobileGroup, "Laporan");
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
