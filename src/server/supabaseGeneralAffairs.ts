@@ -83,11 +83,12 @@ export async function getSupabaseGeneralAffairsSnapshot(tenantIdentifier: string
   };
 }
 
-export async function getGaProcurementSnapshot(tenantIdentifier: string, showPrices: boolean) {
+export async function getGaProcurementSnapshot(tenantIdentifier: string, actorId: string, role: string, showPrices: boolean) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
-  const [entities, suppliers, inventory, purchases, lines, orders, events] = await Promise.all([
-    boundedRows("accounting_entities", tenantId, "id,code,name", "name.asc,id.asc", 500),
-    boundedRows("accounting_suppliers", tenantId, "id,entity_id,code,name", "name.asc,id.asc", 5000),
+  const dbRole = role === "Admin" ? "admin" : role === "SuperAdmin" ? "super_admin" : "";
+  if (!uuid(actorId) || !dbRole) throw new SupabaseGeneralAffairsError(403, "Akses pengadaan ditolak.");
+  const [catalog, inventory, purchases, lines, orders, events] = await Promise.all([
+    request("/rest/v1/rpc/ga_procurement_catalog", { method: "POST", body: JSON.stringify({ t: tenantId, a: actorId, r: dbRole }) }),
     boundedRows("ga_inventory_items", tenantId, "id,item_code,name,unit,status", "name.asc,id.asc", 5000),
     boundedRows("ga_purchase_requests", tenantId, "id,entity_id,number,title,status,created_by,reviewed_by,review_note,created_at,updated_at", "created_at.desc,id.desc", 5000),
     boundedRows("ga_purchase_lines", tenantId, "id,request_id,inventory_id,description,quantity,received" + (showPrices ? ",unit_price" : ""), "request_id.asc,id.asc", 10000),
@@ -102,7 +103,7 @@ export async function getGaProcurementSnapshot(tenantIdentifier: string, showPri
     list.push({ action: event.payload?.action, actorId: event.actor_id, createdAt: event.created_at });
     eventMap.set(event.purchase_id, list);
   }
-  return { entities, suppliers, inventory: inventory.filter(item => item.status === "active"), purchases: purchases.map(purchase => ({
+  return { entities: catalog.entities, suppliers: catalog.suppliers, inventory: inventory.filter(item => item.status === "active"), purchases: purchases.map(purchase => ({
     ...purchase, order: byRequest.get(purchase.id) || null, lines: lineMap.get(purchase.id) || [], events: eventMap.get(purchase.id) || [],
   })) };
 }

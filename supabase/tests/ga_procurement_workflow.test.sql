@@ -24,6 +24,10 @@ CREATE FUNCTION pg_temp.proc(actor uuid, request_id uuid, payload jsonb) RETURNS
  SELECT public.ga_procurement_mutate('e8450000-0000-4000-8000-000000000001',actor,'admin',request_id,payload)
 $$;
 SELECT ok(NOT has_function_privilege('authenticated','public.ga_procurement_mutate(uuid,uuid,text,uuid,jsonb)','EXECUTE'),'browser cannot call mutation');
+SELECT ok(NOT has_function_privilege('authenticated','public.ga_procurement_catalog(uuid,uuid,text)','EXECUTE'),'browser cannot read catalog');
+SELECT ok(has_function_privilege('service_role','public.ga_procurement_catalog(uuid,uuid,text)','EXECUTE'),'server can read catalog');
+SELECT is(jsonb_array_length(public.ga_procurement_catalog('e8450000-0000-4000-8000-000000000001','e8450000-0000-4000-8000-000000000011','admin')->'suppliers'),1,'catalog returns scoped supplier');
+SELECT throws_ok($q$SELECT public.ga_procurement_catalog('e8450000-0000-4000-8000-000000000002','e8450000-0000-4000-8000-000000000011','admin')$q$,'42501',NULL,'catalog rejects other tenant');
 SELECT ok((SELECT bool_and(relrowsecurity AND relforcerowsecurity) FROM pg_class WHERE oid IN
  ('public.ga_purchase_requests'::regclass,'public.ga_purchase_lines'::regclass,'public.ga_purchase_orders'::regclass,'public.ga_purchase_events'::regclass)),'all tables force RLS');
 INSERT INTO purchase_test(id) SELECT (pg_temp.proc('e8450000-0000-4000-8000-000000000011','e8450000-0000-4000-8000-000000000201',

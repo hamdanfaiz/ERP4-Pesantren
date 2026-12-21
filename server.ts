@@ -2488,7 +2488,7 @@ async function startServer() {
       const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
       requireGeneralAffairsPermission(actor, "ga.tab.procurement");
       const prices = isRolePermissionAllowed(actor.role as UserRole, "ga.field.procurement-prices", actor.modulePermissions);
-      return res.json(await getGaProcurementSnapshot(actor.tenantId, prices));
+      return res.json(await getGaProcurementSnapshot(actor.tenantId, actor.uid, actor.role, prices));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
 

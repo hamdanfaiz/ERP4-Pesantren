@@ -48,6 +48,27 @@ DO $$ DECLARE n text; BEGIN
   END LOOP;
 END $$;
 
+-- Accounting tables intentionally have no direct service-role table grants.
+-- Return only the supplier and entity identifiers needed by procurement.
+CREATE FUNCTION public.ga_procurement_catalog(t uuid,a uuid,r text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE entities jsonb; suppliers jsonb;
+BEGIN
+  PERFORM public.accounting_check_actor(t,a,r);
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE tenant_id=t AND user_id=a
+    AND (NOT coalesce(module_permissions ? 'ga',false) OR module_permissions->>'ga'='true')) THEN
+    RAISE EXCEPTION 'Akses sarana ditolak' USING ERRCODE='42501'; END IF;
+  SELECT coalesce(jsonb_agg(x ORDER BY x.name,x.id),'[]'::jsonb) INTO entities
+    FROM (SELECT id,code,name FROM public.accounting_entities WHERE tenant_id=t LIMIT 501) x;
+  SELECT coalesce(jsonb_agg(x ORDER BY x.name,x.id),'[]'::jsonb) INTO suppliers
+    FROM (SELECT id,entity_id,code,name FROM public.accounting_suppliers WHERE tenant_id=t LIMIT 5001) x;
+  IF jsonb_array_length(entities)>500 OR jsonb_array_length(suppliers)>5000 THEN
+    RAISE EXCEPTION 'Katalog pengadaan melewati batas tampilan' USING ERRCODE='54000'; END IF;
+  RETURN jsonb_build_object('entities',entities,'suppliers',suppliers);
+END $$;
+REVOKE ALL ON FUNCTION public.ga_procurement_catalog(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.ga_procurement_catalog(uuid,uuid,text) TO service_role;
+
 -- Only the server can call this function. The server checks each action's
 -- effective permission. The database independently checks active tenant/actor.
 CREATE FUNCTION public.ga_procurement_mutate(t uuid,a uuid,r text,req uuid,p jsonb)
