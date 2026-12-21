@@ -168,7 +168,7 @@ async function connectPage(debugPort, origin, { email, password }) {
         .filter(t => ['Dashboard', 'Tahfidz', 'Masuk', 'Masuk ke Sistem', 'Users'].includes(t)) })`);
     throw new Error('Tahfidz navigation failed: ' + JSON.stringify(state));
   }
-  await waitFor(() => hasButton('Riwayat Setoran'), 'Tahfidz tabs did not load.');
+  await waitFor(() => hasSection('Riwayat Setoran'), 'Tahfidz sections did not load.');
   const notificationButton = 'document.querySelector(\'button[aria-label="Notifikasi"]\')';
   const hasNotifications = () => evaluate(`Boolean(${notificationButton})`);
   const clickNotifications = async () => {
