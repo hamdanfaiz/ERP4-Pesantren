@@ -344,7 +344,6 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       <button type="button" className="text-sm underline" onClick={() => setExportTable(null)}>Tutup</button>
     </section>}
 
-    <div role="note" className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">{isIntelligence ? "Indikator dihitung dari data yang tersedia. Informasi tiap modul hanya ditampilkan jika akun Anda memiliki izin akses." : "Ringkasan dihitung dari data pesantren ini. Pesantren baru dimulai tanpa data; tambahkan catatan melalui modul terkait untuk mengisi indikator."}</div>
     {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
 

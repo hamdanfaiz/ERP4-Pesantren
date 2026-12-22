@@ -40,6 +40,14 @@ export function moveDashboardWidget(items: DashboardLayoutItem[], id: DashboardW
   return next;
 }
 
+// A saved layout can outlive the permissions that made its visible widgets
+// available. Keep the saved preference intact and provide a usable view until
+// the user explicitly saves a new layout.
+export function availableDashboardLayout(items: DashboardLayoutItem[], available: ReadonlySet<DashboardWidgetId>): DashboardLayoutItem[] {
+  if (!available.size || items.some(item => available.has(item.id) && item.visible)) return items;
+  return items.map(item => available.has(item.id) ? { ...item, visible: true } : item);
+}
+
 export function isDashboardLayout(value: unknown): value is DashboardLayoutItem[] {
   if (!Array.isArray(value) || value.length !== DASHBOARD_WIDGETS.length) return false;
   const seen = new Set<string>();
