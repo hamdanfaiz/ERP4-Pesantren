@@ -2597,7 +2597,7 @@ async function startServer() {
         const item = { ...payload.item, clientRequestId: req.body.requestId };
         if (action === "stock-create") {
           if (item.action !== "create") return res.status(400).json({ error: "Tindakan bahan tidak valid." });
-          await manageSupabaseGeneralAffairsInventory(actor.tenantId, actor.uid, item, "kitchen");
+          return res.json(await manageSupabaseGeneralAffairsInventory(actor.tenantId, actor.uid, item, "kitchen"));
         } else {
           await adjustSupabaseGeneralAffairsStock(actor.tenantId, actor.uid, item, "kitchen");
         }
