@@ -13,6 +13,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { FinancialReportVisuals } from "../src/components/FinancialReportVisuals";
 import { buildFinanceStudentStatement, financeStudentStatementTable } from "../src/lib/financeStudentStatement";
 import { buildInstallmentReceipt } from "../src/lib/financeBillReceipt";
+import { buildPpdbApplicationPrint } from "../src/lib/ppdbApplicationPrint";
 import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
 import { nonprofitComparativeTable, nonprofitReportTable, nonprofitSections, type NonprofitComparisonSnapshot } from "../src/utils/accountingNonprofitReports";
 import { nonprofitCategoryReport, nonprofitCategoryComparativeReport } from "../src/utils/accountingNonprofitCategories";
@@ -23,6 +24,17 @@ import { privateEntityComparativeTable, privateEntityReport } from "../src/utils
 import { prepareAccountingDraftBatch } from "../src/lib/accountingDraftBatch";
 import { reportNoteAmounts } from "../src/utils/accountingReportNoteAmounts";
 import { compareConsolidations, type ConsolidationReport } from "../src/utils/accountingConsolidationComparison";
+
+const ppdbCandidate = { registrationId: "PPDB-001", name: "Calon Uji", gender: "P", grade: "SMP",
+  previousSchool: "Sekolah Uji", phone: "081234", email: "uji@example.invalid", dateApplied: "2026-12-20" };
+const restrictedForm = buildPpdbApplicationPrint(ppdbCandidate, { contact: false, selectionStatus: false }, { name: "Kop Uji" });
+assert.equal(restrictedForm.letterhead?.name, "Kop Uji");
+assert.ok(!JSON.stringify(restrictedForm.rows).includes(ppdbCandidate.email));
+assert.ok(!JSON.stringify(restrictedForm.rows).includes(ppdbCandidate.dateApplied));
+const fullForm = buildPpdbApplicationPrint(ppdbCandidate, { contact: true, selectionStatus: true, stageLabel: "Terdaftar" });
+assert.ok(JSON.stringify(fullForm.rows).includes(ppdbCandidate.email));
+assert.ok(JSON.stringify(fullForm.rows).includes("Terdaftar"));
+assert.throws(() => buildPpdbApplicationPrint({ ...ppdbCandidate, registrationId: "" }, { contact: false, selectionStatus: false }));
 
 const testLetter: DocumentLetter = { documentId: "uji", number: "001/UJI", subject: "Undangan",
   date: "2026-12-21", sender: "Pimpinan", recipient: "Wali", status: "approved", version: 1,
