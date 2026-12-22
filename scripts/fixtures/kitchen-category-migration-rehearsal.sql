@@ -9,11 +9,11 @@ VALUES ('c1500000-0000-4000-8000-000000000011','00000000-0000-0000-0000-00000000
 INSERT INTO public.profiles(user_id,tenant_id,email,display_name,username,role,status,module_permissions,linked_santri_id)
 VALUES ('c1500000-0000-4000-8000-000000000011','c1500000-0000-4000-8000-000000000009',
   'kitchen-migration-fixture@test.invalid','Kitchen Migration Fixture','kitchen-migration-fixture','admin','active','{"ga":true}','');
-INSERT INTO public.tenant_reference_items(id,tenant_id,domain,code,name,created_by_user_id,updated_by_user_id)
+INSERT INTO public.tenant_reference_items(id,tenant_id,domain,code,name,description,created_by_user_id,updated_by_user_id)
 VALUES
-  ('c1500000-0000-4000-8000-000000000021','c1500000-0000-4000-8000-000000000009','ga_inventory_category','UJI_CATEGORY','Kategori Uji',
+  ('c1500000-0000-4000-8000-000000000021','c1500000-0000-4000-8000-000000000009','ga_inventory_category','UJI_CATEGORY','Kategori Uji','Kategori inventaris simulasi migrasi.',
    'c1500000-0000-4000-8000-000000000011','c1500000-0000-4000-8000-000000000011'),
-  ('c1500000-0000-4000-8000-000000000022','c1500000-0000-4000-8000-000000000009','ga_inventory_unit','UJI_UNIT','Karung Uji',
+  ('c1500000-0000-4000-8000-000000000022','c1500000-0000-4000-8000-000000000009','ga_inventory_unit','UJI_UNIT','Karung Uji','Satuan jumlah karung simulasi.',
    'c1500000-0000-4000-8000-000000000011','c1500000-0000-4000-8000-000000000011');
 INSERT INTO public.ga_inventory_items(id,tenant_id,item_code,name,category,quantity,unit,unit_cost,client_request_id,created_by,updated_by,
   category_reference_id,unit_reference_id)
