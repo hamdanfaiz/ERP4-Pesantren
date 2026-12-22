@@ -6,6 +6,8 @@
 
 **Baseline** `main` pada `f9571785568b11ec97d9ad249841cf435986f3f5`
 
+Pembaruan bukti setelah baseline tersedia di [penerimaan per area V2](../00_PRODUCT/V2_ACCEPTANCE_EVIDENCE_2026-12-22.md).
+
 **Tujuan** Mengembangkan selisih kemampuan yang bernilai bagi pesantren, sambil mempertahankan struktur, transaksi, izin, dan antarmuka ERP4 yang sudah ada.
 
 ## 1. Ringkasan keputusan
