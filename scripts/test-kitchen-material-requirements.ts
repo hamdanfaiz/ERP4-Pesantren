@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { addKitchenDays, isKitchenDate, kitchenMaterialRequirements, kitchenToday } from "../src/lib/kitchenMaterialRequirements";
 import { kitchenRequirementsExport } from "../src/lib/kitchenRequirementsExport";
+import { kitchenMenuExport, kitchenMenuReport } from "../src/lib/kitchenMenuReport";
 import { accountingWorkbook } from "../src/utils/accountingReportExport";
 import { unzipSync, strFromU8 } from "fflate";
 
@@ -62,4 +63,18 @@ assert.equal(missing.rows.find(r => r.id === "rice")?.shortage, null);
 assert.ok(missing.issues.length);
 const missingRecipe = kitchenMaterialRequirements({ ...data, recipes: [] }, "2026-12-21", "2026-12-23");
 assert.equal(missingRecipe.issues.length, 2);
+const menuData = { ...data, recipes: data.recipes.map(r => ({ ...r, allergens: r.id === "a" ? ["egg", "egg"] : [], allergen_reviewed: r.id === "a" })) };
+const menu = kitchenMenuReport(menuData, "2026-12-21", "2026-12-23");
+assert.deepEqual(menu.rows.map(r => r.id), ["p1", "p3", "p2"]);
+assert.equal(menu.rows[0].allergenText, "Telur");
+assert.equal(menu.rows[2].allergenText, "Belum ditinjau");
+assert.equal(kitchenMenuExport(menu, { ...exportOptions, refreshedAt: null }), null);
+assert.equal(kitchenMenuExport(menu, exportOptions)?.rows.length, 3);
+assert.equal(kitchenMenuExport(menu, exportOptions)?.letterhead?.name, "Pesantren Uji");
+assert.equal(kitchenMenuReport(menuData, "2026-12-23", "2026-12-21").validRange, false);
+assert.equal(kitchenMenuExport(kitchenMenuReport({ ...menuData, recipes: [] }, "2026-12-21", "2026-12-23"), exportOptions), null);
+const reviewedEmpty = kitchenMenuReport({ ...menuData, recipes: menuData.recipes.map(r => ({ ...r, allergens: [], allergen_reviewed: true })) }, "2026-12-21", "2026-12-23");
+assert.equal(reviewedEmpty.rows[0].allergenText, "Tidak ada alergen tercatat setelah ditinjau");
+const unknownAllergen = kitchenMenuReport({ ...menuData, recipes: menuData.recipes.map(r => ({ ...r, allergens: ["unknown"], allergen_reviewed: true })) }, "2026-12-21", "2026-12-23");
+assert.equal(unknownAllergen.rows[0].reviewed, false);
 console.log("Kitchen material requirements tests passed.");

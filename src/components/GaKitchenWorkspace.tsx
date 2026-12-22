@@ -10,6 +10,7 @@ import { ReportDownloads } from "./ReportDownloads";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { kitchenRequirementsExport } from "../lib/kitchenRequirementsExport";
 import { addKitchenDays, kitchenMaterialRequirements, kitchenToday } from "../lib/kitchenMaterialRequirements";
+import { kitchenAllergens as allergens, kitchenMeals as meals, kitchenMenuExport, kitchenMenuReport } from "../lib/kitchenMenuReport";
 
 type Item = { id: string; item_code: string; name: string; unit: string; quantity: number; category?: string };
 type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
@@ -18,12 +19,10 @@ type Plan = { id: string; recipe_id: string; planned_on: string; meal: string; p
 type Reference = { id: string; name: string };
 type Snapshot = { inventory: Item[]; recipes: Recipe[]; ingredients: Ingredient[]; plans: Plan[]; categories: Reference[]; units: Reference[] };
 const empty: Snapshot = { inventory: [], recipes: [], ingredients: [], plans: [], categories: [], units: [] };
-const meals: Record<string, string> = { breakfast: "Sarapan", lunch: "Makan siang", dinner: "Makan malam", snack: "Selingan" };
-const allergens: Record<string, string> = { gluten: "Gluten", milk: "Susu", egg: "Telur", fish: "Ikan", shellfish: "Kerang",
-  peanut: "Kacang tanah", "tree-nut": "Kacang pohon", soy: "Kedelai", sesame: "Wijen" };
 const sections = [{ id: "plans", label: "Rencana Menu", group: "Operasional" },
   { id: "requirements", label: "Kebutuhan Bahan", group: "Operasional" },
   { id: "production", label: "Produksi & Pemakaian", group: "Operasional" },
+  { id: "menu-report", label: "Laporan Menu", group: "Laporan" },
   { id: "recipes", label: "Resep", group: "Referensi" },
   { id: "stock", label: "Stok Bahan", group: "Referensi" }];
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
@@ -50,9 +49,13 @@ export function GaKitchenWorkspace() {
   const [section, setSection] = useState("plans");
   const [from, setFrom] = useState(() => kitchenToday(new Date(), user?.tenantTimeZone));
   const [to, setTo] = useState(() => addKitchenDays(from, 6));
+  const [menuFrom, setMenuFrom] = useState(from);
+  const [menuTo, setMenuTo] = useState(() => addKitchenDays(from, 6));
+  const menuReport = useMemo(() => kitchenMenuReport(data, menuFrom, menuTo), [data, menuFrom, menuTo]);
   const materialReport = useMemo(() => kitchenMaterialRequirements(data, from, to), [data, from, to]);
   const [reportScope, setReportScope] = useState<"all" | "shortages">("shortages");
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
+  const menuExport = kitchenMenuExport(menuReport, { from: menuFrom, to: menuTo, refreshedAt, timeZone: user?.tenantTimeZone, letterhead });
   const exportTable = kitchenRequirementsExport(materialReport, { from, to, scope: reportScope, refreshedAt, timeZone: user?.tenantTimeZone, letterhead });
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
@@ -221,6 +224,26 @@ export function GaKitchenWorkspace() {
             onClick={() => { if (window.confirm("Arsipkan resep ini? Rencana yang sudah dibuat tetap tersimpan.")) void send({ action: "archive", recipeId: r.id }); }}>Arsipkan resep</button>}
           {!r.active && <p className="text-xs text-slate-500">Diarsipkan</p>}
         </article>)}
+      </div>
+    </>}
+    {section === "menu-report" && <>
+      <div className={panel}>
+        <h2 className="font-semibold">Laporan jadwal menu</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm">Dari tanggal<input type="date" className={field} value={menuFrom} onChange={e => setMenuFrom(e.target.value)} /></label>
+          <label className="grid gap-1 text-sm">Sampai tanggal<input type="date" className={field} value={menuTo} onChange={e => setMenuTo(e.target.value)} /></label>
+        </div>
+        {!menuReport.validRange ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">Pilih rentang tanggal yang valid.</p> : <>
+          {!!menuReport.issues.length && <div role="alert" className="text-sm text-rose-700 dark:text-rose-300"><p>Lengkapi rencana sebelum mencetak laporan.</p>
+            <ul className="list-disc pl-5">{menuReport.issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
+          {!menuReport.rows.length && <p className="text-sm text-slate-500">Belum ada menu pada rentang ini.</p>}
+          {menuExport && <ReportDownloads table={menuExport} filename={"jadwal-menu-kitchen-" + menuFrom + "-" + menuTo} printable />}
+          {menuReport.rows.map(row => <article key={row.id} className="border-t border-slate-200 pt-3 dark:border-slate-700">
+            <h3 className="font-medium">{row.recipe} · {row.portions} porsi</h3>
+            <p className="text-sm">{row.date} · {meals[row.meal]} · {row.status}</p>
+            <p className={"text-sm " + (row.reviewed ? "text-slate-500 dark:text-slate-400" : "text-amber-700 dark:text-amber-300")}>Alergen · {row.allergenText}</p>
+          </article>)}
+        </>}
       </div>
     </>}
     {section === "plans" && <>
