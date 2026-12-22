@@ -6,7 +6,7 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { toERPUserMessage } from "../utils/userMessages";
 import { ERPSectionNavigation } from "./ERPSectionNavigation";
 
-type Item = { id: string; item_code: string; name: string; unit: string; quantity: number };
+type Item = { id: string; item_code: string; name: string; unit: string; quantity: number; category?: string };
 type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
 type Ingredient = { recipe_id: string; item_id: string; quantity: number };
 type Plan = { id: string; recipe_id: string; planned_on: string; meal: string; portions: number; status: string };
@@ -52,6 +52,7 @@ export function GaKitchenWorkspace() {
   const [initialStock, setInitialStock] = useState("0"), [minimumStock, setMinimumStock] = useState("0");
   const [adjustItem, setAdjustItem] = useState(""), [adjustDelta, setAdjustDelta] = useState(""), [adjustReason, setAdjustReason] = useState("");
   const [candidates, setCandidates] = useState<Item[] | null>(null), [transferItem, setTransferItem] = useState("");
+  const [isKitchenConsumable, setIsKitchenConsumable] = useState(false);
   const refresh = useCallback(async () => { setData(await request()); }, []);
   useEffect(() => {
     let active = true;
@@ -70,7 +71,7 @@ export function GaKitchenWorkspace() {
       if (payload.action === "plan") { setRecipeId(""); setPortions("1"); }
       if (payload.action === "stock-create") { setStockName(""); setCategoryId(""); setUnitId(""); setInitialStock("0"); setMinimumStock("0"); }
       if (payload.action === "stock-adjust") { setAdjustItem(""); setAdjustDelta(""); setAdjustReason(""); }
-      if (payload.action === "stock-transfer") { setCandidates(null); setTransferItem(""); }
+      if (payload.action === "stock-transfer") { setCandidates(null); setTransferItem(""); setIsKitchenConsumable(false); }
       setNotice("Perubahan berhasil disimpan.");
       await refresh();
     } catch (e) { setError(toERPUserMessage(e, "Perubahan dapur belum dapat disimpan.")); }
@@ -141,11 +142,13 @@ export function GaKitchenWorkspace() {
               setCandidates(Array.isArray(body.records) ? body.records : []);
             }).catch(cause => setError(toERPUserMessage(cause, "Daftar barang belum tersedia.")));
           }}>Tampilkan barang Facilities</button> : <>
-            <select aria-label="Barang Facilities" className={field} value={transferItem} onChange={e => setTransferItem(e.target.value)}>
-              <option value="">Pilih bahan habis pakai</option>{candidates.map(i => <option key={i.id} value={i.id}>{i.item_code} · {i.name} · {i.quantity} {i.unit}</option>)}
+            <select aria-label="Barang Facilities" className={field} value={transferItem} onChange={e => { setTransferItem(e.target.value); setIsKitchenConsumable(false); }}>
+              <option value="">Pilih bahan habis pakai</option>{candidates.map(i => <option key={i.id} value={i.id}>{i.item_code} · {i.name} · {i.category || "Tanpa kategori"} · {i.quantity} {i.unit}</option>)}
             </select>
-            <button type="button" className={button} disabled={!transferItem || busy} onClick={() => {
-              if (window.confirm("Pindahkan barang dan saldo stoknya ke Kitchen? Riwayat tetap tersimpan.")) void send({ action: "stock-transfer", itemId: transferItem });
+            {transferItem && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={isKitchenConsumable}
+              onChange={e => setIsKitchenConsumable(e.target.checked)} />Barang ini bahan makanan atau bahan habis pakai dapur. Peralatan dapur tetap di Facilities.</label>}
+            <button type="button" className={button} disabled={!transferItem || !isKitchenConsumable || busy} onClick={() => {
+              if (window.confirm("Pindahkan bahan dan saldo stoknya ke Kitchen? Riwayat tetap tersimpan.")) void send({ action: "stock-transfer", itemId: transferItem, classification: "kitchen-consumable" });
             }}>Pindahkan ke Kitchen</button>
           </>}
         </div>}

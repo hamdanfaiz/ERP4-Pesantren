@@ -145,7 +145,7 @@ export async function mutateGaKitchen(tenantId: string, actorId: string, role: s
 
 export async function listKitchenTransferCandidates(tenantIdentifier: string) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
-  const rows = await boundedRows("ga_inventory_items", tenantId, "id,item_code,name,unit,quantity", "name.asc,id.asc", 5000,
+  const rows = await boundedRows("ga_inventory_items", tenantId, "id,item_code,name,category,unit,quantity", "name.asc,id.asc", 5000,
     { inventory_scope: "eq.general", status: "eq.active" });
   return rows;
 }

@@ -2588,6 +2588,8 @@ async function startServer() {
       if (action === "stock-transfer") {
         for (const permission of ["ga.tab.kitchen", "ga.action.manage-kitchen", "ga.tab.inventory", "ga.action.manage-inventory"] as RolePermissionId[])
           requireGeneralAffairsPermission(actor, permission);
+        if (req.body?.payload?.classification !== "kitchen-consumable")
+          return res.status(400).json({ error: "Konfirmasikan bahwa barang merupakan bahan habis pakai dapur." });
         return res.json(await transferGaInventoryToKitchen(actor.tenantId, actor.uid, req.body.payload.itemId, req.body.requestId));
       }
       if (action === "stock-create" || action === "stock-adjust") {

@@ -73,6 +73,21 @@ try {
     categoryReferenceId: category.id, unitReferenceId: unit.id, name: 'Bahan UAT', initialQuantity: 10, minimumQuantity: 0, unitCost: 0, location: 'Dapur UAT' } });
   const facilities = await call('/api/ga/assets-snapshot', token);
   assert.ok(Array.isArray(facilities.inventory) && !facilities.inventory.some(item => item.id === inventory.id), 'Kitchen stock must not appear in Facilities.');
+  const generalItem = name => call('/api/ga/inventory', token, { action: 'create', clientRequestId: randomUUID(),
+    name, categoryReferenceId: category.id, unitReferenceId: unit.id, initialQuantity: 5, minimumQuantity: 0, location: 'Facilities UAT' }, 201);
+  const equipment = await generalItem('Peralatan dapur UAT'), ingredient = await generalItem('Bahan pindahan UAT');
+  const candidates = await call('/api/ga/kitchen/transfer-candidates', token);
+  assert.ok(candidates.records.some(item => item.id === ingredient.id && item.category), 'Transfer candidates include their category.');
+  await mutate({ action: 'stock-transfer', itemId: equipment.id }, randomUUID(), token, 400);
+  await mutate({ action: 'stock-transfer', itemId: ingredient.id, classification: 'kitchen-consumable' }, randomUUID(), denied, 403);
+  const transferId = randomUUID(), transfer = { action: 'stock-transfer', itemId: ingredient.id, classification: 'kitchen-consumable' };
+  await mutate(transfer, transferId);
+  await mutate(transfer, transferId);
+  const remaining = await call('/api/ga/assets-snapshot', token);
+  assert.ok(remaining.inventory.some(item => item.id === equipment.id) && !remaining.inventory.some(item => item.id === ingredient.id),
+    'Equipment remains in Facilities while the confirmed ingredient moves to Kitchen.');
+  assert.ok((await call('/api/ga/kitchen', token)).inventory.some(item => item.id === ingredient.id && Number(item.quantity) === 5),
+    'Transfer preserves the ingredient balance.');
   const recipe = await mutate({ action: 'recipe', name: 'Menu UAT', yield: 2, allergens: ['egg'], reviewed: true,
     ingredients: [{ itemId: inventory.id, quantity: 3 }] });
   const plan = await mutate({ action: 'plan', recipeId: recipe.id, date: '2026-12-21', meal: 'lunch', portions: 3 });
