@@ -5,7 +5,7 @@ Baseline kode `732d1bf` mencakup PR #533–#536. Acuan ruang lingkup tetap [Goal
 | Area | Bukti pengembangan atau pengujian | Pemeriksaan penerimaan yang masih terbuka |
 |---|---|---|
 | 1. Dashboard | `scripts/test-dashboard-data-quality.ts`, `scripts/test-dashboard-finance-trend.mjs` | Tetapkan kebutuhan widget dan laporan terjadwal pilot. |
-| 2. Data Induk | `scripts/test-master-data-user-access-uat-http.mjs` | Verifikasi pemetaan dan duplikat pada data migrasi pilot. |
+| 2. Data Induk | `scripts/test-master-data-user-access-uat-http.mjs`, `scripts/test-master-data-student-import-plan.ts` | Uji relasi, ekspor-impor ulang, dan duplikat sintetis tersedia. Verifikasi pemetaan pada data migrasi pilot tetap diperlukan. |
 | 3. Accounting | `scripts/test-accounting-report-export.ts`, `scripts/test-financial-report-freshness-browser.mjs` | Akuntan menyetujui COA, pemetaan, dan hasil cetak. |
 | 4. Tagihan dan pembayaran | `scripts/test-finance-uat-http.mjs`, `scripts/test-finance-bill-email.ts`, `scripts/test-bill-reminder-history-browser.mjs` | Verifikasi kanal dan persetujuan penerima pada penyedia yang dipilih. |
 | 5. Pajak | `src/components/PayrollPph21Assistant.tsx`, `supabase/migrations/20270513000000_accounting_tax_register.sql` | Petugas memvalidasi tarif, periode, dan keluaran resmi. |

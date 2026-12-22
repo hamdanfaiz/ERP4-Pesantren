@@ -1412,7 +1412,20 @@ function splitTransferValues(values: string[]) {
 
 async function fetchExistingStudentTransferKeys(tenantId: string, sourceIds: string[], nisValues: string[]) {
   const existingSources = new Set<string>();
+  const existingStudentIds = new Set<string>();
   const nisToSource = new Map<string, string>();
+  // Native and PPDB students can be exported by their Supabase UUID. Check these
+  // within the same tenant before treating an exported row as a new legacy record.
+  const nativeIds = sourceIds.filter(isCanonicalUuid).map((id) => id.toLowerCase());
+  for (const values of splitTransferValues(nativeIds)) {
+    const params = new URLSearchParams({
+      select: "id", tenant_id: "eq." + tenantId,
+      id: "in.(" + values.join(",") + ")", limit: String(values.length + 1),
+    });
+    const rows = await supabaseRequest("/rest/v1/students?" + params.toString());
+    if (!Array.isArray(rows) || rows.length > values.length) throw new SupabaseOnboardingError(503, "Pemeriksaan ID santri belum dapat diverifikasi.");
+    for (const row of rows) if (typeof row.id === "string") existingStudentIds.add(row.id.toLowerCase());
+  }
   for (const values of splitTransferValues(sourceIds)) {
     if (!values.length) continue;
     const params = new URLSearchParams({
@@ -1443,7 +1456,7 @@ async function fetchExistingStudentTransferKeys(tenantId: string, sourceIds: str
       if (typeof row.nis === "string") nisToSource.set(row.nis, String(row.source_record_id || "PPDB"));
     }
   }
-  return { existingSources, nisToSource };
+  return { existingSources, existingStudentIds, nisToSource };
 }
 
 async function buildStudentTransferPlan(tenantIdentifier: string, value: unknown) {
@@ -1469,7 +1482,11 @@ async function buildStudentTransferPlan(tenantIdentifier: string, value: unknown
     piiKey("PII_ENCRYPTION_KEY");
     piiKey("PII_FINGERPRINT_KEY");
   }
-  const idsInFile = new Set<string>();
+  const sourceIdCounts = new Map<string, number>();
+  for (const id of sourceIds) {
+    const key = isCanonicalUuid(id) ? id.toLowerCase() : id;
+    sourceIdCounts.set(key, (sourceIdCounts.get(key) || 0) + 1);
+  }
   const nisInFile = new Set<string>();
   const nikInFile = new Set<string>();
   const nisnInFile = new Set<string>();
@@ -1493,9 +1510,9 @@ async function buildStudentTransferPlan(tenantIdentifier: string, value: unknown
     const record: JsonObject = { id, sourceRecordId: id, name };
     if (!id || id.includes("/")) messages.push("Kolom id wajib diisi dan tidak boleh memuat garis miring.");
     if (!name) messages.push("Kolom name wajib diisi.");
-    if (id && idsInFile.has(id)) messages.push("ID sumber muncul lebih dari sekali dalam berkas.");
-    if (id) idsInFile.add(id);
-    if (id && existing.existingSources.has(id)) {
+    const idKey = isCanonicalUuid(id) ? id.toLowerCase() : id;
+    if (id && (sourceIdCounts.get(idKey) || 0) > 1) messages.push("ID sumber muncul lebih dari sekali dalam berkas.");
+    if (!messages.length && id && (existing.existingSources.has(id) || existing.existingStudentIds.has(idKey))) {
       return { row: index + 2, id, name, status: "skip" as const, messages: ["ID sumber sudah ada; record tidak ditimpa."], record };
     }
 
@@ -1759,7 +1776,8 @@ export async function exportSupabaseMasterDataStudents(tenantIdentifier: string,
     records.push(...rows.map((row: JsonObject) => {
       const mapped = mapSupabaseStudentRow(row, tenantId, structures, includeSensitive);
       const record: JsonObject = {
-        id: mapped.id, name: mapped.name, nis: mapped.nis, gender: mapped.gender, grade: mapped.grade,
+        id: row.source_system === "legacy_import" && mapped.sourceRecordId ? mapped.sourceRecordId : mapped.supabaseId,
+        name: mapped.name, nis: mapped.nis, gender: mapped.gender, grade: mapped.grade,
         className: mapped.className, room: mapped.room, dormitory: mapped.dormitory, status: mapped.status,
       };
       if (includeSensitive) {
@@ -1779,7 +1797,11 @@ export async function previewSupabaseMasterDataStructureImport(tenantIdentifier:
   const rows = transferRows(value);
   const existing = await listSupabaseMasterDataStructures(tenantIdentifier);
   const existingIds = new Set(existing.filter((row) => row.category === category).map((row) => row.id));
-  const incomingIds = new Set<string>();
+  const incomingIds = new Map<string, number>();
+  for (const row of rows) {
+    const id = transferText(row.id, 160);
+    if (id) incomingIds.set(id, (incomingIds.get(id) || 0) + 1);
+  }
   const existingBuildingIds = new Set(existing.filter((row) => row.category === "Gedung").map((row) => row.id));
   const items = rows.map((row, index) => {
     const id = transferText(row.id, 160);
@@ -1788,9 +1810,8 @@ export async function previewSupabaseMasterDataStructureImport(tenantIdentifier:
     if (transferText(row.category, 32) !== category) messages.push("category harus sama dengan tab aktif: " + category + ".");
     if (!id || id.includes("/")) messages.push("id struktur wajib diisi dan tidak boleh memuat garis miring.");
     if (!name) messages.push("name struktur wajib diisi.");
-    if (id && incomingIds.has(id)) messages.push("ID struktur muncul lebih dari sekali dalam berkas.");
-    if (id) incomingIds.add(id);
-    if (id && existingIds.has(id)) return { row: index + 2, id, name, status: "skip" as const, messages: ["ID struktur sudah ada; record tidak ditimpa."] };
+    if (id && (incomingIds.get(id) || 0) > 1) messages.push("ID struktur muncul lebih dari sekali dalam berkas.");
+    if (!messages.length && id && existingIds.has(id)) return { row: index + 2, id, name, status: "skip" as const, messages: ["ID struktur sudah ada; record tidak ditimpa."] };
     const parentId = transferText(row.parentId, 160);
     if (category === "Kamar" && parentId && !existingBuildingIds.has(parentId)) {
       messages.push("parentId harus merujuk Gedung yang sudah tersimpan pada tenant ini.");

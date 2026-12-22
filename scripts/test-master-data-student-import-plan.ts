@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { previewSupabaseMasterDataStudentImport } from "../src/server/supabaseOnboarding";
+import { exportSupabaseMasterDataStudents, previewSupabaseMasterDataStudentImport, previewSupabaseMasterDataStructureImport } from "../src/server/supabaseOnboarding";
 
 const tenantId = "e1900000-0000-4000-8000-000000000001";
 const adminId = "e1900000-0000-4000-8000-000000000011";
@@ -23,6 +23,14 @@ const gradeReferences = [
 ];
 
 const rpcPayloads: Array<Record<string, any>> = [];
+const nativeId = "e1900000-0000-4000-8000-000000000201";
+const ppdbId = "e1900000-0000-4000-8000-000000000202";
+const legacyId = "legacy-student-1";
+const storedStudents = [
+  { id: nativeId, tenant_id: tenantId, source_system: "master_data", source_record_id: null, name: "Santri Native", nis: null, status: "Active" },
+  { id: ppdbId, tenant_id: tenantId, source_system: "ppdb", source_record_id: "candidate-1", name: "Santri PPDB", nis: null, status: "Active" },
+  { id: "e1900000-0000-4000-8000-000000000203", tenant_id: tenantId, source_system: "legacy_import", source_record_id: legacyId, name: "Santri Legacy", nis: null, status: "Active" },
+];
 const originalFetch = globalThis.fetch;
 process.env.SUPABASE_URL = "https://supabase-test.invalid";
 process.env.SUPABASE_SECRET_KEY = "sb_secret_test_only";
@@ -34,7 +42,16 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (url.pathname === "/rest/v1/master_data_records") return Response.json(structures);
   if (url.pathname === "/rest/v1/tenant_reference_items") return Response.json(gradeReferences);
-  if (url.pathname === "/rest/v1/students") return Response.json([]);
+  if (url.pathname === "/rest/v1/students") {
+    const idFilter = url.searchParams.get("id");
+    const sourceFilter = url.searchParams.get("source_record_id");
+    const nisFilter = url.searchParams.get("nis");
+    const matches = (filter: string, value: unknown) => filter.includes(String(value));
+    if (idFilter) return Response.json(storedStudents.filter((row) => matches(idFilter, row.id)));
+    if (sourceFilter) return Response.json(storedStudents.filter((row) => row.source_system === "legacy_import" && matches(sourceFilter, row.source_record_id)));
+    if (nisFilter) return Response.json([]);
+    return Response.json(storedStudents);
+  }
   if (url.pathname === "/rest/v1/rpc/import_legacy_master_data_student_with_actor") {
     rpcPayloads.push(JSON.parse(String(init?.body || "{}")));
     return Response.json({ status: "planned" });
@@ -86,6 +103,21 @@ try {
   assert.equal(plannedRecords.find((record) => record.sourceRecordId === "source-status-ditangguhkan")?.status, "Suspended", "Indonesian suspended status should map to the canonical database value");
   assert.equal(plannedRecords.find((record) => record.sourceRecordId === "source-derived-building")?.buildingId, "BUILDING-A", "room import must derive the tenant building ID");
   assert.equal(rpcPayloads.length, result.readyCount, "only rows passing relational validation may reach backend preflight");
+  const exported = await exportSupabaseMasterDataStudents("import-test");
+  assert.deepEqual(exported.map((row) => row.id), [nativeId, ppdbId, legacyId], "export preserves legacy keys and uses canonical IDs for other sources");
+  const roundTrip = await previewSupabaseMasterDataStudentImport("import-test", adminId, exported);
+  assert.equal(roundTrip.skippedCount, 3, "exported native, PPDB and legacy records must not be recreated in the same tenant");
+  assert.equal(roundTrip.readyCount, 0);
+  const duplicates = await previewSupabaseMasterDataStudentImport("import-test", adminId, [
+    { id: nativeId, name: "Pertama" }, { id: nativeId.toUpperCase(), name: "Kedua" },
+    { id: legacyId, name: "Ketiga" }, { id: legacyId, name: "Keempat" },
+  ]);
+  assert.equal(duplicates.errorCount, 4, "all duplicate rows must be rejected even when the ID already exists");
+  const structureDuplicates = await previewSupabaseMasterDataStructureImport("import-test", "Gedung", [
+    { id: "BUILDING-A", name: "Pertama", category: "Gedung" },
+    { id: "BUILDING-A", name: "Kedua", category: "Gedung" },
+  ]);
+  assert.equal(structureDuplicates.errorCount, 2, "existing structure IDs must not hide duplicate rows");
   console.log("Master Data student import plan checks passed: tenant references, room capacity, Indonesian status aliases, and canonical status mapping.");
 } finally {
   globalThis.fetch = originalFetch;
