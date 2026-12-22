@@ -3133,6 +3133,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [refreshingPreview, setRefreshingPreview] = useState(false);
   const previewSequence = useRef(0);
   const previewInFlight = useRef(false);
+  const pendingAutoPreview = useRef<number | undefined>(undefined);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -3197,6 +3198,19 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       if (sequence === previewSequence.current) { previewInFlight.current = false; setRefreshingPreview(false); }
     }
   }, [entity, template, period, unit, fund]);
+  // Refresh the selected scope as soon as it is complete. Delay briefly while
+  // filters change so rapid selections do not create redundant report queries.
+  useEffect(() => {
+    if (!entity || !template || !period) return;
+    pendingAutoPreview.current = window.setTimeout(() => {
+      pendingAutoPreview.current = undefined;
+      void refreshPreview();
+    }, 300);
+    return () => {
+      window.clearTimeout(pendingAutoPreview.current);
+      pendingAutoPreview.current = undefined;
+    };
+  }, [entity, template, period, unit, fund, refreshPreview]);
   const livePreview = Boolean(result) && !archived;
   useEffect(() => {
     if (!livePreview) return;
@@ -3206,10 +3220,14 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refreshVisible); };
   }, [livePreview, refreshPreview]);
   async function preview() {
+    window.clearTimeout(pendingAutoPreview.current);
+    pendingAutoPreview.current = undefined;
     setResult(null); setArchived(false); setPreviewStale(false); setLastRead(null); setArchivedNotes("");
     await refreshPreview();
   }
   async function openRun(id: string) {
+    window.clearTimeout(pendingAutoPreview.current);
+    pendingAutoPreview.current = undefined;
     const sequence = ++previewSequence.current;
     previewInFlight.current = false; setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setArchived(false); setSourceRow(null);
     setError(""); setResult(null);
@@ -3342,6 +3360,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         <Select value={fund} onChange={setFund} items={funds} placeholder="Semua dana" />
         <button className={button} disabled={!entity || !template || !period || refreshingPreview} onClick={preview}>Tampilkan laporan</button>
       </div>
+      {entity && template && period && !archived && <p className="text-xs text-slate-500">Laporan dimuat otomatis saat templat, periode, unit, atau dana berubah.</p>}
       {refreshingPreview && !result && <ERPLoadingSkeleton variant="panel" label="Memuat laporan keuangan…" />}
       {entity && template && period && cashAccounts.length > 0 && <CashBook
         key={[entity, template, period, unit, fund].join(":")} entity={entity} template={template} period={period}

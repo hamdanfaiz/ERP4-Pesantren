@@ -9,7 +9,7 @@ const result = document.createElement("output");
 result.id = "test-result"; result.textContent = "pending"; document.body.append(result);
 supabase.auth.getSession = async () => ({ data: { session: { access_token: "test", user: { id: "test" } } }, error: null }) as any;
 const originalFetch = window.fetch.bind(window);
-let fail = false, noTemplates = false, reads = 0, ledgerReads = 0;
+let fail = false, noTemplates = false, reads = 0, ledgerReads = 0, lastUnit = "";
 window.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("/api/erp/accounting/")) return originalFetch(input, init);
@@ -21,7 +21,8 @@ window.fetch = async (input, init) => {
     ledgerReads++;
     return Response.json({ opening: "10", movement: "20", closing: "30", count: 1, rows: [{ journal_id: "j", line_no: 1, journal_date: "2026-01-01", number: "J-1", description: "Uji sumber", debit: "20", credit: "0" }] });
   }
-  if (url.includes("report-preview?")) { reads++; return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json(snapshot); }
+  if (url.includes("report-preview?")) { reads++; lastUnit = new URL(url, location.origin).searchParams.get("unit") || "";
+    return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json(snapshot); }
   if (url.includes("report-run?")) return Response.json({ snapshot, notes: "" });
   return Response.json({});
 };
@@ -32,7 +33,7 @@ function renderReport(allowed: boolean, key = "active", entity = "e", period = "
   root.render(<AuthContext.Provider value={{ user, role: "Admin", isAuthenticated: true, isLoading: false,
     login: async () => {}, logout: async () => {}, refreshProfile: async () => {}, changeInitialPassword: async () => {},
     completeGuardianInvitation: () => {}, beginGuardianRegistration: () => {}, completeGuardianRegistration: () => {}, completePasswordRecovery: () => {} }}>
-    <FinancialReports key={key} entity={entity} entityName="Entitas" period={period} accounts={[]} funds={[]} periods={[]} units={[]} />
+    <FinancialReports key={key} entity={entity} entityName="Entitas" period={period} accounts={[]} funds={[]} periods={[]} units={[{ id: "u", name: "Unit Uji", entityId: "e" }]} />
   </AuthContext.Provider>);
 }
 renderReport(true);
@@ -48,9 +49,8 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     const select = document.querySelector("select")!;
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "t");
     select.dispatchEvent(new Event("change", { bubbles: true }));
-    stage = "select"; await wait(() => !button("Tampilkan laporan").disabled);
-    button("Tampilkan laporan").click();
-    stage = "preview"; await wait(() => !!button("Cetak laporan"));
+    stage = "automatic preview"; await wait(() => !!button("Cetak laporan"));
+    if (Number(reads) !== 1) throw Error("Selected scope must load exactly once automatically");
     if (button("Cetak laporan").matches(":disabled")) throw Error("Fresh output disabled");
     stage = "source"; await wait(() => !!button("Lihat jurnal"));
     button("Lihat jurnal").click();
@@ -58,6 +58,11 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     if (ledgerReads !== 1) throw Error("Source ledger request count");
     button("Tutup").click();
     await wait(() => !document.body.textContent?.includes("J-1"));
+    stage = "automatic scope change";
+    const unit = document.querySelectorAll("select")[1];
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(unit, "u");
+    unit.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => lastUnit === "u" && !!button("Perbarui laporan"));
     fail = true; button("Perbarui laporan").click();
     stage = "failure"; await wait(() => !!document.body.textContent?.includes("Pembaruan gagal."));
     if (!button("Cetak laporan").matches(":disabled") || !button("Ekspor PDF").matches(":disabled")) throw Error("Stale output enabled");
@@ -65,7 +70,8 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     stage = "recovery"; await wait(() => !document.body.textContent?.includes("Pembaruan gagal.") && !button("Cetak laporan").matches(":disabled"));
     button("Lihat laporan").click();
     stage = "archive"; await wait(() => [...document.querySelectorAll("p")].some(p => p.textContent?.startsWith("Laporan tersimpan ·")));
-    if (button("Cetak laporan").matches(":disabled") || reads !== 3) throw Error("Archived output or refresh count");
+    await new Promise(r => setTimeout(r, 600));
+    if (button("Cetak laporan").matches(":disabled") || Number(reads) !== 4) throw Error("Archived output or refresh count");
     if (button("Lihat jurnal")) throw Error("Archived snapshot linked to current ledger");
     stage = "export permission";
     renderReport(false);
