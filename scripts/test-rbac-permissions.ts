@@ -1373,6 +1373,7 @@ assertRoutePermissions('app.patch("/api/donation/transactions/:donationId/void"'
 for (const permissionId of [
   "dashboard.tab.overview", "dashboard.field.admissions-summary", "dashboard.field.student-summary",
   "dashboard.field.finance-summary", "dashboard.field.operational-signals",
+  "dashboard.action.export-summary",
   "intelligence.tab.executive", "intelligence.tab.predictive", "intelligence.tab.tahfidz-ai",
   "intelligence.tab.warehouse", "intelligence.tab.knowledge", "intelligence.field.operational-metrics",
   "intelligence.field.tahfidz-leaderboard", "intelligence.field.document-search",
@@ -1414,6 +1415,10 @@ const dashboardLimited = getDashboardReadAccess("Admin", {
   "dashboard.field.finance-summary": true,
   "dashboard.field.operational-signals": false,
 }, "dashboard");
+assert.equal(dashboardLimited.exportSummary, true);
+assert.equal(getDashboardReadAccess("Admin", { "dashboard.action.export-summary": false }, "dashboard").exportSummary, false);
+assert.equal(getDashboardReadAccess("Admin", { "dashboard.tab.overview": false }, "dashboard").exportSummary, false);
+assert.equal(getDashboardReadAccess("Admin", {}, "intelligence").exportSummary, false);
 const projectedDashboard: Record<string, any> = projectDashboardSnapshot({
   ppdb: { enabled: true, total: 4, accepted: 2, pending: 2, stages: [{ stage: "Accepted", count: 2, candidateNames: ["private"] }], rawRows: [{ name: "private" }] },
   masterData: { enabled: true, activeStudents: 9, maleStudents: 5, femaleStudents: 4, identities: ["private"] },

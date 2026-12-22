@@ -10,6 +10,7 @@ export type DashboardReadAccess = {
   studentSummary: boolean;
   financeSummary: boolean;
   operationalSignals: boolean;
+  exportSummary: boolean;
   tahfidzLeaderboard: boolean;
   documentSearch: boolean;
 };
@@ -29,6 +30,7 @@ export function getDashboardReadAccess(
       studentSummary: canView && can("dashboard.field.student-summary"),
       financeSummary: canView && can("dashboard.field.finance-summary"),
       operationalSignals: canView && can("dashboard.field.operational-signals"),
+      exportSummary: canView && can("dashboard.action.export-summary"),
       tahfidzLeaderboard: false,
       documentSearch: false,
     };
@@ -41,6 +43,7 @@ export function getDashboardReadAccess(
     studentSummary: metrics,
     financeSummary: metrics,
     operationalSignals: metrics,
+    exportSummary: false,
     tahfidzLeaderboard: canView && view === "tahfidz-ai" && can("intelligence.field.tahfidz-leaderboard"),
     documentSearch: canView && view === "knowledge" && can("intelligence.field.document-search"),
   };

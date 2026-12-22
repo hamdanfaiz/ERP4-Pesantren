@@ -34,6 +34,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "student-summary": "Ringkasan jumlah santri",
   "finance-summary": "Ringkasan tagihan dan arus kas",
   "operational-signals": "Hal yang perlu ditindaklanjuti",
+  "export-summary": "Ekspor ringkasan dashboard",
   "operational-metrics": "Indikator operasional",
   "tahfidz-leaderboard": "Peringkat dan analisis capaian Tahfidz",
   "document-search": "Pencarian dokumen pesantren",

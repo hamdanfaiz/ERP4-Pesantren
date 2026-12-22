@@ -66,6 +66,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "dashboard.field.student-summary": ["Admin", "SuperAdmin"],
   "dashboard.field.finance-summary": ["Admin", "SuperAdmin"],
   "dashboard.field.operational-signals": ["Admin", "SuperAdmin"],
+  "dashboard.action.export-summary": ["Admin", "SuperAdmin"],
 
   "intelligence.tab.executive": ["Admin", "SuperAdmin"],
   "intelligence.tab.predictive": ["Admin", "SuperAdmin"],
@@ -644,6 +645,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "dashboard.field.student-summary": ["dashboard.tab.overview"],
   "dashboard.field.finance-summary": ["dashboard.tab.overview"],
   "dashboard.field.operational-signals": ["dashboard.tab.overview"],
+  "dashboard.action.export-summary": ["dashboard.tab.overview"],
 
   "intelligence.field.operational-metrics": [
     "intelligence.tab.executive", "intelligence.tab.predictive", "intelligence.tab.tahfidz-ai",
@@ -1169,6 +1171,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "dashboard.field.student-summary",
   "dashboard.field.finance-summary",
   "dashboard.field.operational-signals",
+  "dashboard.action.export-summary",
   "intelligence.tab.executive",
   "intelligence.tab.predictive",
   "intelligence.tab.tahfidz-ai",
