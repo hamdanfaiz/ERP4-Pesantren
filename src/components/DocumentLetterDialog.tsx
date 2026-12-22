@@ -208,8 +208,8 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
         <details className="space-y-3" onToggle={event => setPreviewOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer text-sm font-semibold">Pratinjau surat</summary>
           <p className="text-xs text-slate-500 dark:text-slate-400">Pratinjau mengikuti isi formulir saat ini.</p>
-          {previewOpen && <LetterPrintPreview letterhead={unitId
-            ? (selectedUnit ? unitReportLetterhead(selectedUnit) : undefined) : letterhead}
+          {previewOpen && <LetterPrintPreview letterhead={letter.publicationLetterhead || (unitId
+            ? (selectedUnit ? unitReportLetterhead(selectedUnit) : undefined) : letterhead)}
             title={letter.subject} number={letter.number} date={letter.date}
             recipient={letter.recipient} sender={letter.sender} body={body} approvedBy={letter.approval?.name}
             signatoryName={signatories.find(signer => signer.id === signerId)?.name || (letter.signatory?.id === signerId ? letter.signatory.name : undefined)} />}
@@ -221,6 +221,10 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
           <button type="button" className={button} disabled={!letter.version || !letter.body} onClick={() => void output("print")}>Cetak surat</button>
           <button type="button" className={button} disabled={!letter.version || !letter.body} onClick={() => void output("pdf")}>Unduh PDF</button>
         </div>}
+        {letter.status === "approved" && !letter.publicationLetterhead && !letter.unitLetterhead &&
+          <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+            Surat lama ini menggunakan kop lembaga saat ini karena salinan saat persetujuan belum tersedia.
+          </p>}
       </>}
     </section>
   </div>;

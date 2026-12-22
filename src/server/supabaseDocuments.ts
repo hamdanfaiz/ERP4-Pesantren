@@ -97,7 +97,7 @@ export async function readSupabaseDocumentLetter(tenantId: string, actorId: stri
     .eq("letter_version", Number(data.version)).maybeSingle();
   if (linkError) throwServiceError(linkError, "Referensi templat belum dapat dimuat.");
   const { data: imprint, error: imprintError } = await getClient().from("document_letter_approval_imprints")
-    .select("approver_name,approved_at").eq("tenant_id", tenantId).eq("document_id", documentId)
+    .select("approver_name,approved_at,letterhead").eq("tenant_id", tenantId).eq("document_id", documentId)
     .eq("letter_version", Number(data.version)).maybeSingle();
   if (imprintError) throwServiceError(imprintError, "Identitas persetujuan belum dapat dimuat.");
   const { data: header, error: headerError } = await getClient().from("document_letter_unit_letterheads")
@@ -110,6 +110,7 @@ export async function readSupabaseDocumentLetter(tenantId: string, actorId: stri
   if (signerError) throwServiceError(signerError, "Penandatangan belum dapat dimuat.");
   return { ...data, templateId: link?.template_id || null, templateVersion: link?.template_version || null,
     approval: imprint ? { name: imprint.approver_name, at: imprint.approved_at } : null,
+    publicationLetterhead: imprint?.letterhead || null,
     signatory: signer ? { id: signer.signer_id, name: signer.signer_name } : null,
     unitLetterhead: header ? { id: header.unit_id, name: header.unit_name, location: header.unit_location } : null };
 }
