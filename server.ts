@@ -251,7 +251,7 @@ import {
   mutateSupabaseEnterpriseUnit,
   SupabaseEnterpriseUnitsError,
 } from "./src/server/supabaseEnterpriseUnits";
-import { getSupabaseDashboardSnapshot, SupabaseDashboardError } from "./src/server/supabaseDashboard";
+import { getSupabaseDashboardSnapshot, getDashboardLayout, saveDashboardLayout, SupabaseDashboardError } from "./src/server/supabaseDashboard";
 import {
   assignSupabaseAcademicClassUnit,
   getSupabaseAcademicClassPage,
@@ -3305,6 +3305,26 @@ async function startServer() {
       },
     };
   };
+
+  app.get("/api/dashboard/layout", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!dashboardRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadDashboardActor(String((req as any).user?.uid || ""), "dashboard");
+      return res.json({ layout: await getDashboardLayout(actor.tenantId, actor.uid) });
+    } catch (error) { return dashboardRouteError(res, error); }
+  });
+
+  app.put("/api/dashboard/layout", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!dashboardRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (req.body?.userId !== uid) return res.status(403).json({ error: "Akun dashboard telah berubah." });
+      const actor = await loadDashboardActor(uid, "dashboard");
+      return res.json({ layout: await saveDashboardLayout(actor.tenantId, actor.uid, req.body?.layout) });
+    } catch (error) { return dashboardRouteError(res, error); }
+  });
 
   app.get("/api/dashboard/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");

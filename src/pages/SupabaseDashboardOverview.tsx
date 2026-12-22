@@ -15,6 +15,8 @@ import { ReportDownloads } from "../components/ReportDownloads";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { dashboardAdmissionStageLabel, dashboardReportTable, type DashboardReportSource } from "../utils/dashboardReportExport";
 import type { ExportTable } from "../utils/accountingReportExport";
+import { DashboardWidgetLayout } from "../components/DashboardWidgetLayout";
+import { DASHBOARD_WIDGETS, type DashboardWidgetId } from "../lib/dashboardLayout";
 
 const SupabaseDashboardBarChart = React.lazy(() => import("../components/SupabaseDashboardBarChart").then((module) => ({ default: module.SupabaseDashboardBarChart })));
 
@@ -280,6 +282,45 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     </main>;
   }
 
+  const dashboardWidgets: Partial<Record<DashboardWidgetId, React.ReactNode>> = {};
+  {
+    if (canReadAdmissions) dashboardWidgets.admissions = <MetricCard title="Total pendaftar PPDB" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.total || 0) : "—"}
+      caption={loading ? "Memuat ringkasan pesantren…" : snapshot.ppdb.enabled ? `${snapshot.ppdb.accepted || 0} diterima · ${snapshot.ppdb.pending || 0} masih dalam proses` : "Ringkasan PPDB belum tersedia."} icon={Users} accent="blue" />;
+    if (canReadStudents) dashboardWidgets.students = <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"}
+      caption={loading ? "Memuat ringkasan pesantren…" : snapshot.masterData.enabled ? `${snapshot.masterData.maleStudents || 0} putra · ${snapshot.masterData.femaleStudents || 0} putri` : "Ringkasan santri belum tersedia."} icon={BookOpen} />;
+    if (canReadFinance) {
+      dashboardWidgets.outstanding = <MetricCard title="Sisa tagihan" value={loading || !finance.enabled ? "—" : rupiah(finance.outstandingAmount || 0)}
+        caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? `${finance.openBillCount || 0} tagihan terbuka` : "Ringkasan keuangan belum tersedia."} icon={Wallet} accent="amber" />;
+      dashboardWidgets.wallet = <MetricCard title="Saldo titipan santri" value={loading || !finance.enabled ? "—" : rupiah(finance.walletLiability || 0)}
+        caption="Kewajiban dompet santri yang masih tersisa" icon={Wallet} accent="blue" />;
+      dashboardWidgets.cashflow = <MetricCard title={`Arus kas · ${periodLabel[period]}`} value={loading || !finance.enabled ? "—" : rupiah(netCashflow)}
+        caption={finance.enabled ? `${rupiah(finance.periodIncome || 0)} pendapatan + ${rupiah(finance.periodWalletDeposits || 0)} titipan masuk − ${rupiah(finance.periodExpense || 0)} pengeluaran. Bukan saldo bank.` : "Ringkasan keuangan belum tersedia."} icon={TrendingUp} accent={netCashflow < 0 ? "rose" : "emerald"} />;
+      dashboardWidgets["cashflow-chart"] = <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="font-semibold text-slate-900 dark:text-white">Arus kas tercatat</h2><p className="mt-1 text-xs text-slate-500">Pendapatan, titipan dan pengeluaran per bulan.</p>
+        {loading ? <p className="mt-8 text-sm">Memuat data…</p> : !finance.enabled ? <p className="mt-8 text-sm">Ringkasan keuangan belum tersedia.</p> : hasMonthlyFinanceActivity && finance.monthlyTrend?.length
+          ? <div className="mt-5 h-64"><React.Suspense fallback={<p>Memuat grafik…</p>}><SupabaseDashboardBarChart kind="finance-monthly" data={finance.monthlyTrend} /></React.Suspense></div>
+          : <p className="mt-8 text-sm text-slate-500">Belum ada transaksi keuangan pada buku besar.</p>}
+      </article>;
+      dashboardWidgets["cashflow-trend"] = <section className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="font-semibold text-slate-900 dark:text-white">Perbandingan arus kas bulanan</h2><p className="mt-1 text-xs text-slate-500">Hanya bulan yang sudah berakhir dibandingkan.</p>
+        {finance.enabled && financeComparison && <p className="mt-2 text-sm">{monthLabel(financeComparison.latest.month)}: {financeComparison.latest.netCashflow >= financeComparison.previous.netCashflow ? "naik" : "turun"} {rupiah(Math.abs(financeComparison.latest.netCashflow - financeComparison.previous.netCashflow))} dibanding {monthLabel(financeComparison.previous.month)}</p>}
+        {loading ? <p className="mt-6 text-sm">Memuat data…</p> : finance.enabled && financeTrend.length ? <div className="mt-5 h-64"><React.Suspense fallback={<p>Memuat grafik…</p>}><SupabaseDashboardBarChart kind="finance-completed" data={financeTrend} /></React.Suspense></div>
+          : <p className="mt-6 text-sm text-slate-500">{!finance.enabled ? "Ringkasan keuangan belum tersedia." : hasMonthlyFinanceActivity ? "Belum ada bulan lengkap untuk dibandingkan." : "Belum ada transaksi keuangan pada periode sebelumnya."}</p>}
+      </section>;
+      dashboardWidgets["payment-status"] = <section className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="font-semibold">Status pembayaran</h2><div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {[{ label: "Belum dibayar", value: finance.unpaidCount }, { label: "Pembayaran sebagian", value: finance.partialCount }, { label: "Menunggu verifikasi", value: finance.verificationCount }].map(item =>
+            <div key={item.label} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700"><p className="text-xs text-slate-500">{item.label}</p><p className="mt-2 text-xl font-semibold">{loading || !finance.enabled ? "—" : item.value || 0}</p></div>)}
+        </div></section>;
+    }
+    if (canReadAdmissions) dashboardWidgets["admission-chart"] = <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+      <h2 className="font-semibold text-slate-900 dark:text-white">Alur pendaftaran PPDB</h2><p className="mt-1 text-xs text-slate-500">Jumlah calon santri per tahap seleksi.</p>
+      {loading ? <p className="mt-8 text-sm">Memuat data…</p> : !snapshot.ppdb.enabled ? <p className="mt-8 text-sm">Ringkasan PPDB belum tersedia.</p> : stageRows.length
+        ? <div className="mt-5 h-64"><React.Suspense fallback={<p>Memuat grafik…</p>}><SupabaseDashboardBarChart kind="ppdb-stages" data={stageRows} /></React.Suspense></div>
+        : <p className="mt-8 text-sm text-slate-500">Belum ada calon santri.</p>}
+    </article>;
+  }
+
   return <main className="mx-auto max-w-7xl space-y-6 pb-10">
     <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
       <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-300">{isIntelligence ? "Analitik operasional" : "Ringkasan pesantren"}</p><h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{isIntelligence ? "Research Center" : "Dashboard"}</h1><p className="mt-1 text-sm text-slate-500">Indikator PPDB, santri aktif, tagihan, dan arus kas pesantren.</p></div>
@@ -306,6 +347,8 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     <div role="note" className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">{isIntelligence ? "Indikator dihitung dari data yang tersedia. Informasi tiap modul hanya ditampilkan jika akun Anda memiliki izin akses." : "Ringkasan dihitung dari data pesantren ini. Pesantren baru dimulai tanpa data; tambahkan catatan melalui modul terkait untuk mengisi indikator."}</div>
     {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
+
+    {!isIntelligence && <DashboardWidgetLayout key={String(user?.tenantId) + ":" + String(user?.uid)} tenantId={user?.tenantId} userId={user?.uid} widgets={dashboardWidgets} />}
 
     <IntelligenceSections enabled={isIntelligence} items={intelligenceTabs} value={effectiveIntelligenceTab}
       onChange={(id) => setIntelligenceTab(id as IntelligenceTab)}>
@@ -351,41 +394,10 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
       <FinanceTrendAnalysis points={financeTrend} timeZone={user?.tenantTimeZone} canExport={permission("finance.action.export-ledger")
         && permission("finance.field.ledger") && user?.modulePermissions?.finance !== false} />}
 
-    {(!isIntelligence || effectiveIntelligenceTab === "executive") && <>
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Indikator utama">
-      {canReadAdmissions && <MetricCard title="Total pendaftar PPDB" value={loading ? "—" : snapshot.ppdb.enabled ? String(snapshot.ppdb.total || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : snapshot.ppdb.enabled ? `${snapshot.ppdb.accepted || 0} diterima · ${snapshot.ppdb.pending || 0} masih dalam proses` : error ? "Data PPDB belum dapat dimuat." : "Izin modul PPDB tidak diberikan"} icon={Users} accent="blue" />}
-      {canReadStudents && <MetricCard title="Santri aktif" value={loading ? "—" : snapshot.masterData.enabled ? String(snapshot.masterData.activeStudents || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : snapshot.masterData.enabled ? `${snapshot.masterData.maleStudents || 0} putra · ${snapshot.masterData.femaleStudents || 0} putri` : error ? "Data Induk belum dapat dimuat." : "Izin Data Induk tidak diberikan"} icon={BookOpen} />}
-      {canReadFinance && <MetricCard title="Sisa tagihan" value={loading ? "—" : finance.enabled ? rupiah(finance.outstandingAmount || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? `${finance.openBillCount || 0} tagihan terbuka` : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={Wallet} accent="amber" />}
-      {canReadFinance && <MetricCard title="Saldo titipan santri" value={loading ? "—" : finance.enabled ? rupiah(finance.walletLiability || 0) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? "Kewajiban dompet santri yang masih tersisa" : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={Wallet} accent="blue" />}
-      {canReadFinance && <MetricCard title={`Arus kas · ${periodLabel[period]}`} value={loading ? "—" : finance.enabled ? rupiah(netCashflow) : "—"} caption={loading ? "Memuat ringkasan pesantren…" : finance.enabled ? `${rupiah(finance.periodIncome || 0)} pendapatan + ${rupiah(finance.periodWalletDeposits || 0)} titipan masuk − ${rupiah(finance.periodExpense || 0)} pengeluaran; belanja dari saldo titipan tidak dihitung lagi sebagai arus keluar kas. Bukan saldo bank.` : error ? "Data keuangan belum dapat dimuat." : "Izin modul keuangan tidak diberikan"} icon={TrendingUp} accent={netCashflow < 0 ? "rose" : "emerald"} />}
-    </section>
-
-    <section className="grid gap-6 xl:grid-cols-2">
-      {canReadAdmissions && <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Alur pendaftaran PPDB</h2><p className="mt-1 text-xs text-slate-500">Jumlah calon santri per tahap seleksi.</p></div><Activity className="h-5 w-5 text-blue-600 dark:text-blue-300" /></div>
-        {loading ? <p className="mt-8 text-sm text-slate-500">Memuat data…</p> : !snapshot.ppdb.enabled ? <p className="mt-8 text-sm text-slate-500">{error ? "Ringkasan PPDB belum dapat dimuat." : "Data PPDB disembunyikan karena izin modul tidak tersedia."}</p> : stageRows.length ? <div className="mt-5 h-64"><React.Suspense fallback={<p className="pt-16 text-center text-sm text-slate-500">Memuat grafik…</p>}><SupabaseDashboardBarChart kind="ppdb-stages" data={stageRows} /></React.Suspense></div> : <p className="mt-8 text-sm text-slate-500">Belum ada calon santri.</p>}
-      </article>}
-
-      {canReadFinance && <article className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold text-slate-900 dark:text-white">Arus kas tercatat</h2><p className="mt-1 text-xs text-slate-500">Pendapatan, titipan masuk/pemakaian, dan pengeluaran per bulan.</p></div><TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-300" /></div>
-        {loading ? <p className="mt-8 text-sm text-slate-500">Memuat data…</p> : !finance.enabled ? <p className="mt-8 text-sm text-slate-500">{error ? "Ringkasan keuangan belum dapat dimuat." : "Data keuangan disembunyikan karena izin modul tidak tersedia."}</p> : hasMonthlyFinanceActivity && finance.monthlyTrend?.length ? <div className="mt-5 h-64"><React.Suspense fallback={<p className="pt-16 text-center text-sm text-slate-500">Memuat grafik…</p>}><SupabaseDashboardBarChart kind="finance-monthly" data={finance.monthlyTrend} /></React.Suspense></div> : <p className="mt-8 text-sm text-slate-500">Belum ada transaksi keuangan pada buku besar.</p>}
-      </article>}
-    </section>
-
-    {canReadFinance && finance.enabled && <section aria-labelledby="completed-finance-trend-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 id="completed-finance-trend-heading" className="font-semibold text-slate-900 dark:text-white">Perbandingan arus kas bulanan</h2><p className="mt-1 text-xs text-slate-500">Grafik hanya membandingkan bulan yang sudah berakhir; bulan berjalan belum dihitung sebagai periode penuh.</p></div>
-        {financeComparison && <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:bg-white/5 dark:text-slate-200">
-          {monthLabel(financeComparison.latest.month)}: {financeComparison.latest.netCashflow >= financeComparison.previous.netCashflow ? "naik" : "turun"} {rupiah(Math.abs(financeComparison.latest.netCashflow - financeComparison.previous.netCashflow))} dibanding {monthLabel(financeComparison.previous.month)}
-        </p>}
-      </div>
-      {financeTrend.length ? <div className="mt-5 h-64"><React.Suspense fallback={<p className="pt-16 text-center text-sm text-slate-500">Memuat grafik…</p>}><SupabaseDashboardBarChart kind="finance-completed" data={financeTrend} /></React.Suspense></div> : <p className="mt-6 rounded-lg border border-dashed border-slate-300 p-5 text-sm text-slate-500 dark:border-slate-700">{hasMonthlyFinanceActivity ? "Belum ada bulan lengkap untuk dibandingkan." : "Belum ada transaksi keuangan pada periode sebelumnya."}</p>}
-    </section>}
-
-    {canReadFinance && finance.enabled && <section className="grid gap-4 sm:grid-cols-3">
-      {[{ label: "Belum dibayar", value: finance.unpaidCount || 0 }, { label: "Pembayaran sebagian", value: finance.partialCount || 0 }, { label: "Menunggu verifikasi", value: finance.verificationCount || 0 }].map((item) => <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"><p className="text-xs font-medium text-slate-500">{item.label}</p><p className="mt-2 text-xl font-semibold text-slate-900 dark:text-white">{loading ? "—" : item.value}</p></div>)}
-    </section>}
-    </>}
+    {isIntelligence && effectiveIntelligenceTab === "executive" && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {DASHBOARD_WIDGETS.filter(item => dashboardWidgets[item.id] != null).map(item => <div key={item.id}
+        className={item.width === 4 ? "min-w-0 sm:col-span-2 xl:col-span-4" : item.width === 2 ? "min-w-0 sm:col-span-2 xl:col-span-2" : "min-w-0"}>{dashboardWidgets[item.id]}</div>)}
+    </div>}
     </>}
     </IntelligenceSections>
   </main>;

@@ -103,6 +103,15 @@ async function main() {
         + ' (' + String(data.error || '').replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 90) + ').');
       return data;
     }
+    const widgetIds = ['admissions','students','outstanding','wallet','cashflow','admission-chart','cashflow-chart','cashflow-trend','payment-status'];
+    const layout = widgetIds.map(id => ({ id, visible: id !== 'admissions', width: 1 }));
+    assert.equal((await request(allowed, '/api/dashboard/layout', 200)).layout, null);
+    await request(teacher, '/api/dashboard/layout', 403);
+    await request(allowed, '/api/dashboard/layout', 403, 'PUT', { userId: noExport.uid, layout });
+    await request(allowed, '/api/dashboard/layout', 400, 'PUT', { userId: allowed.uid, layout: [] });
+    assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200, 'PUT', { userId: allowed.uid, layout })).layout, layout);
+    assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200)).layout, layout);
+    assert.equal((await request(noExport, '/api/dashboard/layout', 200)).layout, null);
     for (const view of ['executive', 'predictive', 'tahfidz-ai', 'warehouse', 'knowledge']) {
       const snapshot = await request(allowed, '/api/dashboard/snapshot?surface=intelligence&view=' + view, 200);
       assert.ok(snapshot.ppdb && snapshot.finance && Array.isArray(snapshot.operationalSignals));

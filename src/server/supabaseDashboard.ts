@@ -1,4 +1,5 @@
 import { normalizeTenantTimeZone, tenantDate, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
+import { isDashboardLayout, normalizeDashboardLayout, type DashboardLayoutItem } from "../lib/dashboardLayout";
 
 type Row = Record<string, any>;
 type DashboardPeriod = "today" | "week" | "month" | "year";
@@ -43,6 +44,28 @@ async function request(path: string, init: RequestInit = {}) {
 
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+export async function getDashboardLayout(tenantIdentifier: string, actorUserId: string) {
+  if (!isUuid(actorUserId)) throw new SupabaseDashboardError(403, "Akun dashboard tidak valid.");
+  const tenant = await resolveTenantId(tenantIdentifier);
+  const query = new URLSearchParams({ select: "dashboard_layout", tenant_id: `eq.${tenant.id}`,
+    user_id: `eq.${actorUserId}`, status: "eq.active", limit: "2" });
+  const rows = await request("/rest/v1/profiles?" + query.toString());
+  if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseDashboardError(403, "Profil dashboard tidak ditemukan.");
+  return rows[0].dashboard_layout == null ? null : normalizeDashboardLayout(rows[0].dashboard_layout);
+}
+
+export async function saveDashboardLayout(tenantIdentifier: string, actorUserId: string, layout: unknown): Promise<DashboardLayoutItem[]> {
+  if (!isUuid(actorUserId)) throw new SupabaseDashboardError(403, "Akun dashboard tidak valid.");
+  if (!isDashboardLayout(layout)) throw new SupabaseDashboardError(400, "Pengaturan widget tidak valid.");
+  const tenant = await resolveTenantId(tenantIdentifier);
+  const query = new URLSearchParams({ select: "dashboard_layout", tenant_id: `eq.${tenant.id}`,
+    user_id: `eq.${actorUserId}`, status: "eq.active" });
+  const rows = await request("/rest/v1/profiles?" + query.toString(), { method: "PATCH", headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ dashboard_layout: layout }) });
+  if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseDashboardError(403, "Profil dashboard tidak ditemukan.");
+  return normalizeDashboardLayout(rows[0].dashboard_layout);
 }
 
 async function resolveTenantId(identifier: string) {

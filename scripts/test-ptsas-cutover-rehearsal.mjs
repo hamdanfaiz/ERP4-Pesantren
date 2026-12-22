@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r97.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r98.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
@@ -12,7 +12,8 @@ assert.deepEqual(actual.historical_statement_exceptions, previous.historical_sta
 assert.equal(actual.baseline_count, 100);
 const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r92.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, prior.pending_count), prior.pending_in_source_order);
-assert.equal(actual.pending_count, prior.pending_count + 6);
+const walletRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r97.json', 'utf8'));
+assert.equal(walletRelease.pending_count, prior.pending_count + 6);
 assert.deepEqual(actual.pending_in_source_order.slice(prior.pending_count, prior.pending_count + 4).map(item => item.file), [
   '20270815000000_separate_kitchen_consumables.sql', '20270816000000_printable_card_custom_artwork.sql',
   '20270817000000_kitchen_inventory_categories.sql', '20270818000000_document_letter_published_letterhead.sql',
@@ -21,16 +22,19 @@ const previousRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-
 assert.deepEqual(actual.pending_in_source_order.slice(0, previousRelease.pending_count), previousRelease.pending_in_source_order);
 const lastRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r94.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, lastRelease.pending_count), lastRelease.pending_in_source_order);
-assert.equal(actual.pending_count, lastRelease.pending_count + 3);
+assert.equal(walletRelease.pending_count, lastRelease.pending_count + 3);
 assert.equal(actual.pending_in_source_order[lastRelease.pending_count].file, '20270818000000_document_letter_published_letterhead.sql');
 const cardRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r95.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, cardRelease.pending_count), cardRelease.pending_in_source_order);
-assert.equal(actual.pending_count, cardRelease.pending_count + 2);
+assert.equal(walletRelease.pending_count, cardRelease.pending_count + 2);
 assert.equal(actual.pending_in_source_order[cardRelease.pending_count].file, '20270819000000_printable_card_design_library.sql');
 const designRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r96.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, designRelease.pending_count), designRelease.pending_in_source_order);
-assert.equal(actual.pending_count, designRelease.pending_count + 1);
-assert.equal(actual.pending_in_source_order.at(-1).file, '20270820000000_wallet_card_designs.sql');
+assert.equal(walletRelease.pending_count, designRelease.pending_count + 1);
+assert.equal(actual.pending_in_source_order[designRelease.pending_count].file, '20270820000000_wallet_card_designs.sql');
+assert.deepEqual(actual.pending_in_source_order.slice(0, walletRelease.pending_count), walletRelease.pending_in_source_order);
+assert.equal(actual.pending_count, walletRelease.pending_count + 1);
+assert.equal(actual.pending_in_source_order.at(-1).file, '20270821000000_dashboard_widget_preferences.sql');
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, last.pending_count), last.pending_in_source_order);
 assert.equal(actual.pending_at_or_before_high_water, 49);
