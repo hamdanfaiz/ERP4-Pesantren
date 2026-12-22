@@ -6,6 +6,8 @@
 
 **Acuan** [PRD V2 dan analisis gap](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md)
 
+**Bukti terkini** [Penerimaan per area V2](V2_ACCEPTANCE_EVIDENCE_2026-12-22.md) mencatat hasil pengembangan dan pemeriksaan yang masih terbuka.
+
 **Baseline penilaian** `f9571785568b11ec97d9ad249841cf435986f3f5`. Periksa ulang `main` dan worktree sebelum setiap tahap.
 
 ## 1. Hasil akhir
