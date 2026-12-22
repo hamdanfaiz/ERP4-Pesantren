@@ -12,12 +12,20 @@ INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_co
 INSERT INTO profiles(user_id,tenant_id,email,display_name,role,status,module_permissions) VALUES
  ('e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000001','kitchen-test@example.invalid','Dapur Uji','admin','active','{"ga":true}');
 \ir test_support/seed_tenant_reference_catalogs.psql
-INSERT INTO ga_inventory_items(id,tenant_id,item_code,name,category,unit,quantity,client_request_id,created_by,updated_by) VALUES
- ('e8460000-0000-4000-8000-000000000101','e8460000-0000-4000-8000-000000000001','B1','Beras Uji','Konsumsi','Pcs',10,gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011'),
- ('e8460000-0000-4000-8000-000000000102','e8460000-0000-4000-8000-000000000001','B2','Telur Uji','Konsumsi','Pcs',2,gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011');
-UPDATE ga_inventory_items SET inventory_scope='kitchen' WHERE tenant_id='e8460000-0000-4000-8000-000000000001';
+INSERT INTO ga_inventory_items(id,tenant_id,item_code,name,category,unit,quantity,inventory_scope,client_request_id,created_by,updated_by) VALUES
+ ('e8460000-0000-4000-8000-000000000101','e8460000-0000-4000-8000-000000000001','B1','Beras Uji','Bahan Pokok','Pcs',10,'kitchen',gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011'),
+ ('e8460000-0000-4000-8000-000000000102','e8460000-0000-4000-8000-000000000001','B2','Telur Uji','Protein','Pcs',2,'kitchen',gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011');
 INSERT INTO ga_inventory_items(id,tenant_id,item_code,name,category,unit,quantity,client_request_id,created_by,updated_by) VALUES
  ('e8460000-0000-4000-8000-000000000103','e8460000-0000-4000-8000-000000000001','F1','Barang Sarana','Konsumsi','Pcs',5,gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011');
+SELECT is((SELECT category_reference_domain FROM ga_inventory_items WHERE id='e8460000-0000-4000-8000-000000000101'),
+  'kitchen_inventory_category','Kitchen uses its own category catalog');
+SELECT is((SELECT category_reference_domain FROM ga_inventory_items WHERE id='e8460000-0000-4000-8000-000000000103'),
+  'ga_inventory_category','Facilities retains its category catalog');
+SELECT throws_ok($q$INSERT INTO ga_inventory_items(tenant_id,item_code,name,category,category_reference_id,unit,quantity,inventory_scope,client_request_id,created_by,updated_by)
+ SELECT 'e8460000-0000-4000-8000-000000000001','X1','Salah kategori',name,id,'Pcs',1,'kitchen',gen_random_uuid(),
+ 'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011'
+ FROM tenant_reference_items WHERE tenant_id='e8460000-0000-4000-8000-000000000001' AND domain='ga_inventory_category' AND code='KONSUMSI'
+ $q$,'23503',NULL,'Kitchen rejects Facilities category');
 SELECT throws_ok($q$SELECT public.adjust_ga_inventory_stock('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000101',1,'uji',gen_random_uuid())$q$,'P0002',NULL,'Facilities cannot adjust kitchen stock');
 SELECT throws_ok($q$SELECT public.adjust_kitchen_inventory_stock('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000103',1,'uji',gen_random_uuid())$q$,'P0002',NULL,'Kitchen cannot adjust Facilities stock');
 SELECT throws_ok($q$SELECT public.ga_kitchen_mutate('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','admin',gen_random_uuid(),'{"action":"recipe","name":"Sarana","yield":1,"allergens":[],"reviewed":true,"ingredients":[{"itemId":"e8460000-0000-4000-8000-000000000103","quantity":1}]}')$q$,'23514',NULL,'recipe cannot reference Facilities stock');
