@@ -47,10 +47,39 @@ const text = () => document.body.textContent || "";
     if (!text().includes("2 rencana · 1 bahan") || !text().includes("Kebutuhan 11 kg")) throw Error("Incorrect aggregate");
     const details = document.querySelector("details")!; details.open = true;
     if (!details.textContent?.includes("Menu A") || !details.textContent?.includes("Menu B")) throw Error("Missing plan detail");
+    const excel = [...document.querySelectorAll("button")].find(b => b.textContent?.includes("Unduh Excel"));
+    if (!excel || ![...document.querySelectorAll("button")].some(b => b.textContent === "Cetak")) throw Error("Missing export controls");
+    let exported: Blob | null = null;
+    const createUrl = URL.createObjectURL;
+    const click = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (blob) => { exported = blob as Blob; return "blob:test"; };
+    HTMLAnchorElement.prototype.click = () => {};
+    try {
+      excel.click();
+      await wait(() => !!exported);
+      const bytes = new Uint8Array(await (exported as unknown as Blob).arrayBuffer());
+      if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw Error("Invalid Excel export");
+      exported = null;
+      const pdf = [...document.querySelectorAll("button")].find(b => b.textContent?.includes("Unduh PDF"))!;
+      pdf.click();
+      await wait(() => !!exported);
+      const pdfBytes = new Uint8Array(await (exported as unknown as Blob).arrayBuffer());
+      if (String.fromCharCode(...pdfBytes.slice(0, 4)) !== "%PDF") throw Error("Invalid PDF export");
+    } finally { URL.createObjectURL = createUrl; HTMLAnchorElement.prototype.click = click; }
+    [...document.querySelectorAll("button")].find(b => b.textContent === "Cetak")!.click();
+    const printFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Pratinjau cetak"]');
+    if (!printFrame?.contentDocument?.body.textContent?.includes("Daftar kekurangan bahan Kitchen")
+      || !printFrame.contentDocument.body.textContent.includes("Beras")) throw Error("Invalid print preview");
+    printFrame.remove();
     const refresh = [...document.querySelectorAll("button")].find(b => b.textContent?.includes("Muat ulang stok"))!;
     refresh.click();
     await wait(() => text().includes("Stok mencukupi"));
     if (reads !== 2) throw Error("Unexpected refresh count");
+    await wait(() => text().includes("Tidak ada kekurangan bahan untuk dicetak."));
+    const scope = [...document.querySelectorAll("select")].find(s => !!s.querySelector('option[value="all"]'))!;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(scope, "all");
+    scope.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => [...document.querySelectorAll("button")].some(b => b.textContent?.includes("Unduh PDF")));
     result.textContent = "passed";
   } catch (e) { result.textContent = String(e); }
 })();

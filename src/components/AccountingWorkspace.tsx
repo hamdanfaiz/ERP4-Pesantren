@@ -11,6 +11,7 @@ import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { AccountingFundPeriodReport } from "./AccountingFundPeriodReport";
 import { FinancialReportVisuals } from "./FinancialReportVisuals";
+import { ReportDownloads } from "./ReportDownloads";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { printReport } from "../utils/printReport";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, withAccountingReportPresentation, withAccountingComparisonPresentation, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
@@ -365,22 +366,6 @@ export function AccountingWorkspace() {
     </>}
     </ERPSectionNavigation>
   </section>;
-}
-
-function ReportDownloads({ table, filename }: { table: ExportTable; filename: string }) {
-  const [error, setError] = useState("");
-  async function download(format: "pdf" | "xlsx") {
-    setError("");
-    try {
-      if (format === "pdf") await downloadAccountingPdf(table, filename + ".pdf");
-      else downloadAccountingWorkbook(table, filename + ".xlsx");
-    } catch { setError("Laporan belum dapat diunduh."); }
-  }
-  return <div className="flex flex-wrap items-center gap-2">
-    <button className={field} onClick={() => void download("pdf")}>Unduh PDF</button>
-    <button className={field} onClick={() => void download("xlsx")}>Unduh Excel</button>
-    {error && <span role="alert">{error}</span>}
-  </div>;
 }
 
 const presentationCategories: Row[] = [
