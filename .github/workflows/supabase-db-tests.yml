@@ -710,6 +710,12 @@ jobs:
       - name: Verify local synthetic UAT perencanaan dapur
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-ga-kitchen-uat-http.mjs
 
+      - name: Verify kitchen material requirements
+        run: npx tsx scripts/test-kitchen-material-requirements.ts
+
+      - name: Verify kitchen requirements in isolated Chrome
+        run: node scripts/test-kitchen-requirements-browser.mjs
+
       - name: Verify local synthetic UAT Analitik dan batas izin
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-intelligence-rbac-uat-http.mjs
 

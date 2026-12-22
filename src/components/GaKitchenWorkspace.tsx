@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { toERPUserMessage } from "../utils/userMessages";
 import { ERPSectionNavigation } from "./ERPSectionNavigation";
+import { addKitchenDays, kitchenMaterialRequirements, kitchenToday } from "../lib/kitchenMaterialRequirements";
 
 type Item = { id: string; item_code: string; name: string; unit: string; quantity: number; category?: string };
 type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
@@ -17,6 +18,7 @@ const meals: Record<string, string> = { breakfast: "Sarapan", lunch: "Makan sian
 const allergens: Record<string, string> = { gluten: "Gluten", milk: "Susu", egg: "Telur", fish: "Ikan", shellfish: "Kerang",
   peanut: "Kacang tanah", "tree-nut": "Kacang pohon", soy: "Kedelai", sesame: "Wijen" };
 const sections = [{ id: "plans", label: "Rencana Menu", group: "Operasional" },
+  { id: "requirements", label: "Kebutuhan Bahan", group: "Operasional" },
   { id: "production", label: "Produksi & Pemakaian", group: "Operasional" },
   { id: "recipes", label: "Resep", group: "Referensi" },
   { id: "stock", label: "Stok Bahan", group: "Referensi" }];
@@ -41,6 +43,9 @@ export function GaKitchenWorkspace() {
   const can = (id: string) => isRolePermissionAllowed(role, id, user?.modulePermissions);
   const [data, setData] = useState<Snapshot>(empty);
   const [section, setSection] = useState("plans");
+  const [from, setFrom] = useState(() => kitchenToday(new Date(), user?.tenantTimeZone));
+  const [to, setTo] = useState(() => addKitchenDays(from, 6));
+  const materialReport = useMemo(() => kitchenMaterialRequirements(data, from, to), [data, from, to]);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [name, setName] = useState(""), [yieldCount, setYieldCount] = useState("1");
@@ -220,6 +225,39 @@ export function GaKitchenWorkspace() {
         </article>)}
       </div>
     </>}
+    {section === "requirements" && <div className={panel}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold">Rekap kebutuhan bahan</h2>
+        <button type="button" className={button} disabled={busy} onClick={async () => {
+          setBusy(true); setError("");
+          try { await refresh(); } catch (e) { setError(toERPUserMessage(e, "Data dapur belum dapat dimuat.")); }
+          finally { setBusy(false); }
+        }}>Muat ulang stok</button>
+      </div>
+      <p className="text-sm text-slate-500">Kebutuhan dari rencana yang belum diproduksi dibandingkan dengan stok Kitchen saat ini.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm">Dari tanggal<input type="date" className={field} value={from} onChange={e => setFrom(e.target.value)} /></label>
+        <label className="grid gap-1 text-sm">Sampai tanggal<input type="date" className={field} value={to} onChange={e => setTo(e.target.value)} /></label>
+      </div>
+      {!materialReport.validRange ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">Pilih rentang tanggal yang valid.</p> : <>
+        <p className="text-sm font-medium" role="status">{materialReport.planCount} rencana · {materialReport.rows.length} bahan</p>
+        {!!materialReport.issues.length && <div role="alert" className="rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
+          <p>Rekap belum lengkap. Periksa rencana atau stok berikut.</p>
+          <ul className="list-disc pl-5">{materialReport.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+        </div>}
+        {!materialReport.rows.length && <p className="text-sm text-slate-500">Belum ada kebutuhan bahan untuk rentang ini.</p>}
+        {materialReport.rows.map(row => <article key={row.id} className="space-y-1 border-t border-slate-200 pt-3 dark:border-slate-700">
+          <h3 className="font-medium">{row.name} {row.code && <small className="text-slate-500">· {row.code}</small>}</h3>
+          <p className="text-sm">Kebutuhan {row.required} {row.unit} · Stok {row.available === null ? "belum diketahui" : row.available + " " + row.unit}</p>
+          <p className={"text-sm font-semibold " + (row.shortage !== null && row.shortage > 0 ? "text-rose-700 dark:text-rose-300" : "text-slate-500")}>
+            {row.shortage === null ? "Kekurangan belum dapat dihitung" : row.shortage > 0 ? "Kurang " + row.shortage + " " + row.unit : "Stok mencukupi"}
+          </p>
+          <details className="text-sm"><summary className="cursor-pointer">Rincian per rencana</summary>
+            <ul className="mt-1 list-disc pl-5">{row.plans.map(plan => <li key={plan.id}>{plan.date} · {meals[plan.meal] || plan.meal} · {plan.recipe} · {plan.quantity} {row.unit}</li>)}</ul>
+          </details>
+        </article>)}
+      </>}
+    </div>}
     {section === "production" && <div className={panel}><h2 className="font-semibold">Produksi & pemakaian bahan</h2>
       <p className="text-sm text-slate-500">Kebutuhan dihitung dalam satuan inventaris per resep utuh. Stok berkurang saat produksi dicatat.</p>
       {!data.plans.length && <p className="text-sm text-slate-500">Belum ada rencana menu.</p>}
