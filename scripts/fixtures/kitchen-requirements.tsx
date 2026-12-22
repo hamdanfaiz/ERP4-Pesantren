@@ -17,7 +17,8 @@ window.fetch = async (input, init) => {
   reads++;
   return Response.json({
     inventory: [{ id: "rice", item_code: "B1", name: "Beras", unit: "kg", quantity: reads === 1 ? 10 : 20 }],
-    recipes: [{ id: "a", name: "Menu A", yield_portions: 2 }, { id: "b", name: "Menu B", yield_portions: 4 }],
+    recipes: [{ id: "a", name: "Menu A", yield_portions: 2, allergens: ["egg"], allergen_reviewed: true },
+      { id: "b", name: "Menu B", yield_portions: 4, allergens: [], allergen_reviewed: false }],
     ingredients: [{ recipe_id: "a", item_id: "rice", quantity: 3 }, { recipe_id: "b", item_id: "rice", quantity: 5 }],
     plans: [
       { id: "p1", recipe_id: "a", planned_on: today, meal: "lunch", portions: 3, status: "planned" },
@@ -40,7 +41,20 @@ const text = () => document.body.textContent || "";
 (async () => {
   try {
     await wait(() => !!document.querySelector("[data-erp-section-select]"));
+    const group = document.querySelector<HTMLSelectElement>("[data-erp-group-select]")!;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(group, "Laporan");
+    group.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => text().includes("Alergen · Telur"));
+    if (!text().includes("Alergen · Belum ditinjau")) throw Error("Missing unreviewed allergen warning");
+    [...document.querySelectorAll("button")].find(b => b.textContent === "Cetak")!.click();
+    const menuFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Pratinjau cetak"]');
+    if (!menuFrame?.contentDocument?.body.textContent?.includes("Jadwal menu Kitchen")
+      || !menuFrame.contentDocument.body.textContent.includes("Belum ditinjau")) throw Error("Invalid menu print preview");
+    menuFrame.remove();
     const select = document.querySelector<HTMLSelectElement>("[data-erp-section-select]")!;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(group, "Operasional");
+    group.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => !!select.querySelector('option[value="requirements"]'));
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "requirements");
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await wait(() => text().includes("Kurang 1 kg"));
