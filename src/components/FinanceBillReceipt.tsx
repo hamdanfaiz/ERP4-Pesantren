@@ -16,7 +16,7 @@ export function FinanceBillReceipt({ bill, institution, timeZone }: {
       setError("");
       const receipt = bill.lastPaymentAmount && bill.receiptNo && bill.paidAt
         ? buildInstallmentReceipt(bill, { receiptNo: bill.receiptNo, amount: bill.lastPaymentAmount,
-          method: bill.paymentMethod || null, date: bill.paidAt }, institution, timeZone)
+          method: bill.paymentMethod || null, date: bill.paidAt }, institution, timeZone, letterhead)
         : buildBillReceipt(bill, institution, timeZone);
       const document = { ...receipt, letterhead };
       if (format === "print") printReport(document);

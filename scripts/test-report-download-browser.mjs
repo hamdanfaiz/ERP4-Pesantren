@@ -30,6 +30,8 @@ const bundle = await build({
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
     import { ReportDownloads } from "./src/components/ReportDownloads";
+    import { FinanceCashier } from "./src/components/FinanceCashier";
+    import { systemSettingsService } from "./src/services/systemSettingsService";
     import { dashboardReportTable } from "./src/utils/dashboardReportExport";
     import { financialReportVisuals, financialVisualNotice } from "./src/utils/accountingReportVisuals";
     import { FinancialReportVisuals } from "./src/components/FinancialReportVisuals";
@@ -93,6 +95,10 @@ const bundle = await build({
       periodIncome:"40",periodExpense:"50",cashFlows:[{category:"investing",receipt:"0",payment:"12"}],cashReconciled:false};
     const financial={title:"Laporan keuangan",subtitle:"Uji",headers:["Akun"],rows:[[{text:"Kas"}]],
       visuals:financialReportVisuals(financialSource),visualNotice:financialVisualNotice(financialSource)};
+    const getSettings=systemSettingsService.getSettings.bind(systemSettingsService);
+    systemSettingsService.getSettings=()=>({...getSettings(),orgInfo:{schoolName:"Lembaga Kasir Uji",address:"Jalan Kasir Uji",logoUrl:logo}});
+    systemSettingsService.isSettingsReady=()=>true;
+    systemSettingsService.setTenantId=()=>{};
     const branded=reportLetterhead({schoolName:"Pesantren Uji",logoUrl:logo});
     const dashboard=dashboardReportTable({periodStart:"2026-12-01",periodEnd:"2026-12-31",
       ppdb:{enabled:true,total:12,accepted:4,stages:[{stage:"Accepted",count:4}]},
@@ -166,6 +172,10 @@ const bundle = await build({
             {accountId:"e",code:"5",label:"Beban",section:"expense",closing:"10",movement:"10"}]}}
         onAccount={entry=>{window.selectedFinancialAccount=entry.account}} /></div>
       <PhotoDialogFixture />
+      <div id="cashier-receipt-fixture"><FinanceCashier institution="Lembaga Kasir Uji" timeZone="Asia/Jakarta" locked={false}
+        bills={[{id:"bill",subjectKey:"student:1",santriName:"Santri Kasir Uji",type:"SPP",period:"Desember",amount:100,paidAmount:100,status:"paid"}]}
+        settle={async()=>({total:0,tendered:0,change:0,receipts:[]})} record={async()=>({receiptNo:"",remaining:0})}
+        history={async()=>({rows:[{receiptNo:"KWT-KASIR-UJI",amount:100,method:"Tunai",date:"2026-12-20T10:00:00Z"}]})} /></div>
       <AcademicPreviewFixture />
       <div id="academic-portal-fixture"><AuthContext.Provider value={{role:"Walisantri",user:{tenantId:"tenant"},
         isAuthenticated:true,isLoading:false}}><SupabaseAcademicPortal /></AuthContext.Provider></div>
@@ -349,6 +359,19 @@ try {
   const visualPdfText = [...visualPdfSource.matchAll(/<([0-9a-f]+)> Tj/gi)].map(match =>
     (match[1].match(/.{4}/g) || []).map(code => visualGlyphs.get(code.toLowerCase()) || "").join("")).join("\n");
   assert.match(visualPdfText, /Arus kas neto per aktivitas/); assert.match(visualPdfText, /Ringkasan belum lengkap/);
+  await evaluate('document.querySelector("#cashier-receipt-fixture button").click()');
+  await wait(() => evaluate('!!document.querySelector("#cashier-receipt-fixture select")'), "Loket terbuka");
+  await evaluate(`(() => { const s=document.querySelector("#cashier-receipt-fixture select");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"student:1");
+    s.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await wait(() => evaluate('[...document.querySelectorAll("#cashier-receipt-fixture button")].some(b=>b.textContent==="Riwayat")'), "Riwayat kasir");
+  await evaluate('[...document.querySelectorAll("#cashier-receipt-fixture button")].find(b=>b.textContent==="Riwayat").click()');
+  await wait(() => evaluate('[...document.querySelectorAll("#cashier-receipt-fixture button")].some(b=>b.textContent==="Cetak kuitansi")'), "Cetak kuitansi tersedia");
+  await evaluate('[...document.querySelectorAll("#cashier-receipt-fixture button")].find(b=>b.textContent==="Cetak kuitansi").click()');
+  const cashierPrint = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent');
+  assert.match(cashierPrint, /Lembaga Kasir Uji/); assert.match(cashierPrint, /Jalan Kasir Uji/);
+  assert.match(cashierPrint, /KWT-KASIR-UJI/); assert.match(cashierPrint, /Santri Kasir Uji/);
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentWindow.print=()=>{}; document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove()');
   await evaluate('document.querySelector("#letterhead button").click()');
   const printedHead = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.querySelector("header").textContent');
   assert.match(printedHead, /Pesantren Uji/); assert.match(printedHead, /Jalan Uji/); assert.match(printedHead, /uji@example.invalid/);
