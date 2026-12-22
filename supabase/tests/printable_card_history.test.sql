@@ -39,6 +39,7 @@ CREATE FUNCTION pg_temp.card_layout() RETURNS jsonb LANGUAGE sql AS $$
  SELECT jsonb_object_agg(k,'{"x":1,"y":1,"width":90,"height":10,"size":10,"color":"#123456","visible":true}'::jsonb)
  FROM unnest(ARRAY['institution','kind','name','number','detail','photo','qr']) k
 $$;
+GRANT EXECUTE ON FUNCTION pg_temp.card_layout() TO service_role;
 SET LOCAL ROLE service_role;
 INSERT INTO card_results VALUES ('student',record_printable_card_batch(
  'c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011','c4700000-0000-4000-8000-000000000501',
