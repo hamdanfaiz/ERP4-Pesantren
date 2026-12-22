@@ -31,6 +31,7 @@ const bundle = await build({
     import { printReport, printReports } from "./src/utils/printReport";
     import { ReportDownloads } from "./src/components/ReportDownloads";
     import { FinanceCashier } from "./src/components/FinanceCashier";
+    import { PpdbApplicationPrint } from "./src/components/PpdbApplicationPrint";
     import { systemSettingsService } from "./src/services/systemSettingsService";
     import { dashboardReportTable } from "./src/utils/dashboardReportExport";
     import { financialReportVisuals, financialVisualNotice } from "./src/utils/accountingReportVisuals";
@@ -163,6 +164,7 @@ const bundle = await build({
           {kind:"student",sourceId:"a1700000-0000-4000-8000-000000000032",name:"Santri Kedua",number:"NIS 456"}]} onClose={()=>setOpen("")} /></AuthContext.Provider>}</div>;
     }
     createRoot(document.getElementById("root")).render(<>
+      <div id="ppdb-application-fixture"><PpdbApplicationPrint candidate={{registrationId:"PPDB-UJI-01",name:"Calon Uji",gender:"P",grade:"SMP",previousSchool:"Sekolah Uji",phone:"081234",email:"uji@example.invalid",dateApplied:"2026-12-20"}} contact={false} selectionStatus={true} stageLabel="Terdaftar" /></div>
       <div id="dashboard-export-fixture"><ReportDownloads table={dashboard} filename="ringkasan-dashboard" printable /></div>
       <div id="financial-source-fixture"><FinancialReportVisuals formatAmount={v=>v}
         report={{profile:"sak_ep",assets:"100",liabilities:"30",netAssetsIncludingResult:"70",periodIncome:"40",periodExpense:"10",
@@ -359,6 +361,14 @@ try {
   const visualPdfText = [...visualPdfSource.matchAll(/<([0-9a-f]+)> Tj/gi)].map(match =>
     (match[1].match(/.{4}/g) || []).map(code => visualGlyphs.get(code.toLowerCase()) || "").join("")).join("\n");
   assert.match(visualPdfText, /Arus kas neto per aktivitas/); assert.match(visualPdfText, /Ringkasan belum lengkap/);
+  await evaluate('document.querySelector("#ppdb-application-fixture button").click()');
+  const ppdbPrint = await evaluate(`(() => { const f=document.querySelector('iframe[title="Pratinjau cetak"]');
+    const text=f.contentDocument.body.textContent; f.contentWindow.print=()=>{}; return text; })()`);
+  assert.match(ppdbPrint, /PPDB-UJI-01/); assert.match(ppdbPrint, /Terdaftar/); assert.doesNotMatch(ppdbPrint, /uji@example.invalid/);
+  await evaluate(`document.querySelector('iframe[title="Pratinjau cetak"]').remove(); document.querySelectorAll("#ppdb-application-fixture button")[1].click()`);
+  const ppdbPdf = path.join(profile, "formulir-pendaftaran-ppdb.pdf");
+  await wait(() => existsSync(ppdbPdf) && readFileSync(ppdbPdf).length > 100, "PDF formulir PPDB");
+  assert.equal(readFileSync(ppdbPdf).subarray(0, 4).toString(), "%PDF");
   await evaluate('document.querySelector("#cashier-receipt-fixture button").click()');
   await wait(() => evaluate('!!document.querySelector("#cashier-receipt-fixture select")'), "Loket terbuka");
   await evaluate(`(() => { const s=document.querySelector("#cashier-receipt-fixture select");

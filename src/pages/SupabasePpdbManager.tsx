@@ -14,6 +14,7 @@ import { PpdbStageBoard } from "../components/PpdbStageBoard";
 import { PpdbSelectionPreview } from "../components/PpdbSelectionPreview";
 import { ERPSectionNavigation } from "../components/ERPSectionNavigation";
 import { PpdbCandidateDetailDialog } from "../components/PpdbCandidateDetailDialog";
+import { PpdbApplicationPrint } from "../components/PpdbApplicationPrint";
 import { PpdbSelectionTracks } from "../components/PpdbSelectionTracks";
 
 type Stage = PpdbStage;
@@ -840,6 +841,8 @@ export function SupabasePpdbManager() {
         const draft = draftFor(candidate);
         return <PpdbCandidateDetailDialog key={candidate.id} name={canReadCandidateDirectory ? candidate.name || "Calon santri" : "Calon santri"} onClose={() => setExpandedId(null)}>
 <div className="space-y-4">
+{canExportCandidates && candidate.registrationId && candidate.name && <PpdbApplicationPrint candidate={candidate}
+  contact={canReadContact} selectionStatus={canReadSelectionStatus} stageLabel={canReadSelectionStatus ? STAGE_LABELS[candidate.stage] : undefined} />}
 {error && <p role="alert" className="rounded-lg border border-rose-300 p-3 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
 <ERPSectionNavigation label="Bagian detail calon santri" items={detailSections} value={activeDetailSection} onChange={setDetailSection}>
 {activeDetailSection === "exam" && <div className="space-y-3"><div className="text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai ujian masuk (0–100)</div><div className="grid grid-cols-2 gap-3 sm:grid-cols-5">{EXAM_FIELDS.map((field) => <label key={field} className="text-xs capitalize text-slate-500">{field}<input type="number" min="0" max="100" disabled={!canEvaluateEntryExam} value={draft.examScores[field] || ""} onChange={(event) => updateDraft(candidate, { examScores: { ...draft.examScores, [field]: event.target.value } })} className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white" /></label>)}</div></div>}
