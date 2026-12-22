@@ -264,7 +264,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "archive-inventory": "Pengarsipan inventaris",
   "adjust-stock": "Pencatatan mutasi stok",
   procurement: "Pengadaan",
-  kitchen: "Dapur & Katering",
+  kitchen: "Kitchen",
   "manage-kitchen": "Mengelola resep dapur",
   "plan-kitchen": "Menyusun dan membatalkan rencana menu",
   "produce-kitchen": "Mencatat produksi dan pemakaian bahan",
