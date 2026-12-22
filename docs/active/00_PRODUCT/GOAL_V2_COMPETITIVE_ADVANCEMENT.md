@@ -79,4 +79,6 @@ Belum dilakukan uji runtime pada tahap penyusunan goal. Penyebab tampilan yang b
 
 ## 8. Pelaporan kemajuan
 
+[Register penerimaan V2](V2_ACCEPTANCE_REGISTER.md) menetapkan skenario minimum dan pemisahan bukti pengembangan dari penerimaan lembaga.
+
 Pada tiap checkpoint laporkan tahap, bukti yang lulus, temuan terbuka, dan persentase berdasarkan kriteria penerimaan yang selesai. Pisahkan kemajuan pengembangan dari UAT dan peluncuran. Bekukan daftar kriteria per tahap sebelum menghitung persentase agar perubahan cakupan tercatat.
