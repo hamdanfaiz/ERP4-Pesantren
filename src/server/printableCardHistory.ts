@@ -36,6 +36,16 @@ export async function recordPrintableCards(tenantId: string, actorId: string, ki
     if (kind === "wallet" || !isCardLayout(input.layout) || !input.layout.name.visible || !input.layout.number.visible
       || typeof input.artworkHash !== "string" || !/^[a-f0-9]{64}$/.test(input.artworkHash))
       throw new PrintableCardHistoryError(400, "Desain kartu tidak valid.");
+    if (input.designId !== undefined && (typeof input.designId !== "string" || !uuid.test(input.designId)))
+      throw new PrintableCardHistoryError(400, "Desain kartu tidak valid.");
+    if (input.designId) {
+      const { data, error } = await client().rpc("record_saved_printable_card_batch", {
+        t: tenantId, a: actorId, request_id: input.requestId, card_kind: kind, source_ids: input.sources,
+        photo_flags: input.photos, layout: input.layout, artwork_hash: input.artworkHash, design_id: input.designId,
+      });
+      if (error) failure(error);
+      return data;
+    }
     const { data, error } = await client().rpc("record_custom_printable_card_batch", {
       t: tenantId, a: actorId, request_id: input.requestId, card_kind: kind, source_ids: input.sources,
       photo_flags: input.photos, layout: input.layout, artwork_hash: input.artworkHash,

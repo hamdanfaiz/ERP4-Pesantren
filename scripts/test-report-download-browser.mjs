@@ -53,6 +53,19 @@ const bundle = await build({
           }] : [] });
       }
       if (typeof url !== "string" || !url.startsWith("/api/printable-cards/")) return originalFetch(url, options);
+      const parsed=new URL(url,location.origin), designs=window.fixtureDesigns ||= [];
+      if (parsed.pathname.endsWith("/designs") && options?.method === "POST") {
+        const meta=JSON.parse(decodeURIComponent(options.headers["X-Card-Design-Metadata"]));
+        const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await options.body.arrayBuffer())),x=>x.toString(16).padStart(2,"0")).join("");
+        const saved={id:crypto.randomUUID(),name:meta.name,layout:meta.layout,artwork_hash:digest,content_type:options.body.type,
+          version:designs.filter(d=>d.name===meta.name).length+1, file:options.body};
+        designs.unshift(saved); return Response.json(saved);
+      }
+      if (parsed.pathname.endsWith("/designs")) return Response.json({designs:designs.filter(d=>!parsed.searchParams.has("hash") || d.artwork_hash===parsed.searchParams.get("hash"))});
+      if (parsed.pathname.endsWith("/artwork")) {
+        const saved=designs.find(d=>parsed.pathname.includes(d.id));
+        return saved ? new Response(saved.file,{headers:{"Content-Type":saved.content_type}}) : new Response(null,{status:404});
+      }
       const originalId="a1700000-0000-4000-8000-000000000041";
       const originalCard={kind:"student",sourceId:"a1700000-0000-4000-8000-000000000031",name:"Santri Historis",number:"NIS 123",hasPhoto:false};
       if (url.endsWith("/history")) return Response.json({batches:[{id:originalId,created_at:"2026-12-18T00:00:00Z",
@@ -63,7 +76,8 @@ const bundle = await build({
         return Response.json({reprintOf:originalId,version:1,design:"blue",institution:"Pesantren Historis",cards:[originalCard]});
       }
       window.lastCardRequest = request;
-      return Response.json({version:1, design:request.design, institution:"Pesantren Uji",
+      return Response.json({version:request.designId ? designs.find(d=>d.id===request.designId).version : 1, design:request.design,
+        ...(request.design === "custom" ? {layout:request.layout,artworkHash:request.artworkHash} : {}), institution:"Pesantren Uji",
         cards:request.sources.map((sourceId,index)=>({kind:"student",sourceId,name:index ? "Santri Kedua" : "Santri Uji",
           number:index ? "NIS 456" : "NIS 123",hasPhoto:request.photos[index]}))});
     };
@@ -136,8 +150,8 @@ const bundle = await build({
     function PhotoDialogFixture() {
       const [open, setOpen] = React.useState(false);
       return <div id="photo-dialog-fixture"><button onClick={()=>setOpen(true)}>Buka kartu</button>
-        {open && <PrintableCardsDialog cards={[{kind:"student",sourceId:"a1700000-0000-4000-8000-000000000031",name:"Santri Uji",number:"NIS 123"},
-          {kind:"student",sourceId:"a1700000-0000-4000-8000-000000000032",name:"Santri Kedua",number:"NIS 456"}]} onClose={()=>setOpen(false)} />}</div>;
+        {open && <AuthContext.Provider value={{role:"Admin",user:{uid:"admin",tenantId:"tenant"},isAuthenticated:true,isLoading:false}}><PrintableCardsDialog cards={[{kind:"student",sourceId:"a1700000-0000-4000-8000-000000000031",name:"Santri Uji",number:"NIS 123"},
+          {kind:"student",sourceId:"a1700000-0000-4000-8000-000000000032",name:"Santri Kedua",number:"NIS 456"}]} onClose={()=>setOpen(false)} /></AuthContext.Provider>}</div>;
     }
     createRoot(document.getElementById("root")).render(<>
       <div id="dashboard-export-fixture"><ReportDownloads table={dashboard} filename="ringkasan-dashboard" printable /></div>
@@ -252,7 +266,7 @@ try {
   });
   const evaluate = async expression => {
     const result = await command("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true, userGesture: true });
-    if (result.exceptionDetails) throw new Error("Evaluasi halaman gagal.");
+    if (result.exceptionDetails) throw new Error("Evaluasi halaman gagal: " + (result.exceptionDetails.exception?.description || result.exceptionDetails.text));
     return result.result.value;
   };
   await command("Page.enable"); await command("Runtime.enable");
@@ -433,6 +447,39 @@ try {
   assert.match(reprint.text, /Santri Historis/); assert.match(reprint.text, /Pesantren Historis/);
   assert.equal(reprint.images, 0); assert.equal(reprint.blue, true);
   assert.equal(await evaluate('window.lastReprintRequest.originalId'), "a1700000-0000-4000-8000-000000000041");
+  await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').remove(); document.querySelector(\'[aria-label="Pratinjau kartu"] button\').click()');
+  await evaluate('document.querySelector("#photo-dialog-fixture button").click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'[aria-label="Pratinjau kartu"] select\'))'), "Dialog desain kartu");
+  await evaluate(`(() => { const s=document.querySelector('[aria-label="Pratinjau kartu"] select');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"custom"); s.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await wait(() => evaluate('Boolean(document.querySelector(\'[aria-label="Pratinjau kartu"] input[type="file"]\'))'), "Unggah desain");
+  await evaluate(`(async () => { const canvas=document.createElement("canvas"); canvas.width=160; canvas.height=100;
+    canvas.getContext("2d").fillRect(0,0,160,100); const blob=await new Promise(r=>canvas.toBlob(r,"image/png"));
+    const files=new DataTransfer(); files.items.add(new File([blob],"desain.png",{type:"image/png"}));
+    const input=document.querySelector('[aria-label="Pratinjau kartu"] input[type="file"]'); input.files=files.files; input.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await wait(() => evaluate('Boolean(document.querySelector(".erp-card-artwork"))'), "Pratinjau desain");
+  await evaluate(`(() => { const input=[...document.querySelectorAll('[aria-label="Pratinjau kartu"] label input')].find(i=>i.parentElement.textContent.includes("Nama desain"));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"Desain Uji"); input.dispatchEvent(new Event("input",{bubbles:true})); })()`);
+  await wait(() => evaluate('Boolean([...document.querySelectorAll(\'[aria-label="Pratinjau kartu"] button\')].find(b=>b.textContent==="Simpan desain" && !b.disabled))'), "Simpan desain aktif");
+  await evaluate('[...document.querySelectorAll(\'[aria-label="Pratinjau kartu"] button\')].find(b=>b.textContent==="Simpan desain").click()');
+  await wait(() => evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"]\').textContent.includes("versi 1 tersimpan")'), "Versi desain pertama");
+  await evaluate(`(() => {const input=document.querySelector('[aria-label="Pratinjau kartu"] input[type="number"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,"7"); input.dispatchEvent(new Event("input",{bubbles:true})); })()`);
+  await evaluate('[...document.querySelectorAll(\'[aria-label="Pratinjau kartu"] button\')].find(b=>b.textContent==="Simpan desain").click()');
+  await wait(() => evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"]\').textContent.includes("versi 2 tersimpan")'), "Versi desain kedua");
+  await evaluate(`(() => { const s=document.querySelector('[aria-label="Pratinjau kartu"] select');
+    const set=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set;
+    set.call(s,"blue"); s.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await evaluate(`(() => { const s=document.querySelector('[aria-label="Pratinjau kartu"] select');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"custom"); s.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await wait(() => evaluate('[...document.querySelectorAll(\'[aria-label="Pratinjau kartu"] select\')].some(e=>e.textContent.includes("versi 2"))'), "Daftar desain tersimpan");
+  await evaluate(`(() => { const s=[...document.querySelectorAll('[aria-label="Pratinjau kartu"] select')].find(e=>e.textContent.includes("versi 2"));
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,window.fixtureDesigns[0].id); s.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await wait(() => evaluate('document.querySelector(\'[aria-label="Pratinjau kartu"] input[type="number"]\')?.value==="7"'), "Posisi desain tersimpan dipulihkan");
+  await evaluate('[...document.querySelectorAll(\'[aria-label="Pratinjau kartu"] button\')].find(b=>b.textContent.startsWith("Cetak 2 kartu")).click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'iframe[title="Cetak kartu"]\'))'), "Cetak desain tersimpan");
+  await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').contentWindow.print=()=>{}');
+  assert.ok(await evaluate('Boolean(window.lastCardRequest.designId)'));
   await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').remove(); document.querySelector(\'[aria-label="Pratinjau kartu"] button\').click()');
   // Exercise controlled tax forms in an isolated browser, without calling an API.
   async function exerciseTaxForm(config) {
