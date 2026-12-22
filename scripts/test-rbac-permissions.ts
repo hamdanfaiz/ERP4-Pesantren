@@ -1399,6 +1399,12 @@ assert.equal(isRolePermissionAllowed("Admin", "erp.field.consolidation-data", { 
 assert.ok(getUserOverridableRolePermissionIds("Admin").includes("erp.action.export-restricted-funds"));
 assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-restricted-funds", { "erp.field.accounting-amounts": false }), false);
 assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-restricted-funds", { "erp.action.export-restricted-funds": false }), false);
+assert.ok(getUserOverridableRolePermissionIds("Admin").includes("erp.action.export-accounting-reports"));
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-accounting-reports"), true);
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-accounting-reports", { "erp.action.export-accounting-reports": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-accounting-reports", { "erp.field.accounting-amounts": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "erp.action.export-accounting-reports", { "erp.tab.accounting": false }), false);
+assert.equal(isRolePermissionAllowed("Ustadz", "erp.action.export-accounting-reports", { "erp.action.export-accounting-reports": true }), false);
 assert.equal(isRolePermissionAllowed("Ustadz", "enterprise.tab.registry", { "enterprise.tab.registry": true }), false, "enterprise grants cannot elevate Ustadz above the role ceiling");
 
 const dashboardLimited = getDashboardReadAccess("Admin", {

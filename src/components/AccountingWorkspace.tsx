@@ -1619,7 +1619,7 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
     <RestrictedReleaseDisclosure entity={entity} can={can} />
     <div className={panel}><h3 className="font-semibold">Penggunaan dana</h3>
       <p className="text-sm text-slate-500">Penghasilan dan beban dihitung dari jurnal terposting. Nilai ini tidak menunjukkan saldo kas.</p>
-      {!!data.funds.length && <ReportDownloads filename="penggunaan-dana" table={tabularReport("Penggunaan dana", "Jurnal terposting",
+      {can("erp.action.export-accounting-reports") && !!data.funds.length && <ReportDownloads filename="penggunaan-dana" table={tabularReport("Penggunaan dana", "Jurnal terposting",
         [["Kode", "code"], ["Dana", "name"], ["Pembatasan", "restriction"], ["Penghasilan", "income", true], ["Beban", "expense", true]], data.funds)} />}
       {data.funds.map((f: Row) => <div key={f.id} className="border-t border-slate-300 pt-2 dark:border-slate-700">
         <p className="font-semibold">{f.code} · {f.name}</p>
@@ -2030,10 +2030,10 @@ function FixedAssets({ entity, accounts, onChanged }: { entity: string; accounts
   const available = data.facilities.filter((f: Row) => f.status === "active" && !data.assets.some((a: Row) => a.facility_id === f.id));
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    <FixedAssetRollforward entity={entity} canExport={can("erp.action.export-ledger")} />
-    <FixedAssetReconciliation entity={entity} canExport={can("erp.action.export-ledger")} />
+    <FixedAssetRollforward entity={entity} canExport={can("erp.action.export-accounting-reports")} />
+    <FixedAssetReconciliation entity={entity} canExport={can("erp.action.export-accounting-reports")} />
     <div className={panel}><h3 className="font-semibold">Register aset tetap</h3>
-      {!!data.assets.length && <ReportDownloads filename="register-aset-tetap" table={tabularReport("Register aset tetap", "Badan hukum terpilih",
+      {can("erp.action.export-accounting-reports") && !!data.assets.length && <ReportDownloads filename="register-aset-tetap" table={tabularReport("Register aset tetap", "Badan hukum terpilih",
         [["Kode", "code"], ["Aset", "name"], ["Perolehan", "cost", true], ["Residu", "residual", true],
           ["Masa manfaat (bulan)", "remaining_months", true], ["Status", "status"]], data.assets)} />}
       <p className="text-sm text-slate-500">Hubungkan aset operasional dengan jurnal perolehan terposting. Tetapkan masa manfaat dan nilai residu sesuai kebijakan yang disetujui.</p>
@@ -2714,7 +2714,7 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
       </>}
     </div>}
     <p className="text-xs text-slate-500">Maksimal 200 penerimaan terbaru ditampilkan. Donasi yang dibatalkan setelah posting memerlukan jurnal pembalik yang ditinjau.</p>
-    <DonationLedgerReconciliation entity={entity} canExport={can("erp.action.export-ledger") && can("donation.action.export-report")} />
+    <DonationLedgerReconciliation entity={entity} canExport={can("erp.action.export-accounting-reports") && can("donation.action.export-report")} />
   </div>;
 }
 function BankReconciliation({ entity, accounts }: { entity: string; accounts: Row[] }) {
@@ -2891,8 +2891,8 @@ const privateSections: Record<string, Row[]> = {
   income: [...emkmSections.income, { id: "oci", name: "Penghasilan komprehensif lain" }],
   expense: [...emkmSections.expense, { id: "oci", name: "Penghasilan komprehensif lain" }],
 };
-function EmkmExports({ snapshot, notes, onNotes, archived, scope }: {
-  snapshot: NonprofitSnapshot & { profile?: string }; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string;
+function EmkmExports({ snapshot, notes, onNotes, archived, scope, canExport }: {
+  snapshot: NonprofitSnapshot & { profile?: string }; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; canExport: boolean;
 }) {
   const [error, setError] = useState("");
   let table: ExportTable;
@@ -2900,6 +2900,7 @@ function EmkmExports({ snapshot, notes, onNotes, archived, scope }: {
   try { table = isPrivate ? privateEntityReport(snapshot, notes, scope) : emkmReportTable(snapshot, notes, scope); }
   catch { return <p role="alert">Pemetaan laporan belum dapat ditampilkan.</p>; }
   async function exportReport(format: "pdf" | "xlsx") {
+    if (!canExport) return;
     try {
       setError("");
       const name = isPrivate ? "laporan-entitas-privat" : "laporan-emkm";
@@ -2920,12 +2921,12 @@ function EmkmExports({ snapshot, notes, onNotes, archived, scope }: {
         <tbody>{section.rows.map((row, i) => <tr key={i} className="border-t border-slate-300 dark:border-slate-700">
           {row.map((cell, j) => <td key={j} className="p-2 whitespace-pre-wrap">{cell.numeric ? money(cell.text) : cell.text}</td>)}</tr>)}</tbody>
       </table></div>)}
-    <div className="flex gap-2"><button className={field} onClick={() => void exportReport("pdf")}>Unduh PDF</button>
-      <button className={field} onClick={() => void exportReport("xlsx")}>Unduh Excel</button></div>
+    {canExport && <div className="flex gap-2"><button className={field} onClick={() => void exportReport("pdf")}>Unduh PDF</button>
+      <button className={field} onClick={() => void exportReport("xlsx")}>Unduh Excel</button></div>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
-function NonprofitCategoryView({ entity, snapshot, scope }: { entity: string; snapshot: NonprofitSnapshot; scope: string }) {
+function NonprofitCategoryView({ entity, snapshot, scope, canExport }: { entity: string; snapshot: NonprofitSnapshot; scope: string; canExport: boolean }) {
   const [policies, setPolicies] = useState<Row[]>([]);
   const [policy, setPolicy] = useState("");
   const [table, setTable] = useState<ExportTable | null>(null);
@@ -2965,13 +2966,13 @@ function NonprofitCategoryView({ entity, snapshot, scope }: { entity: string; sn
       <thead><tr>{table.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
       <tbody>{table.rows.map((row, i) => <tr key={i} className="border-t border-slate-300 dark:border-slate-700">
         {row.map((cell, j) => <td key={j} className="p-2">{cell.numeric ? money(cell.text) : cell.text}</td>)}
-      </tr>)}</tbody></table></div><ReportDownloads table={table} filename="kinerja-nonlaba-kategori" /></>}
+      </tr>)}</tbody></table></div>{canExport && <ReportDownloads table={table} filename="kinerja-nonlaba-kategori" />}</>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
 
-function NonprofitCategoryComparison({ entity, current, previous, scope }: {
-  entity: string; current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string;
+function NonprofitCategoryComparison({ entity, current, previous, scope, canExport }: {
+  entity: string; current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string; canExport: boolean;
 }) {
   const [policies, setPolicies] = useState<Row[]>([]);
   const [policy, setPolicy] = useState("");
@@ -3011,13 +3012,13 @@ function NonprofitCategoryComparison({ entity, current, previous, scope }: {
       <thead><tr>{table.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
       <tbody>{table.rows.map((row, i) => <tr key={i} className="border-t border-slate-300 dark:border-slate-700">
         {row.map((cell, j) => <td key={j} className="p-2">{cell.numeric ? money(cell.text) : cell.text}</td>)}
-      </tr>)}</tbody></table></div><ReportDownloads table={table} filename="perbandingan-kategori-nonlaba" /></>}
+      </tr>)}</tbody></table></div>{canExport && <ReportDownloads table={table} filename="perbandingan-kategori-nonlaba" />}</>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
 
-function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity }: {
-  snapshot: NonprofitSnapshot; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; entity: string;
+function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity, canExport }: {
+  snapshot: NonprofitSnapshot; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; entity: string; canExport: boolean;
 }) {
   const [report, setReport] = useState<NonprofitReport>("bundle");
   const [error, setError] = useState("");
@@ -3026,6 +3027,7 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity }:
   const visible = report === "bundle" ? [...Object.values(sections), ...(releases ? [releases] : [])]
     : [sections[report], ...((report === "notes" || report === "changes") && releases ? [releases] : [])];
   async function exportReport(format: "pdf" | "xlsx") {
+    if (!canExport) return;
     setError("");
     try {
       const table = nonprofitReportTable(snapshot, notes, report, scope);
@@ -3054,11 +3056,11 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity }:
         </tr>)}</tbody>
       </table>
     </div>)}
-    <div className="flex flex-wrap gap-2">
+    {canExport && <div className="flex flex-wrap gap-2">
       <button className={field} onClick={() => void exportReport("xlsx")}>Unduh laporan Excel</button>
       <button className={field} onClick={() => void exportReport("pdf")}>Unduh laporan PDF</button>
-    </div>
-    <NonprofitCategoryView entity={entity} snapshot={snapshot} scope={scope} />
+    </div>}
+    <NonprofitCategoryView entity={entity} snapshot={snapshot} scope={scope} canExport={canExport} />
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -3114,6 +3116,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const { role, user } = useAuth();
   const letterhead = useReportLetterhead(entityName);
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
+  const canExport = can("erp.action.export-accounting-reports");
   const [data, setData] = useState<Row>({ templates: [], mappings: [], runs: [] });
   const [dataLoaded, setDataLoaded] = useState(false);
   const [template, setTemplate] = useState("");
@@ -3258,7 +3261,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const cashAccounts = accounts.filter((a) => (data.mappings || []).some((m: Row) =>
     m.template_id === template && m.account_id === a.id && m.is_cash));
   function exportTable(): ExportTable | null {
-    if (!result || (!archived && (previewStale || refreshingPreview))) return null;
+    if (!canExport || !result || (!archived && (previewStale || refreshingPreview))) return null;
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
     const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
     const identity = financialReportIdentity({ entity: entityName, startsOn: result.startsOn, endsOn: result.endsOn,
@@ -3297,7 +3300,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     try { await downloadAccountingPdf(table); } catch { setError("Laporan PDF belum dapat diunduh."); }
   }
   function exportCsv() {
-    if (!result || (!archived && (previewStale || refreshingPreview))) return;
+    if (!canExport || !result || (!archived && (previewStale || refreshingPreview))) return;
     const escape = (v: unknown) => {
       let s = String(v ?? "");
       if (/^\s*[=+@]/.test(s) || /^\s*-[^\d]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
@@ -3346,16 +3349,16 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           report={result} formatAmount={money} onAccount={archived ? undefined : entry => {
             if (entry.account) setSourceRow({ account: entry.account, fund: entry.fund || "", label: entry.label });
           }} />
-        {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+        {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports canExport={canExport} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={(result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
             + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />
-        : <NonprofitExports entity={entity} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+        : <NonprofitExports canExport={canExport} entity={entity} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={
             (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit") + " · " +
             (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />}
         <AccountingFundPeriodReport source={{ rows: result.rows || [], periodIncome: result.periodIncome, periodExpense: result.periodExpense, unmapped: result.unmapped, startsOn: result.startsOn, endsOn: result.endsOn }} fundNames={Object.fromEntries(funds.map(f => [f.id, f.name]))}
           scope={result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit"}
-          canExport={can("erp.action.export-ledger")} />
+          canExport={canExport} />
         <p className="font-semibold">{archived ? "Laporan tersimpan" : "Pratinjau"} · {result.startsOn} – {result.endsOn}</p>
         <p>Aset {money(result.assets)} · Liabilitas {money(result.liabilities)} · {result.profile === "sak_emkm" || result.profile === "sak_ep" ? "Ekuitas" : "Aset neto"} {money(result.netAssetsIncludingResult)}</p>
         <p>Penghasilan {money(result.periodIncome)} · Beban {money(result.periodExpense)}</p>
@@ -3378,7 +3381,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           {!archived && <td className="p-2"><button className={field} onClick={() => setSourceRow({ account: r.accountId, fund: r.fundId || "", label: r.code + " · " + r.label })}>Lihat jurnal</button></td>}
         </tr>)}</tbody></table></div>
         {!archived && sourceRow && <div ref={sourceLedgerRef} tabIndex={-1}><ReportSourceLedger key={[entity, period, unit, sourceRow.account, sourceRow.fund].join(":")} entity={entity} period={period} unit={unit} account={sourceRow.account} fund={sourceRow.fund} label={sourceRow.label} onClose={() => setSourceRow(null)} /></div>}
-        <div className="flex flex-wrap gap-2">
+        {canExport && <div className="flex flex-wrap gap-2">
           <button className={field} onClick={() => {
             const table = exportTable(); if (!table) return;
             try { printReport(table); } catch { setError("Laporan belum dapat dicetak."); }
@@ -3389,7 +3392,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
             try { downloadAccountingWorkbook(table); } catch { setError("Laporan Excel belum dapat diunduh."); }
           }}>Ekspor Excel</button>
           <button className={field} onClick={exportPdf}>Ekspor PDF</button>
-        </div>
+        </div>}
         {!archived && selectedPeriod?.status === "closed" && can("erp.action.create-journal") && <div className="flex flex-wrap gap-2">
           <textarea className={field} placeholder="Catatan atas laporan keuangan" value={notes} onChange={(e) => setNotes(e.target.value)} />
           <button className={button} disabled={busy || notes.trim().length < 3 || !result.balanced || !result.cashReconciled
@@ -3420,7 +3423,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           <td className="p-2">{r.code} · {r.label}</td><td>{money(r.currentMovement)}</td><td>{money(r.previousMovement)}</td>
           <td>{money(r.currentClosing)}</td><td>{money(r.previousClosing)}</td><td>{money(r.closingDifference)}</td>
         </tr>)}</tbody></table></div>
-        {comparisonScope && <div className="flex flex-wrap gap-2">
+        {canExport && comparisonScope && <div className="flex flex-wrap gap-2">
           <button className={field} onClick={() => {
             try { downloadAccountingWorkbook(comparativeReportTable(comparison, comparisonScope), "perbandingan-laporan.xlsx"); }
             catch { setError("Perbandingan Excel belum dapat diunduh."); }
@@ -3430,8 +3433,8 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
             catch { setError("Perbandingan PDF belum dapat diunduh."); }
           }}>Ekspor perbandingan PDF</button>
         </div>}</>}
-        {categoryPair && <NonprofitCategoryComparison key={entity + ":" + comparisonCurrent + ":" + comparisonPrevious} entity={entity} {...categoryPair} />}
-        {nonprofitComparison && <div className="flex flex-wrap gap-2">
+        {categoryPair && <NonprofitCategoryComparison canExport={canExport} key={entity + ":" + comparisonCurrent + ":" + comparisonPrevious} entity={entity} {...categoryPair} />}
+        {canExport && nonprofitComparison && <div className="flex flex-wrap gap-2">
           <button className={field} onClick={() => {
             try { downloadAccountingWorkbook(nonprofitComparison, "laporan-komparatif.xlsx"); }
             catch { setError("Laporan komparatif Excel belum dapat diunduh."); }

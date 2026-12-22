@@ -46,7 +46,7 @@ interface AuthContextType {
   completePasswordRecovery: () => void;
 }
 
-const AuthContext = createContext<AuthContextType>({
+export const AuthContext = createContext<AuthContextType>({
   user: null,
   role: 'Public',
   isAuthenticated: false,
