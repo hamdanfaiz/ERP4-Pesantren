@@ -3308,7 +3308,7 @@ async function startServer() {
 
   app.get("/api/dashboard/layout", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!dashboardRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!dashboardRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadDashboardActor(String((req as any).user?.uid || ""), "dashboard");
       return res.json({ layout: await getDashboardLayout(actor.tenantId, actor.uid) });
@@ -3317,7 +3317,7 @@ async function startServer() {
 
   app.put("/api/dashboard/layout", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!dashboardRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!dashboardRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const uid = String((req as any).user?.uid || "");
       if (req.body?.userId !== uid) return res.status(403).json({ error: "Akun dashboard telah berubah." });
