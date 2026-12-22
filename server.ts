@@ -8,6 +8,7 @@ import { listAcademicAttendanceClasses, getAcademicClassAttendance, saveAcademic
 import { academicClassAttendanceTrend } from "./src/server/supabaseAcademic";
 import { resolveTrustedProxyHops } from "./src/server/trustedProxyHops";
 import { isPrintableCardKind, listPrintableCardHistory, recordPrintableCards, reprintPrintableCards, PrintableCardHistoryError } from "./src/server/printableCardHistory";
+import { listCardDesigns, readCardDesignArtwork, saveCardDesign } from "./src/server/printableCardDesigns";
 import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveReadConcurrencyLimit } from "./src/server/readConcurrency";
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
@@ -1354,6 +1355,44 @@ async function startServer() {
     }
     return res.status(503).json({ error: "Riwayat kartu belum dapat diproses." });
   };
+  const customCardKind = (kind: string): "student" | "alumni" => {
+    if (kind !== "student" && kind !== "alumni") throw new PrintableCardHistoryError(400, "Jenis kartu tidak valid.");
+    return kind;
+  };
+  app.get("/api/printable-cards/:kind/designs", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const kind = customCardKind(req.params.kind);
+      const actor = await printableCardActor(String((req as any).user?.uid || ""), kind);
+      const offset = req.query.offset === undefined ? 0 : Number(req.query.offset);
+      const hash = typeof req.query.hash === "string" ? req.query.hash : undefined;
+      return res.json({ designs: await listCardDesigns(actor.tenantId, kind, offset, hash) });
+    } catch (error) { return printableCardRouteError(res, error); }
+  });
+  app.get("/api/printable-cards/:kind/designs/:id/artwork", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store"); res.setHeader("X-Content-Type-Options", "nosniff");
+    try {
+      const kind = customCardKind(req.params.kind);
+      const actor = await printableCardActor(String((req as any).user?.uid || ""), kind);
+      const artwork = await readCardDesignArtwork(actor.tenantId, kind, req.params.id);
+      return res.type(artwork.type).send(artwork.bytes);
+    } catch (error) { return printableCardRouteError(res, error); }
+  });
+  app.post("/api/printable-cards/:kind/designs", requireAuth, express.raw({ type: ["image/png", "image/jpeg"], limit: "5mb" }), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const kind = customCardKind(req.params.kind);
+      const actor = await printableCardActor(String((req as any).user?.uid || ""), kind);
+      if (kind === "student") requireActorRolePermission(actor, "master-data.action.manage-student-card-designs");
+      else requireAlumniPermission(actor, "alumni.action.manage-card-designs");
+      let metadata: unknown;
+      try { metadata = JSON.parse(decodeURIComponent(String(req.get("X-Card-Design-Metadata") || ""))); }
+      catch { throw new PrintableCardHistoryError(400, "Desain kartu tidak valid."); }
+      if (!Buffer.isBuffer(req.body)) throw new PrintableCardHistoryError(400, "Berkas desain tidak valid.");
+      const type = String(req.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+      return res.json(await saveCardDesign(actor.tenantId, actor.uid, kind, metadata, req.body, type));
+    } catch (error) { return printableCardRouteError(res, error); }
+  });
   app.get("/api/printable-cards/:kind/history", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     try {

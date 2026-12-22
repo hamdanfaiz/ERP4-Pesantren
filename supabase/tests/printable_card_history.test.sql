@@ -108,6 +108,31 @@ SELECT is((SELECT request_payload->>'artworkHash' FROM printable_card_batches WH
 SELECT is(reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
  'c4700000-0000-4000-8000-000000000504','alumni',(SELECT (result->>'id')::uuid FROM card_results WHERE key='custom')),
  (SELECT result FROM card_results WHERE key='custom-reprint'),'custom reprint retry is idempotent');
+SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.printable_card_designs'::regclass),'design library forces RLS');
+SELECT ok(NOT has_table_privilege('authenticated','public.printable_card_designs','SELECT'),'design library is server only');
+SELECT ok(NOT has_table_privilege('service_role','public.printable_card_designs','UPDATE'),'design versions are immutable');
+SELECT ok(NOT has_function_privilege('authenticated','public.record_saved_printable_card_batch(uuid,uuid,uuid,text,uuid[],boolean[],jsonb,text,uuid)','EXECUTE'),'saved print RPC is server only');
+SELECT ok((SELECT NOT public FROM storage.buckets WHERE id='erp4-private-card-designs'),'artwork bucket is private');
+INSERT INTO printable_card_designs(id,tenant_id,kind,name,version,artwork_hash,content_type,layout,created_by) VALUES
+ ('c4700000-0000-4000-8000-000000000601','c4700000-0000-4000-8000-000000000001','alumni','Desain Alumni',2,repeat('c',64),'image/png',pg_temp.card_layout(),'c4700000-0000-4000-8000-000000000011');
+INSERT INTO card_results VALUES ('saved',record_saved_printable_card_batch(
+ 'c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011','c4700000-0000-4000-8000-000000000505',
+ 'alumni',ARRAY['c4700000-0000-4000-8000-000000000301'::uuid],ARRAY[false],pg_temp.card_layout(),repeat('c',64),'c4700000-0000-4000-8000-000000000601'));
+SELECT is((SELECT result->>'version' FROM card_results WHERE key='saved'),'2','saved design version retained');
+SELECT is(record_saved_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000505','alumni',ARRAY['c4700000-0000-4000-8000-000000000301'::uuid],ARRAY[false],pg_temp.card_layout(),repeat('c',64),'c4700000-0000-4000-8000-000000000601'),
+ (SELECT result FROM card_results WHERE key='saved'),'saved print retry is idempotent');
+SELECT throws_ok($q$SELECT record_saved_printable_card_batch('c4700000-0000-4000-8000-000000000002','c4700000-0000-4000-8000-000000000012',
+ gen_random_uuid(),'alumni',ARRAY['c4700000-0000-4000-8000-000000000301'::uuid],ARRAY[false],pg_temp.card_layout(),repeat('c',64),'c4700000-0000-4000-8000-000000000601')$q$,
+ '22023',NULL,'foreign tenant design rejected');
+SELECT throws_ok($q$SELECT record_saved_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'alumni',ARRAY['c4700000-0000-4000-8000-000000000301'::uuid],ARRAY[false],pg_temp.card_layout(),repeat('d',64),'c4700000-0000-4000-8000-000000000601')$q$,
+ '22023',NULL,'changed artwork rejected');
+INSERT INTO card_results VALUES ('saved-reprint',reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000506','alumni',(SELECT (result->>'id')::uuid FROM card_results WHERE key='saved')));
+SELECT is((SELECT design_id::text FROM printable_card_batches WHERE id=(SELECT (result->>'id')::uuid FROM card_results WHERE key='saved-reprint')),
+ 'c4700000-0000-4000-8000-000000000601','reprint retains saved design');
+SELECT is((SELECT result->>'version' FROM card_results WHERE key='saved-reprint'),'2','reprint retains design version');
 RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

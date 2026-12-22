@@ -116,6 +116,8 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "top-up-wallet": "Mencatat pengisian saldo",
   "print-wallet-card": "Mencetak kartu dompet santri",
   "print-student-card": "Mencetak kartu santri",
+  "manage-student-card-designs": "Mengelola desain kartu santri",
+  "manage-card-designs": "Mengelola desain kartu alumni",
   "print-card": "Mencetak kartu alumni",
   "product-costs": "Harga pokok produk",
   "product-prices": "Harga jual produk",

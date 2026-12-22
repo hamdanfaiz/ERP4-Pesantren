@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { getAccessToken } from "../authSession";
+import { useAuth } from "../contexts/AuthContext";
+import { isRolePermissionAllowed } from "../rbac";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { type PrintableCard, walletCardReference } from "../lib/printableCard";
 import { prepareCardPhoto } from "../lib/printableCardPhoto";
@@ -9,6 +11,7 @@ import { notifyPrintFailure, prepareReportLogo } from "../utils/reportLogo";
 import { CARD_FIELD_LABELS, CARD_LAYOUT_FIELDS, defaultCardLayout, isCardLayout, prepareCardArtwork, sameCardLayout, type CardLayout, type CardLayoutField } from "../lib/printableCardLayout";
 
 type CardDesign = "green" | "blue" | "custom";
+type SavedDesign = { id: string; name: string; version: number; artwork_hash: string; content_type: string; layout: CardLayout };
 
 export const cardStyles = `
   .erp-card-grid { display:grid; grid-template-columns:repeat(auto-fit,85.6mm); gap:5mm; }
@@ -80,10 +83,20 @@ export function PrintableCardFace({ card, institution, design, logo, photo, artw
 
 export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[]; onClose: () => void }) {
   const head = useReportLetterhead();
+  const { role, user } = useAuth();
   const grid = useRef<HTMLDivElement>(null);
   const reprintGrid = useRef<HTMLDivElement>(null);
   const [design, setDesign] = useState<CardDesign>("green");
   const [artwork, setArtwork] = useState<{ data: string; hash: string }>();
+  const artworkFile = useRef<File | undefined>(undefined);
+  const [designs, setDesigns] = useState<SavedDesign[]>([]);
+  const [designName, setDesignName] = useState("");
+  const [designRevision, setDesignRevision] = useState(0);
+  const [designBusy, setDesignBusy] = useState(false);
+  const [designNotice, setDesignNotice] = useState("");
+  const [designError, setDesignError] = useState("");
+  const [moreDesigns, setMoreDesigns] = useState(false);
+  const [selectedDesign, setSelectedDesign] = useState("");
   const [layout, setLayout] = useState<CardLayout>(defaultCardLayout);
   const [artworkBusy, setArtworkBusy] = useState(false);
   const [artworkError, setArtworkError] = useState("");
@@ -107,11 +120,73 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
   const pendingReprint = useRef<{ originalId: string; id: string } | undefined>(undefined);
   const photoSequence = useRef(0);
   useEffect(() => () => { photoSequence.current++; artworkSequence.current++; }, []);
+  const kind = cards[0]?.kind;
+  const customKind = kind === "student" || kind === "alumni" ? kind : undefined;
+  const canManageDesign = !!customKind && !!user && isRolePermissionAllowed(role,
+    customKind === "student" ? "master-data.action.manage-student-card-designs" : "alumni.action.manage-card-designs", user.modulePermissions);
+  async function designFetch(path: string, options: RequestInit = {}) {
+    const token = await getAccessToken();
+    if (!token) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+    const response = await fetch("/api/printable-cards/" + customKind + "/designs" + path, {
+      ...options, cache: "no-store", headers: { ...options.headers, Authorization: "Bearer " + token },
+    });
+    if (!response.ok) throw new Error("Desain kartu belum dapat dimuat atau disimpan.");
+    return response;
+  }
+  async function designFile(id: string) {
+    const response = await designFetch("/" + encodeURIComponent(id) + "/artwork");
+    const blob = await response.blob();
+    return new File([blob], "desain-kartu", { type: blob.type });
+  }
+  useEffect(() => {
+    if (design !== "custom" || !customKind) return;
+    let active = true;
+    setDesignError("");
+    void designFetch("?offset=0").then(r => r.json()).then((data: { designs: SavedDesign[] }) => {
+      if (active) { setDesigns(data.designs || []); setMoreDesigns(data.designs?.length === 50); }
+    }).catch(() => { if (active) setDesignError("Daftar desain tersimpan belum dapat dimuat."); });
+    return () => { active = false; };
+    // The endpoint is scoped to the current card kind and authenticated session.
+  }, [design, customKind, user?.tenantId, user?.uid, designRevision]);
+  async function selectSavedDesign(id: string) {
+    const saved = designs.find(d => d.id === id);
+    if (!saved || !isCardLayout(saved.layout)) return;
+    const sequence = ++artworkSequence.current;
+    setDesignBusy(true); setDesignError(""); setDesignNotice("");
+    try {
+      const file = await designFile(id), result = await prepareCardArtwork(file);
+      if (result.hash !== saved.artwork_hash) throw new Error("Berkas desain tidak sesuai.");
+      if (sequence === artworkSequence.current) {
+        artworkFile.current = file; setArtwork(result); setLayout(saved.layout); setDesignName(saved.name); setSelectedDesign(id); setPrepared(undefined);
+      }
+    } catch (e) { setDesignError((e as Error).message); } finally { setDesignBusy(false); }
+  }
+  async function saveDesign() {
+    const file = artworkFile.current;
+    if (!canManageDesign || !file || !designName.trim() || !isCardLayout(layout) || !layout.name.visible || !layout.number.visible) return;
+    setDesignBusy(true); setDesignError(""); setDesignNotice("");
+    try {
+      const response = await designFetch("", { method: "POST", headers: { "Content-Type": file.type,
+        "X-Card-Design-Metadata": encodeURIComponent(JSON.stringify({ name: designName.trim(), layout })) }, body: file });
+      const saved: SavedDesign = await response.json();
+      setSelectedDesign(saved.id);
+      setDesigns(old => [saved, ...old.filter(d => d.id !== saved.id)]);
+      setDesignNotice(`Desain ${saved.name} versi ${saved.version} tersimpan.`); setDesignRevision(v => v + 1);
+    } catch (e) { setDesignError((e as Error).message); } finally { setDesignBusy(false); }
+  }
+  async function loadMoreDesigns() {
+    setDesignBusy(true); setDesignError("");
+    try {
+      const response = await designFetch("?offset=" + designs.length);
+      const data: { designs: SavedDesign[] } = await response.json();
+      setDesigns(old => [...old, ...data.designs]); setMoreDesigns(data.designs.length === 50);
+    } catch (e) { setDesignError((e as Error).message); } finally { setDesignBusy(false); }
+  }
   async function selectArtwork(file?: File) {
     if (!file) return;
     const sequence = ++artworkSequence.current;
-    setArtwork(undefined); setArtworkError(""); setArtworkBusy(true);
-    try { const result = await prepareCardArtwork(file); if (sequence === artworkSequence.current) setArtwork(result); }
+    artworkFile.current = undefined; setSelectedDesign(""); setArtwork(undefined); setArtworkError(""); setArtworkBusy(true); setDesignNotice("");
+    try { const result = await prepareCardArtwork(file); if (sequence === artworkSequence.current) { artworkFile.current = file; setArtwork(result); } }
     catch (cause) { if (sequence === artworkSequence.current) setArtworkError((cause as Error).message); }
     finally { if (sequence === artworkSequence.current) setArtworkBusy(false); }
   }
@@ -141,7 +216,6 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     && (design === "custom" || !head.logoUrl || logo?.source === head.logoUrl)
     && !photoBusy && !photoError && Object.values(photos).every(photo => photo.authorized)
     && cards.every(c => c.name.trim() && c.number.trim() && (c.kind !== "wallet" || !!walletCardReference(c.walletId || "")));
-  const kind = cards[0]?.kind;
   const sourcesReady = !!kind && cards.every(card => card.kind === kind && !!card.sourceId);
   async function cardRequest(path: string, body?: object) {
     const token = await getAccessToken();
@@ -157,15 +231,16 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
   }
   async function print() {
     if (!valid || !sourcesReady || !grid.current || printing) return;
+    const saved = designs.find(d => d.id === selectedDesign && d.artwork_hash === artwork?.hash && sameCardLayout(d.layout, layout));
     const input = { design, sources: cards.map(card => card.sourceId), photos: cards.map((_, index) => !!photos[index]),
-      ...(design === "custom" ? { artworkHash: artwork?.hash, layout } : {}) };
+      ...(design === "custom" ? { artworkHash: artwork?.hash, layout, ...(saved ? { designId: saved.id } : {}) } : {}) };
     const fingerprint = JSON.stringify(input);
     if (pendingRequest.current?.fingerprint !== fingerprint)
       pendingRequest.current = { fingerprint, id: crypto.randomUUID() };
     setPrinting(true); setError("");
     try {
       const batch = await cardRequest("requests", { ...input, requestId: pendingRequest.current.id });
-      if (batch.version !== 1 || batch.design !== design || typeof batch.institution !== "string"
+      if (!Number.isInteger(batch.version) || batch.version < 1 || batch.design !== design || typeof batch.institution !== "string"
         || (design === "custom" && (batch.artworkHash !== artwork?.hash || !sameCardLayout(batch.layout, layout)))
         || !Array.isArray(batch.cards) || batch.cards.length !== cards.length
         || batch.cards.some((card: PrintableCard, index: number) => card.kind !== kind || card.sourceId !== cards[index].sourceId
@@ -195,7 +270,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     setPrinting(true); setError("");
     try {
       const batch = await cardRequest("reprints", { originalId, requestId: pendingReprint.current.id });
-      if (batch.reprintOf !== originalId || batch.version !== 1 || !["green", "blue", "custom"].includes(batch.design)
+      if (batch.reprintOf !== originalId || !Number.isInteger(batch.version) || batch.version < 1 || !["green", "blue", "custom"].includes(batch.design)
         || typeof batch.institution !== "string" || !batch.institution.trim() || !Array.isArray(batch.cards)
         || batch.cards.length < 1 || batch.cards.length > 100 || batch.cards.some((card: PrintableCard & { hasPhoto?: boolean }) =>
           card.kind !== kind || !card.name || !card.number || card.hasPhoto !== false
@@ -204,7 +279,18 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
       if (batch.design === "custom") {
         if (!isCardLayout(batch.layout) || !/^[a-f0-9]{64}$/.test(batch.artworkHash || "")) throw new Error("Desain cetak ulang belum dapat dikonfirmasi.");
         if (reprintImage.current?.hash !== batch.artworkHash) {
-          setReprintArtwork({ hash: batch.artworkHash, originalId }); return;
+          // Saved designs can supply the original artwork. Older prints may need a manual upload.
+          try {
+            const response = await designFetch("?hash=" + batch.artworkHash);
+            const data: { designs: SavedDesign[] } = await response.json();
+            if (data.designs[0]) {
+              const image = await prepareCardArtwork(await designFile(data.designs[0].id));
+              if (image.hash === batch.artworkHash) reprintImage.current = image;
+            }
+          } catch { /* Legacy designs can still be supplied from the original file. */ }
+          if (reprintImage.current?.hash !== batch.artworkHash) {
+            setReprintArtwork({ hash: batch.artworkHash, originalId }); return;
+          }
         }
         flushSync(() => setReprinted({ institution: batch.institution, design: "custom", cards: batch.cards,
           artwork: reprintImage.current?.data, layout: batch.layout }));
@@ -230,7 +316,12 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
         </select></label>
       {design === "custom" && <fieldset disabled={printing} className="space-y-3 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
         <legend className="px-1 text-sm font-semibold">Desain kartu</legend>
-        <p className="text-xs">Unggah PNG/JPEG lanskap rasio kartu 85,6 × 54 mm. Gambar digunakan di browser selama sesi ini.</p>
+        <p className="text-xs">Unggah PNG/JPEG lanskap rasio kartu 85,6 × 54 mm atau pilih desain tersimpan.</p>
+        {!!designs.length && <label className="block text-sm">Desain tersimpan
+          <select value={selectedDesign} disabled={designBusy} className="ml-2 rounded border bg-white px-2 py-1 text-slate-900"
+            onChange={e => void selectSavedDesign(e.target.value)}><option value="">Pilih desain</option>
+            {designs.map(d => <option key={d.id} value={d.id}>{d.name} · versi {d.version}</option>)}</select></label>}
+        {moreDesigns && <button type="button" disabled={designBusy} className="text-sm underline" onClick={() => void loadMoreDesigns()}>Muat desain lainnya</button>}
         <input type="file" accept="image/png,image/jpeg" onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; void selectArtwork(file); }} />
         {artworkBusy && <p role="status">Menyiapkan desain…</p>}{artworkError && <p role="alert">{artworkError}</p>}
         <p className="text-sm">Atur posisi dan ukuran dalam persen dari sisi kiri dan atas kartu.</p>
@@ -248,6 +339,14 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
           </div>}
         </div>)}
         {!isCardLayout(layout) && <p role="alert">Pastikan posisi dan ukuran setiap elemen berada di dalam kartu.</p>}
+        {canManageDesign && <div className="flex flex-wrap items-center gap-2 border-t border-slate-300 pt-2">
+          <label className="text-sm">Nama desain <input value={designName} maxLength={100} onChange={e => setDesignName(e.target.value)}
+            className="ml-2 rounded border bg-transparent px-2 py-1" /></label>
+          <button type="button" disabled={designBusy || !artwork || !designName.trim() || !isCardLayout(layout)}
+            className="rounded border px-3 py-1 text-sm disabled:opacity-50" onClick={() => void saveDesign()}>Simpan desain</button>
+          <p className="w-full text-xs">Nama yang sama menyimpan versi baru bila gambar atau posisi berubah.</p>
+        </div>}
+        {designNotice && <p role="status" className="text-sm">{designNotice}</p>}{designError && <p role="alert" className="text-sm">{designError}</p>}
       </fieldset>}
       {cards.length > 0 && cards.length <= 100 && <fieldset disabled={printing} className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
         <legend className="px-1 text-sm font-semibold">Foto kartu (opsional)</legend>
@@ -287,7 +386,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
             : history?.length === 0 ? <p>Belum ada permintaan cetak.</p> : history?.map(batch => <details key={batch.id} className="rounded border p-2">
               <summary>{new Date(batch.created_at).toLocaleString("id-ID")} · {batch.cards.length} kartu · {batch.design === "green" ? "Hijau" : batch.design === "blue" ? "Biru" : "Desain unggahan"} v{batch.template_version}{batch.request_payload?.reprintOf ? " · Cetak ulang" : ""}</summary>
               <ul className="mt-2 list-disc pl-5">{batch.cards.map((card, index) => <li key={index}>{card.name} · {card.number}</li>)}</ul>
-              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{batch.design === "custom" ? "Cetak ulang memerlukan berkas desain asli. Foto tidak disimpan." : "Menggunakan identitas saat permintaan dibuat. Foto dan logo tidak disimpan."}</p>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{batch.design === "custom" ? "Cetak ulang memakai desain tersimpan atau berkas asli. Foto tidak disimpan." : "Menggunakan identitas saat permintaan dibuat. Foto dan logo tidak disimpan."}</p>
               <button type="button" disabled={printing} onClick={() => void reprint(batch.id)} className="mt-2 rounded border px-3 py-1 disabled:opacity-50">{batch.design === "custom" ? "Cetak ulang dengan desain asli" : "Cetak ulang tanpa foto dan logo"}</button>
             </details>)}
         </div>}

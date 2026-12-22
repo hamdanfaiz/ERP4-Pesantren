@@ -1674,7 +1674,9 @@ assert.match(authContextSource, /transient errors preserve the profile/, "the fo
 
 for (const [permission, field] of [
   ["master-data.action.print-student-card", "master-data.field.student-identifiers"],
+  ["master-data.action.manage-student-card-designs", "master-data.field.student-identifiers"],
   ["alumni.action.print-card", "alumni.field.student-identifiers"],
+  ["alumni.action.manage-card-designs", "alumni.field.student-identifiers"],
   ["cooperative.action.print-wallet-card", "cooperative.field.wallet-identifiers"],
 ]) {
   assert.equal(isRolePermissionAllowed("Admin", permission), true);

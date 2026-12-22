@@ -185,6 +185,9 @@ jobs:
       - name: Verify tax forms and synthetic report downloads in headless Chrome
         run: npm run test:report-download-browser
 
+      - name: Verify uploaded card design validation
+        run: npm run test:printable-card-designs
+
       - name: Verify module read smoke runner
         run: node scripts/smoke-module-reads.mjs --self-test
 
