@@ -1,6 +1,6 @@
 import React, { useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, GripVertical, Settings2 } from "lucide-react";
-import { DASHBOARD_WIDGETS, defaultDashboardLayout, isDashboardLayout, moveDashboardWidget, normalizeDashboardLayout,
+import { DASHBOARD_WIDGETS, availableDashboardLayout, defaultDashboardLayout, isDashboardLayout, moveDashboardWidget, normalizeDashboardLayout,
   type DashboardLayoutItem, type DashboardWidgetId, type DashboardWidgetWidth } from "../lib/dashboardLayout";
 import { getAccessToken } from "../authSession";
 
@@ -30,8 +30,11 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets }: {
     return () => controller.abort();
   }, [tenantId, userId, attempt]);
   const available = (item: DashboardLayoutItem) => widgets[item.id] != null;
+  const availableIds = new Set(DASHBOARD_WIDGETS.filter(item => widgets[item.id] != null).map(item => item.id));
+  const effectiveLayout = availableDashboardLayout(layout, availableIds);
+  const adjusted = effectiveLayout !== layout;
   const editable = draft?.filter(available) || [];
-  const displayed = layout.filter(item => available(item) && item.visible);
+  const displayed = effectiveLayout.filter(item => available(item) && item.visible);
   function update(id: DashboardWidgetId, patch: Partial<DashboardLayoutItem>) {
     setDraft(current => current?.map(item => item.id === id ? { ...item, ...patch } : item) || null);
   }
@@ -53,9 +56,10 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets }: {
   }
   return <section className="space-y-4" aria-label="Widget dashboard">
     {tenantId && userId && <div className="flex justify-end">{!ready && notice && <button type="button" onClick={() => setAttempt(value => value + 1)} className="px-3 text-sm underline">Coba lagi</button>}
-      <button type="button" disabled={!ready || saving} onClick={() => { setDraft(layout); setNotice(""); }}
+      <button type="button" disabled={!ready || saving || !availableIds.size} onClick={() => { setDraft(effectiveLayout); setNotice(""); }}
       className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700"><Settings2 size={16} /> Atur dashboard</button></div>}
     {notice && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{notice}</p>}
+    {adjusted && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">Tampilan disesuaikan dengan akses akun Anda. Simpan pengaturan untuk menetapkan pilihan baru.</p>}
     {draft && <section aria-label="Pengaturan widget" className="space-y-3 rounded-xl border border-slate-300 p-4 dark:border-slate-700">
       <h2 className="font-semibold">Pengaturan widget</h2>
       <p className="text-sm text-slate-600 dark:text-slate-300">Pilih widget, ukuran, dan urutan. Seret atau gunakan tombol panah untuk mengurutkan.</p>
@@ -83,6 +87,6 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets }: {
     </section>}
     {displayed.length ? <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">{displayed.map(item =>
       <div key={item.id} className={item.width === 4 ? "min-w-0 sm:col-span-2 xl:col-span-4" : item.width === 2 ? "min-w-0 sm:col-span-2 xl:col-span-2" : "min-w-0"}>{widgets[item.id]}</div>
-    )}</div> : <p className="text-sm text-slate-600 dark:text-slate-300">Tidak ada widget yang ditampilkan. Atur dashboard untuk memilih widget.</p>}
+    )}</div> : <p className="text-sm text-slate-600 dark:text-slate-300">Tidak ada ringkasan yang tersedia untuk akses akun Anda.</p>}
   </section>;
 }

@@ -171,9 +171,11 @@ const bundle = await build({
     }
     function DashboardLayoutFixture() {
       const [account,setAccount]=React.useState("user-a");
+      const [limited,setLimited]=React.useState(false);
       return <div id="dashboard-layout-fixture"><button onClick={()=>{const next=account==="user-a" ? "user-b" : "user-a"; window.fixtureDashboardAccount=next; setAccount(next);}}>Ganti akun</button>
+        <button onClick={()=>setLimited(value=>!value)}>Ubah akses</button>
         <DashboardWidgetLayout key={account} tenantId="tenant-uji" userId={account}
-          widgets={{admissions:<div>Widget pendaftar</div>,students:<div>Widget santri</div>}} /></div>;
+          widgets={limited ? {admissions:<div>Widget pendaftar</div>} : {admissions:<div>Widget pendaftar</div>,students:<div>Widget santri</div>}} /></div>;
     }
     createRoot(document.getElementById("root")).render(<>
       <DashboardLayoutFixture />
@@ -390,6 +392,11 @@ try {
   await wait(() => evaluate('document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget pendaftar")'), "Preferensi akun terpisah");
   await evaluate('document.querySelector("#dashboard-layout-fixture > button").click()');
   await wait(() => evaluate('!document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget pendaftar") && !document.querySelector("#dashboard-layout-fixture section button").disabled'), "Preferensi tersimpan");
+  await evaluate('document.querySelectorAll("#dashboard-layout-fixture > button")[1].click()');
+  await wait(() => evaluate('document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget pendaftar") && !document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget santri")'), "Dashboard menyesuaikan akses");
+  assert.equal(await evaluate('window.fixtureDashboardLayouts["user-a"].find(w=>w.id==="admissions").visible'), false);
+  await evaluate('document.querySelectorAll("#dashboard-layout-fixture > button")[1].click()');
+  await wait(() => evaluate('document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget santri") && !document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget pendaftar")'), "Preferensi asli dipertahankan");
   await evaluate('document.querySelector("#ppdb-application-fixture button").click()');
   const ppdbPrint = await evaluate(`(() => { const f=document.querySelector('iframe[title="Pratinjau cetak"]');
     const text=f.contentDocument.body.textContent; f.contentWindow.print=()=>{}; return text; })()`);

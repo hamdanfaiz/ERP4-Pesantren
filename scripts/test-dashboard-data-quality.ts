@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { dashboardDataQuality } from "../src/utils/dashboardDataQuality";
 import { dashboardReportTable } from "../src/utils/dashboardReportExport";
-import { defaultDashboardLayout, isDashboardLayout, moveDashboardWidget, normalizeDashboardLayout } from "../src/lib/dashboardLayout";
+import { availableDashboardLayout, defaultDashboardLayout, isDashboardLayout, moveDashboardWidget, normalizeDashboardLayout, type DashboardWidgetId } from "../src/lib/dashboardLayout";
 
 const layout = defaultDashboardLayout();
 assert.equal(layout.length, 9);
@@ -15,6 +15,13 @@ const normalized = normalizeDashboardLayout([{ id: "students", visible: false, w
 assert.equal(normalized.length, 9);
 assert.deepEqual(normalized[0], { id: "students", visible: false, width: 4 });
 assert.equal(normalized[1].width, 1);
+const saved = layout.map(item => ({ ...item, visible: item.id === "admissions" }));
+const permitted = new Set<DashboardWidgetId>(["students", "cashflow"]);
+const adjusted = availableDashboardLayout(saved, permitted);
+assert.deepEqual(adjusted.filter(item => permitted.has(item.id) && item.visible).map(item => item.id), ["students", "cashflow"]);
+assert.equal(saved.find(item => item.id === "students")?.visible, false);
+assert.equal(availableDashboardLayout(saved, new Set()), saved);
+assert.equal(availableDashboardLayout(saved, new Set(["admissions"])), saved);
 
 const source = {
   masterData: { enabled: true, activeStudents: 10, maleStudents: 4, femaleStudents: 5 },
