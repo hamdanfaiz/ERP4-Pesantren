@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import {
   ACADEMIC_PORTAL_PAGE_SIZE,
+  ACADEMIC_PORTAL_REPORT_PAGE_SIZE,
   buildAcademicPortalAssessmentParams,
+  buildAcademicPortalReportParams,
   decodeAcademicPortalCursor,
   encodeAcademicPortalCursor,
   resolveAcademicPortalStudentId,
@@ -45,6 +47,18 @@ assert.equal(firstPage.has("or"), false);
 const nextPage = buildAcademicPortalAssessmentParams({ tenantId, studentId: studentA, cursor });
 assert.equal(nextPage.get("or"), `(updated_at.lt.${updatedAt},and(updated_at.eq.${updatedAt},id.lt.${recordId}))`);
 assert.throws(() => buildAcademicPortalAssessmentParams({ tenantId, studentId: otherStudent, cursor: { ...cursor, id: "bad" } }), /tidak valid/);
+
+const reports = buildAcademicPortalReportParams({ tenantId, studentId: studentA });
+assert.equal(reports.get("tenant_id"), `eq.${tenantId}`);
+assert.equal(reports.get("student_id"), `eq.${studentA}`);
+assert.equal(reports.get("status"), "eq.published");
+assert.equal(reports.get("order"), "published_at.desc,id.desc");
+assert.equal(reports.get("limit"), String(ACADEMIC_PORTAL_REPORT_PAGE_SIZE + 1));
+assert.equal(reports.has("or"), false);
+assert.equal(buildAcademicPortalReportParams({ tenantId, studentId: studentA, cursor }).get("or"),
+  `(published_at.lt.${updatedAt},and(published_at.eq.${updatedAt},id.lt.${recordId}))`);
+assert.throws(() => buildAcademicPortalReportParams({ tenantId, studentId: studentA, cursor: { ...cursor, id: "bad" } }), /tidak valid/);
+assert.throws(() => buildAcademicPortalReportParams({ tenantId, studentId: "bad" }), /tidak valid/);
 
 const safeAssessment = mapSupabaseAcademicPortalAssessment({
   id: recordId,

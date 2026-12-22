@@ -1,4 +1,5 @@
 export const ACADEMIC_PORTAL_PAGE_SIZE = 50;
+export const ACADEMIC_PORTAL_REPORT_PAGE_SIZE = 20;
 
 export type AcademicPortalCursor = { updatedAt: string; id: string };
 export type AcademicPortalRole = "Santri" | "Walisantri";
@@ -52,6 +53,25 @@ export function buildAcademicPortalAssessmentParams(input: {
       throw new Error("Kursor riwayat akademik tidak valid.");
     }
     params.set("or", `(updated_at.lt.${input.cursor.updatedAt},and(updated_at.eq.${input.cursor.updatedAt},id.lt.${input.cursor.id}))`);
+  }
+  return params;
+}
+
+// Published reports use their publication timestamp, with the ID as a tie breaker.
+export function buildAcademicPortalReportParams(input: {
+  tenantId: string; studentId: string; cursor?: AcademicPortalCursor | null;
+}) {
+  if (!UUID_PATTERN.test(input.tenantId) || !UUID_PATTERN.test(input.studentId)) {
+    throw new Error("Tenant atau santri untuk rapor tidak valid.");
+  }
+  const params = new URLSearchParams({
+    select: "id,homeroom_comment,kktp_threshold,lines,published_at,academic_terms!inner(name,starts_on,ends_on),publication_identity",
+    tenant_id: "eq." + input.tenantId, student_id: "eq." + input.studentId, status: "eq.published",
+    order: "published_at.desc,id.desc", limit: String(ACADEMIC_PORTAL_REPORT_PAGE_SIZE + 1),
+  });
+  if (input.cursor) {
+    encodeAcademicPortalCursor(input.cursor); // Validate before constructing a PostgREST filter.
+    params.set("or", `(published_at.lt.${input.cursor.updatedAt},and(published_at.eq.${input.cursor.updatedAt},id.lt.${input.cursor.id}))`);
   }
   return params;
 }

@@ -1890,9 +1890,12 @@ async function startServer() {
         }
         students = [await getSupabaseAcademicPortalStudent(actor.tenantId, studentId)];
       }
-      const page = await getSupabaseAcademicPortalPage(actor.tenantId, studentId, req.query.cursor);
-      const reportCards = await getPublishedAcademicReportCards(actor.tenantId, studentId);
-      return res.json({ ...page, students, selectedStudentId: studentId, reportCards });
+      const page = req.query.reportCursor !== undefined
+        ? { assessments: [], hasMore: false, nextCursor: null }
+        : await getSupabaseAcademicPortalPage(actor.tenantId, studentId, req.query.cursor);
+      const reports = await getPublishedAcademicReportCards(actor.tenantId, studentId, req.query.reportCursor);
+      return res.json({ ...page, students, selectedStudentId: studentId, reportCards: reports.cards,
+        reportHasMore: reports.hasMore, reportNextCursor: reports.nextCursor });
     } catch (error) { return academicRouteError(res, error); }
   });
 

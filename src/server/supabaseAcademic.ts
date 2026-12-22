@@ -2,7 +2,9 @@ import { readPostgrestRowsInPages } from "./postgrestPagination";
 import { calculateDiniyahScore, DINIYAH_FAMILIES, type DiniyahComponents } from "../lib/diniyahScoring";
 import {
   ACADEMIC_PORTAL_PAGE_SIZE,
+  ACADEMIC_PORTAL_REPORT_PAGE_SIZE,
   buildAcademicPortalAssessmentParams,
+  buildAcademicPortalReportParams,
   decodeAcademicPortalCursor,
   encodeAcademicPortalCursor,
 } from "../lib/academicPortalPagination";
@@ -1055,24 +1057,26 @@ export async function applySupabaseAcademicReportAction(tenantId: string, actorI
   return result as Row;
 }
 
-export async function getPublishedAcademicReportCards(tenantId: string, studentId: string) {
-  if (!isUuid(studentId)) throw new SupabaseAcademicError(400, "Tautan data santri tidak valid.");
-  const result = await request("/rest/v1/rpc/get_published_academic_report_cards", {
-    method: "POST",
-    body: JSON.stringify({ p_tenant_id: tenantId, p_student_id: studentId }),
-  });
-  if (!Array.isArray(result)) throw new SupabaseAcademicError(503, "Rapor terbit belum dapat dibaca.");
-  if (!result.length) return result;
-  // Keep the publication identity bound to the same student and tenant as the
-  // authorized portal response. Legacy publications may have no snapshot.
-  if (result.some(card => !isUuid(card.id))) throw new SupabaseAcademicError(503, "Identitas rapor belum dapat dibaca.");
-  const params = new URLSearchParams({ select: "id,publication_identity", tenant_id: "eq." + tenantId,
-    student_id: "eq." + studentId, status: "eq.published", id: "in.(" + result.map(card => card.id).join(",") + ")" });
-  const identities = await request("/rest/v1/academic_report_cards?" + params.toString());
-  if (!Array.isArray(identities)) throw new SupabaseAcademicError(503, "Identitas rapor belum dapat dibaca.");
-  const byId = new Map(identities.map(row => [String(row.id), row.publication_identity ?? null]));
-  if (result.some(card => !byId.has(card.id))) throw new SupabaseAcademicError(503, "Identitas rapor belum dapat dibaca.");
-  return result.map(card => ({ ...card, publicationIdentity: byId.get(card.id) }));
+export async function getPublishedAcademicReportCards(tenantId: string, studentId: string, cursorValue?: unknown) {
+  let params: URLSearchParams;
+  try {
+    params = buildAcademicPortalReportParams({ tenantId, studentId, cursor: decodeAcademicPortalCursor(cursorValue) });
+  } catch { throw new SupabaseAcademicError(400, "Kursor atau pilihan rapor tidak valid."); }
+  const result = await request("/rest/v1/academic_report_cards?" + params.toString());
+  if (!Array.isArray(result) || result.some(card => !isUuid(card.id) || !card.academic_terms)) {
+    throw new SupabaseAcademicError(503, "Rapor terbit belum dapat dibaca.");
+  }
+  const hasMore = result.length > ACADEMIC_PORTAL_REPORT_PAGE_SIZE;
+  const page = result.slice(0, ACADEMIC_PORTAL_REPORT_PAGE_SIZE);
+  const last = page[page.length - 1];
+  return {
+    cards: page.map(card => ({ id: card.id, termName: card.academic_terms.name,
+      startsOn: card.academic_terms.starts_on, endsOn: card.academic_terms.ends_on,
+      comment: card.homeroom_comment, threshold: card.kktp_threshold, lines: card.lines,
+      publishedAt: card.published_at, publicationIdentity: card.publication_identity ?? null })),
+    hasMore,
+    nextCursor: hasMore && last ? encodeAcademicPortalCursor({ updatedAt: last.published_at, id: last.id }) : null,
+  };
 }
 
 export { request as academicSupabaseRequest, resolveTenantId as resolveAcademicTenantId };
