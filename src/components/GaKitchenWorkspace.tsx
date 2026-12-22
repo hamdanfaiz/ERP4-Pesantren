@@ -6,6 +6,9 @@ import { pendingMutationIds } from "../utils/pendingMutationId";
 import { toERPUserMessage } from "../utils/userMessages";
 import { ERPSectionNavigation } from "./ERPSectionNavigation";
 import { SupabaseModuleReferenceSettings } from "./SupabaseReferenceCatalogManager";
+import { ReportDownloads } from "./ReportDownloads";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { kitchenRequirementsExport } from "../lib/kitchenRequirementsExport";
 import { addKitchenDays, kitchenMaterialRequirements, kitchenToday } from "../lib/kitchenMaterialRequirements";
 
 type Item = { id: string; item_code: string; name: string; unit: string; quantity: number; category?: string };
@@ -41,12 +44,16 @@ async function request(body?: object): Promise<Snapshot> {
 
 export function GaKitchenWorkspace() {
   const { role, user } = useAuth();
+  const letterhead = useReportLetterhead();
   const can = (id: string) => isRolePermissionAllowed(role, id, user?.modulePermissions);
   const [data, setData] = useState<Snapshot>(empty);
   const [section, setSection] = useState("plans");
   const [from, setFrom] = useState(() => kitchenToday(new Date(), user?.tenantTimeZone));
   const [to, setTo] = useState(() => addKitchenDays(from, 6));
   const materialReport = useMemo(() => kitchenMaterialRequirements(data, from, to), [data, from, to]);
+  const [reportScope, setReportScope] = useState<"all" | "shortages">("shortages");
+  const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
+  const exportTable = kitchenRequirementsExport(materialReport, { from, to, scope: reportScope, refreshedAt, timeZone: user?.tenantTimeZone, letterhead });
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [name, setName] = useState(""), [yieldCount, setYieldCount] = useState("1");
@@ -60,7 +67,12 @@ export function GaKitchenWorkspace() {
   const [candidates, setCandidates] = useState<Item[] | null>(null), [transferItem, setTransferItem] = useState("");
   const [isKitchenConsumable, setIsKitchenConsumable] = useState(false);
   const [transferCategory, setTransferCategory] = useState("");
-  const refresh = useCallback(async () => { setData(await request()); }, []);
+  const refresh = useCallback(async () => {
+    setRefreshedAt(null);
+    const snapshot = await request();
+    setData(snapshot);
+    setRefreshedAt(new Date().toISOString());
+  }, []);
   useEffect(() => {
     let active = true;
     refresh().catch(e => { if (active) setError(toERPUserMessage(e, "Data dapur belum dapat dimuat.")); })
@@ -254,6 +266,16 @@ export function GaKitchenWorkspace() {
           <ul className="list-disc pl-5">{materialReport.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>
         </div>}
         {!materialReport.rows.length && <p className="text-sm text-slate-500">Belum ada kebutuhan bahan untuk rentang ini.</p>}
+        {!!materialReport.rows.length && <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+          <label className="grid gap-1 text-sm">Isi laporan
+            <select className={field} value={reportScope} onChange={e => setReportScope(e.target.value as "all" | "shortages")}>
+              <option value="shortages">Kekurangan untuk pembelian</option><option value="all">Semua kebutuhan bahan</option>
+            </select>
+          </label>
+          {exportTable ? <ReportDownloads table={exportTable} filename={"kebutuhan-kitchen-" + from + "-" + to} printable />
+            : <p className="text-sm text-slate-500">{materialReport.issues.length || !refreshedAt
+              ? "Muat ulang dan lengkapi data sebelum mencetak laporan." : "Tidak ada kekurangan bahan untuk dicetak."}</p>}
+        </div>}
         {materialReport.rows.map(row => <article key={row.id} className="space-y-1 border-t border-slate-200 pt-3 dark:border-slate-700">
           <h3 className="font-medium">{row.name} {row.code && <small className="text-slate-500">· {row.code}</small>}</h3>
           <p className="text-sm">Kebutuhan {row.required} {row.unit} · Stok {row.available === null ? "belum diketahui" : row.available + " " + row.unit}</p>

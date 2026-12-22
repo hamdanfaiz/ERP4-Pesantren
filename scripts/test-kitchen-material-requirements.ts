@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { addKitchenDays, isKitchenDate, kitchenMaterialRequirements, kitchenToday } from "../src/lib/kitchenMaterialRequirements";
+import { kitchenRequirementsExport } from "../src/lib/kitchenRequirementsExport";
+import { accountingWorkbook } from "../src/utils/accountingReportExport";
+import { unzipSync, strFromU8 } from "fflate";
 
 const data = {
   inventory: [
@@ -30,6 +33,22 @@ assert.deepEqual(report.issues, []);
 assert.deepEqual(report.rows.map(r => [r.id, r.required, r.available, r.shortage]), [
   ["rice", 11, 10, 1], ["egg", 4, 3, 1],
 ]);
+const exportOptions = { from: "2026-12-21", to: "2026-12-23", scope: "shortages" as const,
+  refreshedAt: "2026-12-21T00:00:00Z", timeZone: "Asia/Jakarta", letterhead: { name: "Pesantren Uji" } };
+const exported = kitchenRequirementsExport(report, exportOptions)!;
+assert.equal(exported.title, "Daftar kekurangan bahan Kitchen");
+assert.equal(exported.letterhead?.name, "Pesantren Uji");
+assert.deepEqual(exported.rows.map(row => row.map(cell => cell.text)), [
+  ["B1", "Beras", "kg", "11", "10", "1"], ["B2", "Telur", "pcs", "4", "3", "1"],
+]);
+assert.equal(kitchenRequirementsExport(report, { ...exportOptions, refreshedAt: null }), null);
+assert.equal(kitchenRequirementsExport({ ...report, issues: ["Stok belum diketahui"] }, exportOptions), null);
+assert.equal(kitchenRequirementsExport({ ...report, validRange: false }, exportOptions), null);
+const sufficient = { ...report, rows: report.rows.map(row => ({ ...row, shortage: 0 })) };
+assert.equal(kitchenRequirementsExport(sufficient, exportOptions), null);
+assert.equal(kitchenRequirementsExport(sufficient, { ...exportOptions, scope: "all" })?.rows.length, 2);
+const workbook = unzipSync(accountingWorkbook(exported));
+assert.ok(strFromU8(workbook["xl/worksheets/sheet1.xml"]).includes("Beras"));
 assert.deepEqual(report.rows[0].plans.map(p => [p.id, p.quantity]), [["p1", 6], ["p2", 5]]);
 assert.equal(kitchenMaterialRequirements(data, "2026-12-22", "2026-12-22").rows[0].shortage, 0);
 assert.equal(kitchenMaterialRequirements(data, "2026-12-25", "2026-12-26").rows.length, 0);
