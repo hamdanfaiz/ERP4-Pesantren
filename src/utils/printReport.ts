@@ -1,7 +1,7 @@
 import type { ExportTable } from "./accountingReportExport";
 import { letterheadDetails } from "./reportLetterhead";
 import { notifyPrintFailure, prepareReportLogo } from "./reportLogo";
-import { formatVisualRupiah } from "./accountingReportVisuals";
+import { formatVisualRupiah, monthlyActivityChart, formatAccountingMonth, compactAccountingRupiah } from "./accountingReportVisuals";
 
 export function printReport(report: ExportTable) {
   printReports([report]);
@@ -42,6 +42,7 @@ export function printReports(reports: ExportTable[]) {
     .visual { break-inside: avoid; } .visual-track { position:relative; height:4mm; border:1px solid #a9b8af; margin:2pt 0 5pt; }
     .visual-bar { position:absolute; top:1px; bottom:1px; background:#08775c; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
     .visual-negative { background:#a73845; } .visual-zero { position:absolute; top:0; bottom:0; border-left:1px solid #50635a; }
+    .monthly-chart { break-inside: avoid; } .monthly-chart svg { width:100%; height:auto; display:block; }
   `;
   doc.head.appendChild(style);
   const add = (parent: Element, tag: string, value: string, className = "") => {
@@ -106,6 +107,37 @@ export function printReports(reports: ExportTable[]) {
       section.appendChild(track);
     }
     parent.appendChild(section);
+  }
+  if (report.monthlyActivity?.length) {
+    const chart = monthlyActivityChart(report.monthlyActivity);
+    const section = doc.createElement("section"); section.className = "monthly-chart";
+    add(section, "h2", "Penghasilan dan beban bulanan");
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = doc.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 700 240"); svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Tren penghasilan dan beban bulanan");
+    const node = (tag: string, attrs: Record<string, string>, text?: string) => {
+      const el = doc.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+      if (text) el.textContent = text;
+      svg.appendChild(el);
+    };
+    const x = (value: number) => 95 + value * 0.59;
+    const y = (value: number) => 10 + value;
+    for (const tick of chart.ticks) {
+      node("line", { x1: String(x(20)), x2: String(x(980)), y1: String(y(tick.y)), y2: String(y(tick.y)),
+        stroke: tick.amount === "0" ? "#718078" : "#ccd6d0", "stroke-width": "1" });
+      node("text", { x: "90", y: String(y(tick.y) + 4), "text-anchor": "end", "font-size": "12" }, compactAccountingRupiah(tick.amount));
+    }
+    for (const key of ["income", "expense"] as const) {
+      const color = key === "income" ? "#08775c" : "#2563eb";
+      node("polyline", { points: chart.dots.map(p => x(p.x) + "," + y(p[key])).join(" "), fill: "none", stroke: color, "stroke-width": "3" });
+      chart.dots.forEach(p => node("circle", { cx: String(x(p.x)), cy: String(y(p[key])), r: "3", fill: color }));
+    }
+    chart.labels.forEach((label, i) => node("text", { x: String(x(label.x)), y: "215", "font-size": "12",
+      "text-anchor": chart.labels.length === 1 ? "middle" : i === 0 ? "start" : i === chart.labels.length - 1 ? "end" : "middle" },
+      formatAccountingMonth(label.month, true)));
+    section.appendChild(svg); add(section, "p", "Penghasilan (hijau) · Beban (biru)", "meta"); parent.appendChild(section);
   }
   if (report.visualNotice) add(parent, "p", report.visualNotice, "meta");
   table(report.headers, report.rows);

@@ -2,19 +2,19 @@ import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import type { compareAccountingReports } from "./accountingReportComparison";
 import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 import { notifyPrintFailure, prepareReportLogo, type ReportLogo } from "./reportLogo";
-import { financialReportVisuals, financialVisualNotice, formatVisualRupiah, monthlyAccountingActivity, type FinancialVisual, type FinancialVisualSource } from "./accountingReportVisuals";
+import { financialReportVisuals, financialVisualNotice, formatVisualRupiah, monthlyAccountingActivity, monthlyActivityChart, formatAccountingMonth, compactAccountingRupiah, type MonthlyActivity, type FinancialVisual, type FinancialVisualSource } from "./accountingReportVisuals";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
 export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string; approvedBy?: string; approvedAt?: string; signatoryName?: string };
-export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; visualNotice?: string; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
+export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; monthlyActivity?: MonthlyActivity[]; visualNotice?: string; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export function withMonthlyAccountingActivity(table: ExportTable, report: FinancialVisualSource): ExportTable {
   const points = monthlyAccountingActivity(report);
   if (!points) return table;
   const section: ExportSection = { title: "Penghasilan dan beban bulanan", headers: ["Bulan", "Penghasilan", "Beban", "Selisih"],
     rows: points.map(p => [{ text: p.month.slice(0, 7) }, ...[p.income, p.expense, p.net].map(text => ({ text, numeric: true }))]) };
-  return { ...table, sections: [...(table.sections || []), section] };
+  return { ...table, monthlyActivity: points, sections: [...(table.sections || []), section] };
 }
 
 export type StatementRow = { section: string; code: string; label: string; opening: string; movement: string; closing: string };
@@ -326,6 +326,35 @@ export async function downloadAccountingPdfBatch(tables: ExportTable[], filename
       },
     });
     startY = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 5;
+  }
+  if (table.monthlyActivity?.length) {
+    if (startY + 62 > doc.internal.pageSize.getHeight() - 14) { doc.addPage(); startY = 20; }
+    const chart = monthlyActivityChart(table.monthlyActivity);
+    const left = 43, width = pageWidth - 29, top = startY + 8, height = 34;
+    const x = (value: number) => left + value * width / 1000;
+    const y = (value: number) => top + value * height / 200;
+    doc.setFont("Amiri", "normal"); doc.setFontSize(11); doc.setTextColor(23, 43, 37);
+    doc.text("Penghasilan dan beban bulanan", 14, startY + 4);
+    doc.setFontSize(8);
+    for (const tick of chart.ticks) {
+      doc.setDrawColor(195, 207, 200); doc.setLineWidth(tick.amount === "0" ? 0.3 : 0.15);
+      doc.line(x(20), y(tick.y), x(980), y(tick.y));
+      doc.text(compactAccountingRupiah(tick.amount), left - 2, y(tick.y) + 1, { align: "right" });
+    }
+    const drawSeries = (key: "income" | "expense", color: [number, number, number]) => {
+      doc.setDrawColor(...color); doc.setFillColor(...color); doc.setLineWidth(0.65);
+      chart.dots.forEach((point, i) => {
+        if (i) doc.line(x(chart.dots[i - 1].x), y(chart.dots[i - 1][key]), x(point.x), y(point[key]));
+        doc.circle(x(point.x), y(point[key]), 0.8, "F");
+      });
+    };
+    drawSeries("income", [4, 120, 87]); drawSeries("expense", [37, 99, 235]);
+    doc.setTextColor(50, 65, 58);
+    chart.labels.forEach((label, i) => doc.text(formatAccountingMonth(label.month, true), x(label.x), top + height + 4,
+      { align: chart.labels.length === 1 ? "center" : i === 0 ? "left" : i === chart.labels.length - 1 ? "right" : "center" }));
+    doc.setTextColor(4, 120, 87); doc.text("Penghasilan", 14, top + height + 11);
+    doc.setTextColor(37, 99, 235); doc.text("Beban", 44, top + height + 11);
+    doc.setTextColor(23, 43, 37); startY = top + height + 17;
   }
   if (table.visualNotice) {
     autoTable(doc, { startY, body: [[table.visualNotice]], theme: "plain", styles: { ...styles, fontSize: 9 } });
