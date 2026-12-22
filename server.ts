@@ -1355,8 +1355,8 @@ async function startServer() {
     }
     return res.status(503).json({ error: "Riwayat kartu belum dapat diproses." });
   };
-  const customCardKind = (kind: string): "student" | "alumni" => {
-    if (kind !== "student" && kind !== "alumni") throw new PrintableCardHistoryError(400, "Jenis kartu tidak valid.");
+  const customCardKind = (kind: string): "student" | "alumni" | "wallet" => {
+    if (!isPrintableCardKind(kind)) throw new PrintableCardHistoryError(400, "Jenis kartu tidak valid.");
     return kind;
   };
   app.get("/api/printable-cards/:kind/designs", limitExpensiveRead, requireAuth, async (req, res) => {
@@ -1384,7 +1384,8 @@ async function startServer() {
       const kind = customCardKind(req.params.kind);
       const actor = await printableCardActor(String((req as any).user?.uid || ""), kind);
       if (kind === "student") requireActorRolePermission(actor, "master-data.action.manage-student-card-designs");
-      else requireAlumniPermission(actor, "alumni.action.manage-card-designs");
+      else if (kind === "alumni") requireAlumniPermission(actor, "alumni.action.manage-card-designs");
+      else requireCooperativePermission(actor, "cooperative.action.manage-wallet-card-designs");
       let metadata: unknown;
       try { metadata = JSON.parse(decodeURIComponent(String(req.get("X-Card-Design-Metadata") || ""))); }
       catch { throw new PrintableCardHistoryError(400, "Desain kartu tidak valid."); }

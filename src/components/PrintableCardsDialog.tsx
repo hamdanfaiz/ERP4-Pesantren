@@ -8,7 +8,7 @@ import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { type PrintableCard, walletCardReference } from "../lib/printableCard";
 import { prepareCardPhoto } from "../lib/printableCardPhoto";
 import { notifyPrintFailure, prepareReportLogo } from "../utils/reportLogo";
-import { CARD_FIELD_LABELS, CARD_LAYOUT_FIELDS, defaultCardLayout, isCardLayout, prepareCardArtwork, sameCardLayout, type CardLayout, type CardLayoutField } from "../lib/printableCardLayout";
+import { CARD_FIELD_LABELS, CARD_LAYOUT_FIELDS, defaultCardLayout, isCardLayout, isWalletCardLayout, prepareCardArtwork, sameCardLayout, type CardLayout, type CardLayoutField } from "../lib/printableCardLayout";
 
 type CardDesign = "green" | "blue" | "custom";
 type SavedDesign = { id: string; name: string; version: number; artwork_hash: string; content_type: string; layout: CardLayout };
@@ -121,9 +121,11 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
   const photoSequence = useRef(0);
   useEffect(() => () => { photoSequence.current++; artworkSequence.current++; }, []);
   const kind = cards[0]?.kind;
-  const customKind = kind === "student" || kind === "alumni" ? kind : undefined;
+  const customKind = kind;
+  const layoutValid = kind === "wallet" ? isWalletCardLayout(layout) : isCardLayout(layout) && layout.name.visible && layout.number.visible;
   const canManageDesign = !!customKind && !!user && isRolePermissionAllowed(role,
-    customKind === "student" ? "master-data.action.manage-student-card-designs" : "alumni.action.manage-card-designs", user.modulePermissions);
+    customKind === "student" ? "master-data.action.manage-student-card-designs" : customKind === "alumni" ? "alumni.action.manage-card-designs"
+      : "cooperative.action.manage-wallet-card-designs", user.modulePermissions);
   async function designFetch(path: string, options: RequestInit = {}) {
     const token = await getAccessToken();
     if (!token) throw new Error("Sesi berakhir. Silakan masuk kembali.");
@@ -163,7 +165,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
   }
   async function saveDesign() {
     const file = artworkFile.current;
-    if (!canManageDesign || !file || !designName.trim() || !isCardLayout(layout) || !layout.name.visible || !layout.number.visible) return;
+    if (!canManageDesign || !file || !designName.trim() || !layoutValid) return;
     setDesignBusy(true); setDesignError(""); setDesignNotice("");
     try {
       const response = await designFetch("", { method: "POST", headers: { "Content-Type": file.type,
@@ -212,7 +214,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     return () => { active = false; };
   }, [head?.logoUrl]);
   const valid = !!head && cards.length > 0 && cards.length <= 100
-    && (design !== "custom" || (!!artwork && isCardLayout(layout) && layout.name.visible && layout.number.visible))
+    && (design !== "custom" || (!!artwork && layoutValid))
     && (design === "custom" || !head.logoUrl || logo?.source === head.logoUrl)
     && !photoBusy && !photoError && Object.values(photos).every(photo => photo.authorized)
     && cards.every(c => c.name.trim() && c.number.trim() && (c.kind !== "wallet" || !!walletCardReference(c.walletId || "")));
@@ -312,7 +314,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
         <button type="button" disabled={printing} onClick={onClose} className="rounded border px-3 py-1">Tutup</button></div>
       <label className="block text-sm">Desain kartu{" "}
         <select disabled={printing} value={design} onChange={e => { setDesign(e.target.value as CardDesign); setPrepared(undefined); }} className="rounded border bg-white px-2 py-1 text-slate-900">
-          <option value="green">Hijau lembaga</option><option value="blue">Biru lembaga</option>{cards[0]?.kind !== "wallet" && <option value="custom">Unggah desain sendiri</option>}
+          <option value="green">Hijau lembaga</option><option value="blue">Biru lembaga</option><option value="custom">Unggah desain sendiri</option>
         </select></label>
       {design === "custom" && <fieldset disabled={printing} className="space-y-3 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
         <legend className="px-1 text-sm font-semibold">Desain kartu</legend>
@@ -326,7 +328,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
         {artworkBusy && <p role="status">Menyiapkan desain…</p>}{artworkError && <p role="alert">{artworkError}</p>}
         <p className="text-sm">Atur posisi dan ukuran dalam persen dari sisi kiri dan atas kartu.</p>
         {CARD_LAYOUT_FIELDS.filter(key => key !== "qr" || cards[0]?.kind === "wallet").map(key => <div key={key} className="space-y-2 border-t border-slate-300 pt-2 dark:border-slate-700">
-          <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={layout[key].visible} disabled={key === "name" || key === "number"}
+          <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={layout[key].visible} disabled={key === "name" || key === "number" || (key === "qr" && kind === "wallet")}
             onChange={e => setLayout(old => ({ ...old, [key]: { ...old[key], visible: e.target.checked } }))} />{CARD_FIELD_LABELS[key]}</label>
           {layout[key].visible && <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {([ ["x", "Kiri %"], ["y", "Atas %"], ["width", "Lebar %"], ["height", "Tinggi %"], ["size", "Huruf pt"] ] as const)
@@ -338,11 +340,11 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
               onChange={e => setLayout(old => ({ ...old, [key]: { ...old[key], color: e.target.value } }))} /></label>}
           </div>}
         </div>)}
-        {!isCardLayout(layout) && <p role="alert">Pastikan posisi dan ukuran setiap elemen berada di dalam kartu.</p>}
+        {!layoutValid && <p role="alert">Pastikan posisi elemen berada di dalam kartu.{kind === "wallet" && " QR wajib terlihat, dengan lebar minimal 16% dan tinggi 25%."}</p>}
         {canManageDesign && <div className="flex flex-wrap items-center gap-2 border-t border-slate-300 pt-2">
           <label className="text-sm">Nama desain <input value={designName} maxLength={100} onChange={e => setDesignName(e.target.value)}
             className="ml-2 rounded border bg-transparent px-2 py-1" /></label>
-          <button type="button" disabled={designBusy || !artwork || !designName.trim() || !isCardLayout(layout)}
+          <button type="button" disabled={designBusy || !artwork || !designName.trim() || !layoutValid}
             className="rounded border px-3 py-1 text-sm disabled:opacity-50" onClick={() => void saveDesign()}>Simpan desain</button>
           <p className="w-full text-xs">Nama yang sama menyimpan versi baru bila gambar atau posisi berubah.</p>
         </div>}

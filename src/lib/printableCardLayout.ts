@@ -27,6 +27,12 @@ export function sameCardLayout(a: unknown, b: CardLayout) {
     (["x", "y", "width", "height", "size", "color", "visible"] as const).every(field => a[key][field] === b[key][field]));
 }
 
+// A wallet card must retain a printable QR reference at a usable size.
+export function isWalletCardLayout(value: unknown): value is CardLayout {
+  return isCardLayout(value) && value.name.visible && value.number.visible && value.qr.visible
+    && value.qr.width >= 16 && value.qr.height >= 25;
+}
+
 export async function prepareCardArtwork(file: File): Promise<{ data: string; hash: string }> {
   if (!["image/png", "image/jpeg"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024)
     throw new Error("Pilih desain PNG atau JPEG maksimal 5 MB.");

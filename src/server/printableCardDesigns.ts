@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { isCardLayout, sameCardLayout } from "../lib/printableCardLayout";
+import { isCardLayout, isWalletCardLayout, sameCardLayout } from "../lib/printableCardLayout";
 import { PrintableCardHistoryError } from "./printableCardHistory";
 
-export type CustomCardKind = "student" | "alumni";
+export type CustomCardKind = "student" | "alumni" | "wallet";
 const bucket = "erp4-private-card-designs";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const hashPattern = /^[a-f0-9]{64}$/;
@@ -15,7 +15,7 @@ function client() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 function checkScope(tenant: string, kind: CustomCardKind) {
-  if (!uuid.test(tenant) || !["student", "alumni"].includes(kind)) fail(403, "Akses desain ditolak.");
+  if (!uuid.test(tenant) || !["student", "alumni", "wallet"].includes(kind)) fail(403, "Akses desain ditolak.");
 }
 function path(tenant: string, kind: CustomCardKind, hash: string, type: string) {
   return `${tenant}/${kind}/${hash}.${type === "image/png" ? "png" : "jpg"}`;
@@ -66,7 +66,7 @@ export async function saveCardDesign(tenant: string, actor: string, kind: Custom
   const layout = meta?.layout;
   if (!isCardLayout(layout)) return fail(400, "Desain kartu tidak valid.");
   if (!uuid.test(actor) || !name || name.length > 100 || !layout.name.visible || !layout.number.visible
-    || !validCardArtwork(bytes, type)) return fail(400, "Desain kartu tidak valid.");
+    || (kind === "wallet" && !isWalletCardLayout(layout)) || !validCardArtwork(bytes, type)) return fail(400, "Desain kartu tidak valid.");
   const hash = createHash("sha256").update(bytes).digest("hex");
   const db = client();
   const upload = await db.storage.from(bucket).upload(path(tenant, kind, hash, type), bytes, { contentType: type, upsert: false });

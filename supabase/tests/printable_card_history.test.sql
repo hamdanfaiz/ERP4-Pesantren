@@ -40,6 +40,10 @@ CREATE FUNCTION pg_temp.card_layout() RETURNS jsonb LANGUAGE sql AS $$
  FROM unnest(ARRAY['institution','kind','name','number','detail','photo','qr']) k
 $$;
 GRANT EXECUTE ON FUNCTION pg_temp.card_layout() TO service_role;
+CREATE FUNCTION pg_temp.wallet_card_layout() RETURNS jsonb LANGUAGE sql AS $$
+ SELECT jsonb_set(pg_temp.card_layout(),'{qr,height}','27');
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.wallet_card_layout() TO service_role;
 SET LOCAL ROLE service_role;
 INSERT INTO card_results VALUES ('student',record_printable_card_batch(
  'c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011','c4700000-0000-4000-8000-000000000501',
@@ -133,6 +137,24 @@ INSERT INTO card_results VALUES ('saved-reprint',reprint_printable_card_batch('c
 SELECT is((SELECT design_id::text FROM printable_card_batches WHERE id=(SELECT (result->>'id')::uuid FROM card_results WHERE key='saved-reprint')),
  'c4700000-0000-4000-8000-000000000601','reprint retains saved design');
 SELECT is((SELECT result->>'version' FROM card_results WHERE key='saved-reprint'),'2','reprint retains design version');
+INSERT INTO printable_card_designs(id,tenant_id,kind,name,version,artwork_hash,content_type,layout,created_by) VALUES
+ ('c4700000-0000-4000-8000-000000000602','c4700000-0000-4000-8000-000000000001','wallet','Desain Dompet',1,repeat('e',64),'image/png',pg_temp.wallet_card_layout(),'c4700000-0000-4000-8000-000000000011');
+SELECT throws_ok($q$SELECT record_custom_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'wallet',(SELECT ARRAY[id] FROM cooperative_wallets WHERE student_id='c4700000-0000-4000-8000-000000000201'),ARRAY[false],
+ jsonb_set(pg_temp.wallet_card_layout(),'{qr,visible}','false'),repeat('e',64))$q$,'22023',NULL,'wallet QR cannot be hidden');
+SELECT throws_ok($q$SELECT record_custom_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ gen_random_uuid(),'wallet',(SELECT ARRAY[id] FROM cooperative_wallets WHERE student_id='c4700000-0000-4000-8000-000000000201'),ARRAY[false],
+ jsonb_set(pg_temp.wallet_card_layout(),'{qr,width}','15'),repeat('e',64))$q$,'22023',NULL,'wallet QR must have printable size');
+INSERT INTO card_results VALUES ('wallet-saved',record_saved_printable_card_batch(
+ 'c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',gen_random_uuid(),'wallet',
+ (SELECT ARRAY[id] FROM cooperative_wallets WHERE student_id='c4700000-0000-4000-8000-000000000201'),ARRAY[false],pg_temp.wallet_card_layout(),repeat('e',64),
+ 'c4700000-0000-4000-8000-000000000602'));
+SELECT is((SELECT result->'cards'->0->>'walletId' FROM card_results WHERE key='wallet-saved'),
+ (SELECT id::text FROM cooperative_wallets WHERE student_id='c4700000-0000-4000-8000-000000000201'),'wallet design retains canonical reference');
+INSERT INTO card_results VALUES ('wallet-reprint',reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001',
+ 'c4700000-0000-4000-8000-000000000011',gen_random_uuid(),'wallet',(SELECT (result->>'id')::uuid FROM card_results WHERE key='wallet-saved')));
+SELECT is((SELECT design_id::text FROM printable_card_batches WHERE id=(SELECT (result->>'id')::uuid FROM card_results WHERE key='wallet-reprint')),
+ 'c4700000-0000-4000-8000-000000000602','wallet reprint retains saved design');
 RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

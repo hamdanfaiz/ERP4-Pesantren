@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cardArtworkDimensions, listCardDesigns, saveCardDesign, validCardArtwork } from "../src/server/printableCardDesigns";
-import { defaultCardLayout } from "../src/lib/printableCardLayout";
+import { defaultCardLayout, isWalletCardLayout } from "../src/lib/printableCardLayout";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 assert.deepEqual(cardArtworkDimensions(png, "image/png"), [1, 1]);
@@ -17,4 +17,11 @@ const tenant = "a1700000-0000-4000-8000-000000000031";
 await assert.rejects(listCardDesigns("invalid", "student"), /Akses desain ditolak/);
 await assert.rejects(listCardDesigns(tenant, "student", -1), /Permintaan desain tidak valid/);
 await assert.rejects(saveCardDesign(tenant, tenant, "student", { name: "Uji", layout: { ...defaultCardLayout(), name: { visible: false } } }, png, "image/png"), /Desain kartu tidak valid/);
+const walletLayout = defaultCardLayout();
+assert.equal(isWalletCardLayout(walletLayout), true);
+for (const qr of [{ ...walletLayout.qr, visible: false }, { ...walletLayout.qr, width: 15 }, { ...walletLayout.qr, height: 24 }]) {
+  const layout = { ...walletLayout, qr };
+  assert.equal(isWalletCardLayout(layout), false);
+  await assert.rejects(saveCardDesign(tenant, tenant, "wallet", { name: "Uji", layout }, png, "image/png"), /Desain kartu tidak valid/);
+}
 console.log("Validasi desain kartu dan batas akses lulus.");
