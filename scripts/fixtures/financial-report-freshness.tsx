@@ -14,7 +14,7 @@ window.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("/api/erp/accounting/")) return originalFetch(input, init);
   if (url.includes("reports?")) return Response.json({ templates: noTemplates ? [] : [{ id: "t", name: "Templat", version: 1, status: "approved" }], mappings: [], runs: [{ id: "r", created_at: "2026-12-01", approved_at: "2026-12-02" }] });
-  const snapshot = { startsOn: "2026-01-01", endsOn: "2026-12-31", rows: [{ accountId: "acct", fundId: "fund", code: "510", label: "Beban", name: "Beban", section: "expense_without", opening: "10", movement: "20", closing: "30" }], cashFlows: [], openingCash: "0", closingCash: "0", templateVersion: 1, assets: "10", liabilities: "0", netAssetsIncludingResult: "10", balanced: true, cashReconciled: true };
+  const snapshot = { startsOn: "2026-01-01", endsOn: "2026-12-31", rows: [{ accountId: "acct", fundId: "fund", code: "510", label: "Beban", name: "Beban", section: "expense_without", opening: "10", movement: "20", closing: "30" }], cashFlows: [], openingCash: "0", closingCash: "0", templateVersion: 1, assets: "10", liabilities: "0", netAssetsIncludingResult: "10", periodIncome: "0", periodExpense: "20", monthlyActivity: [{ month: "2026-01-01", income: "0", expense: "12", lines: 1 }, { month: "2026-02-01", income: "0", expense: "8", lines: 1 }], balanced: true, cashReconciled: true };
   if (url.includes("report-ledger?")) {
     const q = new URL(url, location.origin).searchParams;
     if (q.get("entity") !== "e" || q.get("period") !== "p" || q.get("account") !== "acct" || q.get("fund") !== "fund" || q.get("unit") !== "") throw Error("Incorrect source scope");
@@ -52,6 +52,13 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     stage = "automatic preview"; await wait(() => !!button("Cetak laporan"));
     if (Number(reads) !== 1) throw Error("Selected scope must load exactly once automatically");
     if (button("Cetak laporan").matches(":disabled")) throw Error("Fresh output disabled");
+    stage = "monthly chart";
+    const month = document.querySelector<HTMLSelectElement>('select[aria-label="Bulan laporan"]')!;
+    if (!month || month.value !== "2026-02-01") throw Error("Latest month not selected");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(month, "2026-01-01");
+    month.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => !!document.querySelector('[role="status"]')?.textContent?.includes("Januari 2026") ||
+      [...document.querySelectorAll('[role="status"]')].some(el => el.textContent?.includes("Januari 2026") || false));
     stage = "source"; await wait(() => !!button("Lihat jurnal"));
     button("Lihat jurnal").click();
     await wait(() => !!document.body.textContent?.includes("J-1"));

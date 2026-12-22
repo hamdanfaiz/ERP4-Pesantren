@@ -88,9 +88,28 @@ export function monthlyActivityChart(points: MonthlyActivity[]) {
   const range = max - min || 1n;
   const y = (value: bigint) => 180 - Number((value - min) * 16000n / range) / 100;
   const x = (index: number) => points.length === 1 ? 500 : Math.round(20 + index * 960 / (points.length - 1));
+  const tickValues = new Set<bigint>([min, max, 0n]);
+  if (max > min) for (let i = 1; i < 4; i++) tickValues.add(min + (max - min) * BigInt(i) / 4n);
+  const ticks = [...tickValues].sort((a, b) => a < b ? -1 : a > b ? 1 : 0)
+    .map(value => ({ amount: String(value), y: y(value) }));
+  const labelCount = Math.min(4, points.length);
+  const labels = Array.from({ length: labelCount }, (_, i) => {
+    const index = labelCount === 1 ? 0 : Math.round(i * (points.length - 1) / (labelCount - 1));
+    return { month: points[index].month, x: x(index) };
+  });
   return { zero: y(0n), income: points.map((p, i) => `${x(i)},${y(BigInt(p.income))}`).join(" "),
     expense: points.map((p, i) => `${x(i)},${y(BigInt(p.expense))}`).join(" "),
-    dots: points.map((p, i) => ({ x: x(i), income: y(BigInt(p.income)), expense: y(BigInt(p.expense)) })) };
+    ticks, labels, dots: points.map((p, i) => ({ x: x(i), income: y(BigInt(p.income)), expense: y(BigInt(p.expense)) })) };
+}
+
+export function formatAccountingMonth(month: string, short = false) {
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: "UTC", month: short ? "short" : "long", year: short ? "2-digit" : "numeric",
+  }).format(new Date(month + "T00:00:00Z"));
+}
+
+export function compactAccountingRupiah(amount: string) {
+  return "Rp " + new Intl.NumberFormat("id-ID", { notation: "compact", maximumFractionDigits: 1 }).format(BigInt(amount));
 }
 
 export function financialVisualNotice(report: FinancialVisualSource): string | undefined {
