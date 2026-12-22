@@ -2,11 +2,20 @@ import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../r
 import type { ModuleId } from "../types";
 
 // Kitchen has its own section permission within the GA module.
-export type SidebarTarget = ModuleId | "ga-kitchen";
+export type SidebarTarget = ModuleId | "ga-kitchen" | "ga-fleet";
 
 export function canOpenKitchen(role: UserRole, permissions?: Record<string, boolean> | null) {
   return (role === "Admin" || role === "SuperAdmin") && isModuleAccessible(role, "ga", permissions)
     && isRolePermissionAllowed(role, "ga.tab.kitchen", permissions);
+}
+
+export function canOpenFleet(role: UserRole, permissions?: Record<string, boolean> | null) {
+  return (role === "Admin" || role === "SuperAdmin") && isModuleAccessible(role, "ga", permissions)
+    && isRolePermissionAllowed(role, "ga.tab.facilities", permissions);
+}
+
+export function fleetAssetCategories<T extends { code: string; status: string }>(categories: T[]): T[] {
+  return categories.filter(category => category.status === "active" && ["KENDARAAN", "LOGISTIK"].includes(category.code));
 }
 
 export function transportAssets<T extends { category_reference_id?: string | null; status: string }>(assets: T[], category: string): T[] {

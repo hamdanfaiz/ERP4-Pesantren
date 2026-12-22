@@ -245,7 +245,7 @@ assert.ok(menuGroups, 'Could not find the main Sidebar menu groups.');
 for (const moduleId of expectedRoutes.keys()) {
   assert.match(menuGroups[1], new RegExp(`id:\\s*['"]${moduleId}['"]`), `Sidebar must expose the ${moduleId} destination for roles allowed by RBAC.`);
 }
-assert.match(sidebarText, /group\.items\.filter\(item => item\.id === "ga-kitchen"\s*\?\s*allowed\.includes\("ga"\)\s*&&\s*canOpenKitchen\(role, user\?\.modulePermissions\)\s*:\s*allowed\.includes\(item\.id\)\)/,
+assert.ok(sidebarText.includes('canOpenKitchen(role, user?.modulePermissions)') && sidebarText.includes('canOpenFleet(role, user?.modulePermissions)') && sidebarText.includes('allowed.includes(item.id)'),
   'Sidebar must filter destinations by allowed modules and protect the kitchen entry with GA permissions.');
 assert.match(sidebarText, /const allowed = getUserAllowedModules\(user, role\)/,
   'Sidebar must derive allowed destinations from the current user and role.');

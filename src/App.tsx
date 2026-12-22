@@ -41,6 +41,7 @@ const SupabaseLaundryManager = React.lazy(() => import('./pages/SupabaseLaundryM
 const SettingsManager = React.lazy(() => import('./pages/SettingsManager').then((module) => ({ default: module.SettingsManager })));
 const SupabaseGeneralAffairManager = React.lazy(() => import('./pages/SupabaseGeneralAffairManager').then((module) => ({ default: module.SupabaseGeneralAffairManager })));
 const GaKitchenPage = React.lazy(() => import('./pages/GaKitchenPage').then(module => ({ default: module.GaKitchenPage })));
+const GaFleetPage = React.lazy(() => import('./pages/GaFleetPage').then(module => ({ default: module.GaFleetPage })));
 const SupabaseAlumniManager = React.lazy(() => import('./pages/SupabaseAlumniManager').then((module) => ({ default: module.SupabaseAlumniManager })));
 const SupabaseLMSManager = React.lazy(() => import('./pages/SupabaseLMSManager').then((module) => ({ default: module.SupabaseLMSManager })));
 const SupabaseMarketplaceManager = React.lazy(() => import('./pages/SupabaseMarketplaceManager').then((module) => ({ default: module.SupabaseMarketplaceManager })));
@@ -99,10 +100,11 @@ export default function App() {
   const [mobileNavigation, setMobileNavigation] = useState(false);
   const [printError, setPrintError] = useState("");
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
-  const [kitchenSurface, setKitchenSurface] = useState(false);
+  const [gaSurface, setGaSurface] = useState<'ga-kitchen' | 'ga-fleet' | null>(null);
   const navigate = (target: SidebarTarget) => {
-    setKitchenSurface(target === 'ga-kitchen');
-    setActiveModule(target === 'ga-kitchen' ? 'ga' : target);
+    const surface = target === 'ga-kitchen' || target === 'ga-fleet' ? target : null;
+    setGaSurface(surface);
+    setActiveModule(surface ? 'ga' : target as ModuleId);
   };
   const [branding, setBranding] = useState({
     logoUrl: '',
@@ -249,7 +251,7 @@ export default function App() {
       case 'erp':
         return <SupabaseFinanceBudgetManager />;
       case 'ga':
-        return kitchenSurface ? <GaKitchenPage /> : <SupabaseGeneralAffairManager />;
+        return gaSurface === 'ga-kitchen' ? <GaKitchenPage /> : gaSurface === 'ga-fleet' ? <GaFleetPage /> : <SupabaseGeneralAffairManager />;
       case 'alumni':
         return <SupabaseAlumniManager />;
       case 'crm':
@@ -302,7 +304,7 @@ export default function App() {
   return (
     <div className="flex h-screen bg-transparent font-sans text-slate-700 dark:text-slate-300 overflow-hidden print:h-auto print:overflow-visible">
       <ForcePasswordChangeModal />
-      <Sidebar activeModule={activeModule === 'ga' && kitchenSurface ? 'ga-kitchen' : activeModule} onNavigate={navigate} branding={branding} mobileOpen={mobileNavigation} onCloseMobile={() => setMobileNavigation(false)} />
+      <Sidebar activeModule={activeModule === 'ga' && gaSurface ? gaSurface : activeModule} onNavigate={navigate} branding={branding} mobileOpen={mobileNavigation} onCloseMobile={() => setMobileNavigation(false)} />
       
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative bg-transparent print:h-auto print:overflow-visible print:bg-white print:text-black">
         <Header onOpenNavigation={() => setMobileNavigation(true)} navigationOpen={mobileNavigation} currentTenant={currentTenant} branding={branding} onOpenCommunication={() => setActiveModule("communication")} />
@@ -311,7 +313,7 @@ export default function App() {
           {printError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 print:hidden">
             <span>{printError}</span><button type="button" onClick={() => setPrintError("")} className="font-semibold">Tutup</button>
           </div>}
-          <PageReportActions root={moduleContent} moduleName={activeModule === 'ga' && kitchenSurface ? 'Dapur & Katering' : MODULE_LABELS[activeModule]} />
+          <PageReportActions root={moduleContent} moduleName={activeModule === 'ga' && gaSurface ? gaSurface === 'ga-kitchen' ? 'Kitchen' : 'Fleet & Logistics' : MODULE_LABELS[activeModule]} />
           <div ref={moduleContent} key={activeModule}>
           <ModuleErrorBoundary key={`${activeModule}:${moduleStateScopeKey}`} moduleName={MODULE_LABELS[activeModule]}>
             <Suspense
