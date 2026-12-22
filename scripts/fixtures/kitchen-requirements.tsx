@@ -82,4 +82,7 @@ const text = () => document.body.textContent || "";
     await wait(() => [...document.querySelectorAll("button")].some(b => b.textContent?.includes("Unduh PDF")));
     result.textContent = "passed";
   } catch (e) { result.textContent = String(e); }
+  finally {
+    await fetch("/__kitchen_report_test_result", { method: "POST", body: result.textContent || "missing" });
+  }
 })();
