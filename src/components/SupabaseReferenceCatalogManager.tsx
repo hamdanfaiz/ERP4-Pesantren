@@ -28,7 +28,8 @@ const DOMAINS: Array<{ id: SupabaseReferenceDomain; label: string; help: string 
   { id: "healthcare_medicine_category", label: "Kategori Obat UKS", help: "Jenis obat atau perlengkapan kesehatan yang tersedia di UKS." },
   { id: "healthcare_medicine_unit", label: "Satuan Obat UKS", help: "Satuan stok obat, seperti tablet, botol, atau dosis." },
   { id: "ga_asset_category", label: "Kategori Aset GA", help: "Klasifikasi aset tetap dan fasilitas operasional." },
-  { id: "ga_inventory_category", label: "Kategori Inventaris GA", help: "Klasifikasi barang habis pakai dan persediaan operasional." },
+  { id: "ga_inventory_category", label: "Kategori Inventaris Facilities", help: "Persediaan Facilities, termasuk perlengkapan kebersihan dan pemeliharaan." },
+  { id: "kitchen_inventory_category", label: "Kategori Bahan Kitchen", help: "Bahan makanan dan bahan habis pakai dapur." },
   { id: "ga_inventory_unit", label: "Satuan Inventaris GA", help: "Satuan jumlah barang inventaris, seperti pcs, box, atau kilogram." },
 ];
 const REFERENCE_GROUPS = {
@@ -37,6 +38,7 @@ const REFERENCE_GROUPS = {
   "Sumber Daya Manusia": ["hris_job_title"],
   "Kesehatan": ["healthcare_medicine_category", "healthcare_medicine_unit"],
   "Sarana & Prasarana": ["facility_resource", "ga_asset_category", "ga_inventory_category", "ga_inventory_unit"],
+  "Kitchen": ["kitchen_inventory_category"],
 };
 const FIELD = "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-slate-950 dark:text-slate-100";
 const SECONDARY = "inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5";

@@ -19,6 +19,7 @@ export const REFERENCE_DOMAINS = [
   "ga_asset_category",
   "ga_inventory_category",
   "ga_inventory_unit",
+  "kitchen_inventory_category",
 ] as const;
 export type ReferenceDomain = typeof REFERENCE_DOMAINS[number];
 
