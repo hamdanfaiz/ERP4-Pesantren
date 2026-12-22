@@ -39,6 +39,28 @@ SELECT is((SELECT count(DISTINCT series_id)::int FROM finance_bill_email_jobs WH
 SELECT is((SELECT count(DISTINCT occurrence)::int FROM finance_bill_email_jobs WHERE bill_id='e8420000-0000-4000-8000-000000000301'),3,'distinct occurrences');
 SELECT is(cancel_finance_bill_email_series('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',(SELECT series_id FROM finance_bill_email_jobs WHERE bill_id='e8420000-0000-4000-8000-000000000301' LIMIT 1)),3,'pending series cancelled');
 SELECT is((SELECT count(*)::int FROM finance_bill_email_jobs WHERE status='cancelled' AND bill_id='e8420000-0000-4000-8000-000000000301'),3,'cancellation persisted');
+-- Equal timestamps exercise the UUID tie-breaker across pages.
+INSERT INTO finance_bill_email_jobs(tenant_id,bill_id,recipient_user_id,requested_by,due_date,scheduled_at,created_at,status)
+SELECT 'e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000301',
+ 'e8420000-0000-4000-8000-000000000012','e8420000-0000-4000-8000-000000000011',
+ current_date+1000+i,now(),'2099-01-01T00:00:00.123456Z'::timestamptz,CASE WHEN i%2=1 THEN 'failed' ELSE 'review' END
+FROM generate_series(1,105) i;
+SELECT ok(NOT has_function_privilege('authenticated','public.finance_bill_email_history(uuid,uuid,text,timestamptz,uuid,text)','EXECUTE'),'browser cannot read history directly');
+SELECT throws_ok($q$SELECT finance_bill_email_history('e8420000-0000-4000-8000-000000000002','e8420000-0000-4000-8000-000000000011','admin',null,null,null)$q$,'42501',NULL,'history cross tenant rejected');
+SELECT throws_ok($q$SELECT finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',now(),null,null)$q$,'22023',NULL,'incomplete cursor rejected');
+SELECT throws_ok($q$SELECT finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',null,null,'invalid')$q$,'22023',NULL,'unknown status rejected');
+WITH first AS MATERIALIZED (
+ SELECT finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',null,null,null) AS page
+), second AS MATERIALIZED (
+ SELECT finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',
+   (page->'next'->>'at')::timestamptz,(page->'next'->>'id')::uuid,null) AS page FROM first
+), ids AS (
+ SELECT j->>'id' AS id FROM first,jsonb_array_elements(page->'jobs') j
+ UNION ALL SELECT j->>'id' FROM second,jsonb_array_elements(page->'jobs') j
+)
+SELECT is(count(DISTINCT id)::int,108,'all history records appear once across pages') FROM ids;
+SELECT is((finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',null,null,'failed')->'counts'->>'failed')::int,53,'counts cover all records');
+SELECT is(jsonb_array_length(finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',null,null,'failed')->'jobs'),53,'status filter applies before pagination');
 RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

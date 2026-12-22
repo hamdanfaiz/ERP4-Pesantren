@@ -1,4 +1,5 @@
 import { financeGatewayRest, SupabaseFinanceError } from "./supabaseFinance";
+import { billReminderStatusLabels } from "../lib/billReminderStatus";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Rpc = (path: string, init?: RequestInit) => Promise<any>;
@@ -17,6 +18,19 @@ function rpcWith(rpc: Rpc, name: string, body: Record<string, unknown>) {
 
 export async function billEmailList(tenant: string, actor: string, role: string) {
   return rpcWith(financeGatewayRest, "finance_bill_email_list", { t: tenant, a: actor, r: role });
+}
+export async function billEmailHistory(tenant: string, actor: string, role: string, query: {
+  at?: unknown; id?: unknown; status?: unknown;
+}, rpc: Rpc = financeGatewayRest) {
+  const { at, id, status } = query;
+  const hasAt = at != null, hasId = id != null;
+  if (hasAt !== hasId || (hasAt && (typeof at !== "string" ||
+      !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(at) ||
+      !Number.isFinite(Date.parse(at)) || typeof id !== "string" || !uuid.test(id))) ||
+      (status != null && (typeof status !== "string" || !Object.prototype.hasOwnProperty.call(billReminderStatusLabels, status))))
+    throw new SupabaseFinanceError(400, "Filter riwayat pengingat tidak valid.");
+  return rpcWith(rpc, "finance_bill_email_history", { t: tenant, a: actor, r: role,
+    before_at: at ?? null, before_id: id ?? null, filter_status: status ?? null });
 }
 export async function scheduleBillEmail(tenant: string, actor: string, role: string, bill: unknown, when: unknown) {
   if (!billEmailConfig()?.tenants.includes(tenant.toLowerCase())) throw new SupabaseFinanceError(503, "Pengiriman email belum diaktifkan untuk pesantren ini.");

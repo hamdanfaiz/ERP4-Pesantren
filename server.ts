@@ -12,7 +12,7 @@ import { createApiReadConcurrencyLimiter, createReadConcurrencyLimiter, resolveR
 import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "./src/server/writeConcurrency";
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
-import { billEmailConfig, billEmailList, cancelBillEmail, cancelBillEmailSeries, dispatchBillEmails, scheduleBillEmail, scheduleBillEmailSeries } from "./src/server/financeBillEmail";
+import { billEmailConfig, billEmailHistory, cancelBillEmail, cancelBillEmailSeries, dispatchBillEmails, scheduleBillEmail, scheduleBillEmailSeries } from "./src/server/financeBillEmail";
 import { communicationEmailConfig, dispatchCommunicationEmails } from "./src/server/communicationEmail";
 import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
 import { midtransConfigs, midtransNotificationConfig } from "./src/server/midtransVirtualAccount";
@@ -4828,7 +4828,9 @@ async function startServer() {
       for (const id of ["finance.tab.bills", "finance.field.student-billing", "finance.action.schedule-bill-email"])
         requireFinanceRolePermission(actor, id);
       const config = billEmailConfig();
-      return res.json({ enabled: !!config?.tenants.includes(actor.tenantId.toLowerCase()), jobs: await billEmailList(actor.tenantId, actor.uid, actor.role === "SuperAdmin" ? "super_admin" : "admin") });
+      const history = await billEmailHistory(actor.tenantId, actor.uid, actor.role === "SuperAdmin" ? "super_admin" : "admin",
+        { at: req.query.at, id: req.query.id, status: req.query.status });
+      return res.json({ enabled: !!config?.tenants.includes(actor.tenantId.toLowerCase()), ...history });
     } catch (error) { return financeRouteError(res, error); }
   });
   app.post("/api/finance/bill-email", requireAuth, async (req, res) => {

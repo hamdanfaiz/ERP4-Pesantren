@@ -624,6 +624,8 @@ jobs:
         run: npm run test:fund-period-report
       - name: Verify scheduled billing email with a synthetic provider
         run: npm run test:finance-bill-email
+      - name: Verify billing reminder history in Chrome
+        run: node scripts/test-bill-reminder-history-browser.mjs
       - name: Test announcement email delivery
         run: npm run test:communication-email
       - name: Verify payment gateway adapter and simulator
