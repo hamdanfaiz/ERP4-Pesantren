@@ -29,6 +29,8 @@ const bundle = await build({
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
+    import { ReportDownloads } from "./src/components/ReportDownloads";
+    import { dashboardReportTable } from "./src/utils/dashboardReportExport";
     import { financialReportVisuals, financialVisualNotice } from "./src/utils/accountingReportVisuals";
     import { FinancialReportVisuals } from "./src/components/FinancialReportVisuals";
     import { documentLetterTable, unitReportLetterhead } from "./src/lib/documentLetter";
@@ -77,6 +79,11 @@ const bundle = await build({
     const financial={title:"Laporan keuangan",subtitle:"Uji",headers:["Akun"],rows:[[{text:"Kas"}]],
       visuals:financialReportVisuals(financialSource),visualNotice:financialVisualNotice(financialSource)};
     const branded=reportLetterhead({schoolName:"Pesantren Uji",logoUrl:logo});
+    const dashboard=dashboardReportTable({periodStart:"2026-12-01",periodEnd:"2026-12-31",
+      ppdb:{enabled:true,total:12,accepted:4,stages:[{stage:"Accepted",count:4}]},
+      masterData:{enabled:false,activeStudents:987654},
+      finance:{enabled:true,periodIncome:1200,periodWalletDeposits:300,periodExpense:500,
+        monthlyTrend:[{month:"2026-12",income:1200,expense:500,walletDeposits:300}]}},branded);
     if (entityReportLetterhead("Badan Lain",{schoolName:"Pesantren Uji",logoUrl:logo}).logoUrl) throw Error("Logo lintas badan hukum");
     const unitHead=unitReportLetterhead({id:"unit",name:"Unit Uji",location:"Alamat Unit"});
     if (unitHead.logoUrl || unitHead.name !== "Unit Uji" || unitHead.address !== "Alamat Unit") throw Error("Kop unit tidak sesuai");
@@ -133,6 +140,7 @@ const bundle = await build({
           {kind:"student",sourceId:"a1700000-0000-4000-8000-000000000032",name:"Santri Kedua",number:"NIS 456"}]} onClose={()=>setOpen(false)} />}</div>;
     }
     createRoot(document.getElementById("root")).render(<>
+      <div id="dashboard-export-fixture"><ReportDownloads table={dashboard} filename="ringkasan-dashboard" printable /></div>
       <div id="financial-source-fixture"><FinancialReportVisuals formatAmount={v=>v}
         report={{profile:"sak_ep",assets:"100",liabilities:"30",netAssetsIncludingResult:"70",periodIncome:"40",periodExpense:"10",
           rows:[{accountId:"a",code:"1",label:"Kas",section:"asset",closing:"100",movement:"20"},
@@ -251,6 +259,19 @@ try {
   await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  await evaluate('document.querySelector(\'#dashboard-export-fixture button:nth-child(3)\').click(); document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentWindow.print=()=>{}');
+  const dashboardPrint = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent');
+  assert.match(dashboardPrint, /Pesantren Uji/); assert.match(dashboardPrint, /Diterima/);
+  assert.match(dashboardPrint, /Tren arus kas/); assert.doesNotMatch(dashboardPrint, /987654/);
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove(); document.querySelector(\'#dashboard-export-fixture button:nth-child(2)\').click()');
+  const dashboardExcel = path.join(profile, "ringkasan-dashboard.xlsx");
+  await wait(() => existsSync(dashboardExcel) && readFileSync(dashboardExcel).length > 100, "Excel dashboard");
+  const dashboardSheet = strFromU8(unzipSync(readFileSync(dashboardExcel))["xl/worksheets/sheet1.xml"]);
+  assert.match(dashboardSheet, /Pesantren Uji/); assert.match(dashboardSheet, /Diterima/); assert.doesNotMatch(dashboardSheet, /987654/);
+  await evaluate('document.querySelector(\'#dashboard-export-fixture button:first-child\').click()');
+  const dashboardPdf = path.join(profile, "ringkasan-dashboard.pdf");
+  await wait(() => existsSync(dashboardPdf) && readFileSync(dashboardPdf).length > 100, "PDF dashboard");
+  assert.equal(readFileSync(dashboardPdf).subarray(0, 4).toString(), "%PDF");
   await wait(() => evaluate('Boolean(document.querySelector("#academic-portal-fixture article button")?.textContent.includes("Lihat rapor"))'), "Rapor portal wali");
   await evaluate('document.querySelector("#academic-portal-fixture article button").click()');
   await wait(() => evaluate('Boolean(document.querySelector("dialog[open]"))'), "Pratinjau rapor wali");
