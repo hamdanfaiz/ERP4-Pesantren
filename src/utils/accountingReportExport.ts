@@ -2,7 +2,7 @@ import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
 import type { compareAccountingReports } from "./accountingReportComparison";
 import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 import { notifyPrintFailure, prepareReportLogo, type ReportLogo } from "./reportLogo";
-import { formatVisualRupiah, monthlyAccountingActivity, type FinancialVisual, type FinancialVisualSource } from "./accountingReportVisuals";
+import { financialReportVisuals, financialVisualNotice, formatVisualRupiah, monthlyAccountingActivity, type FinancialVisual, type FinancialVisualSource } from "./accountingReportVisuals";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
@@ -29,6 +29,31 @@ export function financialReportIdentity(scope: {
     { label: "Versi templat", value: scope.templateVersion == null ? "Belum tersedia" : String(scope.templateVersion) },
     { label: "Status", value: scope.status },
   ];
+}
+
+/** Apply the same publication identity to every output from a report snapshot. */
+export function withAccountingReportPresentation(table: ExportTable, report: FinancialVisualSource, options: {
+  scope: Parameters<typeof financialReportIdentity>[0]; letterhead?: ReportLetterhead; fullReport?: boolean;
+}): ExportTable {
+  const presented = { ...table, letterhead: options.letterhead, identity: financialReportIdentity(options.scope) };
+  if (!options.fullReport) return presented;
+  return withMonthlyAccountingActivity({ ...presented, visuals: financialReportVisuals(report),
+    visualNotice: financialVisualNotice(report) }, report);
+}
+
+export function withAccountingComparisonPresentation(table: ExportTable, options: {
+  entity: string; unit: string; fund: string; current: { startsOn: string; endsOn: string; templateVersion: number };
+  previous: { startsOn: string; endsOn: string; templateVersion: number }; letterhead?: ReportLetterhead;
+}): ExportTable {
+  const period = (snapshot: typeof options.current) => snapshot.startsOn + " – " + snapshot.endsOn;
+  return { ...table, letterhead: options.letterhead, identity: [
+    { label: "Badan hukum", value: options.entity }, { label: "Unit", value: options.unit },
+    { label: "Dana", value: options.fund }, { label: "Periode utama", value: period(options.current) },
+    { label: "Periode pembanding", value: period(options.previous) },
+    { label: "Versi templat utama", value: String(options.current.templateVersion) },
+    { label: "Versi templat pembanding", value: String(options.previous.templateVersion) },
+    { label: "Status", value: "Disetujui" },
+  ] };
 }
 
 export function comparativeReportTable(

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
-import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, withMonthlyAccountingActivity } from "../src/utils/accountingReportExport";
+import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, withAccountingComparisonPresentation, withAccountingReportPresentation, withMonthlyAccountingActivity } from "../src/utils/accountingReportExport";
 import { accountingVisualSeries, cashFlowVisualSeries, financialVisualSource, monthlyAccountingActivity, monthlyActivityChart } from "../src/utils/accountingReportVisuals";
 import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
 import { documentLetterTable, initialLetterheadUnit, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
@@ -366,6 +366,32 @@ assert.deepEqual(financialIdentity.map(item => item.value), ["Yayasan Uji", "202
 const financialSheet = strFromU8(unzipSync(accountingWorkbook({ title: "Laporan", subtitle: "", identity: financialIdentity,
   headers: ["Akun"], rows: [] }))["xl/worksheets/sheet1.xml"]);
 for (const value of ["Yayasan Uji", "Unit A", "Dana B", "Versi templat", "Disetujui"]) assert.ok(financialSheet.includes(value), value);
+const scopedTable = { title: "Laporan", subtitle: "Periode", headers: ["Akun"], rows: [], separateSheets: true };
+const scopedOptions = { letterhead: { name: "Kop Uji" }, scope: { entity: "Yayasan Uji", startsOn: "2026-01-01",
+  endsOn: "2026-02-28", unit: "Unit A", fund: "Dana B", templateVersion: 4, status: "Disetujui" as const } };
+const scopedSingle = withAccountingReportPresentation(scopedTable, monthly, scopedOptions);
+assert.deepEqual(scopedSingle.identity, financialIdentity.map((item, i) => i === 1
+  ? { ...item, value: "2026-01-01 – 2026-02-28" } : item));
+assert.equal(scopedSingle.letterhead?.name, "Kop Uji");
+assert.equal(scopedSingle.visuals, undefined);
+assert.equal(scopedSingle.sections, undefined);
+const scopedFull = withAccountingReportPresentation(scopedTable, monthly, { ...scopedOptions, fullReport: true });
+assert.ok(scopedFull.sections?.some(section => section.title.includes("bulanan")));
+const scopedWorkbook = unzipSync(accountingWorkbook(scopedFull));
+for (const sheet of Object.entries(scopedWorkbook).filter(([name]) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))) {
+  const xml = strFromU8(sheet[1]);
+  for (const value of ["Kop Uji", "Yayasan Uji", "Unit A", "Dana B", "Disetujui"]) assert.ok(xml.includes(value), value);
+}
+const comparisonOutput = withAccountingComparisonPresentation(scopedTable, {
+  entity: "Yayasan Uji", unit: "Unit A", fund: "Dana B", letterhead: { name: "Kop Uji" },
+  current: { startsOn: "2026-01-01", endsOn: "2026-12-31", templateVersion: 4 },
+  previous: { startsOn: "2025-01-01", endsOn: "2025-12-31", templateVersion: 3 },
+});
+assert.equal(comparisonOutput.letterhead?.name, "Kop Uji");
+assert.deepEqual(comparisonOutput.identity?.map(i => i.value), ["Yayasan Uji", "Unit A", "Dana B",
+  "2026-01-01 – 2026-12-31", "2025-01-01 – 2025-12-31", "4", "3", "Disetujui"]);
+const comparisonIdentitySheet = strFromU8(unzipSync(accountingWorkbook(comparisonOutput))["xl/worksheets/sheet1.xml"]);
+for (const value of ["Kop Uji", "Periode utama", "Periode pembanding", "2025-12-31", "Disetujui"]) assert.ok(comparisonIdentitySheet.includes(value), value);
 const font = readFileSync("src/assets/fonts/Amiri-Regular.ttf");
 const traceReport = { profile: "sak_ep", rows: [
   { accountId: "a", fundId: null, code: "1", label: "Kas", section: "asset", closing: "100", movement: "40" },

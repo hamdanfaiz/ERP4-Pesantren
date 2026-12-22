@@ -11,10 +11,9 @@ import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
 import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { AccountingFundPeriodReport } from "./AccountingFundPeriodReport";
 import { FinancialReportVisuals } from "./FinancialReportVisuals";
-import { financialReportVisuals, financialVisualNotice } from "../utils/accountingReportVisuals";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { printReport } from "../utils/printReport";
-import { cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, withMonthlyAccountingActivity, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
+import { cashFlowSection, comparativeReportTable, financialStatementSections, withAccountingReportPresentation, withAccountingComparisonPresentation, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
 import { Pph23Estimator } from "./Pph23Estimator";
 import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
@@ -38,6 +37,8 @@ const accountingGroup = (id: string) => {
 };
 
 type Row = Record<string, any>;
+type PrepareAccountingReport = (table: ExportTable, fullReport?: boolean) => ExportTable;
+type ComparisonPresentation = Parameters<typeof withAccountingComparisonPresentation>[1];
 type Snapshot = { entities: Row[]; units: Row[]; accounts: Row[]; funds: Row[]; periods: Row[]; journals: Row[]; trialBalance: Row[]; dimensions: Row[] };
 const empty: Snapshot = { entities: [], units: [], accounts: [], funds: [], periods: [], journals: [], trialBalance: [], dimensions: [] };
 const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
@@ -2891,8 +2892,8 @@ const privateSections: Record<string, Row[]> = {
   income: [...emkmSections.income, { id: "oci", name: "Penghasilan komprehensif lain" }],
   expense: [...emkmSections.expense, { id: "oci", name: "Penghasilan komprehensif lain" }],
 };
-function EmkmExports({ snapshot, notes, onNotes, archived, scope, canExport }: {
-  snapshot: NonprofitSnapshot & { profile?: string }; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; canExport: boolean;
+function EmkmExports({ snapshot, notes, onNotes, archived, scope, canExport, prepare }: {
+  snapshot: NonprofitSnapshot & { profile?: string }; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; canExport: boolean; prepare: PrepareAccountingReport;
 }) {
   const [error, setError] = useState("");
   let table: ExportTable;
@@ -2904,8 +2905,9 @@ function EmkmExports({ snapshot, notes, onNotes, archived, scope, canExport }: {
     try {
       setError("");
       const name = isPrivate ? "laporan-entitas-privat" : "laporan-emkm";
-      if (format === "pdf") await downloadAccountingPdf(table, name + ".pdf");
-      else downloadAccountingWorkbook(table, name + ".xlsx");
+      const output = prepare(table, true);
+      if (format === "pdf") await downloadAccountingPdf(output, name + ".pdf");
+      else downloadAccountingWorkbook(output, name + ".xlsx");
     } catch { setError("Laporan belum dapat diunduh."); }
   }
   return <div className={panel}>
@@ -2926,7 +2928,7 @@ function EmkmExports({ snapshot, notes, onNotes, archived, scope, canExport }: {
     {error && <p role="alert">{error}</p>}
   </div>;
 }
-function NonprofitCategoryView({ entity, snapshot, scope, canExport }: { entity: string; snapshot: NonprofitSnapshot; scope: string; canExport: boolean }) {
+function NonprofitCategoryView({ entity, snapshot, scope, canExport, prepare }: { entity: string; snapshot: NonprofitSnapshot; scope: string; canExport: boolean; prepare: PrepareAccountingReport }) {
   const [policies, setPolicies] = useState<Row[]>([]);
   const [policy, setPolicy] = useState("");
   const [table, setTable] = useState<ExportTable | null>(null);
@@ -2966,13 +2968,13 @@ function NonprofitCategoryView({ entity, snapshot, scope, canExport }: { entity:
       <thead><tr>{table.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
       <tbody>{table.rows.map((row, i) => <tr key={i} className="border-t border-slate-300 dark:border-slate-700">
         {row.map((cell, j) => <td key={j} className="p-2">{cell.numeric ? money(cell.text) : cell.text}</td>)}
-      </tr>)}</tbody></table></div>{canExport && <ReportDownloads table={table} filename="kinerja-nonlaba-kategori" />}</>}
+      </tr>)}</tbody></table></div>{canExport && <ReportDownloads table={prepare(table)} filename="kinerja-nonlaba-kategori" />}</>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
 
-function NonprofitCategoryComparison({ entity, current, previous, scope, canExport }: {
-  entity: string; current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string; canExport: boolean;
+function NonprofitCategoryComparison({ entity, current, previous, scope, canExport, presentation }: {
+  entity: string; current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string; canExport: boolean; presentation: ComparisonPresentation;
 }) {
   const [policies, setPolicies] = useState<Row[]>([]);
   const [policy, setPolicy] = useState("");
@@ -3012,13 +3014,13 @@ function NonprofitCategoryComparison({ entity, current, previous, scope, canExpo
       <thead><tr>{table.headers.map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
       <tbody>{table.rows.map((row, i) => <tr key={i} className="border-t border-slate-300 dark:border-slate-700">
         {row.map((cell, j) => <td key={j} className="p-2">{cell.numeric ? money(cell.text) : cell.text}</td>)}
-      </tr>)}</tbody></table></div>{canExport && <ReportDownloads table={table} filename="perbandingan-kategori-nonlaba" />}</>}
+      </tr>)}</tbody></table></div>{canExport && <ReportDownloads table={withAccountingComparisonPresentation(table, presentation)} filename="perbandingan-kategori-nonlaba" />}</>}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
 
-function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity, canExport }: {
-  snapshot: NonprofitSnapshot; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; entity: string; canExport: boolean;
+function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity, canExport, prepare }: {
+  snapshot: NonprofitSnapshot; notes: string; onNotes: (value: string) => void; archived: boolean; scope: string; entity: string; canExport: boolean; prepare: PrepareAccountingReport;
 }) {
   const [report, setReport] = useState<NonprofitReport>("bundle");
   const [error, setError] = useState("");
@@ -3030,7 +3032,7 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity, c
     if (!canExport) return;
     setError("");
     try {
-      const table = nonprofitReportTable(snapshot, notes, report, scope);
+      const table = prepare(nonprofitReportTable(snapshot, notes, report, scope), report === "bundle");
       const filename = "laporan-nonlaba-" + report + "." + format;
       if (format === "pdf") await downloadAccountingPdf(table, filename);
       else downloadAccountingWorkbook(table, filename);
@@ -3060,7 +3062,7 @@ function NonprofitExports({ snapshot, notes, onNotes, archived, scope, entity, c
       <button className={field} onClick={() => void exportReport("xlsx")}>Unduh laporan Excel</button>
       <button className={field} onClick={() => void exportReport("pdf")}>Unduh laporan PDF</button>
     </div>}
-    <NonprofitCategoryView entity={entity} snapshot={snapshot} scope={scope} canExport={canExport} />
+    <NonprofitCategoryView entity={entity} snapshot={snapshot} scope={scope} canExport={canExport} prepare={prepare} />
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -3149,6 +3151,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [comparisonPrevious, setComparisonPrevious] = useState("");
   const [comparison, setComparison] = useState<ReturnType<typeof compareAccountingReports> | null>(null);
   const [comparisonScope, setComparisonScope] = useState<Parameters<typeof comparativeReportTable>[1] | null>(null);
+  const [comparisonPresentation, setComparisonPresentation] = useState<ComparisonPresentation | null>(null);
   const [nonprofitComparison, setNonprofitComparison] = useState<ExportTable | null>(null);
   const [categoryPair, setCategoryPair] = useState<{ current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string } | null>(null);
   const [comparing, setComparing] = useState(false);
@@ -3228,20 +3231,22 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       const [current, previous] = runs.map((r) => r.snapshot as ReportSnapshot);
       if (current.startsOn <= previous.startsOn) throw new Error("Periode pembanding harus lebih awal.");
       setComparison(compareAccountingReports(current, previous));
-      setComparisonScope({ current: current.startsOn, previous: previous.startsOn,
-        unit: current.unitId ? units.find(u => u.id === current.unitId)?.name || current.unitId : "Semua unit",
-        fund: current.fundId ? funds.find(f => f.id === current.fundId)?.name || current.fundId : "Semua dana",
+      const unitName = current.unitId ? units.find(u => u.id === current.unitId)?.name || current.unitId : "Semua unit";
+      const fundName = current.fundId ? funds.find(f => f.id === current.fundId)?.name || current.fundId : "Semua dana";
+      setComparisonScope({ current: current.startsOn, previous: previous.startsOn, unit: unitName, fund: fundName,
         fundNames: Object.fromEntries(funds.map(f => [f.id, f.name])) });
-      const scope = (current.unitId ? units.find(u => u.id === current.unitId)?.name || current.unitId : "Semua unit") + " · " +
-        (current.fundId ? funds.find(f => f.id === current.fundId)?.name || current.fundId : "Semua dana");
+      const scope = unitName + " · " + fundName;
       const project = current as NonprofitComparisonSnapshot & { profile?: string };
       const prior = previous as NonprofitComparisonSnapshot & { profile?: string };
+      const presentation: ComparisonPresentation = { entity: entityName, unit: unitName, fund: fundName,
+        current: project, previous: prior, letterhead };
+      setComparisonPresentation(presentation);
       if (project.profile === "sak_emkm" && prior.profile === "sak_emkm") {
-        setNonprofitComparison(emkmComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope));
+        setNonprofitComparison(withAccountingComparisonPresentation(emkmComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope), presentation));
       } else if (project.profile === "sak_ep" && prior.profile === "sak_ep") {
-        setNonprofitComparison(privateEntityComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope));
+        setNonprofitComparison(withAccountingComparisonPresentation(privateEntityComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope), presentation));
       } else if (project.profile === "pesantren_2024" && prior.profile === "pesantren_2024") {
-        setNonprofitComparison(nonprofitComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope));
+        setNonprofitComparison(withAccountingComparisonPresentation(nonprofitComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope), presentation));
         setCategoryPair({ current: project, previous: prior, scope });
       }
     } catch (e) { setError((e as Error).message); }
@@ -3260,25 +3265,30 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const approvedTemplates = templates.filter((t: Row) => t.status === "approved");
   const cashAccounts = accounts.filter((a) => (data.mappings || []).some((m: Row) =>
     m.template_id === template && m.account_id === a.id && m.is_cash));
+  const prepareReport: PrepareAccountingReport = (table, fullReport = false) => {
+    if (!result) throw new Error("Laporan belum tersedia.");
+    const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
+    const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
+    return withAccountingReportPresentation(table, result, { letterhead, fullReport, scope: {
+      entity: entityName, startsOn: result.startsOn, endsOn: result.endsOn, unit: unitName, fund: fundName,
+      templateVersion: result.templateVersion, status: archived ? archiveStatus : "Pratinjau",
+    } });
+  };
   function exportTable(): ExportTable | null {
     if (!canExport || !result || (!archived && (previewStale || refreshingPreview))) return null;
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
     const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
-    const identity = financialReportIdentity({ entity: entityName, startsOn: result.startsOn, endsOn: result.endsOn,
-      unit: unitName, fund: fundName, templateVersion: result.templateVersion, status: archived ? archiveStatus : "Pratinjau" });
     if (result.profile === "sak_emkm" || result.profile === "sak_ep") {
       const scope = (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
         + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana");
       const snapshot = result as NonprofitSnapshot & { profile?: string };
       const table = result.profile === "sak_ep" ? privateEntityReport(snapshot, archived ? archivedNotes : notes, scope)
         : emkmReportTable(snapshot, archived ? archivedNotes : notes, scope);
-      return withMonthlyAccountingActivity({ ...table, letterhead, identity, visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result) }, result);
+      return prepareReport(table, true);
     }
     const cell = (value: unknown, numeric = false) => ({ text: String(value ?? ""), numeric });
-    return withMonthlyAccountingActivity({
+    return prepareReport({
       title: "Laporan keuangan",
-      letterhead, identity,
-      visuals: financialReportVisuals(result), visualNotice: financialVisualNotice(result),
       subtitle: String(result.startsOn || "") + " – " + String(result.endsOn || "") +
         " · Versi templat " + String(result.templateVersion || "") + " · " + unitName + " · " + fundName,
       summary: [
@@ -3292,7 +3302,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         cell(r.fundId ? funds.find(f => f.id === r.fundId)?.name || r.fundId : "Tanpa dana"),
         cell(r.opening, true), cell(r.movement, true), cell(r.closing, true)]),
       sections: [...financialStatementSections(result.rows || []), cashFlowSection(result.cashFlows || [])],
-    }, result);
+    }, true);
   }
   async function exportPdf() {
     const table = exportTable();
@@ -3349,10 +3359,10 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           report={result} formatAmount={money} onAccount={archived ? undefined : entry => {
             if (entry.account) setSourceRow({ account: entry.account, fund: entry.fund || "", label: entry.label });
           }} />
-        {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports canExport={canExport} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+        {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports prepare={prepareReport} canExport={canExport} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={(result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
             + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />
-        : <NonprofitExports canExport={canExport} entity={entity} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+        : <NonprofitExports prepare={prepareReport} canExport={canExport} entity={entity} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={
             (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit") + " · " +
             (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />}
@@ -3423,17 +3433,17 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           <td className="p-2">{r.code} · {r.label}</td><td>{money(r.currentMovement)}</td><td>{money(r.previousMovement)}</td>
           <td>{money(r.currentClosing)}</td><td>{money(r.previousClosing)}</td><td>{money(r.closingDifference)}</td>
         </tr>)}</tbody></table></div>
-        {canExport && comparisonScope && <div className="flex flex-wrap gap-2">
+        {canExport && comparisonScope && comparisonPresentation && <div className="flex flex-wrap gap-2">
           <button className={field} onClick={() => {
-            try { downloadAccountingWorkbook(comparativeReportTable(comparison, comparisonScope), "perbandingan-laporan.xlsx"); }
+            try { downloadAccountingWorkbook(withAccountingComparisonPresentation(comparativeReportTable(comparison, comparisonScope), comparisonPresentation), "perbandingan-laporan.xlsx"); }
             catch { setError("Perbandingan Excel belum dapat diunduh."); }
           }}>Ekspor perbandingan Excel</button>
           <button className={field} onClick={async () => {
-            try { await downloadAccountingPdf(comparativeReportTable(comparison, comparisonScope), "perbandingan-laporan.pdf"); }
+            try { await downloadAccountingPdf(withAccountingComparisonPresentation(comparativeReportTable(comparison, comparisonScope), comparisonPresentation), "perbandingan-laporan.pdf"); }
             catch { setError("Perbandingan PDF belum dapat diunduh."); }
           }}>Ekspor perbandingan PDF</button>
         </div>}</>}
-        {categoryPair && <NonprofitCategoryComparison canExport={canExport} key={entity + ":" + comparisonCurrent + ":" + comparisonPrevious} entity={entity} {...categoryPair} />}
+        {categoryPair && comparisonPresentation && <NonprofitCategoryComparison presentation={comparisonPresentation} canExport={canExport} key={entity + ":" + comparisonCurrent + ":" + comparisonPrevious} entity={entity} {...categoryPair} />}
         {canExport && nonprofitComparison && <div className="flex flex-wrap gap-2">
           <button className={field} onClick={() => {
             try { downloadAccountingWorkbook(nonprofitComparison, "laporan-komparatif.xlsx"); }
