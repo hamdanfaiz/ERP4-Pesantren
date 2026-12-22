@@ -13,6 +13,7 @@ import { AccountingFundPeriodReport } from "./AccountingFundPeriodReport";
 import { FinancialReportVisuals } from "./FinancialReportVisuals";
 import { ReportDownloads } from "./ReportDownloads";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { publishAccountingReportUpdate, subscribeAccountingReportUpdates } from "../lib/accountingReportUpdates";
 import { printReport } from "../utils/printReport";
 import { cashFlowSection, comparativeReportTable, financialStatementSections, withAccountingReportPresentation, withAccountingComparisonPresentation, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
@@ -71,6 +72,10 @@ async function request(path: string, body?: unknown): Promise<Row> {
   });
   const result = await res.json();
   if (!res.ok) throw new Error(result.error || "Data akuntansi belum dapat diproses.");
+  if (body && (path === "mutations" || path.endsWith("-mutations"))) {
+    const payload = (body as { payload?: { entityId?: unknown } }).payload;
+    publishAccountingReportUpdate(payload?.entityId);
+  }
   return result;
 }
 function Select({ value, onChange, items, placeholder }: {
@@ -3118,6 +3123,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [refreshingPreview, setRefreshingPreview] = useState(false);
   const previewSequence = useRef(0);
   const previewInFlight = useRef(false);
+  const previewUpdatePending = useRef(false);
   const pendingAutoPreview = useRef<number | undefined>(undefined);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
@@ -3149,7 +3155,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   }, [entity]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
   useEffect(() => {
-    ++previewSequence.current; previewInFlight.current = false;
+    ++previewSequence.current; previewInFlight.current = false; previewUpdatePending.current = false;
     setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setResult(null); setArchived(false); setSourceRow(null);
     setArchivedNotes(""); setCashRows([]); setCashOffset(0);
     return () => { ++previewSequence.current; previewInFlight.current = false; };
@@ -3170,8 +3176,9 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       if (payload.action === "save_report") setNotes("");
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  const refreshPreview = useCallback(async () => {
-    if (!entity || !template || !period || previewInFlight.current) return;
+  const refreshPreview = useCallback(async (): Promise<void> => {
+    if (!entity || !template || !period) return;
+    if (previewInFlight.current) return;
     const sequence = ++previewSequence.current;
     previewInFlight.current = true; setRefreshingPreview(true); setError("");
     try {
@@ -3180,7 +3187,13 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       if (sequence === previewSequence.current) { setResult(report); setLastRead(new Date()); setPreviewStale(false); }
     } catch (e) { if (sequence === previewSequence.current) { setPreviewStale(true); setError((e as Error).message); } }
     finally {
-      if (sequence === previewSequence.current) { previewInFlight.current = false; setRefreshingPreview(false); }
+      if (sequence === previewSequence.current) {
+        previewInFlight.current = false; setRefreshingPreview(false);
+        if (previewUpdatePending.current) {
+          previewUpdatePending.current = false;
+          queueMicrotask(() => { if (sequence === previewSequence.current) void refreshPreview(); });
+        }
+      }
     }
   }, [entity, template, period, unit, fund]);
   // Refresh the selected scope as soon as it is complete. Delay briefly while
@@ -3202,8 +3215,12 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     const refreshVisible = () => { if (document.visibilityState === "visible") void refreshPreview(); };
     const timer = window.setInterval(refreshVisible, 30000);
     document.addEventListener("visibilitychange", refreshVisible);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refreshVisible); };
-  }, [livePreview, refreshPreview]);
+    const unsubscribe = subscribeAccountingReportUpdates(entity, () => {
+      if (previewInFlight.current) previewUpdatePending.current = true;
+      else void refreshPreview();
+    });
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refreshVisible); unsubscribe(); };
+  }, [entity, livePreview, refreshPreview]);
   async function preview() {
     window.clearTimeout(pendingAutoPreview.current);
     pendingAutoPreview.current = undefined;
@@ -3214,7 +3231,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     window.clearTimeout(pendingAutoPreview.current);
     pendingAutoPreview.current = undefined;
     const sequence = ++previewSequence.current;
-    previewInFlight.current = false; setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setArchived(false); setSourceRow(null);
+    previewInFlight.current = false; previewUpdatePending.current = false; setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setArchived(false); setSourceRow(null);
     setError(""); setResult(null);
     try {
       const run = await request("report-run?" + new URLSearchParams({ entity, id }));
