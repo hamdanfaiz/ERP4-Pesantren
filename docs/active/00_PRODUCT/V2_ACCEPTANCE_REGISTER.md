@@ -1,0 +1,57 @@
+# Register penerimaan Goal V2
+
+Acuan [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md) dan [bukti pengembangan](V2_ACCEPTANCE_EVIDENCE_2026-12-22.md). Register ini menetapkan skenario minimum untuk 29 area. Referensi kode dan tes menunjukkan tempat pemeriksaan. Keberadaan berkas belum membuktikan seluruh skenario lulus.
+
+## Cara mencatat
+
+Untuk setiap area, catat terpisah hasil pengujian pengembangan dan penerimaan lembaga. Status penerimaan awal terbuka sampai tersedia bukti. Bukti memuat commit, lingkungan, tanggal, peran, skenario, hasil, dan temuan. Gunakan data sintetis tanpa identitas nyata.
+
+Pengembangan dinyatakan lulus per area setelah skenario yang berlaku, akses negatif, simpan–baca dan regresi terkait terbukti. Penerimaan dinyatakan lulus setelah pemilik proses menyetujui hasil pada lingkungan uji. Pilihan yang tidak berlaku atau ditunda memerlukan keputusan pemilik produk beserta alasannya. Pengujian penyedia, perangkat dan kebijakan mengikuti keputusan terkait.
+
+Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area yang berlaku. Persentase penerimaan dihitung terpisah dari area yang diterima dibagi area yang berlaku. Catat perubahan cakupan dan penyebut sebelum menghitung ulang. Gerbang lintas area di bawah diperiksa tersendiri sebelum penutupan V2.
+
+## Skenario minimum
+
+| Area | Skenario penerimaan | Lokasi bukti awal | Penerimaan lembaga |
+|---|---|---|---|
+| 1. Dashboard | Atur visibilitas, urutan dan ukuran widget, simpan, buka ulang, lalu periksa pemisahan akun dan tenant serta ekspor sesuai izin. | `scripts/test-dashboard-data-quality.ts`<br>`scripts/test-dashboard-finance-trend.mjs`<br>`scripts/test-intelligence-rbac-uat-http.mjs` | Terbuka |
+| 2. Data Induk | Impor templat dengan referensi valid dan duplikat, tinjau hasil, lalu baca kembali relasi entitas. | `scripts/test-master-data-user-access-uat-http.mjs` | Terbuka |
+| 3. Accounting | Posting jurnal seimbang, periksa neraca saldo, buku besar, posisi keuangan, kinerja dan arus kas pada cakupan yang sama, lalu uji pembalikan dan ekspor. | `scripts/test-accounting-report-export.ts`<br>`scripts/test-financial-report-freshness-browser.mjs`<br>`src/components/FinancialReportVisuals.tsx` | Terbuka |
+| 4. Tagihan dan pembayaran | Catat pembayaran dan pembebasan, cocokkan mutasi serta umur tagihan, lalu uji kuitansi dan riwayat pengingat. | `scripts/test-finance-uat-http.mjs`<br>`scripts/test-finance-bill-email.ts`<br>`scripts/test-bill-reminder-history-browser.mjs` | Terbuka |
+| 5. Pajak | Simulasikan register pajak dan periksa periode serta keluaran bersama petugas pajak. | `src/components/PayrollPph21Assistant.tsx`<br>`supabase/migrations/20270513000000_accounting_tax_register.sql` | Terbuka |
+| 6. ZISWAF | Catat dana dan penyaluran, cocokkan jurnal serta laporan donatur dengan izin yang sesuai. | `scripts/test-accounting-donation-plan.ts`<br>`scripts/test-fund-period-report.ts` | Terbuka |
+| 7. PPDB | Daftarkan calon, periksa berkas, seleksi dan onboarding, lalu cetak formulir dengan kop lembaga. | `scripts/test-ppdb-board-browser.mjs`<br>`src/server/supabasePpdb.ts` | Terbuka |
+| 8. Akademik dan Diniyah | Validasi nilai dan komentar, terbitkan rapor, periksa cetak serta akses santri dan wali. | `src/components/AcademicReportCardPreview.tsx`<br>`src/server/supabaseAcademic.ts` | Terbuka |
+| 9. LMS | Daftarkan peserta kelas, periksa jadwal dan akses materi serta tugas sesuai kebijakan lembaga. | `scripts/test-lms-uat-http.mjs`<br>`src/components/LmsClassEnrollment.tsx`<br>`supabase/migrations/20270711000000_lms_class_enrollment_rules.sql` | Terbuka |
+| 10. CBT | Mulai ujian sintetis, simpan jawaban, pulihkan sesi dan kumpulkan dengan batas waktu yang benar. | `scripts/test-cbt-uat-http.mjs`<br>`scripts/test-cbt-cards-browser.mjs` | Terbuka |
+| 11. Tahfidz dan Tahsin | Catat setoran berdasarkan katalog ayat, periksa target, peringkat dan hasil cetak sesuai izin. | `scripts/test-tahsin-uat-http.mjs`<br>`src/server/supabaseTahfidz.ts` | Terbuka |
+| 12. Asrama | Tempatkan santri di kamar, periksa kapasitas, izin dan reservasi kunjungan sesuai aturan pilot. | `scripts/test-boarding-uat-http.mjs`<br>`scripts/test-boarding-occupancy-report.ts`<br>`supabase/migrations/20270801000000_boarding_visit_space_capacity.sql` | Terbuka |
+| 13. Perpustakaan | Pinjam dan kembalikan koleksi, periksa denda dan akses berkas digital sesuai izin. | `scripts/test-library-finance-uat-http.mjs` | Terbuka |
+| 14. SDM dan penggajian | Catat presensi dan cuti, tinjau register penggajian serta cocokkan penyelesaian pembayaran. | `scripts/test-payroll-settlement-uat-http.mjs`<br>`scripts/test-hris-boarding-workflows-uat-http.mjs` | Terbuka |
+| 15. Pengadaan | Telusuri permintaan, persetujuan, pesanan dan penerimaan beserta pemisahan peran pemeriksa. | `scripts/test-ga-procurement-uat-http.mjs` | Terbuka |
+| 16. Dapur dan Katering | Susun menu, hitung kebutuhan bahan dan kekurangan stok, lalu cetak rekap dengan status peninjauan alergen. | `scripts/test-ga-kitchen-uat-http.mjs`<br>`scripts/test-kitchen-material-requirements.ts`<br>`scripts/test-kitchen-requirements-browser.mjs`<br>`src/components/GaKitchenWorkspace.tsx` | Terbuka |
+| 17. Aset dan armada | Catat aset dan pemeliharaan serta mutasi armada, cocokkan nilai buku dan periksa kategori persediaan. | `scripts/test-unit-budget-assets-crm-uat-http.mjs`<br>`src/server/supabaseGeneralAffairs.ts`<br>`supabase/migrations/20270730000000_accounting_fixed_asset_reconciliation.sql` | Terbuka |
+| 18. E-Office | Susun surat dengan kop berwenang, setujui, lalu cetak ulang menggunakan identitas saat penerbitan. | `src/components/DocumentLetterDialog.tsx`<br>`src/components/LetterPrintPreview.tsx` | Terbuka |
+| 19. E-Document | Unggah berkas privat, tinjau dan unduh sesuai izin, lalu periksa kebijakan retensi yang disepakati. | `scripts/test-document-center-http.mjs`<br>`scripts/test-finance-storage-http.mjs` | Terbuka |
+| 20. Alumni | Tinjau direktori dan kegiatan alumni, periksa persetujuan publikasi serta akses kontak. | `scripts/test-academic-alumni-communication-uat-http.mjs` | Terbuka |
+| 21. Marketplace | Kelola katalog dan stok, buat pesanan, lalu periksa status serta batas akses penjual. | `scripts/test-inventory-marketplace-uat-http.mjs` | Terbuka |
+| 22. Tabungan dan kantin | Uji saldo titipan, pembelian kantin dan penyelesaian kasir tanpa transaksi ganda. | `src/components/StudentSavingsWorkspace.tsx`<br>`src/server/supabaseCooperative.ts` | Terbuka |
+| 23. Kedisiplinan dan konseling | Catat dan tinjau kasus dengan akses terbatas, lalu verifikasi kerahasiaan catatan konseling. | `src/server/supabaseBoardingDiscipline.ts`<br>`scripts/test-education-health-boarding-uat-http.mjs` | Terbuka |
+| 24. Kesehatan | Catat kunjungan UKS dan tindak lanjut, lalu pastikan data kesehatan hanya tersedia bagi peran berizin. | `scripts/test-healthcare-uat-http.mjs` | Terbuka |
+| 25. Presensi dan gate | Catat presensi per domain dan verifikasi perbedaan catatan perangkat bila perangkat dipilih. | `src/server/supabaseBoardingAttendance.ts`<br>`scripts/test-hris-boarding-workflows-uat-http.mjs` | Terbuka |
+| 26. Komunikasi dan portal wali | Terbitkan pengumuman, tinjau status pengiriman dan akses wali ke santri terkait sesuai persetujuan. | `scripts/test-academic-alumni-communication-uat-http.mjs`<br>`scripts/test-communication-email.ts` | Terbuka |
+| 27. Integrasi | Uji notifikasi penyedia di sandbox dengan tanda tangan valid, pengulangan dan rekonsiliasi pembayaran. | `scripts/test-payment-gateway.ts`<br>`scripts/test-payment-gateway-browser.mjs` | Terbuka |
+| 28. Analitik dan AI | Periksa sumber dan cakupan ringkasan, bandingkan proyeksi dengan data uji, lalu uji penolakan akses. | `scripts/test-intelligence-rbac-uat-http.mjs`<br>`scripts/test-dashboard-finance-trend.mjs` | Terbuka |
+| 29. Helpdesk, audit dan kepatuhan | Kelola tiket, telusuri audit dan uji proses permintaan hak subjek sesuai kebijakan retensi. | `src/server/communicationOps.ts`<br>`docs/active/00_PRODUCT/COMMERCIAL_READINESS.md` | Terbuka |
+
+## Gerbang lintas area
+
+1. Laporan keuangan cocok dengan jurnal terposting, pembalikan, periode dan cakupan. Akuntan meninjau COA, pemetaan dan templat.
+2. Rapor, surat dan kartu menggunakan identitas serta versi yang benar. Periksa cetak kelompok, ukuran fisik, foto kosong dan pengulangan.
+3. Navigasi desktop dan seluler dapat digunakan. Periksa pembatasan modul, tab, tindakan, field dan isolasi tenant pada UI serta server.
+4. Jalankan regresi, migrasi dan pemulihan di lingkungan terisolasi. Catat versi dan konfigurasi tanpa mengubah Production.
+5. Selesaikan keputusan kanal, penyedia, perangkat dan kebijakan yang berlaku. Catat persetujuan penundaan serta semua temuan kritis sebelum penutupan.
+
+## Bukti terakhir
+
+[PR #562](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/562) menambah pengaturan widget per akun dan tenant. CI [database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51186449259) dan [replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51186449260) lulus. Penerimaan pada lembaga pilot tetap perlu dicatat.
