@@ -6,6 +6,8 @@ Kitchen manages food and kitchen consumables. Facilities retains equipment and h
 
 The migration classifies existing recipe ingredients as Kitchen. It stops if an ingredient has an open Facilities procurement request. Review and resolve that request before applying the migration. Completed procurement history remains intact. Other existing items remain in Facilities until an authorized administrator selects **Kitchen → Stok Bahan → Pindahkan bahan dari Facilities**. Review each item before transferring its entire balance. Equipment should remain in Facilities.
 
+The transfer form shows the current category and requires explicit confirmation that the selected item is a kitchen consumable. Changing the selection resets confirmation. The API rejects transfers without this classification. Existing items are never classified by their names alone.
+
 Kitchen and Facilities share the existing category and unit reference catalog and inventory numbering series. Transfers require permissions for both workspaces and create an audit event. Open procurement prevents transfer. No migration or live transfer is performed by the application build.
 
 ## Uploaded card artwork
