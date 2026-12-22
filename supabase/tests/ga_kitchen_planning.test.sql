@@ -15,6 +15,12 @@ INSERT INTO profiles(user_id,tenant_id,email,display_name,role,status,module_per
 INSERT INTO ga_inventory_items(id,tenant_id,item_code,name,category,unit,quantity,client_request_id,created_by,updated_by) VALUES
  ('e8460000-0000-4000-8000-000000000101','e8460000-0000-4000-8000-000000000001','B1','Beras Uji','Konsumsi','Pcs',10,gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011'),
  ('e8460000-0000-4000-8000-000000000102','e8460000-0000-4000-8000-000000000001','B2','Telur Uji','Konsumsi','Pcs',2,gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011');
+UPDATE ga_inventory_items SET inventory_scope='kitchen' WHERE tenant_id='e8460000-0000-4000-8000-000000000001';
+INSERT INTO ga_inventory_items(id,tenant_id,item_code,name,category,unit,quantity,client_request_id,created_by,updated_by) VALUES
+ ('e8460000-0000-4000-8000-000000000103','e8460000-0000-4000-8000-000000000001','F1','Barang Sarana','Konsumsi','Pcs',5,gen_random_uuid(),'e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011');
+SELECT throws_ok($q$SELECT public.adjust_ga_inventory_stock('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000101',1,'uji',gen_random_uuid())$q$,'P0002',NULL,'Facilities cannot adjust kitchen stock');
+SELECT throws_ok($q$SELECT public.adjust_kitchen_inventory_stock('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000103',1,'uji',gen_random_uuid())$q$,'P0002',NULL,'Kitchen cannot adjust Facilities stock');
+SELECT throws_ok($q$SELECT public.ga_kitchen_mutate('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','admin',gen_random_uuid(),'{"action":"recipe","name":"Sarana","yield":1,"allergens":[],"reviewed":true,"ingredients":[{"itemId":"e8460000-0000-4000-8000-000000000103","quantity":1}]}')$q$,'23514',NULL,'recipe cannot reference Facilities stock');
 CREATE FUNCTION pg_temp.kitchen(req uuid,p jsonb) RETURNS jsonb LANGUAGE sql AS $$
  SELECT public.ga_kitchen_mutate('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','admin',req,p)
 $$;

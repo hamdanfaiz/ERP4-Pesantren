@@ -27,18 +27,18 @@ export const MENU_GROUPS = [
     { id: "library", label: "Library", icon: Library },
   ] },
   { label: "Operations", items: [
-    { id: "finance", label: "Finance & Billing", icon: Wallet },
+    { id: "finance", label: "Finance", icon: Wallet },
+    { id: "erp", label: "Accounting", icon: PieChart },
     { id: "communication", label: "Communications", icon: MessageSquare },
     { id: "healthcare", label: "Clinic", icon: Stethoscope },
     { id: "cooperative", label: "Canteen", icon: Store },
     { id: "laundry", label: "Laundry", icon: Shirt },
-    { id: "ga-kitchen", label: "Dapur & Katering", icon: Coffee },
+    { id: "ga-kitchen", label: "Kitchen", icon: Coffee },
   ] },
   { label: "Resource Management", items: [
     { id: "enterprise", label: "Multi-unit", icon: Building2 },
-    { id: "erp", label: "Accounting", icon: PieChart },
     { id: "hris", label: "HCM", icon: Briefcase },
-    { id: "ga", label: "Sarana & Prasarana", icon: Wrench },
+    { id: "ga", label: "Facilities", icon: Wrench },
     { id: "document", label: "E-Document", icon: FileBox },
   ] },
   { label: "Relation & Ecosystem", items: [

@@ -48,11 +48,11 @@ async function tenantIdFrom(value: string) {
   return value;
 }
 
-async function boundedRows(table: string, tenantId: string, select: string, order: string, limit: number) {
+async function boundedRows(table: string, tenantId: string, select: string, order: string, limit: number, filters: Record<string, string> = {}) {
   const pageSize = 500;
   const result: Row[] = [];
   for (let offset = 0; offset <= limit; offset += pageSize) {
-    const params = new URLSearchParams({ select, tenant_id: "eq." + tenantId, order, limit: String(Math.min(pageSize, limit + 1 - offset)), offset: String(offset) });
+    const params = new URLSearchParams({ select, tenant_id: "eq." + tenantId, order, limit: String(Math.min(pageSize, limit + 1 - offset)), offset: String(offset), ...filters });
     const page = await request("/rest/v1/" + table + "?" + params.toString());
     if (!Array.isArray(page)) throw new SupabaseGeneralAffairsError(503, "Data General Affairs belum dapat dimuat.");
     result.push(...page);
@@ -66,7 +66,7 @@ export async function getSupabaseGeneralAffairsSnapshot(tenantIdentifier: string
   const tenantId = await tenantIdFrom(tenantIdentifier);
   const [facilities, inventory, movements, assetCategories, inventoryCategories, inventoryUnits] = await Promise.all([
     boundedRows("ga_facilities", tenantId, "id,asset_code,name,category,category_reference_id,location,custodian,condition,acquisition_value,acquired_on,status,last_opname_on,created_at,updated_at", "status.asc,name.asc,id.asc", 5000),
-    boundedRows("ga_inventory_items", tenantId, "id,item_code,name,category,category_reference_id,quantity,minimum_quantity,unit,unit_reference_id,unit_cost,location,status,created_at,updated_at", "status.asc,name.asc,id.asc", 5000),
+    boundedRows("ga_inventory_items", tenantId, "id,item_code,name,category,category_reference_id,quantity,minimum_quantity,unit,unit_reference_id,unit_cost,location,status,created_at,updated_at", "status.asc,name.asc,id.asc", 5000, { inventory_scope: "eq.general" }),
     boundedRows("ga_inventory_movements", tenantId, "id,item_id,quantity_delta,balance_after,reason,created_by,created_at", "created_at.desc,id.desc", 1000),
     listSupabaseReferenceItems(tenantId, "ga_asset_category"),
     listSupabaseReferenceItems(tenantId, "ga_inventory_category"),
@@ -76,7 +76,7 @@ export async function getSupabaseGeneralAffairsSnapshot(tenantIdentifier: string
   return {
     facilities: facilities.map((item) => ({ ...item, estimatedValue: Number(item.acquisition_value) || 0 })),
     inventory: inventory.map((item) => ({ ...item, quantity: Number(item.quantity) || 0, minimum_quantity: Number(item.minimum_quantity) || 0, unit_cost: Number(item.unit_cost) || 0, stockStatus: Number(item.quantity) <= 0 ? "Out of Stock" : Number(item.quantity) <= Number(item.minimum_quantity) ? "Low Stock" : "In Stock" })),
-    movements: movements.map((movement) => ({ ...movement, itemName: itemById.get(String(movement.item_id))?.name || "Barang diarsipkan" })),
+    movements: movements.filter(movement => itemById.has(String(movement.item_id))).map((movement) => ({ ...movement, itemName: itemById.get(String(movement.item_id))?.name })),
     assetCategories,
     inventoryCategories,
     inventoryUnits,
@@ -89,7 +89,7 @@ export async function getGaProcurementSnapshot(tenantIdentifier: string, actorId
   if (!uuid(actorId) || !dbRole) throw new SupabaseGeneralAffairsError(403, "Akses pengadaan ditolak.");
   const [catalog, inventory, purchases, lines, orders, events] = await Promise.all([
     request("/rest/v1/rpc/ga_procurement_catalog", { method: "POST", body: JSON.stringify({ t: tenantId, a: actorId, r: dbRole }) }),
-    boundedRows("ga_inventory_items", tenantId, "id,item_code,name,unit,status", "name.asc,id.asc", 5000),
+    boundedRows("ga_inventory_items", tenantId, "id,item_code,name,unit,status", "name.asc,id.asc", 5000, { inventory_scope: "eq.general" }),
     boundedRows("ga_purchase_requests", tenantId, "id,entity_id,number,title,status,created_by,reviewed_by,review_note,created_at,updated_at", "created_at.desc,id.desc", 5000),
     boundedRows("ga_purchase_lines", tenantId, "id,request_id,inventory_id,description,quantity,received" + (showPrices ? ",unit_price" : ""), "request_id.asc,id.asc", 10000),
     boundedRows("ga_purchase_orders", tenantId, "id,request_id,supplier_id,number,expected_on,created_at", "created_at.desc,id.desc", 5000),
@@ -121,13 +121,15 @@ export async function mutateGaProcurement(tenantId: string, actorId: string, rol
 
 export async function getGaKitchenSnapshot(tenantIdentifier: string) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
-  const [inventory, recipes, ingredients, plans] = await Promise.all([
-    boundedRows("ga_inventory_items", tenantId, "id,item_code,name,unit,quantity,status", "name.asc,id.asc", 5000),
+  const [inventory, recipes, ingredients, plans, categories, units] = await Promise.all([
+    boundedRows("ga_inventory_items", tenantId, "id,item_code,name,unit,quantity,minimum_quantity,category,status", "name.asc,id.asc", 5000, { inventory_scope: "eq.kitchen" }),
     boundedRows("ga_kitchen_recipes", tenantId, "id,name,yield_portions,allergens,allergen_reviewed,active", "name.asc,id.asc", 5000),
     boundedRows("ga_kitchen_ingredients", tenantId, "recipe_id,item_id,quantity", "recipe_id.asc,item_id.asc", 10000),
     boundedRows("ga_kitchen_plans", tenantId, "id,recipe_id,planned_on,meal,portions,status,completed_at", "planned_on.desc,id.desc", 5000),
+    listSupabaseReferenceItems(tenantId, "ga_inventory_category"),
+    listSupabaseReferenceItems(tenantId, "ga_inventory_unit"),
   ]);
-  return { inventory: inventory.filter(item => item.status === "active"), recipes, ingredients, plans };
+  return { inventory: inventory.filter(item => item.status === "active"), recipes, ingredients, plans, categories, units };
 }
 
 export async function mutateGaKitchen(tenantId: string, actorId: string, role: string, requestId: unknown, payload: Row) {
@@ -139,6 +141,20 @@ export async function mutateGaKitchen(tenantId: string, actorId: string, role: s
   }
   return request("/rest/v1/rpc/ga_kitchen_mutate", { method: "POST",
     body: JSON.stringify({ t: tenantId, a: actorId, r: dbRole, req: requestId, p: payload }) });
+}
+
+export async function listKitchenTransferCandidates(tenantIdentifier: string) {
+  const tenantId = await tenantIdFrom(tenantIdentifier);
+  const rows = await boundedRows("ga_inventory_items", tenantId, "id,item_code,name,unit,quantity", "name.asc,id.asc", 5000,
+    { inventory_scope: "eq.general", status: "eq.active" });
+  return rows;
+}
+
+export async function transferGaInventoryToKitchen(tenantId: string, actorId: string, itemId: unknown, requestId: unknown) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(itemId) || !uuid(requestId))
+    throw new SupabaseGeneralAffairsError(400, "Permintaan pemindahan tidak valid.");
+  return request("/rest/v1/rpc/transfer_ga_inventory_to_kitchen", { method: "POST",
+    body: JSON.stringify({ t: tenantId, a: actorId, i: itemId, req: requestId }) });
 }
 
 export async function manageSupabaseGeneralAffairsFacility(tenantId: string, actorId: string, item: Row) {
@@ -167,13 +183,13 @@ export async function manageSupabaseGeneralAffairsFacility(tenantId: string, act
   return request("/rest/v1/rpc/manage_ga_facility", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: normalizedItem }) });
 }
 
-export async function manageSupabaseGeneralAffairsInventory(tenantId: string, actorId: string, item: Row) {
+export async function manageSupabaseGeneralAffairsInventory(tenantId: string, actorId: string, item: Row, scope: "general" | "kitchen" = "general") {
   if (!uuid(tenantId) || !uuid(actorId) || !uuid(item?.clientRequestId)) throw new SupabaseGeneralAffairsError(400, "Data inventaris General Affairs tidak valid.");
   if (!uuid(item?.categoryReferenceId) || !uuid(item?.unitReferenceId)) throw new SupabaseGeneralAffairsError(400, "Pilih kategori dan satuan inventaris dari katalog tenant.");
   let normalizedItem = item;
   if (item.action === "update") {
     if (!uuid(item.id)) throw new SupabaseGeneralAffairsError(400, "Inventaris yang akan diperbarui tidak valid.");
-    const params = new URLSearchParams({ select: "unit_cost", tenant_id: "eq." + tenantId, id: "eq." + item.id, limit: "2" });
+    const params = new URLSearchParams({ select: "unit_cost", tenant_id: "eq." + tenantId, id: "eq." + item.id, inventory_scope: "eq." + scope, limit: "2" });
     const rows = await request("/rest/v1/ga_inventory_items?" + params.toString());
     if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseGeneralAffairsError(404, "Inventaris tidak ditemukan pada pesantren ini.");
     if (!Object.hasOwn(item, "unitCost")) normalizedItem = { ...item, unitCost: String(rows[0].unit_cost ?? 0) };
@@ -185,12 +201,12 @@ export async function manageSupabaseGeneralAffairsInventory(tenantId: string, ac
   const category = categories.find((reference) => reference.id === item.categoryReferenceId);
   const unit = units.find((reference) => reference.id === item.unitReferenceId);
   if (!category || !unit) throw new SupabaseGeneralAffairsError(400, "Kategori atau satuan inventaris tidak aktif pada tenant ini.");
-  return request("/rest/v1/rpc/manage_ga_inventory_item", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: { ...normalizedItem, category: category.name, unit: unit.name } }) });
+  return request("/rest/v1/rpc/" + (scope === "kitchen" ? "manage_kitchen_inventory_item" : "manage_ga_inventory_item"), { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: { ...normalizedItem, category: category.name, unit: unit.name } }) });
 }
 
-export async function adjustSupabaseGeneralAffairsStock(tenantId: string, actorId: string, item: Row) {
+export async function adjustSupabaseGeneralAffairsStock(tenantId: string, actorId: string, item: Row, scope: "general" | "kitchen" = "general") {
   if (!uuid(tenantId) || !uuid(actorId) || !uuid(item?.itemId) || !uuid(item?.clientRequestId) || !Number.isInteger(item?.delta) || typeof item?.reason !== "string") throw new SupabaseGeneralAffairsError(400, "Mutasi stok General Affairs tidak valid.");
-  return request("/rest/v1/rpc/adjust_ga_inventory_stock", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item_id: item.itemId, p_delta: item.delta, p_reason: item.reason, p_client_request_id: item.clientRequestId }) });
+  return request("/rest/v1/rpc/" + (scope === "kitchen" ? "adjust_kitchen_inventory_stock" : "adjust_ga_inventory_stock"), { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item_id: item.itemId, p_delta: item.delta, p_reason: item.reason, p_client_request_id: item.clientRequestId }) });
 }
 
 export async function getSupabaseGeneralAffairsImportContext(tenantIdentifier: string) {

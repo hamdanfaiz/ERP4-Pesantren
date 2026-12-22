@@ -40,8 +40,8 @@ assert.ok(chrome, 'Chrome is required for module navigation UAT.');
 assert.equal(typeof WebSocket, 'function', 'Node.js 22 or newer is required.');
 
 const labels = ['Dashboard', 'Master Data', 'Users', 'PPDB', 'CBT', 'Tahfidz', 'Boarding',
-  'Academic', 'LMS', 'Library', 'Finance & Billing', 'Communications', 'Clinic', 'Canteen', 'Laundry',
-  'Multi-unit', 'Accounting', 'HCM', 'Sarana & Prasarana', 'Dapur & Katering', 'E-Document', 'Alumni', 'Donor', 'ZIZWAF',
+  'Academic', 'LMS', 'Library', 'Finance', 'Accounting', 'Communications', 'Clinic', 'Canteen', 'Laundry',
+  'Kitchen', 'Multi-unit', 'HCM', 'Facilities', 'E-Document', 'Alumni', 'Donor', 'ZIZWAF',
   'Marketplace', 'Research Center'];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(check, message, timeout = 30000) {
@@ -335,9 +335,9 @@ try {
   // Exercise actual sign-in and sidebar boundaries for each role and assigned staff scope.
   // Each account belongs only to this synthetic tenant and is isolated in finally.
   const roleCases = [
-    { role: 'ustadz', menus: ['Dashboard', 'Academic', 'Tahfidz', 'Boarding', 'Finance & Billing', 'LMS', 'Communications', 'Library'] },
+    { role: 'ustadz', menus: ['Dashboard', 'Academic', 'Tahfidz', 'Boarding', 'Finance', 'LMS', 'Communications', 'Library'] },
     { role: 'santri', menus: ['Dashboard', 'Academic', 'Tahfidz', 'Boarding', 'LMS', 'CBT', 'Library'] },
-    { role: 'wali_santri', menus: ['Dashboard', 'Academic', 'Tahfidz', 'Boarding', 'Finance & Billing', 'Communications'] },
+    { role: 'wali_santri', menus: ['Dashboard', 'Academic', 'Tahfidz', 'Boarding', 'Finance', 'Communications'] },
     { role: 'pegawai', scope: 'hris', menus: ['HCM'], permissions: { hris: true, 'hris.tab.employees': true } },
     { role: 'pegawai', scope: 'cooperative', menus: ['Canteen'], permissions: { cooperative: true, 'cooperative.tab.pos': true } },
     { role: 'pegawai', scope: 'laundry', menus: ['Laundry'], permissions: { laundry: true, 'laundry.tab.orders': true } },

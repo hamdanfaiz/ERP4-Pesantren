@@ -1,0 +1,15 @@
+# Kitchen, Facilities, and card artwork
+
+## Inventory ownership
+
+Kitchen manages food and kitchen consumables. Facilities retains equipment and housekeeping supplies. The two workspaces use separate inventory scopes and permissions, while preserving existing stock movements and identifiers.
+
+The migration classifies existing recipe ingredients as Kitchen. It stops if an ingredient has an open Facilities procurement request. Review and resolve that request before applying the migration. Completed procurement history remains intact. Other existing items remain in Facilities until an authorized administrator selects **Kitchen → Stok Bahan → Pindahkan bahan dari Facilities**. Review each item before transferring its entire balance. Equipment should remain in Facilities.
+
+Kitchen and Facilities share the existing category and unit reference catalog and inventory numbering series. Transfers require permissions for both workspaces and create an audit event. Open procurement prevents transfer. No migration or live transfer is performed by the application build.
+
+## Uploaded card artwork
+
+Student and alumni card print previews support PNG/JPEG artwork up to 5 MB. Use a landscape design with the 85.6 × 54 mm card aspect ratio. Position and size each field in percentages, and choose text colors in the preview. Names and numbers remain visible and come from the recorded system identity.
+
+Artwork and photos stay in the browser session. Print history stores placement and the SHA-256 fingerprint of the original artwork. A custom reprint requires the same original artwork file. Photos are not retained. Built-in green and blue designs remain available.

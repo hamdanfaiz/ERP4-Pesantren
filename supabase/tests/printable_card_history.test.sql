@@ -35,6 +35,11 @@ SELECT ok(NOT has_function_privilege('authenticated','public.reprint_printable_c
 SELECT ok(NOT has_table_privilege('service_role','public.printable_card_batches','UPDATE'),'history cannot be updated by service role');
 CREATE TEMP TABLE card_results(key text PRIMARY KEY, result jsonb);
 GRANT ALL ON card_results TO service_role;
+CREATE FUNCTION pg_temp.card_layout() RETURNS jsonb LANGUAGE sql AS $$
+ SELECT jsonb_object_agg(k,'{"x":1,"y":1,"width":90,"height":10,"size":10,"color":"#123456","visible":true}'::jsonb)
+ FROM unnest(ARRAY['institution','kind','name','number','detail','photo','qr']) k
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.card_layout() TO service_role;
 SET LOCAL ROLE service_role;
 INSERT INTO card_results VALUES ('student',record_printable_card_batch(
  'c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011','c4700000-0000-4000-8000-000000000501',
@@ -86,6 +91,23 @@ SELECT throws_ok($q$SELECT reprint_printable_card_batch('c4700000-0000-4000-8000
 SELECT throws_ok($q$SELECT reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
  gen_random_uuid(),'alumni',(SELECT (result->>'id')::uuid FROM card_results WHERE key='student'))$q$,
  'P0002',NULL,'wrong card kind rejected');
+INSERT INTO card_results VALUES ('custom',record_custom_printable_card_batch(
+ 'c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000503','alumni',ARRAY['c4700000-0000-4000-8000-000000000301'::uuid],ARRAY[false],pg_temp.card_layout(),repeat('a',64)));
+SELECT is((SELECT result->>'design' FROM card_results WHERE key='custom'),'custom','custom artwork recorded');
+SELECT is(record_custom_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000503','alumni',ARRAY['c4700000-0000-4000-8000-000000000301'::uuid],ARRAY[false],pg_temp.card_layout(),repeat('a',64)),
+ (SELECT result FROM card_results WHERE key='custom'),'custom retry is idempotent');
+SELECT throws_ok($q$SELECT record_custom_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000503','alumni',ARRAY['c4700000-0000-4000-8000-000000000301'::uuid],ARRAY[false],pg_temp.card_layout(),repeat('b',64))$q$,
+ '23505',NULL,'custom artwork cannot change on retry');
+INSERT INTO card_results VALUES ('custom-reprint',reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000504','alumni',(SELECT (result->>'id')::uuid FROM card_results WHERE key='custom')));
+SELECT is((SELECT request_payload->>'artworkHash' FROM printable_card_batches WHERE id=(SELECT (result->>'id')::uuid FROM card_results WHERE key='custom-reprint')),
+ repeat('a',64),'custom reprint retains artwork fingerprint');
+SELECT is(reprint_printable_card_batch('c4700000-0000-4000-8000-000000000001','c4700000-0000-4000-8000-000000000011',
+ 'c4700000-0000-4000-8000-000000000504','alumni',(SELECT (result->>'id')::uuid FROM card_results WHERE key='custom')),
+ (SELECT result FROM card_results WHERE key='custom-reprint'),'custom reprint retry is idempotent');
 RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

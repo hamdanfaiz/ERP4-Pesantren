@@ -69,8 +69,10 @@ try {
   const category = refs.data.find(r => r.domain === 'ga_inventory_category' && r.code === 'ATK');
   const unit = refs.data.find(r => r.domain === 'ga_inventory_unit' && r.code === 'PCS');
   assert.ok(category && unit);
-  const inventory = await call('/api/ga/inventory', token, { action: 'create', clientRequestId: randomUUID(),
-    categoryReferenceId: category.id, unitReferenceId: unit.id, name: 'Bahan UAT', initialQuantity: 10, minimumQuantity: 0, unitCost: 0, location: 'Dapur UAT' }, 201);
+  const inventory = await mutate({ action: 'stock-create', item: { action: 'create',
+    categoryReferenceId: category.id, unitReferenceId: unit.id, name: 'Bahan UAT', initialQuantity: 10, minimumQuantity: 0, unitCost: 0, location: 'Dapur UAT' } });
+  const facilities = await call('/api/ga/assets-snapshot', token);
+  assert.ok(Array.isArray(facilities.inventory) && !facilities.inventory.some(item => item.id === inventory.id), 'Kitchen stock must not appear in Facilities.');
   const recipe = await mutate({ action: 'recipe', name: 'Menu UAT', yield: 2, allergens: ['egg'], reviewed: true,
     ingredients: [{ itemId: inventory.id, quantity: 3 }] });
   const plan = await mutate({ action: 'plan', recipeId: recipe.id, date: '2026-12-21', meal: 'lunch', portions: 3 });
