@@ -7,7 +7,8 @@ import { cn } from "../lib/utils";
 import { ModuleId } from "../types";
 import { useAuth } from "../contexts/AuthContext";
 import { ROLE_MODULES } from "../rbac";
-import { canOpenKitchen, type SidebarTarget } from "../lib/gaNavigation";
+import { canOpenKitchen, canOpenFleet, type SidebarTarget } from "../lib/gaNavigation";
+import { Truck } from "lucide-react";
 import { useSystemSettings } from "../hooks/useSystemSettings";
 
 export const MENU_GROUPS = [
@@ -34,6 +35,7 @@ export const MENU_GROUPS = [
     { id: "cooperative", label: "Canteen", icon: Store },
     { id: "laundry", label: "Laundry", icon: Shirt },
     { id: "ga-kitchen", label: "Kitchen", icon: Coffee },
+    { id: "ga-fleet", label: "Fleet & Logistics", icon: Truck },
   ] },
   { label: "Resource Management", items: [
     { id: "enterprise", label: "Multi-unit", icon: Building2 },
@@ -96,7 +98,9 @@ export function Sidebar({ activeModule, onNavigate, branding, mobileOpen, onClos
       <nav className="erp-sidebar-nav" aria-label="Modul ERP4">
         {MENU_GROUPS.map(group => {
           const items = group.items.filter(item => item.id === "ga-kitchen"
-            ? allowed.includes("ga") && canOpenKitchen(role, user?.modulePermissions) : allowed.includes(item.id));
+            ? allowed.includes("ga") && canOpenKitchen(role, user?.modulePermissions)
+            : item.id === "ga-fleet" ? allowed.includes("ga") && canOpenFleet(role, user?.modulePermissions)
+            : allowed.includes(item.id));
           if (!items.length) return null;
           const closed = closedGroups.includes(group.label);
           return <section key={group.label} className="erp-sidebar-group">

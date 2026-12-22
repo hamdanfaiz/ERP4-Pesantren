@@ -41,7 +41,7 @@ assert.equal(typeof WebSocket, 'function', 'Node.js 22 or newer is required.');
 
 const labels = ['Dashboard', 'Master Data', 'Users', 'PPDB', 'CBT', 'Tahfidz', 'Boarding',
   'Academic', 'LMS', 'Library', 'Finance', 'Accounting', 'Communications', 'Clinic', 'Canteen', 'Laundry',
-  'Kitchen', 'Multi-unit', 'HCM', 'Facilities', 'E-Document', 'Alumni', 'Donor', 'ZIZWAF',
+  'Kitchen', 'Fleet & Logistics', 'Multi-unit', 'HCM', 'Facilities', 'E-Document', 'Alumni', 'Donor', 'ZIZWAF',
   'Marketplace', 'Research Center'];
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(check, message, timeout = 30000) {

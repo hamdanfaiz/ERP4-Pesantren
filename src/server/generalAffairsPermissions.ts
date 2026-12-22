@@ -40,6 +40,7 @@ export function projectGeneralAffairsSnapshot(snapshot: GeneralAffairsSnapshotIn
     code: item.code,
     name: item.name,
     description: item.description,
+    status: item.status,
   });
   return {
     facilities: access.facilities ? (snapshot.facilities || []).map((item) => ({

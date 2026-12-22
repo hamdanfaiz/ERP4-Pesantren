@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { canOpenKitchen, transportAssets } from "../src/lib/gaNavigation";
+import { canOpenKitchen, canOpenFleet, fleetAssetCategories, transportAssets } from "../src/lib/gaNavigation";
 import { readFileSync } from "node:fs";
 import { ALL_SYSTEM_MODULE_IDS, findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
@@ -75,6 +75,7 @@ for (const permissionId of generalAffairsPermissionIds) {
 }
 
 const generalAffairsFixture = {
+  assetCategories: [{ id: "vehicle", code: "KENDARAAN", name: "Kendaraan", status: "active" }],
   facilities: [{ id: "asset-1", acquisition_value: 125000, acquired_on: "2026-01-01", estimatedValue: 110000, last_opname_on: "2026-02-01", custodian: "Staf UAT" }],
   inventory: [{ id: "item-1", unit_cost: 5000 }],
   movements: [{ id: "movement-1", item_id: "item-1", quantity_delta: 2, balance_after: 8, reason: "UAT" }],
@@ -89,6 +90,7 @@ assert.equal(restrictedGeneralAffairs.facilities[0].acquisition_value, null);
 assert.equal(restrictedGeneralAffairs.facilities[0].custodian, null);
 assert.equal(restrictedGeneralAffairs.inventory[0].unit_cost, null);
 assert.deepEqual(restrictedGeneralAffairs.movements, []);
+assert.deepEqual(fleetAssetCategories(restrictedGeneralAffairs.assetCategories).map(c => c.id), ["vehicle"]);
 
 
 assert.equal(isModuleAccessible("SuperAdmin", "settings", { settings: false }), true);
@@ -1704,6 +1706,12 @@ assert.equal(canOpenKitchen("Admin", { ga: false }), false);
 assert.equal(canOpenKitchen("Admin", { "ga.tab.inventory": false }), true);
 assert.equal(canOpenKitchen("Admin", { "ga.tab.kitchen": false }), false);
 assert.equal(canOpenKitchen("Pegawai", { ga: true, "ga.tab.inventory": true, "ga.tab.kitchen": true }), false);
+assert.equal(canOpenFleet("Admin"), true);
+assert.equal(canOpenFleet("Admin", { ga: false }), false);
+assert.equal(canOpenFleet("Admin", { "ga.tab.facilities": false }), false);
+assert.equal(canOpenFleet("Pegawai", { ga: true, "ga.tab.facilities": true }), false);
+assert.deepEqual(fleetAssetCategories([{ code: "GEDUNG", status: "active" }, { code: "KENDARAAN", status: "active" },
+  { code: "LOGISTIK", status: "active" }, { code: "LOGISTIK", status: "inactive" }]).map(c => c.code), ["KENDARAAN", "LOGISTIK"]);
 const transportFixture = [{ id: "1", category_reference_id: "vehicle", status: "Active" },
   { id: "2", category_reference_id: "building", status: "Active" }, { id: "3", category_reference_id: "vehicle", status: "Disposed" }];
 assert.deepEqual(transportAssets(transportFixture, "").map(a => a.id), []);
