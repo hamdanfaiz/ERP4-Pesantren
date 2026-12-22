@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { addKitchenDays, isKitchenDate, kitchenMaterialRequirements, kitchenToday } from "../src/lib/kitchenMaterialRequirements";
+
+const data = {
+  inventory: [
+    { id: "rice", item_code: "B1", name: "Beras", unit: "kg", quantity: 10 },
+    { id: "egg", item_code: "B2", name: "Telur", unit: "pcs", quantity: 3 },
+  ],
+  recipes: [
+    { id: "a", name: "Menu A", yield_portions: 2 },
+    { id: "b", name: "Menu B", yield_portions: 4 },
+  ],
+  ingredients: [
+    { recipe_id: "a", item_id: "rice", quantity: 3 },
+    { recipe_id: "a", item_id: "egg", quantity: 2 },
+    { recipe_id: "b", item_id: "rice", quantity: 5 },
+  ],
+  plans: [
+    { id: "p1", recipe_id: "a", planned_on: "2026-12-21", meal: "lunch", portions: 3, status: "planned" },
+    { id: "p2", recipe_id: "b", planned_on: "2026-12-22", meal: "dinner", portions: 4, status: "planned" },
+    { id: "p3", recipe_id: "a", planned_on: "2026-12-22", meal: "lunch", portions: 2, status: "produced" },
+    { id: "p4", recipe_id: "a", planned_on: "2026-12-23", meal: "lunch", portions: 2, status: "cancelled" },
+    { id: "p5", recipe_id: "a", planned_on: "2026-12-24", meal: "lunch", portions: 2, status: "planned" },
+  ],
+};
+const report = kitchenMaterialRequirements(data, "2026-12-21", "2026-12-23");
+assert.equal(report.validRange, true);
+assert.equal(report.planCount, 2);
+assert.deepEqual(report.issues, []);
+assert.deepEqual(report.rows.map(r => [r.id, r.required, r.available, r.shortage]), [
+  ["rice", 11, 10, 1], ["egg", 4, 3, 1],
+]);
+assert.deepEqual(report.rows[0].plans.map(p => [p.id, p.quantity]), [["p1", 6], ["p2", 5]]);
+assert.equal(kitchenMaterialRequirements(data, "2026-12-22", "2026-12-22").rows[0].shortage, 0);
+assert.equal(kitchenMaterialRequirements(data, "2026-12-25", "2026-12-26").rows.length, 0);
+assert.equal(kitchenMaterialRequirements(data, "2026-12-23", "2026-12-21").validRange, false);
+assert.equal(isKitchenDate("2026-02-30"), false);
+assert.equal(addKitchenDays("2026-12-28", 6), "2027-01-03");
+assert.equal(kitchenToday(new Date("2026-12-21T18:00:00Z")), "2026-12-22");
+assert.equal(kitchenToday(new Date("2026-12-21T18:00:00Z"), "America/New_York"), "2026-12-21");
+const missing = kitchenMaterialRequirements({ ...data, inventory: data.inventory.filter(i => i.id !== "rice") }, "2026-12-21", "2026-12-23");
+assert.equal(missing.rows.find(r => r.id === "rice")?.shortage, null);
+assert.ok(missing.issues.length);
+const missingRecipe = kitchenMaterialRequirements({ ...data, recipes: [] }, "2026-12-21", "2026-12-23");
+assert.equal(missingRecipe.issues.length, 2);
+console.log("Kitchen material requirements tests passed.");

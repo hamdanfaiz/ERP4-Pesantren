@@ -8,6 +8,8 @@ The migration classifies existing recipe ingredients as Kitchen. It stops if an 
 
 The transfer form shows the current category and requires explicit confirmation that the selected item is a kitchen consumable. Changing the selection resets confirmation. The API rejects transfers without this classification. Existing items are never classified by their names alone.
 
+**Kitchen → Kebutuhan Bahan** aggregates planned menus within the selected dates. It shows required quantities, current stock, shortages and the contributing plans. Calculations use the same whole-recipe batches as production. Produced and cancelled plans are excluded because current stock already reflects recorded production. Missing stock or recipe details are flagged for review. This report does not reserve or move stock.
+
 Kitchen and Facilities share the existing category and unit reference catalog and inventory numbering series. Transfers require permissions for both workspaces and create an audit event. Open procurement prevents transfer. No migration or live transfer is performed by the application build.
 
 ## Uploaded card artwork
