@@ -115,6 +115,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "manage-wallet-policy": "Mengubah batas dan status dompet",
   "top-up-wallet": "Mencatat pengisian saldo",
   "print-wallet-card": "Mencetak kartu dompet santri",
+  "manage-wallet-card-designs": "Mengelola desain kartu dompet santri",
   "print-student-card": "Mencetak kartu santri",
   "manage-student-card-designs": "Mengelola desain kartu santri",
   "manage-card-designs": "Mengelola desain kartu alumni",

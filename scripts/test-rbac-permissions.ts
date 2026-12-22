@@ -1678,6 +1678,7 @@ for (const [permission, field] of [
   ["alumni.action.print-card", "alumni.field.student-identifiers"],
   ["alumni.action.manage-card-designs", "alumni.field.student-identifiers"],
   ["cooperative.action.print-wallet-card", "cooperative.field.wallet-identifiers"],
+  ["cooperative.action.manage-wallet-card-designs", "cooperative.field.wallet-identifiers"],
 ]) {
   assert.equal(isRolePermissionAllowed("Admin", permission), true);
   assert.equal(isRolePermissionAllowed("Admin", permission, { [field]: false }), false);

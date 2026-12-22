@@ -78,7 +78,8 @@ const bundle = await build({
       window.lastCardRequest = request;
       return Response.json({version:request.designId ? designs.find(d=>d.id===request.designId).version : 1, design:request.design,
         ...(request.design === "custom" ? {layout:request.layout,artworkHash:request.artworkHash} : {}), institution:"Pesantren Uji",
-        cards:request.sources.map((sourceId,index)=>({kind:"student",sourceId,name:index ? "Santri Kedua" : "Santri Uji",
+        cards:request.sources.map((sourceId,index)=>({kind:parsed.pathname.includes("/wallet/") ? "wallet" : "student",sourceId,
+          ...(parsed.pathname.includes("/wallet/") ? {walletId:sourceId} : {}),name:index ? "Santri Kedua" : "Santri Uji",
           number:index ? "NIS 456" : "NIS 123",hasPhoto:request.photos[index]}))});
     };
     import { Pph21MonthlyEstimator, Pph21AnnualEstimator } from "./src/components/Pph21MonthlyEstimator";
@@ -148,10 +149,12 @@ const bundle = await build({
       approval:{name:"Admin Persetujuan",at:"2026-12-21T00:00:00Z"},
       body:"Dengan hormat,\\n\\nHadir pada hari Senin."},{name:"Pesantren Uji"});
     function PhotoDialogFixture() {
-      const [open, setOpen] = React.useState(false);
-      return <div id="photo-dialog-fixture"><button onClick={()=>setOpen(true)}>Buka kartu</button>
-        {open && <AuthContext.Provider value={{role:"Admin",user:{uid:"admin",tenantId:"tenant"},isAuthenticated:true,isLoading:false}}><PrintableCardsDialog cards={[{kind:"student",sourceId:"a1700000-0000-4000-8000-000000000031",name:"Santri Uji",number:"NIS 123"},
-          {kind:"student",sourceId:"a1700000-0000-4000-8000-000000000032",name:"Santri Kedua",number:"NIS 456"}]} onClose={()=>setOpen(false)} /></AuthContext.Provider>}</div>;
+      const [open, setOpen] = React.useState("");
+      return <div id="photo-dialog-fixture"><button onClick={()=>setOpen("student")}>Buka kartu</button><button onClick={()=>setOpen("wallet")}>Buka kartu dompet</button>
+        {open && <AuthContext.Provider value={{role:"Admin",user:{uid:"admin",tenantId:"tenant"},isAuthenticated:true,isLoading:false}}><PrintableCardsDialog cards={open === "wallet"
+          ? [{kind:"wallet",sourceId:"a1700000-0000-4000-8000-000000000031",walletId:"a1700000-0000-4000-8000-000000000031",name:"Santri Uji",number:"NIS 123"}]
+          : [{kind:"student",sourceId:"a1700000-0000-4000-8000-000000000031",name:"Santri Uji",number:"NIS 123"},
+          {kind:"student",sourceId:"a1700000-0000-4000-8000-000000000032",name:"Santri Kedua",number:"NIS 456"}]} onClose={()=>setOpen("")} /></AuthContext.Provider>}</div>;
     }
     createRoot(document.getElementById("root")).render(<>
       <div id="dashboard-export-fixture"><ReportDownloads table={dashboard} filename="ringkasan-dashboard" printable /></div>
@@ -480,6 +483,23 @@ try {
   await wait(() => evaluate('Boolean(document.querySelector(\'iframe[title="Cetak kartu"]\'))'), "Cetak desain tersimpan");
   await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').contentWindow.print=()=>{}');
   assert.ok(await evaluate('Boolean(window.lastCardRequest.designId)'));
+  await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').remove(); document.querySelector(\'[aria-label="Pratinjau kartu"] button\').click()');
+  await evaluate('document.querySelectorAll("#photo-dialog-fixture button")[1].click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'[aria-label="Pratinjau kartu"] select\'))'), "Dialog kartu dompet");
+  await evaluate(`(() => { const s=document.querySelector('[aria-label="Pratinjau kartu"] select');
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(s,"custom"); s.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await wait(() => evaluate('Boolean(document.querySelector(\'[aria-label="Pratinjau kartu"] input[type="file"]\'))'), "Desain kartu dompet");
+  assert.ok(await evaluate(`(() => { const label=[...document.querySelectorAll('[aria-label="Pratinjau kartu"] label')].find(l=>l.textContent.trim()==="QR");
+    return !!label?.querySelector('input:checked:disabled'); })()`));
+  await evaluate(`(async () => {const canvas=document.createElement("canvas");canvas.width=160;canvas.height=100;
+    const blob=await new Promise(r=>canvas.toBlob(r,"image/png")); const files=new DataTransfer(); files.items.add(new File([blob],"dompet.png",{type:"image/png"}));
+    const input=document.querySelector('[aria-label="Pratinjau kartu"] input[type="file"]');input.files=files.files;input.dispatchEvent(new Event("change",{bubbles:true}));})()`);
+  await wait(() => evaluate('Boolean(document.querySelector(\'[aria-label="Pratinjau kartu"] .erp-card-custom svg\'))'), "QR kartu dompet");
+  assert.equal(await evaluate('document.querySelectorAll(\'[aria-label="Pratinjau kartu"] .erp-card-custom svg\').length'), 1);
+  await evaluate('[...document.querySelectorAll(\'[aria-label="Pratinjau kartu"] button\')].find(b=>b.textContent.startsWith("Cetak 1 kartu")).click()');
+  await wait(() => evaluate('Boolean(document.querySelector(\'iframe[title="Cetak kartu"]\'))'), "Cetak kartu dompet");
+  await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').contentWindow.print=()=>{}');
+  assert.ok(await evaluate('window.lastCardRequest.design==="custom" && window.lastCardRequest.layout.qr.visible'));
   await evaluate('document.querySelector(\'iframe[title="Cetak kartu"]\').remove(); document.querySelector(\'[aria-label="Pratinjau kartu"] button\').click()');
   // Exercise controlled tax forms in an isolated browser, without calling an API.
   async function exerciseTaxForm(config) {

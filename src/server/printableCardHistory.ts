@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { isCardLayout } from "../lib/printableCardLayout";
+import { isCardLayout, isWalletCardLayout } from "../lib/printableCardLayout";
 
 export class PrintableCardHistoryError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -33,7 +33,7 @@ export async function recordPrintableCards(tenantId: string, actorId: string, ki
     throw new PrintableCardHistoryError(400, "Data kartu tidak valid.");
   }
   if (input.design === "custom") {
-    if (kind === "wallet" || !isCardLayout(input.layout) || !input.layout.name.visible || !input.layout.number.visible
+    if (!isCardLayout(input.layout) || !input.layout.name.visible || !input.layout.number.visible || (kind === "wallet" && !isWalletCardLayout(input.layout))
       || typeof input.artworkHash !== "string" || !/^[a-f0-9]{64}$/.test(input.artworkHash))
       throw new PrintableCardHistoryError(400, "Desain kartu tidak valid.");
     if (input.designId !== undefined && (typeof input.designId !== "string" || !uuid.test(input.designId)))
