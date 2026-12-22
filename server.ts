@@ -2590,7 +2590,7 @@ async function startServer() {
           requireGeneralAffairsPermission(actor, permission);
         if (req.body?.payload?.classification !== "kitchen-consumable")
           return res.status(400).json({ error: "Konfirmasikan bahwa barang merupakan bahan habis pakai dapur." });
-        return res.json(await transferGaInventoryToKitchen(actor.tenantId, actor.uid, req.body.payload.itemId, req.body.requestId));
+        return res.json(await transferGaInventoryToKitchen(actor.tenantId, actor.uid, req.body.payload.itemId, req.body.requestId, req.body.payload.categoryId));
       }
       if (action === "stock-create" || action === "stock-adjust") {
         requireGeneralAffairsPermission(actor, "ga.tab.kitchen");
@@ -5012,7 +5012,7 @@ async function startServer() {
     marketplace_product_category: "marketplace", cooperative_product_category: "cooperative",
     cooperative_supplier_category: "cooperative", library_book_category: "library",
     healthcare_medicine_category: "healthcare", healthcare_medicine_unit: "healthcare",
-    ga_asset_category: "ga", ga_inventory_category: "ga", ga_inventory_unit: "ga",
+    ga_asset_category: "ga", ga_inventory_category: "ga", ga_inventory_unit: "ga", kitchen_inventory_category: "ga",
   };
   const referenceDomainRuntimeEnabled: Record<string, boolean> = {
     academic_subject: academicRuntimeEnabled, academic_curriculum: academicRuntimeEnabled,
@@ -5024,6 +5024,7 @@ async function startServer() {
     library_book_category: libraryRuntimeEnabled, healthcare_medicine_category: healthcareRuntimeEnabled,
     healthcare_medicine_unit: healthcareRuntimeEnabled, ga_asset_category: generalAffairsRuntimeEnabled,
     ga_inventory_category: generalAffairsRuntimeEnabled, ga_inventory_unit: generalAffairsRuntimeEnabled,
+    kitchen_inventory_category: generalAffairsRuntimeEnabled,
   };
   const requireReferenceDomainRuntimeEnabled = (domainValue: unknown) => {
     const domain = String(domainValue || "");
@@ -5080,6 +5081,11 @@ async function startServer() {
         || !isRolePermissionAllowed(profile.role as UserRole, "ga.action.manage-assets", profile.modulePermissions))) {
       throw new SupabaseReferenceCatalogError(403, "Pengelolaan kategori aset tidak diberikan kepada akun ini.");
     }
+    if (domain === "kitchen_inventory_category"
+      && (!isRolePermissionAllowed(profile.role as UserRole, "ga.tab.kitchen", profile.modulePermissions)
+        || !isRolePermissionAllowed(profile.role as UserRole, "ga.action.manage-kitchen", profile.modulePermissions))) {
+      throw new SupabaseReferenceCatalogError(403, "Pengelolaan kategori bahan Kitchen tidak diberikan kepada akun ini.");
+    }
     if (["ga_inventory_category", "ga_inventory_unit"].includes(domain)
       && (!isRolePermissionAllowed(profile.role as UserRole, "ga.tab.inventory", profile.modulePermissions)
         || !isRolePermissionAllowed(profile.role as UserRole, "ga.action.manage-inventory", profile.modulePermissions))) {
@@ -5131,6 +5137,10 @@ async function startServer() {
       if (["ga_inventory_category", "ga_inventory_unit"].includes(domain)
         && !isRolePermissionAllowed(profile.role as UserRole, "ga.tab.inventory", profile.modulePermissions)) {
         throw new SupabaseOnboardingError(403, "Referensi inventaris tidak diberikan kepada akun ini.");
+      }
+      if (domain === "kitchen_inventory_category"
+        && !isRolePermissionAllowed(profile.role as UserRole, "ga.tab.kitchen", profile.modulePermissions)) {
+        throw new SupabaseOnboardingError(403, "Kategori bahan Kitchen tidak diberikan kepada akun ini.");
       }
       if (domain === "cooperative_product_category" && !isRolePermissionAllowed(profile.role as UserRole, "cooperative.tab.inventory", profile.modulePermissions)) {
         throw new SupabaseOnboardingError(403, "Kategori produk koperasi tidak diberikan kepada akun ini.");

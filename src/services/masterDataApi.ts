@@ -23,7 +23,8 @@ export type SupabaseReferenceDomain =
   | "healthcare_medicine_unit"
   | "ga_asset_category"
   | "ga_inventory_category"
-  | "ga_inventory_unit";
+  | "ga_inventory_unit"
+  | "kitchen_inventory_category";
 
 export type SupabaseReferenceItem = {
   id: string;

@@ -64,13 +64,16 @@ try {
   const mutate = (payload, requestId = randomUUID(), access = token, status = 200) =>
     call('/api/ga/kitchen', access, { requestId, payload }, status);
   const refs = await admin.from('tenant_reference_items').select('id,domain,code').eq('tenant_id', id)
-    .in('domain', ['ga_inventory_category', 'ga_inventory_unit']).in('code', ['ATK', 'PCS']);
+    .in('domain', ['ga_inventory_category', 'kitchen_inventory_category', 'ga_inventory_unit']).in('code', ['ATK', 'PCS', 'BAHAN_PANGAN']);
   assert.ok(!refs.error, 'Synthetic references unavailable.');
   const category = refs.data.find(r => r.domain === 'ga_inventory_category' && r.code === 'ATK');
+  const kitchenCategory = refs.data.find(r => r.domain === 'kitchen_inventory_category' && r.code === 'BAHAN_PANGAN');
   const unit = refs.data.find(r => r.domain === 'ga_inventory_unit' && r.code === 'PCS');
-  assert.ok(category && unit);
+  assert.ok(category && kitchenCategory && unit);
   const inventory = await mutate({ action: 'stock-create', item: { action: 'create',
-    categoryReferenceId: category.id, unitReferenceId: unit.id, name: 'Bahan UAT', initialQuantity: 10, minimumQuantity: 0, unitCost: 0, location: 'Dapur UAT' } });
+    categoryReferenceId: kitchenCategory.id, unitReferenceId: unit.id, name: 'Bahan UAT', initialQuantity: 10, minimumQuantity: 0, unitCost: 0, location: 'Dapur UAT' } });
+  await mutate({ action: 'stock-create', item: { action: 'create', categoryReferenceId: category.id, unitReferenceId: unit.id,
+    name: 'Kategori Facilities ditolak', initialQuantity: 1, minimumQuantity: 0 } }, randomUUID(), token, 400);
   const facilities = await call('/api/ga/assets-snapshot', token);
   assert.ok(Array.isArray(facilities.inventory) && !facilities.inventory.some(item => item.id === inventory.id), 'Kitchen stock must not appear in Facilities.');
   const generalItem = name => call('/api/ga/inventory', token, { action: 'create', clientRequestId: randomUUID(),
@@ -80,7 +83,7 @@ try {
   assert.ok(candidates.records.some(item => item.id === ingredient.id && item.category), 'Transfer candidates include their category.');
   await mutate({ action: 'stock-transfer', itemId: equipment.id }, randomUUID(), token, 400);
   await mutate({ action: 'stock-transfer', itemId: ingredient.id, classification: 'kitchen-consumable' }, randomUUID(), denied, 403);
-  const transferId = randomUUID(), transfer = { action: 'stock-transfer', itemId: ingredient.id, classification: 'kitchen-consumable' };
+  const transferId = randomUUID(), transfer = { action: 'stock-transfer', itemId: ingredient.id, categoryId: kitchenCategory.id, classification: 'kitchen-consumable' };
   await mutate(transfer, transferId);
   await mutate(transfer, transferId);
   const remaining = await call('/api/ga/assets-snapshot', token);

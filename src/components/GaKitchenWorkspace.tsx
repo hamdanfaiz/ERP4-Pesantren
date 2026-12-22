@@ -5,6 +5,7 @@ import { isRolePermissionAllowed } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { toERPUserMessage } from "../utils/userMessages";
 import { ERPSectionNavigation } from "./ERPSectionNavigation";
+import { SupabaseModuleReferenceSettings } from "./SupabaseReferenceCatalogManager";
 import { addKitchenDays, kitchenMaterialRequirements, kitchenToday } from "../lib/kitchenMaterialRequirements";
 
 type Item = { id: string; item_code: string; name: string; unit: string; quantity: number; category?: string };
@@ -58,6 +59,7 @@ export function GaKitchenWorkspace() {
   const [adjustItem, setAdjustItem] = useState(""), [adjustDelta, setAdjustDelta] = useState(""), [adjustReason, setAdjustReason] = useState("");
   const [candidates, setCandidates] = useState<Item[] | null>(null), [transferItem, setTransferItem] = useState("");
   const [isKitchenConsumable, setIsKitchenConsumable] = useState(false);
+  const [transferCategory, setTransferCategory] = useState("");
   const refresh = useCallback(async () => { setData(await request()); }, []);
   useEffect(() => {
     let active = true;
@@ -76,7 +78,7 @@ export function GaKitchenWorkspace() {
       if (payload.action === "plan") { setRecipeId(""); setPortions("1"); }
       if (payload.action === "stock-create") { setStockName(""); setCategoryId(""); setUnitId(""); setInitialStock("0"); setMinimumStock("0"); }
       if (payload.action === "stock-adjust") { setAdjustItem(""); setAdjustDelta(""); setAdjustReason(""); }
-      if (payload.action === "stock-transfer") { setCandidates(null); setTransferItem(""); setIsKitchenConsumable(false); }
+      if (payload.action === "stock-transfer") { setCandidates(null); setTransferItem(""); setIsKitchenConsumable(false); setTransferCategory(""); }
       setNotice("Perubahan berhasil disimpan.");
       await refresh();
     } catch (e) { setError(toERPUserMessage(e, "Perubahan dapur belum dapat disimpan.")); }
@@ -121,6 +123,7 @@ export function GaKitchenWorkspace() {
         </div>)}
       </div>
       {can("ga.action.manage-kitchen") && <>
+        <SupabaseModuleReferenceSettings domains={["kitchen_inventory_category"]} label="Pengaturan kategori bahan Kitchen" />
         <form className={panel} onSubmit={e => {
           e.preventDefault();
           if (!stockName.trim() || !categoryId || !unitId || !/^\d+$/.test(initialStock) || !/^\d+$/.test(minimumStock)) { setError("Lengkapi data bahan dan jumlah stok."); return; }
@@ -152,8 +155,13 @@ export function GaKitchenWorkspace() {
             </select>
             {transferItem && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={isKitchenConsumable}
               onChange={e => setIsKitchenConsumable(e.target.checked)} />Barang ini bahan makanan atau bahan habis pakai dapur. Peralatan dapur tetap di Facilities.</label>}
-            <button type="button" className={button} disabled={!transferItem || !isKitchenConsumable || busy} onClick={() => {
-              if (window.confirm("Pindahkan bahan dan saldo stoknya ke Kitchen? Riwayat tetap tersimpan.")) void send({ action: "stock-transfer", itemId: transferItem, classification: "kitchen-consumable" });
+            {transferItem && <label className="grid gap-1 text-sm">Kategori bahan Kitchen
+              <select className={field} value={transferCategory} onChange={e => setTransferCategory(e.target.value)}>
+                <option value="">Pilih kategori bahan</option>{data.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>}
+            <button type="button" className={button} disabled={!transferItem || !isKitchenConsumable || !transferCategory || busy} onClick={() => {
+              if (window.confirm("Pindahkan bahan dan saldo stoknya ke Kitchen? Riwayat tetap tersimpan.")) void send({ action: "stock-transfer", itemId: transferItem, categoryId: transferCategory, classification: "kitchen-consumable" });
             }}>Pindahkan ke Kitchen</button>
           </>}
         </div>}

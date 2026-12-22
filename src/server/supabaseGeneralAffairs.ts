@@ -126,7 +126,7 @@ export async function getGaKitchenSnapshot(tenantIdentifier: string) {
     boundedRows("ga_kitchen_recipes", tenantId, "id,name,yield_portions,allergens,allergen_reviewed,active", "name.asc,id.asc", 5000),
     boundedRows("ga_kitchen_ingredients", tenantId, "recipe_id,item_id,quantity", "recipe_id.asc,item_id.asc", 10000),
     boundedRows("ga_kitchen_plans", tenantId, "id,recipe_id,planned_on,meal,portions,status,completed_at", "planned_on.desc,id.desc", 5000),
-    listSupabaseReferenceItems(tenantId, "ga_inventory_category"),
+    listSupabaseReferenceItems(tenantId, "kitchen_inventory_category"),
     listSupabaseReferenceItems(tenantId, "ga_inventory_unit"),
   ]);
   return { inventory: inventory.filter(item => item.status === "active"), recipes, ingredients, plans, categories, units };
@@ -150,11 +150,11 @@ export async function listKitchenTransferCandidates(tenantIdentifier: string) {
   return rows;
 }
 
-export async function transferGaInventoryToKitchen(tenantId: string, actorId: string, itemId: unknown, requestId: unknown) {
-  if (!uuid(tenantId) || !uuid(actorId) || !uuid(itemId) || !uuid(requestId))
+export async function transferGaInventoryToKitchen(tenantId: string, actorId: string, itemId: unknown, requestId: unknown, categoryId: unknown) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(itemId) || !uuid(requestId) || !uuid(categoryId))
     throw new SupabaseGeneralAffairsError(400, "Permintaan pemindahan tidak valid.");
   return request("/rest/v1/rpc/transfer_ga_inventory_to_kitchen", { method: "POST",
-    body: JSON.stringify({ t: tenantId, a: actorId, i: itemId, req: requestId }) });
+    body: JSON.stringify({ t: tenantId, a: actorId, i: itemId, req: requestId, category_id: categoryId }) });
 }
 
 export async function manageSupabaseGeneralAffairsFacility(tenantId: string, actorId: string, item: Row) {
@@ -195,7 +195,7 @@ export async function manageSupabaseGeneralAffairsInventory(tenantId: string, ac
     if (!Object.hasOwn(item, "unitCost")) normalizedItem = { ...item, unitCost: String(rows[0].unit_cost ?? 0) };
   }
   const [categories, units] = await Promise.all([
-    listSupabaseReferenceItems(tenantId, "ga_inventory_category"),
+    listSupabaseReferenceItems(tenantId, scope === "kitchen" ? "kitchen_inventory_category" : "ga_inventory_category"),
     listSupabaseReferenceItems(tenantId, "ga_inventory_unit"),
   ]);
   const category = categories.find((reference) => reference.id === item.categoryReferenceId);
