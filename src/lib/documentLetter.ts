@@ -16,6 +16,7 @@ export type DocumentLetter = {
   approval?: { name: string; at: string } | null;
   signatory?: { id: string; name: string } | null;
   unitLetterhead?: LetterheadUnit | null;
+  publicationLetterhead?: ReportLetterhead | null;
 };
 export type LetterheadUnit = { id: string; name: string; location: string };
 
@@ -30,6 +31,7 @@ export function unitReportLetterhead(unit: LetterheadUnit): ReportLetterhead {
 }
 
 export function documentLetterTable(letter: DocumentLetter, letterhead: ReportLetterhead | undefined): ExportTable {
+  letterhead = letter.publicationLetterhead || letterhead;
   if (letter.status !== "approved" || !letter.version || !letter.body?.trim() || !letterhead) {
     throw new Error("Surat harus disetujui dan kop lembaga tersedia sebelum dicetak.");
   }

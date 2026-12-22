@@ -28,6 +28,10 @@ const testLetter: DocumentLetter = { documentId: "uji", number: "001/UJI", subje
   date: "2026-12-21", sender: "Pimpinan", recipient: "Wali", status: "approved", version: 1,
   template: "invitation", body: "Dengan hormat,\n\nHadir pada hari Senin." };
 const letterTable = documentLetterTable(testLetter, { name: "Pesantren Uji" });
+assert.equal(documentLetterTable({ ...testLetter, publicationLetterhead: { name: "Kop Terbit", logoUrl: "/logo-lama.png" } },
+  { name: "Kop Baru" }).letterhead?.name, "Kop Terbit");
+assert.equal(documentLetterTable({ ...testLetter, publicationLetterhead: { name: "Kop Terbit", logoUrl: "/logo-lama.png" } },
+  undefined).letterhead?.logoUrl, "/logo-lama.png");
 assert.equal(letterTable.letter?.body, testLetter.body);
 assert.equal(documentLetterTable({ ...testLetter, signatory: { id: "uji", name: "Admin Uji" } },
   { name: "Pesantren Uji" }).letter?.signatoryName, "Admin Uji");

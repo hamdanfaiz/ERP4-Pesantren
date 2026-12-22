@@ -46,6 +46,14 @@ SELECT throws_ok($q$SELECT public.save_tenant_letter_with_letterhead('e2000000-0
  'e2000000-0000-4000-8000-000000000011','admin','e2000000-0000-4000-8000-000000000022',
  'e2000000-0000-4000-8000-000000000023',0,'custom','Isi surat',NULL,NULL,NULL)$q$,
  '23514','Kop surat bertentangan','retry cannot change header');
+SELECT public.transition_tenant_document('e2000000-0000-4000-8000-000000000001',
+ 'e2000000-0000-4000-8000-000000000011','admin','e2000000-0000-4000-8000-000000000022','in_review',NULL);
+SELECT public.transition_tenant_document('e2000000-0000-4000-8000-000000000001',
+ 'e2000000-0000-4000-8000-000000000011','admin','e2000000-0000-4000-8000-000000000022','approved',NULL);
+SELECT is((SELECT letterhead->>'name' FROM public.document_letter_approval_imprints
+ WHERE document_id='e2000000-0000-4000-8000-000000000022'),'Unit A','approval retains selected unit letterhead');
+SELECT is((SELECT letterhead->>'address' FROM public.document_letter_approval_imprints
+ WHERE document_id='e2000000-0000-4000-8000-000000000022'),'Alamat A','unit address retained');
 RESET ROLE;
 UPDATE public.organization_units SET name='Nama Baru' WHERE id='e2000000-0000-4000-8000-000000000031';
 SELECT is((SELECT unit_name FROM public.document_letter_unit_letterheads WHERE document_id='e2000000-0000-4000-8000-000000000022'),
