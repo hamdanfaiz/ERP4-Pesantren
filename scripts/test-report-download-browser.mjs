@@ -23,6 +23,9 @@ const bundle = await build({
     import { TahfidzRankingExport } from "./src/components/TahfidzRankingExport";
     import { academicClassReportCards, academicReportCardTable, academicReportCardPreviewTable, withAcademicReportLetterhead } from "./src/lib/academicReportExport";
     import { AcademicReportCardPreview } from "./src/components/AcademicReportCardPreview";
+    import { SupabaseAcademicPortal } from "./src/pages/SupabaseAcademicPortal";
+    import { AuthContext } from "./src/contexts/AuthContext";
+    import { supabase } from "./src/utils/supabase";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
     import { printReport, printReports } from "./src/utils/printReport";
@@ -33,7 +36,20 @@ const bundle = await build({
     import { reportLetterhead, entityReportLetterhead } from "./src/utils/reportLetterhead";
     import { PrintableCardFace, PrintableCardsDialog, cardStyles, printCardGrid } from "./src/components/PrintableCardsDialog";
     const originalFetch = window.fetch.bind(window);
+    supabase.auth.getSession = async () => ({data:{session:{access_token:"fixture",user:{id:"guardian"}}},error:null});
     window.fetch = async (url, options) => {
+      if (typeof url === "string" && url.startsWith("/api/academic/portal")) {
+        const selected = new URL(url, location.origin).searchParams.get("studentId") || "student-a";
+        return Response.json({ students:[{id:"student-a",name:"Nama Kini",nis:"123",className:"Kelas Kini"},
+          {id:"student-b",name:"Santri Kedua",nis:"456",className:"Kelas B"}], selectedStudentId:selected,
+          assessments:[],hasMore:false,reportCards:selected === "student-a" ? [{
+            id:"report-a",termName:"Semester Kini",startsOn:"2026-01-01",endsOn:"2026-06-30",threshold:75,
+            comment:"Catatan terbit",publishedAt:"2026-07-01",lines:[{subject:"Fikih",assessmentType:"Ujian",
+              category:"Pengetahuan",score:85,remedialStatus:"None"}],
+            publicationIdentity:{version:2,studentName:"Nama Terbit",nis:"123",className:"Kelas Terbit",
+              termName:"Semester Terbit",letterhead:{name:"Kop Terbit"},template:{title:"Rapor Resmi",footer:"Disahkan",showFollowUp:true}}
+          }] : [] });
+      }
       if (typeof url !== "string" || !url.startsWith("/api/printable-cards/")) return originalFetch(url, options);
       const originalId="a1700000-0000-4000-8000-000000000041";
       const originalCard={kind:"student",sourceId:"a1700000-0000-4000-8000-000000000031",name:"Santri Historis",number:"NIS 123",hasPhoto:false};
@@ -126,6 +142,8 @@ const bundle = await build({
         onAccount={entry=>{window.selectedFinancialAccount=entry.account}} /></div>
       <PhotoDialogFixture />
       <AcademicPreviewFixture />
+      <div id="academic-portal-fixture"><AuthContext.Provider value={{role:"Walisantri",user:{tenantId:"tenant"},
+        isAuthenticated:true,isLoading:false}}><SupabaseAcademicPortal /></AuthContext.Provider></div>
       <div id="letter-preview"><LetterPrintPreview letterhead={branded} title="Pratinjau Uji" number="001/UJI"
         recipient="Wali Uji" body={"Isi <b>surat</b>"} approvedBy="Admin Persetujuan" /></div>
       <div id="unit-preview"><LetterPrintPreview letterhead={unitHead} title="Surat Unit" body="Isi unit" /></div>
@@ -233,6 +251,26 @@ try {
   await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  await wait(() => evaluate('Boolean(document.querySelector("#academic-portal-fixture article button")?.textContent.includes("Lihat rapor"))'), "Rapor portal wali");
+  await evaluate('document.querySelector("#academic-portal-fixture article button").click()');
+  await wait(() => evaluate('Boolean(document.querySelector("dialog[open]"))'), "Pratinjau rapor wali");
+  const portalPreview = await evaluate('document.querySelector("dialog[open]").textContent');
+  assert.match(portalPreview, /Nama Terbit/); assert.match(portalPreview, /Kop Terbit/); assert.match(portalPreview, /Rapor Resmi/);
+  await evaluate('[...document.querySelector("dialog[open]").querySelectorAll("button")].find(b=>b.textContent==="Unduh Excel").click()');
+  const portalExcel = path.join(profile, "rapor-akademik-report-a.xlsx");
+  await wait(() => existsSync(portalExcel) && readFileSync(portalExcel).length > 100, "Excel rapor wali");
+  const portalSheet = strFromU8(unzipSync(readFileSync(portalExcel))["xl/worksheets/sheet1.xml"]);
+  assert.match(portalSheet, /Nama Terbit/); assert.match(portalSheet, /Kop Terbit/);
+  await evaluate('[...document.querySelector("dialog[open]").querySelectorAll("button")].find(b=>b.textContent==="Unduh PDF").click()');
+  const portalPdf = path.join(profile, "rapor-akademik-report-a.pdf");
+  await wait(() => existsSync(portalPdf) && readFileSync(portalPdf).length > 100, "PDF rapor wali");
+  assert.equal(readFileSync(portalPdf).subarray(0, 4).toString(), "%PDF");
+  await evaluate('[...document.querySelector("dialog[open]").querySelectorAll("button")].find(b=>b.textContent==="Cetak").click(); document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentWindow.print=()=>{}');
+  assert.match(await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent'), /Nama Terbit/);
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove(); document.querySelector("dialog[open] button").click()');
+  await evaluate('(() => {const s=document.querySelector("#academic-portal-student"); s.value="student-b"; s.dispatchEvent(new Event("change",{bubbles:true}));})()');
+  await wait(() => evaluate('document.querySelector("#academic-portal-fixture").textContent.includes("Belum ada rapor yang diterbitkan")'), "Pergantian santri portal");
+  assert.equal(await evaluate('Boolean(document.querySelector("#academic-portal-fixture article button"))'), false);
   await evaluate('document.querySelector(\'#financial-source-fixture [aria-label="Lihat rincian Laba / rugi"]\').click()');
   await wait(() => evaluate('Boolean(document.querySelector(\'#financial-source-fixture [aria-label="Rincian sumber ringkasan"]\'))'), "Rincian grafik keuangan");
   assert.match(await evaluate('document.querySelector(\'#financial-source-fixture [aria-label="Rincian sumber ringkasan"]\').textContent'), /Pendapatan.*Beban/);
