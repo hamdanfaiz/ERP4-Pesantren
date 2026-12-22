@@ -55,3 +55,11 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 ## Bukti terakhir
 
 [PR #562](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/562) menambah pengaturan widget per akun dan tenant. CI [database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51186449259) dan [replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51186449260) lulus. Penerimaan pada lembaga pilot tetap perlu dicatat.
+
+## Bukti otomatis dan kesiapan staging
+
+[CI PR #563](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51190560505) lulus untuk build, migrasi, API dan pgTAP. Langkah UAT sintetis mencakup Data Induk, Akademik, Alumni, Komunikasi, UKS, Asrama, SDM, Keuangan, unit, aset, relasi, inventaris, Marketplace, pengadaan, Kitchen, Analitik, Laundry, LMS dan Tahsin. Pemeriksaan browser mencakup navigasi, laporan keuangan serta izin role, tab dan field. Langkah ini membuktikan skenario yang dijalankan CI, sementara penerimaan lembaga dan skenario lain tetap terbuka.
+
+Pemeriksaan katalog VQE `vqemuyzveuirlkvdggjd` secara baca-saja menemukan kolom `profiles.dashboard_layout` belum ada dan versi migrasi `20270821000000` belum tercatat. Pengaturan widget dari PR #562 belum siap diuji simpan–baca pada VQE saat pemeriksaan. Tidak ada perubahan database yang dilakukan.
+
+Sebelum UAT widget pada staging, cocokkan commit aplikasi dan ledger migrasi, jalankan preflight serta rehearsal terisolasi, dan tinjau rencana penerapan ke VQE. Setelah penerapan yang disetujui, uji simpan–baca, pembatasan akun dan tenant, serta pemulihan pengaturan. Catat commit dan hasil aktual. Production memerlukan rencana penerapan tersendiri.
