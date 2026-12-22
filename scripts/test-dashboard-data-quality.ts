@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { dashboardDataQuality } from "../src/utils/dashboardDataQuality";
 import { dashboardReportTable } from "../src/utils/dashboardReportExport";
-import { dashboardLayoutKey, defaultDashboardLayout, moveDashboardWidget, normalizeDashboardLayout } from "../src/lib/dashboardLayout";
+import { defaultDashboardLayout, isDashboardLayout, moveDashboardWidget, normalizeDashboardLayout } from "../src/lib/dashboardLayout";
 
 const layout = defaultDashboardLayout();
 assert.equal(layout.length, 9);
-assert.equal(dashboardLayoutKey("tenant-a", "user-a") === dashboardLayoutKey("tenant-b", "user-a"), false);
-assert.equal(dashboardLayoutKey("tenant-a", undefined), null);
+assert.equal(isDashboardLayout(layout), true);
+assert.equal(isDashboardLayout(layout.map(item => ({ ...item, visible: false }))), false);
+assert.equal(isDashboardLayout([...layout.slice(1), layout[1]]), false);
 const moved = moveDashboardWidget(layout, "students", "admissions");
 assert.equal(moved[0].id, "students"); assert.equal(layout[0].id, "admissions");
 const normalized = normalizeDashboardLayout([{ id: "students", visible: false, width: 4 },

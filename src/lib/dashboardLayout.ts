@@ -40,6 +40,14 @@ export function moveDashboardWidget(items: DashboardLayoutItem[], id: DashboardW
   return next;
 }
 
-export function dashboardLayoutKey(tenantId?: string, userId?: string) {
-  return tenantId && userId ? `erp4.dashboard.layout.v1:${encodeURIComponent(tenantId)}:${encodeURIComponent(userId)}` : null;
+export function isDashboardLayout(value: unknown): value is DashboardLayoutItem[] {
+  if (!Array.isArray(value) || value.length !== DASHBOARD_WIDGETS.length) return false;
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Object.keys(item).some(key => !["id", "visible", "width"].includes(key))
+      || !DASHBOARD_WIDGETS.some(widget => widget.id === item.id) || seen.has(item.id)
+      || typeof item.visible !== "boolean" || ![1, 2, 4].includes(item.width)) return false;
+    seen.add(item.id);
+  }
+  return value.some(item => item.visible);
 }

@@ -37,3 +37,9 @@ Memberikan pandangan (*helicopter view*) yang komprehensif, real-time, dan mudah
 
 - **Executive AI Insight (powered by Gemini):** Sistem dapat secara otomatis menghasilkan 1 paragraf narasi analitik untuk pimpinan (misal: *"Tingkat keterlambatan pembayaran bulan ini turun 10%, namun terdapat lonjakan santri sakit di Asrama C. Disarankan mengecek unit UKS."*).
 - **Customizable Dashboard Layout:** Pengguna level tinggi dapat mengatur widget mana yang tampil, men-sekalakan ulang (*resize*) chart, dan mengatur *drag-and-drop* preferensi tampilan dashboard.
+
+## Pengaturan widget dashboard
+
+Admin dengan akses dashboard dapat memilih widget, mengubah ukuran dan mengurutkannya melalui seret atau tombol panah. Pengaturan disimpan per akun dan lembaga melalui API dashboard. Widget yang tidak diizinkan tetap tidak ditampilkan. Pilih **Pulihkan bawaan** lalu **Simpan** untuk mengembalikan susunan awal.
+
+Penyimpanan memerlukan migrasi `20270821000000_dashboard_widget_preferences.sql` dan runtime dashboard aktif. Penerapan migrasi di lingkungan tujuan mengikuti prosedur deployment lembaga.

@@ -1,19 +1,34 @@
-import React, { useState, type ReactNode } from "react";
+import React, { useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, GripVertical, Settings2 } from "lucide-react";
-import { DASHBOARD_WIDGETS, dashboardLayoutKey, defaultDashboardLayout, moveDashboardWidget, normalizeDashboardLayout,
+import { DASHBOARD_WIDGETS, defaultDashboardLayout, isDashboardLayout, moveDashboardWidget, normalizeDashboardLayout,
   type DashboardLayoutItem, type DashboardWidgetId, type DashboardWidgetWidth } from "../lib/dashboardLayout";
+import { getAccessToken } from "../authSession";
 
 export function DashboardWidgetLayout({ tenantId, userId, widgets }: {
   tenantId?: string; userId?: string; widgets: Partial<Record<DashboardWidgetId, ReactNode>>;
 }) {
-  const key = dashboardLayoutKey(tenantId, userId);
-  const [layout, setLayout] = useState(() => {
-    try { return normalizeDashboardLayout(key ? JSON.parse(localStorage.getItem(key) || "null") : null); }
-    catch { return defaultDashboardLayout(); }
-  });
+  const [layout, setLayout] = useState(defaultDashboardLayout);
   const [draft, setDraft] = useState<DashboardLayoutItem[] | null>(null);
   const [dragged, setDragged] = useState<DashboardWidgetId | null>(null);
   const [notice, setNotice] = useState("");
+  const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!tenantId || !userId) return;
+    const controller = new AbortController();
+    setReady(false); setNotice(""); setDraft(null); setLayout(defaultDashboardLayout());
+    void (async () => {
+      try {
+        const token = await getAccessToken();
+        const response = await fetch("/api/dashboard/layout", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal });
+        const payload = await response.json();
+        if (!response.ok || !(payload.layout === null || isDashboardLayout(payload.layout))) throw new Error();
+        if (!controller.signal.aborted) { setLayout(normalizeDashboardLayout(payload.layout)); setReady(true); }
+      } catch { if (!controller.signal.aborted) setNotice("Pengaturan dashboard belum dapat dimuat."); }
+    })();
+    return () => controller.abort();
+  }, [tenantId, userId, attempt]);
   const available = (item: DashboardLayoutItem) => widgets[item.id] != null;
   const editable = draft?.filter(available) || [];
   const displayed = layout.filter(item => available(item) && item.visible);
@@ -23,16 +38,22 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets }: {
   function move(id: DashboardWidgetId, target: DashboardWidgetId) {
     setDraft(current => current ? moveDashboardWidget(current, id, target) : null);
   }
-  function save() {
-    if (!draft || !draft.some(item => available(item) && item.visible)) return;
-    setLayout(draft); setDraft(null);
+  async function save() {
+    if (!draft || !userId || saving || !draft.some(item => available(item) && item.visible)) return;
+    setSaving(true); setNotice("");
     try {
-      if (!key) throw new Error("no key");
-      localStorage.setItem(key, JSON.stringify(draft)); setNotice("Tampilan dashboard disimpan di perangkat ini.");
-    } catch { setNotice("Tampilan diterapkan untuk sesi ini. Penyimpanan perangkat tidak tersedia."); }
+      const token = await getAccessToken();
+      const response = await fetch("/api/dashboard/layout", { method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, layout: draft }) });
+      const payload = await response.json();
+      if (!response.ok || !isDashboardLayout(payload.layout)) throw new Error();
+      setLayout(payload.layout); setDraft(null); setNotice("Tampilan dashboard berhasil disimpan.");
+    } catch { setNotice("Tampilan dashboard belum dapat disimpan. Silakan coba kembali."); }
+    finally { setSaving(false); }
   }
   return <section className="space-y-4" aria-label="Widget dashboard">
-    {key && <div className="flex justify-end"><button type="button" onClick={() => { setDraft(layout); setNotice(""); }}
+    {tenantId && userId && <div className="flex justify-end">{!ready && notice && <button type="button" onClick={() => setAttempt(value => value + 1)} className="px-3 text-sm underline">Coba lagi</button>}
+      <button type="button" disabled={!ready || saving} onClick={() => { setDraft(layout); setNotice(""); }}
       className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700"><Settings2 size={16} /> Atur dashboard</button></div>}
     {notice && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{notice}</p>}
     {draft && <section aria-label="Pengaturan widget" className="space-y-3 rounded-xl border border-slate-300 p-4 dark:border-slate-700">
@@ -55,7 +76,7 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets }: {
         <button type="button" aria-label={`Turunkan ${item.id}`} disabled={index === editable.length - 1} onClick={() => move(item.id, editable[index + 1].id)} className="p-2 disabled:opacity-30"><ArrowDown size={16} /></button>
       </li>)}</ul>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!editable.some(item => item.visible)} onClick={save} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Simpan</button>
+        <button type="button" disabled={saving || !editable.some(item => item.visible)} onClick={() => void save()} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Menyimpan…" : "Simpan"}</button>
         <button type="button" onClick={() => setDraft(defaultDashboardLayout())} className="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700">Pulihkan bawaan</button>
         <button type="button" onClick={() => { setDraft(null); setDragged(null); }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700">Batal</button>
       </div>
