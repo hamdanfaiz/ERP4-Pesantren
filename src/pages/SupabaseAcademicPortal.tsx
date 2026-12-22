@@ -32,12 +32,13 @@ type PublishedReport = {
   publicationIdentity?: Parameters<typeof academicReportCardTable>[0]["publicationIdentity"];
 };
 
-async function loadPortalPage(studentId?: string, cursor?: string) {
+async function loadPortalPage(studentId?: string, cursor?: string, reportCursor?: string) {
   const token = await getAccessToken();
   if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
   const params = new URLSearchParams();
   if (studentId) params.set("studentId", studentId);
   if (cursor) params.set("cursor", cursor);
+  if (reportCursor) params.set("reportCursor", reportCursor);
   const encodedParams = params.toString();
   const query = encodedParams ? `?${encodedParams}` : "";
   const response = await fetch(`/api/academic/portal${query}`, {
@@ -62,6 +63,8 @@ export function SupabaseAcademicPortal() {
   const [selectedStudentId, setSelectedStudentId] = useState(user?.linkedSantriId || "");
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [reportCards, setReportCards] = useState<PublishedReport[]>([]);
+  const [reportNextCursor, setReportNextCursor] = useState<string | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -73,8 +76,9 @@ export function SupabaseAcademicPortal() {
 
   const fetchPage = useCallback(async (studentId?: string, cursor?: string, append = false) => {
     const sequence = ++requestSequence.current;
+    setReportLoading(false);
     if (append) setLoadingMore(true);
-    else { setLoading(true); setReportCards([]); setPreview(null); }
+    else { setLoading(true); setReportCards([]); setReportNextCursor(null); setReportLoading(false); setPreview(null); }
     setError("");
     try {
       const payload = await loadPortalPage(studentId, cursor);
@@ -86,7 +90,10 @@ export function SupabaseAcademicPortal() {
       }
       const page = Array.isArray(payload.assessments) ? payload.assessments as Assessment[] : [];
       setAssessments((current) => append ? [...current, ...page] : page);
-      if (!append) setReportCards(Array.isArray(payload.reportCards) ? payload.reportCards as PublishedReport[] : []);
+      if (!append) {
+        setReportCards(Array.isArray(payload.reportCards) ? payload.reportCards as PublishedReport[] : []);
+        setReportNextCursor(typeof payload.reportNextCursor === "string" ? payload.reportNextCursor : null);
+      }
       setHasMore(Boolean(payload.hasMore));
       setNextCursor(typeof payload.nextCursor === "string" ? payload.nextCursor : null);
     } catch (cause) {
@@ -106,6 +113,23 @@ export function SupabaseAcademicPortal() {
       }
     }
   }, [selectedStudentId]);
+
+  async function loadMoreReports() {
+    if (!reportNextCursor || !selectedStudentId || reportLoading) return;
+    const sequence = requestSequence.current;
+    setReportLoading(true); setError("");
+    try {
+      const payload = await loadPortalPage(selectedStudentId, undefined, reportNextCursor);
+      if (sequence !== requestSequence.current) return;
+      const cards: PublishedReport[] = Array.isArray(payload.reportCards) ? payload.reportCards : [];
+      setReportCards(current => [...current, ...cards.filter(card => !current.some(item => item.id === card.id))]);
+      setReportNextCursor(typeof payload.reportNextCursor === "string" ? payload.reportNextCursor : null);
+    } catch (cause) {
+      if (sequence === requestSequence.current) setError(toERPUserMessage(cause, "Rapor sebelumnya belum dapat dimuat."));
+    } finally {
+      if (sequence === requestSequence.current) setReportLoading(false);
+    }
+  }
 
   useEffect(() => {
     void fetchPage(user?.linkedSantriId || undefined);
@@ -171,6 +195,12 @@ export function SupabaseAcademicPortal() {
               Lihat rapor
             </button>
           </article>)}</div>}
+      {reportNextCursor && !loading && <div className="border-t border-slate-100 p-4 text-center dark:border-white/5">
+        <button type="button" disabled={reportLoading} onClick={() => void loadMoreReports()}
+          className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-700">
+          {reportLoading ? "Memuat…" : "Muat rapor sebelumnya"}
+        </button>
+      </div>}
     </section>
 
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}

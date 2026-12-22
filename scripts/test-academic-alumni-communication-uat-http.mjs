@@ -203,6 +203,28 @@ async function main() {
     assert.equal(studentPortal.selectedStudentId, studentId, 'Student portal identity');
     assert.deepEqual(studentPortal.reportCards, portal.reportCards, 'Student receives only own published reports');
     await call(santri, '/api/academic/portal?studentId=' + encodeURIComponent(randomUUID()), undefined, 403);
+    await call(wali, '/api/academic/portal?reportCursor=invalid', undefined, 400);
+    // Seed older published reports in this isolated synthetic tenant to exercise the portal cursor.
+    const original = await admin.from('academic_report_cards').select('*').eq('tenant_id', tenant)
+      .eq('student_id', studentId).eq('status', 'published').single();
+    if (original.error || !original.data) throw new Error('Published report fixture could not be read.');
+    const olderTerms = Array.from({ length: 20 }, (_, index) => ({ id: randomUUID(), tenant_id: tenant,
+      name: 'Semester Arsip Uji ' + index, starts_on: '2019-01-01', ends_on: '2019-12-31',
+      status: 'closed', created_by: manager.uid, updated_by: manager.uid }));
+    await insert(admin, 'academic_terms', olderTerms);
+    await insert(admin, 'academic_report_cards', olderTerms.map(term => ({ ...original.data,
+      id: randomUUID(), term_id: term.id, published_at: '2020-01-01T00:00:00Z' })));
+    const reportFirst = await call(wali, '/api/academic/portal?studentId=' + studentId, undefined, 200);
+    assert.equal(reportFirst.reportCards.length, 20, 'First report page is bounded');
+    assert.ok(reportFirst.reportHasMore && reportFirst.reportNextCursor, 'Older reports are available');
+    const reportLast = await call(wali, '/api/academic/portal?studentId=' + studentId + '&reportCursor=' +
+      encodeURIComponent(reportFirst.reportNextCursor), undefined, 200);
+    assert.equal(reportLast.reportCards.length, 1, 'Final report page');
+    assert.equal(reportLast.reportHasMore, false);
+    assert.equal(new Set([...reportFirst.reportCards, ...reportLast.reportCards].map(row => row.id)).size, 21,
+      'Published timestamp ties do not duplicate or skip reports');
+    await call(santri, '/api/academic/portal?studentId=' + randomUUID() + '&reportCursor=' +
+      encodeURIComponent(reportFirst.reportNextCursor), undefined, 403);
 
     const announcement = await call(manager, '/api/communication/announcements', { title: 'Pengumuman Uji',
       content: 'Isi sintetis', target: 'Semua Wali Santri', isUrgent: false }, 201);
