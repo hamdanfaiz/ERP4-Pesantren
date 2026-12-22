@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { summarizeBillReminderStatuses } from "../src/lib/billReminderStatus";
-import { billEmailConfig, deliverBillEmail, dispatchBillEmails, scheduleBillEmailSeries, cancelBillEmailSeries } from "../src/server/financeBillEmail";
+import { billEmailConfig, billEmailHistory, deliverBillEmail, dispatchBillEmails, scheduleBillEmailSeries, cancelBillEmailSeries } from "../src/server/financeBillEmail";
 
 const original = { ...process.env };
 const tenant = "00000000-0000-4000-8000-000000000001";
@@ -13,6 +13,19 @@ try {
   assert.deepEqual(summarizeBillReminderStatuses([
     { status: "queued" }, { status: "sent" }, { status: "sent" }, { status: "review" }, { status: "unexpected" },
   ]), { counts: { queued: 1, leased: 0, sent: 2, cancelled: 0, failed: 0, review: 1 }, unknown: 1 });
+  const at = "2026-12-20T00:00:00.123456+00:00";
+  let historyCalls = 0;
+  const historyRpc = async (path: string, init?: RequestInit) => {
+    historyCalls++;
+    assert.equal(path, "/rest/v1/rpc/finance_bill_email_history");
+    assert.deepEqual(JSON.parse(String(init?.body)), { t: tenant, a: id, r: "admin", before_at: at, before_id: lease, filter_status: "failed" });
+    return { jobs: [], next: null, counts: { failed: 2 } };
+  };
+  assert.deepEqual(await billEmailHistory(tenant, id, "admin", { at, id: lease, status: "failed" }, historyRpc),
+    { jobs: [], next: null, counts: { failed: 2 } });
+  for (const query of [{ at }, { id: lease }, { at: "invalid", id: lease }, { at, id: "invalid" }, { status: "unknown" }, { status: ["failed"] }])
+    await assert.rejects(billEmailHistory(tenant, id, "admin", query, historyRpc));
+  assert.equal(historyCalls, 1);
   delete process.env.BILL_EMAIL_ENABLED;
   assert.equal(billEmailConfig(), null);
   let calls = 0;
