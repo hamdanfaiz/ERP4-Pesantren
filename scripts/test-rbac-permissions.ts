@@ -954,9 +954,9 @@ assertRoutePermissions('app.post("/api/ga/procurement"', ["loadGeneralAffairsAct
 assertRoutePermissions('app.post("/api/ga/procurement/suppliers"', ["loadGeneralAffairsActor", "loadAccountingActor",
   "ga.action.review-procurement", "erp.action.manage-accounting", "erp.field.accounting-amounts"]);
 assert.equal(isRolePermissionAllowed("Admin", "ga.action.review-procurement", { "ga.tab.procurement": false }), false);
-assertRoutePermissions('app.get("/api/ga/kitchen"', ["loadGeneralAffairsActor", "ga.tab.kitchen", "ga.tab.inventory"]);
-assertRoutePermissions('app.post("/api/ga/kitchen"', ["loadGeneralAffairsActor", "ga.tab.kitchen", "ga.tab.inventory",
-  "ga.action.manage-kitchen", "ga.action.plan-kitchen", "ga.action.produce-kitchen", "ga.action.adjust-stock"]);
+assertRoutePermissions('app.get("/api/ga/kitchen"', ["loadGeneralAffairsActor", "ga.tab.kitchen"]);
+assertRoutePermissions('app.post("/api/ga/kitchen"', ["loadGeneralAffairsActor", "ga.tab.kitchen",
+  "ga.action.manage-kitchen", "ga.action.plan-kitchen", "ga.action.produce-kitchen"]);
 assert.equal(isRolePermissionAllowed("Admin", "ga.action.produce-kitchen", { "ga.tab.kitchen": false }), false);
 assert.equal(isRolePermissionAllowed("Santri", "ga.action.receive-procurement", { "ga.action.receive-procurement": true }), false);
 const generalAffairsGuardStart = apiSource.indexOf("const requireGeneralAffairsPermission");
@@ -1693,7 +1693,7 @@ assert.equal(walletCardReference("invalid"), undefined);
 
 assert.equal(canOpenKitchen("Admin"), true);
 assert.equal(canOpenKitchen("Admin", { ga: false }), false);
-assert.equal(canOpenKitchen("Admin", { "ga.tab.inventory": false }), false);
+assert.equal(canOpenKitchen("Admin", { "ga.tab.inventory": false }), true);
 assert.equal(canOpenKitchen("Admin", { "ga.tab.kitchen": false }), false);
 assert.equal(canOpenKitchen("Pegawai", { ga: true, "ga.tab.inventory": true, "ga.tab.kitchen": true }), false);
 const transportFixture = [{ id: "1", category_reference_id: "vehicle", status: "Active" },

@@ -1041,8 +1041,6 @@ export function getRolePermissionParentTabs(permissionId: string): readonly Role
 
 /** Additional data permissions required before an action is usable. */
 export const ROLE_PERMISSION_REQUIRED_PARENTS = {
-  "ga.tab.kitchen": ["ga.tab.inventory"],
-  "ga.action.produce-kitchen": ["ga.action.adjust-stock"],
   "academic.action.record-attendance": ["academic.field.attendance-roster"],
   "academic.action.lock-attendance": ["academic.field.attendance-roster"],
   "academic.action.export-attendance": ["academic.field.attendance-roster"],

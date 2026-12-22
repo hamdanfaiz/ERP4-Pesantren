@@ -364,6 +364,8 @@ import {
   mutateGaProcurement,
   getGaKitchenSnapshot,
   mutateGaKitchen,
+  listKitchenTransferCandidates,
+  transferGaInventoryToKitchen,
   manageSupabaseGeneralAffairsFacility,
   manageSupabaseGeneralAffairsInventory,
   SupabaseGeneralAffairsError,
@@ -2562,8 +2564,18 @@ async function startServer() {
     try {
       const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
       requireGeneralAffairsPermission(actor, "ga.tab.kitchen");
-      requireGeneralAffairsPermission(actor, "ga.tab.inventory");
       return res.json(await getGaKitchenSnapshot(actor.tenantId));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.get("/api/ga/kitchen/transfer-candidates", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      for (const permission of ["ga.tab.kitchen", "ga.action.manage-kitchen", "ga.tab.inventory", "ga.action.manage-inventory"] as RolePermissionId[])
+        requireGeneralAffairsPermission(actor, permission);
+      return res.json({ records: await listKitchenTransferCandidates(actor.tenantId) });
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
 
@@ -2572,14 +2584,31 @@ async function startServer() {
     if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      const action = String(req.body?.payload?.action || "");
+      if (action === "stock-transfer") {
+        for (const permission of ["ga.tab.kitchen", "ga.action.manage-kitchen", "ga.tab.inventory", "ga.action.manage-inventory"] as RolePermissionId[])
+          requireGeneralAffairsPermission(actor, permission);
+        return res.json(await transferGaInventoryToKitchen(actor.tenantId, actor.uid, req.body.payload.itemId, req.body.requestId));
+      }
+      if (action === "stock-create" || action === "stock-adjust") {
+        requireGeneralAffairsPermission(actor, "ga.tab.kitchen");
+        requireGeneralAffairsPermission(actor, "ga.action.manage-kitchen");
+        const payload = req.body.payload;
+        const item = { ...payload.item, clientRequestId: req.body.requestId };
+        if (action === "stock-create") {
+          if (item.action !== "create") return res.status(400).json({ error: "Tindakan bahan tidak valid." });
+          await manageSupabaseGeneralAffairsInventory(actor.tenantId, actor.uid, item, "kitchen");
+        } else {
+          await adjustSupabaseGeneralAffairsStock(actor.tenantId, actor.uid, item, "kitchen");
+        }
+        return res.json({ ok: true });
+      }
       const permissions: Record<string, RolePermissionId> = { recipe: "ga.action.manage-kitchen", archive: "ga.action.manage-kitchen", plan: "ga.action.plan-kitchen",
         cancel: "ga.action.plan-kitchen", produce: "ga.action.produce-kitchen" };
       const permission = permissions[String(req.body?.payload?.action || "")];
       if (!permission) return res.status(400).json({ error: "Tindakan dapur tidak valid." });
       requireGeneralAffairsPermission(actor, "ga.tab.kitchen");
-      requireGeneralAffairsPermission(actor, "ga.tab.inventory");
       requireGeneralAffairsPermission(actor, permission);
-      if (req.body.payload.action === "produce") requireGeneralAffairsPermission(actor, "ga.action.adjust-stock");
       return res.json(await mutateGaKitchen(actor.tenantId, actor.uid, actor.role, req.body.requestId, req.body.payload));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });

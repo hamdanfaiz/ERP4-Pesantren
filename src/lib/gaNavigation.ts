@@ -1,12 +1,11 @@
 import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../rbac";
 import type { ModuleId } from "../types";
 
-// A direct entry to the existing kitchen workspace shares GA permissions and data.
+// Kitchen has its own section permission within the GA module.
 export type SidebarTarget = ModuleId | "ga-kitchen";
 
 export function canOpenKitchen(role: UserRole, permissions?: Record<string, boolean> | null) {
   return (role === "Admin" || role === "SuperAdmin") && isModuleAccessible(role, "ga", permissions)
-    && isRolePermissionAllowed(role, "ga.tab.inventory", permissions)
     && isRolePermissionAllowed(role, "ga.tab.kitchen", permissions);
 }
 

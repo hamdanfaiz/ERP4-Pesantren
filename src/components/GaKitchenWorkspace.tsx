@@ -10,14 +10,16 @@ type Item = { id: string; item_code: string; name: string; unit: string; quantit
 type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
 type Ingredient = { recipe_id: string; item_id: string; quantity: number };
 type Plan = { id: string; recipe_id: string; planned_on: string; meal: string; portions: number; status: string };
-type Snapshot = { inventory: Item[]; recipes: Recipe[]; ingredients: Ingredient[]; plans: Plan[] };
-const empty: Snapshot = { inventory: [], recipes: [], ingredients: [], plans: [] };
+type Reference = { id: string; name: string };
+type Snapshot = { inventory: Item[]; recipes: Recipe[]; ingredients: Ingredient[]; plans: Plan[]; categories: Reference[]; units: Reference[] };
+const empty: Snapshot = { inventory: [], recipes: [], ingredients: [], plans: [], categories: [], units: [] };
 const meals: Record<string, string> = { breakfast: "Sarapan", lunch: "Makan siang", dinner: "Makan malam", snack: "Selingan" };
 const allergens: Record<string, string> = { gluten: "Gluten", milk: "Susu", egg: "Telur", fish: "Ikan", shellfish: "Kerang",
   peanut: "Kacang tanah", "tree-nut": "Kacang pohon", soy: "Kedelai", sesame: "Wijen" };
 const sections = [{ id: "plans", label: "Rencana Menu", group: "Operasional" },
   { id: "production", label: "Produksi & Pemakaian", group: "Operasional" },
-  { id: "recipes", label: "Resep & Bahan", group: "Referensi" }];
+  { id: "recipes", label: "Resep", group: "Referensi" },
+  { id: "stock", label: "Stok Bahan", group: "Referensi" }];
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
 const panel = "space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700";
 const button = "rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50";
@@ -46,6 +48,10 @@ export function GaKitchenWorkspace() {
   const [tags, setTags] = useState<string[]>([]), [reviewed, setReviewed] = useState(false);
   const [recipeId, setRecipeId] = useState(""), [date, setDate] = useState("");
   const [meal, setMeal] = useState("lunch"), [portions, setPortions] = useState("1");
+  const [stockName, setStockName] = useState(""), [categoryId, setCategoryId] = useState(""), [unitId, setUnitId] = useState("");
+  const [initialStock, setInitialStock] = useState("0"), [minimumStock, setMinimumStock] = useState("0");
+  const [adjustItem, setAdjustItem] = useState(""), [adjustDelta, setAdjustDelta] = useState(""), [adjustReason, setAdjustReason] = useState("");
+  const [candidates, setCandidates] = useState<Item[] | null>(null), [transferItem, setTransferItem] = useState("");
   const refresh = useCallback(async () => { setData(await request()); }, []);
   useEffect(() => {
     let active = true;
@@ -62,6 +68,9 @@ export function GaKitchenWorkspace() {
       lease.clear();
       if (payload.action === "recipe") { setName(""); setYieldCount("1"); setLines([newLine()]); setTags([]); setReviewed(false); }
       if (payload.action === "plan") { setRecipeId(""); setPortions("1"); }
+      if (payload.action === "stock-create") { setStockName(""); setCategoryId(""); setUnitId(""); setInitialStock("0"); setMinimumStock("0"); }
+      if (payload.action === "stock-adjust") { setAdjustItem(""); setAdjustDelta(""); setAdjustReason(""); }
+      if (payload.action === "stock-transfer") { setCandidates(null); setTransferItem(""); }
       setNotice("Perubahan berhasil disimpan.");
       await refresh();
     } catch (e) { setError(toERPUserMessage(e, "Perubahan dapur belum dapat disimpan.")); }
@@ -94,10 +103,65 @@ export function GaKitchenWorkspace() {
     setLines(old => old.map((line, i) => i === index ? { ...line, ...patch } : line));
   if (loading) return <p role="status">Memuat data dapur…</p>;
   return <section className="min-w-0 space-y-4">
-    <ERPSectionNavigation label="Bagian Dapur & Katering" items={sections} value={section}
+    <ERPSectionNavigation label="Kitchen" items={sections} value={section}
       onChange={id => { setSection(id); setError(""); setNotice(""); }}>
     {error && <p role="alert" className="rounded-lg bg-rose-100 p-3 text-sm text-rose-900">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-100 p-3 text-sm text-emerald-900">{notice}</p>}
+    {section === "stock" && <>
+      <div className={panel}><h2 className="font-semibold">Persediaan bahan dapur</h2>
+        {!data.inventory.length && <p className="text-sm text-slate-500">Belum ada bahan dapur.</p>}
+        {data.inventory.map(i => <div key={i.id} className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+          <span>{i.name} <small className="text-slate-500">· {i.item_code}</small></span><span>{i.quantity} {i.unit}</span>
+        </div>)}
+      </div>
+      {can("ga.action.manage-kitchen") && <>
+        <form className={panel} onSubmit={e => {
+          e.preventDefault();
+          if (!stockName.trim() || !categoryId || !unitId || !/^\d+$/.test(initialStock) || !/^\d+$/.test(minimumStock)) { setError("Lengkapi data bahan dan jumlah stok."); return; }
+          void send({ action: "stock-create", item: { action: "create", name: stockName.trim(), categoryReferenceId: categoryId, unitReferenceId: unitId,
+            initialQuantity: initialStock, minimumQuantity: minimumStock, unitCost: "0", location: "" } });
+        }}>
+          <h2 className="font-semibold">Tambah bahan dapur</h2>
+          <label className="grid gap-1 text-sm">Nama bahan<input required maxLength={180} className={field} value={stockName} onChange={e => setStockName(e.target.value)} /></label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm">Kategori<select required className={field} value={categoryId} onChange={e => setCategoryId(e.target.value)}><option value="">Pilih kategori</option>{data.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <label className="grid gap-1 text-sm">Satuan<select required className={field} value={unitId} onChange={e => setUnitId(e.target.value)}><option value="">Pilih satuan</option>{data.units.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+            <label className="grid gap-1 text-sm">Stok awal<input required type="number" min={0} max={2147483647} className={field} value={initialStock} onChange={e => setInitialStock(e.target.value)} /></label>
+            <label className="grid gap-1 text-sm">Stok minimum<input required type="number" min={0} max={2147483647} className={field} value={minimumStock} onChange={e => setMinimumStock(e.target.value)} /></label>
+          </div><button className={button} disabled={busy}>Simpan bahan</button>
+        </form>
+        {can("ga.tab.inventory") && can("ga.action.manage-inventory") && <div className={panel}>
+          <h2 className="font-semibold">Pindahkan bahan dari Facilities</h2>
+          <p className="text-sm text-slate-500">Pilih hanya bahan habis pakai dapur. Peralatan dapur tetap tercatat di Facilities.</p>
+          {!candidates ? <button type="button" className={button} disabled={busy} onClick={() => {
+            setError(""); void getAccessToken().then(async token => {
+              if (!token) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+              const response = await fetch("/api/ga/kitchen/transfer-candidates", { cache: "no-store", headers: { Authorization: "Bearer " + token } });
+              const body = await response.json(); if (!response.ok) throw new Error(body.error || "Daftar barang belum tersedia.");
+              setCandidates(Array.isArray(body.records) ? body.records : []);
+            }).catch(cause => setError(toERPUserMessage(cause, "Daftar barang belum tersedia.")));
+          }}>Tampilkan barang Facilities</button> : <>
+            <select aria-label="Barang Facilities" className={field} value={transferItem} onChange={e => setTransferItem(e.target.value)}>
+              <option value="">Pilih bahan habis pakai</option>{candidates.map(i => <option key={i.id} value={i.id}>{i.item_code} · {i.name} · {i.quantity} {i.unit}</option>)}
+            </select>
+            <button type="button" className={button} disabled={!transferItem || busy} onClick={() => {
+              if (window.confirm("Pindahkan barang dan saldo stoknya ke Kitchen? Riwayat tetap tersimpan.")) void send({ action: "stock-transfer", itemId: transferItem });
+            }}>Pindahkan ke Kitchen</button>
+          </>}
+        </div>}
+        <form className={panel} onSubmit={e => {
+          e.preventDefault(); const delta = Number(adjustDelta);
+          if (!adjustItem || !Number.isSafeInteger(delta) || !delta || !adjustReason.trim()) { setError("Pilih bahan, jumlah mutasi, dan alasan."); return; }
+          void send({ action: "stock-adjust", item: { itemId: adjustItem, delta, reason: adjustReason.trim() } });
+        }}>
+          <h2 className="font-semibold">Mutasi stok bahan</h2>
+          <label className="grid gap-1 text-sm">Bahan<select required className={field} value={adjustItem} onChange={e => setAdjustItem(e.target.value)}><option value="">Pilih bahan</option>{data.inventory.map(i => <option key={i.id} value={i.id}>{i.name} · {i.unit}</option>)}</select></label>
+          <label className="grid gap-1 text-sm">Jumlah masuk (+) atau keluar (−)<input required type="number" className={field} value={adjustDelta} onChange={e => setAdjustDelta(e.target.value)} /></label>
+          <label className="grid gap-1 text-sm">Alasan<input required maxLength={1000} className={field} value={adjustReason} onChange={e => setAdjustReason(e.target.value)} /></label>
+          <button className={button} disabled={busy}>Catat mutasi</button>
+        </form>
+      </>}
+    </>}
     {section === "recipes" && <>
       {can("ga.action.manage-kitchen") && <form className={panel} onSubmit={e => { e.preventDefault(); saveRecipe(); }}>
         <h2 className="font-semibold">Tambah resep</h2>

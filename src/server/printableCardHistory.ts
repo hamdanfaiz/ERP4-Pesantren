@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { isCardLayout } from "../lib/printableCardLayout";
 
 export class PrintableCardHistoryError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -23,13 +24,24 @@ function failure(error: { code?: string }): never {
 }
 export async function recordPrintableCards(tenantId: string, actorId: string, kind: PrintableCardKind, input: any) {
   if (!uuid.test(tenantId) || !uuid.test(actorId) || !uuid.test(String(input?.requestId || ""))
-    || !["green", "blue"].includes(input?.design) || !Array.isArray(input?.sources)
+    || !["green", "blue", "custom"].includes(input?.design) || !Array.isArray(input?.sources)
     || input.sources.length < 1 || input.sources.length > 100
     || input.sources.some((s: unknown) => typeof s !== "string" || !uuid.test(s))
     || new Set(input.sources.map((s: string) => s.toLowerCase())).size !== input.sources.length
     || !Array.isArray(input?.photos) || input.photos.length !== input.sources.length
     || input.photos.some((p: unknown) => typeof p !== "boolean")) {
     throw new PrintableCardHistoryError(400, "Data kartu tidak valid.");
+  }
+  if (input.design === "custom") {
+    if (kind === "wallet" || !isCardLayout(input.layout) || !input.layout.name.visible || !input.layout.number.visible
+      || typeof input.artworkHash !== "string" || !/^[a-f0-9]{64}$/.test(input.artworkHash))
+      throw new PrintableCardHistoryError(400, "Desain kartu tidak valid.");
+    const { data, error } = await client().rpc("record_custom_printable_card_batch", {
+      t: tenantId, a: actorId, request_id: input.requestId, card_kind: kind, source_ids: input.sources,
+      photo_flags: input.photos, layout: input.layout, artwork_hash: input.artworkHash,
+    });
+    if (error) failure(error);
+    return data;
   }
   const { data, error } = await client().rpc("record_printable_card_batch", {
     t: tenantId, a: actorId, request_id: input.requestId, card_kind: kind,
@@ -56,5 +68,12 @@ export async function reprintPrintableCards(tenantId: string, actorId: string, k
     t: tenantId, a: actorId, request_id: input.requestId, card_kind: kind, original_id: input.originalId,
   });
   if (error) failure(error);
+  if (data?.design === "custom") {
+    const { data: batch, error: readError } = await client().from("printable_card_batches")
+      .select("request_payload").eq("tenant_id", tenantId).eq("id", data.id).eq("kind", kind).single();
+    if (readError || !isCardLayout(batch?.request_payload?.layout) || !/^[a-f0-9]{64}$/.test(batch?.request_payload?.artworkHash || ""))
+      throw new PrintableCardHistoryError(503, "Desain cetak ulang belum tersedia.");
+    return { ...data, layout: batch.request_payload.layout, artworkHash: batch.request_payload.artworkHash };
+  }
   return data;
 }
