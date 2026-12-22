@@ -81,6 +81,9 @@ async function main() {
     await insert(admin, 'guardians', { id: guardianId, tenant_id: tenant, source_candidate_id: candidateId, name: 'Wali Uji', phone: '080000000000', status: 'active' });
     await insert(admin, 'guardian_students', { tenant_id: tenant, guardian_id: guardianId, student_id: studentId, relationship: 'Wali' });
     await insert(admin, 'guardian_user_accounts', { tenant_id: tenant, guardian_id: guardianId, user_id: wali.uid, status: 'active' });
+    const santri = await createActor(tenant, 'santri');
+    const linked = await admin.from('profiles').update({ linked_santri_id: studentId }).eq('user_id', santri.uid).eq('tenant_id', tenant);
+    if (linked.error) throw new Error('Student fixture link failed (' + safeCode(linked.error) + ').');
 
     const port = await portNumber();
     const origin = 'http://127.0.0.1:' + port;
@@ -189,6 +192,17 @@ async function main() {
     assert.equal(published.students.length, 1, 'Published homeroom card');
     assert.equal(published.students[0].studentId, studentId);
     assert.ok(published.students[0].lines.length > 0, 'Published assessment lines');
+    const portal = await call(wali, '/api/academic/portal?studentId=' + encodeURIComponent(studentId), undefined, 200);
+    assert.equal(portal.selectedStudentId, studentId, 'Guardian portal student scope');
+    assert.equal(portal.reportCards.length, 1, 'Guardian sees only published report');
+    assert.deepEqual(portal.reportCards[0].lines, publishedPreview.student.lines, 'Portal uses published scores');
+    assert.equal(portal.reportCards[0].publicationIdentity.studentName, 'Santri Uji Domain', 'Frozen report identity');
+    assert.ok(portal.reportCards[0].publicationIdentity.letterhead.name, 'Frozen report letterhead');
+    await call(wali, '/api/academic/portal?studentId=' + encodeURIComponent(randomUUID()), undefined, 403);
+    const studentPortal = await call(santri, '/api/academic/portal', undefined, 200);
+    assert.equal(studentPortal.selectedStudentId, studentId, 'Student portal identity');
+    assert.deepEqual(studentPortal.reportCards, portal.reportCards, 'Student receives only own published reports');
+    await call(santri, '/api/academic/portal?studentId=' + encodeURIComponent(randomUUID()), undefined, 403);
 
     const announcement = await call(manager, '/api/communication/announcements', { title: 'Pengumuman Uji',
       content: 'Isi sintetis', target: 'Semua Wali Santri', isUrgent: false }, 201);

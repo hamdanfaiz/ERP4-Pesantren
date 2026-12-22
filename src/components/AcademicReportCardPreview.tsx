@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExportTable } from "../utils/accountingReportExport";
 import { letterheadDetails } from "../utils/reportLetterhead";
 import { prepareReportLogo } from "../utils/reportLogo";
 
-export function AcademicReportCardPreview({ table, published, onClose }: {
-  table: ExportTable; published: boolean; onClose: () => void;
+export function AcademicReportCardPreview({ table, published, onClose, actions }: {
+  table: ExportTable; published: boolean; onClose: () => void; actions?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [logo, setLogo] = useState("");
@@ -28,6 +28,7 @@ export function AcademicReportCardPreview({ table, published, onClose }: {
       <h2 className="font-semibold">Pratinjau rapor</h2>
       <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Tutup</button>
     </div>
+    {actions && <div className="mb-4">{actions}</div>}
     {!published && <p className="mb-3 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">Draf pratinjau · Belum diterbitkan. Nilai dapat berubah sebelum pengesahan.</p>}
     <article className="space-y-4 border border-slate-200 bg-white p-4 sm:p-6">
       {table.letterhead && <header className="border-b-2 border-emerald-700 pb-3">

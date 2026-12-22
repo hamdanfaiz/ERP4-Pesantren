@@ -1062,7 +1062,17 @@ export async function getPublishedAcademicReportCards(tenantId: string, studentI
     body: JSON.stringify({ p_tenant_id: tenantId, p_student_id: studentId }),
   });
   if (!Array.isArray(result)) throw new SupabaseAcademicError(503, "Rapor terbit belum dapat dibaca.");
-  return result;
+  if (!result.length) return result;
+  // Keep the publication identity bound to the same student and tenant as the
+  // authorized portal response. Legacy publications may have no snapshot.
+  if (result.some(card => !isUuid(card.id))) throw new SupabaseAcademicError(503, "Identitas rapor belum dapat dibaca.");
+  const params = new URLSearchParams({ select: "id,publication_identity", tenant_id: "eq." + tenantId,
+    student_id: "eq." + studentId, status: "eq.published", id: "in.(" + result.map(card => card.id).join(",") + ")" });
+  const identities = await request("/rest/v1/academic_report_cards?" + params.toString());
+  if (!Array.isArray(identities)) throw new SupabaseAcademicError(503, "Identitas rapor belum dapat dibaca.");
+  const byId = new Map(identities.map(row => [String(row.id), row.publication_identity ?? null]));
+  if (result.some(card => !byId.has(card.id))) throw new SupabaseAcademicError(503, "Identitas rapor belum dapat dibaca.");
+  return result.map(card => ({ ...card, publicationIdentity: byId.get(card.id) }));
 }
 
 export { request as academicSupabaseRequest, resolveTenantId as resolveAcademicTenantId };

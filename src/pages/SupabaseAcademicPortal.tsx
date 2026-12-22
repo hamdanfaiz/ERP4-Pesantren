@@ -3,6 +3,10 @@ import { AlertCircle, BookOpen, Loader2, RefreshCw, ShieldCheck } from "lucide-r
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { toERPUserMessage } from "../utils/userMessages";
+import { academicReportCardTable, withAcademicReportLetterhead } from "../lib/academicReportExport";
+import { AcademicReportCardPreview } from "../components/AcademicReportCardPreview";
+import { ReportDownloads } from "../components/ReportDownloads";
+import type { ExportTable } from "../utils/accountingReportExport";
 
 type StudentOption = { id: string; name: string; nis: string; className: string };
 type Assessment = {
@@ -25,6 +29,7 @@ type PublishedReport = {
   threshold: number;
   lines: ReportLine[];
   publishedAt: string;
+  publicationIdentity?: Parameters<typeof academicReportCardTable>[0]["publicationIdentity"];
 };
 
 async function loadPortalPage(studentId?: string, cursor?: string) {
@@ -62,13 +67,14 @@ export function SupabaseAcademicPortal() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<{ table: ExportTable; id: string } | null>(null);
   const requestSequence = useRef(0);
   const isGuardian = role === "Walisantri";
 
   const fetchPage = useCallback(async (studentId?: string, cursor?: string, append = false) => {
     const sequence = ++requestSequence.current;
     if (append) setLoadingMore(true);
-    else setLoading(true);
+    else { setLoading(true); setReportCards([]); setPreview(null); }
     setError("");
     try {
       const payload = await loadPortalPage(studentId, cursor);
@@ -113,8 +119,22 @@ export function SupabaseAcademicPortal() {
   };
 
   const retry = () => void fetchPage(selectedStudentId || user?.linkedSantriId || undefined);
+  const openReport = (card: PublishedReport) => {
+    const student = students.find(item => item.id === selectedStudentId);
+    if (!student || loading) return;
+    try {
+      const report = academicReportCardTable({
+        studentName: student.name, nis: student.nis, className: student.className,
+        status: "published", comment: card.comment, lines: card.lines, publicationIdentity: card.publicationIdentity,
+      }, card.termName);
+      const table = withAcademicReportLetterhead(report, user?.tenantName ? { name: user.tenantName } : undefined);
+      setError(""); setPreview({ table, id: card.id });
+    } catch (cause) { setError(toERPUserMessage(cause, "Rapor terbit belum dapat dibuka.")); }
+  };
 
   return <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
+    {preview && <AcademicReportCardPreview table={preview.table} published onClose={() => setPreview(null)}
+      actions={<ReportDownloads table={preview.table} filename={"rapor-akademik-" + preview.id} printable />} />}
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-400/10 dark:text-emerald-200"><ShieldCheck className="h-3.5 w-3.5" />Data pesantren terverifikasi</div>
@@ -136,7 +156,21 @@ export function SupabaseAcademicPortal() {
 
     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900">
       <div className="border-b border-slate-200 px-5 py-4 dark:border-white/10"><h2 className="font-semibold text-slate-900 dark:text-white">E-Rapor terbit</h2></div>
-      {loading ? <div role="status" className="p-6 text-sm text-slate-500">Memuat rapor…</div> : reportCards.length === 0 ? <p className="p-6 text-sm text-slate-500">Belum ada rapor yang diterbitkan untuk santri ini.</p> : <div className="divide-y divide-slate-100 dark:divide-white/5">{reportCards.map((card) => <article key={card.id} className="space-y-2 p-5"><h3 className="font-semibold text-slate-900 dark:text-white">{card.termName}</h3><p className="text-xs text-slate-500">{card.startsOn} – {card.endsOn} · ambang KKTP {card.threshold} · terbit {formatDate(card.publishedAt)}</p><p className="text-sm text-slate-700 dark:text-slate-200">{card.comment}</p>{Array.isArray(card.lines) && <ul className="space-y-1 text-sm text-slate-600 dark:text-slate-300">{card.lines.map((line, index) => <li key={`${card.id}-${index}`}>{line.subject} · {line.assessmentType} · {line.score} · {line.remedialStatus === "Needed" ? "Perlu tindak lanjut" : "Tuntas"}</li>)}</ul>}</article>)}</div>}
+      {loading ? <div role="status" className="p-6 text-sm text-slate-500">Memuat rapor…</div>
+        : reportCards.length === 0 ? <p className="p-6 text-sm text-slate-500">Belum ada rapor yang diterbitkan untuk santri ini.</p>
+        : <div className="divide-y divide-slate-100 dark:divide-white/5">{reportCards.map(card =>
+          <article key={card.id} className="space-y-2 p-5">
+            <h3 className="font-semibold text-slate-900 dark:text-white">{card.termName}</h3>
+            <p className="text-xs text-slate-500">{card.startsOn} – {card.endsOn} · ambang KKTP {card.threshold} · terbit {formatDate(card.publishedAt)}</p>
+            <p className="text-sm text-slate-700 dark:text-slate-200">{card.comment}</p>
+            {Array.isArray(card.lines) && <ul className="space-y-1 text-sm text-slate-600 dark:text-slate-300">
+              {card.lines.map((line, index) => <li key={`${card.id}-${index}`}>{line.subject} · {line.assessmentType} · {line.score} · {line.remedialStatus === "Needed" ? "Perlu tindak lanjut" : "Tuntas"}</li>)}
+            </ul>}
+            <button type="button" disabled={!Array.isArray(card.lines) || !students.some(student => student.id === selectedStudentId)}
+              onClick={() => openReport(card)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50 dark:border-slate-700">
+              Lihat rapor
+            </button>
+          </article>)}</div>}
     </section>
 
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
