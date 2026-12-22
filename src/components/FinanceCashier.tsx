@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { buildInstallmentReceipt } from "../lib/financeBillReceipt";
 import { downloadAccountingPdf } from "../utils/accountingReportExport";
+import { printReport } from "../utils/printReport";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
 
 type CashierBill = { id: string; subjectKey: string; santriName: string; type: string; period: string;
   amount: number; paidAmount: number; status: string };
@@ -26,6 +28,7 @@ export function FinanceCashier({ bills, locked, settle, record, history, institu
   const [historyBill, setHistoryBill] = useState("");
   const [historyRows, setHistoryRows] = useState<PaymentHistory[] | null>(null);
   const [notice, setNotice] = useState("");
+  const letterhead = useReportLetterhead();
   const eligible = useMemo(() => bills.filter(b => b.subjectKey && ["unpaid", "partial"].includes(b.status)
     && b.amount > b.paidAmount), [bills]);
   const subjects = useMemo(() => Array.from(new Map(bills.filter(b => b.subjectKey).map(b => [b.subjectKey, b.santriName])).entries()), [bills]);
@@ -54,13 +57,15 @@ export function FinanceCashier({ bills, locked, settle, record, history, institu
     catch (e) { setError(e instanceof Error ? e.message : "Riwayat belum dapat dimuat."); }
     finally { setBusy(false); }
   }
-  async function downloadReceipt(payment: PaymentHistory) {
+  async function outputReceipt(payment: PaymentHistory, format: "pdf" | "print") {
     const bill = bills.find(b => b.id === historyBill);
     if (!bill) return;
     try {
       setError("");
-      await downloadAccountingPdf(buildInstallmentReceipt(bill, payment, institution, timeZone), "kuitansi-pembayaran.pdf");
-    } catch { setError("Kuitansi belum dapat diunduh."); }
+      const receipt = buildInstallmentReceipt(bill, payment, institution, timeZone, letterhead);
+      if (format === "print") printReport(receipt);
+      else await downloadAccountingPdf(receipt, "kuitansi-pembayaran.pdf");
+    } catch { setError("Kuitansi belum dapat disiapkan."); }
   }
   async function submit() {
     if (!valid || locked || busy) return;
@@ -114,7 +119,8 @@ export function FinanceCashier({ bills, locked, settle, record, history, institu
           <p className="font-semibold">Riwayat pembayaran</p>
           {historyRows.length ? historyRows.map((h, i) => <div key={i} className="flex flex-wrap items-center gap-2">
             <span>{new Date(h.date).toLocaleDateString("id-ID")} · {h.receiptNo || "Tanpa nomor"} · {money(h.amount)} · {h.method || "—"}</span>
-            {h.receiptNo && <button type="button" className="rounded border px-2 py-1" onClick={() => void downloadReceipt(h)}>Kuitansi PDF</button>}
+            {h.receiptNo && <><button type="button" className="rounded border px-2 py-1" onClick={() => void outputReceipt(h, "print")}>Cetak kuitansi</button>
+              <button type="button" className="rounded border px-2 py-1" onClick={() => void outputReceipt(h, "pdf")}>Kuitansi PDF</button></>}
           </div>)
             : <p>Belum ada pembayaran tercatat.</p>}
         </div>}

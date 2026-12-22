@@ -1,5 +1,6 @@
 import type { ExportTable } from "../utils/accountingReportExport";
 import { normalizeTenantTimeZone, tenantDate } from "./tenantTimeZone";
+import type { ReportLetterhead } from "../utils/reportLetterhead";
 
 type ReceiptBill = {
   santriName: string; type: string; period: string; amount: number; paidAmount: number; status: string;
@@ -26,12 +27,12 @@ export function buildBillReceipt(bill: ReceiptBill, institution: string, timeZon
 export function buildInstallmentReceipt(
   bill: Pick<ReceiptBill, "santriName" | "type" | "period">,
   payment: { receiptNo: string | null; amount: number; method: string | null; date: string },
-  institution: string, timeZone?: string,
+  institution: string, timeZone?: string, letterhead?: ReportLetterhead,
 ): ExportTable {
   if (!payment.receiptNo || !Number.isSafeInteger(payment.amount) || payment.amount <= 0 || !Number.isFinite(Date.parse(payment.date)))
     throw new Error("Kuitansi pembayaran belum tersedia.");
   return {
-    title: "Kuitansi pembayaran", subtitle: institution || "Pesantren", headers: ["Keterangan", "Nilai"],
+    title: "Kuitansi pembayaran", subtitle: institution || "Pesantren", letterhead, headers: ["Keterangan", "Nilai"],
     rows: [...[
       ["Nomor kuitansi", payment.receiptNo], ["Santri / calon santri", bill.santriName],
       ["Jenis tagihan", bill.type], ["Periode", bill.period],

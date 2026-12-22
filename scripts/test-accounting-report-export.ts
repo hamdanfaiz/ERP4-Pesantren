@@ -131,7 +131,10 @@ const monthlySheet = strFromU8(unzipSync(accountingWorkbook(monthlyTable))["xl/w
 assert.match(monthlySheet, /2026-02/);
 
 const installmentReceipt = buildInstallmentReceipt({ santriName: "Santri Uji", type: "SPP", period: "A" },
-  { receiptNo: "KWT-UJI", amount: 25000, method: "Tunai Kasir", date: "2026-12-20T10:00:00Z" }, "Pesantren", "Asia/Jakarta");
+  { receiptNo: "KWT-UJI", amount: 25000, method: "Tunai Kasir", date: "2026-12-20T10:00:00Z" }, "Pesantren", "Asia/Jakarta",
+  { name: "Lembaga Uji", address: "Alamat Uji", logoUrl: "/logo.png" });
+assert.equal(installmentReceipt.letterhead?.name, "Lembaga Uji");
+assert.equal(installmentReceipt.letterhead?.logoUrl, "/logo.png");
 assert.equal(installmentReceipt.rows.at(-1)?.[1].text, "25000");
 assert.throws(() => buildInstallmentReceipt({ santriName: "Santri Uji", type: "SPP", period: "A" },
   { receiptNo: null, amount: 25000, method: null, date: "2026-12-20" }, "Pesantren"));
