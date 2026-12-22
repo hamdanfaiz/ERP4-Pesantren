@@ -3283,6 +3283,9 @@ async function startServer() {
         return res.status(400).json({ error: "Bagian analitik tidak valid." });
       }
       const actor = await loadDashboardActor(uid, surface, viewValue as IntelligenceView);
+      if (req.query.export !== undefined && (req.query.export !== "1" || !actor.access.exportSummary)) {
+        return res.status(403).json({ error: "Akses ekspor ringkasan tidak diberikan." });
+      }
       const snapshot = await getSupabaseDashboardSnapshot(actor.tenantId, actor.uid, actor.permissions, req.query.period);
       return res.json(projectDashboardSnapshot(snapshot, actor.access));
     } catch (error) { return dashboardRouteError(res, error); }

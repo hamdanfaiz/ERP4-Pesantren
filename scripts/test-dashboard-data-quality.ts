@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { dashboardDataQuality } from "../src/utils/dashboardDataQuality";
+import { dashboardReportTable } from "../src/utils/dashboardReportExport";
 
 const source = {
   masterData: { enabled: true, activeStudents: 10, maleStudents: 4, femaleStudents: 5 },
@@ -19,3 +20,15 @@ assert.deepEqual(dashboardDataQuality({
   ppdb: { enabled: false }, finance: { enabled: true, openBillCount: 1 },
 }).map(x => [x.id, x.total, x.classified]), [["students", 0, 0]]);
 console.log("Pemeriksaan kualitas data lulus.");
+
+const report = dashboardReportTable({ ...source, periodStart: "2026-11-01", periodEnd: "2026-11-30",
+  finance: { enabled: true, periodIncome: 100, periodWalletDeposits: 20, periodExpense: 30,
+    monthlyTrend: [{ month: "2026-11", income: 100, expense: 30, walletDeposits: 20 }] } }, { name: "Lembaga Uji" });
+assert.equal(report.letterhead?.name, "Lembaga Uji");
+assert.deepEqual(report.rows.find(row => row[0].text === "Arus kas bersih (Rp)")?.[1], { text: "90", numeric: true });
+assert.equal(report.sections?.find(section => section.title === "Tren arus kas 12 bulan terakhir")?.rows.length, 1);
+assert.deepEqual(report.visuals?.[0].series.points.map(point => point.amount), ["100", "20", "30"]);
+const hidden = dashboardReportTable({ ppdb: { enabled: false, total: 99 }, masterData: { enabled: false, activeStudents: 99 },
+  finance: { enabled: false, outstandingAmount: 999 } });
+assert.deepEqual(hidden.rows, []);
+assert.deepEqual(hidden.sections, []);

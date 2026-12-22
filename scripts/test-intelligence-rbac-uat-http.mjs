@@ -50,6 +50,7 @@ async function main() {
     const tenant = await createTenant();
     const allowed = await createActor(tenant, 'admin');
     const noField = await createActor(tenant, 'admin', { 'intelligence.field.tahfidz-leaderboard': false, 'dashboard.field.operational-signals': false });
+    const noExport = await createActor(tenant, 'admin', { 'dashboard.action.export-summary': false });
     const signalsOnly = await createActor(tenant, 'admin', {
       'dashboard.field.admissions-summary': false, 'dashboard.field.student-summary': false,
       'dashboard.field.finance-summary': false, 'dashboard.field.operational-signals': true,
@@ -109,6 +110,10 @@ async function main() {
     await request(teacher, '/api/dashboard/snapshot?surface=intelligence', 403);
     await request(noTab, '/api/dashboard/snapshot?surface=intelligence&view=tahfidz-ai', 403);
     const limited = await request(signalsOnly, '/api/dashboard/snapshot', 200);
+    await request(allowed, '/api/dashboard/snapshot?surface=dashboard&export=1', 200);
+    await request(noExport, '/api/dashboard/snapshot?surface=dashboard&export=1', 403);
+    await request(noExport, '/api/dashboard/snapshot?surface=dashboard', 200);
+    await request(allowed, '/api/dashboard/snapshot?surface=intelligence&export=1', 403);
     assert.deepEqual(limited.ppdb, { enabled: false });
     assert.deepEqual(limited.finance, { enabled: false });
     assert.ok(Array.isArray(limited.operationalSignals));

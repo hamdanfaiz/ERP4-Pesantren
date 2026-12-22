@@ -11,6 +11,10 @@ import { dashboardDataQuality } from "../utils/dashboardDataQuality";
 import { FinanceTrendAnalysis } from "../components/FinanceTrendAnalysis";
 import { TahfidzCohortAnalysis } from "../components/TahfidzCohortAnalysis";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
+import { ReportDownloads } from "../components/ReportDownloads";
+import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { dashboardAdmissionStageLabel, dashboardReportTable, type DashboardReportSource } from "../utils/dashboardReportExport";
+import type { ExportTable } from "../utils/accountingReportExport";
 
 const SupabaseDashboardBarChart = React.lazy(() => import("../components/SupabaseDashboardBarChart").then((module) => ({ default: module.SupabaseDashboardBarChart })));
 
@@ -23,7 +27,7 @@ const INTELLIGENCE_TABS: Array<{ id: IntelligenceTab; label: string }> = [
   { id: "warehouse", label: "Kualitas Data" },
   { id: "knowledge", label: "Pencarian Dokumen" },
 ];
-type DashboardSnapshot = {
+type DashboardSnapshot = DashboardReportSource & {
   ppdb: { enabled: boolean; total?: number; accepted?: number; pending?: number; stages?: Array<{ stage: string; count: number }> };
   masterData: { enabled: boolean; activeStudents?: number; maleStudents?: number; femaleStudents?: number };
   operationalSignals?: Array<"pending-admissions" | "payment-verification" | "open-bills" | "negative-cashflow">;
@@ -62,11 +66,12 @@ function monthChangeCaption(current: number, previous: number, previousMonth: st
   return `${movement} ${rupiah(Math.abs(difference))}${percentage} dibanding ${monthLabel(previousMonth)}.`;
 }
 
-async function loadDashboard(period: DashboardPeriod, surface: "dashboard" | "intelligence", signal?: AbortSignal, view?: IntelligenceTab) {
+async function loadDashboard(period: DashboardPeriod, surface: "dashboard" | "intelligence", signal?: AbortSignal, view?: IntelligenceTab, exportSummary = false) {
   const token = await getAccessToken();
   if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
   const query = new URLSearchParams({ period, surface });
   if (surface === "intelligence" && view) query.set("view", view);
+  if (exportSummary) query.set("export", "1");
   const response = await fetch(`/api/dashboard/snapshot?${query.toString()}`, {
     headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     cache: "no-store",
@@ -94,9 +99,11 @@ function MetricCard({ title, value, caption, icon: Icon, accent = "emerald" }: {
 
 export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?: "dashboard" | "intelligence" }) {
   const { role, user } = useAuth();
+  const letterhead = useReportLetterhead();
   const isIntelligence = surface === "intelligence";
   const permission = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const canViewDashboard = permission("dashboard.tab.overview");
+  const canExportSummary = !isIntelligence && canViewDashboard && permission("dashboard.action.export-summary");
   const intelligenceTabs = useMemo(() => INTELLIGENCE_TABS.filter((tab) => permission(`intelligence.tab.${tab.id}`)), [role, user?.modulePermissions]);
   const canViewTahfidz = permission("tahfidz.tab.dashboard")
     && permission("intelligence.tab.tahfidz-ai")
@@ -124,6 +131,36 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
   const [documentSearchLoading, setDocumentSearchLoading] = useState(false);
   const [documentSearchError, setDocumentSearchError] = useState("");
   const notifyReloadRef = useRef(false);
+  const exportRequest = useRef<AbortController | null>(null);
+  const [exportTable, setExportTable] = useState<ExportTable | null>(null);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  useEffect(() => {
+    exportRequest.current?.abort();
+    setExportTable(null); setExportLoading(false); setExportError("");
+    return () => exportRequest.current?.abort();
+  }, [period, surface, role, user?.tenantId, user?.uid, user?.modulePermissions, canExportSummary, reloadVersion]);
+
+  async function prepareSummaryExport() {
+    if (!canExportSummary) return;
+    exportRequest.current?.abort();
+    const controller = new AbortController();
+    exportRequest.current = controller;
+    setExportLoading(true); setExportError(""); setExportTable(null);
+    try {
+      const fresh = await loadDashboard(period, "dashboard", controller.signal, undefined, true);
+      if (!controller.signal.aborted) {
+        const table = dashboardReportTable(fresh, letterhead);
+        if (!table.rows.length) throw new Error("Belum ada indikator yang dapat diekspor untuk akun ini.");
+        setExportTable(table);
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted) setExportError(toERPUserMessage(cause, "Ringkasan belum dapat disiapkan."));
+    } finally {
+      if (!controller.signal.aborted) setExportLoading(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -202,7 +239,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     ? { previous: financeTrend[financeTrend.length - 2], latest: financeTrend[financeTrend.length - 1] }
     : null;
   const stageRows = useMemo(() => (snapshot.ppdb.stages || []).map((entry) => ({
-    stage: ({ Registered: "Terdaftar", "Document Review": "Verifikasi", "Entry Exam": "Ujian", Interview: "Wawancara", Accepted: "Diterima", Rejected: "Ditolak", Withdrawn: "Mengundurkan diri" } as Record<string, string>)[entry.stage] || entry.stage,
+    stage: dashboardAdmissionStageLabel(entry.stage),
     jumlah: Number(entry.count || 0),
   })), [snapshot.ppdb.stages]);
   const operationalSignals = useMemo(() => {
@@ -252,8 +289,19 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
           <option value="today">Hari ini</option><option value="week">7 hari</option><option value="month">30 hari</option><option value="year">365 hari</option>
         </select>
         <button onClick={() => { notifyReloadRef.current = true; setNotice(""); setReloadVersion((value) => value + 1); }} disabled={loading} aria-label="Muat ulang ringkasan" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Muat ulang</button>
+        {canExportSummary && <button type="button" disabled={loading || exportLoading || !!error}
+          onClick={() => void prepareSummaryExport()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50 dark:border-slate-700">
+          {exportLoading ? "Menyiapkan…" : "Siapkan laporan"}
+        </button>}
       </div>
     </header>
+    {exportError && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{exportError}</p>}
+    {canExportSummary && exportTable && <section aria-label="Unduh laporan dashboard" className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+      <h2 className="font-semibold">Laporan ringkasan</h2>
+      <p className="text-sm text-slate-500">Laporan memakai data terbaru sesuai izin dan rentang yang dipilih.</p>
+      <ReportDownloads table={exportTable} filename="ringkasan-dashboard" printable />
+      <button type="button" className="text-sm underline" onClick={() => setExportTable(null)}>Tutup</button>
+    </section>}
 
     <div role="note" className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">{isIntelligence ? "Indikator dihitung dari data yang tersedia. Informasi tiap modul hanya ditampilkan jika akun Anda memiliki izin akses." : "Ringkasan dihitung dari data pesantren ini. Pesantren baru dimulai tanpa data; tambahkan catatan melalui modul terkait untuk mengisi indikator."}</div>
     {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
