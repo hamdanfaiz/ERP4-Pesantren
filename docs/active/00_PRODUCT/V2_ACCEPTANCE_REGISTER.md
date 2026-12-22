@@ -60,6 +60,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 
 [CI PR #563](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51190560505) lulus untuk build, migrasi, API dan pgTAP. Langkah UAT sintetis mencakup Data Induk, Akademik, Alumni, Komunikasi, UKS, Asrama, SDM, Keuangan, unit, aset, relasi, inventaris, Marketplace, pengadaan, Kitchen, Analitik, Laundry, LMS dan Tahsin. Pemeriksaan browser mencakup navigasi, laporan keuangan serta izin role, tab dan field. Langkah ini membuktikan skenario yang dijalankan CI, sementara penerimaan lembaga dan skenario lain tetap terbuka.
 
+Perbandingan versi dan nama ledger VQE dengan nama berkas migrasi pada baseline `11558ea` menemukan 283 entri cocok dari 305 berkas. Ada 22 versi berkas yang belum tercatat, dari `20270731000000` hingga `20270821000000`. Tidak ditemukan versi ledger di luar daftar berkas pada perbandingan ini. Kecocokan nama belum membuktikan kesamaan DDL atau kelayakan penerapan berurutan.
+
 Pemeriksaan katalog VQE `vqemuyzveuirlkvdggjd` secara baca-saja menemukan kolom `profiles.dashboard_layout` belum ada dan versi migrasi `20270821000000` belum tercatat. Pengaturan widget dari PR #562 belum siap diuji simpan–baca pada VQE saat pemeriksaan. Tidak ada perubahan database yang dilakukan.
 
 Sebelum UAT widget pada staging, cocokkan commit aplikasi dan ledger migrasi, jalankan preflight serta rehearsal terisolasi, dan tinjau rencana penerapan ke VQE. Setelah penerapan yang disetujui, uji simpan–baca, pembatasan akun dan tenant, serta pemulihan pengaturan. Catat commit dan hasil aktual. Production memerlukan rencana penerapan tersendiri.
