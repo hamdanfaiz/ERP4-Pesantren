@@ -79,6 +79,7 @@ for (const permissionId of generalAffairsPermissionIds) {
 }
 
 const generalAffairsFixture = {
+  movementCount: 123,
   assetCategories: [{ id: "vehicle", code: "KENDARAAN", name: "Kendaraan", status: "active" }],
   facilities: [{ id: "asset-1", acquisition_value: 125000, acquired_on: "2026-01-01", estimatedValue: 110000, last_opname_on: "2026-02-01", custodian: "Staf UAT" }],
   inventory: [{ id: "item-1", unit_cost: 5000 }],
@@ -94,6 +95,8 @@ assert.equal(restrictedGeneralAffairs.facilities[0].acquisition_value, null);
 assert.equal(restrictedGeneralAffairs.facilities[0].custodian, null);
 assert.equal(restrictedGeneralAffairs.inventory[0].unit_cost, null);
 assert.deepEqual(restrictedGeneralAffairs.movements, []);
+assert.equal(restrictedGeneralAffairs.movementCount, null);
+assert.equal(projectGeneralAffairsSnapshot(generalAffairsFixture, getGeneralAffairsReadAccess("Admin")).movementCount, 123);
 assert.deepEqual(fleetAssetCategories(restrictedGeneralAffairs.assetCategories).map(c => c.id), ["vehicle"]);
 
 

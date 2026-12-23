@@ -2769,7 +2769,7 @@ async function startServer() {
         throw new SupabaseGeneralAffairsError(403, "Akses daftar aset dan stok tidak diberikan kepada akun ini.");
       }
       return res.json(projectGeneralAffairsSnapshot(
-        await getSupabaseGeneralAffairsSnapshot(actor.tenantId),
+        await getSupabaseGeneralAffairsSnapshot(actor.tenantId, access.inventory && access.inventoryMovements),
         access,
       ));
     } catch (error) { return generalAffairsRouteError(res, error); }
