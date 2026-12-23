@@ -54,6 +54,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 
 ## Bukti terakhir
 
+Fleet & Logistics mempunyai izin tab tersendiri pada menu Operations. API hanya mengembalikan aset kategori Kendaraan dan Logistik milik tenant aktif, dengan izin terpisah untuk penanggung jawab. Uji RBAC dan UAT sintetis mencakup pemisahan izin dari Facilities serta isolasi tenant. Pengelolaan aset tetap melalui alur Facilities yang sudah ada.
+
 Pusat Komunikasi menyediakan pencatatan permintaan hak data dengan referensi internal, jenis permintaan dan riwayat status. Akses dibatasi ke Admin berizin pada tenant aktif. Verifikasi identitas, pemenuhan permintaan dan retensi mengikuti kebijakan lembaga. Pencatatan status tidak menjalankan penghapusan data secara otomatis. Penerimaan lembaga tetap terbuka.
 
 [PR #562](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/562) menambah pengaturan widget per akun dan tenant. CI [database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51186449259) dan [replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51186449260) lulus. Penerimaan pada lembaga pilot tetap perlu dicatat.

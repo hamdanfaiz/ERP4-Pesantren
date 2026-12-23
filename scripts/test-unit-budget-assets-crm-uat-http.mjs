@@ -69,6 +69,10 @@ async function main() {
       domain: 'finance_expense_category', code: 'FOREIGN', name: 'Kategori asing',
       description: 'Referensi tenant pembanding sintetis', status: 'active',
       created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid });
+    const vehicleCategory = await admin.from('tenant_reference_items').select('id')
+      .eq('tenant_id', tenant).eq('domain', 'ga_asset_category').eq('code', 'KENDARAAN').eq('status', 'active').single();
+    if (vehicleCategory.error || !vehicleCategory.data?.id) throw new Error('Seeded vehicle category unavailable.');
+    const vehicleRef = vehicleCategory.data.id;
     const port = await portNumber();
     const origin = 'http://127.0.0.1:' + port;
     server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
@@ -132,6 +136,24 @@ async function main() {
     const assetReplay = await call(manager, '/api/ga/assets', assetInput, 201);
     assert.ok(asset.id && assetReplay.id === asset.id && assetReplay.replayed === true, 'Asset replay');
     await call(manager, '/api/ga/assets', { action: 'opname', id: asset.id, clientRequestId: randomUUID(), condition: 'Perlu Servis' }, 201);
+    const vehicle = await call(manager, '/api/ga/assets', { ...assetInput, clientRequestId: randomUUID(),
+      assetCode: 'KND-UAT', name: 'Kendaraan Uji', categoryReferenceId: vehicleRef, custodian: 'Petugas Uji' }, 201);
+    async function setManagerPermissions(permissions) {
+      const result = await admin.from('profiles').update({ module_permissions: permissions }).eq('user_id', manager.uid).eq('tenant_id', tenant);
+      if (result.error) throw new Error('Fixture permissions failed (' + safeCode(result.error) + ').');
+    }
+    try {
+      await setManagerPermissions({ 'ga.tab.facilities': false, 'ga.field.fleet-custodian': false });
+      const fleet = await call(manager, '/api/ga/fleet', undefined, 200);
+      assert.deepEqual(fleet.facilities.map(row => row.id), [vehicle.id], 'Only fleet assets visible');
+      assert.equal(fleet.facilities[0].custodian, null, 'Fleet custodian field restricted');
+      assert.equal(Object.hasOwn(fleet.facilities[0], 'acquisition_value'), false, 'No financial fields');
+      await setManagerPermissions({ 'ga.tab.fleet': false });
+      await call(manager, '/api/ga/fleet', undefined, 403);
+      await call(teacher, '/api/ga/fleet', undefined, 403);
+    } finally { await setManagerPermissions({}); }
+    const foreignFleet = await call(foreign, '/api/ga/fleet', undefined, 200);
+    assert.ok(!foreignFleet.facilities.some(row => row.id === vehicle.id), 'Fleet tenant isolation');
     const inventoryInput = { action: 'create', clientRequestId: randomUUID(), itemCode: 'INV-UAT',
       name: 'Inventaris Pengujian', categoryReferenceId: ref.ga_inventory_category,
       unitReferenceId: ref.ga_inventory_unit, initialQuantity: 10, minimumQuantity: 2, location: 'Aula Uji' };

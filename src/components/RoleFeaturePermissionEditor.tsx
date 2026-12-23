@@ -214,6 +214,8 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "expense-approval": "Rincian persetujuan pengeluaran",
   expenses: "Pengeluaran",
   facilities: "Daftar aset",
+  fleet: "Fleet & Logistics",
+  "fleet-custodian": "Penanggung jawab armada",
   inventory: "Stok operasional",
   "export-ledger": "Ekspor buku besar",
   "export-report": "Ekspor laporan",

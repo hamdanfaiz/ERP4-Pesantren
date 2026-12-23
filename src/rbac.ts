@@ -437,6 +437,8 @@ export const ROLE_PERMISSION_POLICIES = {
   // General Affairs asset and inventory access is restricted to tenant
   // administrators; individual accounts can still split read and write work.
   "ga.tab.facilities": ["Admin", "SuperAdmin"],
+  "ga.tab.fleet": ["Admin", "SuperAdmin"],
+  "ga.field.fleet-custodian": ["Admin", "SuperAdmin"],
   "ga.tab.inventory": ["Admin", "SuperAdmin"],
   "ga.tab.procurement": ["Admin", "SuperAdmin"],
   "ga.tab.kitchen": ["Admin", "SuperAdmin"],
@@ -911,6 +913,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "ga.action.dispose-assets": ["ga.tab.facilities"],
   "ga.field.asset-values": ["ga.tab.facilities"],
   "ga.field.asset-custodian": ["ga.tab.facilities"],
+  "ga.field.fleet-custodian": ["ga.tab.fleet"],
   "ga.action.manage-inventory": ["ga.tab.inventory"],
   "ga.action.adjust-stock": ["ga.tab.inventory"],
   "ga.action.archive-inventory": ["ga.tab.inventory"],
@@ -1480,6 +1483,8 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "hris.field.job-title-catalog",
   "hris.field.payroll-amounts",
   "ga.tab.facilities",
+  "ga.tab.fleet",
+  "ga.field.fleet-custodian",
   "ga.tab.inventory",
   "ga.tab.procurement",
   "ga.tab.kitchen",
