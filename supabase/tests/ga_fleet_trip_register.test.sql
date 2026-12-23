@@ -12,14 +12,14 @@ INSERT INTO profiles(tenant_id,user_id,email,display_name,role,status,module_per
  ('e9500000-0000-4000-8000-000000000001','e9500000-0000-4000-8000-000000000011','fleet-trip@test.invalid','Admin Uji','admin','active','{"ga":true}'),
  ('e9500000-0000-4000-8000-000000000002','e9500000-0000-4000-8000-000000000012','fleet-trip-other@test.invalid','Admin Lain','admin','active','{"ga":true}');
 INSERT INTO tenant_reference_items(tenant_id,domain,code,name,description,status,created_by_user_id,updated_by_user_id) VALUES
- ('e9500000-0000-4000-8000-000000000001','ga_asset_category','KENDARAAN','Kendaraan','Uji','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'),
- ('e9500000-0000-4000-8000-000000000001','ga_asset_category','LAIN_UJI','Peralatan','Uji','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011') ON CONFLICT DO NOTHING;
+ ('e9500000-0000-4000-8000-000000000001','ga_asset_category','KENDARAAN','Kendaraan','Referensi pengujian perjalanan armada','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'),
+ ('e9500000-0000-4000-8000-000000000001','ga_asset_category','LAIN_UJI','Peralatan','Referensi pengujian perjalanan armada','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011') ON CONFLICT DO NOTHING;
 INSERT INTO organization_units(id,tenant_id,code,name,unit_type,status,created_by_user_id,updated_by_user_id) VALUES
  ('e9500000-0000-4000-8000-000000000021','e9500000-0000-4000-8000-000000000001','OPS','Operasi','pesantren','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'),
  ('e9500000-0000-4000-8000-000000000022','e9500000-0000-4000-8000-000000000002','OPS','Operasi','pesantren','active','e9500000-0000-4000-8000-000000000012','e9500000-0000-4000-8000-000000000012');
 INSERT INTO tenant_reference_items(tenant_id,domain,code,name,description,created_by_user_id,updated_by_user_id) VALUES
- ('e9500000-0000-4000-8000-000000000001','hris_job_title','DRIVER','Pengemudi','Uji','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'),
- ('e9500000-0000-4000-8000-000000000002','hris_job_title','DRIVER','Pengemudi','Uji','e9500000-0000-4000-8000-000000000012','e9500000-0000-4000-8000-000000000012');
+ ('e9500000-0000-4000-8000-000000000001','hris_job_title','DRIVER','Pengemudi','Referensi pengujian perjalanan armada','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'),
+ ('e9500000-0000-4000-8000-000000000002','hris_job_title','DRIVER','Pengemudi','Referensi pengujian perjalanan armada','e9500000-0000-4000-8000-000000000012','e9500000-0000-4000-8000-000000000012');
 INSERT INTO hris_employees(id,tenant_id,employee_number,full_name,job_title,department,employment_status,created_by_user_id,updated_by_user_id) VALUES
  ('e9500000-0000-4000-8000-000000000031','e9500000-0000-4000-8000-000000000001','DRV-1','Pengemudi Uji','Pengemudi','Operasi','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'),
  ('e9500000-0000-4000-8000-000000000032','e9500000-0000-4000-8000-000000000002','DRV-2','Pengemudi Lain','Pengemudi','Operasi','active','e9500000-0000-4000-8000-000000000012','e9500000-0000-4000-8000-000000000012');

@@ -57,8 +57,8 @@ async function main() {
       { tenant_id: foreignTenant, code: 'OPS-UAT', name: 'Operasi', unit_type: 'pesantren', created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid },
     ]);
     await insert(admin, 'tenant_reference_items', [
-      { tenant_id: tenant, domain: 'hris_job_title', code: 'DRIVER-UAT', name: 'Pengemudi', created_by_user_id: manager.uid, updated_by_user_id: manager.uid },
-      { tenant_id: foreignTenant, domain: 'hris_job_title', code: 'DRIVER-UAT', name: 'Pengemudi', created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid },
+      { tenant_id: tenant, domain: 'hris_job_title', code: 'DRIVER-UAT', name: 'Pengemudi', description: 'Jabatan pengemudi pengujian armada', created_by_user_id: manager.uid, updated_by_user_id: manager.uid },
+      { tenant_id: foreignTenant, domain: 'hris_job_title', code: 'DRIVER-UAT', name: 'Pengemudi', description: 'Jabatan pengemudi pengujian armada', created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid },
     ]);
     const driverId = randomUUID(), foreignDriverId = randomUUID();
     await insert(admin, 'hris_employees', [
