@@ -191,6 +191,9 @@ jobs:
       - name: Verify tax forms and synthetic report downloads in headless Chrome
         run: npm run test:report-download-browser
 
+      - name: Verify report presentation and academic score summaries
+        run: npm run test:report-ui
+
       - name: Verify uploaded card design validation
         run: npm run test:printable-card-designs
 

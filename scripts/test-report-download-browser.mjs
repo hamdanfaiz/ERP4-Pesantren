@@ -349,6 +349,8 @@ try {
   await wait(() => evaluate('Boolean(document.querySelector("#academic-preview-fixture dialog[open]"))'), "Pratinjau rapor");
   const academicPreview = await evaluate('document.querySelector("#academic-preview-fixture dialog").textContent');
   assert.match(academicPreview, /Draf pratinjau/); assert.match(academicPreview, /Fikih/); assert.match(academicPreview, /85/);
+  assert.match(academicPreview, /Rata-rata penilaian per mata pelajaran/);
+  assert.equal(await evaluate('Boolean(document.querySelector(\'#academic-preview-fixture [style*="85%"]\'))'), true);
   await evaluate('document.querySelector("#academic-preview-fixture dialog button").click()');
   await wait(() => evaluate('Boolean(document.querySelector("#letter-preview img")?.src.startsWith("data:image/png"))'), "Logo pratinjau surat");
   const previewText = await evaluate('document.querySelector("#letter-preview").textContent');

@@ -43,6 +43,8 @@ export function printReports(reports: ExportTable[]) {
     .visual-bar { position:absolute; top:1px; bottom:1px; background:#08775c; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
     .visual-negative { background:#a73845; } .visual-zero { position:absolute; top:0; bottom:0; border-left:1px solid #50635a; }
     .monthly-chart { break-inside: avoid; } .monthly-chart svg { width:100%; height:auto; display:block; }
+    .score-track { display:block; height:2mm; background:#dbe5df; margin-top:2pt; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    .score-bar { display:block; height:100%; background:#08775c; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
   `;
   doc.head.appendChild(style);
   const add = (parent: Element, tag: string, value: string, className = "") => {
@@ -86,10 +88,18 @@ export function printReports(reports: ExportTable[]) {
     report.identity.forEach(item => { add(identity, "dt", item.label); add(identity, "dd", item.value); });
     parent.appendChild(identity);
   }
-  const table = (headers: string[], rows: ExportTable["rows"]) => {
+  const table = (headers: string[], rows: ExportTable["rows"], scoreScale?: { column: number; max: number }) => {
     const node = doc.createElement("table"), head = doc.createElement("thead"), body = doc.createElement("tbody");
     const hr = doc.createElement("tr"); headers.forEach(h => add(hr, "th", h)); head.appendChild(hr); node.append(head, body);
-    rows.forEach(row => { const tr = doc.createElement("tr"); row.forEach(cell => add(tr, "td", cell.text)); body.appendChild(tr); });
+    rows.forEach(row => { const tr = doc.createElement("tr"); row.forEach((cell, index) => {
+      const td = add(tr, "td", cell.text);
+      const value = Number(cell.text);
+      if (scoreScale && index === scoreScale.column && scoreScale.max > 0 && Number.isFinite(value) && value >= 0 && value <= scoreScale.max) {
+        const track = doc.createElement("span"), bar = doc.createElement("span");
+        track.className = "score-track"; track.setAttribute("aria-hidden", "true"); bar.className = "score-bar";
+        bar.style.width = value / scoreScale.max * 100 + "%"; track.appendChild(bar); td.appendChild(track);
+      }
+    }); body.appendChild(tr); });
     parent.appendChild(node);
   };
   if (report.summary?.length) { add(parent, "h2", "Ringkasan"); report.summary.forEach(s => add(parent, "p", s)); }
@@ -141,7 +151,7 @@ export function printReports(reports: ExportTable[]) {
   }
   if (report.visualNotice) add(parent, "p", report.visualNotice, "meta");
   table(report.headers, report.rows);
-  report.sections?.forEach(section => { add(parent, "h2", section.title); table(section.headers, section.rows); });
+  report.sections?.forEach(section => { add(parent, "h2", section.title); table(section.headers, section.rows, section.scoreScale); });
   if (report.notes) { add(parent, "h2", "Catatan"); add(parent, "p", report.notes, "notes"); }
   }
   }

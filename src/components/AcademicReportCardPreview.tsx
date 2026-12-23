@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExportTable } from "../utils/accountingReportExport";
 import { letterheadDetails } from "../utils/reportLetterhead";
 import { prepareReportLogo } from "../utils/reportLogo";
@@ -46,6 +46,20 @@ export function AcademicReportCardPreview({ table, published, onClose, actions }
         <tbody>{table.rows.map((row, index) => <tr key={index}>{row.map((cell, column) =>
           <td key={column} className="border-b border-slate-200 p-2">{cell.text}</td>)}</tr>)}</tbody>
       </table></div> : <p className="text-sm text-slate-600">Belum ada nilai pada rentang semester ini.</p>}
+      {table.sections?.map(section => <section key={section.title} className="space-y-2">
+        <h4 className="font-semibold">{section.title}</h4>
+        <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-sm">
+          <thead className="bg-emerald-50"><tr>{section.headers.map(header => <th key={header} className="border-b border-slate-300 p-2">{header}</th>)}</tr></thead>
+          <tbody>{section.rows.map((row, index) => <tr key={index}>{row.map((cell, column) => {
+            const scale = section.scoreScale, value = Number(cell.text);
+            const showBar = scale && column === scale.column && scale.max > 0 && Number.isFinite(value) && value >= 0 && value <= scale.max;
+            return <td key={column} className="border-b border-slate-200 p-2">{cell.text}
+              {showBar && <span aria-hidden="true" className="mt-1 block h-1.5 min-w-16 rounded bg-slate-200">
+                <span className="block h-full rounded bg-emerald-700" style={{ width: value / scale.max * 100 + "%" }} />
+              </span>}</td>;
+          })}</tr>)}</tbody>
+        </table></div>
+      </section>)}
       {table.notes && <p className="whitespace-pre-wrap border-t border-slate-200 pt-3 text-sm">{table.notes}</p>}
     </article>
   </dialog>;

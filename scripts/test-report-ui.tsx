@@ -5,7 +5,8 @@ import { FinanceReceivableAging } from "../src/components/FinanceReceivableAging
 import { FinanceCollectionReport } from "../src/components/FinanceCollectionReport";
 import { FinanceStudentStatement } from "../src/components/FinanceStudentStatement";
 import { TahfidzRankingExport } from "../src/components/TahfidzRankingExport";
-import { academicClassReportTable, academicReportCardTable } from "../src/lib/academicReportExport";
+import { academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable, academicScoreSummary } from "../src/lib/academicReportExport";
+import { AcademicReportCardPreview } from "../src/components/AcademicReportCardPreview";
 import { boardingAttendanceReport } from "../src/lib/boardingAttendanceReport";
 
 const boarding = boardingAttendanceReport([
@@ -30,6 +31,27 @@ assert.equal(classTable.rows[0][5].text, "85");
 assert.throws(() => academicClassReportTable([], "Semester 1", "VII"));
 assert.throws(() => academicClassReportTable([{ ...card, status: "validated" }], "Semester 1", "VII"));
 assert.throws(() => academicClassReportTable([card], "Semester 1", "VIII"));
+
+const scored = { ...card, lines: [
+  { subject: "Fikih", assessmentType: "Latihan", category: "Formative", score: 70, remedialStatus: "Needed" },
+  { subject: "Fikih", assessmentType: "Tugas", category: "Formative", score: 90, remedialStatus: "None" },
+  { subject: "Fikih", assessmentType: "Ujian", category: "Summative", score: 95, remedialStatus: "None" },
+  { subject: "Nahwu", assessmentType: "Ujian", category: "Summative", score: 0, remedialStatus: "Needed" },
+] };
+const summary = academicScoreSummary(scored.lines)!;
+assert.deepEqual(summary.rows.map(row => row.map(cell => cell.text)), [
+  ["Fikih", "Formatif", "2", "80"], ["Fikih", "Sumatif", "1", "95"], ["Nahwu", "Sumatif", "1", "0"],
+]);
+assert.deepEqual(summary.scoreScale, { column: 3, max: 100 });
+assert.equal(academicScoreSummary([]), undefined);
+assert.throws(() => academicScoreSummary([{ ...scored.lines[0], score: 101 }]));
+assert.throws(() => academicScoreSummary([{ ...scored.lines[0], score: NaN }]));
+const previewTable = academicReportCardPreviewTable({ ...scored, status: "draft" }, "Semester 1");
+assert.deepEqual(previewTable.sections, [summary]);
+const previewMarkup = renderToStaticMarkup(<AcademicReportCardPreview table={previewTable} published={false} onClose={() => {}} />);
+assert.match(previewMarkup, /Rata-rata penilaian per mata pelajaran/);
+assert.match(previewMarkup, /width:80%/);
+assert.match(previewMarkup, /Formatif/);
 
 const bill = { id: "b", santriName: "Santri Uji", type: "SPP", period: "Desember", amount: 100, paidAmount: 20, dueDate: "2026-12-01" };
 const aging = renderToStaticMarkup(<FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" />);
