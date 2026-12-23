@@ -28,6 +28,7 @@ type GeneralAffairsSnapshotInput = {
   facilities?: Array<Record<string, any>>;
   inventory?: Array<Record<string, any>>;
   movements?: Array<Record<string, any>>;
+  movementCount?: number;
   assetCategories?: Array<Record<string, any>>;
   inventoryCategories?: Array<Record<string, any>>;
   inventoryUnits?: Array<Record<string, any>>;
@@ -100,6 +101,7 @@ export function projectGeneralAffairsSnapshot(snapshot: GeneralAffairsSnapshotIn
       reason: item.reason,
       created_at: item.created_at,
     })) : [],
+    movementCount: access.inventory && access.inventoryMovements ? snapshot.movementCount ?? null : null,
     assetCategories: access.facilities ? (snapshot.assetCategories || []).map(projectReference) : [],
     inventoryCategories: access.inventory ? (snapshot.inventoryCategories || []).map(projectReference) : [],
     inventoryUnits: access.inventory ? (snapshot.inventoryUnits || []).map(projectReference) : [],

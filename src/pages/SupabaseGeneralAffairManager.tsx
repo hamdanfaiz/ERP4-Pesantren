@@ -17,7 +17,7 @@ type Tab = "master" | "maintenance" | "assets" | "booking" | "procurement" | "ho
 type Facility = { id: string; asset_code: string; name: string; category: string; category_reference_id: string | null; location: string; condition: string; status: string; custodian: string | null };
 type InventoryItem = { id: string; item_code: string; name: string; category: string; quantity: number; minimum_quantity: number; unit: string; location: string; stockStatus: string };
 type Movement = { id: string; itemName: string; reason: string; quantity_delta: number; balance_after: number; created_at: string };
-type GaSnap = { facilities: Facility[]; inventory: InventoryItem[]; movements: Movement[]; assetCategories: { id: string; code: string; name: string; status: string }[] };
+type GaSnap = { facilities: Facility[]; inventory: InventoryItem[]; movements: Movement[]; movementCount: number | null; assetCategories: { id: string; code: string; name: string; status: string }[] };
 
 const TABS: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "master", label: "Master Data", icon: <Database className="h-4 w-4" /> },
@@ -51,7 +51,7 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [snapshot, setSnapshot] = useState<GaSnap>({ facilities: [], inventory: [], movements: [], assetCategories: [] });
+  const [snapshot, setSnapshot] = useState<GaSnap>({ facilities: [], inventory: [], movements: [], movementCount: null, assetCategories: [] });
   const [transportCategory, setTransportCategory] = useState("");
   const [restockQty, setRestockQty] = useState<Record<string, string>>({});
   const refresh = useCallback(async () => {
@@ -60,6 +60,7 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
       facilities: Array.isArray(result.facilities) ? result.facilities : [],
       inventory: Array.isArray(result.inventory) ? result.inventory : [],
       movements: Array.isArray(result.movements) ? result.movements : [],
+      movementCount: Number.isSafeInteger(result.movementCount) && result.movementCount >= 0 ? result.movementCount : null,
       assetCategories: Array.isArray(result.assetCategories) ? result.assetCategories : [],
     });
   }, [mode]);
@@ -125,7 +126,7 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
       <div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Kebutuhan pengadaan</h2><p className="mt-1 text-sm text-slate-500">Item di atau di bawah stok minimum. Setiap penambahan stok tercatat dalam riwayat inventaris pesantren.</p></div>
       {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</div>}
-      <div className="grid gap-3 sm:grid-cols-3"><Metric label="SKU inventaris" value={snapshot.inventory.length} /><Metric label="Perlu restock" value={reorder.length} /><Metric label="Mutasi tercatat" value={snapshot.movements.length} /></div>
+      <div className="grid gap-3 sm:grid-cols-3"><Metric label="SKU inventaris" value={snapshot.inventory.length} /><Metric label="Perlu restock" value={reorder.length} /><Metric label="Mutasi tercatat" value={snapshot.movementCount ?? "—"} /></div>
       {reorder.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Tidak ada item di bawah stok minimum.</p>
         : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Item</th><th className="px-4 py-3">Lokasi</th><th className="px-4 py-3 text-right">Stok</th><th className="px-4 py-3 text-right">Minimum</th><th className="px-4 py-3">Restock</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{reorder.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.item_code} · {item.category}</div></td><td className="px-4 py-3">{item.location}</td><td className="px-4 py-3 text-right tabular-nums">{item.quantity} {item.unit}</td><td className="px-4 py-3 text-right tabular-nums">{item.minimum_quantity}</td><td className="px-4 py-3">{canAdjustStock ? <div className="flex flex-wrap items-center gap-2"><input type="number" min={1} className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-sm dark:border-white/10 dark:bg-slate-950" value={restockQty[item.id] || ""} onChange={(event) => setRestockQty((current) => ({ ...current, [item.id]: event.target.value }))} aria-label={`Jumlah restock ${item.name}`} /><button type="button" disabled={busy} onClick={() => void restock(item)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">Catat masuk</button></div> : <span className="text-xs text-slate-500">Akses pencatatan dibatasi</span>}</td></tr>)}</tbody></table></div>}
     </section>;
@@ -192,7 +193,7 @@ export function GaFleetWorkspace() {
   </section>;
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({ label, value }: { label: string; value: number | string }) {
   return <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-slate-950/50"><div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div><div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{value}</div></div>;
 }
 

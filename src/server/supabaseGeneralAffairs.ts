@@ -13,7 +13,7 @@ function config() {
   return { url, key };
 }
 
-async function request(path: string, init: RequestInit = {}) {
+async function request(path: string, init: RequestInit = {}, inspect?: (response: Response) => void) {
   const { url, key } = config();
   const headers = new Headers(init.headers || {});
   headers.set("apikey", key);
@@ -33,7 +33,24 @@ async function request(path: string, init: RequestInit = {}) {
     if (code === "42501" || response.status === 403) throw new SupabaseGeneralAffairsError(403, "Akses General Affairs ditolak oleh role atau tenant.");
     throw new SupabaseGeneralAffairsError(503, "Layanan General Affairs Supabase belum dapat diproses.");
   }
+  inspect?.(response);
   return body;
+}
+
+async function recentGeneralInventoryMovements(tenantId: string) {
+  // Join before applying the limit so Kitchen activity cannot displace Facilities history.
+  const params = new URLSearchParams({
+    select: "id,item_id,quantity_delta,balance_after,reason,created_by,created_at,ga_inventory_items!inner(inventory_scope)",
+    tenant_id: "eq." + tenantId, "ga_inventory_items.inventory_scope": "eq.general",
+    order: "created_at.desc,id.desc", limit: "20",
+  });
+  let count: number | null = null;
+  const rows = await request("/rest/v1/ga_inventory_movements?" + params.toString(), { headers: { Prefer: "count=exact" } }, response => {
+    const total = response.headers.get("content-range")?.match(/\/(\d+)$/)?.[1];
+    if (total !== undefined && Number.isSafeInteger(Number(total))) count = Number(total);
+  });
+  if (!Array.isArray(rows) || count === null) throw new SupabaseGeneralAffairsError(503, "Riwayat stok belum dapat dimuat.");
+  return { rows: rows.map(({ ga_inventory_items: _item, ...row }) => row), count };
 }
 
 function uuid(value: unknown): value is string {
@@ -62,12 +79,12 @@ async function boundedRows(table: string, tenantId: string, select: string, orde
   return result;
 }
 
-export async function getSupabaseGeneralAffairsSnapshot(tenantIdentifier: string) {
+export async function getSupabaseGeneralAffairsSnapshot(tenantIdentifier: string, includeMovements = true) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
   const [facilities, inventory, movements, assetCategories, inventoryCategories, inventoryUnits] = await Promise.all([
     boundedRows("ga_facilities", tenantId, "id,asset_code,name,category,category_reference_id,location,custodian,condition,acquisition_value,acquired_on,status,last_opname_on,created_at,updated_at", "status.asc,name.asc,id.asc", 5000),
     boundedRows("ga_inventory_items", tenantId, "id,item_code,name,category,category_reference_id,quantity,minimum_quantity,unit,unit_reference_id,unit_cost,location,status,created_at,updated_at", "status.asc,name.asc,id.asc", 5000, { inventory_scope: "eq.general" }),
-    boundedRows("ga_inventory_movements", tenantId, "id,item_id,quantity_delta,balance_after,reason,created_by,created_at", "created_at.desc,id.desc", 1000),
+    includeMovements ? recentGeneralInventoryMovements(tenantId) : Promise.resolve({ rows: [] as Row[], count: 0 }),
     listSupabaseReferenceItems(tenantId, "ga_asset_category"),
     listSupabaseReferenceItems(tenantId, "ga_inventory_category"),
     listSupabaseReferenceItems(tenantId, "ga_inventory_unit"),
@@ -76,7 +93,8 @@ export async function getSupabaseGeneralAffairsSnapshot(tenantIdentifier: string
   return {
     facilities: facilities.map((item) => ({ ...item, estimatedValue: Number(item.acquisition_value) || 0 })),
     inventory: inventory.map((item) => ({ ...item, quantity: Number(item.quantity) || 0, minimum_quantity: Number(item.minimum_quantity) || 0, unit_cost: Number(item.unit_cost) || 0, stockStatus: Number(item.quantity) <= 0 ? "Out of Stock" : Number(item.quantity) <= Number(item.minimum_quantity) ? "Low Stock" : "In Stock" })),
-    movements: movements.filter(movement => itemById.has(String(movement.item_id))).map((movement) => ({ ...movement, itemName: itemById.get(String(movement.item_id))?.name })),
+    movements: movements.rows.filter(movement => itemById.has(String(movement.item_id))).map((movement) => ({ ...movement, itemName: itemById.get(String(movement.item_id))?.name })),
+    movementCount: movements.count,
     assetCategories,
     inventoryCategories,
     inventoryUnits,

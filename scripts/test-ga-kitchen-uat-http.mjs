@@ -42,6 +42,7 @@ async function availablePort() {
 try {
   const id = await tenant(), other = await tenant();
   const token = await actor(id), denied = await actor(id, { 'ga.tab.kitchen': false }), outsider = await actor(other);
+  const noMovements = await actor(id, { 'ga.field.inventory-movements': false });
   const port = await availablePort(), origin = 'http://127.0.0.1:' + port;
   server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { windowsHide: true, stdio: 'ignore', env: {
     ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'development', SUPABASE_URL: url,
@@ -79,6 +80,18 @@ try {
   const generalItem = name => call('/api/ga/inventory', token, { action: 'create', clientRequestId: randomUUID(),
     name, categoryReferenceId: category.id, unitReferenceId: unit.id, initialQuantity: 5, minimumQuantity: 0, location: 'Facilities UAT' }, 201);
   const equipment = await generalItem('Peralatan dapur UAT'), ingredient = await generalItem('Bahan pindahan UAT');
+  const historyInventory = await mutate({ action: 'stock-create', item: { action: 'create',
+    categoryReferenceId: kitchenCategory.id, unitReferenceId: unit.id, name: 'Bahan riwayat UAT', initialQuantity: 1, minimumQuantity: 0 } });
+  for (let index = 0; index < 21; index++) await mutate({ action: 'stock-adjust', item: {
+    itemId: historyInventory.id, delta: 1, reason: 'Mutasi Kitchen UAT',
+  } });
+  const scoped = await call('/api/ga/assets-snapshot', token);
+  assert.equal(scoped.movementCount, 2, 'Kitchen movements must not affect the Facilities count.');
+  assert.ok(scoped.movements.length === 2 && scoped.movements.every(m => [equipment.id, ingredient.id].includes(m.item_id)),
+    'Recent Kitchen movements must not displace Facilities history.');
+  const restricted = await call('/api/ga/assets-snapshot', noMovements);
+  assert.equal(restricted.movementCount, null);
+  assert.deepEqual(restricted.movements, []);
   const candidates = await call('/api/ga/kitchen/transfer-candidates', token);
   assert.ok(candidates.records.some(item => item.id === ingredient.id && item.category), 'Transfer candidates include their category.');
   await mutate({ action: 'stock-transfer', itemId: equipment.id }, randomUUID(), token, 400);
