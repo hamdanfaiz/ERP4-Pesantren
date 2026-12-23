@@ -1,5 +1,5 @@
 import { strToU8, strFromU8, unzipSync, zipSync } from "fflate";
-import type { compareAccountingReports } from "./accountingReportComparison";
+import { accountingComparisonVisual, type compareAccountingReports } from "./accountingReportComparison";
 import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 import { notifyPrintFailure, prepareReportLogo, type ReportLogo } from "./reportLogo";
 import { financialReportVisuals, financialVisualNotice, formatVisualRupiah, monthlyAccountingActivity, monthlyActivityChart, formatAccountingMonth, compactAccountingRupiah, type MonthlyActivity, type FinancialVisual, type FinancialVisualSource } from "./accountingReportVisuals";
@@ -63,10 +63,13 @@ export function comparativeReportTable(
 ): ExportTable {
   const text = (value: string): ExportCell => ({ text: value });
   const amount = (value: string): ExportCell => ({ text: value, numeric: true });
+  const visual = accountingComparisonVisual(rows, scope.fundNames);
   return {
     title: "Perbandingan laporan keuangan",
     subtitle: `Periode utama ${scope.current} · Pembanding ${scope.previous} · ${scope.unit} · ${scope.fund}`,
     headers: ["Kode", "Akun", "Dana", "Mutasi utama", "Mutasi pembanding", "Saldo utama", "Saldo pembanding", "Selisih saldo"],
+    visuals: visual ? [visual] : [],
+    notes: "Grafik menampilkan hingga 8 perubahan saldo absolut terbesar. Selisih dihitung dari saldo utama dikurangi saldo pembanding.",
     rows: rows.map(row => [text(row.code), text(row.label), text(row.fundId ? scope.fundNames?.[row.fundId] || row.fundId : "Tanpa dana"),
       amount(row.currentMovement), amount(row.previousMovement), amount(row.currentClosing),
       amount(row.previousClosing), amount(row.closingDifference)]),

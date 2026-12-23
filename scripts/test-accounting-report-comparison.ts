@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
+import { accountingComparisonVisual, compareAccountingReports, type ReportSnapshot } from "../src/utils/accountingReportComparison";
 
 const previous: ReportSnapshot = {
   templateId: "template", periodId: "old", startsOn: "2026-01-01", unitId: null, fundId: null,
@@ -14,6 +14,12 @@ const result = compareAccountingReports(current, previous);
 assert.deepEqual(result.map((r) => [r.accountId, r.closingDifference]), [["a", "2"], ["b", "-5"], ["c", "4"]]);
 assert.equal(result[0].currentMovement, "2");
 assert.equal(result[1].currentClosing, "0");
+const visual = accountingComparisonVisual(result, { f: "Dana pendidikan" })!;
+assert.deepEqual(visual.series.points.map(p => [p.label, p.amount]), [["200 · Utang · Dana pendidikan", "-5"], ["300 · Dana", "4"], ["100 · Kas", "2"]]);
+assert.ok(visual.series.zero > 0 && visual.series.zero < 100);
+assert.equal(accountingComparisonVisual(result.map(r => ({ ...r, closingDifference: "0" }))), null);
+const many = Array.from({ length: 12 }, (_, i) => ({ ...result[0], accountId: String(i), code: String(i), closingDifference: String(i) }));
+assert.deepEqual(accountingComparisonVisual(many)?.series.points.map(p => p.amount), ["11", "10", "9", "8", "7", "6", "5", "4"]);
 for (const mismatch of [{ templateId: "other" }, { unitId: "unit" }, { fundId: "fund" }, { periodId: "old" }]) {
   assert.throws(() => compareAccountingReports({ ...current, ...mismatch }, previous), /Pilih dua periode/);
 }
