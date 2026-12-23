@@ -520,12 +520,14 @@ export async function accountingFunds(actor: Actor, entity: unknown) {
   const auth = args(actor);
   return rpc("accounting_fund_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
 }
-export async function accountingRestrictedFundReport(actor: Actor, entity: unknown, cutoff: unknown) {
-  if (!isAccountingId(entity) || typeof cutoff !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) {
+export async function accountingRestrictedFundReport(actor: Actor, entity: unknown, cutoff: unknown, page: unknown) {
+  const offset = page == null ? 0 : typeof page === "string" && /^\d{1,10}$/.test(page) ? Number(page) : NaN;
+  if (!isAccountingId(entity) || typeof cutoff !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff)
+    || !Number.isSafeInteger(offset) || offset < 0 || offset > 2147483446) {
     throw new AccountingError(400, "Pilih badan hukum dan tanggal laporan.");
   }
   const auth = args(actor);
-  return rpc("accounting_restricted_fund_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, cutoff });
+  return rpc("accounting_restricted_fund_report_page", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, cutoff, skip: offset });
 }
 export async function accountingRestrictedFundActivity(actor: Actor, query: Record<string, unknown>) {
   const offset = Number(query.offset || 0);

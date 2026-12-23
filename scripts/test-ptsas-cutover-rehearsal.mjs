@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r108.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r109.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
@@ -72,8 +72,12 @@ assert.deepEqual(actual.pending_in_source_order.slice(0, journalRelease.pending_
 const donationRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r107.json', 'utf8'));
 assert.equal(donationRelease.pending_count, journalRelease.pending_count + 1);
 assert.deepEqual(actual.pending_in_source_order.slice(0, donationRelease.pending_count), donationRelease.pending_in_source_order);
-assert.equal(actual.pending_count, donationRelease.pending_count + 1);
-assert.equal(actual.pending_in_source_order.at(-1).file, '20270831000000_accounting_fixed_asset_report_pages.sql');
+assert.equal(actual.pending_count, donationRelease.pending_count + 2);
+assert.equal(actual.pending_in_source_order[donationRelease.pending_count].file, '20270831000000_accounting_fixed_asset_report_pages.sql');
+const assetRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r108.json', 'utf8'));
+assert.deepEqual(actual.pending_in_source_order.slice(0, assetRelease.pending_count), assetRelease.pending_in_source_order);
+assert.equal(actual.pending_count, assetRelease.pending_count + 1);
+assert.equal(actual.pending_in_source_order.at(-1).file, '20270901000000_accounting_restricted_fund_report_pages.sql');
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, last.pending_count), last.pending_in_source_order);
 assert.equal(actual.pending_at_or_before_high_water, 49);

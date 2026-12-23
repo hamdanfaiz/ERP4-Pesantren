@@ -109,6 +109,10 @@ jobs:
         run: npx tsx scripts/test-accounting-fixed-asset-pages.ts
       - name: Verify accounting fixed asset report pagination in Chrome
         run: node scripts/test-accounting-fixed-asset-browser.mjs
+      - name: Verify restricted fund report page offsets
+        run: npx tsx scripts/test-accounting-restricted-fund-pages.ts
+      - name: Verify restricted fund report pagination in Chrome
+        run: node scripts/test-accounting-restricted-fund-browser.mjs
       - name: Verify annual payroll report
         run: npm run test:payroll-annual-report
       - name: Verify monthly PPh 21 estimate boundaries

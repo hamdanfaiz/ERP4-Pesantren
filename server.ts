@@ -4520,7 +4520,7 @@ async function startServer() {
     try {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       accountingPermission(actor, "erp.field.accounting-amounts");
-      return res.json(await accountingRestrictedFundReport(actor, req.query.entity, req.query.cutoff));
+      return res.json(await accountingRestrictedFundReport(actor, req.query.entity, req.query.cutoff, req.query.offset));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/fund-mutations", requireAuth, async (req, res) => {
