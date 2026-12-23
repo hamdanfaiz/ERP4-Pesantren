@@ -69,11 +69,10 @@ async function main() {
       domain: 'finance_expense_category', code: 'FOREIGN', name: 'Kategori asing',
       description: 'Referensi tenant pembanding sintetis', status: 'active',
       created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid });
-    const vehicleRef = randomUUID();
-    await insert(admin, 'tenant_reference_items', { id: vehicleRef, tenant_id: tenant,
-      domain: 'ga_asset_category', code: 'KENDARAAN', name: 'Kendaraan Uji',
-      description: 'Kategori kendaraan sintetis', status: 'active',
-      created_by_user_id: manager.uid, updated_by_user_id: manager.uid });
+    const vehicleCategory = await admin.from('tenant_reference_items').select('id')
+      .eq('tenant_id', tenant).eq('domain', 'ga_asset_category').eq('code', 'KENDARAAN').eq('status', 'active').single();
+    if (vehicleCategory.error || !vehicleCategory.data?.id) throw new Error('Seeded vehicle category unavailable.');
+    const vehicleRef = vehicleCategory.data.id;
     const port = await portNumber();
     const origin = 'http://127.0.0.1:' + port;
     server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
