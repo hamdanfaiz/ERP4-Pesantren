@@ -291,7 +291,15 @@ try {
     };
     const checkedSections = new Set();
     const sectionQueue = await sectionControls();
-    if (label === 'Accounting' && await evaluate(`Boolean(document.querySelector('main [aria-label="Submodul Accounting"]'))`)) sectionQueue.push('Akuntansi');
+    if (label === 'Accounting' && await evaluate(`Boolean(document.querySelector('main [aria-label="Submodul Accounting"]'))`)) {
+      assert.ok(await evaluate(`document.querySelector('main [aria-label="Submodul Accounting"] button[aria-pressed="true"]')?.textContent.trim() === 'Akuntansi'`),
+        'Accounting must open the accounting workspace by default.');
+      assert.ok(await selectSection('Anggaran & Keuangan'), 'Budget workspace missing.');
+      await waitFor(() => evaluate(`document.querySelector('main [aria-label="Submodul Accounting"] button[aria-pressed="true"]')?.textContent.trim() === 'Anggaran & Keuangan'`), 'Budget workspace did not open.');
+      for (const next of await sectionControls()) if (!sectionQueue.includes(next)) sectionQueue.push(next);
+      assert.ok(await selectSection('Akuntansi'), 'Accounting workspace could not be reopened.');
+      await waitFor(() => evaluate(`document.querySelector('main [aria-label="Submodul Accounting"] button[aria-pressed="true"]')?.textContent.trim() === 'Akuntansi'`), 'Accounting workspace did not reopen.');
+    }
     for (let index = 0; index < sectionQueue.length && index < 60; index++) {
       const name = sectionQueue[index];
       if (checkedSections.has(name)) continue;

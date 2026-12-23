@@ -127,8 +127,8 @@ export function SupabaseFinanceBudgetManager() {
   const can = (id: string) => Boolean(role && isRolePermissionAllowed(role as UserRole, id, user?.modulePermissions));
   const visibleTabs = useMemo(() => BUDGET_TABS.filter((tab) => can(`erp.tab.${tab.id}`) &&
     (tab.id !== "accounting" || publicRuntimeConfigValue("VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED").toLowerCase() === "true")), [role, user?.modulePermissions]);
-  const [view, setView] = useState<BudgetTab>("budget");
-  const [lastBudgetView, setLastBudgetView] = useState<BudgetTab>("budget");
+  const [view, setView] = useState<BudgetTab>(() => visibleTabs.find(tab => tab.id === "accounting")?.id || visibleTabs[0]?.id || "budget");
+  const [lastBudgetView, setLastBudgetView] = useState<BudgetTab>(() => visibleTabs.find(tab => tab.id !== "accounting")?.id || "budget");
   const effectiveView = visibleTabs.some((tab) => tab.id === view) ? view : visibleTabs[0]?.id || "budget";
   const budgetTabs = visibleTabs.filter(tab => tab.id !== "accounting");
   const hasAccounting = visibleTabs.some(tab => tab.id === "accounting");
@@ -317,7 +317,9 @@ export function SupabaseFinanceBudgetManager() {
         <div>
           <div className="mb-2 inline-flex rounded-lg bg-emerald-50 p-2.5 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><ClipboardList className="h-5 w-5" /></div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Accounting</h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-500">Susun RKAT per periode dan pantau realisasi dari pengeluaran yang disetujui serta tercatat di buku Keuangan.</p>
+          <p className="mt-1 max-w-3xl text-sm text-slate-500">{effectiveView === "accounting"
+            ? "Kelola bagan akun, jurnal, buku besar, dan laporan keuangan sesuai badan hukum serta periode."
+            : "Susun RKAT per periode dan pantau realisasi dari pengeluaran yang disetujui serta tercatat di buku Keuangan."}</p>
         </div>
         {effectiveView !== "accounting" && <button type="button" className={OUTLINE} disabled={loading || saving} onClick={() => { setLoading(true); setError(""); refresh().catch((e: any) => setError(toERPUserMessage(e, "Data anggaran belum dapat dimuat."))).finally(() => setLoading(false)); }}>
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang
@@ -327,11 +329,11 @@ export function SupabaseFinanceBudgetManager() {
       {budgetTabs.length > 0 && hasAccounting && <nav aria-label="Submodul Accounting" className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Submodul</p>
         <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={effectiveView === "accounting"} onClick={() => openView("accounting")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${effectiveView === "accounting" ? "bg-emerald-700 text-white" : "text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-800"}`}>Akuntansi</button>
           <button type="button" aria-pressed={effectiveView !== "accounting"} onClick={() => openView(
             budgetTabs.some(tab => tab.id === lastBudgetView) ? lastBudgetView : budgetTabs[0].id)}
             className={`rounded-lg px-4 py-2 text-sm font-semibold ${effectiveView !== "accounting" ? "bg-emerald-700 text-white" : "text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-800"}`}>Anggaran & Keuangan</button>
-          <button type="button" aria-pressed={effectiveView === "accounting"} onClick={() => openView("accounting")}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold ${effectiveView === "accounting" ? "bg-emerald-700 text-white" : "text-slate-700 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-slate-800"}`}>Akuntansi</button>
         </div>
       </nav>}
       <BudgetSectionNavigation view={effectiveView} items={budgetTabs} onChange={(id) => openView(id as BudgetTab)}>
