@@ -9,6 +9,7 @@ import { ACADEMIC_REPORT_STATUSES, academicReportReadiness } from "../lib/academ
 import { printReport, printReports } from "../utils/printReport";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { AcademicReportCardPreview } from "../components/AcademicReportCardPreview";
+import { AcademicClassReportPreview } from "../components/AcademicClassReportPreview";
 
 type ReportTerm = { id: string; name: string; startsOn: string; endsOn: string; status: string };
 type ReportChoice = { id: string; name: string };
@@ -84,6 +85,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
   const readiness = useMemo(() => academicReportReadiness(workspace?.students || [], rosterClassId, rosterStatus), [workspace, rosterClassId, rosterStatus]);
   const [previewLoading, setPreviewLoading] = useState("");
   const [preview, setPreview] = useState<{ table: ExportTable; published: boolean } | null>(null);
+  const [classPreview, setClassPreview] = useState<{ cards: ExportTable[]; classId: string } | null>(null);
 
   const openPreview = async (student: ReportStudent) => {
     if (previewLoading) return;
@@ -126,7 +128,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
     } catch (cause) { setError(toERPUserMessage(cause, "Rapor belum dapat diunduh.")); }
   };
 
-  const exportClassCards = async (format: "pdf" | "print") => {
+  const exportClassCards = async (format: "pdf" | "print" | "preview") => {
     if (!exportClassId || !canExportClass || exporting) return;
     setExporting(true); setError("");
     try {
@@ -135,7 +137,8 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
       };
       const cards = academicClassReportCards(data.students, data.term?.name || "Semester", data.className)
         .map(card => withAcademicReportLetterhead(card, letterhead));
-      if (format === "print") printReports(cards);
+      if (format === "preview") setClassPreview({ cards, classId: exportClassId });
+      else if (format === "print") printReports(cards);
       else await downloadAccountingPdfBatch(cards, "rapor-kelas-" + exportClassId + ".pdf");
     } catch (cause) { setError(toERPUserMessage(cause, "Rapor kelas belum dapat dicetak.")); }
     finally { setExporting(false); }
@@ -184,6 +187,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
 
   return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
     {preview && <AcademicReportCardPreview table={preview.table} published={preview.published} onClose={() => setPreview(null)} />}
+    {classPreview && <AcademicClassReportPreview cards={classPreview.cards} filename={"rapor-kelas-" + classPreview.classId + ".pdf"} onClose={() => setClassPreview(null)} />}
     <div>
       <h2 className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white"><FileText className="h-4 w-4 text-emerald-700" />E-Rapor semester</h2>
       <p className="mt-1 text-sm leading-6 text-slate-500">Satu semester terbuka menampung catatan wali kelas. Validasi mengunci susunan nilai saat itu. Penerbitan oleh Admin membekukan rapor. Nilai yang berubah sesudah validasi harus divalidasi ulang.</p>
@@ -200,6 +204,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
         <button type="button" disabled={!exportClassId || exporting} onClick={() => void exportClass("preview")} className={buttonClass}>Pratinjau rekap kelas</button>
         {(["print", "pdf", "xlsx"] as const).map(format => <button key={format} type="button" disabled={!exportClassId || exporting}
           onClick={() => void exportClass(format)} className={buttonClass}>{format === "print" ? "Cetak rekap" : "Rekap " + (format === "pdf" ? "PDF" : "Excel")}</button>)}
+        <button type="button" disabled={!exportClassId || exporting} onClick={() => void exportClassCards("preview")} className={buttonClass}>Pratinjau rapor kelas</button>
         <button type="button" disabled={!exportClassId || exporting} onClick={() => void exportClassCards("print")} className={buttonClass}>Cetak rapor kelas</button>
         <button type="button" disabled={!exportClassId || exporting} onClick={() => void exportClassCards("pdf")} className={buttonClass}>PDF rapor kelas</button>
         <p className="w-full text-xs text-slate-500">Rekap mencakup rapor yang sudah diterbitkan pada semester terbuka.</p>

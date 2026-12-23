@@ -56,6 +56,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 
 ## Bukti terakhir
 
+E-Rapor menyediakan pratinjau rapor terbit per kelas dengan navigasi antar santri. Cetak dan PDF kelompok memakai salinan data berizin yang sama dengan pratinjau, termasuk identitas dan templat penerbitan. Uji tampilan dan batas kelas tersedia di `scripts/test-report-ui.tsx` dan pengujian browser terkait. Pemeriksaan cetak fisik lembaga tetap terbuka.
+
 Beranda publik dapat memakai konten program yang disunting SuperAdmin dan dipublikasikan dari Profil Institusi. Proyeksi publik membatasi data identitas serta kontak sesuai pilihan publikasi. Pengujian validasi, simpan–baca, isolasi, dan tampilan tersedia pada `scripts/test-public-portal.ts`, `scripts/test-settings-uat.mjs`, dan `scripts/test-public-portal-browser.mjs`. Konfigurasi tenant publik dan penerimaan lembaga tetap memerlukan verifikasi di lingkungan tujuan.
 
 Ruang e-rapor menampilkan jumlah status per kelas dan menyediakan filter kelas serta status dari daftar santri yang telah dibatasi oleh server. Status yang belum dikenali ditampilkan terpisah. Uji perhitungan dan filter tersedia di `scripts/test-report-ui.tsx`.

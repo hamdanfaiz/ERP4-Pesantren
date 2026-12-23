@@ -207,6 +207,8 @@ jobs:
 
       - name: Verify report presentation and academic score summaries
         run: npm run test:report-ui
+      - name: Verify academic class report preview in Chrome
+        run: node scripts/test-academic-class-preview-browser.mjs
 
       - name: Verify academic report page aggregation
         run: npx tsx scripts/test-academic-report-pagination.ts
