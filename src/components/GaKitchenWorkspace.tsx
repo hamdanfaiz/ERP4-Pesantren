@@ -11,6 +11,7 @@ import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { kitchenRequirementsExport } from "../lib/kitchenRequirementsExport";
 import { addKitchenDays, kitchenMaterialRequirements, kitchenToday } from "../lib/kitchenMaterialRequirements";
 import { kitchenAllergens as allergens, kitchenMeals as meals, kitchenMenuExport, kitchenMenuReport } from "../lib/kitchenMenuReport";
+import { kitchenProductionExport, kitchenProductionReport } from "../lib/kitchenProductionReport";
 
 type Item = { id: string; item_code: string; name: string; unit: string; quantity: number; category?: string };
 type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
@@ -18,12 +19,13 @@ type Ingredient = { recipe_id: string; item_id: string; quantity: number };
 type Plan = { id: string; recipe_id: string; planned_on: string; meal: string; portions: number; status: string };
 type Production = { planId: string; actualPortions: number; items: { itemId: string; quantity: number }[]; reason: string; recordedAt: string };
 type Reference = { id: string; name: string };
-type Snapshot = { inventory: Item[]; recipes: Recipe[]; ingredients: Ingredient[]; plans: Plan[]; categories: Reference[]; units: Reference[]; productions: Production[] };
-const empty: Snapshot = { inventory: [], recipes: [], ingredients: [], plans: [], categories: [], units: [], productions: [] };
+type Snapshot = { inventory: Item[]; archivedInventory: Item[]; recipes: Recipe[]; ingredients: Ingredient[]; plans: Plan[]; categories: Reference[]; units: Reference[]; productions: Production[] };
+const empty: Snapshot = { inventory: [], archivedInventory: [], recipes: [], ingredients: [], plans: [], categories: [], units: [], productions: [] };
 const sections = [{ id: "plans", label: "Rencana Menu", group: "Operasional" },
   { id: "requirements", label: "Kebutuhan Bahan", group: "Operasional" },
   { id: "production", label: "Produksi & Pemakaian", group: "Operasional" },
   { id: "menu-report", label: "Laporan Menu", group: "Laporan" },
+  { id: "production-report", label: "Laporan Pemakaian", group: "Laporan" },
   { id: "recipes", label: "Resep", group: "Referensi" },
   { id: "stock", label: "Stok Bahan", group: "Referensi" }];
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900";
@@ -52,11 +54,15 @@ export function GaKitchenWorkspace() {
   const [to, setTo] = useState(() => addKitchenDays(from, 6));
   const [menuFrom, setMenuFrom] = useState(from);
   const [menuTo, setMenuTo] = useState(() => addKitchenDays(from, 6));
+  const [productionFrom, setProductionFrom] = useState(from), [productionTo, setProductionTo] = useState(() => addKitchenDays(from, 6));
+  const productionReport = useMemo(() => kitchenProductionReport({ ...data, inventory: [...data.inventory, ...(data.archivedInventory || [])], productions: data.productions || [] },
+    productionFrom, productionTo), [data, productionFrom, productionTo]);
   const menuReport = useMemo(() => kitchenMenuReport(data, menuFrom, menuTo), [data, menuFrom, menuTo]);
   const materialReport = useMemo(() => kitchenMaterialRequirements(data, from, to), [data, from, to]);
   const [reportScope, setReportScope] = useState<"all" | "shortages">("shortages");
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
   const menuExport = kitchenMenuExport(menuReport, { from: menuFrom, to: menuTo, refreshedAt, timeZone: user?.tenantTimeZone, letterhead });
+  const productionExport = kitchenProductionExport(productionReport, { from: productionFrom, to: productionTo, refreshedAt, timeZone: user?.tenantTimeZone, letterhead });
   const exportTable = kitchenRequirementsExport(materialReport, { from, to, scope: reportScope, refreshedAt, timeZone: user?.tenantTimeZone, letterhead });
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [notice, setNotice] = useState("");
@@ -234,6 +240,37 @@ export function GaKitchenWorkspace() {
         </article>)}
       </div>
     </>}
+    {section === "production-report" && <div className={panel}>
+      <h2 className="font-semibold">Laporan pemakaian bahan</h2>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm">Dari tanggal<input type="date" className={field} value={productionFrom} onChange={e => setProductionFrom(e.target.value)} /></label>
+        <label className="grid gap-1 text-sm">Sampai tanggal<input type="date" className={field} value={productionTo} onChange={e => setProductionTo(e.target.value)} /></label>
+      </div>
+      {!productionReport.validRange ? <p role="alert">Pilih rentang tanggal yang valid.</p> : <>
+        {!!productionReport.issues.length && <div role="alert" className="text-amber-700 dark:text-amber-300">
+          <p>Lengkapi data produksi sebelum mengunduh laporan.</p><ul className="list-disc pl-5">{productionReport.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+        </div>}
+        {!productionReport.rows.length && <p className="text-sm text-slate-500">Belum ada produksi pada rentang ini.</p>}
+        {productionExport && <ReportDownloads table={productionExport} filename={"pemakaian-kitchen-" + productionFrom + "-" + productionTo} printable />}
+        {productionReport.rows.map(row => <article key={row.id} className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+          <h3 className="font-medium">{row.recipe} · {row.date} · {meals[row.meal]}</h3>
+          <p className="text-sm">Porsi rencana {row.planned} · aktual {row.actual ?? "belum tercatat"}</p>
+          {row.actual !== null && <div className="grid max-w-xl gap-1 text-xs" aria-label="Perbandingan porsi">
+            {[["Rencana", row.planned], ["Aktual", row.actual]].map(([label, value]) => <div key={String(label)} className="grid grid-cols-[5rem_1fr_4rem] items-center gap-2">
+              <span>{label}</span><div className="h-2 overflow-hidden rounded bg-slate-200 dark:bg-slate-700"><div className={"h-full rounded " + (label === "Aktual" ? "bg-emerald-500" : "bg-slate-500")}
+                style={{ width: `${Number(value) / Math.max(row.planned, row.actual || 0) * 100}%` }} /></div><span>{value}</span>
+            </div>)}
+          </div>}
+          <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="text-slate-500">
+            <th className="p-2">Bahan</th><th className="p-2">Rencana</th><th className="p-2">Aktual</th><th className="p-2">Selisih</th>
+          </tr></thead><tbody>{row.items.map(i => <tr key={i.id} className="border-t border-slate-200 dark:border-slate-700">
+            <td className="p-2">{i.name} · {i.unit}</td><td className="p-2">{i.planned}</td><td className="p-2">{i.actual ?? "Belum tercatat"}</td>
+            <td className="p-2">{i.variance === null ? "—" : i.variance > 0 ? "+" + i.variance : i.variance}</td>
+          </tr>)}</tbody></table></div>
+          {row.reason && <p className="text-sm">Alasan selisih · {row.reason}</p>}
+        </article>)}
+      </>}
+    </div>}
     {section === "menu-report" && <>
       <div className={panel}>
         <h2 className="font-semibold">Laporan jadwal menu</h2>

@@ -156,7 +156,8 @@ export async function getGaKitchenSnapshot(tenantIdentifier: string) {
   ]);
   const productions = events.map(event => ({ planId: event.payload.planId, actualPortions: event.payload.actualPortions,
     items: event.payload.items, reason: event.payload.reason || "", actorId: event.actor_id, recordedAt: event.created_at }));
-  return { inventory: inventory.filter(item => item.status === "active"), recipes, ingredients, plans, categories, units, productions };
+  return { inventory: inventory.filter(item => item.status === "active"), archivedInventory: inventory.filter(item => item.status !== "active"),
+    recipes, ingredients, plans, categories, units, productions };
 }
 
 export async function mutateGaKitchen(tenantId: string, actorId: string, role: string, requestId: unknown, payload: Row) {
