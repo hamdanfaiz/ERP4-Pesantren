@@ -3,6 +3,7 @@ import type { compareAccountingReports } from "./accountingReportComparison";
 import { letterheadDetails, type ReportLetterhead } from "./reportLetterhead";
 import { notifyPrintFailure, prepareReportLogo, type ReportLogo } from "./reportLogo";
 import { financialReportVisuals, financialVisualNotice, formatVisualRupiah, monthlyAccountingActivity, monthlyActivityChart, formatAccountingMonth, compactAccountingRupiah, type MonthlyActivity, type FinancialVisual, type FinancialVisualSource } from "./accountingReportVisuals";
+import { canChartMonthlyActivity, monthlyWorkbookChart } from "./accountingWorkbookChart";
 
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
@@ -130,20 +131,25 @@ function column(index: number): string {
   return result;
 }
 
-export function accountingWorkbook(table: ExportTable): Uint8Array {
+export function accountingWorkbook(table: ExportTable, sheetName = "Laporan"): Uint8Array {
   if (table.separateSheets) {
+    const activity = table.monthlyActivity;
+    const chartSection = activity?.length ? (table.sections || []).findIndex(section =>
+      section.headers[0] === "Bulan" && section.headers[1] === "Penghasilan" && section.headers[2] === "Beban"
+      && section.rows.length === activity.length && section.rows.every((row, i) => row[0]?.text === activity[i].month.slice(0, 7)
+        && row[1]?.numeric && row[1].text === activity[i].income && row[2]?.numeric && row[2].text === activity[i].expense)) : -1;
     const sheets: ExportTable[] = [
-      { ...table, separateSheets: false, sections: [] },
-      ...(table.sections || []).map(section => ({
+      { ...table, separateSheets: false, sections: [], monthlyActivity: chartSection >= 0 ? undefined : activity },
+      ...(table.sections || []).map((section, i) => ({
         title: section.title, subtitle: table.subtitle, headers: section.headers, rows: section.rows,
-        letterhead: table.letterhead, identity: table.identity,
+        letterhead: table.letterhead, identity: table.identity, monthlyActivity: i === chartSection ? activity : undefined,
       })),
     ];
-    const base = unzipSync(accountingWorkbook(sheets[0]));
     const decode = (name: string) => strFromU8(base[name]);
     const encode = (value: string) => strToU8(value);
     const names = sheets.map((sheet, i) => (String(i + 1) + " " + sheet.title)
       .replace(/[\\/?*\[\]:]/g, " ").slice(0, 31));
+    const base = unzipSync(accountingWorkbook(sheets[0], names[0]));
     const decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
     base["xl/workbook.xml"] = encode(decl + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
       + names.map((name, i) => '<sheet name="' + xml(name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join("") + '</sheets></workbook>');
@@ -153,7 +159,15 @@ export function accountingWorkbook(table: ExportTable): Uint8Array {
     base["[Content_Types].xml"] = encode(decode("[Content_Types].xml").replace("</Types>",
       sheets.slice(1).map((_, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 2) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") + "</Types>"));
     sheets.slice(1).forEach((sheet, i) => {
-      base["xl/worksheets/sheet" + (i + 2) + ".xml"] = unzipSync(accountingWorkbook(sheet))["xl/worksheets/sheet1.xml"];
+      const parts = unzipSync(accountingWorkbook(sheet, names[i + 1]));
+      base["xl/worksheets/sheet" + (i + 2) + ".xml"] = parts["xl/worksheets/sheet1.xml"];
+      if (parts["xl/charts/chart1.xml"]) {
+        for (const name of ["xl/charts/chart1.xml", "xl/drawings/drawing1.xml", "xl/drawings/_rels/drawing1.xml.rels"]) base[name] = parts[name];
+        base["xl/worksheets/_rels/sheet" + (i + 2) + ".xml.rels"] = parts["xl/worksheets/_rels/sheet1.xml.rels"];
+        base["[Content_Types].xml"] = encode(decode("[Content_Types].xml").replace("</Types>",
+          '<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>'
+          + '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>'));
+      }
     });
     return zipSync(base);
   }
@@ -181,6 +195,25 @@ export function accountingWorkbook(table: ExportTable): Uint8Array {
         [], [text(visual.title), text("Nilai")],
         ...visual.series.points.map(point => [text(point.label), { text: point.amount, numeric: true }]),
       ])];
+  const activity = table.monthlyActivity;
+  let chartStart: number | undefined;
+  if (activity?.length && canChartMonthlyActivity(activity)) {
+    const matches = (index: number) => activity.every((point, offset) => {
+      const row = rows[index + offset];
+      return row?.[0]?.text === point.month.slice(0, 7) && row[1]?.numeric && row[1].text === point.income
+        && row[2]?.numeric && row[2].text === point.expense;
+    });
+    const existing = rows.findIndex((_, index) => index > 0 && rows[index - 1]?.[1]?.text === "Penghasilan"
+      && rows[index - 1]?.[2]?.text === "Beban" && matches(index));
+    if (existing >= 0) chartStart = existing + 1;
+    else {
+      rows.push([], [text("Sumber grafik bulanan")], [text("Bulan"), text("Penghasilan"), text("Beban")]);
+      chartStart = rows.length + 1;
+      rows.push(...activity.map(point => [text(point.month.slice(0, 7)), { text: point.income, numeric: true }, { text: point.expense, numeric: true }]));
+    }
+  } else if (activity?.length) {
+    rows.push([text("Grafik Excel tidak dibuat karena angka melampaui ketelitian Excel atau data tidak valid. Nilai sumber tetap tersedia pada rincian.")]);
+  }
   const titleIndex = (head ? 1 + letterheadDetails(head).length : 0);
   const headerIndex = preamble.length;
   const widths = Array.from({ length: Math.max(table.visuals?.length ? 2 : 1, table.headers.length, ...(table.sections || []).map(s => s.headers.length)) }, (_, j) => {
@@ -200,11 +233,19 @@ export function accountingWorkbook(table: ExportTable): Uint8Array {
   const files: Record<string, string> = {
     "[Content_Types].xml": decl + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
     "_rels/.rels": decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-    "xl/workbook.xml": decl + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Laporan" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    "xl/workbook.xml": decl + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xml(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>',
     "xl/_rels/workbook.xml.rels": decl + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
     "xl/styles.xml": decl + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF047857"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
     "xl/worksheets/sheet1.xml": decl + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join("")}</cols><sheetData>${sheet}</sheetData>${table.headers.length && table.rows.length ? `<autoFilter ref="A${headerIndex + 1}:${column(table.headers.length - 1)}${headerIndex + 1 + table.rows.length}"/>` : ""}</worksheet>`,
   };
+  if (chartStart !== undefined && activity) {
+    Object.assign(files, monthlyWorkbookChart(activity, sheetName, chartStart, rows.length + 1));
+    files["xl/worksheets/sheet1.xml"] = files["xl/worksheets/sheet1.xml"].replace("</worksheet>",
+      '<drawing xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rId1"/></worksheet>');
+    files["[Content_Types].xml"] = files["[Content_Types].xml"].replace("</Types>",
+      '<Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>'
+      + '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>');
+  }
   return zipSync(Object.fromEntries(Object.entries(files).map(([name, value]) => [name, strToU8(value)])));
 }
 

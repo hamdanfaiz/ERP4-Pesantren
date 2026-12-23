@@ -91,6 +91,12 @@ jobs:
         run: npm run test:accounting-report-comparison
       - name: Verify accounting report exports
         run: npm run test:accounting-report-export
+      - name: Verify native accounting workbook charts
+        run: |
+          python3 -m venv "$RUNNER_TEMP/erp4-chart-venv"
+          "$RUNNER_TEMP/erp4-chart-venv/bin/python" -m pip install --disable-pip-version-check 'openpyxl==3.1.5'
+          ./node_modules/.bin/tsx scripts/generate-accounting-chart-fixtures.ts "$RUNNER_TEMP/erp4-chart-fixtures"
+          "$RUNNER_TEMP/erp4-chart-venv/bin/python" scripts/test-accounting-workbook-charts.py "$RUNNER_TEMP/erp4-chart-fixtures"
       - name: Verify dated tuition accrual planning
         run: npm run test:accounting-accrual-plan
       - name: Verify donation journal planning
