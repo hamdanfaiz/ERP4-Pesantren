@@ -1,4 +1,5 @@
 import { readPostgrestRowsInPages } from "./postgrestPagination";
+import { isAcademicSignatureRoles } from "../lib/academicReportLayout";
 import { calculateDiniyahScore, DINIYAH_FAMILIES, type DiniyahComponents } from "../lib/diniyahScoring";
 import {
   ACADEMIC_PORTAL_PAGE_SIZE,
@@ -951,14 +952,15 @@ export async function getSupabaseAcademicReportWorkspace(tenantId: string, actor
     body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: expectedRole }),
   });
   if (!result || result.success !== true) throw new SupabaseAcademicError(503, "Ruang rapor akademik belum dapat dibaca.");
-  const templateParams = new URLSearchParams({ select: "version,title,footer,show_follow_up",
+  const templateParams = new URLSearchParams({ select: "version,title,footer,show_follow_up,show_score_summary,signature_roles",
     tenant_id: "eq." + tenantId, order: "version.desc", limit: "1" });
   const templates = await request("/rest/v1/academic_report_templates?" + templateParams.toString());
   if (!Array.isArray(templates)) throw new SupabaseAcademicError(503, "Templat rapor belum dapat dibaca.");
   const template = templates[0];
   result.template = template
-    ? { version: template.version, title: template.title, footer: template.footer, showFollowUp: template.show_follow_up }
-    : { version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true };
+    ? { version: template.version, title: template.title, footer: template.footer, showFollowUp: template.show_follow_up,
+      showScoreSummary: template.show_score_summary, signatureRoles: template.signature_roles }
+    : { version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true, showScoreSummary: true, signatureRoles: [] };
   // Only fetch snapshots for published students already authorized by the workspace RPC.
   const published = Array.isArray(result.students)
     ? result.students.filter((student: Row) => student.status === "published" && isUuid(student.studentId)) : [];
@@ -1028,13 +1030,15 @@ export async function applySupabaseAcademicReportAction(tenantId: string, actorI
     if (!["admin", "super_admin"].includes(expectedRole) || !isUuid(clientRequestId)
       || !payload || typeof payload !== "object" || Array.isArray(payload)
       || !Number.isSafeInteger(payload.version) || payload.version < 1
-      || typeof payload.title !== "string" || typeof payload.footer !== "string" || typeof payload.showFollowUp !== "boolean") {
+      || typeof payload.title !== "string" || typeof payload.footer !== "string" || typeof payload.showFollowUp !== "boolean"
+      || typeof payload.showScoreSummary !== "boolean" || !isAcademicSignatureRoles(payload.signatureRoles)) {
       throw new SupabaseAcademicError(400, "Pengaturan templat rapor tidak valid.");
     }
-    const result = await request("/rest/v1/rpc/save_academic_report_template", {
+    const result = await request("/rest/v1/rpc/save_academic_report_template_layout", {
       method: "POST", body: JSON.stringify({ t: tenantId, a: actorId, expected_role: expectedRole,
         expected_version: payload.version, request_id: clientRequestId, template_title: payload.title,
-        template_footer: payload.footer, show_follow_up: payload.showFollowUp }),
+        template_footer: payload.footer, show_follow_up: payload.showFollowUp,
+        show_score_summary: payload.showScoreSummary, signature_roles: payload.signatureRoles }),
     });
     if (!result || result.success !== true) throw new SupabaseAcademicError(503, "Templat rapor belum dapat disimpan.");
     return result as Row;

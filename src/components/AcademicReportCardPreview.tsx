@@ -61,6 +61,9 @@ export function AcademicReportCardPreview({ table, published, onClose, actions }
         </table></div>
       </section>)}
       {table.notes && <p className="whitespace-pre-wrap border-t border-slate-200 pt-3 text-sm">{table.notes}</p>}
+      {!!table.signatureBlocks?.length && <section className="flex gap-4 pt-4 text-center text-sm">
+        {table.signatureBlocks.map(label => <div key={label} className="flex-1"><p>{label}</p><div className="mx-auto mt-12 w-4/5 border-b border-slate-500" /></div>)}
+      </section>}
     </article>
   </dialog>;
 }

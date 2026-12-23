@@ -7,6 +7,7 @@ import { FinanceStudentStatement } from "../src/components/FinanceStudentStateme
 import { TahfidzRankingExport } from "../src/components/TahfidzRankingExport";
 import { academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable, academicScoreSummary } from "../src/lib/academicReportExport";
 import { AcademicReportCardPreview } from "../src/components/AcademicReportCardPreview";
+import { isAcademicSignatureRoles } from "../src/lib/academicReportLayout";
 import { boardingAttendanceReport } from "../src/lib/boardingAttendanceReport";
 
 const boarding = boardingAttendanceReport([
@@ -52,6 +53,19 @@ const previewMarkup = renderToStaticMarkup(<AcademicReportCardPreview table={pre
 assert.match(previewMarkup, /Rata-rata penilaian per mata pelajaran/);
 assert.match(previewMarkup, /width:80%/);
 assert.match(previewMarkup, /Formatif/);
+assert.equal(isAcademicSignatureRoles(["homeroom", "guardian"]), true);
+assert.equal(isAcademicSignatureRoles(["homeroom", "homeroom"]), false);
+assert.equal(isAcademicSignatureRoles(["unknown"]), false);
+const layout = { version: 2, title: "Rapor Semester", footer: "", showFollowUp: true,
+  showScoreSummary: false, signatureRoles: ["homeroom", "principal"] as ("homeroom" | "principal")[] };
+const configured = academicReportCardPreviewTable({ ...scored, status: "draft" }, "Semester 1", layout);
+assert.equal(configured.sections, undefined);
+assert.deepEqual(configured.signatureBlocks, ["Wali kelas", "Kepala pesantren"]);
+assert.match(renderToStaticMarkup(<AcademicReportCardPreview table={configured} published={false} onClose={() => {}} />), /Kepala pesantren/);
+const frozen = academicReportCardTable({ ...scored, publicationIdentity: { version: 2, studentName: scored.studentName,
+  nis: scored.nis, className: scored.className, termName: "Semester 1", letterhead: { name: "Pesantren" }, template: layout } }, "Semester 1");
+assert.deepEqual(frozen.signatureBlocks, configured.signatureBlocks);
+assert.equal(frozen.sections, undefined);
 
 const bill = { id: "b", santriName: "Santri Uji", type: "SPP", period: "Desember", amount: 100, paidAmount: 20, dueDate: "2026-12-01" };
 const aging = renderToStaticMarkup(<FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" />);

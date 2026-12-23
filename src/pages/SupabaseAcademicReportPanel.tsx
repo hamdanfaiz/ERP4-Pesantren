@@ -4,6 +4,7 @@ import { AlertCircle, Check, FileText, Loader2 } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { academicClassReportCards, academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable, withAcademicReportLetterhead, type AcademicReportTemplate } from "../lib/academicReportExport";
 import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
+import { ACADEMIC_SIGNATURE_ROLES } from "../lib/academicReportLayout";
 import { printReport, printReports } from "../utils/printReport";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { AcademicReportCardPreview } from "../components/AcademicReportCardPreview";
@@ -71,7 +72,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
   const [startsOn, setStartsOn] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [threshold, setThreshold] = useState("75");
-  const [templateDraft, setTemplateDraft] = useState<AcademicReportTemplate>({ version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true });
+  const [templateDraft, setTemplateDraft] = useState<AcademicReportTemplate>({ version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true, showScoreSummary: true, signatureRoles: [] });
   const [classId, setClassId] = useState("");
   const [teacherUserId, setTeacherUserId] = useState("");
   const [comments, setComments] = useState<Record<string, string>>({});
@@ -230,6 +231,18 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
           onChange={event => setTemplateDraft({ ...templateDraft, footer: event.target.value })} /></label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={templateDraft.showFollowUp}
           onChange={event => setTemplateDraft({ ...templateDraft, showFollowUp: event.target.checked })} />Tampilkan kolom tindak lanjut</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={templateDraft.showScoreSummary !== false}
+          onChange={event => setTemplateDraft({ ...templateDraft, showScoreSummary: event.target.checked })} />Tampilkan ringkasan nilai</label>
+        <fieldset className="space-y-2"><legend className="text-sm font-medium">Kolom tanda tangan</legend>
+          {ACADEMIC_SIGNATURE_ROLES.map(role => <label key={role.key} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={templateDraft.signatureRoles?.includes(role.key) ?? false}
+              onChange={event => {
+                const selected = new Set(templateDraft.signatureRoles || []);
+                if (event.target.checked) selected.add(role.key); else selected.delete(role.key);
+                setTemplateDraft({ ...templateDraft, signatureRoles: ACADEMIC_SIGNATURE_ROLES.filter(item => selected.has(item.key)).map(item => item.key) });
+              }} />{role.label}
+          </label>)}
+        </fieldset>
         <div className="rounded-lg border border-slate-200 p-3 text-sm dark:border-white/10">
           <p className="text-xs text-slate-500">Pratinjau format</p>
           <p className="font-semibold">{templateDraft.title || "Judul rapor"}</p>

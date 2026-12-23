@@ -1,8 +1,9 @@
 import type { ExportSection, ExportTable } from "../utils/accountingReportExport";
 import type { ReportLetterhead } from "../utils/reportLetterhead";
+import { ACADEMIC_SIGNATURE_ROLES, isAcademicSignatureRoles, type AcademicSignatureRole } from "./academicReportLayout";
 
-export type AcademicReportTemplate = { version: number; title: string; footer: string; showFollowUp: boolean };
-const defaultTemplate: AcademicReportTemplate = { version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true };
+export type AcademicReportTemplate = { version: number; title: string; footer: string; showFollowUp: boolean; showScoreSummary?: boolean; signatureRoles?: AcademicSignatureRole[] };
+const defaultTemplate: AcademicReportTemplate = { version: 1, title: "Rapor Akademik", footer: "", showFollowUp: true, showScoreSummary: true, signatureRoles: [] };
 const reportStatuses: Record<string, string> = { unstarted: "Belum dimulai", draft: "Draf", validated: "Tervalidasi", published: "Terbit" };
 
 type PublishedCard = {
@@ -44,7 +45,9 @@ function academicCardTable(student: PublishedCard, term: string, preview: boolea
   const className = identity?.className ?? student.className;
   const termName = identity?.termName ?? term;
   const followUp = (status: string) => status === "Needed" ? "Perlu tindak lanjut" : status === "None" ? "Tuntas" : "Status belum tersedia";
-  const scoreSummary = academicScoreSummary(student.lines);
+  const scoreSummary = template.showScoreSummary !== false ? academicScoreSummary(student.lines) : undefined;
+  const roles = isAcademicSignatureRoles(template.signatureRoles) ? template.signatureRoles : [];
+  const signatureBlocks = ACADEMIC_SIGNATURE_ROLES.filter(role => roles.includes(role.key)).map(role => role.label);
   return {
     title: (preview && student.status !== "published" ? "Pratinjau " : "") + template.title,
     orientation: "portrait", subtitle: [termName, name, nis ? "NIS " + nis : "", className].filter(Boolean).join(" · "),
@@ -57,6 +60,7 @@ function academicCardTable(student: PublishedCard, term: string, preview: boolea
     rows: student.lines.map(line => [{ text: line.subject }, { text: line.assessmentType }, { text: line.category },
       { text: String(line.score), numeric: true }, ...(template.showFollowUp ? [{ text: followUp(line.remedialStatus) }] : [])]),
     ...(scoreSummary ? { sections: [scoreSummary] } : {}),
+    ...(signatureBlocks.length ? { signatureBlocks } : {}),
     ...((student.comment || template.footer) ? { notes: [student.comment && "Catatan wali kelas: " + student.comment, template.footer].filter(Boolean).join("\n\n") } : {}),
   };
 }

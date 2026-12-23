@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(52);
+SELECT plan(63);
 
 INSERT INTO public.tenants(id, slug, name, status)
 VALUES
@@ -114,6 +114,25 @@ SELECT tenant_id,'e2900000-0000-4000-8000-000000000701',student_id,class_id,stat
 FROM public.academic_report_cards WHERE student_id='e2900000-0000-4000-8000-000000000301';
 SELECT is((SELECT publication_identity #>> '{template,title}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701'),'Rapor Semester','new publications capture the latest template');
 SELECT is((SELECT publication_identity #>> '{template,showFollowUp}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701'),'false','new publications capture the column setting');
+
+SELECT ok(NOT has_function_privilege('authenticated','public.save_academic_report_template_layout(uuid,uuid,text,integer,uuid,text,text,boolean,boolean,text[])','EXECUTE'),'browser users cannot save layouts directly');
+SELECT ok(has_function_privilege('service_role','public.save_academic_report_template_layout(uuid,uuid,text,integer,uuid,text,text,boolean,boolean,text[])','EXECUTE'),'trusted server can save layouts');
+UPDATE public.profiles SET module_permissions='{}'::jsonb
+WHERE tenant_id='e2900000-0000-4000-8000-000000000001' AND user_id='e2900000-0000-4000-8000-000000000011';
+SELECT is((public.save_academic_report_template_layout('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin',2,'e2900000-0000-4000-8000-000000000604','Rapor Tanda Tangan','',true,false,ARRAY['homeroom','principal'])->>'version'),'3','layout save creates a new revision');
+SELECT is((public.save_academic_report_template_layout('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin',2,'e2900000-0000-4000-8000-000000000604','Rapor Tanda Tangan','',true,false,ARRAY['homeroom','principal'])->>'version'),'3','layout retry returns the same revision');
+SELECT throws_ok($$SELECT public.save_academic_report_template_layout('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin',2,'e2900000-0000-4000-8000-000000000604','Rapor Tanda Tangan','',true,true,ARRAY['homeroom','principal'])$$,'23505','Permintaan templat bertentangan','a changed retry is rejected');
+SELECT throws_ok($$SELECT public.save_academic_report_template_layout('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin',3,'e2900000-0000-4000-8000-000000000605','Rapor','',true,true,ARRAY['homeroom','homeroom'])$$,'22023','Templat rapor tidak valid','duplicate signature roles are rejected');
+SELECT throws_ok($$SELECT public.save_academic_report_template_layout('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000011','admin',3,'e2900000-0000-4000-8000-000000000605','Rapor','',true,true,ARRAY['unknown'])$$,'22023','Templat rapor tidak valid','unknown signature roles are rejected');
+SELECT throws_ok($$SELECT public.save_academic_report_template_layout('e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000012','ustadz',3,'e2900000-0000-4000-8000-000000000605','Rapor','',true,true,ARRAY[]::text[])$$,'22023','Permintaan rapor akademik tidak valid','teachers cannot save layouts');
+INSERT INTO public.academic_terms(id,tenant_id,name,starts_on,ends_on,status,created_by,updated_by)
+VALUES ('e2900000-0000-4000-8000-000000000702','e2900000-0000-4000-8000-000000000001','Arsip Tata Letak','2024-01-01','2024-06-01','closed','e2900000-0000-4000-8000-000000000011','e2900000-0000-4000-8000-000000000011');
+INSERT INTO public.academic_report_cards(tenant_id,term_id,student_id,class_id,status,homeroom_comment,score_fingerprint,kktp_threshold,lines,homeroom_user_id,validated_by,validated_at,published_by,published_at,created_by,updated_by)
+SELECT tenant_id,'e2900000-0000-4000-8000-000000000702',student_id,class_id,status,homeroom_comment,score_fingerprint,kktp_threshold,lines,homeroom_user_id,validated_by,validated_at,published_by,published_at,created_by,updated_by
+FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701';
+SELECT is((SELECT publication_identity #>> '{template,showScoreSummary}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000702'),'false','publication captures summary visibility');
+SELECT is((SELECT publication_identity #> '{template,signatureRoles}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000702'),'["homeroom","principal"]'::jsonb,'publication captures signature roles');
+SELECT is((SELECT publication_identity #>> '{template,version}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701'),'2','older publication retains its layout revision');
 
 SELECT * FROM finish();
 ROLLBACK;

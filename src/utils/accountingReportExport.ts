@@ -8,7 +8,7 @@ import { canChartMonthlyActivity, monthlyWorkbookChart, visualWorkbookChart, wor
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][]; scoreScale?: { column: number; max: number } };
 export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string; approvedBy?: string; approvedAt?: string; signatoryName?: string };
-export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; monthlyActivity?: MonthlyActivity[]; visualNotice?: string; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
+export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; monthlyActivity?: MonthlyActivity[]; visualNotice?: string; notes?: string; signatureBlocks?: string[]; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export function withMonthlyAccountingActivity(table: ExportTable, report: FinancialVisualSource): ExportTable {
   const points = monthlyAccountingActivity(report);
@@ -202,7 +202,8 @@ export function accountingWorkbook(table: ExportTable, sheetName = "Laporan"): U
     ...(table.summary || []).map(s => [text(s)]), ...(table.notes ? [[text(table.notes)]] : []),
   ];
   const rows = [...preamble, table.headers.map(text), ...table.rows, ...(table.sections || []).flatMap(section => [[], [text(section.title)],
-      section.headers.map(text), ...section.rows])];
+      section.headers.map(text), ...section.rows]),
+    ...(table.signatureBlocks?.length ? [[], table.signatureBlocks.map(text), table.signatureBlocks.map(() => text("________________"))] : [])];
   const charts: { xml: string; anchorRow: number; title: string }[] = [];
   for (const visual of table.visuals || []) {
     rows.push([], [text(visual.title), text("Nilai")]);
@@ -438,6 +439,17 @@ export async function downloadAccountingPdfBatch(tables: ExportTable[], filename
     styles: { ...styles, fontSize: 9 }, headStyles: styles });
   if (table.notes) autoTable(doc, { head: [["Catatan atas laporan"]], body: [[table.notes]],
     styles: { ...styles, fontSize: 9 }, headStyles: styles, rowPageBreak: "auto" });
+  if (table.signatureBlocks?.length) {
+    let y = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
+    if (y + 28 > doc.internal.pageSize.getHeight() - 15) { doc.addPage(); y = 20; }
+    const width = (doc.internal.pageSize.getWidth() - 28) / table.signatureBlocks.length;
+    doc.setFont("Amiri", "normal"); doc.setFontSize(10); doc.setTextColor(23, 43, 37);
+    table.signatureBlocks.forEach((label, index) => {
+      const center = 14 + width * (index + 0.5);
+      doc.text(label, center, y + 4, { align: "center" });
+      doc.line(center - width * 0.35, y + 24, center + width * 0.35, y + 24);
+    });
+  }
   }
   if (tables.some(item => item.identity?.length)) {
     const pages = doc.getNumberOfPages();
