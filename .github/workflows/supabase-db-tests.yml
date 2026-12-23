@@ -799,6 +799,8 @@ jobs:
 
       - name: Verify financial report freshness in Chrome
         run: node scripts/test-financial-report-freshness-browser.mjs
+      - name: Verify financial report refresh backoff and load bounds
+        run: npx tsx scripts/test-accounting-report-refresh.ts
 
       - name: Verify accounting journal pagination in Chrome
         run: node scripts/test-accounting-journal-browser.mjs
