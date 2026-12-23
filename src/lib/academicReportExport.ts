@@ -65,7 +65,7 @@ function academicCardTable(student: PublishedCard, term: string, preview: boolea
   const template = identity ? { ...defaultTemplate, ...identity.template, version: identity.version }
     : student.status !== "published" ? draftTemplate || defaultTemplate : defaultTemplate;
   const name = identity?.studentName ?? student.studentName;
-  const nis = identity ? (student.nis ? identity.nis : "") : student.nis;
+  const nis = identity ? (identity.nis || "") : student.nis;
   const className = identity?.className ?? student.className;
   const termName = identity?.termName ?? term;
   const followUp = (status: string) => status === "Needed" ? "Perlu tindak lanjut" : status === "None" ? "Tuntas" : "Status belum tersedia";
@@ -112,7 +112,7 @@ export function academicClassReportTable(students: PublishedCard[], term: string
     const identity = student.publicationIdentity && student.publicationIdentity.version >= 1 ? student.publicationIdentity : null;
     return [
       { text: identity ? identity.studentName : student.studentName },
-      { text: student.nis ? (identity ? identity.nis : student.nis) : "" }, { text: line.subject },
+      { text: identity ? (identity.nis || "") : (student.nis || "") }, { text: line.subject },
       { text: line.assessmentType }, { text: categoryLabel(line.category) }, { text: String(line.score), numeric: true },
       { text: identity?.template?.showFollowUp === false ? "" : line.remedialStatus === "Needed" ? "Perlu tindak lanjut" : line.remedialStatus === "None" ? "Tuntas" : "Status belum tersedia" },
       { text: "Terbit" }, { text: identity ? String(identity.version) : "" },

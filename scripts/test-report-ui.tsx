@@ -97,6 +97,14 @@ const frozen = academicReportCardTable({ ...scored, publicationIdentity: { versi
   nis: scored.nis, className: scored.className, termName: "Semester 1", letterhead: { name: "Pesantren" }, template: layout } }, "Semester 1");
 assert.deepEqual(frozen.signatureBlocks, configured.signatureBlocks);
 assert.equal(frozen.sections, undefined);
+// Reprints use the published identity even if the current student number changes or is cleared.
+const changedIdentity = { ...scored, nis: "", publicationIdentity: { version: 2, studentName: "Nama saat terbit",
+  nis: "NIS-TERBIT", className: scored.className, termName: "Semester 1", letterhead: { name: "Pesantren" }, template: layout } };
+assert.equal(academicReportCardTable(changedIdentity, "Semester 1").identity?.find(item => item.label === "NIS")?.value, "NIS-TERBIT");
+assert.equal(academicClassReportTable([changedIdentity], "Semester 1", "VII").rows[0][1].text, "NIS-TERBIT");
+const noPublishedNis = { ...changedIdentity, nis: "NIS-BARU", publicationIdentity: { ...changedIdentity.publicationIdentity, nis: "" } };
+assert.equal(academicReportCardTable(noPublishedNis, "Semester 1").identity?.some(item => item.label === "NIS"), false);
+assert.equal(academicClassReportTable([noPublishedNis], "Semester 1", "VII").rows[0][1].text, "");
 
 const bill = { id: "b", santriName: "Santri Uji", type: "SPP", period: "Desember", amount: 100, paidAmount: 20, dueDate: "2026-12-01" };
 const aging = renderToStaticMarkup(<FinanceReceivableAging bills={[bill]} date="2026-12-18" unit="Semua unit" />);
