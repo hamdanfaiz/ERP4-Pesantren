@@ -11,9 +11,6 @@ INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_co
 INSERT INTO profiles(tenant_id,user_id,email,display_name,role,status,module_permissions) VALUES
  ('e9500000-0000-4000-8000-000000000001','e9500000-0000-4000-8000-000000000011','fleet-trip@test.invalid','Admin Uji','admin','active','{"ga":true}'),
  ('e9500000-0000-4000-8000-000000000002','e9500000-0000-4000-8000-000000000012','fleet-trip-other@test.invalid','Admin Lain','admin','active','{"ga":true}');
-INSERT INTO tenant_reference_items(tenant_id,domain,code,name,description,status,created_by_user_id,updated_by_user_id) VALUES
- ('e9500000-0000-4000-8000-000000000001','ga_asset_category','KENDARAAN','Kendaraan','Referensi pengujian perjalanan armada','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'),
- ('e9500000-0000-4000-8000-000000000001','ga_asset_category','LAIN_UJI','Peralatan','Referensi pengujian perjalanan armada','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011') ON CONFLICT DO NOTHING;
 INSERT INTO organization_units(id,tenant_id,code,name,unit_type,status,created_by_user_id,updated_by_user_id) VALUES
  ('e9500000-0000-4000-8000-000000000021','e9500000-0000-4000-8000-000000000001','OPS','Operasi','pesantren','active','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'),
  ('e9500000-0000-4000-8000-000000000022','e9500000-0000-4000-8000-000000000002','OPS','Operasi','pesantren','active','e9500000-0000-4000-8000-000000000012','e9500000-0000-4000-8000-000000000012');
@@ -30,7 +27,7 @@ INSERT INTO ga_facilities(id,tenant_id,asset_code,name,category,category_referen
 INSERT INTO ga_facilities(id,tenant_id,asset_code,name,category,category_reference_id,client_request_id,created_by,updated_by)
  SELECT 'e9500000-0000-4000-8000-000000000042',tenant_id,'A-1','Peralatan Uji',name,id,
  'e9500000-0000-4000-8000-000000000052','e9500000-0000-4000-8000-000000000011','e9500000-0000-4000-8000-000000000011'
- FROM tenant_reference_items WHERE tenant_id='e9500000-0000-4000-8000-000000000001' AND domain='ga_asset_category' AND code='LAIN_UJI';
+ FROM tenant_reference_items WHERE tenant_id='e9500000-0000-4000-8000-000000000001' AND domain='ga_asset_category' AND code='PERALATAN';
 CREATE FUNCTION pg_temp.trip(req uuid, p jsonb) RETURNS jsonb LANGUAGE sql AS $$
  SELECT record_ga_fleet_trip('e9500000-0000-4000-8000-000000000001','e9500000-0000-4000-8000-000000000011',req,p)
 $$;
