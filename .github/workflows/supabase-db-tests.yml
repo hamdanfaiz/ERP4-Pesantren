@@ -778,6 +778,9 @@ jobs:
       - name: Verify financial report freshness in Chrome
         run: node scripts/test-financial-report-freshness-browser.mjs
 
+      - name: Verify accounting journal pagination in Chrome
+        run: node scripts/test-accounting-journal-browser.mjs
+
       - name: Verify hierarchical navigation on desktop and mobile
         run: node scripts/test-hierarchical-navigation-browser.mjs
 
