@@ -32,9 +32,10 @@ window.fetch = async (input, init) => {
     mappingReads++;
     return Response.json({ total: 1, rows: [{ accountId: "missing", fundId: null, code: "520", name: "Akun Uji" }] });
   }
-  if (url.includes("report-preview?")) { reads++; lastUnit = new URL(url, location.origin).searchParams.get("unit") || "";
+  if (url.includes("report-preview?")) { reads++; const requestedUnit = new URL(url, location.origin).searchParams.get("unit") || ""; lastUnit = requestedUnit;
     if (heldRead) await heldRead;
-    return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json({ ...snapshot, unmapped: missingMapping ? 1 : 0 }); }
+    return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json({ ...snapshot, unitId: requestedUnit || null,
+      rows: [{ ...snapshot.rows[0], label: requestedUnit ? "Beban Unit Uji" : "Beban Semua Unit" }], unmapped: missingMapping ? 1 : 0 }); }
   if (url.includes("report-run?")) {
     runReads++;
     if (heldRun) await heldRun;
@@ -83,6 +84,23 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     if (ledgerReads !== 1) throw Error("Source ledger request count");
     button("Tutup").click();
     await wait(() => !document.body.textContent?.includes("J-1"));
+    stage = "scope change with overlapping requests";
+    const unitFilter = document.querySelectorAll("select")[1];
+    let releaseOld!: () => void;
+    heldRead = new Promise<void>(resolve => { releaseOld = resolve; });
+    const beforeScope = reads;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(unitFilter, "u");
+    unitFilter.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => reads === beforeScope + 1);
+    if (button("Cetak laporan") || button("Ekspor PDF")) throw Error("Previous scope remained available");
+    heldRead = undefined;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(unitFilter, "");
+    unitFilter.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => reads === beforeScope + 2 && !!button("Cetak laporan"));
+    releaseOld();
+    await new Promise(r => setTimeout(r, 150));
+    if (!button("Cetak laporan") || !document.body.textContent?.includes("Beban Semua Unit") || document.body.textContent?.includes("Beban Unit Uji"))
+      throw Error("Late response replaced the selected scope");
     stage = "automatic scope change";
     const unit = document.querySelectorAll("select")[1];
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(unit, "u");

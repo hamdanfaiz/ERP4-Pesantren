@@ -3301,6 +3301,8 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [name, setName] = useState("");
   const [maps, setMaps] = useState<Row[]>([{ accountId: "", section: "", label: "", isCash: false }]);
   const [result, setResult] = useState<Row | null>(null);
+  const [resultScope, setResultScope] = useState<string | null>(null);
+  const scopeKey = JSON.stringify([entity, template, period, unit, fund]);
   const [lastRead, setLastRead] = useState<Date | null>(null);
   const [previewStale, setPreviewStale] = useState(false);
   const [refreshingPreview, setRefreshingPreview] = useState(false);
@@ -3347,15 +3349,15 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     }
   }, [entity]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     ++previewSequence.current; previewInFlight.current = false; previewUpdatePending.current = false;
-    setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setResult(null); setArchived(false); setSourceRow(null);
+    setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setResult(null); setResultScope(null); setArchived(false); setSourceRow(null);
     setArchivedNotes(""); setCashRows([]); setCashOffset(0);
     return () => { ++previewSequence.current; previewInFlight.current = false; };
   }, [entity, period, template, unit, fund]);
   useEffect(() => { setCashRows([]); setCashOffset(0); }, [cashAccount]);
   async function mutate(payload: Row) {
-    if (payload.action === "save_report" && (previewStale || refreshingPreview || !result || archived)) {
+    if (payload.action === "save_report" && (previewStale || refreshingPreview || !result || resultScope !== scopeKey || archived)) {
       setError("Perbarui laporan sebelum menyimpan."); return;
     }
     setBusy(true); setError(""); setNotice("");
@@ -3377,7 +3379,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     try {
       const q = new URLSearchParams({ entity, template, period, unit, fund });
       const report = await request("report-preview?" + q);
-      if (sequence === previewSequence.current) { setResult(report); setLastRead(new Date()); setPreviewStale(false); }
+      if (sequence === previewSequence.current) { setResult(report); setResultScope(scopeKey); setLastRead(new Date()); setPreviewStale(false); }
     } catch (e) { if (sequence === previewSequence.current) { setPreviewStale(true); setError((e as Error).message); } }
     finally {
       if (sequence === previewSequence.current) {
@@ -3388,7 +3390,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         }
       }
     }
-  }, [entity, template, period, unit, fund]);
+  }, [entity, template, period, unit, fund, scopeKey]);
   // Refresh the selected scope as soon as it is complete. Delay briefly while
   // filters change so rapid selections do not create redundant report queries.
   useEffect(() => {
@@ -3402,7 +3404,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       pendingAutoPreview.current = undefined;
     };
   }, [entity, template, period, unit, fund, refreshPreview]);
-  const livePreview = Boolean(result) && !archived;
+  const livePreview = Boolean(result) && resultScope === scopeKey && !archived;
   useEffect(() => {
     if (!livePreview) return;
     const refreshVisible = () => { if (document.visibilityState === "visible") void refreshPreview(); };
@@ -3417,7 +3419,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   async function preview() {
     window.clearTimeout(pendingAutoPreview.current);
     pendingAutoPreview.current = undefined;
-    setResult(null); setArchived(false); setPreviewStale(false); setLastRead(null); setArchivedNotes("");
+    setResult(null); setResultScope(null); setArchived(false); setPreviewStale(false); setLastRead(null); setArchivedNotes("");
     await refreshPreview();
   }
   async function openRun(id: string) {
@@ -3425,7 +3427,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     pendingAutoPreview.current = undefined;
     const sequence = ++previewSequence.current;
     previewInFlight.current = false; previewUpdatePending.current = false; setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setArchived(false); setSourceRow(null);
-    setError(""); setResult(null);
+    setError(""); setResult(null); setResultScope(null);
     try {
       const run = await request("report-run?" + new URLSearchParams({ entity, id }));
       if (sequence === previewSequence.current) {
@@ -3482,7 +3484,8 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const cashAccounts = accounts.filter((a) => (data.mappings || []).some((m: Row) =>
     m.template_id === template && m.account_id === a.id && m.is_cash));
   const prepareReport: PrepareAccountingReport = (table, fullReport = false) => {
-    if (!result) throw new Error("Laporan belum tersedia.");
+    if (!result || (!archived && resultScope !== scopeKey))
+      throw new Error("Laporan untuk filter ini belum tersedia.");
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
     const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
     return withAccountingReportPresentation(table, result, { letterhead, fullReport, scope: {
@@ -3491,7 +3494,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     } });
   };
   function exportTable(): ExportTable | null {
-    if (!canExport || !result || (!archived && (previewStale || refreshingPreview))) return null;
+    if (!canExport || !result || (!archived && (resultScope !== scopeKey || previewStale || refreshingPreview))) return null;
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
     const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
     if (result.profile === "sak_emkm" || result.profile === "sak_ep") {
@@ -3526,7 +3529,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     try { await downloadAccountingPdf(table); } catch { setError("Laporan PDF belum dapat diunduh."); }
   }
   function exportCsv() {
-    if (!canExport || !result || (!archived && (previewStale || refreshingPreview))) return;
+    if (!canExport || !result || (!archived && (resultScope !== scopeKey || previewStale || refreshingPreview))) return;
     const escape = (v: unknown) => {
       let s = String(v ?? "");
       if (/^\s*[=+@]/.test(s) || /^\s*-[^\d]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
@@ -3563,7 +3566,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       {entity && template && period && cashAccounts.length > 0 && <CashBook
         key={[entity, template, period, unit, fund].join(":")} entity={entity} template={template} period={period}
         unit={unit} fund={fund} accounts={cashAccounts} />}
-      {result && <>
+      {result && (archived || resultScope === scopeKey) && <>
         {!archived && <div className="flex flex-wrap items-center gap-3 text-sm">
           <span role="status">{lastRead ? "Terakhir dibaca " + lastRead.toLocaleTimeString("id-ID") : ""} · Pembaruan otomatis setiap 30 detik</span>
           <button className={field} disabled={refreshingPreview} onClick={() => void refreshPreview()}>
