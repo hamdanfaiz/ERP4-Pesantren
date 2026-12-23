@@ -197,6 +197,9 @@ jobs:
       - name: Verify academic report page aggregation
         run: npx tsx scripts/test-academic-report-pagination.ts
 
+      - name: Verify accounting journal pagination and scope
+        run: npx tsx scripts/test-accounting-journal-pagination.ts
+
       - name: Verify uploaded card design validation
         run: npm run test:printable-card-designs
 
@@ -734,6 +737,9 @@ jobs:
 
       - name: Verify local synthetic UAT unit, anggaran, aset dan relasi
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-unit-budget-assets-crm-uat-http.mjs
+
+      - name: Verify local synthetic UAT accounting journal pagination
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-accounting-journal-uat-http.mjs
 
       - name: Verify local synthetic UAT inventaris dan Marketplace
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-inventory-marketplace-uat-http.mjs

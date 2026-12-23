@@ -119,6 +119,14 @@ export function AccountingWorkspace() {
   const [ledgerExporting, setLedgerExporting] = useState(false);
   const [offset, setOffset] = useState(0);
   const [selectedJournal, setSelectedJournal] = useState("");
+  const [journalRows, setJournalRows] = useState<Row[]>([]);
+  const [journalOffset, setJournalOffset] = useState(0);
+  const [journalSearch, setJournalSearch] = useState("");
+  const [journalStatus, setJournalStatus] = useState("");
+  const [journalHasMore, setJournalHasMore] = useState(false);
+  const [journalLoading, setJournalLoading] = useState(false);
+  const [journalError, setJournalError] = useState("");
+  const [journalRevision, setJournalRevision] = useState(0);
   const reloadSequence = useRef(0);
   const set = (key: string, value: string) => setForm((old) => ({ ...old, [key]: value }));
   const reload = useCallback(async () => {
@@ -138,6 +146,24 @@ export function AccountingWorkspace() {
     return () => { active = false; };
   }, [reload, user?.uid, user?.tenantId]);
   useEffect(() => { setDetail([]); setSelectedJournal(""); setLedger([]); setLedgerMeta(null); setOffset(0); }, [entity, period]);
+  useLayoutEffect(() => {
+    setJournalRows([]); setJournalOffset(0); setJournalHasMore(false);
+    setSelectedJournal(""); setDetail([]);
+  }, [entity, period, user?.uid, user?.tenantId]);
+  useEffect(() => {
+    if (tab !== "journals" || !entity) return;
+    let active = true;
+    setJournalRows([]); setJournalHasMore(false); setJournalError(""); setJournalLoading(true);
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ entity, offset: String(journalOffset), search: journalSearch, status: journalStatus });
+      if (period) params.set("period", period);
+      request("journals?" + params).then(result => {
+        if (active) { setJournalRows(result.rows || []); setJournalHasMore(Boolean(result.hasMore)); }
+      }).catch(e => { if (active) setJournalError((e as Error).message); })
+        .finally(() => { if (active) setJournalLoading(false); });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [tab, entity, period, journalOffset, journalSearch, journalStatus, journalRevision, user?.uid, user?.tenantId]);
   async function mutate(payload: Row) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -146,6 +172,7 @@ export function AccountingWorkspace() {
       const result = await request("mutations", { requestId: lease.requestId, payload: { ...payload, ...(payload.action === "create_entity" ? {} : { entityId: entity }) } });
       lease.clear();
       setNotice("Perubahan berhasil disimpan."); setForm({}); setDetail([]); setSelectedJournal("");
+      setJournalRevision(v => v + 1);
       if (payload.action === "create_entity") { setEntity(result.id); setPeriod(""); }
       if (payload.action === "create_journal") setLines([{ accountId: "", debit: "", credit: "" }, { accountId: "", debit: "", credit: "" }]);
       await reload();
@@ -302,20 +329,38 @@ export function AccountingWorkspace() {
         <button className={field} disabled={lines.length >= 100} onClick={() => setLines((old) => [...old, { accountId: "", debit: "", credit: "" }])}>Tambah baris</button>{" "}
         {submit("create_journal", { kind: form.kind || "general", lines: lines.map((l) => ({ ...l, debit: l.debit || "0", credit: l.credit || "0" })) })}
       </div>}
-      <div className={panel}><h3 className="font-semibold">Daftar jurnal · maksimal 200 terbaru</h3>
-        {data.journals.map((j) => <div key={j.id} className="flex flex-wrap items-center gap-2 text-sm">
+      <div className={panel}><h3 className="font-semibold">Daftar jurnal</h3>
+        <div className="flex flex-wrap gap-3">
+          <input className={field} aria-label="Cari nomor atau uraian jurnal" placeholder="Cari nomor atau uraian jurnal" maxLength={100}
+            value={journalSearch} onChange={e => { setJournalSearch(e.target.value); setJournalOffset(0); }} />
+          <select className={field} aria-label="Status jurnal" value={journalStatus}
+            onChange={e => { setJournalStatus(e.target.value); setJournalOffset(0); }}>
+            <option value="">Semua status</option><option value="draft">Rancangan</option><option value="posted">Terposting</option>
+          </select>
+        </div>
+        {journalLoading && <p role="status">Memuat jurnal…</p>}
+        {journalError && <p role="alert">{journalError}</p>}
+        {!journalLoading && !journalError && !journalRows.length && <p>Jurnal tidak ditemukan.</p>}
+        {journalRows.map((j) => <div key={j.id} className="flex flex-wrap items-center gap-2 text-sm">
           <span>{j.number} · {j.journal_date} · {j.description} · {j.status === "posted" ? "Terposting" : "Rancangan"}</span>
           {amounts && <button className={field} onClick={() => journal(j.id)}>Rincian</button>}
           {j.status === "draft" && post && j.created_by !== user?.uid && <button className={button} disabled={busy} onClick={() => mutate({ action: "post_journal", id: j.id })}>Setujui & posting</button>}
           {j.status === "draft" && create && j.created_by === user?.uid && <button className={field} disabled={busy} onClick={() => { if (window.confirm("Batalkan rancangan ini?")) mutate({ action: "discard_journal", id: j.id }); }}>Batalkan</button>}
           {j.status === "posted" && j.kind !== "reversal" && create && <button className={field} onClick={() => { set("reverseId", j.id); setNotice("Isi tanggal dan uraian pembalik pada formulir di bawah."); }}>Buat pembalik</button>}
         </div>)}
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={field} disabled={journalLoading || journalOffset === 0}
+            onClick={() => setJournalOffset(v => Math.max(0, v - 100))}>Sebelumnya</button>
+          <span className="text-sm">Halaman {journalOffset / 100 + 1}</span>
+          <button className={field} disabled={journalLoading || !journalHasMore}
+            onClick={() => setJournalOffset(v => v + 100)}>Berikutnya</button>
+        </div>
         {form.reverseId && create && <div className="flex flex-wrap items-end gap-2">{input("date", "Tanggal pembalik", "date")}{input("description", "Alasan pembalikan")}
           <button className={button} disabled={busy} onClick={() => mutate({ action: "reverse_journal", id: form.reverseId, date: form.date, description: form.description })}>Simpan pembalik</button>
           <button className={field} onClick={() => setForm({})}>Batal</button></div>}
         {selectedJournal && detail.map((l) => <p key={l.lineNo} className="text-sm">{l.code} · {l.name} · Debit {money(l.debit)} · Kredit {money(l.credit)}</p>)}
         {selectedJournal && !!detail.length && <ReportDownloads filename="rincian-jurnal" table={tabularReport(
-          "Rincian jurnal", data.journals.find(j => j.id === selectedJournal)?.number || "Jurnal terpilih",
+          "Rincian jurnal", journalRows.find(j => j.id === selectedJournal)?.number || "Jurnal terpilih",
           [["Kode", "code"], ["Akun", "name"], ["Debit", "debit", true], ["Kredit", "credit", true]], detail)} />}
       </div>
     </div>}
