@@ -8,20 +8,20 @@ const result = document.createElement("output");
 result.id = "test-result"; result.textContent = "pending"; document.body.append(result);
 supabase.auth.getSession = async () => ({ data: { session: { access_token: "test", user: { id: "u" } } }, error: null }) as any;
 const originalFetch = window.fetch.bind(window);
-let fail = true, requests = 0;
+let fail = true, changed = true, requests = 0;
 let release: (() => void) | undefined;
 const row = (id: string) => ({ id, code: id, name: "Aset " + id, bookValue: "100" });
 window.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("/api/erp/accounting/fixed-asset-rollforward")) return originalFetch(input, init);
   const q = new URL(url, location.origin).searchParams;
-  if (q.get("entity") === "other") return Response.json({ rows: [row("OTHER")], nextCursor: null });
-  if (!q.has("id")) return Response.json({ rows: [row("FIRST")], nextCursor: { code: "FIRST", id: "FIRST" } });
+  if (q.get("entity") === "other") return Response.json({ rows: [row("OTHER")], nextCursor: null, revision: "v1" });
+  if (!q.has("id")) return Response.json({ rows: [row("FIRST")], nextCursor: { code: "FIRST", id: "FIRST" }, revision: "v1" });
   if (q.get("code") !== "FIRST" || q.get("id") !== "FIRST") throw Error("Invalid cursor");
   requests++;
   if (fail) return Response.json({ error: "Koneksi uji gagal" }, { status: 503 });
-  if (release === undefined && requests === 3) await new Promise<void>(resolve => { release = resolve; });
-  return Response.json({ rows: [row("LAST")], nextCursor: null });
+  if (release === undefined && requests === 4) await new Promise<void>(resolve => { release = resolve; });
+  return Response.json({ rows: [row("LAST")], nextCursor: null, revision: changed ? "v2" : "v1" });
 };
 function Fixture() {
   const [entity, setEntity] = useState("first");
@@ -49,8 +49,11 @@ async function wait(check: () => boolean) {
     button("Muat aset berikutnya")!.click();
     await wait(() => !!document.querySelector('[role="alert"]')?.textContent?.includes("Koneksi uji gagal"));
     fail = false; button("Muat aset berikutnya")!.click();
+    await wait(() => !!document.querySelector('[role="alert"]')?.textContent?.includes("Data laporan berubah"));
+    if (button("Unduh Excel")) throw Error("Changed report export");
+    changed = false; button("Muat aset berikutnya")!.click();
     await wait(() => !!button("Unduh Excel"));
-    if (!document.body.textContent?.includes("Aset LAST") || requests !== 2) throw Error("Missing final page");
+    if (!document.body.textContent?.includes("Aset LAST") || requests !== 3) throw Error("Missing final page");
     button("Tampilkan laporan")!.click(); await wait(() => !!button("Muat aset berikutnya"));
     button("Muat aset berikutnya")!.click(); await wait(() => !!release);
     button("Ganti badan")!.click(); release!();

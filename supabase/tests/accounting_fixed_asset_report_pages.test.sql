@@ -19,7 +19,7 @@ DECLARE
  a uuid:='b8800000-0000-4000-8000-000000000011';
  b uuid:='b8800000-0000-4000-8000-000000000012';
  e uuid; asset uuid; accum uuid; expense uuid; cash uuid; journal uuid; facility uuid; lines jsonb;
- batch integer; amount integer; i integer; p1 jsonb; p2 jsonb; legacy jsonb; n integer; joined jsonb;
+ batch integer; amount integer; i integer; p1 jsonb; p2 jsonb; p3 jsonb; legacy jsonb; n integer; joined jsonb;
 BEGIN
  e:=(accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_entity','code','AP','name','Aset uji'))->>'id')::uuid;
  PERFORM set_config('test.asset_page_entity',e::text,true);
@@ -53,6 +53,12 @@ BEGIN
  SELECT count(DISTINCT x->>'id') INTO n FROM jsonb_array_elements(joined) x;
  legacy:=accounting_fixed_asset_rollforward(t,a,'admin',e,'2027-02-01','2027-02-28');
  IF n<>205 OR joined<>legacy->'rows' THEN RAISE EXCEPTION 'Paged amounts differ from original'; END IF;
+ IF p1->>'revision' IS NULL OR p1->>'revision' IS DISTINCT FROM p2->>'revision' THEN
+   RAISE EXCEPTION 'Unchanged source must have one revision'; END IF;
+ UPDATE public.ga_facilities SET name='Nama aset berubah' WHERE tenant_id=t AND id=facility;
+ p3:=accounting_fixed_asset_rollforward_page(t,a,'admin',e,'2027-02-01','2027-02-28',NULL,NULL);
+ IF p3->>'revision' IS NOT DISTINCT FROM p1->>'revision' THEN
+   RAISE EXCEPTION 'Changed asset must invalidate the report revision'; END IF;
 END $$;
 SELECT ok(true,'All pages match original report with no duplicate assets');
 SELECT throws_ok($q$SELECT accounting_fixed_asset_rollforward_page('b8800000-0000-4000-8000-000000000001',
