@@ -13,10 +13,10 @@ import { TahfidzCohortAnalysis } from "../components/TahfidzCohortAnalysis";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { ReportDownloads } from "../components/ReportDownloads";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
-import { dashboardAdmissionStageLabel, dashboardReportTable, type DashboardReportSource } from "../utils/dashboardReportExport";
+import { dashboardAdmissionStageLabel, dashboardReportTable, dashboardLayoutReportTable, type DashboardReportSource } from "../utils/dashboardReportExport";
 import type { ExportTable } from "../utils/accountingReportExport";
 import { DashboardWidgetLayout } from "../components/DashboardWidgetLayout";
-import { DASHBOARD_WIDGETS, type DashboardWidgetId } from "../lib/dashboardLayout";
+import { DASHBOARD_WIDGETS, availableDashboardLayout, defaultDashboardLayout, isDashboardLayout, type DashboardLayoutItem, type DashboardWidgetId } from "../lib/dashboardLayout";
 
 const SupabaseDashboardBarChart = React.lazy(() => import("../components/SupabaseDashboardBarChart").then((module) => ({ default: module.SupabaseDashboardBarChart })));
 
@@ -137,12 +137,13 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
   const [exportTable, setExportTable] = useState<ExportTable | null>(null);
   const [exportLoading, setExportLoading] = useState(false);
   const [exportError, setExportError] = useState("");
+  const [exportScope, setExportScope] = useState<"all" | "layout">("all");
 
   useEffect(() => {
     exportRequest.current?.abort();
     setExportTable(null); setExportLoading(false); setExportError("");
     return () => exportRequest.current?.abort();
-  }, [period, surface, role, user?.tenantId, user?.uid, user?.modulePermissions, canExportSummary, reloadVersion]);
+  }, [period, surface, role, user?.tenantId, user?.uid, user?.modulePermissions, canExportSummary, reloadVersion, exportScope]);
 
   async function prepareSummaryExport() {
     if (!canExportSummary) return;
@@ -152,9 +153,22 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     setExportLoading(true); setExportError(""); setExportTable(null);
     try {
       const fresh = await loadDashboard(period, "dashboard", controller.signal, undefined, true);
+      let layout: DashboardLayoutItem[] | null = null;
+      if (exportScope === "layout") {
+        const token = await getAccessToken();
+        if (!token) throw new Error("Sesi Anda telah berakhir. Silakan masuk kembali.");
+        const response = await fetch("/api/dashboard/layout", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || !(payload.layout === null || isDashboardLayout(payload.layout))) throw new Error("Pengaturan dashboard belum dapat dimuat.");
+        const available = new Set<DashboardWidgetId>();
+        if (canReadAdmissions) { available.add("admissions"); available.add("admission-chart"); }
+        if (canReadStudents) available.add("students");
+        if (canReadFinance) for (const id of ["outstanding", "wallet", "cashflow", "cashflow-chart", "cashflow-trend", "payment-status"] as const) available.add(id);
+        layout = availableDashboardLayout(payload.layout || defaultDashboardLayout(), available);
+      }
       if (!controller.signal.aborted) {
-        const table = dashboardReportTable(fresh, letterhead);
-        if (!table.rows.length) throw new Error("Belum ada indikator yang dapat diekspor untuk akun ini.");
+        const table = layout ? dashboardLayoutReportTable(fresh, layout, letterhead) : dashboardReportTable(fresh, letterhead);
+        if (!table.rows.length && !table.sections?.length && !table.visuals?.length) throw new Error("Belum ada indikator yang dapat diekspor untuk pilihan ini.");
         setExportTable(table);
       }
     } catch (cause) {
@@ -330,6 +344,11 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
           <option value="today">Hari ini</option><option value="week">7 hari</option><option value="month">30 hari</option><option value="year">365 hari</option>
         </select>
         <button onClick={() => { notifyReloadRef.current = true; setNotice(""); setReloadVersion((value) => value + 1); }} disabled={loading} aria-label="Muat ulang ringkasan" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Muat ulang</button>
+        {canExportSummary && <label className="flex items-center gap-2 text-sm">Cakupan laporan
+          <select value={exportScope} onChange={event => setExportScope(event.target.value as "all" | "layout")}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+            <option value="all">Semua indikator berizin</option><option value="layout">Tampilan tersimpan</option>
+          </select></label>}
         {canExportSummary && <button type="button" disabled={loading || exportLoading || !!error}
           onClick={() => void prepareSummaryExport()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50 dark:border-slate-700">
           {exportLoading ? "Menyiapkan…" : "Siapkan laporan"}
@@ -347,7 +366,8 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
     {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
 
-    {!isIntelligence && <DashboardWidgetLayout key={String(user?.tenantId) + ":" + String(user?.uid)} tenantId={user?.tenantId} userId={user?.uid} widgets={dashboardWidgets} />}
+    {!isIntelligence && <DashboardWidgetLayout key={String(user?.tenantId) + ":" + String(user?.uid)} tenantId={user?.tenantId} userId={user?.uid} widgets={dashboardWidgets}
+      onLayoutSaved={() => { exportRequest.current?.abort(); setExportLoading(false); setExportTable(null); }} />}
 
     <IntelligenceSections enabled={isIntelligence} items={intelligenceTabs} value={effectiveIntelligenceTab}
       onChange={(id) => setIntelligenceTab(id as IntelligenceTab)}>

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { dashboardDataQuality } from "../src/utils/dashboardDataQuality";
-import { dashboardReportTable } from "../src/utils/dashboardReportExport";
+import { dashboardReportTable, dashboardLayoutReportTable } from "../src/utils/dashboardReportExport";
 import { availableDashboardLayout, defaultDashboardLayout, isDashboardLayout, moveDashboardWidget, normalizeDashboardLayout, type DashboardWidgetId } from "../src/lib/dashboardLayout";
 
 const layout = defaultDashboardLayout();
@@ -53,3 +53,22 @@ const hidden = dashboardReportTable({ ppdb: { enabled: false, total: 99 }, maste
   finance: { enabled: false, outstandingAmount: 999 } });
 assert.deepEqual(hidden.rows, []);
 assert.deepEqual(hidden.sections, []);
+
+const reportSource = { ...source, finance: { enabled: true, openBillCount: 8, unpaidCount: 3, partialCount: 2,
+  verificationCount: 1, periodIncome: 100, periodWalletDeposits: 20, periodExpense: 30,
+  monthlyTrend: [{ month: "2026-11", income: 100, expense: 30 }] } };
+const selection = moveDashboardWidget(layout.map(item => ({ ...item,
+  visible: ["students", "payment-status", "cashflow-chart", "cashflow-trend"].includes(item.id) })), "students", "admissions");
+const selectedReport = dashboardLayoutReportTable(reportSource, selection, { name: "Lembaga Uji" });
+assert.deepEqual(selectedReport.rows.map(row => row[0].text), ["Santri aktif", "Putra", "Putri", "Belum dibayar", "Pembayaran sebagian", "Menunggu verifikasi"]);
+assert.deepEqual(selectedReport.sections?.map(section => section.title), ["Tren arus kas 12 bulan terakhir"]);
+assert.deepEqual(selectedReport.visuals, []);
+assert.equal(selectedReport.letterhead?.name, "Lembaga Uji");
+const forbiddenReport = dashboardLayoutReportTable({ ppdb: { enabled: false, total: 99 },
+  masterData: { enabled: false, activeStudents: 99 }, finance: { enabled: false, periodIncome: 999 } }, layout);
+assert.deepEqual(forbiddenReport.rows, []);
+assert.deepEqual(forbiddenReport.sections, []);
+assert.deepEqual(forbiddenReport.visuals, []);
+const cashOnly = dashboardLayoutReportTable(reportSource, layout.map(item => ({ ...item, visible: item.id === "cashflow" })));
+assert.deepEqual(cashOnly.visuals?.[0].series.points.map(point => point.amount), ["100", "20", "30"]);
+assert.equal(cashOnly.sections?.length, 0);
