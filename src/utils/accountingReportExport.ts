@@ -8,7 +8,7 @@ import { canChartMonthlyActivity, monthlyWorkbookChart, visualWorkbookChart, wor
 export type ExportCell = { text: string; numeric?: boolean };
 export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][]; scoreScale?: { column: number; max: number } };
 export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string; approvedBy?: string; approvedAt?: string; signatoryName?: string };
-export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; monthlyActivity?: MonthlyActivity[]; visualNotice?: string; notes?: string; signatureBlocks?: string[]; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
+export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; monthlyActivity?: MonthlyActivity[]; visualNotice?: string; notes?: string; signatureBlocks?: string[]; headers: string[]; rows: ExportCell[][]; scoreScale?: ExportSection["scoreScale"]; sections?: ExportSection[]; separateSheets?: boolean };
 
 export function withMonthlyAccountingActivity(table: ExportTable, report: FinancialVisualSource): ExportTable {
   const points = monthlyAccountingActivity(report);
@@ -145,7 +145,7 @@ export function accountingWorkbook(table: ExportTable, sheetName = "Laporan"): U
       { ...table, separateSheets: false, sections: [], monthlyActivity: chartSection >= 0 ? undefined : activity },
       ...(table.sections || []).map((section, i) => ({
         title: section.title, subtitle: table.subtitle, headers: section.headers, rows: section.rows,
-        letterhead: table.letterhead, identity: table.identity, monthlyActivity: i === chartSection ? activity : undefined,
+        letterhead: table.letterhead, identity: table.identity, scoreScale: section.scoreScale, monthlyActivity: i === chartSection ? activity : undefined,
       })),
     ];
     const decode = (name: string) => strFromU8(base[name]);
@@ -207,6 +207,21 @@ export function accountingWorkbook(table: ExportTable, sheetName = "Laporan"): U
   const rows = [...preamble, table.headers.map(text), ...table.rows, ...(table.sections || []).flatMap(section => [[], [text(section.title)],
       section.headers.map(text), ...section.rows]),
     ...(table.signatureBlocks?.length ? [[], table.signatureBlocks.map(text), table.signatureBlocks.map(() => text("________________"))] : [])];
+  // Keep the bar ranges tied to the same numeric cells that appear in the workbook.
+  const scoreRanges: string[] = [];
+  const addScoreRange = (data: ExportCell[][], scale: ExportSection["scoreScale"], firstRow: number) => {
+    if (!scale || !Number.isInteger(scale.column) || scale.column < 0 || !Number.isFinite(scale.max) || scale.max <= 0 || !data.length) return;
+    if (!data.every(row => row[scale.column]?.numeric && excelNumber(row[scale.column].text)
+      && Number(row[scale.column].text) >= 0 && Number(row[scale.column].text) <= scale.max)) return;
+    const col = column(scale.column), range = col + firstRow + ":" + col + (firstRow + data.length - 1);
+    scoreRanges.push(`<conditionalFormatting sqref="${range}"><cfRule type="dataBar" priority="${scoreRanges.length + 1}"><dataBar><cfvo type="num" val="0"/><cfvo type="num" val="${scale.max}"/><color rgb="FF059669"/></dataBar></cfRule></conditionalFormatting>`);
+  };
+  addScoreRange(table.rows, table.scoreScale, preamble.length + 2);
+  let sectionEnd = preamble.length + 1 + table.rows.length;
+  for (const section of table.sections || []) {
+    addScoreRange(section.rows, section.scoreScale, sectionEnd + 4);
+    sectionEnd += 3 + section.rows.length;
+  }
   const charts: { xml: string; anchorRow: number; title: string }[] = [];
   for (const visual of table.visuals || []) {
     rows.push([], [text(visual.title), text("Nilai")]);
@@ -258,6 +273,8 @@ export function accountingWorkbook(table: ExportTable, sheetName = "Laporan"): U
     "xl/styles.xml": decl + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF047857"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
     "xl/worksheets/sheet1.xml": decl + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join("")}</cols><sheetData>${sheet}</sheetData>${table.headers.length && table.rows.length ? `<autoFilter ref="A${headerIndex + 1}:${column(table.headers.length - 1)}${headerIndex + 1 + table.rows.length}"/>` : ""}</worksheet>`,
   };
+  if (scoreRanges.length) files["xl/worksheets/sheet1.xml"] = files["xl/worksheets/sheet1.xml"]
+    .replace("</worksheet>", scoreRanges.join("") + "</worksheet>");
   if (chartStart !== undefined && activity) {
     charts.push({ xml: monthlyWorkbookChart(activity, sheetName, chartStart), anchorRow: 0, title: "Penghasilan dan beban bulanan" });
   }

@@ -33,4 +33,16 @@ for filename in ("single.xlsx", "multiple.xlsx"):
 book = load_workbook(directory / "precision.xlsx")
 assert not any(sheet._charts for sheet in book)
 assert any("Grafik Excel tidak dibuat" in str(cell.value) for sheet in book for row in sheet for cell in row)
+
+for filename in ("scores-single.xlsx", "scores-multiple.xlsx"):
+    book = load_workbook(directory / filename)
+    bars = [(sheet, rule_range, rule) for sheet in book for rule_range in sheet.conditional_formatting
+            for rule in sheet.conditional_formatting[rule_range]]
+    assert len(bars) == 1, (filename, bars)
+    sheet, rule_range, rule = bars[0]
+    assert rule.type == "dataBar"
+    assert [(value.type, value.val) for value in rule.dataBar.cfvo] == [("num", 0), ("num", 100)]
+    left, top, right, bottom = range_boundaries(str(rule_range.sqref))
+    assert left == right == 2 and bottom == top + 1
+    assert [sheet.cell(row, left).value for row in range(top, bottom + 1)] == [80, 100]
 print("Grafik Excel dan referensi sel tervalidasi.")

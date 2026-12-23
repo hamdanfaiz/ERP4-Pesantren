@@ -407,6 +407,19 @@ assert.match(sheet, /<autoFilter ref="A4:B8"\/>/);
 assert.match(strFromU8(workbook["xl/styles.xml"]), /patternType="solid"/);
 assert.match(strFromU8(workbook["xl/_rels/workbook.xml.rels"]), /styles\.xml/);
 
+const scoreSection = { title: "Nilai", headers: ["Mapel", "Skor"], scoreScale: { column: 1, max: 100 },
+  rows: [[{ text: "Fikih" }, { text: "80", numeric: true }], [{ text: "Nahwu" }, { text: "100", numeric: true }]] };
+const scoreWorkbook = unzipSync(accountingWorkbook({ title: "Rapor", subtitle: "Semester", headers: ["Nama"], rows: [], sections: [scoreSection], separateSheets: true }));
+const scoreSheet = strFromU8(scoreWorkbook["xl/worksheets/sheet2.xml"]);
+assert.match(scoreSheet, /<conditionalFormatting sqref="B4:B5">/);
+assert.match(scoreSheet, /<c r="B4"><v>80<\/v><\/c>/);
+assert.match(scoreSheet, /<cfvo type="num" val="0"\/><cfvo type="num" val="100"\/>/);
+const inlineScoreSheet = strFromU8(unzipSync(accountingWorkbook({ title: "Rapor", subtitle: "", headers: ["Nama"], rows: [], sections: [scoreSection] }))["xl/worksheets/sheet1.xml"]);
+assert.match(inlineScoreSheet, /<conditionalFormatting sqref="B7:B8">/);
+const invalidScoreSheet = strFromU8(unzipSync(accountingWorkbook({ title: "Rapor", subtitle: "", headers: ["Nama"], rows: [],
+  sections: [{ ...scoreSection, rows: [[{ text: "Fikih" }, { text: "101", numeric: true }]] }] }))["xl/worksheets/sheet1.xml"]);
+assert.doesNotMatch(invalidScoreSheet, /conditionalFormatting/);
+
 // Published report identity and permissions must survive the actual XLSX export.
 const publishedCard = { studentName: "Nama sekarang", nis: "", className: "VII", status: "published", comment: "Baik",
   publicationIdentity: { version: 3, studentName: "Nama terbit", nis: "NIS-RAHASIA", className: "VII", termName: "Semester lama",
