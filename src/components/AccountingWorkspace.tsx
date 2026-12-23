@@ -2004,6 +2004,9 @@ export function FixedAssetRollforward({ entity, canExport }: { entity: string; c
         entity, from, to, code: cursor.code, id: cursor.id,
       }));
       if (current !== sequence.current) return;
+      if (!report.revision || result.revision !== report.revision) {
+        throw new Error("Data laporan berubah. Tampilkan kembali laporan sebelum mengunduh.");
+      }
       if (result.nextCursor?.id === cursor.id && result.nextCursor?.code === cursor.code) {
         throw new Error("Posisi laporan tidak berubah. Muat ulang laporan.");
       }
