@@ -11,9 +11,9 @@ INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_co
  'fleet-test@example.invalid','',now(),'{}','{}',now(),now());
 INSERT INTO profiles(user_id,tenant_id,email,display_name,role,status,module_permissions) VALUES
  ('e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000001','fleet-test@example.invalid','Fleet Uji','admin','active','{"ga":true}');
-INSERT INTO tenant_reference_items(tenant_id,domain,code,name,status,created_by_user_id,updated_by_user_id)
- VALUES ('e8460000-0000-4000-8000-000000000001','ga_asset_category','KENDARAAN','Kendaraan','active','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011'),
- ('e8460000-0000-4000-8000-000000000001','ga_asset_category','UJI_LAIN','Peralatan Uji','active','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011')
+INSERT INTO tenant_reference_items(tenant_id,domain,code,name,description,status,created_by_user_id,updated_by_user_id)
+ VALUES ('e8460000-0000-4000-8000-000000000001','ga_asset_category','KENDARAAN','Kendaraan','Kategori transportasi untuk pengujian.','active','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011'),
+ ('e8460000-0000-4000-8000-000000000001','ga_asset_category','UJI_LAIN','Peralatan Uji','Kategori aset nontransportasi untuk pengujian.','active','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000011')
  ON CONFLICT DO NOTHING;
 CREATE TEMP TABLE fleet_test_ids AS SELECT
  (SELECT id FROM tenant_reference_items WHERE tenant_id='e8460000-0000-4000-8000-000000000001' AND domain='ga_asset_category' AND code='KENDARAAN') AS vehicle,
