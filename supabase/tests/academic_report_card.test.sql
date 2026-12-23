@@ -2,7 +2,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
-SELECT plan(63);
+SELECT plan(70);
 
 INSERT INTO public.tenants(id, slug, name, status)
 VALUES
@@ -133,6 +133,25 @@ FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-0000000
 SELECT is((SELECT publication_identity #>> '{template,showScoreSummary}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000702'),'false','publication captures summary visibility');
 SELECT is((SELECT publication_identity #> '{template,signatureRoles}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000702'),'["homeroom","principal"]'::jsonb,'publication captures signature roles');
 SELECT is((SELECT publication_identity->>'version' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701'),'2','older publication retains its layout revision');
+
+-- Exercise the page boundary using the same tenant and homeroom as the report fixture.
+INSERT INTO public.students(id,tenant_id,source_system,source_record_id,nis,name,gender,grade,class_id,nik_ciphertext,nik_fingerprint,status,organization_unit_id)
+SELECT md5('report-page-student-' || i)::uuid,'e2900000-0000-4000-8000-000000000001','master_data','report-page-' || i,
+  (9390000001::bigint + i)::text,'Santri halaman ' || i,'L','VII','RAPOR-A',decode(repeat('c1',44),'hex'),
+  decode(md5('report-page-a-' || i) || md5('report-page-b-' || i),'hex'),'active','e2900000-0000-4000-8000-000000000101'
+FROM generate_series(1,250) AS i;
+SELECT ok(NOT has_function_privilege('anon','public.get_academic_report_workspace_page(uuid,uuid,text,uuid)','EXECUTE'),'anonymous cannot read report pages');
+SELECT ok(NOT has_function_privilege('authenticated','public.get_academic_report_workspace_page(uuid,uuid,text,uuid)','EXECUTE'),'browser users cannot read report pages directly');
+SELECT ok(has_function_privilege('service_role','public.get_academic_report_workspace_page(uuid,uuid,text,uuid)','EXECUTE'),'trusted server can read report pages');
+CREATE TEMP TABLE report_page_test AS SELECT public.get_academic_report_workspace_page(
+  'e2900000-0000-4000-8000-000000000001','e2900000-0000-4000-8000-000000000012','ustadz',NULL) AS page;
+SELECT is((SELECT jsonb_array_length(page->'students') FROM report_page_test),250,'first page contains 250 authorized students');
+SELECT is(jsonb_array_length(public.get_academic_report_workspace_page('e2900000-0000-4000-8000-000000000001',
+  'e2900000-0000-4000-8000-000000000012','ustadz',(SELECT (page->>'nextCursor')::uuid FROM report_page_test))->'students'),1,'second page contains the remaining student');
+SELECT ok(public.get_academic_report_workspace_page('e2900000-0000-4000-8000-000000000001',
+  'e2900000-0000-4000-8000-000000000012','ustadz',(SELECT (page->>'nextCursor')::uuid FROM report_page_test))->>'nextCursor' IS NULL,'last page has no cursor');
+SELECT is(jsonb_array_length(public.get_academic_report_workspace_page('e2900000-0000-4000-8000-000000000001',
+  'e2900000-0000-4000-8000-000000000013','ustadz',NULL)->'students'),0,'unassigned teacher cannot read paged students');
 
 SELECT * FROM finish();
 ROLLBACK;
