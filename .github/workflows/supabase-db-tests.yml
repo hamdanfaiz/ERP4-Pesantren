@@ -598,6 +598,30 @@ jobs:
             exit 1
           fi
           psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/fixtures/kitchen-category-migration-rehearsal.sql
+          psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/fixtures/kitchen-migration-active-purchase.sql
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          for status in pending approved issued partial; do
+            psql "$db_url" --set ON_ERROR_STOP=1 --set status="$status" <<'SQL'
+          UPDATE public.ga_purchase_requests SET status=:'status'
+          WHERE tenant_id='c1500000-0000-4000-8000-000000000009'
+            AND id='c1500000-0000-4000-8000-000000000062';
+          SQL
+            if psql "$db_url" --set ON_ERROR_STOP=1 --file supabase/migrations/20270815000000_separate_kitchen_consumables.sql >"$log" 2>&1; then
+              echo "Kitchen migration unexpectedly accepted active purchase status $status." >&2
+              exit 1
+            fi
+            if ! grep -Fq 'Bahan dapur juga dipakai pada pengadaan sarana' "$log"; then
+              cat "$log" >&2
+              exit 1
+            fi
+            psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/assertions/kitchen-migration-conflict-rollback.sql
+          done
+          psql "$db_url" --set ON_ERROR_STOP=1 <<'SQL'
+          UPDATE public.ga_purchase_requests SET status='cancelled'
+          WHERE tenant_id='c1500000-0000-4000-8000-000000000009'
+            AND id='c1500000-0000-4000-8000-000000000062';
+          SQL
           supabase migration up --local --include-all
           psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/assertions/kitchen-category-migration-rehearsal.sql
 
