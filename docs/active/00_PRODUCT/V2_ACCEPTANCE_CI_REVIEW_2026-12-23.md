@@ -53,3 +53,11 @@ Pembacaan ledger VQE `vqemuyzveuirlkvdggjd` menunjukkan 283 versi. Sumber pada `
 Katalog PostgreSQL VQE juga menunjukkan `public.ga_fleet_trips` dan fungsi `public.record_ga_asset_maintenance` belum ada. Karena itu, uji CI armada dan servis pada PR #609–#611 belum membuktikan fitur tersebut tersedia pada staging VQE.
 
 Sebelum penerapan staging, pengelola perlu memeriksa target koneksi, membandingkan SQL yang sudah diterapkan melalui preflight baca-saja, meninjau 38 migrasi beserta dampak datanya, dan menjalankan rehearsal pada salinan terisolasi. Setelah rencana disetujui dan diterapkan ke VQE, verifikasi ledger dan objek katalog, lalu uji simpan–baca perjalanan serta servis dengan data sintetis dan batas izin tenant. Catat commit aplikasi yang diuji. Production tidak diubah dalam pemeriksaan ini.
+
+## Perbandingan SQL ledger VQE
+
+Pemeriksaan baca-saja lanjutan membandingkan 283 entri ledger dengan SQL sumber menggunakan normalisasi pada `scripts/preflight-supabase-migrations.mjs`. Seluruh 283 daftar pernyataan cocok. Hasil ini membuktikan kesamaan metadata SQL yang tercatat, dan belum membuktikan kesamaan seluruh DDL katalog atau keamanan penerapan.
+
+Inventaris statis atas 38 migrasi yang belum tercatat menemukan 5 pernyataan perubahan data, 4 blok dinamis, 25 perubahan skema yang perlu ditinjau, dan 4 pembuatan indeks unik. Kategori ini berasal dari pengelompokan pernyataan utama oleh `scripts/inventory-ptsas-migration-risk.mjs`. Isi fungsi dan blok dinamis tetap perlu ditinjau. Migrasi pemisahan bahan dapur mengubah klasifikasi inventaris dan menghentikan penerapan bila ada pengadaan sarana aktif yang bertentangan. Migrasi kategori dapur memperbarui referensi kategori barang.
+
+Sebelum perubahan VQE, verifikasi cadangan dan pemulihan staging, periksa prasyarat data pada salinan terisolasi, dan tinjau hasil rehearsal serta rencana penerapan. Pemeriksaan ini tidak menjalankan migrasi atau mengubah Production.
