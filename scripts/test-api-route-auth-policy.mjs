@@ -9,6 +9,11 @@ assert.throws(
   /must verify the provider signature/,
   'The route-policy check must detect an unverified payment notification.',
 );
+assert.throws(
+  () => auditServerApiAuthRoutes(source.replace('), requireResendBillSignature, async', '), async')),
+  /must verify the provider signature/,
+  'The route-policy check must detect an unverified billing webhook.',
+);
 
 for (const route of [
   'app.get("/api/ppdb/candidates/:candidateId/interview-appointment"',

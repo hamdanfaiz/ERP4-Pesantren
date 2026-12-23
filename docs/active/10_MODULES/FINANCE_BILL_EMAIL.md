@@ -19,3 +19,12 @@ Layanan memeriksa antrean setiap menit. Sebelum pengiriman, layanan memeriksa ul
 Percobaan ulang memakai kunci idempotensi yang sama. Setelah 23 jam atau perubahan alamat, jadwal ditandai Perlu ditinjau untuk menghindari pengiriman ganda. Gangguan penyedia dan penolakan permanen perlu ditinjau melalui prosedur operasional. Tidak ada pengiriman otomatis untuk seluruh tagihan tanpa penjadwalan Admin.
 
 Bukti implementasi ada di `src/server/financeBillEmail.ts`, `src/components/FinanceBillEmailSchedule.tsx`, migrasi `20270621000000_scheduled_bill_email.sql` dan `20270629000000_finance_bill_email_series.sql`, serta pengujian `supabase/tests/finance_bill_email*.test.sql`. Pengujian menggunakan penyedia sintetis. Pengiriman nyata memerlukan verifikasi domain, kunci, dan pengujian penyedia.
+# Status pengiriman dari Resend
+
+Riwayat pengingat menampilkan hasil pengiriman saat webhook terverifikasi diterima. Status penerimaan oleh penyedia tetap tersedia apabila webhook belum dikonfigurasi. Status terkirim menunjukkan penerimaan oleh server email tujuan.
+
+Untuk mengaktifkan pencatatan pada lingkungan yang disetujui, terapkan migrasi terkait, lalu daftarkan URL HTTPS aplikasi `/api/webhooks/resend/bill-email` pada Resend untuk peristiwa `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.failed`, dan `email.suppressed`. Simpan signing secret di environment server sebagai `BILL_EMAIL_RESEND_WEBHOOK_SECRET`. Pengaturan email dan daftar tenant yang sudah ada tetap berlaku.
+
+Server memverifikasi tanda tangan atas isi mentah dan membatasi usia permintaan. Peristiwa berulang tidak menggandakan catatan. Status yang lebih lemah tidak menggantikan hasil pengiriman yang sudah tercatat. Peristiwa yang tiba sebelum ID penyedia tersimpan dapat dicoba ulang. Peristiwa untuk email lain diabaikan setelah jendela percobaan tersebut.
+
+Uji dengan pengiriman sintetis pada lingkungan yang disetujui. Jangan mengaktifkan webhook atau mengirim email nyata tanpa konfigurasi penyedia dan persetujuan lembaga.

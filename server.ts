@@ -14,6 +14,7 @@ import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { billEmailConfig, billEmailHistory, cancelBillEmail, cancelBillEmailSeries, dispatchBillEmails, scheduleBillEmail, scheduleBillEmailSeries } from "./src/server/financeBillEmail";
+import { processBillEmailWebhook, verifyBillEmailWebhook } from "./src/server/billEmailWebhook";
 import { communicationEmailConfig, dispatchCommunicationEmails } from "./src/server/communicationEmail";
 import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
 import { midtransConfigs, midtransNotificationConfig } from "./src/server/midtransVirtualAccount";
@@ -683,6 +684,22 @@ async function startServer() {
   });
   app.use(limitAllReads);
   app.use(limitAllWrites);
+  // Verify the exact bytes before the JSON parser consumes them.
+  const requireResendBillSignature: express.RequestHandler = (req, res, next) => {
+    const secret = process.env.BILL_EMAIL_RESEND_WEBHOOK_SECRET;
+    if (!secret || !billEmailConfig() || !Buffer.isBuffer(req.body)) { res.sendStatus(404); return; }
+    if (!verifyBillEmailWebhook(req.body, req.headers, secret)) { res.sendStatus(401); return; }
+    next();
+  };
+  app.post("/api/webhooks/resend/bill-email", express.raw({ type: "application/json", limit: "128kb" }), requireResendBillSignature, async (req, res) => {
+    const secret = process.env.BILL_EMAIL_RESEND_WEBHOOK_SECRET;
+    const config = billEmailConfig();
+    if (!secret || !config || !Buffer.isBuffer(req.body)) { res.sendStatus(404); return; }
+    try {
+      const status = await processBillEmailWebhook(req.body, req.headers, secret, config.tenants);
+      res.sendStatus(status);
+    } catch { res.sendStatus(503); }
+  });
   app.use(express.json({ limit: "5mb" }));
 
   app.get("/runtime-config.json", (_req, res) => {

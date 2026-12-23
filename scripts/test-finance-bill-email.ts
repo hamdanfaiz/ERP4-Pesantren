@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { processBillEmailWebhook, verifyBillEmailWebhook } from "../src/server/billEmailWebhook";
 import { summarizeBillReminderStatuses } from "../src/lib/billReminderStatus";
 import { billEmailConfig, billEmailHistory, deliverBillEmail, dispatchBillEmails, scheduleBillEmailSeries, cancelBillEmailSeries } from "../src/server/financeBillEmail";
 
@@ -68,6 +70,28 @@ try {
     return true;
   }, fetchResult(200, { id: "provider-test" }));
   assert.equal(events.length, 3);
+  const secret = "whsec_" + Buffer.from("test-signing-secret").toString("base64");
+  const now = Date.now(), timestamp = String(Math.floor(now / 1000)), eventId = "msg_test_123";
+  const raw = Buffer.from(JSON.stringify({ type: "email.delivered", created_at: new Date(now).toISOString(), data: { email_id: id } }));
+  const sign = (body: Buffer) => createHmac("sha256", Buffer.from(secret.slice(6), "base64"))
+    .update(eventId + "." + timestamp + ".").update(body).digest("base64");
+  const headers = { "svix-id": eventId, "svix-timestamp": timestamp, "svix-signature": "v1," + sign(raw) };
+  assert.equal(verifyBillEmailWebhook(raw, headers, secret, now), true);
+  assert.equal(verifyBillEmailWebhook(Buffer.concat([raw, Buffer.from(" ")]), headers, secret, now), false);
+  assert.equal(verifyBillEmailWebhook(raw, headers, secret, now + 301000), false);
+  assert.equal(verifyBillEmailWebhook(raw, { ...headers, "svix-signature": "v2,invalid v1," + sign(raw) }, secret, now), true);
+  let receipts = 0;
+  const record = async (path: string, init?: RequestInit) => {
+    receipts++;
+    assert.equal(path, "/rest/v1/rpc/record_finance_bill_delivery_event");
+    assert.deepEqual(JSON.parse(String(init?.body)), { p_tenants: [tenant], p_provider: id,
+      p_event_id: eventId, p_state: "delivered", p_at: new Date(now).toISOString() });
+    return true;
+  };
+  assert.equal(await processBillEmailWebhook(raw, headers, secret, [tenant], record, now), 204);
+  assert.equal(await processBillEmailWebhook(raw, headers, secret, [tenant], async () => false, now), 503);
+  assert.equal(await processBillEmailWebhook(raw, { ...headers, "svix-signature": "v1,invalid" }, secret, [tenant], record, now), 401);
+  assert.equal(receipts, 1);
   console.log("Pengingat email lulus dengan penyedia sintetis.");
 } finally {
   for (const key of Object.keys(process.env)) if (!(key in original)) delete process.env[key];

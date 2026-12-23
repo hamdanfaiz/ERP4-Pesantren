@@ -19,8 +19,9 @@ const intentionallyClosedRoutes = new Set([
 ]);
 
 // Provider callbacks use a verified signature instead of a user session.
-const signedProviderRoutes = new Set([
-  'POST /api/finance/gateway/midtrans/notification',
+const signedProviderRoutes = new Map([
+  ['POST /api/finance/gateway/midtrans/notification', /\brequireMidtransSignature\b/],
+  ['POST /api/webhooks/resend/bill-email', /\brequireResendBillSignature\b/],
 ]);
 
 function getRouteRegistrations(source) {
@@ -54,7 +55,7 @@ export function auditServerApiAuthRoutes(source) {
   for (const route of routes) {
     const key = `${route.method} ${route.path}`;
     if (signedProviderRoutes.has(key)) {
-      assert.match(route.middlewareHeader, /\brequireMidtransSignature\b/, `${key} must verify the provider signature.`);
+      assert.match(route.middlewareHeader, signedProviderRoutes.get(key), `${key} must verify the provider signature.`);
       foundSigned.add(key);
       continue;
     }
@@ -74,6 +75,6 @@ export function auditServerApiAuthRoutes(source) {
 
   for (const key of intentionallyPublicRoutes) assert.ok(foundPublic.has(key), `Public route allowlist is stale: ${key} was not found.`);
   for (const key of intentionallyClosedRoutes) assert.ok(foundClosed.has(key), `Closed route allowlist is stale: ${key} was not found.`);
-  for (const key of signedProviderRoutes) assert.ok(foundSigned.has(key), `Signed route allowlist is stale: ${key} was not found.`);
+  for (const key of signedProviderRoutes.keys()) assert.ok(foundSigned.has(key), `Signed route allowlist is stale: ${key} was not found.`);
   return { routes, privateRoutes, closedRoutes, publicCount: foundPublic.size, closedCount: foundClosed.size };
 }

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
-import { billReminderStatusLabels, type BillReminderStatus } from "../lib/billReminderStatus";
+import { billDeliveryLabels, billReminderStatusLabels, type BillReminderStatus } from "../lib/billReminderStatus";
 
 type Bill = { id: string; santriName: string; type: string; period: string; status: string; dueDate?: string | null };
-type Job = { id: string; bill_id: string; scheduled_at: string; status: string; series_id?: string | null; occurrence?: number };
+type Job = { id: string; bill_id: string; scheduled_at: string; status: string; series_id?: string | null; occurrence?: number; delivery_state?: string | null };
 type Cursor = { at: string; id: string };
 const labels: Record<string, string> = billReminderStatusLabels;
 export function FinanceBillEmailSchedule({ bills, timeZone, request }: {
@@ -125,7 +125,7 @@ export function FinanceBillEmailSchedule({ bills, timeZone, request }: {
         {!jobs.length && <p className="text-sm">Belum ada pengingat untuk status ini.</p>}
       </div>
       {jobs.map(j => <div key={j.id} className="flex flex-wrap items-center gap-3 text-sm">
-        <span>{bills.find(b => b.id === j.bill_id)?.santriName || "Tagihan"} · {new Intl.DateTimeFormat("id-ID", { timeZone, dateStyle: "medium", timeStyle: "short" }).format(new Date(j.scheduled_at))} · {labels[j.status] || j.status}{j.series_id && ` · Pengingat ${(j.occurrence || 0) + 1}`}</span>
+        <span>{bills.find(b => b.id === j.bill_id)?.santriName || "Tagihan"} · {new Intl.DateTimeFormat("id-ID", { timeZone, dateStyle: "medium", timeStyle: "short" }).format(new Date(j.scheduled_at))} · {labels[j.status] || j.status}{j.delivery_state && billDeliveryLabels[j.delivery_state] && ` · ${billDeliveryLabels[j.delivery_state]}`}{j.series_id && ` · Pengingat ${(j.occurrence || 0) + 1}`}</span>
         {j.status === "queued" && <button className={field} disabled={busy} onClick={() => {
           if (window.confirm("Batalkan jadwal pengingat ini?")) void act({ action: "cancel", id: j.id });
         }}>Batalkan</button>}
