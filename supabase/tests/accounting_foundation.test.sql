@@ -354,6 +354,8 @@ BEGIN
   snapshot:=public.accounting_fixed_asset_rollforward(t,maker,'admin',ent,'2027-02-01','2027-02-28');
   IF snapshot->'rows'->0->>'openingCost'<>'1200' OR snapshot->'rows'->0->>'depreciation'<>'100'
     OR snapshot->'rows'->0->>'bookValue'<>'1100' THEN RAISE EXCEPTION 'Mutasi aset salah: %',snapshot; END IF;
+  IF public.accounting_fixed_asset_rollforward_page(t,maker,'admin',ent,'2027-02-01','2027-02-28',NULL,NULL)->'rows'
+    IS DISTINCT FROM snapshot->'rows' THEN RAISE EXCEPTION 'Halaman mutasi berbeda setelah penyusutan'; END IF;
   PERFORM pg_temp.expect_error('22023',format('SELECT public.accounting_fixed_asset_rollforward(%L,%L,%L,%L,%L,%L)',
     t,maker,'admin',ent,'2027-03-01','2027-02-01'));
   PERFORM pg_temp.expect_error('P0002',format('SELECT public.accounting_fixed_asset_rollforward(%L,%L,%L,%L,%L,%L)',

@@ -1947,11 +1947,14 @@ function BudgetComparison({ entity, accounts }: { entity: string; accounts: Row[
   </div>;
 }
 
-function FixedAssetRollforward({ entity, canExport }: { entity: string; canExport: boolean }) {
+export function FixedAssetRollforward({ entity, canExport }: { entity: string; canExport: boolean }) {
   const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const [report, setReport] = useState<Row | null>(null); const [error, setError] = useState("");
   const [busy, setBusy] = useState(false); const sequence = useRef(0);
-  useEffect(() => () => { ++sequence.current; }, []);
+  useEffect(() => {
+    ++sequence.current; setReport(null); setError(""); setBusy(false);
+    return () => { ++sequence.current; };
+  }, [entity]);
   function change(setter: (v: string) => void, value: string) {
     ++sequence.current; setter(value); setReport(null); setError(""); setBusy(false);
   }
@@ -1960,6 +1963,27 @@ function FixedAssetRollforward({ entity, canExport }: { entity: string; canExpor
     try {
       const result = await request("fixed-asset-rollforward?" + new URLSearchParams({ entity, from, to }));
       if (current === sequence.current) setReport(result);
+    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    finally { if (current === sequence.current) setBusy(false); }
+  }
+  async function loadMore() {
+    const cursor = report?.nextCursor;
+    if (!cursor || busy) return;
+    const current = ++sequence.current; setBusy(true); setError("");
+    try {
+      const result = await request("fixed-asset-rollforward?" + new URLSearchParams({
+        entity, from, to, code: cursor.code, id: cursor.id,
+      }));
+      if (current !== sequence.current) return;
+      if (result.nextCursor?.id === cursor.id && result.nextCursor?.code === cursor.code) {
+        throw new Error("Posisi laporan tidak berubah. Muat ulang laporan.");
+      }
+      setReport(previous => {
+        if (!previous) return previous;
+        const merged = new Map<string, Row>((previous.rows || []).map((row: Row) => [row.id, row]));
+        for (const row of result.rows || []) merged.set(row.id, row);
+        return { ...previous, rows: [...merged.values()], nextCursor: result.nextCursor };
+      });
     } catch (e) { if (current === sequence.current) setError((e as Error).message); }
     finally { if (current === sequence.current) setBusy(false); }
   }
@@ -1982,7 +2006,10 @@ function FixedAssetRollforward({ entity, canExport }: { entity: string; canExpor
       <tbody>{rows.map(row => <tr key={row.id}>{columns.map(([, key, numeric]) =>
         <td key={key} className="whitespace-nowrap p-2">{numeric ? money(row[key]) : row[key]}</td>)}</tr>)}</tbody>
     </table></div>{!rows.length && <p>Belum ada aset disetujui pada periode ini.</p>}
-      {canExport && !!rows.length && <ReportDownloads filename="mutasi-aset-tetap" table={tabularReport("Mutasi aset tetap", from + " – " + to, columns, rows)} />}</>}
+      {report.nextCursor && <button type="button" className={field} disabled={busy}
+        onClick={() => void loadMore()}>Muat aset berikutnya</button>}
+      {report.nextCursor && <p className="text-sm">Muat seluruh halaman untuk mengunduh laporan lengkap.</p>}
+      {canExport && !report.nextCursor && !!rows.length && <ReportDownloads filename="mutasi-aset-tetap" table={tabularReport("Mutasi aset tetap", from + " – " + to, columns, rows)} />}</>}
   </section>;
 }
 
