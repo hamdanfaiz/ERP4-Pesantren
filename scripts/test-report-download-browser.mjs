@@ -33,6 +33,7 @@ const bundle = await build({
     import { FinanceCashier } from "./src/components/FinanceCashier";
     import { PpdbApplicationPrint } from "./src/components/PpdbApplicationPrint";
     import { DashboardWidgetLayout } from "./src/components/DashboardWidgetLayout";
+    import { SupabaseDashboardOverview } from "./src/pages/SupabaseDashboardOverview";
     import { systemSettingsService } from "./src/services/systemSettingsService";
     import { dashboardReportTable } from "./src/utils/dashboardReportExport";
     import { financialReportVisuals, financialVisualNotice } from "./src/utils/accountingReportVisuals";
@@ -44,6 +45,10 @@ const bundle = await build({
     const originalFetch = window.fetch.bind(window);
     supabase.auth.getSession = async () => ({data:{session:{access_token:"fixture",user:{id:"guardian"}}},error:null});
     window.fetch = async (url, options) => {
+      if (typeof url === "string" && url.startsWith("/api/dashboard/snapshot?")) {
+        return Response.json({periodStart:"2026-12-01",periodEnd:"2026-12-31",ppdb:{enabled:true,total:5,accepted:3,pending:2,stages:[]},
+          masterData:{enabled:true,activeStudents:10,maleStudents:4,femaleStudents:6},finance:{enabled:false}});
+      }
       if (url === "/api/dashboard/layout") {
         const layouts=window.fixtureDashboardLayouts ||= {};
         if (options?.method === "PUT") { const body=JSON.parse(options.body); layouts[body.userId]=body.layout; return Response.json({layout:body.layout}); }
@@ -179,6 +184,8 @@ const bundle = await build({
     }
     createRoot(document.getElementById("root")).render(<>
       <DashboardLayoutFixture />
+      <div id="dashboard-report-fixture"><AuthContext.Provider value={{role:"Admin",user:{uid:"report-user",tenantId:"tenant-uji"},isAuthenticated:true,isLoading:false}}>
+        <SupabaseDashboardOverview /></AuthContext.Provider></div>
       <div id="ppdb-application-fixture"><PpdbApplicationPrint candidate={{registrationId:"PPDB-UJI-01",name:"Calon Uji",gender:"P",grade:"SMP",previousSchool:"Sekolah Uji",phone:"081234",email:"uji@example.invalid",dateApplied:"2026-12-20"}} contact={false} selectionStatus={true} stageLabel="Terdaftar" /></div>
       <div id="dashboard-export-fixture"><ReportDownloads table={dashboard} filename="ringkasan-dashboard" printable /></div>
       <div id="financial-source-fixture"><FinancialReportVisuals formatAmount={v=>v}
@@ -399,6 +406,25 @@ try {
   assert.equal(await evaluate('window.fixtureDashboardLayouts["user-a"].find(w=>w.id==="admissions").visible'), false);
   await evaluate('document.querySelectorAll("#dashboard-layout-fixture > button")[1].click()');
   await wait(() => evaluate('document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget santri") && !document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget pendaftar")'), "Preferensi asli dipertahankan");
+  await evaluate(`(() => { const saved=window.fixtureDashboardLayouts["user-a"];
+    window.fixtureDashboardLayouts["report-user"]=saved.map(w=>({...w,visible:w.id==="students"}));
+    window.fixtureDashboardAccount="report-user";
+    const root=document.querySelector("#dashboard-report-fixture"), select=root.querySelectorAll("select")[1];
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(select,"layout"); select.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await evaluate('[...document.querySelectorAll("#dashboard-report-fixture button")].find(b=>b.textContent.includes("Siapkan laporan")).click()');
+  await wait(() => evaluate('!!document.querySelector("#dashboard-report-fixture [aria-label=\\"Unduh laporan dashboard\\"]")'), "Laporan sesuai tampilan");
+  await evaluate('[...document.querySelectorAll("#dashboard-report-fixture button")].find(b=>b.textContent==="Cetak").click()');
+  const savedDashboardPrint = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent');
+  assert.match(savedDashboardPrint, /Santri aktif/); assert.doesNotMatch(savedDashboardPrint, /Total pendaftar/);
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove()');
+  await evaluate(`(() => { const select=document.querySelectorAll("#dashboard-report-fixture select")[1];
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(select,"all"); select.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await evaluate('[...document.querySelectorAll("#dashboard-report-fixture button")].find(b=>b.textContent.includes("Siapkan laporan")).click()');
+  await wait(() => evaluate('!!document.querySelector("#dashboard-report-fixture [aria-label=\\"Unduh laporan dashboard\\"]")'), "Laporan lengkap");
+  await evaluate('[...document.querySelectorAll("#dashboard-report-fixture button")].find(b=>b.textContent==="Cetak").click()');
+  const fullDashboardPrint = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent');
+  assert.match(fullDashboardPrint, /Total pendaftar/);
+  await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').remove()');
   await evaluate('document.querySelector("#ppdb-application-fixture button").click()');
   const ppdbPrint = await evaluate(`(() => { const f=document.querySelector('iframe[title="Pratinjau cetak"]');
     const text=f.contentDocument.body.textContent; f.contentWindow.print=()=>{}; return text; })()`);

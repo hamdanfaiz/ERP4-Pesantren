@@ -2,6 +2,7 @@ import type { ExportTable } from "./accountingReportExport";
 import type { ReportLetterhead } from "./reportLetterhead";
 import { calculateDashboardNetCashflow } from "./dashboardCashflow";
 import { accountingVisualSeries } from "./accountingReportVisuals";
+import type { DashboardLayoutItem, DashboardWidgetId } from "../lib/dashboardLayout";
 
 export type DashboardReportSource = {
   periodStart?: string; periodEnd?: string;
@@ -68,4 +69,34 @@ export function dashboardReportTable(source: DashboardReportSource, letterhead?:
     identity: [{ label: "Awal periode", value: source.periodStart || "Belum tersedia" },
       { label: "Akhir periode", value: source.periodEnd || "Belum tersedia" }],
     headers: ["Indikator", "Nilai"], rows, sections, visuals };
+}
+
+// Restrict the permission-filtered report to the user's saved, visible widgets.
+// The source remains the freshly authorized server snapshot.
+export function dashboardLayoutReportTable(source: DashboardReportSource, layout: DashboardLayoutItem[], letterhead?: ReportLetterhead): ExportTable {
+  const full = dashboardReportTable(source, letterhead);
+  const rowLabels: Partial<Record<DashboardWidgetId, string[]>> = {
+    admissions: ["Total pendaftar", "Diterima", "Dalam proses"], students: ["Santri aktif", "Putra", "Putri"],
+    outstanding: ["Tagihan terbuka", "Sisa tagihan (Rp)"], wallet: ["Saldo titipan (Rp)"],
+    cashflow: ["Pendapatan (Rp)", "Titipan masuk (Rp)", "Pengeluaran (Rp)", "Arus kas bersih (Rp)"],
+    "payment-status": ["Belum dibayar", "Pembayaran sebagian", "Menunggu verifikasi"],
+  };
+  const rows: ExportTable["rows"] = [];
+  const sections: NonNullable<ExportTable["sections"]> = [];
+  const visuals: NonNullable<ExportTable["visuals"]> = [];
+  const usedSections = new Set<string>();
+  for (const item of layout) {
+    if (!item.visible) continue;
+    const labels = rowLabels[item.id] || [];
+    for (const label of labels) {
+      const row = full.rows.find(r => r[0]?.text === label);
+      if (row) rows.push(row);
+    }
+    const title = item.id === "admission-chart" ? "Tahap PPDB"
+      : item.id === "cashflow-chart" || item.id === "cashflow-trend" ? "Tren arus kas 12 bulan terakhir" : "";
+    const section = full.sections?.find(s => s.title === title);
+    if (section && !usedSections.has(title)) { sections.push(section); usedSections.add(title); }
+    if (item.id === "cashflow") visuals.push(...(full.visuals || []));
+  }
+  return { ...full, title: "Ringkasan Dashboard Tersimpan", rows, sections, visuals };
 }

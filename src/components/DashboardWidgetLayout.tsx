@@ -4,8 +4,8 @@ import { DASHBOARD_WIDGETS, availableDashboardLayout, defaultDashboardLayout, is
   type DashboardLayoutItem, type DashboardWidgetId, type DashboardWidgetWidth } from "../lib/dashboardLayout";
 import { getAccessToken } from "../authSession";
 
-export function DashboardWidgetLayout({ tenantId, userId, widgets }: {
-  tenantId?: string; userId?: string; widgets: Partial<Record<DashboardWidgetId, ReactNode>>;
+export function DashboardWidgetLayout({ tenantId, userId, widgets, onLayoutSaved }: {
+  tenantId?: string; userId?: string; widgets: Partial<Record<DashboardWidgetId, ReactNode>>; onLayoutSaved?: () => void;
 }) {
   const [layout, setLayout] = useState(defaultDashboardLayout);
   const [draft, setDraft] = useState<DashboardLayoutItem[] | null>(null);
@@ -50,7 +50,7 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets }: {
         body: JSON.stringify({ userId, layout: draft }) });
       const payload = await response.json();
       if (!response.ok || !isDashboardLayout(payload.layout)) throw new Error();
-      setLayout(payload.layout); setDraft(null); setNotice("Tampilan dashboard berhasil disimpan.");
+      setLayout(payload.layout); setDraft(null); setNotice("Tampilan dashboard berhasil disimpan."); onLayoutSaved?.();
     } catch { setNotice("Tampilan dashboard belum dapat disimpan. Silakan coba kembali."); }
     finally { setSaving(false); }
   }
