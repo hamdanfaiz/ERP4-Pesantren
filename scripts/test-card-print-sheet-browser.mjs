@@ -68,6 +68,7 @@ try {
   assert.ok(Math.abs(result.width - 85.6 * 96 / 25.4) < 1);
   assert.ok(Math.abs(result.height - 54 * 96 / 25.4) < 1);
   assert.equal(result.breaks, true); assert.equal(result.columns, "repeat(2, 85.6mm)");
+  const a4Document = await evaluate('document.body.dataset.printDocument');
   await click("Letter");
   await wait(() => evaluate('document.querySelectorAll(".erp-card-sheet").length === 3'), "letter sheets");
   await evaluate('delete document.body.dataset.result');
@@ -76,6 +77,14 @@ try {
   result = JSON.parse(await evaluate('document.body.dataset.result'));
   assert.equal(result.sheets, 3); assert.equal(result.cards, 9);
   assert.equal(result.page, true); assert.equal(result.columns, "repeat(1, 85.6mm)");
+  const letterDocument = await evaluate('document.body.dataset.printDocument');
+  const { frameTree } = await command("Page.getFrameTree");
+  for (const [html, pages] of [[a4Document, 2], [letterDocument, 3]]) {
+    await command("Page.setDocumentContent", { frameId: frameTree.frame.id, html: "<!doctype html>" + html });
+    const pdf = await command("Page.printToPDF", { preferCSSPageSize: true, printBackground: true });
+    const contents = Buffer.from(pdf.data, "base64").toString("latin1");
+    assert.equal((contents.match(/\/Type\s*\/Page\b/g) || []).length, pages, "PDF page count");
+  }
   console.log("Card print sheet browser checks passed.");
 } finally {
   if (socket) socket.close();

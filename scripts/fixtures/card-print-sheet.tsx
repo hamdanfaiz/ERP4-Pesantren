@@ -23,6 +23,7 @@ function Fixture() {
         const card = doc.querySelector<HTMLElement>(".erp-card")!;
         const rect = card.getBoundingClientRect();
         const css = doc.querySelector("style")!.textContent!;
+        document.body.dataset.printDocument = doc.documentElement.outerHTML;
         document.body.dataset.result = JSON.stringify({
           sheets: doc.querySelectorAll(".erp-card-sheet").length,
           cards: doc.querySelectorAll(".erp-card").length,
