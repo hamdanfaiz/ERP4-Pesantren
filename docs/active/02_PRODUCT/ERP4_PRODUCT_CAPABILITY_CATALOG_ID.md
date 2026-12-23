@@ -303,4 +303,34 @@ Penyedia pembayaran, email dan pesan eksternal memerlukan kredensial serta perse
 
 ### Pengembangan lanjutan
 
-PRD V2 mencatat kandidat seperti pengiriman pengingat lintas kanal, penyedia pembayaran tambahan, integrasi identitas atau LMS eksternal, pemindaian dokumen, kebijakan retensi lanjutan dan sinkronisasi luring. Prioritas mengikuti kebutuhan lembaga pilot. Sebelum menjadi klaim produk, tiap kandidat memerlukan keputusan ruang lingkup, implementasi, pengujian izin dan penerimaan pengguna.
+Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi peta jalan. Seluruh butir merupakan kandidat atau perluasan bersyarat. Jadwal, penyedia, dan ketersediaan belum dijanjikan. Sebagian kemampuan dasar sudah tersedia sebagaimana katalog di atas. Status implementasi perlu diperiksa kembali sebelum materi publik diperbarui.
+
+| Area | Dasar yang sudah ada | Pengembangan yang dapat direncanakan | Syarat sebelum ditawarkan |
+|---|---|---|---|
+| Pengingat lintas kanal | Pengingat tagihan, pengumuman, riwayat email dan jalur pesan tersedia. | Preferensi penerima per kanal, penjadwalan, status gagal dan pengiriman ulang lintas kanal. | Pilih kanal resmi, persetujuan penerima dan uji pengiriman tanpa duplikasi. |
+| Pembayaran tambahan | Adapter Virtual Account dan alur rekonsiliasi tersedia. | Tambah penyedia atau metode pembayaran sesuai kebutuhan lembaga. | Perjanjian penyedia, uji sandbox, verifikasi notifikasi dan rekonsiliasi. |
+| Identitas dan LMS eksternal | Akun ERP4, LMS, kelas dan peserta tersedia. | SSO atau pertukaran data dengan Moodle dan penyedia identitas yang disetujui. | Sepakati pemetaan akun, peran, kelas, pencabutan akses dan penanganan konflik. |
+| Ekosistem pendidikan | Jadwal, kelas, penilaian dan alur publikasi rapor tersedia. | Perluasan sinkronisasi peserta dan perubahan jadwal lintas sistem. | Uji perubahan jadwal, penugasan pengajar dan konsistensi peserta. |
+| Ujian dan perangkat | Bank soal, penugasan serta penyimpanan jawaban CBT tersedia. | Dukungan perangkat atau jaringan lokal untuk kebutuhan ujian tertentu. | Tentukan perangkat, kapasitas, keamanan dan skenario putus sambung. |
+| Presensi gerbang | Presensi kelas, pegawai dan asrama tersedia sesuai domain. | Hubungkan perangkat gerbang dan penanganan perbedaan catatan perangkat. | Pilih perangkat, uji waktu, identitas, pengulangan dan rekonsiliasi. |
+| Operasi luring | Antrean untuk alur tertentu dan pemulihan koneksi tersedia. | Perluas sinkronisasi atau POS luring untuk operasi yang disetujui. | Tinjau keamanan perangkat, batas transaksi dan resolusi konflik lintas perangkat. |
+| Dokumen dan OCR | Berkas privat, metadata, surat dan alur peninjauan tersedia. | Ekstraksi teks atau pencarian isi dokumen dengan peninjauan hasil. | Tentukan format, privasi, akurasi dan kebijakan penyimpanan hasil. |
+| Surat dan tanda tangan | Templat, kop, penandatangan dan riwayat penerbitan tersedia pada alur terkait. | Evaluasi integrasi tanda tangan elektronik tersertifikasi. | Pilih penyedia yang sesuai, proses persetujuan dan verifikasi dokumen. |
+| Marketplace | Katalog, stok dan pesanan tersedia. | Model multi-penjual dan komisi apabila lembaga membutuhkannya. | Sepakati model bisnis, hak penjual, penyelesaian dan pembatalan. |
+| Kepatuhan dan retensi | Tiket permintaan hak data serta riwayat perubahan tersedia. | Otomasi kebijakan retensi dan peninjauan permintaan data. | Tetapkan dasar kebijakan, masa simpan, penanggung jawab dan audit. |
+| Analitik lanjutan | Ringkasan, tren dan pengaturan widget tersedia. | Evaluasi laporan terjadwal, analitik prediktif dan pencarian berbantuan AI. | Ukur kualitas data, ketepatan, privasi dan batas penggunaan hasil. |
+| Pajak dan pelaporan resmi | Register dan keluaran pajak tersedia pada alur tertentu. | Validasi serta perluasan format pertukaran resmi sesuai kebutuhan. | Tinjau bersama petugas pajak dan uji format untuk periode yang berlaku. |
+| Pengoperasian institusi | Aplikasi web dan layanan basis data relasional tersedia. | Evaluasi pemasangan lokal atau jaringan tertutup untuk lembaga dengan kebutuhan khusus. | Sepakati infrastruktur, pencadangan, pemulihan, keamanan dan dukungan. |
+
+### Urutan pembahasan dengan calon lembaga
+
+1. Tunjukkan kemampuan yang tersedia menggunakan data sintetis, misalnya jurnal dan laporan, rapor, kartu, serta kebutuhan bahan Kitchen.
+2. Catat kebutuhan tambahan, penanggung jawab dan hasil yang diharapkan. Periksa kemampuan existing serta konfigurasi sebelum mengusulkan pengembangan.
+3. Prioritaskan pengingat, portal dan integrasi berdasarkan kebutuhan pilot. Evaluasi perangkat, operasi luring, dan AI setelah batas penggunaan disepakati.
+4. Setelah implementasi, periksa alur simpan–baca, izin, isolasi lembaga, keluaran dan pemulihan. Perbarui status katalog berdasarkan bukti pengujian dan penerimaan.
+
+### Contoh naskah peta jalan
+
+“ERP4 Pesantren dikembangkan secara bertahap mengikuti kebutuhan lembaga. Kami membuka pembahasan integrasi pembayaran, identitas, komunikasi, dan perangkat sesuai hasil penilaian serta kesiapan penyedia. Hubungi pengelola untuk membahas ruang lingkup dan demo kemampuan yang tersedia.”
+
+Rujukan ruang lingkup dan keputusan terdapat pada [PRD V2](PRD_V2_COMPETITIVE_GAP.md) serta [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md). Gunakan status kandidat pada materi promosi sampai fitur bersangkutan memiliki bukti implementasi dan penerimaan.
