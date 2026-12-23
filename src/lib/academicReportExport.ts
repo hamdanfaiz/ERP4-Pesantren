@@ -1,4 +1,4 @@
-import type { ExportTable } from "../utils/accountingReportExport";
+import type { ExportSection, ExportTable } from "../utils/accountingReportExport";
 import type { ReportLetterhead } from "../utils/reportLetterhead";
 
 export type AcademicReportTemplate = { version: number; title: string; footer: string; showFollowUp: boolean };
@@ -11,6 +11,28 @@ type PublishedCard = {
   publicationIdentity?: { version: number; studentName: string; nis: string; className: string; termName: string; letterhead: ReportLetterhead; template?: Omit<AcademicReportTemplate, "version"> } | null;
 };
 
+// Descriptive averages keep formative and summative assessments separate.
+// They do not replace a school's official weighted final grade.
+export function academicScoreSummary(lines: NonNullable<PublishedCard["lines"]>): ExportSection | undefined {
+  const groups = new Map<string, { subject: string; category: string; total: number; count: number }>();
+  for (const line of lines) {
+    if (!line.subject?.trim() || !line.category?.trim() || typeof line.score !== "number"
+      || !Number.isFinite(line.score) || line.score < 0 || line.score > 100) throw new Error("Nilai rapor belum valid.");
+    const subject = line.subject.trim(), category = line.category.trim();
+    const key = JSON.stringify([subject, category]);
+    const group = groups.get(key) || { subject, category, total: 0, count: 0 };
+    group.total += line.score; group.count++; groups.set(key, group);
+  }
+  if (!groups.size) return undefined;
+  const categoryLabel = (category: string) => category === "Formative" ? "Formatif" : category === "Summative" ? "Sumatif" : category;
+  return { title: "Rata-rata penilaian per mata pelajaran · bobot sama", headers: ["Mata pelajaran", "Kategori", "Jumlah penilaian", "Rata-rata"],
+    scoreScale: { column: 3, max: 100 },
+    rows: [...groups.values()].map(group => [
+      { text: group.subject }, { text: categoryLabel(group.category) }, { text: String(group.count), numeric: true },
+      { text: String(Number((group.total / group.count).toFixed(2))), numeric: true },
+    ]) };
+}
+
 function academicCardTable(student: PublishedCard, term: string, preview: boolean, draftTemplate?: AcademicReportTemplate): ExportTable {
   if (!Array.isArray(student.lines)) throw new Error("Rincian rapor belum tersedia.");
   const identity = student.status === "published" && student.publicationIdentity && student.publicationIdentity.version >= 1
@@ -22,6 +44,7 @@ function academicCardTable(student: PublishedCard, term: string, preview: boolea
   const className = identity?.className ?? student.className;
   const termName = identity?.termName ?? term;
   const followUp = (status: string) => status === "Needed" ? "Perlu tindak lanjut" : status === "None" ? "Tuntas" : "Status belum tersedia";
+  const scoreSummary = academicScoreSummary(student.lines);
   return {
     title: (preview && student.status !== "published" ? "Pratinjau " : "") + template.title,
     orientation: "portrait", subtitle: [termName, name, nis ? "NIS " + nis : "", className].filter(Boolean).join(" · "),
@@ -33,6 +56,7 @@ function academicCardTable(student: PublishedCard, term: string, preview: boolea
     headers: ["Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", ...(template.showFollowUp ? ["Tindak lanjut"] : [])],
     rows: student.lines.map(line => [{ text: line.subject }, { text: line.assessmentType }, { text: line.category },
       { text: String(line.score), numeric: true }, ...(template.showFollowUp ? [{ text: followUp(line.remedialStatus) }] : [])]),
+    ...(scoreSummary ? { sections: [scoreSummary] } : {}),
     ...((student.comment || template.footer) ? { notes: [student.comment && "Catatan wali kelas: " + student.comment, template.footer].filter(Boolean).join("\n\n") } : {}),
   };
 }

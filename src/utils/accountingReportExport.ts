@@ -6,7 +6,7 @@ import { financialReportVisuals, financialVisualNotice, formatVisualRupiah, mont
 import { canChartMonthlyActivity, monthlyWorkbookChart, visualWorkbookChart, workbookChartParts } from "./accountingWorkbookChart";
 
 export type ExportCell = { text: string; numeric?: boolean };
-export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][] };
+export type ExportSection = { title: string; headers: string[]; rows: ExportCell[][]; scoreScale?: { column: number; max: number } };
 export type LetterContent = { number: string; date: string; recipient?: string | null; sender?: string | null; body: string; approvedBy?: string; approvedAt?: string; signatoryName?: string };
 export type ExportTable = { title: string; subtitle: string; letterhead?: ReportLetterhead; letter?: LetterContent; orientation?: "portrait" | "landscape"; identity?: { label: string; value: string }[]; summary?: string[]; visuals?: FinancialVisual[]; monthlyActivity?: MonthlyActivity[]; visualNotice?: string; notes?: string; headers: string[]; rows: ExportCell[][]; sections?: ExportSection[]; separateSheets?: boolean };
 
@@ -424,7 +424,16 @@ export async function downloadAccountingPdfBatch(tables: ExportTable[], filename
   autoTable(doc, { startY, head: [table.headers], body: table.rows.map(row => row.map(cell => cell.text)),
     theme: "striped", styles: { ...styles, fontSize: 8 }, headStyles: { ...styles, fillColor: [4, 120, 87] } });
   for (const section of table.sections || []) autoTable(doc, { head: [[{ content: section.title, colSpan: section.headers.length }], section.headers],
-    body: section.rows.map(row => row.map(cell => cell.text)), styles: { ...styles, fontSize: 9 }, headStyles: styles });
+    body: section.rows.map(row => row.map(cell => cell.text)), styles: { ...styles, fontSize: 9 }, headStyles: styles,
+    didDrawCell: data => {
+      const scale = section.scoreScale;
+      if (!scale || data.section !== "body" || data.column.index !== scale.column) return;
+      const value = Number(section.rows[data.row.index]?.[scale.column]?.text);
+      if (!Number.isFinite(value) || value < 0 || value > scale.max || scale.max <= 0) return;
+      const x = data.cell.x + 2, y = data.cell.y + data.cell.height - 2, width = data.cell.width - 4;
+      doc.setDrawColor(185, 200, 192); doc.setLineWidth(0.3); doc.line(x, y, x + width, y);
+      doc.setDrawColor(4, 120, 87); doc.line(x, y, x + width * value / scale.max, y);
+    } });
   if (table.summary?.length) autoTable(doc, { head: [["Ringkasan"]], body: table.summary.map(s => [s]),
     styles: { ...styles, fontSize: 9 }, headStyles: styles });
   if (table.notes) autoTable(doc, { head: [["Catatan atas laporan"]], body: [[table.notes]],
