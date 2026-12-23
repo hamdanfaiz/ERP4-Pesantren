@@ -28,3 +28,10 @@ for (const separateSheets of [false, true]) {
 writeFileSync(path.join(directory, "precision.xlsx"), accountingWorkbook({ ...table,
   visuals: [{ title: "Presisi", series: { zero: 0, points: [{ label: "Aset", amount: "9007199254740993", left: 0, width: 100 }] } }],
   monthlyActivity: [{ ...monthlyActivity[0], income: "9007199254740993" }] }));
+const scores = { title: "Rata-rata nilai", headers: ["Mata pelajaran", "Rata-rata"], scoreScale: { column: 1, max: 100 },
+  rows: [[{ text: "Fikih" }, { text: "80", numeric: true }], [{ text: "Nahwu" }, { text: "100", numeric: true }]] };
+for (const separateSheets of [false, true]) {
+  writeFileSync(path.join(directory, separateSheets ? "scores-multiple.xlsx" : "scores-single.xlsx"), accountingWorkbook({
+    title: "Rapor", subtitle: "Semester uji", headers: ["Nama"], rows: [], sections: [scores], separateSheets,
+  }));
+}
