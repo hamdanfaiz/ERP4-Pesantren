@@ -153,6 +153,19 @@ export function printReports(reports: ExportTable[]) {
   table(report.headers, report.rows);
   report.sections?.forEach(section => { add(parent, "h2", section.title); table(section.headers, section.rows, section.scoreScale); });
   if (report.notes) { add(parent, "h2", "Catatan"); add(parent, "p", report.notes, "notes"); }
+  if (report.signatureBlocks?.length) {
+    const signatures = doc.createElement("section");
+    signatures.style.cssText = "display:flex;gap:16pt;margin-top:18pt;break-inside:avoid;page-break-inside:avoid";
+    report.signatureBlocks.forEach(label => {
+      const block = doc.createElement("div");
+      block.style.cssText = "flex:1;text-align:center";
+      add(block, "p", label);
+      const line = doc.createElement("div");
+      line.style.cssText = "border-bottom:1px solid #43564b;margin:30pt auto 0;width:85%";
+      block.appendChild(line); signatures.appendChild(block);
+    });
+    parent.appendChild(signatures);
+  }
   }
   }
   const cleanup = () => frame.remove();

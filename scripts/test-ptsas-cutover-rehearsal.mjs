@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r100.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r101.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
@@ -41,8 +41,12 @@ const privacyRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-r
 assert.equal(privacyRelease.pending_count, dashboardRelease.pending_count + 1);
 assert.deepEqual(actual.pending_in_source_order.slice(0, privacyRelease.pending_count), privacyRelease.pending_in_source_order);
 assert.equal(privacyRelease.pending_in_source_order.at(-1).file, '20270822000000_communication_privacy_requests.sql');
-assert.equal(actual.pending_count, privacyRelease.pending_count + 1);
-assert.equal(actual.pending_in_source_order.at(-1).file, '20270823000000_fleet_scoped_asset_actions.sql');
+const fleetRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r100.json', 'utf8'));
+assert.equal(fleetRelease.pending_count, privacyRelease.pending_count + 1);
+assert.deepEqual(actual.pending_in_source_order.slice(0, fleetRelease.pending_count), fleetRelease.pending_in_source_order);
+assert.equal(fleetRelease.pending_in_source_order.at(-1).file, '20270823000000_fleet_scoped_asset_actions.sql');
+assert.equal(actual.pending_count, fleetRelease.pending_count + 1);
+assert.equal(actual.pending_in_source_order.at(-1).file, '20270824000000_academic_report_print_layout.sql');
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, last.pending_count), last.pending_in_source_order);
 assert.equal(actual.pending_at_or_before_high_water, 49);
