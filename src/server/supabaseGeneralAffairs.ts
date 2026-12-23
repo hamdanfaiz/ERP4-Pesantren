@@ -28,8 +28,8 @@ async function request(path: string, init: RequestInit = {}, inspect?: (response
   if (!response.ok) {
     const code = String(body?.code || "");
     if (["23505", "23503", "23514"].includes(code) || response.status === 409) throw new SupabaseGeneralAffairsError(409, body?.message || "Data General Affairs bertentangan dengan data tenant yang tersimpan.");
-    if (["22023", "22P02"].includes(code) || response.status === 400) throw new SupabaseGeneralAffairsError(400, body?.message || "Data General Affairs tidak valid.");
     if (code === "P0002" || response.status === 404) throw new SupabaseGeneralAffairsError(404, body?.message || "Record tidak ditemukan pada tenant ini.");
+    if (["22023", "22P02"].includes(code) || response.status === 400) throw new SupabaseGeneralAffairsError(400, body?.message || "Data General Affairs tidak valid.");
     if (code === "42501" || response.status === 403) throw new SupabaseGeneralAffairsError(403, "Akses General Affairs ditolak oleh role atau tenant.");
     throw new SupabaseGeneralAffairsError(503, "Layanan General Affairs Supabase belum dapat diproses.");
   }
@@ -275,4 +275,45 @@ export async function getSupabaseGeneralAffairsImportContext(tenantIdentifier: s
 export async function applySupabaseLegacyGeneralAffairsImport(tenantId: string, actorId: string, snapshotFingerprint: string, items: Row[]) {
   if (!uuid(tenantId) || !uuid(actorId) || !/^[0-9a-f]{64}$/.test(snapshotFingerprint) || !Array.isArray(items) || items.length > 6000) throw new SupabaseGeneralAffairsError(400, "Snapshot impor GA tidak valid.");
   return request("/rest/v1/rpc/import_legacy_ga_assets", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_snapshot_fingerprint: snapshotFingerprint, p_items: items }) });
+}
+
+export async function getFleetTrips(tenantId: string, offset: number) {
+  if (!uuid(tenantId) || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
+    throw new SupabaseGeneralAffairsError(400, "Halaman riwayat tidak valid.");
+  const params = new URLSearchParams({ tenant_id: "eq." + tenantId, order: "returned_at.desc.nullsfirst,departed_at.desc,id.desc",
+    select: "id,facility_id,driver_employee_id,destination,purpose,departure_odometer,return_odometer,departed_at,returned_at,ga_facilities(asset_code,name),hris_employees(employee_number,full_name)",
+    limit: "51", offset: String(offset) });
+  const rows = await request("/rest/v1/ga_fleet_trips?" + params);
+  if (!Array.isArray(rows)) throw new SupabaseGeneralAffairsError(503, "Riwayat perjalanan belum dapat dimuat.");
+  return { rows: rows.slice(0, 50).map(({ ga_facilities, hris_employees, ...trip }) => ({
+    ...trip, asset: ga_facilities, driver: hris_employees,
+  })), nextOffset: rows.length > 50 ? offset + 50 : null };
+}
+
+export async function findFleetDrivers(tenantId: string, query: unknown) {
+  if (!uuid(tenantId) || typeof query !== "string" || query.trim().length < 2 || !/^[\p{L}\p{N} .'-]{2,80}$/u.test(query))
+    throw new SupabaseGeneralAffairsError(400, "Masukkan minimal dua karakter nama pengemudi.");
+  const params = new URLSearchParams({ tenant_id: "eq." + tenantId, employment_status: "eq.active",
+    select: "id,employee_number,full_name", full_name: "ilike.*" + query.trim() + "*", order: "full_name.asc,id.asc", limit: "30" });
+  const rows = await request("/rest/v1/hris_employees?" + params);
+  if (!Array.isArray(rows)) throw new SupabaseGeneralAffairsError(503, "Daftar pengemudi belum dapat dimuat.");
+  return rows;
+}
+
+export async function recordFleetTrip(tenantId: string, actorId: string, requestId: unknown, payload: Row) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)
+    || !["depart", "return"].includes(payload.action) || !Number.isSafeInteger(payload.odometer)
+    || payload.odometer < 0 || payload.odometer > 10000000)
+    throw new SupabaseGeneralAffairsError(400, "Data perjalanan tidak valid.");
+  const allowed = payload.action === "depart"
+    ? ["action", "facilityId", "driverId", "destination", "purpose", "odometer"]
+    : ["action", "tripId", "odometer"];
+  if (Object.keys(payload).some(key => !allowed.includes(key))
+    || (payload.action === "depart" && (!uuid(payload.facilityId) || !uuid(payload.driverId)
+      || typeof payload.destination !== "string" || !payload.destination.trim() || payload.destination.trim().length > 180
+      || typeof payload.purpose !== "string" || !payload.purpose.trim() || payload.purpose.trim().length > 500))
+    || (payload.action === "return" && !uuid(payload.tripId)))
+    throw new SupabaseGeneralAffairsError(400, "Data perjalanan tidak valid.");
+  return request("/rest/v1/rpc/record_ga_fleet_trip", { method: "POST",
+    body: JSON.stringify({ t: tenantId, a: actorId, req: requestId, p: payload }) });
 }

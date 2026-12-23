@@ -1,6 +1,7 @@
 import { toERPUserMessage } from "../utils/userMessages";
 import React, { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
+import { FleetTrips } from "../components/FleetTrips";
 import { SupabaseModuleReferenceSettings } from "../components/SupabaseReferenceCatalogManager";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
@@ -183,13 +184,17 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
 
 export function GaFleetWorkspace() {
   const { role, user } = useAuth();
+  const [section, setSection] = useState("assets");
   if (!canOpenFleet(role, user?.modulePermissions)) return <p role="alert">Akses transportasi dan logistik dibatasi.</p>;
   return <section className="mx-auto max-w-7xl space-y-6">
     <header className="border-b border-slate-200 pb-5 dark:border-slate-800">
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Fleet & Logistics</h1>
       <p className="mt-1 text-sm text-slate-500">Pantau aset kendaraan dan logistik pesantren.</p>
     </header>
-    <GaLinkedPanel mode="fleet" canAdjustStock={false} />
+    <ERPSectionNavigation label="Bagian Fleet & Logistics" value={section} onChange={setSection}
+      items={[{ id: "assets", label: "Aset armada" }, { id: "trips", label: "Perjalanan armada" }]}>
+      {section === "assets" ? <GaLinkedPanel mode="fleet" canAdjustStock={false} /> : <FleetTrips />}
+    </ERPSectionNavigation>
   </section>;
 }
 
