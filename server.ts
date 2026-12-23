@@ -375,7 +375,7 @@ import {
   mutateGaKitchen,
   listKitchenTransferCandidates,
   transferGaInventoryToKitchen,
-  getFleetTrips, findFleetDrivers, recordFleetTrip,
+  getFleetTrips, findFleetDrivers, recordFleetTrip, listAssetMaintenance, recordAssetMaintenance,
   manageSupabaseGeneralAffairsFacility,
   manageSupabaseGeneralAffairsInventory,
   SupabaseGeneralAffairsError,
@@ -2789,6 +2789,33 @@ async function startServer() {
       requireGeneralAffairsPermission(actor, "ga.tab.fleet");
       requireGeneralAffairsPermission(actor, "ga.action.record-fleet-trip");
       return res.status(201).json(await recordFleetTrip(actor.tenantId, actor.uid, req.body?.requestId, req.body?.payload));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.get("/api/ga/maintenance", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const scope = req.query.scope;
+      if (scope !== "facilities" && scope !== "fleet") return res.status(400).json({ error: "Bagian aset tidak valid." });
+      const raw = req.query.offset ?? "0";
+      if (typeof raw !== "string" || !/^\d{1,6}$/.test(raw)) return res.status(400).json({ error: "Halaman tidak valid." });
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      requireGeneralAffairsPermission(actor, scope === "fleet" ? "ga.tab.fleet" : "ga.tab.facilities");
+      return res.json(await listAssetMaintenance(actor.tenantId, actor.uid, scope, Number(raw)));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.post("/api/ga/maintenance", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const scope = req.body?.scope;
+      if (scope !== "facilities" && scope !== "fleet") return res.status(400).json({ error: "Bagian aset tidak valid." });
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      requireGeneralAffairsPermission(actor, scope === "fleet" ? "ga.tab.fleet" : "ga.tab.facilities");
+      requireGeneralAffairsPermission(actor, scope === "fleet" ? "ga.action.record-fleet-maintenance" : "ga.action.record-asset-maintenance");
+      return res.status(201).json(await recordAssetMaintenance(actor.tenantId, actor.uid, scope, req.body?.requestId, req.body?.payload));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
 

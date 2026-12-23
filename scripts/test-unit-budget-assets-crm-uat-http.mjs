@@ -202,6 +202,17 @@ async function main() {
     } finally { await setManagerPermissions({}); }
     const foreignFleet = await call(foreign, '/api/ga/fleet', undefined, 200);
     assert.ok(!foreignFleet.facilities.some(row => row.id === vehicle.id), 'Fleet tenant isolation');
+    const service = { scope: "facilities", requestId: randomUUID(), payload: { facilityId: asset.id,
+      performedOn: "2020-01-01", serviceType: "preventive", condition: "Perlu Servis", notes: "Pemeriksaan berkala UAT" } };
+    const serviceResult = await call(manager, "/api/ga/maintenance", service, 201);
+    assert.equal((await call(manager, "/api/ga/maintenance", service, 201)).replayed, true, "Service replay");
+    await call(manager, "/api/ga/maintenance", { ...service, requestId: randomUUID(), scope: "fleet" }, 403);
+    const historyService = await call(manager, "/api/ga/maintenance?scope=facilities", undefined, 200);
+    assert.ok(historyService.rows.some(row => row.id === serviceResult.id && row.asset_code), "Service history readback");
+    assert.ok(!(await call(foreign, "/api/ga/maintenance?scope=facilities", undefined, 200)).rows.some(row => row.id === serviceResult.id), "Service tenant isolation");
+    await setManagerPermissions({ "ga.action.record-asset-maintenance": false });
+    try { await call(manager, "/api/ga/maintenance", { ...service, requestId: randomUUID() }, 403); }
+    finally { await setManagerPermissions({}); }
     const inventoryInput = { action: 'create', clientRequestId: randomUUID(), itemCode: 'INV-UAT',
       name: 'Inventaris Pengujian', categoryReferenceId: ref.ga_inventory_category,
       unitReferenceId: ref.ga_inventory_unit, initialQuantity: 10, minimumQuantity: 2, location: 'Aula Uji' };
