@@ -132,7 +132,7 @@ SELECT tenant_id,'e2900000-0000-4000-8000-000000000702',student_id,class_id,stat
 FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701';
 SELECT is((SELECT publication_identity #>> '{template,showScoreSummary}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000702'),'false','publication captures summary visibility');
 SELECT is((SELECT publication_identity #> '{template,signatureRoles}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000702'),'["homeroom","principal"]'::jsonb,'publication captures signature roles');
-SELECT is((SELECT publication_identity #>> '{template,version}' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701'),'2','older publication retains its layout revision');
+SELECT is((SELECT publication_identity->>'version' FROM public.academic_report_cards WHERE term_id='e2900000-0000-4000-8000-000000000701'),'2','older publication retains its layout revision');
 
 SELECT * FROM finish();
 ROLLBACK;
