@@ -424,10 +424,15 @@ export async function mutateAccountingBank(actor: Actor, payload: Row, requestId
   const auth = args(actor);
   return rpc("accounting_bank_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, payload });
 }
-export async function accountingDonations(actor: Actor, entity: unknown) {
+export async function accountingDonations(actor: Actor, entity: unknown, at?: unknown, id?: unknown) {
   if (!isAccountingId(entity)) throw new AccountingError(400, "Pilih badan hukum terlebih dahulu.");
+  const empty = at == null && id == null;
+  const validTime = typeof at === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.test(at)
+    && Number.isFinite(Date.parse(at));
+  if (!empty && (!validTime || !isAccountingId(id))) throw new AccountingError(400, "Posisi daftar penerimaan tidak valid.");
   const auth = args(actor);
-  return rpc("accounting_donation_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
+  return rpc("accounting_donation_page", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity,
+    at_time: empty ? null : at, receipt_id: empty ? null : id });
 }
 
 export async function accountingDonationReconciliation(actor: Actor, query: Record<string, unknown>) {

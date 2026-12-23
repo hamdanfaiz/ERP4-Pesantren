@@ -101,6 +101,10 @@ jobs:
         run: npm run test:accounting-accrual-plan
       - name: Verify donation journal planning
         run: npm run test:accounting-donation-plan
+      - name: Verify accounting donation page cursors
+        run: npx tsx scripts/test-accounting-donation-pages.ts
+      - name: Verify accounting donation pagination in Chrome
+        run: node scripts/test-accounting-donation-browser.mjs
       - name: Verify annual payroll report
         run: npm run test:payroll-annual-report
       - name: Verify monthly PPh 21 estimate boundaries

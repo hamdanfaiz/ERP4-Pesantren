@@ -2658,10 +2658,35 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const generation = useRef(0);
   const refresh = useCallback(async () => {
-    if (entity) setData(await request("donations?" + new URLSearchParams({ entity })));
+    const current = ++generation.current;
+    setLoadingMore(false);
+    if (!entity) return;
+    const result = await request("donations?" + new URLSearchParams({ entity }));
+    if (current === generation.current) setData(result);
   }, [entity]);
-  useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+  useEffect(() => {
+    refresh().catch((e) => setError(e.message));
+    return () => { generation.current++; };
+  }, [refresh]);
+  async function loadMore() {
+    const cursor = data.nextCursor;
+    if (!cursor || loadingMore) return;
+    const current = generation.current;
+    setLoadingMore(true); setError("");
+    try {
+      const result = await request("donations?" + new URLSearchParams({ entity, at: cursor.at, id: cursor.id }));
+      if (current !== generation.current) return;
+      setData(old => {
+        const receipts = new Map<string, Row>((old.receipts || []).map((row: Row) => [row.id, row]));
+        for (const row of result.receipts || []) receipts.set(row.id, row);
+        return { ...old, receipts: [...receipts.values()], nextCursor: result.nextCursor };
+      });
+    } catch (e) { if (current === generation.current) setError((e as Error).message); }
+    finally { if (current === generation.current) setLoadingMore(false); }
+  }
   const set = (k: string, v: string) => setForm((old) => ({ ...old, [k]: v }));
   async function mutate(payload: Row) {
     setBusy(true); setError(""); setNotice("");
@@ -2749,7 +2774,9 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
         </button>
       </>}
     </div>}
-    <p className="text-xs text-slate-500">Maksimal 200 penerimaan terbaru ditampilkan. Donasi yang dibatalkan setelah posting memerlukan jurnal pembalik yang ditinjau.</p>
+    {data.nextCursor && <button type="button" className={field} disabled={loadingMore || busy} onClick={() => void loadMore()}>
+      {loadingMore ? "Memuat penerimaan…" : "Muat penerimaan lebih lama"}</button>}
+    <p className="text-xs text-slate-500">Donasi yang dibatalkan setelah posting memerlukan jurnal pembalik yang ditinjau.</p>
     <DonationLedgerReconciliation entity={entity} canExport={can("erp.action.export-accounting-reports") && can("donation.action.export-report")} />
   </div>;
 }

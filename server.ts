@@ -4609,7 +4609,7 @@ async function startServer() {
     try {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       for (const id of ["erp.field.accounting-amounts", ...accountingDonationPermissions]) accountingPermission(actor, id);
-      return res.json(await accountingDonations(actor, req.query.entity));
+      return res.json(await accountingDonations(actor, req.query.entity, req.query.at, req.query.id));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/donation-mutations", requireAuth, async (req, res) => {
