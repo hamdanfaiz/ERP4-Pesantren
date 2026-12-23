@@ -148,28 +148,16 @@ export async function accountingJournalPage(actor: Actor, query: Record<string, 
   const search = query.search === undefined ? "" : query.search;
   const status = query.status === undefined ? "" : query.status;
   if (!isAccountingId(entity) || !Number.isSafeInteger(offset) || offset < 0 || offset > 2147483547
-    || typeof search !== "string" || search.length > 100 || search.includes("*")
+    || typeof search !== "string" || search.length > 100
     || typeof status !== "string" || !["", "draft", "posted"].includes(status)) {
     throw new AccountingError(400, "Parameter daftar jurnal tidak valid.");
   }
-  const url = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
-  const key = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  if (!url || !key) throw new AccountingError(503, "Layanan akuntansi belum tersedia.");
-  const headers = new Headers({ apikey: key, Accept: "application/json" });
-  if (!key.startsWith("sb_secret_")) headers.set("Authorization", "Bearer " + key);
-  const params = new URLSearchParams({
-    select: "id,number::text,journal_date,description,status,kind,created_by",
-    tenant_id: "eq." + auth.p_tenant, entity_id: "eq." + entity,
-    order: "journal_date.desc,number.desc,id.desc", limit: "101", offset: String(offset),
+  const result = await rpc("accounting_journal_page", {
+    t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, p: period,
+    off: offset, term: search.trim(), st: status,
   });
-  if (period) params.set("period_id", "eq." + period);
-  if (status) params.set("status", "eq." + status);
-  const term = search.trim();
-  if (/^\d{1,18}$/.test(term)) params.set("number", "eq." + term);
-  else if (term) params.set("description", "ilike.*" + term.replace(/[\\%_]/g, "\\$&") + "*");
-  const response = await fetch(url + "/rest/v1/accounting_journals?" + params, { headers, cache: "no-store" });
-  const rows: unknown = await response.json().catch(() => null);
-  if (!response.ok || !Array.isArray(rows)) throw new AccountingError(503, "Daftar jurnal belum dapat dimuat.");
+  const rows: unknown = result.rows;
+  if (!Array.isArray(rows)) throw new AccountingError(503, "Daftar jurnal belum dapat dimuat.");
   return { rows: rows.slice(0, 100), hasMore: rows.length > 100, offset };
 }
 export async function accountingLedger(actor: Actor, entity: unknown, account: unknown, period: unknown, offset: unknown) {

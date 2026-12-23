@@ -40,10 +40,18 @@ try {
   const entity = (await mutate(owner, { action: "create_entity", code: "UAT", name: "Badan Uji" })).id;
   const period = (await mutate(owner, { action: "create_period", entityId: entity, name: "Periode Uji",
     startsOn: "2026-01-01", endsOn: "2026-12-31" })).id;
-  await checked(admin.from("accounting_journals").insert(Array.from({ length: 101 }, (_, i) => ({
-    tenant_id: owner.tenant, entity_id: entity, period_id: period, number: i + 1, journal_date: "2026-01-01",
-    description: "Jurnal sintetis " + (i + 1), kind: "general", status: "draft", created_by: owner.uid,
-  }))));
+  const cash = (await mutate(owner, { action: "create_account", entityId: entity, code: "110",
+    name: "Kas Uji", kind: "asset", normalSide: "debit", postingAllowed: true })).id;
+  const income = (await mutate(owner, { action: "create_account", entityId: entity, code: "410",
+    name: "Pendapatan Uji", kind: "income", normalSide: "credit", postingAllowed: true })).id;
+  // The mutation API serializes journal numbering per tenant.
+  for (let start = 0; start < 101; start += 10) {
+    await Promise.all(Array.from({ length: Math.min(10, 101 - start) }, (_, i) => mutate(owner, {
+      action: "create_journal", entityId: entity, date: "2026-01-01", kind: "general",
+      description: "Jurnal sintetis " + (start + i + 1),
+      lines: [{ accountId: cash, debit: "1", credit: "0" }, { accountId: income, debit: "0", credit: "1" }],
+    })));
+  }
   const listener = createServer();
   await new Promise((resolve, reject) => listener.once("error", reject).listen(0, "127.0.0.1", resolve));
   const port = listener.address().port;
@@ -80,7 +88,7 @@ try {
   const exact = await read(owner, { entity, search: "1", status: "draft" });
   assert.equal(exact.rows.length, 1); assert.equal(exact.rows[0].number, "1");
   assert.equal((await read(owner, { entity, status: "posted" })).rows.length, 0);
-  assert.equal((await read(foreign, { entity, period })).rows.length, 0);
+  await read(foreign, { entity, period }, 404);
   await read(teacher, { entity }, 403);
   await read(owner, { entity, offset: "-1" }, 400);
   console.log("Accounting journal HTTP pagination and tenant isolation passed.");
