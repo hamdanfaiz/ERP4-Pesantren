@@ -12,6 +12,7 @@ supabase.auth.getSession = async () => ({ data: { session: { access_token: "test
 const originalFetch = window.fetch.bind(window);
 let fail = false, noTemplates = false, missingMapping = false, mappingReads = 0, reads = 0, ledgerReads = 0, lastUnit = "";
 let heldRead: Promise<void> | undefined;
+let heldRun: Promise<void> | undefined, runReads = 0;
 window.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("/api/erp/accounting/")) return originalFetch(input, init);
@@ -35,6 +36,8 @@ window.fetch = async (input, init) => {
     if (heldRead) await heldRead;
     return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json({ ...snapshot, unmapped: missingMapping ? 1 : 0 }); }
   if (url.includes("report-run?")) {
+    runReads++;
+    if (heldRun) await heldRun;
     const old = new URL(url, location.origin).searchParams.get("id") === "r-old";
     return Response.json({ snapshot: old ? { ...snapshot, periodId: "old", startsOn: "2025-01-01", endsOn: "2025-12-31",
       rows: [{ ...snapshot.rows[0], closing: "40" }] } : snapshot, notes: "", approved_at: "2026-12-02" });
@@ -137,6 +140,18 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     const comparisonPrint = document.querySelector<HTMLIFrameElement>('iframe[title="Pratinjau cetak"]');
     if (!comparisonPrint?.contentDocument?.body.textContent?.includes("Perubahan saldo terbesar per akun")) throw Error("Missing comparison print chart");
     comparisonPrint.remove();
+    stage = "comparison scope change";
+    let releaseRun!: () => void;
+    heldRun = new Promise<void>(resolve => { releaseRun = resolve; });
+    const beforeRuns = runReads;
+    button("Bandingkan").click();
+    await wait(() => runReads === beforeRuns + 2);
+    renderReport(true, "active", "other", "p");
+    await wait(() => !document.body.textContent?.includes("Perubahan saldo terbesar per akun")
+      && !document.querySelector<HTMLSelectElement>('select:has(option[value="r"])')?.value);
+    heldRun = undefined; releaseRun();
+    await new Promise(r => setTimeout(r, 150));
+    if (document.body.textContent?.includes("Perubahan saldo terbesar per akun")) throw Error("Old entity comparison reappeared");
     stage = "export permission";
     renderReport(false);
     await wait(() => !button("Cetak laporan") && !button("Ekspor PDF"));
