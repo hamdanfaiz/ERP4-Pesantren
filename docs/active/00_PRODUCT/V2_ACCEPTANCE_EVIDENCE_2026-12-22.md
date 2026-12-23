@@ -2,6 +2,8 @@
 
 Baseline kode `120a9bc` mencakup PR #533–#549. Acuan ruang lingkup tetap [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md) dan [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md). Tabel merujuk bukti sumber dan pengujian sintetis. Penerimaan lembaga pilot, konfigurasi lingkungan, dan peluncuran masih memerlukan bukti tersendiri.
 
+Pratinjau Accounting menyediakan rincian akun terposting yang belum dipetakan, dengan cakupan badan hukum, periode, unit dan dana yang sama. Rincian dimuat atas permintaan pengguna berizin dan tidak mengubah laporan tersimpan. Uji browser mencakup pemuatan serta perubahan cakupan. Uji SQL mencakup pemetaan per dana, jurnal draf, halaman dan isolasi aktor di `supabase/tests/accounting_report_mapping_diagnostics.test.sql`. Penerapan migrasi dan penerimaan lembaga tetap memerlukan verifikasi lingkungan.
+
 | Area | Bukti pengembangan atau pengujian | Pemeriksaan penerimaan yang masih terbuka |
 |---|---|---|
 | 1. Dashboard | `scripts/test-dashboard-data-quality.ts`, `scripts/test-dashboard-finance-trend.mjs`, `scripts/test-intelligence-rbac-uat-http.mjs` | Ringkasan dapat disiapkan untuk PDF, Excel dan cetak sesuai izin. Tetapkan kebutuhan widget dan laporan terjadwal pilot. |

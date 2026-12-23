@@ -365,6 +365,18 @@ export async function accountingReportPreview(actor: Actor, query: Record<string
   return rpc("accounting_report_preview", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: query.entity,
     template: query.template, period: query.period, unit: optionalId(query.unit), fund: optionalId(query.fund) });
 }
+
+export async function accountingReportMappingDiagnostics(actor: Actor, query: Record<string, unknown>) {
+  const offset = query.offset === undefined ? "0" : query.offset;
+  if (!isAccountingId(query.entity) || !isAccountingId(query.template) || !isAccountingId(query.period)
+    || typeof offset !== "string" || !/^\d{1,7}$/.test(offset) || Number(offset) > 1000000) {
+    throw new AccountingError(400, "Cakupan atau halaman laporan tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_report_mapping_diagnostics", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, template: query.template, period: query.period, unit: optionalId(query.unit),
+    fund: optionalId(query.fund), page_offset: Number(offset) });
+}
 export async function mutateAccountingReport(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan laporan tidak valid.");

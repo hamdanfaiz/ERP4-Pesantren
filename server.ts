@@ -1,4 +1,5 @@
 import express from "express";
+import { accountingReportMappingDiagnostics } from "./src/server/supabaseAccounting";
 import { mountStaticApplication } from "./src/server/staticApplication";
 import path from "path";
 import dotenv from "dotenv";
@@ -4665,6 +4666,14 @@ async function startServer() {
       const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
       accountingPermission(actor, "erp.field.accounting-amounts");
       return res.json(await accountingReportPreview(actor, req.query));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/report-mapping-diagnostics", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      return res.json(await accountingReportMappingDiagnostics(actor, req.query));
     } catch (error) { return accountingRouteError(res, error); }
   });
   app.post("/api/erp/accounting/report-mutations", requireAuth, async (req, res) => {
