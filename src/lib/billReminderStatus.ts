@@ -4,6 +4,10 @@ export const billReminderStatusLabels = {
 } as const;
 
 export type BillReminderStatus = keyof typeof billReminderStatusLabels;
+export const billDeliveryLabels: Record<string, string> = {
+  delivered: "Terkirim ke server penerima", delayed: "Pengiriman tertunda", bounced: "Ditolak server penerima",
+  complained: "Dilaporkan sebagai spam", failed: "Pengiriman gagal", suppressed: "Pengiriman diblokir penyedia",
+};
 
 /** Summarize only the records returned by the bounded history endpoint. */
 export function summarizeBillReminderStatuses(jobs: ReadonlyArray<{ status: string }>) {

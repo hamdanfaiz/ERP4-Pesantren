@@ -62,5 +62,20 @@ SELECT is(count(DISTINCT id)::int,108,'all history records appear once across pa
 SELECT is((finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',null,null,'failed')->'counts'->>'failed')::int,53,'counts cover all records');
 SELECT is(jsonb_array_length(finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',null,null,'failed')->'jobs'),53,'status filter applies before pagination');
 RESET ROLE;
+SELECT ok(NOT has_function_privilege('authenticated','public.record_finance_bill_delivery_event(uuid[],text,text,text,timestamptz)','EXECUTE'),'browser cannot record delivery receipts');
+UPDATE public.finance_bill_email_jobs SET status='sent',provider_id='provider-test'
+WHERE id=(SELECT id FROM public.finance_bill_email_jobs WHERE bill_id='e8420000-0000-4000-8000-000000000301' LIMIT 1);
+SET LOCAL ROLE service_role;
+SELECT is(record_finance_bill_delivery_event(ARRAY['e8420000-0000-4000-8000-000000000002'::uuid],'provider-test','msg_1','delivered',now()),false,'other tenant cannot update receipt');
+SELECT is(record_finance_bill_delivery_event(ARRAY['e8420000-0000-4000-8000-000000000001'::uuid],'missing','msg_1','delivered',now()),false,'unknown provider is not recorded');
+SELECT throws_ok($q$SELECT record_finance_bill_delivery_event(ARRAY['e8420000-0000-4000-8000-000000000001'::uuid],'provider-test','msg_1','invalid',now())$q$,'22023',NULL,'invalid state is rejected');
+SELECT is(record_finance_bill_delivery_event(ARRAY['e8420000-0000-4000-8000-000000000001'::uuid],'provider-test','msg_1','delivered',now()),true,'delivery recorded');
+SELECT is(record_finance_bill_delivery_event(ARRAY['e8420000-0000-4000-8000-000000000001'::uuid],'provider-test','msg_1','delivered',now()),true,'duplicate receipt accepted');
+SELECT is(record_finance_bill_delivery_event(ARRAY['e8420000-0000-4000-8000-000000000001'::uuid],'provider-test','msg_2','delayed',now()),true,'late delayed receipt accepted');
+SELECT is((SELECT delivery_state FROM finance_bill_email_jobs WHERE provider_id='provider-test'),'delivered','delayed receipt does not regress delivered state');
+SELECT is(record_finance_bill_delivery_event(ARRAY['e8420000-0000-4000-8000-000000000001'::uuid],'provider-test','msg_3','complained',now()),true,'complaint recorded');
+SELECT is((SELECT delivery_state FROM finance_bill_email_jobs WHERE provider_id='provider-test'),'complained','complaint supersedes delivered state');
+SELECT is((SELECT j->>'delivery_state' FROM jsonb_array_elements(finance_bill_email_history('e8420000-0000-4000-8000-000000000001','e8420000-0000-4000-8000-000000000011','admin',null,null,'sent')->'jobs') j LIMIT 1),'complained','authorized history includes receipt state');
+RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;
