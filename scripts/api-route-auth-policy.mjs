@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 const intentionallyPublicRoutes = new Set([
+  'GET /api/public/portal',
   'GET /api/public/guardian-registration/config',
   'GET /api/public/ppdb/config',
   'POST /api/public/ppdb/registrations',

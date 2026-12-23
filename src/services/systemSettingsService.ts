@@ -1,4 +1,5 @@
 import { getAccessToken } from "../authSession";
+import { parsePublicPortal, type PublicPortalContent } from "../lib/publicPortalContent";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import { ModuleId } from "../types";
 import { UserRole, ROLE_MODULES, isModuleAccessible, getAllowedModulesForUser } from "../rbac";
@@ -47,6 +48,7 @@ export interface SystemSettings {
   orgInfo: OrgInfo;
   integrations: IntegrationsConfig;
   mobileConfig: MobileConfig;
+  publicPortal?: PublicPortalContent;
   permissions: Record<string, Record<string, boolean>>;
   updatedAt?: string;
 }
@@ -173,6 +175,7 @@ class SystemSettingsService {
       orgInfo: { ...DEFAULT_ORG_INFO },
       integrations: { ...DEFAULT_INTEGRATIONS },
       mobileConfig: { ...DEFAULT_MOBILE_CONFIG },
+      publicPortal: parsePublicPortal(null),
       permissions: this.getDefaultPermissions(),
     };
   }
@@ -229,6 +232,7 @@ class SystemSettingsService {
           orgInfo: { ...DEFAULT_ORG_INFO, ...(data.orgInfo || {}) },
           integrations: sanitizeIntegrations(data.integrations),
           mobileConfig: { ...DEFAULT_MOBILE_CONFIG, ...(data.mobileConfig || {}) },
+          publicPortal: parsePublicPortal(data.publicPortal),
           permissions: data.permissions || this.getDefaultPermissions(),
           updatedAt: payload.updatedAt || undefined,
         };
@@ -367,6 +371,7 @@ class SystemSettingsService {
       orgInfo: { ...DEFAULT_ORG_INFO, ...(saved.orgInfo || {}) },
       integrations: sanitizeIntegrations(saved.integrations),
       mobileConfig: { ...DEFAULT_MOBILE_CONFIG, ...(saved.mobileConfig || {}) },
+      publicPortal: parsePublicPortal(saved.publicPortal),
       permissions: saved.permissions || this.getDefaultPermissions(),
       updatedAt: payload.updatedAt || updated.updatedAt,
     };

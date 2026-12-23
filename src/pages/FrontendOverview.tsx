@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, LayoutGrid, LogIn, Search, ShieldCheck, Users, Wallet } from "lucide-react";
+import { DEFAULT_PUBLIC_PORTAL, parsePublicPortal, PUBLIC_PROGRAMS, type PublicPortalContent } from "../lib/publicPortalContent";
 
 const PublicRegistrationForm = React.lazy(() => import("../components/PublicRegistrationForm").then(module => ({ default: module.PublicRegistrationForm })));
 interface FrontendProps {
@@ -7,12 +8,7 @@ interface FrontendProps {
   branding: { logoUrl: string; schoolName: string };
 }
 
-const programs = [
-  { icon: GraduationCap, title: "Akademik", desc: "Informasi pembelajaran, jadwal, dan perkembangan akademik santri." },
-  { icon: BookOpen, title: "Tahfidz", desc: "Pendampingan hafalan dan pemantauan capaian santri." },
-  { icon: Users, title: "Penerimaan Santri", desc: "Pendaftaran calon santri melalui formulir daring." },
-  { icon: HeartHandshake, title: "Donasi & Wakaf", desc: "Mengenal dukungan bagi program pendidikan pesantren." },
-];
+const programIcons = { academic: GraduationCap, tahfidz: BookOpen, ppdb: Users, donation: HeartHandshake };
 
 type PreviewKind = "dashboard" | "tahfidz" | "academic";
 
@@ -67,6 +63,22 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
   const [activeView, setActiveView] = useState<"home" | "ppdb">("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [portal, setPortal] = useState<{ content: PublicPortalContent; branding: FrontendProps["branding"];
+    contact: { address: string; phone: string; email: string } | null } | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/api/public/portal", { signal: controller.signal, cache: "no-store" }).then(async response => {
+      if (!response.ok) return;
+      const data = await response.json();
+      const content = parsePublicPortal(data.content);
+      if (!controller.signal.aborted && content.published && typeof data.branding?.schoolName === "string")
+        setPortal({ content, branding: { schoolName: data.branding.schoolName, logoUrl: String(data.branding.logoUrl || "") },
+          contact: content.showContact ? data.contact : null });
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  const publicBrand = portal?.branding || branding;
+  const content = portal?.content || DEFAULT_PUBLIC_PORTAL;
   useEffect(() => {
     const update = () => setScrolled(window.scrollY > 24);
     update();
@@ -86,15 +98,15 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
     <header className={scrolled ? "erp-public-header is-scrolled" : "erp-public-header"}>
       <div className="erp-public-header-inner">
         <button type="button" className="erp-public-brand" onClick={() => showHomeSection()}>
-          {branding.logoUrl ? <img src={branding.logoUrl} alt="" /> : <span className="erp-public-mark">{branding.schoolName.charAt(0) || "P"}</span>}
-          <span>{branding.schoolName}</span>
+          {publicBrand.logoUrl ? <img src={publicBrand.logoUrl} alt="" /> : <span className="erp-public-mark">{publicBrand.schoolName.charAt(0) || "P"}</span>}
+          <span>{publicBrand.schoolName}</span>
         </button>
         <button type="button" className="erp-public-menu" aria-expanded={menuOpen} aria-label="Navigasi" onClick={() => setMenuOpen(v => !v)}><LayoutGrid size={20} /></button>
         <nav className={menuOpen ? "erp-public-nav is-open" : "erp-public-nav"} aria-label="Navigasi publik">
           <button onClick={() => showHomeSection()} aria-current={activeView === "home" ? "page" : undefined}>Beranda</button>
           <button onClick={() => showHomeSection("program")}>Program</button>
           <button onClick={register} aria-current={activeView === "ppdb" ? "page" : undefined}>PPDB</button>
-          <button onClick={() => showHomeSection("donasi")}>Donasi</button>
+          {content.programs.donation.visible && <button onClick={() => showHomeSection("donasi")}>Donasi</button>}
         </nav>
         <button type="button" className="erp-public-login" onClick={onLoginClick}><LogIn size={17} /> Masuk ke Sistem</button>
       </div>
@@ -104,8 +116,8 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
       <section className="erp-public-hero">
         <div className="erp-public-hero-copy">
           <span className="erp-public-eyebrow"><ShieldCheck size={16} /> Pendidikan · Tahfidz · Karakter</span>
-          <h1>Membangun Generasi <em>Rabbani</em></h1>
-          <p>Informasi pendidikan dan layanan {branding.schoolName} dalam satu tempat. Kenali program pesantren dan mulai proses pendaftaran santri.</p>
+          <h1>{content.heroTitle} <em>{content.heroAccent}</em></h1>
+          <p>{portal ? content.introduction : `Informasi pendidikan dan layanan ${publicBrand.schoolName} dalam satu tempat. Kenali program pesantren dan mulai proses pendaftaran santri.`}</p>
           <div className="erp-public-hero-actions">
             <button type="button" className="erp-public-primary erp-public-register" onClick={register}>Daftar Sekarang <ArrowRight size={18} /></button>
             <button type="button" className="erp-public-secondary" onClick={() => showHomeSection("program")}>Lihat Program</button>
@@ -118,10 +130,13 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
         <div className="erp-public-section-heading"><span className="erp-public-eyebrow"><CalendarDays size={16} /> Program pesantren</span>
           <h2>Kenali layanan pesantren</h2><p>Temukan informasi utama untuk calon santri dan keluarga.</p></div>
         <div className="erp-public-program-grid">
-          {programs.map(({ icon: Icon, title, desc }) => <article id={title === "Donasi & Wakaf" ? "donasi" : undefined} key={title}>
-            <span className="erp-public-program-icon"><Icon size={23} /></span><h3>{title}</h3><p>{desc}</p>
-            {title === "Penerimaan Santri" && <button type="button" onClick={register}>Buka pendaftaran <ArrowRight size={15} /></button>}
-          </article>)}
+          {PUBLIC_PROGRAMS.filter(id => content.programs[id].visible).map(id => {
+            const Icon = programIcons[id], program = content.programs[id];
+            return <article id={id === "donation" ? "donasi" : undefined} key={id}>
+              <span className="erp-public-program-icon"><Icon size={23} /></span><h3>{program.title}</h3><p>{program.description}</p>
+              {id === "ppdb" && <button type="button" onClick={register}>Buka pendaftaran <ArrowRight size={15} /></button>}
+            </article>;
+          })}
         </div>
       </section>
     </main> : <main className="erp-public-registration">
@@ -131,6 +146,9 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
         <PublicRegistrationForm onClose={() => showHomeSection()} />
       </React.Suspense>
     </main>}
-    <footer className="erp-public-footer">© {new Date().getFullYear()} {branding.schoolName}</footer>
+    <footer className="erp-public-footer">© {new Date().getFullYear()} {publicBrand.schoolName}
+      {portal?.contact && <div className="mt-2 space-y-1">{[portal.contact.address, portal.contact.phone, portal.contact.email]
+        .filter(Boolean).map((value, i) => <p key={i}>{value}</p>)}</div>}
+    </footer>
   </div>;
 }

@@ -88,7 +88,8 @@ const landingSource = fs.readFileSync(path.join(root, "src/pages/FrontendOvervie
 assert.match(landingSource, /onClick=\{\(\) => showHomeSection\("program"\)\}[^>]*>Program<\/button>/);
 assert.match(landingSource, /onClick=\{\(\) => showHomeSection\("donasi"\)\}[^>]*>Donasi<\/button>/);
 assert.match(landingSource, /id="program"/);
-assert.match(landingSource, /id=\{title === "Donasi & Wakaf" \? "donasi" : undefined\}/);
+assert.match(landingSource, /id=\{id === "donation" \? "donasi" : undefined\}/,
+  "The donation anchor must remain stable when its public title is customized.");
 assert.doesNotMatch(landingSource, /Video Profil/);
 const lmsSource = fs.readFileSync(path.join(root, "src/pages/SupabaseLMSManager.tsx"), "utf8");
 assert.doesNotMatch(lmsSource, /LMS pesantren aktif/,

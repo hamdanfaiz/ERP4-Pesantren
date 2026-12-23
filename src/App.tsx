@@ -134,6 +134,9 @@ export default function App() {
   useEffect(() => {
     if (!user?.tenantId) {
       document.documentElement.classList.add('dark');
+      setBranding({ logoUrl: '', schoolName: 'ERP4 Pesantren' });
+      document.title = "ERP4 Pesantren";
+      document.querySelector("link[rel~='icon']")?.remove();
       return;
     }
     let mediaQuery: MediaQueryList | null = null;

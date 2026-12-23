@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { parsePublicPortal } from "../lib/publicPortalContent";
 
 export class SystemSettingsStoreError extends Error {
   status: number;
@@ -106,7 +107,10 @@ export function sanitizeTenantSettings(value: unknown): SettingsObject {
     }
   }
 
-  const result = { generalSettings, orgInfo, integrations, mobileConfig, permissions };
+  let publicPortal;
+  try { publicPortal = parsePublicPortal(value.publicPortal); }
+  catch { throw new SystemSettingsStoreError(400, "Konten portal publik tidak valid."); }
+  const result = { generalSettings, orgInfo, integrations, mobileConfig, permissions, publicPortal };
   if (JSON.stringify(result).length > 131072) throw new SystemSettingsStoreError(400, 'Pengaturan melebihi batas ukuran.');
   return result;
 }
@@ -154,7 +158,10 @@ export async function saveTenantSystemSettings(
   value: unknown,
 ) {
   const tenantUuid = await resolveTenantUuid(tenantIdentifier);
-  const settings = sanitizeTenantSettings(value);
+  // Preserve published content when an older client saves unrelated settings.
+  const previousPortal = plainObject(value) && !Object.prototype.hasOwnProperty.call(value, "publicPortal")
+    ? (await getTenantSystemSettings(tenantUuid))?.settings.publicPortal : undefined;
+  const settings = sanitizeTenantSettings(previousPortal ? { ...value as SettingsObject, publicPortal: previousPortal } : value);
   const { data, error } = await getServiceClient().rpc('save_tenant_system_settings', {
     p_tenant_id: tenantUuid,
     p_actor_user_id: actorUserId,

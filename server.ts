@@ -77,6 +77,7 @@ import {
   saveTenantSystemSettings,
   SystemSettingsStoreError,
 } from "./src/server/systemSettingsStore";
+import { projectPublicPortal } from "./src/lib/publicPortalContent";
 import { recordTenantSearchFeedback, SearchFeedbackStoreError } from "./src/server/searchFeedbackStore";
 import {
   ALL_SYSTEM_MODULE_IDS as ALL_SYSTEM_MODULES,
@@ -6567,6 +6568,7 @@ async function startServer() {
       if (actor.role !== "SuperAdmin" && settings) {
         delete settings.integrations;
         delete settings.permissions;
+        delete settings.publicPortal;
       }
       return res.json({ settings, updatedAt: saved?.updatedAt || null });
     } catch (error) {
@@ -6649,7 +6651,23 @@ async function startServer() {
     });
   });
 
-  // Public PPDB is served only by this trusted server. Tenant identity is fixed in server configuration.
+  // Public portal tenant identity is fixed in server configuration.
+  app.get("/api/public/portal", limitExpensiveRead, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const tenant = String(process.env.PUBLIC_PORTAL_TENANT_ID || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenant))
+      return res.json({ content: null });
+    try {
+      const saved = await getTenantSystemSettings(tenant);
+      const portal = projectPublicPortal(saved?.settings || null);
+      if (!portal) return res.json({ content: null });
+      return res.json(portal);
+    } catch {
+      return res.status(503).json({ error: "Konten publik belum dapat dimuat." });
+    }
+  });
+
+  // Public PPDB is served only by this trusted server.
   app.get("/api/public/guardian-registration/config", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!supabasePublicPpdbRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });

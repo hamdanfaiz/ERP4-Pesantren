@@ -57,7 +57,7 @@ async function main() {
     server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
       cwd: process.cwd(), env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production',
         SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
-        SUPABASE_SYSTEM_SETTINGS_RUNTIME_ENABLED: 'true' }, stdio: ['ignore', 'ignore', 'ignore'],
+        SUPABASE_SYSTEM_SETTINGS_RUNTIME_ENABLED: 'true', PUBLIC_PORTAL_TENANT_ID: a }, stdio: ['ignore', 'ignore', 'ignore'],
     });
     let ready = false;
     for (const deadline = Date.now() + 45000; Date.now() < deadline && server.exitCode === null;) {
@@ -82,6 +82,7 @@ async function main() {
     assert.equal(initial.settings, null, 'New tenant has no saved settings');
     const settings = { generalSettings: { timezone: 'Asia/Makassar', language: 'id' },
       orgInfo: { schoolName: 'Pesantren Uji A' }, integrations: { smtpHost: 'synthetic.invalid' },
+      publicPortal: { published: true, heroTitle: 'Judul Publik Uji', heroAccent: 'Uji', showContact: false },
       permissions: { Admin: { dashboard: true } } };
     await request(ordinaryAdmin, 403, 'PUT', { expectedUpdatedAt: null, settings });
     await request(superAdmin, 400, 'PUT', { settings });
@@ -91,7 +92,17 @@ async function main() {
     assert.equal(saved.settings.orgInfo.schoolName, 'Pesantren Uji A');
     assert.equal(typeof saved.updatedAt, 'string');
     const redacted = await request(ordinaryAdmin, 200);
-    assert.ok(!('integrations' in redacted.settings) && !('permissions' in redacted.settings), 'Admin read is redacted');
+    assert.ok(!('integrations' in redacted.settings) && !('permissions' in redacted.settings) && !('publicPortal' in redacted.settings), 'Admin read is redacted');
+    const publicRead = await fetch(origin + '/api/public/portal?tenant=' + b);
+    assert.equal(publicRead.status, 200);
+    const publicData = await publicRead.json();
+    assert.equal(publicData.content.heroTitle, 'Judul Publik Uji');
+    assert.equal(publicData.branding.schoolName, 'Pesantren Uji A');
+    assert.equal(publicData.contact, null);
+    assert.deepEqual(Object.keys(publicData).sort(), ['branding', 'contact', 'content']);
+    assert.ok(!JSON.stringify(publicData).includes('synthetic.invalid'), 'Public projection excludes integrations');
+    await request(superAdmin, 400, 'PUT', { expectedUpdatedAt: saved.updatedAt,
+      settings: { ...settings, publicPortal: { published: 'true' } } });
     assert.equal((await request(otherTenant, 200)).settings, null, 'Other tenant has no settings');
     const responses = await Promise.all(['Pesantren Uji B', 'Pesantren Uji C'].map(async schoolName => {
       const response = await fetch(origin + '/api/system/settings', { method: 'PUT', redirect: 'error',
@@ -103,6 +114,15 @@ async function main() {
     assert.deepEqual(responses.sort(), [200, 409], 'Concurrent changes reject the stale version');
     const final = await request(superAdmin, 200);
     assert.notEqual(final.updatedAt, saved.updatedAt);
+    const { publicPortal, ...legacySettings } = settings;
+    const legacy = await request(superAdmin, 200, 'PUT', { expectedUpdatedAt: final.updatedAt, settings: legacySettings });
+    assert.equal(legacy.settings.publicPortal.heroTitle, 'Judul Publik Uji', 'Older clients preserve published content');
+    const unpublished = await request(superAdmin, 200, 'PUT', { expectedUpdatedAt: legacy.updatedAt,
+      settings: { ...legacySettings, publicPortal: { ...legacy.settings.publicPortal, published: false } } });
+    assert.equal(unpublished.settings.publicPortal.published, false);
+    const emptyPortal = await fetch(origin + '/api/public/portal');
+    assert.equal(emptyPortal.status, 200);
+    assert.deepEqual(await emptyPortal.json(), { content: null }, 'Unpublished content is not public');
     const stored = await admin.from('tenant_settings').select('updated_by_user_id,settings').eq('tenant_id', a).single();
     assert.ok(!stored.error && stored.data.updated_by_user_id === superAdmin.uid, 'Settings actor persisted');
     const zone = await admin.from('tenants').select('time_zone').eq('id', a).single();
