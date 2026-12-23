@@ -2,6 +2,8 @@
 
 Acuan [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md) dan [bukti pengembangan](V2_ACCEPTANCE_EVIDENCE_2026-12-22.md). Register ini menetapkan skenario minimum untuk 29 area. Referensi kode dan tes menunjukkan tempat pemeriksaan. Keberadaan berkas belum membuktikan seluruh skenario lulus.
 
+Tinjauan langkah CI terbaru dan batas bukti per area tersedia di [Tinjauan bukti CI](V2_ACCEPTANCE_CI_REVIEW_2026-12-23.md).
+
 ## Cara mencatat
 
 Untuk setiap area, catat terpisah hasil pengujian pengembangan dan penerimaan lembaga. Status penerimaan awal terbuka sampai tersedia bukti. Bukti memuat commit, lingkungan, tanggal, peran, skenario, hasil, dan temuan. Gunakan data sintetis tanpa identitas nyata.
