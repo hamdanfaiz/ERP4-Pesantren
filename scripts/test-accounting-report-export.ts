@@ -142,6 +142,30 @@ assert.equal(monthlyTable.sections?.[0].rows[1][3].text, "-1");
 const monthlySheet = strFromU8(unzipSync(accountingWorkbook(monthlyTable))["xl/worksheets/sheet1.xml"]);
 assert.match(monthlySheet, /2026-02/);
 
+// Native Excel charts reference the same numeric cells as the reconciled report.
+const chartActivity = [{ month: "2026-01-01", income: "125000", expense: "45000", net: "80000", lines: 2 },
+  { month: "2026-02-01", income: "80000", expense: "32000", net: "48000", lines: 3 }];
+const chartTable = { title: "Keuangan", subtitle: "Periode", headers: ["Akun"], rows: [], monthlyActivity: chartActivity,
+  sections: [{ title: "Penghasilan dan beban bulanan", headers: ["Bulan", "Penghasilan", "Beban"], rows: chartActivity.map(p =>
+    [{ text: p.month.slice(0, 7) }, { text: p.income, numeric: true }, { text: p.expense, numeric: true }]) }] };
+for (const separateSheets of [false, true]) {
+  const book = unzipSync(accountingWorkbook({ ...chartTable, separateSheets }));
+  const chart = strFromU8(book["xl/charts/chart1.xml"]);
+  const chartSheet = separateSheets ? "sheet2" : "sheet1";
+  const sheet = strFromU8(book[`xl/worksheets/${chartSheet}.xml`]);
+  assert.match(sheet, /<drawing .*r:id="rId1"/);
+  assert.match(chart, /Penghasilan dan beban bulanan/);
+  assert.match(chart, /\$B\$\d+:\$B\$\d+/);
+  assert.match(chart, /<c:v>125000<\/c:v>/);
+  assert.match(chart, separateSheets ? /2 Penghasilan dan beban bulanan/ : /Laporan/);
+  assert.match(strFromU8(book[`xl/worksheets/_rels/${chartSheet}.xml.rels`]), /drawings\/drawing1.xml/);
+  if (separateSheets) assert.equal(book["xl/worksheets/_rels/sheet1.xml.rels"], undefined);
+  assert.match(strFromU8(book["xl/drawings/_rels/drawing1.xml.rels"]), /charts\/chart1.xml/);
+}
+const oversizedChart = unzipSync(accountingWorkbook({ ...chartTable, monthlyActivity: [{ ...chartActivity[0], income: "9007199254740993" }] }));
+assert.equal(oversizedChart["xl/charts/chart1.xml"], undefined);
+assert.match(strFromU8(oversizedChart["xl/worksheets/sheet1.xml"]), /Grafik Excel tidak dibuat/);
+
 const installmentReceipt = buildInstallmentReceipt({ santriName: "Santri Uji", type: "SPP", period: "A" },
   { receiptNo: "KWT-UJI", amount: 25000, method: "Tunai Kasir", date: "2026-12-20T10:00:00Z" }, "Pesantren", "Asia/Jakarta",
   { name: "Lembaga Uji", address: "Alamat Uji", logoUrl: "/logo.png" });
