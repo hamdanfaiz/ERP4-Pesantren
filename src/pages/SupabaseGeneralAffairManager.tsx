@@ -5,7 +5,7 @@ import { SupabaseModuleReferenceSettings } from "../components/SupabaseReference
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
-import { AlertCircle, Box, CalendarDays, ClipboardList, Database, Loader2, ShoppingCart } from "lucide-react";
+import { AlertCircle, Box, CalendarDays, ClipboardCheck, ClipboardList, Database, Loader2, Pencil, Plus, ShoppingCart } from "lucide-react";
 import { canOpenFleet, fleetAssetCategories, transportAssets } from "../lib/gaNavigation";
 
 const AssetsInventory = lazy(() => import("./SupabaseGeneralAffairsAssets").then((module) => ({ default: module.SupabaseGeneralAffairsAssets })));
@@ -42,6 +42,11 @@ async function requestGa(path: string, init: RequestInit = {}) {
 }
 
 function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"; canAdjustStock: boolean }) {
+  const { role, user } = useAuth();
+  const canManageFleet = isRolePermissionAllowed(role, "ga.action.manage-fleet", user?.modulePermissions);
+  const canInspectFleet = isRolePermissionAllowed(role, "ga.action.inspect-fleet", user?.modulePermissions);
+  const [fleetDraft, setFleetDraft] = useState<{ action: "create" | "update" | "opname"; id?: string;
+    categoryReferenceId: string; name: string; location: string; condition: string; requestId: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -90,6 +95,27 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
     } finally { setBusy(false); }
   };
 
+  const openFleet = (action: "create" | "update" | "opname", item?: Facility) => {
+    setError(""); setNotice("");
+    setFleetDraft({ action, id: item?.id, categoryReferenceId: item?.category_reference_id || transportCategory || "",
+      name: item?.name || "", location: item?.location || "", condition: item?.condition || "Baik", requestId: crypto.randomUUID() });
+  };
+  const saveFleet = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!fleetDraft) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const { action, id, categoryReferenceId, name, location, condition, requestId } = fleetDraft;
+      const payload = action === "opname" ? { action, id, condition, clientRequestId: requestId }
+        : { action, ...(id ? { id } : {}), ...(action === "create" ? { categoryReferenceId, assetCode: "AUTO" } : {}),
+          name, location, condition, clientRequestId: requestId };
+      await requestGa("/api/ga/fleet", { method: "POST", body: JSON.stringify(payload) });
+      setFleetDraft(null); setNotice(action === "opname" ? "Pemeriksaan armada tercatat." : "Data armada tersimpan.");
+      await refresh();
+    } catch (cause: unknown) { setError(toERPUserMessage(cause, "Data armada belum dapat disimpan.")); }
+    finally { setBusy(false); }
+  };
+
   if (loading) return <div role="status" className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-10 text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900"><Loader2 className="h-4 w-4 animate-spin" /> Memuat data pesantren…</div>;
   if (error && snapshot.inventory.length === 0 && snapshot.facilities.length === 0) return <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>;
 
@@ -108,8 +134,29 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
   if (mode === "fleet") {
     const activeAssets = transportCategory ? transportAssets(snapshot.facilities, transportCategory)
       : snapshot.facilities.filter(item => String(item.status || "").toLowerCase() !== "disposed");
+    const actionButton = (item: Facility) => <div className="flex flex-wrap gap-2">
+      {item.status === "active" && canManageFleet && <button type="button" onClick={() => openFleet("update", item)} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 dark:text-emerald-300"><Pencil className="h-4 w-4" />Ubah</button>}
+      {item.status === "active" && canInspectFleet && <button type="button" onClick={() => openFleet("opname", item)} className="inline-flex items-center gap-1 text-sm font-semibold text-emerald-700 dark:text-emerald-300"><ClipboardCheck className="h-4 w-4" />Periksa</button>}
+    </div>;
+    const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900";
     return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-      <div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Aset transportasi & logistik</h2><p className="mt-1 text-sm text-slate-500">Aset terhubung ke kategori Kendaraan atau Logistik pada katalog Facilities.</p></div>
+      <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Aset transportasi & logistik</h2><p className="mt-1 text-sm text-slate-500">Aset terhubung ke kategori Kendaraan atau Logistik pada katalog Facilities.</p></div>
+        {canManageFleet && <button type="button" disabled={!snapshot.assetCategories.length} onClick={() => openFleet("create")} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"><Plus className="h-4 w-4" />Tambah armada</button>}</div>
+      {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p>}
+      {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p>}
+      {fleetDraft && <form onSubmit={saveFleet} className="space-y-3 rounded-xl border border-slate-300 p-4 dark:border-slate-700">
+        <h3 className="font-semibold">{fleetDraft.action === "create" ? "Daftarkan armada" : fleetDraft.action === "update" ? "Ubah armada" : "Pemeriksaan armada"}</h3>
+        {fleetDraft.action !== "opname" && <>
+          {fleetDraft.action === "create" && <label className="grid gap-1 text-sm">Kategori<select required className={field} value={fleetDraft.categoryReferenceId} onChange={e => setFleetDraft({ ...fleetDraft, categoryReferenceId: e.target.value })}>
+            <option value="">Pilih kategori</option>{fleetAssetCategories(snapshot.assetCategories).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
+          <label className="grid gap-1 text-sm">Nama armada<input required maxLength={180} className={field} value={fleetDraft.name} onChange={e => setFleetDraft({ ...fleetDraft, name: e.target.value })} /></label>
+          <label className="grid gap-1 text-sm">Lokasi<input maxLength={180} className={field} value={fleetDraft.location} onChange={e => setFleetDraft({ ...fleetDraft, location: e.target.value })} /></label>
+        </>}
+        <label className="grid gap-1 text-sm">Kondisi<select className={field} value={fleetDraft.condition} onChange={e => setFleetDraft({ ...fleetDraft, condition: e.target.value })}>
+          {["Baik", "Perlu Servis", "Rusak Berat"].map(c => <option key={c}>{c}</option>)}</select></label>
+        <div className="flex gap-3"><button disabled={busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Simpan</button>
+          <button type="button" disabled={busy} onClick={() => setFleetDraft(null)} className="text-sm">Batal</button></div>
+      </form>}
       <label className="grid gap-1 text-sm">Kategori aset<select value={transportCategory} onChange={e => setTransportCategory(e.target.value)}
         className="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
         <option value="">Semua kategori transportasi dan logistik</option>
@@ -123,8 +170,9 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
             <strong>{item.name}</strong><p className="text-xs text-slate-500">{item.asset_code} · {item.category}</p>
             <p className="text-sm">{item.location} · {item.condition}</p>
             {item.custodian && <p className="text-sm text-slate-500">{item.custodian}</p>}
+            {actionButton(item)}
           </article>)}</div>
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10 md:block"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Aset</th><th className="px-4 py-3">Kategori</th><th className="px-4 py-3">Lokasi / penanggung jawab</th><th className="px-4 py-3">Kondisi</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{activeAssets.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.asset_code}</div></td><td className="px-4 py-3">{item.category}</td><td className="px-4 py-3">{item.location}<div className="text-xs text-slate-400">{item.custodian || "—"}</div></td><td className="px-4 py-3">{item.condition}</td></tr>)}</tbody></table></div>
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10 md:block"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Aset</th><th className="px-4 py-3">Kategori</th><th className="px-4 py-3">Lokasi / penanggung jawab</th><th className="px-4 py-3">Kondisi</th><th className="px-4 py-3">Tindakan</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{activeAssets.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.asset_code}</div></td><td className="px-4 py-3">{item.category}</td><td className="px-4 py-3">{item.location}<div className="text-xs text-slate-400">{item.custodian || "—"}</div></td><td className="px-4 py-3">{item.condition}</td><td className="px-4 py-3">{actionButton(item)}</td></tr>)}</tbody></table></div>
         </>}
     </section>;
   }

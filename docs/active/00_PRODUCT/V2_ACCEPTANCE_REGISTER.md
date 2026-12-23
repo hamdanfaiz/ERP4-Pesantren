@@ -54,6 +54,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 
 ## Bukti terakhir
 
+Fleet & Logistics menggunakan register aset yang sama untuk pendaftaran, perubahan detail, dan pemeriksaan kondisi. Tindakan memiliki izin terpisah dari Facilities. RPC membatasi kategori ke Kendaraan dan Logistik pada tenant aktif, mempertahankan nilai perolehan dan penanggung jawab, serta menolak pengulangan dengan isi berbeda. Bukti otomatis tersedia pada `supabase/tests/ga_fleet_scoped_assets.test.sql` dan `scripts/test-unit-budget-assets-crm-uat-http.mjs`. Penerapan migrasi dan penerimaan lembaga tetap memerlukan verifikasi terpisah.
+
 Fleet & Logistics mempunyai izin tab tersendiri pada menu Operations. API hanya mengembalikan aset kategori Kendaraan dan Logistik milik tenant aktif, dengan izin terpisah untuk penanggung jawab. Uji RBAC dan UAT sintetis mencakup pemisahan izin dari Facilities serta isolasi tenant. Pengelolaan aset tetap melalui alur Facilities yang sudah ada.
 
 Pusat Komunikasi menyediakan pencatatan permintaan hak data dengan referensi internal, jenis permintaan dan riwayat status. Akses dibatasi ke Admin berizin pada tenant aktif. Verifikasi identitas, pemenuhan permintaan dan retensi mengikuti kebijakan lembaga. Pencatatan status tidak menjalankan penghapusan data secara otomatis. Penerimaan lembaga tetap terbuka.

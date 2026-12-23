@@ -148,6 +148,19 @@ async function main() {
       assert.deepEqual(fleet.facilities.map(row => row.id), [vehicle.id], 'Only fleet assets visible');
       assert.equal(fleet.facilities[0].custodian, null, 'Fleet custodian field restricted');
       assert.equal(Object.hasOwn(fleet.facilities[0], 'acquisition_value'), false, 'No financial fields');
+      const fleetInput = { action: 'create', clientRequestId: randomUUID(), assetCode: 'AUTO',
+        name: 'Armada UAT', categoryReferenceId: vehicleRef, location: 'Pool UAT', condition: 'Baik' };
+      const createdFleet = await call(manager, '/api/ga/fleet', fleetInput, 201);
+      assert.equal((await call(manager, '/api/ga/fleet', fleetInput, 201)).replayed, true, 'Fleet replay');
+      await call(manager, '/api/ga/fleet', { ...fleetInput, clientRequestId: randomUUID(), categoryReferenceId: ref.ga_asset_category }, 403);
+      await call(manager, '/api/ga/fleet', { action: 'opname', id: asset.id, condition: 'Perlu Servis', clientRequestId: randomUUID() }, 403);
+      await call(manager, '/api/ga/fleet', { action: 'update', id: vehicle.id, name: 'Kendaraan diperbarui', location: 'Pool', condition: 'Baik', clientRequestId: randomUUID() }, 201);
+      await call(manager, '/api/ga/fleet', { action: 'opname', id: createdFleet.id, condition: 'Perlu Servis', clientRequestId: randomUUID() }, 201);
+      await setManagerPermissions({ 'ga.tab.facilities': false, 'ga.action.manage-fleet': false });
+      await call(manager, '/api/ga/fleet', fleetInput, 403);
+      await call(manager, '/api/ga/fleet', { action: 'opname', id: vehicle.id, condition: 'Baik', clientRequestId: randomUUID() }, 201);
+      await setManagerPermissions({ 'ga.tab.facilities': false, 'ga.action.inspect-fleet': false });
+      await call(manager, '/api/ga/fleet', { action: 'opname', id: vehicle.id, condition: 'Baik', clientRequestId: randomUUID() }, 403);
       await setManagerPermissions({ 'ga.tab.fleet': false });
       await call(manager, '/api/ga/fleet', undefined, 403);
       await call(teacher, '/api/ga/fleet', undefined, 403);

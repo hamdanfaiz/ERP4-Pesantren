@@ -364,6 +364,7 @@ import {
   adjustSupabaseGeneralAffairsStock,
   getSupabaseGeneralAffairsSnapshot,
   getSupabaseFleetSnapshot,
+  manageSupabaseFleetAsset,
   getGaProcurementSnapshot,
   mutateGaProcurement,
   getGaKitchenSnapshot,
@@ -2719,6 +2720,19 @@ async function startServer() {
       requireGeneralAffairsPermission(actor, "ga.tab.fleet");
       return res.json(projectFleetSnapshot(await getSupabaseFleetSnapshot(actor.tenantId),
         actor.role as UserRole, actor.modulePermissions));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.post("/api/ga/fleet", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadGeneralAffairsActor(uid);
+      requireGeneralAffairsPermission(actor, "ga.tab.fleet");
+      requireGeneralAffairsPermission(actor, req.body?.action === "opname" ? "ga.action.inspect-fleet" : "ga.action.manage-fleet");
+      return res.status(201).json(await manageSupabaseFleetAsset(actor.tenantId, actor.uid, req.body));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
 
