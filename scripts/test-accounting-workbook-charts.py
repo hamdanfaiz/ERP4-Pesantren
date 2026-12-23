@@ -9,8 +9,17 @@ directory = Path(sys.argv[1])
 for filename in ("single.xlsx", "multiple.xlsx"):
     book = load_workbook(directory / filename)
     charts = [(sheet, chart) for sheet in book for chart in sheet._charts]
-    assert len(charts) == 1, (filename, len(charts))
-    sheet, chart = charts[0]
+    assert len(charts) == 3, (filename, len(charts))
+    for (sheet, chart), expected in zip(charts[:2], ((200000, 50000), (205000, 77000))):
+        assert len(chart.series) == 1
+        series = chart.series[0]
+        name, address = series.val.numRef.f.rsplit("!", 1)
+        assert name.strip("'") == sheet.title
+        left, top, right, bottom = range_boundaries(address.replace("$", ""))
+        assert left == right and bottom == top + 1
+        assert tuple(sheet.cell(row, left).value for row in range(top, bottom + 1)) == expected
+        assert series.cat.strRef is not None
+    sheet, chart = charts[2]
     assert len(chart.series) == 2
     for series, expected in zip(chart.series, ((125000, 80000), (45000, 32000))):
         formula = series.val.numRef.f

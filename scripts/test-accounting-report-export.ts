@@ -166,6 +166,33 @@ const oversizedChart = unzipSync(accountingWorkbook({ ...chartTable, monthlyActi
 assert.equal(oversizedChart["xl/charts/chart1.xml"], undefined);
 assert.match(strFromU8(oversizedChart["xl/worksheets/sheet1.xml"]), /Grafik Excel tidak dibuat/);
 
+const visualChart = { title: "Posisi keuangan", series: { zero: 0, points: [
+  { label: "Aset", amount: "200000", left: 0, width: 100 },
+  { label: "Liabilitas", amount: "50000", left: 0, width: 25 },
+] } };
+for (const separateSheets of [false, true]) {
+  const book = unzipSync(accountingWorkbook({ ...chartTable, visuals: [visualChart], separateSheets }));
+  const position = strFromU8(book["xl/charts/chart1.xml"]);
+  const monthly = strFromU8(book["xl/charts/chart2.xml"]);
+  assert.match(position, /<c:barChart>/);
+  assert.match(position, /<c:v>200000<\/c:v>/);
+  assert.match(position, /\$B\$\d+:\$B\$\d+/);
+  assert.match(monthly, /<c:lineChart>/);
+  const drawing = strFromU8(book["xl/drawings/_rels/drawing1.xml.rels"]);
+  assert.match(drawing, /charts\/chart1.xml/);
+  if (separateSheets) {
+    assert.match(strFromU8(book["xl/drawings/_rels/drawing2.xml.rels"]), /charts\/chart2.xml/);
+    assert.match(strFromU8(book["xl/worksheets/_rels/sheet2.xml.rels"]), /drawing2.xml/);
+  } else assert.match(drawing, /charts\/chart2.xml/);
+}
+const oversizedVisual = unzipSync(accountingWorkbook({ ...chartTable, monthlyActivity: undefined,
+  visuals: [{ ...visualChart, series: { ...visualChart.series, points: [
+    { label: "Aset", amount: "9007199254740993", left: 0, width: 100 },
+  ] } }] }));
+assert.equal(oversizedVisual["xl/charts/chart1.xml"], undefined);
+assert.match(strFromU8(oversizedVisual["xl/worksheets/sheet1.xml"]), /9007199254740993/);
+assert.match(strFromU8(oversizedVisual["xl/worksheets/sheet1.xml"]), /Grafik tidak dibuat/);
+
 const installmentReceipt = buildInstallmentReceipt({ santriName: "Santri Uji", type: "SPP", period: "A" },
   { receiptNo: "KWT-UJI", amount: 25000, method: "Tunai Kasir", date: "2026-12-20T10:00:00Z" }, "Pesantren", "Asia/Jakarta",
   { name: "Lembaga Uji", address: "Alamat Uji", logoUrl: "/logo.png" });

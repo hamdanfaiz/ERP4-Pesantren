@@ -54,6 +54,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 
 ## Bukti terakhir
 
+Ekspor Excel menambahkan grafik batang posisi keuangan, kinerja periode dan arus kas per aktivitas ketika rincian yang sah tersedia. Grafik merujuk sel nilai sumber pada lembar yang sama. Nilai di luar ketelitian Excel dipertahankan sebagai teks dengan pemberitahuan. Pengujian mencakup buku kerja satu dan beberapa lembar serta pembacaan independen dengan openpyxl.
+
 Ekspor Excel laporan keuangan menampilkan grafik garis penghasilan dan beban dari rincian bulanan yang cocok dengan total laporan. Grafik menggunakan sel sumber yang dapat diedit. Jika angka melampaui ketelitian numerik Excel, rincian tetap disimpan sebagai teks dan grafik tidak dibuat. Uji mencakup buku kerja satu dan beberapa lembar serta batas ketelitian pada `scripts/test-accounting-report-export.ts`.
 
 Fleet & Logistics menggunakan register aset yang sama untuk pendaftaran, perubahan detail, dan pemeriksaan kondisi. Tindakan memiliki izin terpisah dari Facilities. RPC membatasi kategori ke Kendaraan dan Logistik pada tenant aktif, mempertahankan nilai perolehan dan penanggung jawab, serta menolak pengulangan dengan isi berbeda. Bukti otomatis tersedia pada `supabase/tests/ga_fleet_scoped_assets.test.sql` dan `scripts/test-unit-budget-assets-crm-uat-http.mjs`. Penerapan migrasi dan penerimaan lembaga tetap memerlukan verifikasi terpisah.

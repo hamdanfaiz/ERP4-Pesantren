@@ -10,10 +10,21 @@ const monthlyActivity = [
   { month: "2026-02-01", income: "80000", expense: "32000", net: "48000", lines: 3 },
 ];
 const table = { title: "Keuangan", subtitle: "Periode uji", headers: ["Akun"], rows: [], monthlyActivity,
+  visuals: [
+    { title: "Posisi keuangan", series: { zero: 0, points: [
+      { label: "Aset", amount: "200000", left: 0, width: 100 },
+      { label: "Liabilitas", amount: "50000", left: 0, width: 25 },
+    ] } },
+    { title: "Kinerja periode", series: { zero: 0, points: [
+      { label: "Penghasilan", amount: "205000", left: 0, width: 100 },
+      { label: "Beban", amount: "77000", left: 0, width: 38 },
+    ] } },
+  ],
   sections: [{ title: "Penghasilan dan beban bulanan", headers: ["Bulan", "Penghasilan", "Beban"],
     rows: monthlyActivity.map(p => [{ text: p.month.slice(0, 7) }, { text: p.income, numeric: true }, { text: p.expense, numeric: true }]) }] };
 for (const separateSheets of [false, true]) {
   writeFileSync(path.join(directory, separateSheets ? "multiple.xlsx" : "single.xlsx"), accountingWorkbook({ ...table, separateSheets }));
 }
 writeFileSync(path.join(directory, "precision.xlsx"), accountingWorkbook({ ...table,
+  visuals: [{ title: "Presisi", series: { zero: 0, points: [{ label: "Aset", amount: "9007199254740993", left: 0, width: 100 }] } }],
   monthlyActivity: [{ ...monthlyActivity[0], income: "9007199254740993" }] }));
