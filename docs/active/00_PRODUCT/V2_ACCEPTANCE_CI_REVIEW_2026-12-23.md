@@ -45,3 +45,11 @@ Gerbang lintas area juga masih mencakup ukuran cetak fisik, pengujian beban sesu
 [PR #609](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/609) menambah riwayat perjalanan armada. [CI database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51428870096) dan [replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51428870227) lulus. [PR #610](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/610) menambah pencatatan servis dan perlindungan perjalanan terbuka. [CI database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51434969735) dan [replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51434969949) lulus.
 
 [PR #611](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/611) memeriksa navigasi serta pembukaan dan penutupan formulir pada viewport desktop dan seluler. [CI](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51439283353) lulus. Ketiga PR telah digabung ke main. Uji otomatis memakai lingkungan terisolasi dan data sintetis. Penerapan migrasi di lingkungan pelanggan serta penerimaan pengelola aset tetap memerlukan bukti terpisah.
+
+## Pemeriksaan staging VQE pada revisi 29c8a07
+
+Pembacaan ledger VQE `vqemuyzveuirlkvdggjd` menunjukkan 283 versi. Sumber pada `main` revisi `29c8a07` memuat 321 berkas migrasi. Semua 283 pasangan versi dan nama ledger ditemukan pada sumber. Sebanyak 38 versi sumber belum tercatat, mulai `20270731000000` hingga `20270906000000`. Pemeriksaan ini membandingkan metadata versi dan nama saja. Kesetaraan DDL dan urutan penerapan belum dibuktikan.
+
+Katalog PostgreSQL VQE juga menunjukkan `public.ga_fleet_trips` dan fungsi `public.record_ga_asset_maintenance` belum ada. Karena itu, uji CI armada dan servis pada PR #609–#611 belum membuktikan fitur tersebut tersedia pada staging VQE.
+
+Sebelum penerapan staging, pengelola perlu memeriksa target koneksi, membandingkan SQL yang sudah diterapkan melalui preflight baca-saja, meninjau 38 migrasi beserta dampak datanya, dan menjalankan rehearsal pada salinan terisolasi. Setelah rencana disetujui dan diterapkan ke VQE, verifikasi ledger dan objek katalog, lalu uji simpan–baca perjalanan serta servis dengan data sintetis dan batas izin tenant. Catat commit aplikasi yang diuji. Production tidak diubah dalam pemeriksaan ini.
