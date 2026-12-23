@@ -418,6 +418,8 @@ for (const value of ["Kop terbit", "Alamat terbit", "Nama terbit", "Semester lam
 assert.doesNotMatch(cardSheet, /NIS-RAHASIA|Nama sekarang|example\.invalid\/logo/);
 const classSheet = strFromU8(unzipSync(accountingWorkbook(academicClassReportTable([publishedCard], "Semester baru", "VII")))["xl/worksheets/sheet1.xml"]);
 assert.match(classSheet, /Versi templat/);
+assert.match(classSheet, /Rata-rata penilaian kelas/);
+assert.match(classSheet, /<v>90<\/v>/);
 assert.doesNotMatch(classSheet, /NIS-RAHASIA/);
 const hiddenFollowUp = academicClassReportTable([{ ...publishedCard, lines: [{ ...publishedCard.lines[0], remedialStatus: "Needed" }],
   publicationIdentity: { ...publishedCard.publicationIdentity, template: { title: "Rapor", footer: "", showFollowUp: false } } }], "Semester", "VII");

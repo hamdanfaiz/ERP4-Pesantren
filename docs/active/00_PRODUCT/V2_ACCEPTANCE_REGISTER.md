@@ -54,6 +54,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 
 ## Bukti terakhir
 
+Rekap rapor kelas menyediakan pratinjau dan ringkasan rata-rata penilaian per mata pelajaran dan kategori. Jumlah santri dan penilaian ditampilkan terpisah. Rata-rata memakai bobot sama dan tidak menggantikan nilai akhir resmi. Ringkasan disembunyikan jika salah satu templat terbit menonaktifkannya. Uji tersedia di `scripts/test-report-ui.tsx` dan `scripts/test-accounting-report-export.ts`.
+
 Rapor menampilkan ringkasan rata-rata penilaian per mata pelajaran dan kategori formatif atau sumatif, dengan jumlah penilaian serta skala visual 0–100. Ringkasan memakai bobot sama dan tidak menetapkan nilai akhir resmi. Pratinjau, cetak, PDF dan Excel menggunakan nilai dari rincian rapor yang sama.
 
 Templat surat keluar mendukung pengisian nomor, tanggal, perihal, pengirim dan penerima dari metadata surat. Kolom yang belum tersedia harus dilengkapi sebelum penyimpanan. Uji pengisian, kolom tidak dikenal dan nilai kosong tersedia di `scripts/test-document-letter-template-fields.ts`.

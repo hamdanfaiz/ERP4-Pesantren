@@ -94,7 +94,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
     finally { setPreviewLoading(""); }
   };
 
-  const exportClass = async (format: "pdf" | "xlsx" | "print") => {
+  const exportClass = async (format: "pdf" | "xlsx" | "print" | "preview") => {
     if (!exportClassId || !canExportClass || exporting) return;
     setExporting(true);
     setError("");
@@ -103,7 +103,8 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
         term: ReportTerm | null; className: string; students: ReportStudent[];
       };
       const table = { ...academicClassReportTable(data.students, data.term?.name || "Semester", data.className), letterhead };
-      if (format === "print") printReport(table);
+      if (format === "preview") setPreview({ table, published: true });
+      else if (format === "print") printReport(table);
       else if (format === "pdf") await downloadAccountingPdf(table, "rekap-rapor-kelas.pdf");
       else downloadAccountingWorkbook(table, "rekap-rapor-kelas.xlsx");
     } catch (cause) { setError(toERPUserMessage(cause, "Rekap rapor kelas belum dapat diunduh.")); }
@@ -192,6 +193,7 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
             <option value="">Pilih kelas</option>{workspace.homerooms.map(room => <option key={room.classId} value={room.classId}>{room.className}</option>)}
           </select>
         </label>
+        <button type="button" disabled={!exportClassId || exporting} onClick={() => void exportClass("preview")} className={buttonClass}>Pratinjau rekap kelas</button>
         {(["print", "pdf", "xlsx"] as const).map(format => <button key={format} type="button" disabled={!exportClassId || exporting}
           onClick={() => void exportClass(format)} className={buttonClass}>{format === "print" ? "Cetak rekap" : "Rekap " + (format === "pdf" ? "PDF" : "Excel")}</button>)}
         <button type="button" disabled={!exportClassId || exporting} onClick={() => void exportClassCards("print")} className={buttonClass}>Cetak rapor kelas</button>

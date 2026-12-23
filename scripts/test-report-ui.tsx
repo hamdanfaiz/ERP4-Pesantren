@@ -44,6 +44,18 @@ assert.deepEqual(summary.rows.map(row => row.map(cell => cell.text)), [
   ["Fikih", "Formatif", "2", "80"], ["Fikih", "Sumatif", "1", "95"], ["Nahwu", "Sumatif", "1", "0"],
 ]);
 assert.deepEqual(summary.scoreScale, { column: 3, max: 100 });
+const classSummary = academicClassReportTable([scored, { ...card, lines: [
+  { ...scored.lines[0], score: 100 }, { ...scored.lines[2], score: 75 },
+] }], "Semester 1", "VII").sections![0];
+assert.deepEqual(classSummary.rows.map(row => row.map(cell => cell.text)), [
+  ["Fikih", "Formatif", "2", "3", "86.67"], ["Fikih", "Sumatif", "2", "2", "85"], ["Nahwu", "Sumatif", "1", "1", "0"],
+]);
+assert.deepEqual(classSummary.scoreScale, { column: 4, max: 100 });
+assert.equal(academicClassReportTable([scored, { ...card, publicationIdentity: {
+  version: 1, studentName: card.studentName, nis: card.nis, className: card.className, termName: "Semester 1",
+  letterhead: { name: "Pesantren" }, template: { title: "Rapor", footer: "", showFollowUp: true, showScoreSummary: false },
+} }], "Semester 1", "VII").sections, undefined);
+assert.match(renderToStaticMarkup(<AcademicReportCardPreview table={{ ...classTable, sections: [classSummary] }} published onClose={() => {}} />), /width:86.67%/);
 assert.equal(academicScoreSummary([]), undefined);
 assert.throws(() => academicScoreSummary([{ ...scored.lines[0], score: 101 }]));
 assert.throws(() => academicScoreSummary([{ ...scored.lines[0], score: NaN }]));

@@ -14,7 +14,7 @@ type PublishedCard = {
 
 // Descriptive averages keep formative and summative assessments separate.
 // They do not replace a school's official weighted final grade.
-export function academicScoreSummary(lines: NonNullable<PublishedCard["lines"]>): ExportSection | undefined {
+function academicScoreGroups(lines: NonNullable<PublishedCard["lines"]>) {
   const groups = new Map<string, { subject: string; category: string; total: number; count: number }>();
   for (const line of lines) {
     if (!line.subject?.trim() || !line.category?.trim() || typeof line.score !== "number"
@@ -24,13 +24,37 @@ export function academicScoreSummary(lines: NonNullable<PublishedCard["lines"]>)
     const group = groups.get(key) || { subject, category, total: 0, count: 0 };
     group.total += line.score; group.count++; groups.set(key, group);
   }
+  return groups;
+}
+
+const categoryLabel = (category: string) => category === "Formative" ? "Formatif" : category === "Summative" ? "Sumatif" : category;
+
+export function academicScoreSummary(lines: NonNullable<PublishedCard["lines"]>): ExportSection | undefined {
+  const groups = academicScoreGroups(lines);
   if (!groups.size) return undefined;
-  const categoryLabel = (category: string) => category === "Formative" ? "Formatif" : category === "Summative" ? "Sumatif" : category;
   return { title: "Rata-rata penilaian per mata pelajaran · bobot sama", headers: ["Mata pelajaran", "Kategori", "Jumlah penilaian", "Rata-rata"],
     scoreScale: { column: 3, max: 100 },
     rows: [...groups.values()].map(group => [
       { text: group.subject }, { text: categoryLabel(group.category) }, { text: String(group.count), numeric: true },
       { text: String(Number((group.total / group.count).toFixed(2))), numeric: true },
+    ]) };
+}
+
+// A class summary uses the same published assessment lines and visibility settings as the cards.
+function academicClassScoreSummary(students: PublishedCard[]): ExportSection | undefined {
+  if (students.some(student => (student.publicationIdentity?.version ?? 0) >= 1 && student.publicationIdentity?.template?.showScoreSummary === false)) return undefined;
+  const groups = new Map<string, { subject: string; category: string; total: number; count: number; students: number }>();
+  for (const student of students) {
+    for (const [key, score] of academicScoreGroups(student.lines || [])) {
+      const group = groups.get(key) || { subject: score.subject, category: score.category, total: 0, count: 0, students: 0 };
+      group.total += score.total; group.count += score.count; group.students++; groups.set(key, group);
+    }
+  }
+  if (!groups.size) return undefined;
+  return { title: "Rata-rata penilaian kelas · bobot sama", headers: ["Mata pelajaran", "Kategori", "Santri", "Penilaian", "Rata-rata"],
+    scoreScale: { column: 4, max: 100 }, rows: [...groups.values()].map(group => [
+      { text: group.subject }, { text: categoryLabel(group.category) }, { text: String(group.students), numeric: true },
+      { text: String(group.count), numeric: true }, { text: String(Number((group.total / group.count).toFixed(2))), numeric: true },
     ]) };
 }
 
@@ -95,8 +119,10 @@ export function academicClassReportTable(students: PublishedCard[], term: string
     ];
   }));
   if (!rows.length || rows.length > 5000) throw new Error("Jumlah rincian rapor berada di luar batas unduhan.");
+  const summary = academicClassScoreSummary(students);
   return { title: "Rekap Rapor Akademik Kelas", subtitle: [term, className].filter(Boolean).join(" · "),
-    headers: ["Santri", "NIS", "Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", "Tindak lanjut", "Status", "Versi templat"], rows };
+    headers: ["Santri", "NIS", "Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", "Tindak lanjut", "Status", "Versi templat"], rows,
+    ...(summary ? { sections: [summary] } : {}) };
 }
 
 export function academicClassReportCards(students: PublishedCard[], term: string, className: string): ExportTable[] {
