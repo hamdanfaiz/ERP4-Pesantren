@@ -52,6 +52,21 @@ async function main() {
     const manager = await createActor(tenant, 'admin');
     const teacher = await createActor(tenant, 'ustadz');
     const foreign = await createActor(foreignTenant, 'admin');
+    await insert(admin, 'organization_units', [
+      { tenant_id: tenant, code: 'OPS-UAT', name: 'Operasi', unit_type: 'pesantren', created_by_user_id: manager.uid, updated_by_user_id: manager.uid },
+      { tenant_id: foreignTenant, code: 'OPS-UAT', name: 'Operasi', unit_type: 'pesantren', created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid },
+    ]);
+    await insert(admin, 'tenant_reference_items', [
+      { tenant_id: tenant, domain: 'hris_job_title', code: 'DRIVER-UAT', name: 'Pengemudi', created_by_user_id: manager.uid, updated_by_user_id: manager.uid },
+      { tenant_id: foreignTenant, domain: 'hris_job_title', code: 'DRIVER-UAT', name: 'Pengemudi', created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid },
+    ]);
+    const driverId = randomUUID(), foreignDriverId = randomUUID();
+    await insert(admin, 'hris_employees', [
+      { id: driverId, tenant_id: tenant, employee_number: 'DRV-UAT', full_name: 'Pengemudi UAT',
+        job_title: 'Pengemudi', department: 'Operasi', created_by_user_id: manager.uid, updated_by_user_id: manager.uid },
+      { id: foreignDriverId, tenant_id: foreignTenant, employee_number: 'DRV-OTHER', full_name: 'Pengemudi Lain',
+        job_title: 'Pengemudi', department: 'Operasi', created_by_user_id: foreign.uid, updated_by_user_id: foreign.uid },
+    ]);
     const ref = {};
     const rows = [
       ['finance_expense_category', 'Biaya Uji'], ['ga_asset_category', 'Aset Uji'],
@@ -156,6 +171,26 @@ async function main() {
       await call(manager, '/api/ga/fleet', { action: 'opname', id: asset.id, condition: 'Perlu Servis', clientRequestId: randomUUID() }, 403);
       await call(manager, '/api/ga/fleet', { action: 'update', id: vehicle.id, name: 'Kendaraan diperbarui', location: 'Pool', condition: 'Baik', clientRequestId: randomUUID() }, 201);
       await call(manager, '/api/ga/fleet', { action: 'opname', id: createdFleet.id, condition: 'Perlu Servis', clientRequestId: randomUUID() }, 201);
+      const drivers = await call(manager, '/api/ga/fleet/drivers?q=Pengemudi', undefined, 200);
+      assert.deepEqual(drivers.map(d => d.id), [driverId], 'Driver search is tenant scoped');
+      const departure = { requestId: randomUUID(), payload: { action: 'depart', facilityId: createdFleet.id,
+        driverId, destination: 'Kampus UAT', purpose: 'Antar barang', odometer: 100 } };
+      await call(manager, '/api/ga/fleet/trips', { ...departure, requestId: randomUUID(),
+        payload: { ...departure.payload, driverId: foreignDriverId } }, 404);
+      const trip = await call(manager, '/api/ga/fleet/trips', departure, 201);
+      assert.equal((await call(manager, '/api/ga/fleet/trips', departure, 201)).replayed, true, 'Trip replay');
+      await call(manager, '/api/ga/fleet/trips', { ...departure, requestId: randomUUID() }, 409);
+      const trips = await call(manager, '/api/ga/fleet/trips', undefined, 200);
+      assert.ok(trips.rows.some(t => t.id === trip.id && t.driver.full_name === 'Pengemudi UAT'
+        && t.asset.name === 'Armada UAT'), 'Trip relations read back');
+      assert.ok(!(await call(foreign, '/api/ga/fleet/trips', undefined, 200)).rows.some(t => t.id === trip.id), 'Trip tenant isolation');
+      await call(manager, '/api/ga/fleet/trips', { requestId: randomUUID(), payload: { action: 'return', tripId: trip.id, odometer: 99 } }, 400);
+      const returned = { requestId: randomUUID(), payload: { action: 'return', tripId: trip.id, odometer: 120 } };
+      await call(manager, '/api/ga/fleet/trips', returned, 201);
+      assert.equal((await call(manager, '/api/ga/fleet/trips', returned, 201)).replayed, true, 'Return replay');
+      await setManagerPermissions({ 'ga.tab.facilities': false, 'ga.action.record-fleet-trip': false });
+      await call(manager, '/api/ga/fleet/drivers?q=Pengemudi', undefined, 403);
+      await call(manager, '/api/ga/fleet/trips', departure, 403);
       await setManagerPermissions({ 'ga.tab.facilities': false, 'ga.action.manage-fleet': false });
       await call(manager, '/api/ga/fleet', fleetInput, 403);
       await call(manager, '/api/ga/fleet', { action: 'opname', id: vehicle.id, condition: 'Baik', clientRequestId: randomUUID() }, 201);

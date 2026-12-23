@@ -70,7 +70,7 @@ assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visi
 const retiredModule = "ecosystem" as ModuleId;
 
 const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));
-assert.equal(generalAffairsPermissionIds.length, 26, "the General Affairs permission matrix stays explicit and complete");
+assert.equal(generalAffairsPermissionIds.length, 27, "the General Affairs permission matrix stays explicit and complete");
 assert.equal(isModuleAssignableToRole("Pegawai", "ga"), false, "General Affairs remains outside the operational staff module ceiling");
 for (const permissionId of generalAffairsPermissionIds) {
   assert.equal(isRolePermissionAssignable("Pegawai", permissionId), false);
@@ -948,6 +948,9 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
   }
 };
 assertRoutePermissions('app.get("/api/ga/assets-snapshot"', ["loadGeneralAffairsActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot"]);
+assertRoutePermissions('app.get("/api/ga/fleet/trips"', ["loadGeneralAffairsActor", "ga.tab.fleet"]);
+assertRoutePermissions('app.get("/api/ga/fleet/drivers"', ["loadGeneralAffairsActor", "ga.tab.fleet", "ga.action.record-fleet-trip"]);
+assertRoutePermissions('app.post("/api/ga/fleet/trips"', ["loadGeneralAffairsActor", "ga.tab.fleet", "ga.action.record-fleet-trip"]);
 assertRoutePermissions('app.post("/api/ga/fleet"', ["loadGeneralAffairsActor", "ga.tab.fleet", "ga.action.manage-fleet", "ga.action.inspect-fleet"]);
 assertRoutePermissions('app.post("/api/ga/assets"', [
   "loadGeneralAffairsActor", "ga.action.record-opname", "ga.action.dispose-assets", "ga.action.manage-assets",
@@ -1714,6 +1717,10 @@ assert.equal(canOpenKitchen("Admin", { ga: false }), false);
 assert.equal(canOpenKitchen("Admin", { "ga.tab.inventory": false }), true);
 assert.equal(canOpenKitchen("Admin", { "ga.tab.kitchen": false }), false);
 assert.equal(canOpenKitchen("Pegawai", { ga: true, "ga.tab.inventory": true, "ga.tab.kitchen": true }), false);
+assert.equal(isRolePermissionAllowed("Admin", "ga.action.record-fleet-trip"), true);
+assert.equal(isRolePermissionAllowed("Admin", "ga.action.record-fleet-trip", { "ga.action.record-fleet-trip": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "ga.action.record-fleet-trip", { "ga.tab.fleet": false }), false);
+assert.equal(isRolePermissionAllowed("Pegawai", "ga.action.record-fleet-trip"), false);
 assert.equal(canOpenFleet("Admin"), true);
 assert.equal(canOpenFleet("Admin", { ga: false }), false);
 assert.equal(canOpenFleet("Admin", { "ga.tab.facilities": false }), true);

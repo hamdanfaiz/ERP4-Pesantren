@@ -375,6 +375,7 @@ import {
   mutateGaKitchen,
   listKitchenTransferCandidates,
   transferGaInventoryToKitchen,
+  getFleetTrips, findFleetDrivers, recordFleetTrip,
   manageSupabaseGeneralAffairsFacility,
   manageSupabaseGeneralAffairsInventory,
   SupabaseGeneralAffairsError,
@@ -2754,6 +2755,40 @@ async function startServer() {
       requireGeneralAffairsPermission(actor, "ga.tab.fleet");
       requireGeneralAffairsPermission(actor, req.body?.action === "opname" ? "ga.action.inspect-fleet" : "ga.action.manage-fleet");
       return res.status(201).json(await manageSupabaseFleetAsset(actor.tenantId, actor.uid, req.body));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.get("/api/ga/fleet/trips", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      requireGeneralAffairsPermission(actor, "ga.tab.fleet");
+      const raw = req.query.offset ?? "0";
+      if (typeof raw !== "string" || !/^\d{1,6}$/.test(raw)) return res.status(400).json({ error: "Halaman tidak valid." });
+      return res.json(await getFleetTrips(actor.tenantId, Number(raw)));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.get("/api/ga/fleet/drivers", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      requireGeneralAffairsPermission(actor, "ga.tab.fleet");
+      requireGeneralAffairsPermission(actor, "ga.action.record-fleet-trip");
+      return res.json(await findFleetDrivers(actor.tenantId, req.query.q));
+    } catch (error) { return generalAffairsRouteError(res, error); }
+  });
+
+  app.post("/api/ga/fleet/trips", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      requireGeneralAffairsPermission(actor, "ga.tab.fleet");
+      requireGeneralAffairsPermission(actor, "ga.action.record-fleet-trip");
+      return res.status(201).json(await recordFleetTrip(actor.tenantId, actor.uid, req.body?.requestId, req.body?.payload));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });
 
