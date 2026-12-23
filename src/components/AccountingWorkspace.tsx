@@ -1838,13 +1838,16 @@ function RestrictedFundActivity({ entity, canExport }: { entity: string; canExpo
   </section>;
 }
 
-function RestrictedFundReport({ entity, canExport }: { entity: string; canExport: boolean }) {
+export function RestrictedFundReport({ entity, canExport }: { entity: string; canExport: boolean }) {
   const [cutoff, setCutoff] = useState("");
   const [report, setReport] = useState<Row | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const sequence = useRef(0);
-  useEffect(() => () => { ++sequence.current; }, []);
+  useEffect(() => {
+    ++sequence.current; setReport(null); setError(""); setBusy(false);
+    return () => { ++sequence.current; };
+  }, [entity]);
   async function load() {
     const current = ++sequence.current;
     setBusy(true); setError(""); setReport(null);
@@ -1854,6 +1857,28 @@ function RestrictedFundReport({ entity, canExport }: { entity: string; canExport
     } catch (e) {
       if (current === sequence.current) setError((e as Error).message);
     } finally { if (current === sequence.current) setBusy(false); }
+  }
+  async function loadMore() {
+    const offset = report?.nextOffset;
+    if (offset == null || busy) return;
+    const current = ++sequence.current;
+    setBusy(true); setError("");
+    try {
+      const result = await request("restricted-fund-report?" + new URLSearchParams({ entity, cutoff, offset: String(offset) }));
+      if (current !== sequence.current) return;
+      if (!report.revision || result.revision !== report.revision) {
+        throw new Error("Data laporan berubah. Tampilkan kembali laporan sebelum mengunduh.");
+      }
+      if (result.nextOffset != null && result.nextOffset <= offset) throw new Error("Posisi laporan tidak berubah. Muat ulang laporan.");
+      setReport(previous => {
+        if (!previous) return previous;
+        const key = (row: Row) => row.rule_id || row.fund_code + ":" + row.account_code;
+        const merged = new Map<string, Row>((previous.rows || []).map((row: Row) => [key(row), row]));
+        for (const row of result.rows || []) merged.set(key(row), row);
+        return { ...previous, rows: [...merged.values()], nextOffset: result.nextOffset };
+      });
+    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    finally { if (current === sequence.current) setBusy(false); }
   }
   const rows: Row[] = report?.rows || [];
   const table = report && tabularReport("Pertanggungjawaban dana terikat", "Sampai " + report.cutoff,
@@ -1883,8 +1908,12 @@ function RestrictedFundReport({ entity, canExport }: { entity: string; canExport
           <td className="p-2">{money(r.remaining ?? undefined)}</td>
         </tr>)}</tbody>
       </table></div>
-      {canExport && table && <ReportDownloads filename="pertanggungjawaban-dana-terikat" table={table} />}
+      {canExport && table && report?.nextOffset == null && <ReportDownloads filename="pertanggungjawaban-dana-terikat" table={table} />}
     </>}
+    {report?.nextOffset != null && <div className="space-y-2">
+      <button type="button" className={field} disabled={busy} onClick={() => void loadMore()}>Muat baris berikutnya</button>
+      <p className="text-sm">Muat seluruh halaman untuk mengunduh laporan lengkap.</p>
+    </div>}
   </section>;
 }
 
