@@ -233,10 +233,12 @@ const comparison = compareAccountingReports({ ...previous, periodId: "p2", start
 const comparisonTable = comparativeReportTable(comparison, { current: "2027-01-01", previous: "2026-01-01",
   unit: "Semua unit", fund: "Semua dana", fundNames: { f: "Dana pendidikan" } });
 assert.deepEqual(comparisonTable.rows[0].map(c => c.text), ["001", "Kas & bank", "Dana pendidikan", "5", "-10", "9007199254740998", "9007199254740993", "5"]);
+assert.equal(comparisonTable.visuals?.[0].series.points[0].amount, "5");
 const comparisonSheet = strFromU8(unzipSync(accountingWorkbook(comparisonTable))["xl/worksheets/sheet1.xml"]);
 assert.match(comparisonSheet, /9007199254740998/);
 assert.match(comparisonSheet, /Kas &amp; bank/);
 assert.match(comparisonSheet, /<v>-10<\/v>/);
+assert.ok(unzipSync(accountingWorkbook(comparisonTable))["xl/charts/chart1.xml"]);
 
 const statementRows = [
   ["asset", "0", "100", "100"], ["liability", "0", "20", "20"],

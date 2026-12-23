@@ -1,5 +1,5 @@
 import React from "react";
-import { financialReportVisuals, financialVisualSource, monthlyAccountingActivity, monthlyActivityChart, formatAccountingMonth, compactAccountingRupiah, type FinancialVisualSource, type ReportVisualSeries, type VisualSourceEntry } from "../utils/accountingReportVisuals";
+import { financialReportVisuals, financialVisualSource, monthlyAccountingActivity, monthlyActivityChart, formatAccountingMonth, compactAccountingRupiah, formatVisualRupiah, type FinancialVisual, type FinancialVisualSource, type ReportVisualSeries, type VisualSourceEntry } from "../utils/accountingReportVisuals";
 
 function VisualPanel({ title, series, formatAmount, canTrace, onTrace }: {
   title: string; series: ReportVisualSeries | null; formatAmount: (value: string) => string;
@@ -24,6 +24,12 @@ function VisualPanel({ title, series, formatAmount, canTrace, onTrace }: {
       </div>)}
     </div>
   </figure>;
+}
+
+export function FinancialComparisonVisual({ visual }: { visual: FinancialVisual | null }) {
+  if (!visual) return <p className="text-sm text-slate-500">Tidak ada perubahan saldo pada akun yang dibandingkan.</p>;
+  return <div className="space-y-1"><VisualPanel {...visual} formatAmount={formatVisualRupiah} canTrace={() => false} onTrace={() => {}} />
+    <p className="text-xs text-slate-500">Hingga 8 perubahan absolut terbesar. Selisih adalah saldo utama dikurangi saldo pembanding.</p></div>;
 }
 
 export function FinancialReportVisuals({ report, formatAmount, onAccount }: {

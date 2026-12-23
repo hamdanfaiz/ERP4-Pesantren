@@ -15,8 +15,10 @@ let heldRead: Promise<void> | undefined;
 window.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("/api/erp/accounting/")) return originalFetch(input, init);
-  if (url.includes("reports?")) return Response.json({ templates: noTemplates ? [] : [{ id: "t", name: "Templat", version: 1, status: "approved" }], mappings: [], runs: [{ id: "r", created_at: "2026-12-01", approved_at: "2026-12-02" }] });
-  const snapshot = { startsOn: "2026-01-01", endsOn: "2026-12-31", rows: [{ accountId: "acct", fundId: "fund", code: "510", label: "Beban", name: "Beban", section: "expense_without", opening: "10", movement: "20", closing: "30" }], cashFlows: [], openingCash: "0", closingCash: "0", templateVersion: 1, assets: "10", liabilities: "0", netAssetsIncludingResult: "10", periodIncome: "0", periodExpense: "20", monthlyActivity: [{ month: "2026-01-01", income: "0", expense: "12", lines: 1 }, { month: "2026-02-01", income: "0", expense: "8", lines: 1 }], balanced: true, cashReconciled: true };
+  if (url.includes("reports?")) return Response.json({ templates: noTemplates ? [] : [{ id: "t", name: "Templat", version: 1, status: "approved" }], mappings: [], runs: [
+    { id: "r", period_id: "p", template_id: "t", created_at: "2026-12-01", approved_at: "2026-12-02" },
+    { id: "r-old", period_id: "old", template_id: "t", created_at: "2025-12-01", approved_at: "2025-12-02" }] });
+  const snapshot = { templateId: "t", periodId: "p", unitId: null, fundId: null, startsOn: "2026-01-01", endsOn: "2026-12-31", rows: [{ accountId: "acct", fundId: "fund", code: "510", label: "Beban", name: "Beban", section: "expense_without", opening: "10", movement: "20", closing: "30" }], cashFlows: [], openingCash: "0", closingCash: "0", templateVersion: 1, assets: "10", liabilities: "0", netAssetsIncludingResult: "10", periodIncome: "0", periodExpense: "20", monthlyActivity: [{ month: "2026-01-01", income: "0", expense: "12", lines: 1 }, { month: "2026-02-01", income: "0", expense: "8", lines: 1 }], balanced: true, cashReconciled: true };
   if (url.includes("report-ledger?")) {
     const q = new URL(url, location.origin).searchParams;
     if (q.get("entity") !== "e" || q.get("period") !== "p" || q.get("account") !== "acct" || q.get("fund") !== "fund" || q.get("unit") !== "") throw Error("Incorrect source scope");
@@ -32,7 +34,11 @@ window.fetch = async (input, init) => {
   if (url.includes("report-preview?")) { reads++; lastUnit = new URL(url, location.origin).searchParams.get("unit") || "";
     if (heldRead) await heldRead;
     return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json({ ...snapshot, unmapped: missingMapping ? 1 : 0 }); }
-  if (url.includes("report-run?")) return Response.json({ snapshot, notes: "" });
+  if (url.includes("report-run?")) {
+    const old = new URL(url, location.origin).searchParams.get("id") === "r-old";
+    return Response.json({ snapshot: old ? { ...snapshot, periodId: "old", startsOn: "2025-01-01", endsOn: "2025-12-31",
+      rows: [{ ...snapshot.rows[0], closing: "40" }] } : snapshot, notes: "", approved_at: "2026-12-02" });
+  }
   return Response.json({});
 };
 const root = createRoot(document.getElementById("root")!);
@@ -114,6 +120,23 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     await new Promise(r => setTimeout(r, 100));
     if (button("Cetak laporan").matches(":disabled") || reads !== beforeArchive) throw Error("Archived output or refresh count");
     if (button("Lihat jurnal")) throw Error("Archived snapshot linked to current ledger");
+    stage = "comparison visual";
+    const mainRun = document.querySelector<HTMLSelectElement>('select:has(option[value="r"])')!;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(mainRun, "r");
+    mainRun.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => [...document.querySelectorAll("select")].some(s => s !== mainRun && s.querySelector('option[value="r-old"]')));
+    const priorSelect = [...document.querySelectorAll("select")].find(s => s !== mainRun && s.querySelector('option[value="r-old"]'))!;
+    if (!priorSelect) throw Error("Missing comparison period selector");
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(priorSelect, "r-old");
+    priorSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => !button("Bandingkan").matches(":disabled"));
+    button("Bandingkan").click();
+    await wait(() => !!document.body.textContent?.includes("Perubahan saldo terbesar per akun"));
+    if (!document.body.textContent?.includes("Rp -10")) throw Error("Incorrect signed comparison");
+    button("Cetak perbandingan").click();
+    const comparisonPrint = document.querySelector<HTMLIFrameElement>('iframe[title="Pratinjau cetak"]');
+    if (!comparisonPrint?.contentDocument?.body.textContent?.includes("Perubahan saldo terbesar per akun")) throw Error("Missing comparison print chart");
+    comparisonPrint.remove();
     stage = "export permission";
     renderReport(false);
     await wait(() => !button("Cetak laporan") && !button("Ekspor PDF"));

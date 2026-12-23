@@ -8,9 +8,9 @@ import { ERPSectionNavigation } from "./ERPSectionNavigation";
 import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { PayrollRegister } from "./PayrollRegister";
 import { FoundationReportingAdvisory } from "./FoundationReportingAdvisory";
-import { compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
+import { accountingComparisonVisual, compareAccountingReports, type ReportSnapshot } from "../utils/accountingReportComparison";
 import { AccountingFundPeriodReport } from "./AccountingFundPeriodReport";
-import { FinancialReportVisuals } from "./FinancialReportVisuals";
+import { FinancialComparisonVisual, FinancialReportVisuals } from "./FinancialReportVisuals";
 import { ReportDownloads } from "./ReportDownloads";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { publishAccountingReportUpdate, subscribeAccountingReportUpdates } from "../lib/accountingReportUpdates";
@@ -3482,7 +3482,8 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
             placeholder="Laporan pembanding" />
           <button className={button} disabled={!comparisonCurrent || !comparisonPrevious || comparing} onClick={compareRuns}>Bandingkan</button>
         </fieldset>
-        {comparison && <><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
+        {comparison && <><FinancialComparisonVisual visual={accountingComparisonVisual(comparison, comparisonScope?.fundNames)} />
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
           {["Akun", "Mutasi utama", "Mutasi pembanding", "Saldo utama", "Saldo pembanding", "Selisih saldo"].map((h) => <th key={h} className="p-2">{h}</th>)}
         </tr></thead><tbody>{comparison.map((r) => <tr key={r.accountId + ":" + r.fundId} className="border-t border-slate-300 dark:border-slate-700">
           <td className="p-2">{r.code} · {r.label}</td><td>{money(r.currentMovement)}</td><td>{money(r.previousMovement)}</td>
@@ -3497,6 +3498,10 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
             try { await downloadAccountingPdf(withAccountingComparisonPresentation(comparativeReportTable(comparison, comparisonScope), comparisonPresentation), "perbandingan-laporan.pdf"); }
             catch { setError("Perbandingan PDF belum dapat diunduh."); }
           }}>Ekspor perbandingan PDF</button>
+          <button className={field} onClick={() => {
+            try { printReport(withAccountingComparisonPresentation(comparativeReportTable(comparison, comparisonScope), comparisonPresentation)); }
+            catch { setError("Perbandingan belum dapat dicetak."); }
+          }}>Cetak perbandingan</button>
         </div>}</>}
         {categoryPair && comparisonPresentation && <NonprofitCategoryComparison presentation={comparisonPresentation} canExport={canExport} key={entity + ":" + comparisonCurrent + ":" + comparisonPrevious} entity={entity} {...categoryPair} />}
         {canExport && nonprofitComparison && <div className="flex flex-wrap gap-2">
