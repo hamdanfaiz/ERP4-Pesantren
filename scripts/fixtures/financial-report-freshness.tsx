@@ -10,7 +10,7 @@ const result = document.createElement("output");
 result.id = "test-result"; result.textContent = "pending"; document.body.append(result);
 supabase.auth.getSession = async () => ({ data: { session: { access_token: "test", user: { id: "test" } } }, error: null }) as any;
 const originalFetch = window.fetch.bind(window);
-let fail = false, noTemplates = false, reads = 0, ledgerReads = 0, lastUnit = "";
+let fail = false, noTemplates = false, missingMapping = false, mappingReads = 0, reads = 0, ledgerReads = 0, lastUnit = "";
 let heldRead: Promise<void> | undefined;
 window.fetch = async (input, init) => {
   const url = String(input);
@@ -23,9 +23,15 @@ window.fetch = async (input, init) => {
     ledgerReads++;
     return Response.json({ opening: "10", movement: "20", closing: "30", count: 1, rows: [{ journal_id: "j", line_no: 1, journal_date: "2026-01-01", number: "J-1", description: "Uji sumber", debit: "20", credit: "0" }] });
   }
+  if (url.includes("report-mapping-diagnostics?")) {
+    const q = new URL(url, location.origin).searchParams;
+    if (q.get("entity") !== "e" || q.get("period") !== "p" || q.get("template") !== "t" || q.get("unit") !== "u" || q.get("offset") !== "0") throw Error("Incorrect mapping scope");
+    mappingReads++;
+    return Response.json({ total: 1, rows: [{ accountId: "missing", fundId: null, code: "520", name: "Akun Uji" }] });
+  }
   if (url.includes("report-preview?")) { reads++; lastUnit = new URL(url, location.origin).searchParams.get("unit") || "";
     if (heldRead) await heldRead;
-    return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json(snapshot); }
+    return fail ? Response.json({ error: "Koneksi gagal" }, { status: 503 }) : Response.json({ ...snapshot, unmapped: missingMapping ? 1 : 0 }); }
   if (url.includes("report-run?")) return Response.json({ snapshot, notes: "" });
   return Response.json({});
 };
@@ -92,12 +98,21 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     heldRead = undefined; releaseRead();
     await wait(() => reads === beforeUpdate + 2 && !button("Cetak laporan").matches(":disabled"));
     otherTab.close();
+    stage = "mapping diagnostics";
+    missingMapping = true; button("Perbarui laporan").click();
+    await wait(() => !!button("Lihat akun"));
+    button("Lihat akun").click();
+    await wait(() => !!document.body.textContent?.includes("520 · Akun Uji"));
+    if (mappingReads !== 1) throw Error("Unexpected mapping request count");
+    missingMapping = false; button("Perbarui laporan").click();
+    await wait(() => !button("Lihat akun") && !document.body.textContent?.includes("520 · Akun Uji"));
+    const beforeArchive = reads;
     button("Lihat laporan").click();
     stage = "archive"; await wait(() => [...document.querySelectorAll("p")].some(p => p.textContent?.startsWith("Laporan tersimpan ·")));
     await new Promise(r => setTimeout(r, 600));
     publishAccountingReportUpdate("e");
     await new Promise(r => setTimeout(r, 100));
-    if (button("Cetak laporan").matches(":disabled") || reads !== beforeUpdate + 2) throw Error("Archived output or refresh count");
+    if (button("Cetak laporan").matches(":disabled") || reads !== beforeArchive) throw Error("Archived output or refresh count");
     if (button("Lihat jurnal")) throw Error("Archived snapshot linked to current ledger");
     stage = "export permission";
     renderReport(false);

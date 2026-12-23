@@ -3102,6 +3102,37 @@ function ReportSourceLedger({ entity, period, unit, account, fund, label, onClos
   </section>;
 }
 
+function ReportMappingDiagnostics({ scope, funds }: { scope: Record<string, string>; funds: Row[] }) {
+  const [rows, setRows] = useState<Row[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  async function load() {
+    if (loading) return;
+    setLoading(true); setError("");
+    try {
+      const page = await request("report-mapping-diagnostics?" + new URLSearchParams({ ...scope, offset: String(rows.length) }));
+      if (!mounted.current) return;
+      if (!Array.isArray(page.rows) || !Number.isSafeInteger(page.total)) throw new Error("Rincian pemetaan tidak valid.");
+      setRows(previous => [...previous, ...page.rows]); setTotal(page.total);
+    } catch (e) { if (mounted.current) setError((e as Error).message); }
+    finally { if (mounted.current) setLoading(false); }
+  }
+  return <section className="space-y-2 rounded-lg border border-amber-500/40 p-3 text-sm" aria-label="Rincian pemetaan akun">
+    <h4 className="font-semibold">Akun yang perlu dipetakan</h4>
+    <p>Periksa akun terposting pada cakupan laporan ini di Pengaturan → Pemetaan templat laporan. Buat dan setujui versi templat yang memuat akun tersebut.</p>
+    {error && <p role="alert">{error}</p>}
+    {total !== null && <p role="status">Menampilkan {rows.length} dari {total} kombinasi akun dan dana.</p>}
+    {!!rows.length && <ul className="divide-y divide-slate-300 dark:divide-slate-700">{rows.map(row => <li key={row.accountId + ":" + (row.fundId || "")} className="py-2">
+      {row.code} · {row.name} <span className="text-slate-500">· {row.fundId ? funds.find(f => f.id === row.fundId)?.name || row.fundId : "Tanpa dana"}</span>
+    </li>)}</ul>}
+    {(total === null || rows.length < total) && <button type="button" className={field} disabled={loading} onClick={() => void load()}>
+      {loading ? "Memuat…" : total === null ? "Lihat akun" : "Muat berikutnya"}</button>}
+  </section>;
+}
+
 export function FinancialReports({ entity, entityName, period, accounts, funds, periods, units }: {
   entity: string; entityName: string; period: string; accounts: Row[]; funds: Row[]; periods: Row[]; units: Row[];
 }) {
@@ -3376,6 +3407,9 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         </div>}
         {!archived && previewStale && <p role="alert" className="rounded-lg border border-amber-500/50 p-3 text-sm text-amber-800 dark:text-amber-300">Pembaruan gagal. Angka yang terlihat berasal dari pembacaan terakhir. Perbarui laporan sebelum mencetak, mengunduh, atau menyimpan.</p>}
         <fieldset disabled={!archived && (previewStale || refreshingPreview)} className="min-w-0 space-y-4 border-0 p-0">
+        {!archived && Number(result.unmapped) > 0 && <ReportMappingDiagnostics
+          key={[entity, period, template, unit, fund, result.unmapped].join(":")}
+          scope={{ entity, period, template, unit, fund }} funds={funds} />}
         <FinancialReportVisuals key={[entity, period, template, unit, fund, archived ? "archive" : "live"].join(":")}
           report={result} formatAmount={money} onAccount={archived ? undefined : entry => {
             if (entry.account) setSourceRow({ account: entry.account, fund: entry.fund || "", label: entry.label });
