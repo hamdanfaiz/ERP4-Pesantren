@@ -81,7 +81,7 @@ function academicCardTable(student: PublishedCard, term: string, preview: boolea
       { label: "Status", value: reportStatuses[student.status] || "Status belum tersedia" },
       ...(identity ? [{ label: "Versi templat", value: String(identity.version) }] : [])],
     headers: ["Mata pelajaran", "Jenis penilaian", "Kategori", "Nilai", ...(template.showFollowUp ? ["Tindak lanjut"] : [])],
-    rows: student.lines.map(line => [{ text: line.subject }, { text: line.assessmentType }, { text: line.category },
+    rows: student.lines.map(line => [{ text: line.subject }, { text: line.assessmentType }, { text: categoryLabel(line.category) },
       { text: String(line.score), numeric: true }, ...(template.showFollowUp ? [{ text: followUp(line.remedialStatus) }] : [])]),
     ...(scoreSummary ? { sections: [scoreSummary] } : {}),
     ...(signatureBlocks.length ? { signatureBlocks } : {}),
@@ -113,7 +113,7 @@ export function academicClassReportTable(students: PublishedCard[], term: string
     return [
       { text: identity ? identity.studentName : student.studentName },
       { text: student.nis ? (identity ? identity.nis : student.nis) : "" }, { text: line.subject },
-      { text: line.assessmentType }, { text: line.category }, { text: String(line.score), numeric: true },
+      { text: line.assessmentType }, { text: categoryLabel(line.category) }, { text: String(line.score), numeric: true },
       { text: identity?.template?.showFollowUp === false ? "" : line.remedialStatus === "Needed" ? "Perlu tindak lanjut" : line.remedialStatus === "None" ? "Tuntas" : "Status belum tersedia" },
       { text: "Terbit" }, { text: identity ? String(identity.version) : "" },
     ];
