@@ -118,9 +118,9 @@ Sumber `src/pages/GaKitchenPage.tsx`, [panduan Kitchen](../10_MODULES/KITCHEN_ST
 
 ### Fleet dan logistik
 
-Ruang kerja kendaraan dan logistik memisahkan pengelolaan operasional transportasi dari register aset. Tinjau data kendaraan serta aktivitas yang tersedia sesuai hak petugas. Kepemilikan aset dan pengadaan tetap mengikuti alur Facilities.
+Ruang kerja kendaraan dan logistik memakai register aset yang terhubung. Petugas berizin dapat mencatat keberangkatan dan kepulangan, memilih pengemudi dari data pegawai aktif, serta mencatat odometer. Riwayat servis berkala dan perbaikan menyimpan tanggal, kondisi, dan hasil pekerjaan. Kendaraan dengan perjalanan terbuka tidak dapat dilepas atau dipindahkan kategorinya. Pengadaan tetap mengikuti alur Facilities.
 
-Sumber `src/pages/GaFleetPage.tsx`, `src/pages/SupabaseGeneralAffairManager.tsx`, `src/server/supabaseGeneralAffairs.ts`.
+Sumber `src/components/FleetTrips.tsx`, `src/components/AssetMaintenance.tsx`, `src/pages/SupabaseGeneralAffairManager.tsx`, `src/server/supabaseGeneralAffairs.ts`.
 
 ### Koperasi dan kantin
 
