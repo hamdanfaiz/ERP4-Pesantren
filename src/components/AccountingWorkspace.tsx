@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
@@ -3178,6 +3178,16 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const [nonprofitComparison, setNonprofitComparison] = useState<ExportTable | null>(null);
   const [categoryPair, setCategoryPair] = useState<{ current: NonprofitComparisonSnapshot; previous: NonprofitComparisonSnapshot; scope: string } | null>(null);
   const [comparing, setComparing] = useState(false);
+  const comparisonSequence = useRef(0);
+  const clearComparison = useCallback(() => {
+    ++comparisonSequence.current;
+    setComparison(null); setComparisonScope(null); setComparisonPresentation(null);
+    setNonprofitComparison(null); setCategoryPair(null); setComparing(false);
+  }, []);
+  useLayoutEffect(() => {
+    clearComparison(); setComparisonCurrent(""); setComparisonPrevious("");
+    return () => { ++comparisonSequence.current; };
+  }, [entity, clearComparison]);
   const refresh = useCallback(async () => {
     if (entity) {
       const reports = await request("reports?" + new URLSearchParams({ entity }));
@@ -3274,10 +3284,13 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     catch (e) { if (sequence === previewSequence.current) setError((e as Error).message); }
   }
   async function compareRuns() {
-    setError(""); setComparison(null); setNonprofitComparison(null); setCategoryPair(null); setComparing(true);
+    clearComparison();
+    const sequence = comparisonSequence.current;
+    setError(""); setComparing(true);
     try {
       const runs = await Promise.all([comparisonCurrent, comparisonPrevious].map((id) =>
         request("report-run?" + new URLSearchParams({ entity, id }))));
+      if (sequence !== comparisonSequence.current) return;
       if (runs.some((r) => !r.approved_at)) throw new Error("Pilih laporan yang telah disetujui.");
       const [current, previous] = runs.map((r) => r.snapshot as ReportSnapshot);
       if (current.startsOn <= previous.startsOn) throw new Error("Periode pembanding harus lebih awal.");
@@ -3300,8 +3313,8 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         setNonprofitComparison(withAccountingComparisonPresentation(nonprofitComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope), presentation));
         setCategoryPair({ current: project, previous: prior, scope });
       }
-    } catch (e) { setError((e as Error).message); }
-    finally { setComparing(false); }
+    } catch (e) { if (sequence === comparisonSequence.current) setError((e as Error).message); }
+    finally { if (sequence === comparisonSequence.current) setComparing(false); }
   }
   async function loadCash(offset: number) {
     setError("");
@@ -3470,10 +3483,10 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         <h3 className="font-semibold">Perbandingan laporan</h3>
         <p className="text-sm text-slate-500">Bandingkan dua laporan yang telah disetujui dengan templat, unit, dan dana yang sama.</p>
         <fieldset disabled={comparing} className="flex flex-wrap gap-2">
-          <Select value={comparisonCurrent} onChange={(v) => { setComparisonCurrent(v); setComparisonPrevious(""); setComparison(null); setNonprofitComparison(null); setCategoryPair(null); }}
+          <Select value={comparisonCurrent} onChange={(v) => { clearComparison(); setComparisonCurrent(v); setComparisonPrevious(""); }}
             items={(data.runs || []).filter((r: Row) => r.approved_at).map((r: Row) => ({ id: r.id,
               name: (periods.find((p) => p.id === r.period_id)?.name || r.period_id) + " · " + r.created_at }))} placeholder="Laporan utama" />
-          <Select value={comparisonPrevious} onChange={(v) => { setComparisonPrevious(v); setComparison(null); setNonprofitComparison(null); setCategoryPair(null); }}
+          <Select value={comparisonPrevious} onChange={(v) => { clearComparison(); setComparisonPrevious(v); }}
             items={(data.runs || []).filter((r: Row) => {
               const current = (data.runs || []).find((x: Row) => x.id === comparisonCurrent);
               return current && r.approved_at && r.period_id !== current.period_id && r.template_id === current.template_id &&
