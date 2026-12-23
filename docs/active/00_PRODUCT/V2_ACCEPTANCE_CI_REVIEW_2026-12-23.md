@@ -61,3 +61,7 @@ Pemeriksaan baca-saja lanjutan membandingkan 283 entri ledger dengan SQL sumber 
 Inventaris statis atas 38 migrasi yang belum tercatat menemukan 5 pernyataan perubahan data, 4 blok dinamis, 25 perubahan skema yang perlu ditinjau, dan 4 pembuatan indeks unik. Kategori ini berasal dari pengelompokan pernyataan utama oleh `scripts/inventory-ptsas-migration-risk.mjs`. Isi fungsi dan blok dinamis tetap perlu ditinjau. Migrasi pemisahan bahan dapur mengubah klasifikasi inventaris dan menghentikan penerapan bila ada pengadaan sarana aktif yang bertentangan. Migrasi kategori dapur memperbarui referensi kategori barang.
 
 Sebelum perubahan VQE, verifikasi cadangan dan pemulihan staging, periksa prasyarat data pada salinan terisolasi, dan tinjau hasil rehearsal serta rencana penerapan. Pemeriksaan ini tidak menjalankan migrasi atau mengubah Production.
+
+## Izin ekspor laporan akuntansi
+
+[PR #616](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/616) menyelaraskan tombol unduh jurnal, neraca saldo, buku besar, penyajian, pengungkapan, arus kas, anggaran, utang dan rekonsiliasi dengan izin ekspor yang sesuai. Uji lokal lint, RBAC, ekspor dan browser lulus. Uji browser mencakup penyembunyian dan pemunculan kembali unduhan neraca saldo setelah izin diubah. [CI](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51459112065) lulus. Ekspor sisi klien ini mengikuti izin antarmuka, sedangkan akses data sumber tetap mengikuti pemeriksaan API dan izin kolom. Penerimaan lembaga masih terbuka.
