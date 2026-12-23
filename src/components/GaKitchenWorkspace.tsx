@@ -16,9 +16,10 @@ type Item = { id: string; item_code: string; name: string; unit: string; quantit
 type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
 type Ingredient = { recipe_id: string; item_id: string; quantity: number };
 type Plan = { id: string; recipe_id: string; planned_on: string; meal: string; portions: number; status: string };
+type Production = { planId: string; actualPortions: number; items: { itemId: string; quantity: number }[]; reason: string; recordedAt: string };
 type Reference = { id: string; name: string };
-type Snapshot = { inventory: Item[]; recipes: Recipe[]; ingredients: Ingredient[]; plans: Plan[]; categories: Reference[]; units: Reference[] };
-const empty: Snapshot = { inventory: [], recipes: [], ingredients: [], plans: [], categories: [], units: [] };
+type Snapshot = { inventory: Item[]; recipes: Recipe[]; ingredients: Ingredient[]; plans: Plan[]; categories: Reference[]; units: Reference[]; productions: Production[] };
+const empty: Snapshot = { inventory: [], recipes: [], ingredients: [], plans: [], categories: [], units: [], productions: [] };
 const sections = [{ id: "plans", label: "Rencana Menu", group: "Operasional" },
   { id: "requirements", label: "Kebutuhan Bahan", group: "Operasional" },
   { id: "production", label: "Produksi & Pemakaian", group: "Operasional" },
@@ -70,6 +71,8 @@ export function GaKitchenWorkspace() {
   const [candidates, setCandidates] = useState<Item[] | null>(null), [transferItem, setTransferItem] = useState("");
   const [isKitchenConsumable, setIsKitchenConsumable] = useState(false);
   const [transferCategory, setTransferCategory] = useState("");
+  const [productionPlan, setProductionPlan] = useState(""), [actualPortions, setActualPortions] = useState("");
+  const [actualItems, setActualItems] = useState<Record<string, string>>({}), [productionReason, setProductionReason] = useState("");
   const refresh = useCallback(async () => {
     setRefreshedAt(null);
     const snapshot = await request();
@@ -94,6 +97,7 @@ export function GaKitchenWorkspace() {
       if (payload.action === "stock-create") { setStockName(""); setCategoryId(""); setUnitId(""); setInitialStock("0"); setMinimumStock("0"); }
       if (payload.action === "stock-adjust") { setAdjustItem(""); setAdjustDelta(""); setAdjustReason(""); }
       if (payload.action === "stock-transfer") { setCandidates(null); setTransferItem(""); setIsKitchenConsumable(false); setTransferCategory(""); }
+      if (payload.action === "produce-actual") { setProductionPlan(""); setActualItems({}); setProductionReason(""); }
       setNotice("Perubahan berhasil disimpan.");
       await refresh();
     } catch (e) { setError(toERPUserMessage(e, "Perubahan dapur belum dapat disimpan.")); }
@@ -122,6 +126,10 @@ export function GaKitchenWorkspace() {
       quantity: i.quantity * batches, available: item(i.item_id)?.quantity ?? 0,
     }));
   };
+  function openProduction(p: Plan) {
+    setError(""); setNotice(""); setProductionPlan(p.id); setActualPortions(String(p.portions));
+    setActualItems(Object.fromEntries(requirements(p).map(i => [i.id, String(i.quantity)]))); setProductionReason("");
+  }
   const updateLine = (index: number, patch: Partial<ReturnType<typeof newLine>>) =>
     setLines(old => old.map((line, i) => i === index ? { ...line, ...patch } : line));
   if (loading) return <p role="status">Memuat data dapur…</p>;
@@ -312,16 +320,44 @@ export function GaKitchenWorkspace() {
       </>}
     </div>}
     {section === "production" && <div className={panel}><h2 className="font-semibold">Produksi & pemakaian bahan</h2>
-      <p className="text-sm text-slate-500">Kebutuhan dihitung dalam satuan inventaris per resep utuh. Stok berkurang saat produksi dicatat.</p>
+        <p className="text-sm text-slate-500">Catat hasil dan pemakaian aktual. Stok berkurang sesuai bahan yang digunakan.</p>
       {!data.plans.length && <p className="text-sm text-slate-500">Belum ada rencana menu.</p>}
-      {data.plans.map(p => <article key={p.id} className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+        {data.plans.map(p => {
+          const required = requirements(p), production = data.productions?.find(x => x.planId === p.id);
+          const validItems = required.length > 0 && required.every(i => /^\d+$/.test(actualItems[i.id] ?? "") && Number(actualItems[i.id]) <= 2147483647)
+            && required.some(i => Number(actualItems[i.id]) > 0);
+          const variance = Number(actualPortions) !== p.portions || required.some(i => Number(actualItems[i.id]) !== i.quantity);
+          return <article key={p.id} className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-700">
         <h3 className="font-medium">{recipe(p.recipe_id)?.name || "Resep"} · {p.planned_on} · {p.portions} porsi</h3>
         <ul className="text-sm">{requirements(p).map(i => <li key={i.id}>{i.name} · {i.quantity} {i.unit}
           {p.status === "planned" && <span className={i.available < i.quantity ? "text-rose-700 dark:text-rose-300" : "text-slate-500"}> · stok {i.available}</span>}</li>)}</ul>
-        {p.status === "planned" && can("ga.action.produce-kitchen") && can("ga.action.adjust-stock") && <button type="button" className={button} disabled={busy || requirements(p).some(i => i.available < i.quantity)}
-          onClick={() => { if (window.confirm("Catat produksi dan kurangi stok bahan?")) void send({ action: "produce", planId: p.id }); }}>Catat produksi</button>}
+          {p.status === "planned" && can("ga.action.produce-kitchen") && can("ga.action.adjust-stock") && (productionPlan !== p.id
+            ? <button type="button" className={button} disabled={busy} onClick={() => openProduction(p)}>Catat produksi</button>
+            : <form className={panel} onSubmit={e => {
+              e.preventDefault();
+              if (!positive(actualPortions) || !validItems || (variance && !productionReason.trim())) return;
+              void send({ action: "produce-actual", planId: p.id, actualPortions: Number(actualPortions),
+                items: required.map(i => ({ itemId: i.id, quantity: Number(actualItems[i.id]) })), reason: productionReason.trim() });
+            }}>
+              <label className="grid gap-1 text-sm">Porsi aktual<input className={field} type="number" required min={1} max={1000000} step={1}
+                value={actualPortions} onChange={e => setActualPortions(e.target.value)} /></label>
+              {required.map(i => <label key={i.id} className="grid gap-1 text-sm">{i.name} · rencana {i.quantity} {i.unit} · stok {i.available}
+                <input className={field} type="number" required min={0} max={2147483647} step={1} value={actualItems[i.id] ?? ""}
+                  onChange={e => setActualItems(old => ({ ...old, [i.id]: e.target.value }))} />
+                {Number(actualItems[i.id]) > i.available && <span className="text-rose-700 dark:text-rose-300">Stok tidak mencukupi.</span>}
+              </label>)}
+              <label className="grid gap-1 text-sm">Alasan selisih{variance ? " (wajib)" : " (opsional)"}
+                <textarea className={field} required={variance} maxLength={1000} value={productionReason} onChange={e => setProductionReason(e.target.value)} />
+              </label>
+              <div className="flex flex-wrap gap-2"><button className={button} disabled={busy || !positive(actualPortions) || !validItems
+                || (variance && !productionReason.trim()) || required.some(i => Number(actualItems[i.id]) > i.available)}>Simpan produksi</button>
+                <button type="button" className={field + " !w-auto"} disabled={busy} onClick={() => setProductionPlan("")}>Batal</button></div>
+            </form>)}
+          {production && <div className="text-sm"><p>Porsi aktual · {production.actualPortions}</p>
+            <ul>{production.items.map(i => <li key={i.itemId}>{item(i.itemId)?.name || "Bahan diarsipkan"} · {i.quantity} {item(i.itemId)?.unit || ""}</li>)}</ul>
+            {production.reason && <p>Alasan selisih · {production.reason}</p>}</div>}
         {p.status !== "planned" && <p className="text-sm text-slate-500">{p.status === "produced" ? "Produksi tercatat" : "Dibatalkan"}</p>}
-      </article>)}
+        </article>; })}
     </div>}
     </ERPSectionNavigation>
   </section>;

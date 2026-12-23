@@ -144,25 +144,29 @@ export async function mutateGaProcurement(tenantId: string, actorId: string, rol
 
 export async function getGaKitchenSnapshot(tenantIdentifier: string) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
-  const [inventory, recipes, ingredients, plans, categories, units] = await Promise.all([
+  const [inventory, recipes, ingredients, plans, categories, units, events] = await Promise.all([
     boundedRows("ga_inventory_items", tenantId, "id,item_code,name,unit,quantity,minimum_quantity,category,status", "name.asc,id.asc", 5000, { inventory_scope: "eq.kitchen" }),
     boundedRows("ga_kitchen_recipes", tenantId, "id,name,yield_portions,allergens,allergen_reviewed,active", "name.asc,id.asc", 5000),
     boundedRows("ga_kitchen_ingredients", tenantId, "recipe_id,item_id,quantity", "recipe_id.asc,item_id.asc", 10000),
     boundedRows("ga_kitchen_plans", tenantId, "id,recipe_id,planned_on,meal,portions,status,completed_at", "planned_on.desc,id.desc", 5000),
     listSupabaseReferenceItems(tenantId, "kitchen_inventory_category"),
     listSupabaseReferenceItems(tenantId, "ga_inventory_unit"),
+    boundedRows("ga_kitchen_events", tenantId, "payload,actor_id,created_at", "created_at.desc,request_id.desc", 5000,
+      { "payload->>action": "eq.produce-actual" }),
   ]);
-  return { inventory: inventory.filter(item => item.status === "active"), recipes, ingredients, plans, categories, units };
+  const productions = events.map(event => ({ planId: event.payload.planId, actualPortions: event.payload.actualPortions,
+    items: event.payload.items, reason: event.payload.reason || "", actorId: event.actor_id, recordedAt: event.created_at }));
+  return { inventory: inventory.filter(item => item.status === "active"), recipes, ingredients, plans, categories, units, productions };
 }
 
 export async function mutateGaKitchen(tenantId: string, actorId: string, role: string, requestId: unknown, payload: Row) {
   const dbRole = role === "Admin" ? "admin" : role === "SuperAdmin" ? "super_admin" : "";
   if (!dbRole) throw new SupabaseGeneralAffairsError(403, "Akses dapur ditolak.");
   if (!uuid(tenantId) || !uuid(actorId) || !uuid(requestId) || !payload || typeof payload !== "object"
-    || Array.isArray(payload) || !["recipe", "archive", "plan", "produce", "cancel"].includes(payload.action)) {
+    || Array.isArray(payload) || !["recipe", "archive", "plan", "produce", "produce-actual", "cancel"].includes(payload.action)) {
     throw new SupabaseGeneralAffairsError(400, "Permintaan dapur tidak valid.");
   }
-  return request("/rest/v1/rpc/ga_kitchen_mutate", { method: "POST",
+  return request("/rest/v1/rpc/" + (payload.action === "produce-actual" ? "ga_kitchen_produce_actual" : "ga_kitchen_mutate"), { method: "POST",
     body: JSON.stringify({ t: tenantId, a: actorId, r: dbRole, req: requestId, p: payload }) });
 }
 

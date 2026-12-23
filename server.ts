@@ -2671,11 +2671,12 @@ async function startServer() {
         return res.json({ ok: true });
       }
       const permissions: Record<string, RolePermissionId> = { recipe: "ga.action.manage-kitchen", archive: "ga.action.manage-kitchen", plan: "ga.action.plan-kitchen",
-        cancel: "ga.action.plan-kitchen", produce: "ga.action.produce-kitchen" };
+        cancel: "ga.action.plan-kitchen", produce: "ga.action.produce-kitchen", "produce-actual": "ga.action.produce-kitchen" };
       const permission = permissions[String(req.body?.payload?.action || "")];
       if (!permission) return res.status(400).json({ error: "Tindakan dapur tidak valid." });
       requireGeneralAffairsPermission(actor, "ga.tab.kitchen");
       requireGeneralAffairsPermission(actor, permission);
+      if (action === "produce" || action === "produce-actual") requireGeneralAffairsPermission(actor, "ga.action.adjust-stock");
       return res.json(await mutateGaKitchen(actor.tenantId, actor.uid, actor.role, req.body.requestId, req.body.payload));
     } catch (error) { return generalAffairsRouteError(res, error); }
   });

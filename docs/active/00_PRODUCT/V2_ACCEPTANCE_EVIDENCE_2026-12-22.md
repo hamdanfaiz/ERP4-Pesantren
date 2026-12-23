@@ -2,6 +2,8 @@
 
 Baseline kode `120a9bc` mencakup PR #533–#549. Acuan ruang lingkup tetap [Goal V2](GOAL_V2_COMPETITIVE_ADVANCEMENT.md) dan [PRD V2](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md). Tabel merujuk bukti sumber dan pengujian sintetis. Penerimaan lembaga pilot, konfigurasi lingkungan, dan peluncuran masih memerlukan bukti tersendiri.
 
+Produksi Kitchen mencatat porsi dan pemakaian bahan aktual, alasan selisih, serta pengurangan stok secara atomik melalui mutasi inventaris yang sudah tersedia. Pengulangan permintaan tidak mengurangi stok dua kali. Bukti pengujian tersedia di `supabase/tests/ga_kitchen_planning.test.sql` dan `scripts/test-ga-kitchen-uat-http.mjs`. Produksi dengan jumlah resep dari klien lama tetap didukung. Penerapan migrasi dan penerimaan pengelola dapur masih memerlukan verifikasi lingkungan.
+
 Ekspor dashboard menawarkan laporan seluruh indikator berizin atau tampilan widget tersimpan. Pilihan kedua mengikuti urutan dan visibilitas yang berlaku bagi akun, memakai data terbaru sesuai izin. Uji mencakup widget tersembunyi, perubahan akses, serta cetak kedua pilihan melalui `scripts/test-dashboard-data-quality.ts` dan `scripts/test-report-download-browser.mjs`.
 
 Pratinjau Accounting menyediakan rincian akun terposting yang belum dipetakan, dengan cakupan badan hukum, periode, unit dan dana yang sama. Rincian dimuat atas permintaan pengguna berizin dan tidak mengubah laporan tersimpan. Uji browser mencakup pemuatan serta perubahan cakupan. Uji SQL mencakup pemetaan per dana, jurnal draf, halaman dan isolasi aktor di `supabase/tests/accounting_report_mapping_diagnostics.test.sql`. Penerapan migrasi dan penerimaan lembaga tetap memerlukan verifikasi lingkungan.
