@@ -19,6 +19,7 @@ END $$;
 DO $$
 DECLARE t uuid:='a7400000-0000-4000-8000-000000000001'; a uuid:='a7400000-0000-4000-8000-000000000011';
  c uuid:='a7400000-0000-4000-8000-000000000012'; e uuid; ac uuid; f uuid; g uuid; j uuid; first_id uuid; second_id uuid; p jsonb; r jsonb;
+ ids uuid[]:='{}'; i integer; page1 jsonb; page2 jsonb; changed jsonb;
 BEGIN
  e:=(accounting_mutate(t,a,'admin',gen_random_uuid(),'{"action":"create_entity","code":"ALL","name":"Uji"}')->>'id')::uuid;
  ac:=(accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_account','entityId',e,
@@ -53,6 +54,36 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(r->'allocation_candidates') x
    WHERE x->>'debit_line_no'='2' AND x->>'credit_line_no'='4' AND x->>'amount'='50') THEN
    RAISE EXCEPTION 'Discard did not release capacity'; END IF;
+ -- Exercise both independent collections across a page boundary.
+ FOR i IN 1..201 LOOP
+   j:=(accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_journal','entityId',e,
+     'date','2027-02-02','kind','adjustment','description','Jurnal uji halaman','lines',jsonb_build_array(
+       jsonb_build_object('accountId',ac,'fundId',f,'debit','10','credit','0'),
+       jsonb_build_object('accountId',ac,'fundId',g,'debit','0','credit','10'))))->>'id')::uuid;
+   PERFORM accounting_mutate(t,c,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',e,'id',j));
+   ids:=array_append(ids,j);
+ END LOOP;
+ page1:=accounting_release_report_page(t,a,'admin',e,'2027-01-01','2027-12-31',0);
+ page2:=accounting_release_report_page(t,a,'admin',e,'2027-01-01','2027-12-31',200);
+ IF jsonb_array_length(page1->'allocation_candidates')<>200 OR page2->>'nextOffset' IS NOT NULL
+   OR page1->>'revision'<>page2->>'revision'
+   OR (SELECT count(DISTINCT (x->>'journal_id',x->>'debit_line_no',x->>'credit_line_no')) FROM jsonb_array_elements(
+     (page1->'allocation_candidates')||(page2->'allocation_candidates')) x)<>(page1->>'allocationsCount')::integer THEN
+   RAISE EXCEPTION 'Allocation pages incomplete or duplicated'; END IF;
+ FOREACH j IN ARRAY ids LOOP
+   PERFORM accounting_release_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create','entityId',e,
+     'journalId',j,'debitLine',1,'creditLine',2,'amount','1','evidence','Bukti uji'));
+ END LOOP;
+ changed:=accounting_release_report_page(t,a,'admin',e,'2027-01-01','2027-12-31',0);
+ page2:=accounting_release_report_page(t,a,'admin',e,'2027-01-01','2027-12-31',200);
+ IF changed->>'revision'=page1->>'revision' OR changed->>'revision'<>page2->>'revision'
+   OR jsonb_array_length(changed->'entries')<>200
+   OR (SELECT count(DISTINCT x->>'id') FROM jsonb_array_elements((changed->'entries')||(page2->'entries')) x)
+      <>(changed->>'entriesCount')::integer THEN RAISE EXCEPTION 'Disclosure pages or revision incorrect'; END IF;
+ PERFORM pg_temp.expect_state(format('SELECT accounting_release_report_page(%L,%L,%L,%L,%L,%L,1)',
+   t,a,'admin',e,'2027-01-01','2027-12-31'),'22023');
+ PERFORM pg_temp.expect_state(format('SELECT accounting_release_report_page(%L,%L,%L,%L,%L,%L,0)',
+   t,'a7400000-0000-4000-8000-000000000099','admin',e,'2027-01-01','2027-12-31'),'42501');
 END $$;
 SELECT ok(true,'Partial allocations respect both line capacities and discard releases capacity');
 SELECT ok(NOT has_function_privilege('authenticated','public.accounting_release_line_source(uuid,uuid,uuid,integer,integer,numeric)','EXECUTE'),

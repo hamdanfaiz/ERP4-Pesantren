@@ -547,6 +547,14 @@ export async function accountingReleaseReport(actor: Actor, query: Record<string
     throw new AccountingError(400, "Pilih badan hukum dan periode laporan.");
   }
   const auth = args(actor);
+  if (query.offset !== undefined) {
+    const offset = Number(query.offset);
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000 || offset % 200 !== 0) {
+      throw new AccountingError(400, "Posisi pengungkapan tidak valid.");
+    }
+    return rpc("accounting_release_report_page", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+      e: query.entity, from_on: query.from, to_on: query.to, skip: offset });
+  }
   return rpc("accounting_release_report", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
     e: query.entity, from_on: query.from, to_on: query.to });
 }
