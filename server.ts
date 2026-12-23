@@ -6302,7 +6302,7 @@ async function startServer() {
 
   app.get("/api/communication/privacy-requests", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!communicationRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
@@ -6313,7 +6313,7 @@ async function startServer() {
 
   app.post("/api/communication/privacy-requests", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    if (!communicationRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const uid = String((req as any).user?.uid || "");
       if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
