@@ -93,6 +93,19 @@ export async function getSupabaseFleetSnapshot(tenantIdentifier: string) {
   return { facilities, assetCategories: categories };
 }
 
+export async function manageSupabaseFleetAsset(tenantId: string, actorId: string, item: Row) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(item?.clientRequestId)
+    || !["create", "update", "opname"].includes(item?.action)
+    || (item.action !== "create" && !uuid(item.id))
+    || (item.action === "create" && !uuid(item.categoryReferenceId))) {
+    throw new SupabaseGeneralAffairsError(400, "Data armada tidak valid.");
+  }
+  const allowed = new Set(["action", "clientRequestId", "id", "categoryReferenceId", "assetCode", "name", "location", "condition", "opnameOn"]);
+  if (Object.keys(item).some(key => !allowed.has(key))) throw new SupabaseGeneralAffairsError(400, "Kolom armada tidak diizinkan.");
+  return request("/rest/v1/rpc/manage_ga_fleet_asset", { method: "POST",
+    body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: item }) });
+}
+
 export async function getGaProcurementSnapshot(tenantIdentifier: string, actorId: string, role: string, showPrices: boolean) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
   const dbRole = role === "Admin" ? "admin" : role === "SuperAdmin" ? "super_admin" : "";

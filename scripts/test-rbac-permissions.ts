@@ -66,7 +66,7 @@ assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visi
 const retiredModule = "ecosystem" as ModuleId;
 
 const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));
-assert.equal(generalAffairsPermissionIds.length, 24, "the General Affairs permission matrix stays explicit and complete");
+assert.equal(generalAffairsPermissionIds.length, 26, "the General Affairs permission matrix stays explicit and complete");
 assert.equal(isModuleAssignableToRole("Pegawai", "ga"), false, "General Affairs remains outside the operational staff module ceiling");
 for (const permissionId of generalAffairsPermissionIds) {
   assert.equal(isRolePermissionAssignable("Pegawai", permissionId), false);
@@ -941,6 +941,7 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
   }
 };
 assertRoutePermissions('app.get("/api/ga/assets-snapshot"', ["loadGeneralAffairsActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot"]);
+assertRoutePermissions('app.post("/api/ga/fleet"', ["loadGeneralAffairsActor", "ga.tab.fleet", "ga.action.manage-fleet", "ga.action.inspect-fleet"]);
 assertRoutePermissions('app.post("/api/ga/assets"', [
   "loadGeneralAffairsActor", "ga.action.record-opname", "ga.action.dispose-assets", "ga.action.manage-assets",
   "ga.field.asset-values", "ga.field.asset-custodian",
