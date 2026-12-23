@@ -24,6 +24,7 @@ const bundle = await build({
     import { academicClassReportCards, academicReportCardTable, academicReportCardPreviewTable, withAcademicReportLetterhead } from "./src/lib/academicReportExport";
     import { AcademicReportCardPreview } from "./src/components/AcademicReportCardPreview";
     import { SupabaseAcademicPortal } from "./src/pages/SupabaseAcademicPortal";
+    import { SupabaseAcademicReportPanel } from "./src/pages/SupabaseAcademicReportPanel";
     import { AuthContext } from "./src/contexts/AuthContext";
     import { supabase } from "./src/utils/supabase";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
@@ -45,6 +46,20 @@ const bundle = await build({
     const originalFetch = window.fetch.bind(window);
     supabase.auth.getSession = async () => ({data:{session:{access_token:"fixture",user:{id:"guardian"}}},error:null});
     window.fetch = async (url, options) => {
+      if (url === "/api/academic/report-cards") {
+        return Response.json({term:{id:"term",name:"Semester Uji"},threshold:75,
+          homerooms:[{classId:"a",className:"VII A",teacherName:"Ustadz A"},{classId:"b",className:"VII B",teacherName:"Ustadz B"}],
+          students:[{studentId:"s1",studentName:"Santri Terbit",nis:"123",classId:"a",className:"VII A",status:"published",comment:"Baik",
+            lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Summative",score:90,remedialStatus:"None"}]},
+            {studentId:"s2",studentName:"Santri Draf",nis:"456",classId:"b",className:"VII B",status:"draft",comment:""}]});
+      }
+      if (typeof url === "string" && url.startsWith("/api/academic/class-report-export?")) {
+        const classId=new URL(url,location.origin).searchParams.get("classId");
+        if (classId !== "a") return Response.json({error:"Kelas belum terbit"},{status:409});
+        return Response.json({term:{name:"Semester Uji"},className:"VII A",students:[{
+          studentName:"Santri Terbit",nis:"123",className:"VII A",status:"published",comment:"Baik",
+          lines:[{subject:"Fikih",assessmentType:"Ujian",category:"Summative",score:90,remedialStatus:"None"}]}]});
+      }
       if (typeof url === "string" && url.startsWith("/api/dashboard/snapshot?")) {
         return Response.json({periodStart:"2026-12-01",periodEnd:"2026-12-31",ppdb:{enabled:true,total:5,accepted:3,pending:2,stages:[]},
           masterData:{enabled:true,activeStudents:10,maleStudents:4,femaleStudents:6},finance:{enabled:false}});
@@ -201,6 +216,8 @@ const bundle = await build({
         settle={async()=>({total:0,tendered:0,change:0,receipts:[]})} record={async()=>({receiptNo:"",remaining:0})}
         history={async()=>({rows:[{receiptNo:"KWT-KASIR-UJI",amount:100,method:"Tunai",date:"2026-12-20T10:00:00Z"}]})} /></div>
       <AcademicPreviewFixture />
+      <div id="academic-report-workspace-fixture"><AuthContext.Provider value={{role:"Admin",user:{tenantId:"tenant"},
+        isAuthenticated:true,isLoading:false}}><SupabaseAcademicReportPanel isAdmin={false} canExportClass /></AuthContext.Provider></div>
       <div id="academic-portal-fixture"><AuthContext.Provider value={{role:"Walisantri",user:{tenantId:"tenant"},
         isAuthenticated:true,isLoading:false}}><SupabaseAcademicPortal /></AuthContext.Provider></div>
       <div id="letter-preview"><LetterPrintPreview letterhead={branded} title="Pratinjau Uji" number="001/UJI"
@@ -359,6 +376,27 @@ try {
   assert.match(academicPreview, /Rata-rata penilaian per mata pelajaran/);
   assert.equal(await evaluate('Boolean(document.querySelector(\'#academic-preview-fixture [style*="85%"]\'))'), true);
   await evaluate('document.querySelector("#academic-preview-fixture dialog button").click()');
+  await wait(() => evaluate('Boolean(document.querySelector("#academic-report-workspace-fixture select"))'), "Daftar rapor kelas");
+  const selectReportOption = async (index, value) => evaluate(`(() => {
+    const select=document.querySelectorAll("#academic-report-workspace-fixture select")[${index}];
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,"value").set.call(select,${JSON.stringify(value)});
+    select.dispatchEvent(new Event("change",{bubbles:true})); })()`);
+  await selectReportOption(1, "b");
+  await wait(() => evaluate('document.querySelector("#academic-report-workspace-fixture").textContent.includes("Santri Draf")'), "Filter kelas rapor");
+  assert.doesNotMatch(await evaluate('document.querySelector("#academic-report-workspace-fixture").textContent'), /Santri Terbit/);
+  await selectReportOption(2, "published");
+  await wait(() => evaluate('document.querySelector("#academic-report-workspace-fixture").textContent.includes("Tidak ada rapor yang sesuai")'), "Filter status rapor");
+  await selectReportOption(0, "a");
+  await evaluate('(() => {const root=document.querySelector("#academic-report-workspace-fixture"); [...root.querySelectorAll("button")].find(b=>b.textContent.includes("Pratinjau rekap kelas")).click();})()');
+  await wait(() => evaluate('Boolean(document.querySelector("#academic-report-workspace-fixture dialog[open]"))'), "Pratinjau rekap kelas");
+  const classPreview = await evaluate('document.querySelector("#academic-report-workspace-fixture dialog").textContent');
+  assert.match(classPreview, /Rekap Rapor Akademik Kelas/); assert.match(classPreview, /Rata-rata penilaian kelas/);
+  assert.equal(await evaluate('Boolean(document.querySelector(\'#academic-report-workspace-fixture dialog [style*="90%"]\'))'), true);
+  await evaluate('document.querySelector("#academic-report-workspace-fixture dialog button").click()');
+  await selectReportOption(0, "b");
+  await evaluate('(() => {const root=document.querySelector("#academic-report-workspace-fixture"); [...root.querySelectorAll("button")].find(b=>b.textContent.includes("Pratinjau rekap kelas")).click();})()');
+  await wait(() => evaluate('Boolean(document.querySelector("#academic-report-workspace-fixture [role=alert]"))'), "Rekap belum terbit ditolak");
+  assert.equal(await evaluate('Boolean(document.querySelector("#academic-report-workspace-fixture dialog[open]"))'), false);
   await wait(() => evaluate('Boolean(document.querySelector("#letter-preview img")?.src.startsWith("data:image/png"))'), "Logo pratinjau surat");
   const previewText = await evaluate('document.querySelector("#letter-preview").textContent');
   assert.match(previewText, /Pratinjau Uji/); assert.match(previewText, /001\/UJI/);
