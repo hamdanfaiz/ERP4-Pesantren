@@ -479,12 +479,15 @@ export async function accountingFixedAssets(actor: Actor, entity: unknown) {
 }
 export async function accountingFixedAssetRollforward(actor: Actor, query: Record<string, unknown>) {
   const date = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
-  if (!isAccountingId(query.entity) || !date(query.from) || !date(query.to)) {
+  const { code, id } = query;
+  const first = code == null && id == null;
+  if (!isAccountingId(query.entity) || !date(query.from) || !date(query.to)
+    || (!first && (typeof code !== "string" || code.length < 1 || code.length > 200 || !isAccountingId(id)))) {
     throw new AccountingError(400, "Pilih badan hukum dan periode laporan aset.");
   }
   const auth = args(actor);
-  return rpc("accounting_fixed_asset_rollforward", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
-    e: query.entity, from_on: query.from, to_on: query.to });
+  return rpc("accounting_fixed_asset_rollforward_page", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    e: query.entity, from_on: query.from, to_on: query.to, cursor_code: first ? null : code, cursor_id: first ? null : id });
 }
 export async function accountingFixedAssetReconciliation(actor: Actor, entity: unknown, cutoff: unknown) {
   if (!isAccountingId(entity) || typeof cutoff !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) {
