@@ -547,6 +547,23 @@ jobs:
           fi
           psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/assertions/laundry-mutation-backfill-and-cleanup.sql
 
+      - name: Rehearse kitchen category migration with existing synthetic stock
+        run: |
+          db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
+          if [[ ! "$db_url" =~ ^postgresql://postgres:postgres@127\.0\.0\.1:[0-9]+/postgres$ ]]; then
+            echo "Refusing to reset anything except the isolated local Supabase database." >&2
+            exit 1
+          fi
+          supabase db reset --local --version 20270814000000 --no-seed
+          db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
+          if [[ ! "$db_url" =~ ^postgresql://postgres:postgres@127\.0\.0\.1:[0-9]+/postgres$ ]]; then
+            echo "Refusing to seed anything except the isolated local Supabase database." >&2
+            exit 1
+          fi
+          psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/fixtures/kitchen-category-migration-rehearsal.sql
+          supabase migration up --local --include-all
+          psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/assertions/kitchen-category-migration-rehearsal.sql
+
       - name: Reset isolated local database after migration rehearsal
         run: |
           db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
