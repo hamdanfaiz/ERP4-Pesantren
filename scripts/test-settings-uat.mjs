@@ -120,7 +120,9 @@ async function main() {
     const unpublished = await request(superAdmin, 200, 'PUT', { expectedUpdatedAt: legacy.updatedAt,
       settings: { ...legacySettings, publicPortal: { ...legacy.settings.publicPortal, published: false } } });
     assert.equal(unpublished.settings.publicPortal.published, false);
-    assert.equal((await fetch(origin + '/api/public/portal')).status, 404, 'Unpublished content is not public');
+    const emptyPortal = await fetch(origin + '/api/public/portal');
+    assert.equal(emptyPortal.status, 200);
+    assert.deepEqual(await emptyPortal.json(), { content: null }, 'Unpublished content is not public');
     const stored = await admin.from('tenant_settings').select('updated_by_user_id,settings').eq('tenant_id', a).single();
     assert.ok(!stored.error && stored.data.updated_by_user_id === superAdmin.uid, 'Settings actor persisted');
     const zone = await admin.from('tenants').select('time_zone').eq('id', a).single();

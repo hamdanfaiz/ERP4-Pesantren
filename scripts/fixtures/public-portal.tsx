@@ -10,7 +10,7 @@ let available = true;
 const originalFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   if (String(input) !== "/api/public/portal") return originalFetch(input, init);
-  if (!available) return Response.json({}, { status: 404 });
+  if (!available) return Response.json({ content: null });
   return Response.json(projectPublicPortal({ orgInfo: { schoolName: "Pesantren Uji", email: "public@example.invalid" },
     publicPortal: { published: true, heroTitle: "Judul Uji", heroAccent: "Portal", showContact: true,
       programs: { academic: { visible: false }, tahfidz: { title: "Tahfidz Uji" } } } }));

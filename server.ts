@@ -6656,11 +6656,11 @@ async function startServer() {
     res.setHeader("Cache-Control", "no-store");
     const tenant = String(process.env.PUBLIC_PORTAL_TENANT_ID || "").trim();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenant))
-      return res.status(404).json({ error: "Konten publik belum tersedia." });
+      return res.json({ content: null });
     try {
       const saved = await getTenantSystemSettings(tenant);
       const portal = projectPublicPortal(saved?.settings || null);
-      if (!portal) return res.status(404).json({ error: "Konten publik belum tersedia." });
+      if (!portal) return res.json({ content: null });
       return res.json(portal);
     } catch {
       return res.status(503).json({ error: "Konten publik belum dapat dimuat." });
