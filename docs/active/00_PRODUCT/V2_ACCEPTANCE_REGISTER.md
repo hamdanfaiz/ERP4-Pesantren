@@ -56,6 +56,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 
 ## Bukti terakhir
 
+Beranda publik dapat memakai konten program yang disunting SuperAdmin dan dipublikasikan dari Profil Institusi. Proyeksi publik membatasi data identitas serta kontak sesuai pilihan publikasi. Pengujian validasi, simpan–baca, isolasi, dan tampilan tersedia pada `scripts/test-public-portal.ts`, `scripts/test-settings-uat.mjs`, dan `scripts/test-public-portal-browser.mjs`. Konfigurasi tenant publik dan penerimaan lembaga tetap memerlukan verifikasi di lingkungan tujuan.
+
 Ruang e-rapor menampilkan jumlah status per kelas dan menyediakan filter kelas serta status dari daftar santri yang telah dibatasi oleh server. Status yang belum dikenali ditampilkan terpisah. Uji perhitungan dan filter tersedia di `scripts/test-report-ui.tsx`.
 
 Rekap rapor kelas menyediakan pratinjau dan ringkasan rata-rata penilaian per mata pelajaran dan kategori. Jumlah santri dan penilaian ditampilkan terpisah. Rata-rata memakai bobot sama dan tidak menggantikan nilai akhir resmi. Ringkasan disembunyikan jika salah satu templat terbit menonaktifkannya. Uji tersedia di `scripts/test-report-ui.tsx` dan `scripts/test-accounting-report-export.ts`.

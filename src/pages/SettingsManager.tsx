@@ -40,6 +40,8 @@ import { getAccessToken } from '../authSession';
 import { legacyArchiveImportEnabled } from '../runtimeBackend';
 import { ERPFeatureStatus, ERPNotice } from '../components/ERPDesignSystem';
 import { ERPSectionNavigation } from '../components/ERPSectionNavigation';
+import { PublicPortalEditor } from '../components/PublicPortalEditor';
+import { parsePublicPortal } from '../lib/publicPortalContent';
 
 const SUPABASE_SYSTEM_SETTINGS = SYSTEM_SETTINGS_RUNTIME_ENABLED;
 const SUPABASE_SYSTEM_SETTINGS_IMPORT = legacyArchiveImportEnabled;
@@ -106,6 +108,7 @@ export function SettingsManager() {
   // Local form states initialized from store
   const [generalSettings, setGeneralSettings] = useState<GeneralSettings>(general);
   const [orgInfo, setOrgInfo] = useState<OrgInfo>(currentOrgInfo);
+  const [publicPortal, setPublicPortal] = useState(() => parsePublicPortal(settings.publicPortal));
   const [integrations, setIntegrations] = useState<IntegrationsConfig>(currentIntegrations);
   const [mobileConfig, setMobileConfig] = useState<MobileConfig>(currentMobileConfig);
 
@@ -113,6 +116,7 @@ export function SettingsManager() {
   useEffect(() => {
     setGeneralSettings(general);
     setOrgInfo(currentOrgInfo);
+    setPublicPortal(parsePublicPortal(settings.publicPortal));
     setIntegrations(currentIntegrations);
     setMobileConfig(currentMobileConfig);
     setSettingsConflict(false);
@@ -131,6 +135,7 @@ export function SettingsManager() {
       await updateSettings({
         generalSettings,
         orgInfo,
+        publicPortal,
         integrations,
         mobileConfig,
       });
@@ -570,6 +575,7 @@ export function SettingsManager() {
                     </div>
                   </div>
                 </div>
+                {role === 'SuperAdmin' && <PublicPortalEditor value={publicPortal} onChange={setPublicPortal} />}
               </div>
             )}
 
