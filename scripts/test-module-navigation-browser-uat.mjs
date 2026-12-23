@@ -321,6 +321,22 @@ try {
       checkedSections.add(name); tabsChecked++;
       if (name === 'Akuntansi') for (const next of await sectionControls()) if (!sectionQueue.includes(next)) sectionQueue.push(next);
     }
+    if (label === 'Facilities') {
+      assert.ok(await selectSection('Aset & Inventaris'), 'Facilities asset workspace missing.');
+      for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+        await command('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false });
+        for (const [tab, add] of [['Daftar Aset', 'Tambah aset'], ['Stok Operasional', 'Tambah inventaris']]) {
+          await click(tab);
+          await click(add);
+          await waitFor(() => evaluate('Boolean(document.querySelector("dialog[open] form"))'), 'Facilities form dialog did not open.');
+          assert.ok(await evaluate('(() => { const d = document.querySelector("dialog[open]"); const r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.height <= innerHeight + 1; })()'),
+            'Facilities form exceeds viewport.');
+          await evaluate('Array.from(document.querySelectorAll("dialog[open] button")).find(b => b.textContent.trim() === "Batal")?.click()');
+          await waitFor(() => evaluate('!document.querySelector("dialog[open]")'), 'Facilities form dialog did not close.');
+        }
+      }
+      await command('Emulation.clearDeviceMetricsOverride');
+    }
   }
   if (target === 'local') {
     const promote = await admin.from('profiles').update({ role: 'super_admin' })
