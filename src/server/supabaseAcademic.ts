@@ -947,11 +947,35 @@ export async function academicKktpThreshold(tenantId: string) {
 export async function getSupabaseAcademicReportWorkspace(tenantId: string, actorId: string, role: string) {
   const expectedRole = academicExpectedRole(role);
   if (!expectedRole || !isUuid(actorId)) throw new SupabaseAcademicError(403, "Akses rapor Akademik tidak diizinkan.");
-  const result = await request("/rest/v1/rpc/get_academic_report_workspace", {
-    method: "POST",
-    body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: expectedRole }),
-  });
-  if (!result || result.success !== true) throw new SupabaseAcademicError(503, "Ruang rapor akademik belum dapat dibaca.");
+  let result: Row | undefined;
+  let cursor: string | null = null;
+  const students: Row[] = [];
+  const seen = new Set<string>();
+  do {
+    const page = await request("/rest/v1/rpc/get_academic_report_workspace_page", {
+      method: "POST",
+      body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: expectedRole, p_after: cursor }),
+    });
+    if (!page || page.success !== true || !Array.isArray(page.students) || page.students.length > 250
+      || (result && result.term?.id !== page.term?.id)) {
+      throw new SupabaseAcademicError(503, "Ruang rapor akademik belum dapat dibaca. Muat ulang daftar.");
+    }
+    if (!result) result = page;
+    for (const student of page.students) {
+      if (!isUuid(student.studentId) || seen.has(student.studentId)) throw new SupabaseAcademicError(503, "Daftar rapor berubah saat dimuat. Muat ulang daftar.");
+      seen.add(student.studentId); students.push(student);
+    }
+    const next = page.nextCursor;
+    if (next !== null && (!isUuid(next) || page.students.length !== 250
+      || page.students[page.students.length - 1]?.studentId !== next || (cursor && next <= cursor))) {
+      throw new SupabaseAcademicError(503, "Halaman daftar rapor belum dapat dikonfirmasi.");
+    }
+    cursor = next;
+  } while (cursor);
+  if (!result) throw new SupabaseAcademicError(503, "Ruang rapor akademik belum dapat dibaca.");
+  result.students = students.sort((a, b) => String(a.className).localeCompare(String(b.className), "id")
+    || String(a.studentName).localeCompare(String(b.studentName), "id") || String(a.studentId).localeCompare(String(b.studentId)));
+  delete result.nextCursor;
   const templateParams = new URLSearchParams({ select: "version,title,footer,show_follow_up,show_score_summary,signature_roles",
     tenant_id: "eq." + tenantId, order: "version.desc", limit: "1" });
   const templates = await request("/rest/v1/academic_report_templates?" + templateParams.toString());
