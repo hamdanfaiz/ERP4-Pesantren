@@ -1,10 +1,11 @@
 import { toERPUserMessage } from "../utils/userMessages";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, FileText, Loader2 } from "lucide-react";
 import { getAccessToken } from "../authSession";
 import { academicClassReportCards, academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable, withAcademicReportLetterhead, type AcademicReportTemplate } from "../lib/academicReportExport";
 import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { ACADEMIC_SIGNATURE_ROLES } from "../lib/academicReportLayout";
+import { ACADEMIC_REPORT_STATUSES, academicReportReadiness } from "../lib/academicReportReadiness";
 import { printReport, printReports } from "../utils/printReport";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { AcademicReportCardPreview } from "../components/AcademicReportCardPreview";
@@ -78,6 +79,9 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
   const [comments, setComments] = useState<Record<string, string>>({});
   const [exportClassId, setExportClassId] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [rosterClassId, setRosterClassId] = useState("");
+  const [rosterStatus, setRosterStatus] = useState("");
+  const readiness = useMemo(() => academicReportReadiness(workspace?.students || [], rosterClassId, rosterStatus), [workspace, rosterClassId, rosterStatus]);
   const [previewLoading, setPreviewLoading] = useState("");
   const [preview, setPreview] = useState<{ table: ExportTable; published: boolean } | null>(null);
 
@@ -254,7 +258,23 @@ export function SupabaseAcademicReportPanel({ isAdmin, canExportClass = false, c
         <button type="submit" disabled={saving || !templateDraft.title.trim()} className={buttonClass}>Simpan versi baru</button>
       </form>}
       {workspace.homerooms.length > 0 && <p className="text-xs text-slate-500">{workspace.homerooms.map((item) => `${item.className}: ${item.teacherName}`).join(" · ")}</p>}
-      {workspace.students.length === 0 ? <p className="rounded-xl border border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10">Belum ada santri pada kelas yang sudah memiliki wali untuk semester ini.</p> : <div className="space-y-3">{workspace.students.map((student) => <article key={student.studentId} className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
+      {workspace.students.length > 0 && <section className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-white/10" aria-label="Status rapor">
+        <div><h3 className="font-semibold text-slate-900 dark:text-white">Status rapor</h3><p className="text-sm text-slate-500">{readiness.total} santri dalam cakupan kelas.</p></div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{ACADEMIC_REPORT_STATUSES.map(status => <div key={status} className="rounded-lg bg-slate-100 p-3 dark:bg-slate-800">
+          <p className="text-xs text-slate-600 dark:text-slate-300">{statusLabel(status)}</p><p className="text-xl font-semibold text-slate-900 dark:text-white">{readiness.counts[status]}</p>
+        </div>)}</div>
+        {readiness.counts.unknown > 0 && <p className="text-sm text-amber-700 dark:text-amber-300">Status belum dikenali · {readiness.counts.unknown}</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm text-slate-600 dark:text-slate-300">Filter kelas<select className={fieldClass} value={readiness.selectedClass} onChange={event => setRosterClassId(event.target.value)}>
+            <option value="">Semua kelas</option>{readiness.classes.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select></label>
+          <label className="text-sm text-slate-600 dark:text-slate-300">Filter status<select className={fieldClass} value={rosterStatus} onChange={event => setRosterStatus(event.target.value)}>
+            <option value="">Semua status</option>{ACADEMIC_REPORT_STATUSES.map(status => <option key={status} value={status}>{statusLabel(status)}</option>)}
+            {(readiness.counts.unknown > 0 || rosterStatus === "unknown") && <option value="unknown">Status belum dikenali</option>}
+          </select></label>
+        </div>
+      </section>}
+      {workspace.students.length === 0 ? <p className="rounded-xl border border-slate-200 p-4 text-sm text-slate-500 dark:border-white/10">Belum ada santri pada kelas yang sudah memiliki wali untuk semester ini.</p> : readiness.visible.length === 0 ? <p role="status" className="text-sm text-slate-500">Tidak ada rapor yang sesuai dengan filter.</p> : <div className="space-y-3">{readiness.visible.map((student) => <article key={student.studentId} className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><h3 className="font-medium text-slate-900 dark:text-white">{student.studentName}</h3><p className="mt-1 text-xs text-slate-500">{student.className}{student.nis ? ` · NIS ${student.nis}` : ""} · {statusLabel(student.status)}</p></div>
         </div>

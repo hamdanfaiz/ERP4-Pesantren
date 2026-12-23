@@ -8,6 +8,7 @@ import { TahfidzRankingExport } from "../src/components/TahfidzRankingExport";
 import { academicClassReportTable, academicReportCardTable, academicReportCardPreviewTable, academicScoreSummary } from "../src/lib/academicReportExport";
 import { AcademicReportCardPreview } from "../src/components/AcademicReportCardPreview";
 import { isAcademicSignatureRoles } from "../src/lib/academicReportLayout";
+import { academicReportReadiness } from "../src/lib/academicReportReadiness";
 import { boardingAttendanceReport } from "../src/lib/boardingAttendanceReport";
 
 const boarding = boardingAttendanceReport([
@@ -21,6 +22,16 @@ assert.equal(boardingAttendanceReport([], "2026-12-18").rows.length, 0);
 
 const card = { studentName: "Santri Uji", nis: "123", className: "VII", status: "published", comment: "Baik",
   lines: [{ subject: "Fikih", assessmentType: "Ujian", category: "Pengetahuan", score: 85, remedialStatus: "None" }] };
+const roster = [
+  { classId: "a", className: "VII", status: "draft" }, { classId: "a", className: "VII", status: "published" },
+  { classId: "b", className: "VIII", status: "validated" }, { classId: "b", className: "VIII", status: "unexpected" },
+];
+const readiness = academicReportReadiness(roster, "a", "published");
+assert.equal(readiness.total, 2);
+assert.deepEqual(readiness.counts, { unstarted: 0, draft: 1, validated: 0, published: 1, unknown: 0 });
+assert.deepEqual(readiness.visible, [roster[1]]);
+assert.deepEqual(academicReportReadiness(roster, "b", "unknown").visible, [roster[3]]);
+assert.equal(academicReportReadiness(roster, "missing").total, 4);
 const cardTable = academicReportCardTable(card, "Semester 1");
 assert.equal(cardTable.rows[0][3].text, "85");
 assert.equal(cardTable.rows[0][4].text, "Tuntas");
