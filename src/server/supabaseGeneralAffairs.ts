@@ -317,3 +317,23 @@ export async function recordFleetTrip(tenantId: string, actorId: string, request
   return request("/rest/v1/rpc/record_ga_fleet_trip", { method: "POST",
     body: JSON.stringify({ t: tenantId, a: actorId, req: requestId, p: payload }) });
 }
+export type MaintenanceScope = "facilities" | "fleet";
+export async function listAssetMaintenance(tenantId: string, actorId: string, scope: MaintenanceScope, offset: number) {
+  if (!uuid(tenantId) || !uuid(actorId) || !["facilities", "fleet"].includes(scope) || !Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
+    throw new SupabaseGeneralAffairsError(400, "Halaman pemeliharaan tidak valid.");
+  const rows = await request("/rest/v1/rpc/list_ga_asset_maintenance", { method: "POST",
+    body: JSON.stringify({ t: tenantId, a: actorId, scope, off_rows: offset }) });
+  if (!Array.isArray(rows)) throw new SupabaseGeneralAffairsError(503, "Riwayat servis belum dapat dimuat.");
+  return { rows: rows.slice(0, 50), nextOffset: rows.length > 50 ? offset + 50 : null };
+}
+export async function recordAssetMaintenance(tenantId: string, actorId: string, scope: MaintenanceScope, req: unknown, p: Row) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(req) || !["facilities", "fleet"].includes(scope)
+    || !p || typeof p !== "object" || Array.isArray(p) || !uuid(p.facilityId)
+    || Object.keys(p).some(k => !["facilityId", "performedOn", "serviceType", "condition", "notes"].includes(k))
+    || typeof p.performedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(p.performedOn)
+    || !["preventive", "corrective"].includes(p.serviceType) || !["Baik", "Perlu Servis", "Rusak Berat"].includes(p.condition)
+    || typeof p.notes !== "string" || p.notes.trim().length < 3 || p.notes.trim().length > 1000)
+    throw new SupabaseGeneralAffairsError(400, "Data servis tidak valid.");
+  return request("/rest/v1/rpc/record_ga_asset_maintenance", { method: "POST",
+    body: JSON.stringify({ t: tenantId, a: actorId, scope, req, p }) });
+}

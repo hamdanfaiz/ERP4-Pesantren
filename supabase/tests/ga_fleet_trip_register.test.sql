@@ -41,6 +41,7 @@ SELECT throws_ok($q$SELECT pg_temp.trip(gen_random_uuid(),payload || '{"driverId
 SELECT throws_ok($q$SELECT pg_temp.trip(gen_random_uuid(),payload || '{"facilityId":"e9500000-0000-4000-8000-000000000042"}') FROM trip_fixture$q$,'42501',NULL,'nonfleet asset rejected');
 UPDATE trip_fixture SET id=(pg_temp.trip(request_id,payload)->>'id')::uuid;
 SELECT ok((SELECT id IS NOT NULL FROM trip_fixture),'departure recorded');
+SELECT throws_ok($q$UPDATE ga_facilities SET status='disposed' WHERE id='e9500000-0000-4000-8000-000000000041'$q$,'23514',NULL,'open trip prevents disposal');
 SELECT is((SELECT pg_temp.trip(request_id,payload)->>'replayed' FROM trip_fixture),'true','departure replay');
 SELECT throws_ok($q$SELECT pg_temp.trip(request_id,payload || '{"odometer":101}') FROM trip_fixture$q$,'23505',NULL,'changed replay rejected');
 SELECT throws_ok($q$SELECT pg_temp.trip(gen_random_uuid(),payload) FROM trip_fixture$q$,'23505',NULL,'second open trip rejected');
