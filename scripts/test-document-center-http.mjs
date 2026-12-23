@@ -400,11 +400,28 @@ async function main() {
     const letterUrl = `${apiBase}/api/documents/${outgoing.documentId}/letter`;
     const letterDraft = { requestId: randomUUID(), version: 0, template: 'custom', body: 'Isi surat uji.',
       headerUnitId: unitId, signerId: documentAdmin.uid };
+    await expectJson(await requestJson(letterUrl, adminToken, { ...letterDraft, body: 'Kepada {{penerima}}' }),
+      400, 'Unresolved letter fields are rejected');
+    const templateUrl = `${apiBase}/api/document-letter-templates`;
+    await expectJson(await requestJson(templateUrl, adminToken, { id: randomUUID(), requestId: randomUUID(),
+      version: 0, name: 'Templat uji', body: 'Kepada {{tidak_dikenal}}', active: true }),
+      400, 'Unknown template fields are rejected');
+    const templateId = randomUUID();
+    const savedTemplate = await expectJson(await requestJson(templateUrl, adminToken, { id: templateId, requestId: randomUUID(),
+      version: 0, name: 'Templat undangan uji', body: 'Kepada {{penerima}}: {{perihal}}', active: true }),
+      201, 'Save synthetic template with fields');
+    const templateList = await expectJson(await fetch(templateUrl, { headers: { Authorization: `Bearer ${adminToken}` } }),
+      200, 'Read synthetic letter template');
+    assert.equal(templateList.templates.find(item => item.id === templateId)?.body, 'Kepada {{penerima}}: {{perihal}}');
+    letterDraft.templateId = templateId;
+    letterDraft.templateVersion = savedTemplate.version;
+    letterDraft.body = 'Kepada Wali Uji: Surat penandatangan uji';
     const savedLetter = await expectJson(await requestJson(letterUrl, adminToken, letterDraft), 201, 'Save designated signatory');
     assert.equal(savedLetter.version, 1);
     const readLetter = await expectJson(await fetch(letterUrl, { headers: { Authorization: `Bearer ${adminToken}` } }),
       200, 'Read designated signatory');
     assert.equal(readLetter.signatory.id, documentAdmin.uid);
+    assert.equal(readLetter.templateId, templateId);
     const { error: revokeError } = await admin.from('profiles').update({
       module_permissions: { document: true, 'document.action.select-signatory': false },
     }).eq('tenant_id', tenantId).eq('user_id', documentAdmin.uid);

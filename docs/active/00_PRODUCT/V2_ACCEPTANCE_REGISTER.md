@@ -54,6 +54,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 
 ## Bukti terakhir
 
+Templat surat keluar mendukung pengisian nomor, tanggal, perihal, pengirim dan penerima dari metadata surat. Kolom yang belum tersedia harus dilengkapi sebelum penyimpanan. Uji pengisian, kolom tidak dikenal dan nilai kosong tersedia di `scripts/test-document-letter-template-fields.ts`.
+
 Ekspor Excel menambahkan grafik batang posisi keuangan, kinerja periode dan arus kas per aktivitas ketika rincian yang sah tersedia. Grafik merujuk sel nilai sumber pada lembar yang sama. Nilai di luar ketelitian Excel dipertahankan sebagai teks dengan pemberitahuan. Pengujian mencakup buku kerja satu dan beberapa lembar serta pembacaan independen dengan openpyxl.
 
 Ekspor Excel laporan keuangan menampilkan grafik garis penghasilan dan beban dari rincian bulanan yang cocok dengan total laporan. Grafik menggunakan sel sumber yang dapat diedit. Jika angka melampaui ketelitian numerik Excel, rincian tetap disimpan sebagai teks dan grafik tidak dibuat. Uji mencakup buku kerja satu dan beberapa lembar serta batas ketelitian pada `scripts/test-accounting-report-export.ts`.

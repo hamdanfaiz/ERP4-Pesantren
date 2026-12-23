@@ -217,6 +217,8 @@ jobs:
 
       - name: Verify Document Center filters
         run: npm run test:document-list-filters
+      - name: Verify letter template fields
+        run: npm run test:document-letter-template-fields
 
       - name: Verify Firebase packages are excluded from production dependencies
         run: node scripts/test-production-dependencies.mjs
