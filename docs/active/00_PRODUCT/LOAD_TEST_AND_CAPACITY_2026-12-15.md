@@ -1,5 +1,17 @@
 # Uji beban dan kapasitas — 15 Desember 2026
 
+## Pengukuran lokal 23 Desember 2026
+
+Build commit `49ebf09` diuji dengan `load-test-erp4.mjs --target mock` pada loopback. Beban terdiri dari 75% pembacaan profil dan 25% struktur Data Induk, 1.000 catatan sintetis, serta penundaan backend 20 ms. Setiap tingkat berlangsung sekitar 8 detik, dengan batas 500 permintaan/detik dan 40 HTTP bersamaan.
+
+| Pengguna virtual | Permintaan berhasil | p95 | Puncak RSS Node | Gagal |
+|---|---:|---:|---:|---:|
+| 50 | 1.862 | 185,1 ms | 252,0 MiB | 0 |
+| 250 | 2.449 | 227,3 ms | 287,1 MiB | 0 |
+| 1.000 | 2.612 | 217,3 ms | 298,4 MiB | 0 |
+
+Pengguna virtual berbagi satu identitas sintetis. Pengukuran ini mencakup proses Node lokal dan belum mewakili kapasitas hosting, basis data, transaksi tulis, atau jumlah pengguna nyata. Production dan staging tidak diakses.
+
 ## Cakupan dan batas
 
 Uji memakai server Node hasil build, autentikasi sintetis, 75% pembacaan profil dan 25% struktur Data Induk. Akun sintetis dibagi di antara pengguna virtual. Uji mock memakai satu identitas, sedangkan uji VQE terbaru memakai lima identitas lokal dan tiga identitas hosting. Tingkat pengguna menunjukkan jumlah klien virtual. Jumlah permintaan yang benar-benar bersamaan dilaporkan terpisah. Uji loopback memakai layanan Supabase tiruan dengan 1.000 struktur dan penundaan 20 ms. Uji VQE hanya membaca melalui API aplikasi dengan satu tenant uji sementara. Tenant dan profil disuspensi dan akun Auth diblokir sesudah uji. Riwayat audit tetap ada. Tidak ada uji beban Production.
