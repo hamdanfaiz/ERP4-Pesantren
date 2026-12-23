@@ -1684,7 +1684,7 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
   </div>;
 }
 
-function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id: string) => boolean }) {
+export function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id: string) => boolean }) {
   const { user } = useAuth();
   const [from, setFrom] = useState(""), [to, setTo] = useState("");
   const [data, setData] = useState<Row | null>(null), [journal, setJournal] = useState(""), [evidence, setEvidence] = useState("");
@@ -1692,13 +1692,32 @@ function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const sequence = useRef(0);
   useEffect(() => () => { ++sequence.current; }, []);
+  useEffect(() => {
+    ++sequence.current; setData(null); setJournal(""); setEvidence(""); setAmount(""); setError(""); setBusy(false);
+  }, [entity]);
   function reset() { ++sequence.current; setData(null); setJournal(""); setEvidence(""); setAmount(""); setError(""); setBusy(false); }
-  async function load() {
+  async function load(offset = 0) {
     const current = ++sequence.current;
     setBusy(true); setError("");
+    if (!offset) { setData(null); setJournal(""); setAmount(""); }
     try {
-      const result = await request("restricted-releases?" + new URLSearchParams({ entity, from, to }));
-      if (current === sequence.current) setData(result);
+      const result = await request("restricted-releases?" + new URLSearchParams({ entity, from, to, offset: String(offset) }));
+      if (current !== sequence.current) return;
+      if (!offset) setData(result);
+      else {
+        if (!data?.revision || result.revision !== data.revision || result.entriesCount !== data.entriesCount
+          || result.allocationsCount !== data.allocationsCount || (result.nextOffset != null && result.nextOffset <= offset)) {
+          setData(null); setJournal(""); setAmount("");
+          throw new Error("Data pengungkapan berubah. Tampilkan kembali laporan sebelum mengunduh.");
+        }
+        const entries = [...(data.entries || []), ...(result.entries || [])];
+        const allocations = [...(data.allocation_candidates || []), ...(result.allocation_candidates || [])];
+        if (result.nextOffset == null && (entries.length !== result.entriesCount || allocations.length !== result.allocationsCount)) {
+          setData(null); setJournal(""); setAmount("");
+          throw new Error("Halaman pengungkapan belum lengkap. Muat ulang laporan.");
+        }
+        setData({ ...result, entries, allocation_candidates: allocations });
+      }
     } catch (e) { if (current === sequence.current) setError((e as Error).message); }
     finally { if (current === sequence.current) setBusy(false); }
   }
@@ -1740,9 +1759,11 @@ function RestrictedReleaseDisclosure({ entity, can }: { entity: string; can: (id
     </div>
     {error && <p role="alert">{error}</p>}
     {data && <>
-      <p className="font-semibold">Pelepasan bersih {money(total)}</p>
-      {!!events.length && can("erp.action.export-restricted-funds") && <ReportDownloads filename="pelepasan-dana" table={table} />}
-      {!events.length && <p>Belum ada pelepasan yang disetujui pada periode ini.</p>}
+      {data.nextOffset == null && <p className="font-semibold">Pelepasan bersih {money(total)}</p>}
+      {data.nextOffset == null && !!events.length && can("erp.action.export-restricted-funds") && <ReportDownloads filename="pelepasan-dana" table={table} />}
+      {data.nextOffset == null && !events.length && <p>Belum ada pelepasan yang disetujui pada periode ini.</p>}
+      {data.nextOffset != null && <div><p className="text-sm">Muat seluruh halaman untuk melihat total dan mengunduh laporan.</p>
+        <button type="button" className={field} disabled={busy} onClick={() => void load(data.nextOffset)}>Muat pengungkapan berikutnya</button></div>}
       {events.map(r => <p key={r.id + r.movement} className="text-sm">{r.event_date} · Jurnal {r.number} · Baris {r.debit_line_no}/{r.credit_line_no} · {r.from_fund} → {r.to_fund} · {r.movement} {money(r.value)}</p>)}
       {can("erp.action.manage-accounting") && <div className="flex flex-wrap items-end gap-2">
         <Select value={journal} onChange={v => { setJournal(v); setAmount(choices.find(r => r.id === v)?.amount || ""); }}
