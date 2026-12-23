@@ -64,6 +64,11 @@ function tabularReport(title: string, subtitle: string, columns: Column[], rows:
   return { title, subtitle, headers: columns.map(c => c[0]), rows: rows.map(row => columns.map(([, key, numeric]) =>
     ({ text: String(row[key] ?? ""), numeric }))) };
 }
+
+function useAccountingExportPermission(permission = "erp.action.export-accounting-reports") {
+  const { role, user } = useAuth();
+  return Boolean(role && isRolePermissionAllowed(role as UserRole, permission, user?.modulePermissions));
+}
 async function request(path: string, body?: unknown): Promise<Row> {
   const token = await getAccessToken();
   if (!token) throw new Error("Sesi berakhir. Silakan masuk kembali.");
@@ -194,7 +199,7 @@ export function AccountingWorkspace() {
     } catch (e) { setError((e as Error).message); }
   }
   async function exportLedger(format: "pdf" | "xlsx") {
-    if (!ledgerMeta || !ledgerAccount) return;
+    if (!can("erp.action.export-accounting-reports") || !ledgerMeta || !ledgerAccount) return;
     setLedgerExporting(true); setError("");
     try {
       if (ledgerMeta.count > 10000) throw new Error("Pilih periode dengan maksimal 10.000 baris.");
@@ -360,14 +365,14 @@ export function AccountingWorkspace() {
           <button className={button} disabled={busy} onClick={() => mutate({ action: "reverse_journal", id: form.reverseId, date: form.date, description: form.description })}>Simpan pembalik</button>
           <button className={field} onClick={() => setForm({})}>Batal</button></div>}
         {selectedJournal && detail.map((l) => <p key={l.lineNo} className="text-sm">{l.code} · {l.name} · Debit {money(l.debit)} · Kredit {money(l.credit)}</p>)}
-        {selectedJournal && !!detail.length && <ReportDownloads filename="rincian-jurnal" table={tabularReport(
+        {can("erp.action.export-accounting-reports") && selectedJournal && !!detail.length && <ReportDownloads filename="rincian-jurnal" table={tabularReport(
           "Rincian jurnal", journalRows.find(j => j.id === selectedJournal)?.number || "Jurnal terpilih",
           [["Kode", "code"], ["Akun", "name"], ["Debit", "debit", true], ["Kredit", "credit", true]], detail)} />}
       </div>
     </div>}
     {tab === "balance" && amounts && <div className={panel}><h3 className="font-semibold">Neraca saldo</h3>
       {data.trialBalance.map((a) => <p key={a.accountId}>{a.code} · {a.name} · Debit {money(a.debit)} · Kredit {money(a.credit)}</p>)}
-      {!!data.trialBalance.length && <ReportDownloads filename="neraca-saldo" table={tabularReport("Neraca saldo", "Jurnal terposting",
+      {can("erp.action.export-accounting-reports") && !!data.trialBalance.length && <ReportDownloads filename="neraca-saldo" table={tabularReport("Neraca saldo", "Jurnal terposting",
         [["Kode", "code"], ["Akun", "name"], ["Debit", "debit", true], ["Kredit", "credit", true]], data.trialBalance)} />}
       {!data.trialBalance.length && <p>Belum ada jurnal terposting pada periode ini.</p>}</div>}
     {tab === "ledger" && amounts && <div className={panel}><h3 className="font-semibold">Buku besar</h3>
@@ -376,8 +381,10 @@ export function AccountingWorkspace() {
       {ledger.map((l) => <p key={l.journal_id + ":" + l.line_no}>{l.journal_date} · {l.number} · {l.description} · Debit {money(l.debit)} · Kredit {money(l.credit)}</p>)}
       {!!ledgerMeta && <div className="flex flex-wrap gap-2">
         <span>{ledgerMeta.count} baris · Saldo akhir debit bersih {money(ledgerMeta.closing)}</span>
-        <button className={field} disabled={ledgerExporting} onClick={() => void exportLedger("xlsx")}>Ekspor buku besar Excel</button>
-        <button className={field} disabled={ledgerExporting} onClick={() => void exportLedger("pdf")}>Ekspor buku besar PDF</button>
+        {can("erp.action.export-accounting-reports") && <>
+          <button className={field} disabled={ledgerExporting} onClick={() => void exportLedger("xlsx")}>Ekspor buku besar Excel</button>
+          <button className={field} disabled={ledgerExporting} onClick={() => void exportLedger("pdf")}>Ekspor buku besar PDF</button>
+        </>}
       </div>}
       {offset > 0 && <button className={field} onClick={() => loadLedger(Math.max(0, offset - 100))}>Sebelumnya</button>}{" "}
       {ledger.length === 100 && <button className={field} onClick={() => loadLedger(offset + 100)}>Berikutnya</button>}
@@ -731,7 +738,7 @@ function PresentationReport({ entity, period, periods, accounts, dimensions }: {
       {!!report?.unmapped && <p role="status">Draf · {report.unmapped} akun belum dipetakan.</p>}
       {display.map((r, i) => <p key={i} className="text-sm">{r.code} {r.name} · {r.categoryName} · {money(r.current_amount)}
         {previous && <> · Pembanding {money(r.previous_amount)}</>}</p>)}
-      <ReportDownloads table={table} filename="penyajian-psak-118" />
+      {can("erp.action.export-accounting-reports") && <ReportDownloads table={table} filename="penyajian-psak-118" />}
     </div>}
     {entity && <ExpenseNatureNotes key={[entity, policy, period, previous].join(":")} entity={entity} policy={policy}
       period={period} previous={previous} accounts={accounts} dimensions={dimensions} />}
@@ -873,7 +880,7 @@ function ExpenseNatureNotes({ entity, policy, period, previous, accounts, dimens
           {previous && <> · {money(r.previousAmount)}</>}</p>)}
         {(snap.supplements || []).map((s: Row, i: number) => <p key={i}>{natureName(s.nature)} · {money(s.amount)} · {s.evidence}</p>)}
       </details>
-      {chosen?.approved_at && <><ReportDownloads table={report} filename="pengungkapan-beban" />
+      {chosen?.approved_at && can("erp.action.export-accounting-reports") && <><ReportDownloads table={report} filename="pengungkapan-beban" />
         <ReportDownloads table={breakdown} filename="rincian-pengungkapan-beban" /></>}
     </div>}
     {error && <p role="alert">{error}</p>}
@@ -958,7 +965,7 @@ function ManagementMeasures({ entity, period, periods, policies }: {
       {!m.approved_at && m.created_by !== user?.uid && can("erp.action.post-journal") &&
         <button className={button} disabled={busy} onClick={() => void mutate({ action: "approve", id: m.id })}>Setujui</button>}
     </div>)}
-    {table && <ReportDownloads table={table} filename="pengungkapan-uktm" />}
+    {table && can("erp.action.export-accounting-reports") && <ReportDownloads table={table} filename="pengungkapan-uktm" />}
     {error && <p role="alert">{error}</p>}
   </div>;
 }
@@ -1060,7 +1067,7 @@ function IndirectCashFlow({ entity, periods, policies }: { entity: string; perio
     {table && <div className="space-y-2">
       <p className="font-semibold">{chosen?.approved_at ? "Laporan disetujui" : "Rancangan laporan"} · {snapshot.source.period}</p>
       {table.rows.map((row, i) => <p key={i} className="text-sm">{row[0].text} · {row[1].text} · {money(row[2].text)}</p>)}
-      {chosen?.approved_at && <ReportDownloads table={table} filename="arus-kas-tidak-langsung" />}
+      {chosen?.approved_at && can("erp.action.export-cashflow") && <ReportDownloads table={table} filename="arus-kas-tidak-langsung" />}
     </div>}
     {error && <p role="alert">{error}</p>}
   </div>;
@@ -1068,6 +1075,7 @@ function IndirectCashFlow({ entity, periods, policies }: { entity: string; perio
 function CashBook({ entity, template, period, unit, fund, accounts }: {
   entity: string; template: string; period: string; unit: string; fund: string; accounts: Row[];
 }) {
+  const canExport = useAccountingExportPermission();
   const [account, setAccount] = useState("");
   const [result, setResult] = useState<Row | null>(null);
   const [offset, setOffset] = useState(0);
@@ -1082,7 +1090,7 @@ function CashBook({ entity, template, period, unit, fund, accounts }: {
     catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   async function exportBook(format: "pdf" | "xlsx") {
-    if (!result) return;
+    if (!canExport || !result) return;
     setBusy(true); setError("");
     try {
       if (result.count > 10000) throw new Error("Persempit periode atau unit laporan hingga maksimal 10.000 baris.");
@@ -1114,8 +1122,8 @@ function CashBook({ entity, template, period, unit, fund, accounts }: {
       <div className="flex flex-wrap gap-2">
         <button className={field} disabled={busy || !offset} onClick={() => void load(Math.max(0, offset - 100))}>Sebelumnya</button>
         <button className={field} disabled={busy || offset + 100 >= result.count} onClick={() => void load(offset + 100)}>Berikutnya</button>
-        <button className={field} disabled={busy} onClick={() => void exportBook("pdf")}>Unduh PDF</button>
-        <button className={field} disabled={busy} onClick={() => void exportBook("xlsx")}>Unduh Excel</button>
+        {canExport && <><button className={field} disabled={busy} onClick={() => void exportBook("pdf")}>Unduh PDF</button>
+          <button className={field} disabled={busy} onClick={() => void exportBook("xlsx")}>Unduh Excel</button></>}
       </div>
     </>}
     {error && <p role="alert">{error}</p>}
@@ -1339,6 +1347,7 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
 }
 
 function DimensionReport({ entity, period, dimensions }: { entity: string; period: string; dimensions: Row[] }) {
+  const canExport = useAccountingExportPermission();
   const [costCenter, setCostCenter] = useState("");
   const [project, setProject] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
@@ -1361,6 +1370,7 @@ function DimensionReport({ entity, period, dimensions }: { entity: string; perio
   }
   function reset() { setLoaded(false); setRows([]); setOffset(0); setError(""); }
   async function exportAll(format: "pdf" | "xlsx") {
+    if (!canExport) return;
     setBusy(true); setError("");
     try {
       if (count > 10000) throw new Error("Persempit pilihan laporan hingga maksimal 10.000 baris.");
@@ -1396,8 +1406,8 @@ function DimensionReport({ entity, period, dimensions }: { entity: string; perio
       <div className="flex flex-wrap gap-2">
         <button className={field} disabled={busy || !offset} onClick={() => void load(Math.max(0, offset - 100))}>Sebelumnya</button>
         <button className={field} disabled={busy || offset + 100 >= count} onClick={() => void load(offset + 100)}>Berikutnya</button>
-        <button className={field} disabled={busy} onClick={() => void exportAll("pdf")}>Unduh PDF</button>
-        <button className={field} disabled={busy} onClick={() => void exportAll("xlsx")}>Unduh Excel</button>
+        {canExport && <><button className={field} disabled={busy} onClick={() => void exportAll("pdf")}>Unduh PDF</button>
+          <button className={field} disabled={busy} onClick={() => void exportAll("xlsx")}>Unduh Excel</button></>}
       </div>
     </>}
     {error && <p role="alert">{error}</p>}
@@ -1971,7 +1981,7 @@ function BudgetComparison({ entity, accounts }: { entity: string; accounts: Row[
     <div className={panel}><h3 className="font-semibold">Realisasi RKAT dari buku besar</h3>
       <p className="text-sm text-slate-500">Realisasi dihitung dari beban terposting pada unit dan rentang tanggal RKAT. Satu akun dipetakan ke satu alokasi per rencana.</p>
       <Select value={plan} onChange={v => { setPlan(v); setLines([]); setError(""); }} items={plans} placeholder="Pilih RKAT disetujui" />
-      {!!lines.length && <ReportDownloads filename="realisasi-rkat" table={tabularReport("Realisasi RKAT", "RKAT terpilih",
+      {can("erp.action.export-budget-realization") && !!lines.length && <ReportDownloads filename="realisasi-rkat" table={tabularReport("Realisasi RKAT", "RKAT terpilih",
         [["Kategori", "category"], ["Alokasi", "allocated", true], ["Realisasi", "actual", true]], lines)} />}
     </div>
     {lines.map((l: Row) => <div key={l.id} className={panel}>
@@ -2259,7 +2269,7 @@ function Payables({ entity, accounts, units, funds, onChanged }: {
         <div key={key} className="rounded-lg border border-slate-300 p-3 dark:border-slate-700">
           <p className="text-xs text-slate-500">{label}</p><p className="font-semibold">{money(data.aging?.[key] || "0")}</p>
         </div>)}</div>
-      {data.aging && <ReportDownloads filename="umur-utang-pemasok" table={tabularReport("Umur utang pemasok", "Tanggal batas " + cutoff,
+      {can("erp.action.export-accounting-reports") && data.aging && <ReportDownloads filename="umur-utang-pemasok" table={tabularReport("Umur utang pemasok", "Tanggal batas " + cutoff,
         [["Kelompok", "label"], ["Saldo", "amount", true]], agingLabels.map(([key, label]) => ({ label, amount: data.aging[key] || "0" })))} />}
     </div>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
@@ -2318,6 +2328,7 @@ function Payables({ entity, accounts, units, funds, onChanged }: {
 }
 
 function SppReconciliation({ entity }: { entity: string }) {
+  const canExport = useAccountingExportPermission();
   const [cutoff, setCutoff] = useState("");
   const [result, setResult] = useState<Row | null>(null);
   const [offset, setOffset] = useState(0);
@@ -2341,9 +2352,9 @@ function SppReconciliation({ entity }: { entity: string }) {
       {result.aging && <div className="space-y-2">
         <h4 className="font-semibold">Umur piutang SPP</h4>
         <p className="text-sm text-slate-500">Dihitung dari jatuh tempo hingga tanggal batas. Tagihan tanpa jatuh tempo dikelompokkan terpisah. Saldo kredit ditampilkan terpisah.</p>
-        <ReportDownloads filename="umur-piutang-spp" table={tabularReport("Umur piutang SPP", "Tanggal batas " + cutoff,
+        {canExport && <ReportDownloads filename="umur-piutang-spp" table={tabularReport("Umur piutang SPP", "Tanggal batas " + cutoff,
           [["Kelompok", "label"], ["Operasional", "operational", true], ["Buku besar", "linkedGl", true]],
-          [...(result.aging.buckets || []), { label: "Saldo kredit", operational: result.aging.operationalCredits, linkedGl: result.aging.linkedGlCredits }])} />
+          [...(result.aging.buckets || []), { label: "Saldo kredit", operational: result.aging.operationalCredits, linkedGl: result.aging.linkedGlCredits }])} />}
         <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr>
           {["Umur", "Operasional", "Buku besar"].map(h => <th key={h} className="p-2">{h}</th>)}
         </tr></thead><tbody>{(result.aging.buckets || []).map((b: Row) => <tr key={b.label} className="border-t border-slate-300 dark:border-slate-700">
@@ -2930,10 +2941,10 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
       {detail && <>
         <p>{detail.reference} · Saldo awal {money(detail.opening)} · Saldo akhir {money(detail.closing)}</p>
         {statementError && <p role="alert">{statementError}</p>}
-        {statement && <BankStatementReport statement={statement} />}
-        <ReportDownloads filename="pencocokan-bank" table={tabularReport("Pencocokan kas dan bank", String(detail.reference),
+        {statement && <BankStatementReport statement={statement} canExport={can("erp.action.export-accounting-reports")} />}
+        {can("erp.action.export-accounting-reports") && <ReportDownloads filename="pencocokan-bank" table={tabularReport("Pencocokan kas dan bank", String(detail.reference),
           [["Tanggal", "line_date"], ["Uraian", "description"], ["Nominal", "amount", true], ["Jurnal", "matchStatus"]],
-          (detail.lines || []).map((l: Row) => ({ ...l, matchStatus: l.journal_id ? "Terhubung" : "Belum terhubung" })))} />
+          (detail.lines || []).map((l: Row) => ({ ...l, matchStatus: l.journal_id ? "Terhubung" : "Belum terhubung" })))} />}
         {(detail.lines || []).map((line: Row) => {
           const choices = (detail.unmatchedGl || []).map((g: Row) => ({ id: g.journal_id + ":" + g.line_no,
             name: g.journal_date + " · " + g.number + " · " + money(g.amount), ...g }));
@@ -2997,7 +3008,7 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
   </div>;
 }
 
-function BankStatementReport({ statement: s }: { statement: Row }) {
+function BankStatementReport({ statement: s, canExport }: { statement: Row; canExport: boolean }) {
   const rows = [
     { name: "Saldo awal", bank: s.bankOpening, book: s.bookOpening },
     { name: "Saldo akhir", bank: s.bankClosing, book: s.bookClosing },
@@ -3018,7 +3029,7 @@ function BankStatementReport({ statement: s }: { statement: Row }) {
     </table></div>
     <p className="text-sm">Selisih simulasi · {money(s.difference)}</p>
     <p className="text-sm">Belum cocok · {s.bankUnmatchedCount} baris bank · {s.bookUnmatchedCount} baris buku besar</p>
-    <ReportDownloads filename="laporan-rekonsiliasi-bank" table={table} />
+    {canExport && <ReportDownloads filename="laporan-rekonsiliasi-bank" table={table} />}
   </section>;
 }
 const reportSectionLabels: Record<string, string> = Object.fromEntries(

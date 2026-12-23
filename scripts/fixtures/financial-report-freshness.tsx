@@ -1,6 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { FinancialReports } from "../../src/components/AccountingWorkspace";
+import { AccountingWorkspace, FinancialReports } from "../../src/components/AccountingWorkspace";
 import { supabase } from "../../src/utils/supabase";
 import { AuthContext } from "../../src/contexts/AuthContext";
 import { publishAccountingReportUpdate } from "../../src/lib/accountingReportUpdates";
@@ -29,6 +29,9 @@ let heldRun: Promise<void> | undefined, runReads = 0;
 window.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("/api/erp/accounting/")) return originalFetch(input, init);
+  if (url.includes("snapshot?")) return Response.json({ entities: [{ id: "e", name: "Entitas" }],
+    accounts: [], units: [], funds: [], periods: [], journals: [], dimensions: [],
+    trialBalance: [{ accountId: "a", code: "100", name: "Kas", debit: "10", credit: "0" }] });
   if (url.includes("reports?")) return Response.json({ templates: noTemplates ? [] : [{ id: "t", name: "Templat", version: 1, status: "approved" }], mappings: [], runs: [
     { id: "r", period_id: "p", template_id: "t", created_at: "2026-12-01", approved_at: "2026-12-02" },
     { id: "r-old", period_id: "old", template_id: "t", created_at: "2025-12-01", approved_at: "2025-12-02" }] });
@@ -75,6 +78,15 @@ const wait = async (condition: () => boolean) => {
   throw Error("Timeout at " + stage + "; reads=" + reads + "; text=" + document.body.textContent?.slice(0,180));
 };
 const button = (text: string) => [...document.querySelectorAll("button")].find(b => b.textContent?.trim() === text)!;
+function renderWorkspace(allowed: boolean) {
+  const user = { uid: "test", name: "Penguji", role: "Admin" as const, tenantId: "tenant", tenantName: "Uji", status: "active",
+    modulePermissions: { "erp.action.export-accounting-reports": allowed } };
+  root.render(<AuthContext.Provider value={{ user, role: "Admin", isAuthenticated: true, isLoading: false,
+    login: async () => {}, logout: async () => {}, refreshProfile: async () => {}, changeInitialPassword: async () => {},
+    completeGuardianInvitation: () => {}, beginGuardianRegistration: () => {}, completeGuardianRegistration: () => {}, completePasswordRecovery: () => {} }}>
+    <AccountingWorkspace />
+  </AuthContext.Provider>);
+}
 (async () => {
   try {
     stage = "templates"; await wait(() => !!document.querySelector("option[value='t']"));
@@ -149,7 +161,7 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     otherTab.close();
     stage = "mapping diagnostics";
     missingMapping = true; button("Perbarui laporan").click();
-    await wait(() => !!button("Lihat akun"));
+    await wait(() => !!button("Lihat akun") && !button("Lihat akun").matches(":disabled"));
     button("Lihat akun").click();
     await wait(() => !!document.body.textContent?.includes("520 · Akun Uji"));
     if (mappingReads !== 1) throw Error("Unexpected mapping request count");
@@ -212,8 +224,19 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     await wait(() => !!document.body.textContent?.includes("Koneksi gagal") && !!nextPoll());
     fail = false; nextPoll().run();
     await wait(() => !!button("Cetak laporan") && !button("Cetak laporan").matches(":disabled"));
+    stage = "trial balance export permission";
+    renderWorkspace(false);
+    await wait(() => !!button("Buku & Rekonsiliasi"));
+    button("Buku & Rekonsiliasi").click();
+    await wait(() => !!button("Neraca Saldo"));
+    button("Neraca Saldo").click();
+    await wait(() => [...document.querySelectorAll("h3")].some(h => h.textContent === "Neraca saldo"));
+    if (button("Unduh PDF") || button("Unduh Excel")) throw Error("Restricted trial balance export visible");
+    renderWorkspace(true);
+    await wait(() => !!button("Unduh PDF") && !!button("Unduh Excel"));
     result.textContent = "passed";
   } catch (e) { result.textContent = stage + ": " + String(e) + " selects=" + [...document.querySelectorAll("select")].map(s => s.value).join("|")
+    + " mapping=" + mappingReads + ":" + document.querySelector('[aria-label="Rincian pemetaan akun"]')?.textContent
     + " polls=" + [...polls.values()].map(p => p.delay).join("|") + " alerts=" + [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent).join("|")
     + " buttons=" + [...document.querySelectorAll("button")].map(b=>b.textContent?.trim()).join("|"); }
 })();
