@@ -54,7 +54,7 @@ BEGIN
   SELECT * INTO v_event FROM public.ga_facility_events WHERE tenant_id = p_tenant_id
     AND client_request_id = (p_item->>'clientRequestId')::uuid;
   IF NOT FOUND OR v_event.created_by <> p_actor_user_id
-    OR v_event.event_type <> CASE v_action WHEN 'create' THEN 'created' WHEN 'update' THEN 'updated' ELSE 'opname' END
+    OR v_event.event_type <> (CASE v_action WHEN 'create' THEN 'created' WHEN 'update' THEN 'updated' ELSE 'opname' END)
     OR (v_action <> 'create' AND v_event.facility_id <> v_asset.id)
     OR v_event.after_data->>'condition' IS DISTINCT FROM COALESCE(p_item->>'condition', 'Baik')
     OR (v_action <> 'opname' AND (
