@@ -1,0 +1,306 @@
+# ERP4 Pesantren — Katalog kemampuan produk
+
+Edisi 23 Desember 2026. Referensi penyusunan website, brosur, poster, dan konten media sosial. Katalog menjelaskan kemampuan yang ditemukan dalam sumber ERP4, alur penggunaannya, serta batas yang perlu diperiksa sebelum membuat klaim publik.
+
+## 1. Gambaran produk
+
+ERP4 Pesantren menghubungkan administrasi pendidikan, kehidupan santri, keuangan, dan operasional lembaga dalam satu aplikasi web. Data induk menjadi rujukan untuk transaksi dan layanan lintas bagian. Pengguna melihat ruang kerja sesuai peran dan izin yang diberikan lembaga.
+
+Pesan utama yang dapat digunakan sebagai dasar materi promosi adalah pengelolaan pesantren dari penerimaan hingga alumni, dengan pembukuan dan pelaporan yang dapat ditelusuri ke transaksi sumber. Ketersediaan tiap layanan mengikuti konfigurasi dan hak akses lembaga.
+
+### Manfaat bagi pengguna
+
+- Pimpinan memantau ringkasan aktivitas dan menelusuri laporan menurut cakupan yang diizinkan.
+- Pengelola mengurangi pengisian berulang dengan memilih santri, kelas, pegawai, atau referensi dari data induk.
+- Petugas memproses pekerjaan sesuai alur persetujuan dan riwayat perubahan yang tersedia.
+- Wali dan santri mengakses layanan yang diterbitkan untuk akun mereka sesuai izin.
+
+## 2. Cara kerja dan teknologi
+
+- Aplikasi web menggunakan React, TypeScript, dan Vite. Navigasi menyesuaikan ruang kerja, tab, dan hak pengguna.
+- Server Node.js menyediakan API untuk validasi, otorisasi, dan proses bisnis. Layanan memakai Supabase dan PostgreSQL untuk penyimpanan relasional, autentikasi, serta penyimpanan berkas privat pada alur yang mendukungnya.
+- Data dipisahkan menurut lembaga atau tenant. Pemeriksaan akses di server dan kebijakan basis data membatasi akses sesuai identitas, peran, dan izin rinci.
+- Transaksi memakai referensi data induk dan status proses. Pada akuntansi, jurnal yang disetujui dan dibukukan menjadi dasar buku besar dan laporan.
+- Cetakan dan ekspor menggunakan data sesuai cakupan izin. Format PDF dan Excel tersedia pada laporan yang menyediakan tindakan ekspor. Identitas lembaga dapat digunakan pada keluaran yang mendukung kop.
+- Integrasi eksternal memerlukan konfigurasi penyedia dan pengujian tersendiri. Pengingat email, pembayaran, dan layanan pesan mengikuti kebijakan serta konfigurasi lembaga.
+
+Sumber teknis utama ialah `src/App.tsx`, `src/rbac.ts`, `server.ts`, `src/server/`, `supabase/migrations/` dan [matriks runtime](../00_PRODUCT/MODULE_RUNTIME_FLAG_MATRIX.md). Teknologi ini tidak dengan sendirinya membuktikan kapasitas, sertifikasi, atau kesiapan semua integrasi di setiap instalasi.
+
+## 3. Katalog modul dan alur
+
+### Ringkasan dan analitik
+
+Ringkasan menampilkan indikator dan tren dari data yang tersedia bagi akun. Pimpinan memilih cakupan atau periode yang didukung untuk meninjau aktivitas, termasuk ringkasan keuangan. Angka bergantung pada transaksi dan hak akses. Analitik lanjutan memerlukan pemeriksaan kecukupan data dan hasil.
+
+Sumber `src/pages/SupabaseDashboardOverview.tsx`, `src/server/supabaseDashboard.ts`, `src/utils/dashboardFinanceTrend.ts`.
+
+### Master Data
+
+Kelola identitas santri, struktur kelas, gedung, kamar dan referensi yang digunakan modul terkait. Pilih kategori, periksa relasi, lalu simpan perubahan dengan izin yang sesuai. Templat impor dan ekspor membantu persiapan data manual. Aturan penomoran membantu menghasilkan kode yang konsisten, termasuk NIS pada alur yang dikonfigurasi.
+
+Sumber `src/pages/MasterDataManager.tsx`, `src/server/supabaseReferenceCatalog.ts`, `src/server/supabaseNamingSeries.ts`, `src/components/MasterDataExchange.tsx`.
+
+### Penerimaan santri
+
+Kelola periode dan jalur pendaftaran, kandidat, dokumen, seleksi serta onboarding. Petugas meninjau berkas dan tahap kandidat sebelum menetapkan hasil. Pendaftaran publik dan unggahan berkas memerlukan pengaturan yang sesuai. Penerbitan tagihan kandidat mengikuti integrasi keuangan yang diaktifkan.
+
+Sumber `src/server/supabasePpdb.ts`, `src/server/supabasePublicPpdb.ts`, [panduan PPDB](../10_MODULES/PPDB.md).
+
+### Akademik dan Diniyah
+
+Kelola kelas, jadwal, kehadiran dan penilaian. Nilai dan aturan akademik menjadi masukan rapor. Petugas meninjau kelengkapan, komentar dan validasi sebelum publikasi. Rapor yang berhak dilihat dapat dicetak dengan identitas lembaga sesuai pengaturan.
+
+Sumber `src/server/supabaseAcademic.ts`, `src/pages/SupabaseAcademicReportPanel.tsx`, `src/components/DiniyahRuleSettings.tsx`.
+
+### Tahfidz dan Tahsin
+
+Kelola halaqah, penugasan pencatat, target hafalan, setoran dan penilaian. Pilih surat serta rentang ayat dari referensi yang tersedia. Ringkasan dan peringkat mengikuti setoran yang memenuhi cakupan dan periode. Rapor, pencapaian serta alur penilaian mengikuti izin pengguna.
+
+Sumber `src/server/supabaseTahfidz.ts`, `src/pages/TahfidzManager.tsx`, `src/components/SupabaseTahsinProgress.tsx`.
+
+### LMS
+
+Pengajar mengelola kursus, materi, tugas dan peserta sesuai penugasan. Santri membuka materi dan mengirim tugas melalui akun yang berhak. Relasi kelas serta jadwal membantu menjaga konsistensi daftar peserta.
+
+Sumber `src/server/supabaseLms.ts`, `src/pages/SupabaseLMSManager.tsx`, [panduan peserta LMS](../10_MODULES/LMS_CLASS_ENROLLMENT.md).
+
+### CBT
+
+Petugas menyiapkan bank soal dan penugasan ujian. Peserta membuka ujian yang tersedia, mengisi jawaban, dan mengumpulkannya. Sistem menangani penyimpanan jawaban dan batas waktu sesuai aturan sesi. Periksa pengumpulan dan hasil sesuai izin.
+
+Sumber `src/server/supabaseCbt.ts`, `src/lib/cbtAnswerSync.ts`, `src/pages/SupabaseCBTStudentDashboard.tsx`.
+
+### Asrama
+
+Kelola penempatan kamar, izin keluar, kedisiplinan, kehadiran, penugasan petugas dan fasilitas. Penempatan menggunakan referensi kamar dan kapasitas. Pengasuh meninjau permohonan serta riwayat sesuai kewenangan. Kunjungan wali mengikuti aturan dan kapasitas yang dikonfigurasi.
+
+Sumber `src/server/supabaseBoardingPermits.ts`, `src/server/supabaseBoardingAttendance.ts`, `src/server/boardingGuardianVisits.ts`, `src/pages/SupabaseBoardingRoomsManager.tsx`.
+
+### Perpustakaan
+
+Kelola katalog, eksemplar, pinjaman, pengembalian dan koleksi digital. Petugas mencatat sirkulasi dengan identitas anggota dan aset koleksi. Akses berkas digital mengikuti izin.
+
+Sumber `src/server/supabaseLibrary.ts`, `src/server/supabaseLibraryAssets.ts`, `src/pages/SupabaseLibraryManager.tsx`.
+
+### Finance
+
+Petugas menerbitkan tagihan, mengelola potongan atau beasiswa dan menerima pembayaran di loket. Kuitansi mengikuti pembayaran tercatat. Laporan umur piutang dan mutasi membantu meninjau tagihan santri. Pengingat dan pembayaran melalui penyedia memerlukan konfigurasi kanal yang disetujui.
+
+Sumber `src/server/supabaseFinance.ts`, `src/components/FinanceCashier.tsx`, `src/server/financeBillEmail.ts`, [panduan keuangan](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md).
+
+### Accounting
+
+Siapkan badan hukum, periode, bagan akun atau COA, dana dan pemetaan. Buat jurnal debit-kredit, tinjau dan setujui sebelum pembukuan. Buku besar dan neraca saldo menampilkan jurnal terposting. Laporan posisi keuangan, kinerja dan arus kas mengikuti templat, pemetaan, periode serta cakupan. Laporan yang disetujui mempertahankan snapshot. Tersedia keluaran PDF dan Excel pada laporan yang mendukungnya.
+
+Gunakan pembalikan berreferensi untuk koreksi jurnal terposting. Tinjau rekonsiliasi bank, register pajak dan kebijakan penyajian bersama petugas berwenang. Hasil kosong dapat terjadi bila COA, jurnal terposting atau pemetaan belum disiapkan.
+
+Ruang kerja mencakup Bagan Akun, Periode Fiskal, Dana, Pusat Biaya dan Proyek, Jurnal, Neraca Saldo, Buku Besar, Laporan Keuangan, Pencocokan Bank, Konsolidasi dan Perpajakan sesuai izin. Tersedia pula peninjauan penggunaan dana, utang pemasok serta sumber jurnal operasional pada alur yang terhubung. Budget dan RKAT membantu membandingkan alokasi dengan realisasi.
+
+Sumber `src/components/AccountingWorkspace.tsx`, `src/server/supabaseAccounting.ts`, `src/utils/accountingReportExport.ts`, [panduan akuntansi](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md).
+
+### HCM dan penggajian
+
+Kelola direktori pegawai, jabatan, penugasan, kehadiran, cuti dan register penggajian. Petugas meninjau sumber data serta hasil perhitungan sesuai kebijakan lembaga. Penyelesaian payroll dan pajak memerlukan peninjauan petugas yang berwenang.
+
+Sumber `src/server/supabaseHris.ts`, `src/components/PayrollRegister.tsx`, `src/components/PayrollPph21Assistant.tsx`, [panduan HRIS](../10_MODULES/HRIS.md).
+
+### Facilities
+
+Kelola aset, peralatan, bahan housekeeping, pemeliharaan dan permintaan pengadaan. Kategori aset menjaga penempatan barang dan riwayat mutasinya. Peralatan dapur dapat dicatat sebagai aset. Bahan makanan dan bahan habis pakai dapur dikelola di Kitchen.
+
+Sumber `src/server/supabaseGeneralAffairs.ts`, `src/pages/SupabaseGeneralAffairsAssets.tsx`, [panduan aset](../10_MODULES/ASSET_MANAGER.md).
+
+### Kitchen
+
+Kelola bahan makanan, resep, rencana menu, kebutuhan bahan dan produksi. Laporan kebutuhan membandingkan rencana dengan stok dan menunjukkan kekurangan. Produksi yang dicatat memengaruhi stok sesuai alurnya. Pemindahan bahan dari Facilities memerlukan klasifikasi dan izin kedua ruang kerja.
+
+Sumber `src/pages/GaKitchenPage.tsx`, [panduan Kitchen](../10_MODULES/KITCHEN_STOCK_AND_CARD_ARTWORK.md), [perencanaan dapur](../10_MODULES/GA_KITCHEN_PLANNING.md).
+
+### Fleet dan logistik
+
+Ruang kerja kendaraan dan logistik memisahkan pengelolaan operasional transportasi dari register aset. Tinjau data kendaraan serta aktivitas yang tersedia sesuai hak petugas. Kepemilikan aset dan pengadaan tetap mengikuti alur Facilities.
+
+Sumber `src/pages/GaFleetPage.tsx`, `src/pages/SupabaseGeneralAffairManager.tsx`, `src/server/supabaseGeneralAffairs.ts`.
+
+### Koperasi dan kantin
+
+Kelola produk, stok, penjualan dan tabungan santri sesuai izin. Permohonan penarikan ditinjau sebelum penyelesaian. Pemakaian dompet terkait dengan identitas santri dan pencatatan transaksi. Kebijakan batas belanja mengikuti pengaturan lembaga.
+
+Sumber `src/server/supabaseCooperative.ts`, `src/components/StudentSavingsWorkspace.tsx`, `src/pages/SupabaseCooperativeManager.tsx`.
+
+### Laundry
+
+Kelola penerimaan dan status layanan laundry santri. Petugas meninjau catatan layanan serta penyelesaian sesuai alur yang tersedia. Gunakan identitas santri dari data induk untuk menghindari pencatatan ganda.
+
+Sumber `src/pages/SupabaseLaundryManager.tsx` dan `src/server/supabaseLaundry.ts`.
+
+### Klinik dan UKS
+
+Catat kunjungan kesehatan dan tindak lanjut layanan sesuai kewenangan petugas. Riwayat kesehatan memerlukan pembatasan akses serta kebijakan retensi lembaga. Hindari menampilkan data medis pada materi promosi.
+
+Sumber `src/server/supabaseHealthcare.ts` dan `src/pages/SupabaseHealthcareManager.tsx`.
+
+### ZISWAF dan donasi
+
+Kelola kampanye, penerimaan donasi, dana dan penyaluran sesuai kebijakan lembaga. Transaksi yang memenuhi aturan pemetaan dapat disiapkan sebagai jurnal untuk ditinjau. Laporan donatur perlu mengikuti izin dan kebijakan publikasi.
+
+Sumber `src/server/supabaseDonation.ts`, `src/lib/zakatMalEstimate.ts`, `src/pages/SupabaseDonationManager.tsx`.
+
+### Relasi wali dan donatur
+
+Kelola hubungan, catatan tindak lanjut dan komunikasi dengan wali atau donatur. Akses wali mengikuti hubungan santri yang telah diverifikasi. Persetujuan komunikasi perlu diperiksa sebelum mengirim pesan eksternal.
+
+Sumber `src/server/supabaseCrm.ts`, `src/pages/SupabaseCrmManager.tsx`, [panduan relasi wali](../10_MODULES/PARENT_CRM.md).
+
+### Komunikasi
+
+Siapkan pengumuman, penerima dan jadwal penerbitan. Petugas dapat meninjau status yang tersedia pada kanal terkait. Pengiriman email atau pesan eksternal memerlukan penyedia aktif, persetujuan penerima dan penanganan kegagalan.
+
+Sumber `src/server/communicationAnnouncements.ts`, `src/server/communicationEmail.ts`, `src/server/openWaGateway.ts`.
+
+### Dokumen digital dan surat
+
+Kelola berkas, metadata, alur review dan penerbitan surat. Templat dapat memakai kop lembaga atau identitas pengirim sesuai kewenangan. Pratinjau membantu memeriksa isi, nomor dan penandatangan sebelum cetak. Berkas privat mengikuti izin akses.
+
+Sumber `src/server/supabaseDocuments.ts`, `src/pages/SupabaseDocumentManager.tsx`, [panduan identitas surat](../10_MODULES/DOCUMENT_LETTER_PUBLICATION_IDENTITY.md).
+
+### Kartu santri dan alumni
+
+Pilih templat bawaan atau unggah desain PNG/JPEG yang sesuai. Atur posisi identitas dari data sistem pada pratinjau kartu. Desain khusus memakai rasio kartu 85,6 × 54 mm dan batas unggahan 5 MB. Riwayat cetak menyimpan posisi dan sidik berkas desain. Cetak ulang desain khusus memerlukan berkas asli yang sama.
+
+Sumber [panduan kartu](../10_MODULES/KITCHEN_STOCK_AND_CARD_ARTWORK.md), `src/components/` dan utilitas cetak terkait.
+
+### Alumni
+
+Kelola direktori alumni, kegiatan serta tindak lanjut tracer. Publikasi informasi dan kontak perlu mengikuti persetujuan alumni. Data alumni dapat menjadi sumber identitas kartu.
+
+Sumber `src/server/supabaseAlumni.ts`, `src/pages/SupabaseAlumniManager.tsx`, [panduan alumni](../10_MODULES/ALUMNI_NETWORK.md).
+
+### Marketplace
+
+Kelola katalog, stok dan pesanan pada alur yang tersedia. Petugas meninjau status pesanan dan ketersediaan. Model multi-penjual serta komisi memerlukan penilaian dan keputusan tersendiri.
+
+Sumber `src/server/supabaseMarketplace.ts`, [panduan marketplace](../10_MODULES/MARKETPLACE.md).
+
+### Multi-unit
+
+Kelola struktur unit dan hubungan organisasi. Pilih unit sesuai kewenangan saat meninjau data atau laporan. Pelaporan lintas unit bergantung pada cakupan badan hukum, pemetaan dan izin.
+
+Sumber `src/pages/SupabaseEnterpriseUnitsManager.tsx`, `src/server/supabaseEnterpriseUnits.ts`, `src/components/AccountingWorkspace.tsx`.
+
+### Pengguna dan pengaturan
+
+Admin mengelola akun, peran serta izin modul, tab, tindakan dan field sesuai kewenangan. Pengaturan lembaga mencakup identitas yang dipakai pada keluaran tertentu. Perubahan izin perlu diuji dengan akun yang tepat. Pengaturan portal publik dapat diterbitkan oleh SuperAdmin pada instalasi yang mengonfigurasi lembaga publik.
+
+Sumber `src/pages/UserManagementView.tsx`, `src/rbac.ts`, `src/pages/SettingsManager.tsx`, [portal publik](../10_MODULES/PUBLIC_PORTAL.md).
+
+### Portal publik
+
+Pengelola berwenang menyiapkan judul, pengantar dan informasi program pada halaman publik. Konten yang dipilih dapat diterbitkan untuk lembaga yang dikonfigurasi pada server. Informasi kontak bersifat pilihan. Formulir pendaftaran publik mengikuti konfigurasi PPDB.
+
+Sumber `src/pages/FrontendOverview.tsx`, `src/components/PublicPortalEditor.tsx`, `src/lib/publicPortalContent.ts`.
+
+### Presensi dan kedisiplinan
+
+Kehadiran dicatat menurut konteks kelas, pegawai atau asrama. Petugas asrama meninjau kejadian disiplin sesuai kewenangan. Laporan membantu melihat riwayat pada cakupan dan periode yang dipilih. Integrasi perangkat gerbang memerlukan pemeriksaan tersendiri.
+
+Sumber `src/server/supabaseBoardingAttendance.ts`, `src/server/supabaseBoardingDiscipline.ts`, `src/server/supabaseAcademic.ts`, `src/server/supabaseHris.ts`.
+
+### Pengadaan
+
+Petugas meninjau permintaan dan riwayat pengadaan sesuai status yang tersedia. Keterkaitan permintaan dengan barang serta penerimaan perlu diperiksa pada alur yang diaktifkan. Konfirmasikan cakupan operasional sebelum mempromosikan proses pengadaan menyeluruh.
+
+Sumber [panduan pengadaan](../10_MODULES/PROCUREMENT.md), [alur pengadaan](../10_MODULES/GA_PROCUREMENT_WORKFLOW.md), `src/server/supabaseGeneralAffairs.ts`.
+
+### Integrasi pembayaran
+
+Pada instalasi yang dikonfigurasi, petugas dapat meninjau pembayaran Virtual Account dan mencocokkan hasilnya dengan tagihan. Simulator membantu demonstrasi tanpa menghubungi bank. Penyedia pembayaran memerlukan perjanjian, kredensial server dan verifikasi notifikasi.
+
+Sumber `src/server/financePaymentGateway.ts`, `src/server/midtransVirtualAccount.ts`, [panduan pembayaran](../10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md).
+
+### Audit, bantuan dan analitik
+
+Riwayat perubahan membantu peninjauan tindakan sesuai akses. Fasilitas tiket dan pencatatan umpan balik mendukung tindak lanjut petugas. Ringkasan tren dapat membantu pengambilan keputusan bila data sumber memadai. Kemampuan AI dan proyeksi memerlukan evaluasi akurasi, privasi serta konfigurasi sebelum ditawarkan.
+
+Sumber `src/server/communicationOps.ts`, `src/server/searchFeedbackStore.ts`, `src/utils/dashboardFinanceTrend.ts`, `src/pages/IntelligenceManager.tsx`.
+
+## 4. Contoh alur untuk demo
+
+### Dari pendaftaran hingga rapor
+
+Siapkan kandidat sintetis pada PPDB, jalankan seleksi dan onboarding, lalu pilih santri pada kelas. Masukkan nilai melalui akademik, tinjau rapor dan publikasikan sesuai izin. Tunjukkan tampilan wali setelah publikasi jika akun dan relasinya tersedia.
+
+### Dari tagihan hingga laporan
+
+Siapkan jenis tagihan dan akun buku besar yang terpetakan. Terbitkan tagihan sintetis, terima pembayaran di loket dan periksa kuitansi. Tinjau rancangan jurnal, lakukan persetujuan dan pembukuan sesuai peran. Buka buku besar dan laporan pada periode yang sama, lalu bandingkan angka dengan jurnal sumber.
+
+### Dari setoran hingga peringkat
+
+Siapkan santri, halaqah dan pencatat yang berwenang. Catat setoran pada surat dan ayat yang valid. Buka ringkasan serta peringkat pada periode yang sama. Hasil mengikuti setoran dan cakupan akses.
+
+### Dari desain kartu hingga cetak
+
+Pilih santri atau alumni yang memiliki identitas lengkap. Unggah desain kartu sesuai ukuran, tempatkan nama dan nomor, lalu periksa pratinjau. Cetak contoh dan simpan desain asli untuk pencetakan ulang. Untuk materi publik gunakan identitas sintetis.
+
+## 5. Keluaran dan visualisasi
+
+- Laporan keuangan menampilkan rincian berdasarkan periode dan cakupan, termasuk perbandingan serta rincian bulanan pada laporan yang mendukungnya.
+- Rapor memakai nilai dan identitas akademik yang telah ditinjau. Penerbitan mengikuti alur validasi serta izin.
+- Surat dan kartu dapat memakai identitas lembaga. Hasil cetak perlu diperiksa pada ukuran kertas atau kartu yang digunakan.
+- Kuitansi dan dokumen PPDB memakai data transaksi atau pendaftaran yang tercatat. Periksa status sebelum mencetak ulang.
+- Ekspor PDF dan Excel tersedia pada laporan tertentu. Pilihan format mengikuti jenis laporan dan izin pengguna.
+
+## 6. Bahan siap olah untuk promosi
+
+### Judul website
+
+ERP4 Pesantren — Kelola pendidikan dan operasional dalam satu ruang kerja
+
+### Deskripsi pendek
+
+Hubungkan penerimaan santri, akademik, Tahfidz, asrama, keuangan dan operasional pesantren melalui data yang terhubung dan akses sesuai peran.
+
+### Teks flyer
+
+Dari pendaftaran hingga alumni, kelola layanan pesantren dengan alur yang saling terhubung. Pantau perkembangan santri, catat transaksi, susun laporan dan siapkan dokumen dari data lembaga. Hubungi pengelola untuk melihat demo sesuai kebutuhan pesantren Anda.
+
+### Ide konten media sosial
+
+- Akuntansi — Tampilkan alur jurnal, buku besar dan laporan dari data demo. Ajakan melihat contoh laporan dengan periode yang sama.
+- Tahfidz — Tampilkan target, setoran dan peringkat dari data sintetis. Ajakan mengenal pemantauan hafalan.
+- Akademik — Tampilkan nilai, validasi dan pratinjau rapor. Ajakan melihat alur penerbitan.
+- Operasional — Tampilkan penempatan kamar, kebutuhan bahan Kitchen dan register Facilities. Ajakan melihat pengelolaan harian.
+- Identitas lembaga — Tampilkan pratinjau surat serta kartu dengan desain unggahan dan identitas sintetis.
+
+### Contoh naskah unggahan
+
+Akuntansi. “Dari jurnal ke laporan, setiap angka perlu dapat ditelusuri. Kenali alur COA, pembukuan dan laporan keuangan ERP4 Pesantren. Minta demo menggunakan data contoh.”
+
+Tahfidz. “Pantau target dan setoran santri dalam satu ruang kerja. Lihat bagaimana halaqah, catatan setoran dan peringkat membantu pendamping meninjau perkembangan.”
+
+Akademik. “Siapkan rapor dari nilai yang telah ditinjau. ERP4 Pesantren mendukung alur penilaian, validasi dan publikasi sesuai kewenangan.”
+
+Operasional. “Atur penempatan kamar dan tinjau kebutuhan bahan dapur dengan data yang saling terhubung. Lihat alur kerja Asrama, Kitchen dan Facilities dalam demo ERP4.”
+
+### Susunan halaman website
+
+1. Beranda memperkenalkan manfaat utama dan menyediakan ajakan meminta demo.
+2. Halaman pendidikan menjelaskan PPDB, akademik, Tahfidz, LMS dan CBT.
+3. Halaman operasional menjelaskan asrama, klinik, laundry, Kitchen, Facilities serta koperasi.
+4. Halaman keuangan memperlihatkan alur tagihan, jurnal, laporan dan ekspor dengan data contoh.
+5. Halaman dokumentasi menampilkan contoh rapor, surat dan kartu yang diizinkan.
+6. Halaman keamanan menjelaskan cakupan akses dan pemisahan data. Klaim sertifikasi hanya digunakan bila tersedia bukti resmi.
+
+### Panduan pemakaian materi
+
+Gunakan tangkapan layar dari versi yang telah diuji dan data sintetis. Periksa ulang izin, konfigurasi dan status fitur sebelum mempublikasikan. Jangan menampilkan kredensial, data kesehatan, identitas santri asli atau informasi keuangan pribadi. Klaim integrasi bank, pengiriman pesan, kecerdasan buatan, kapasitas dan kepatuhan memerlukan bukti terpisah.
+
+## 7. Batas ketersediaan dan verifikasi
+
+Katalog ini disusun dari kode dan dokumentasi pada cabang pengembangan V2 per 23 Desember 2026. Bukti sumber menunjukkan jalur implementasi. Ketersediaan di instalasi tertentu memerlukan konfigurasi, migrasi, izin, data prasyarat dan uji penerimaan. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) dan [bukti V2](../00_PRODUCT/V2_ACCEPTANCE_EVIDENCE_2026-12-22.md).
+
+Penyedia pembayaran, email dan pesan eksternal memerlukan kredensial serta persetujuan masing-masing. Mode luring, perangkat gerbang, OCR, sertifikasi dan analitik prediktif perlu verifikasi ruang lingkup sebelum dijanjikan kepada pelanggan. Fitur yang masih menjadi kandidat tercatat dalam [PRD V2](PRD_V2_COMPETITIVE_GAP.md).
+
+### Pengembangan lanjutan
+
+PRD V2 mencatat kandidat seperti pengiriman pengingat lintas kanal, penyedia pembayaran tambahan, integrasi identitas atau LMS eksternal, pemindaian dokumen, kebijakan retensi lanjutan dan sinkronisasi luring. Prioritas mengikuti kebutuhan lembaga pilot. Sebelum menjadi klaim produk, tiap kandidat memerlukan keputusan ruang lingkup, implementasi, pengujian izin dan penerimaan pengguna.
