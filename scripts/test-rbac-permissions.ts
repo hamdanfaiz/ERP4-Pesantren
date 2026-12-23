@@ -33,6 +33,10 @@ const collectPermissionLabelKeys = (source: string) => new Set(
     .filter((key): key is string => Boolean(key)),
 );
 const genericPermissionLabelKeys = collectPermissionLabelKeys(genericPermissionLabelBlock);
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.schedule-bill-portal"), true);
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.schedule-bill-portal", { "finance.action.schedule-bill-portal": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "finance.action.schedule-bill-portal", { "finance.field.student-billing": false }), false);
+assert.equal(isRolePermissionAllowed("Walisantri", "finance.action.schedule-bill-portal", { "finance.action.schedule-bill-portal": true }), false);
 const modulePermissionLabelSection = permissionEditorSource.match(
   /function humanizeModulePermissionName[\s\S]*?\r?\nfunction actorCanManageModule/,
 )?.[0];

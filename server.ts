@@ -15,6 +15,7 @@ import { createApiWriteConcurrencyLimiter, resolveWriteConcurrencyLimit } from "
 import { getMasterDataStructureTabPermission, projectMasterDataStudentFields, projectMasterDataStructureRecords } from "./src/server/masterDataPermissions";
 import { logRuntimeFeatureUnavailable } from "./src/server/runtimeDiagnostics";
 import { billEmailConfig, billEmailHistory, cancelBillEmail, cancelBillEmailSeries, dispatchBillEmails, scheduleBillEmail, scheduleBillEmailSeries } from "./src/server/financeBillEmail";
+import { cancelBillPortal, listBillPortal, myBillPortal, readBillPortal, scheduleBillPortal } from "./src/server/financeBillPortal";
 import { processBillEmailWebhook, verifyBillEmailWebhook } from "./src/server/billEmailWebhook";
 import { communicationEmailConfig, dispatchCommunicationEmails } from "./src/server/communicationEmail";
 import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
@@ -4978,6 +4979,52 @@ async function startServer() {
       requireFinanceRolePermission(actor, "finance.action.approve-expense");
       const result = await reviewSupabaseFinanceExpense(actor.tenantId, actor.uid, actor.role, req.body?.review);
       return res.json(result);
+    } catch (error) { return financeRouteError(res, error); }
+  });
+
+  const loadBillPortalActor = async (uid: string, manager: boolean) => {
+    const actor = await loadFinanceActor(uid);
+    if (manager ? !["Admin", "SuperAdmin"].includes(actor.role) : actor.role !== "Walisantri")
+      throw new SupabaseFinanceError(403, "Akses pengingat tidak diberikan.");
+    for (const id of ["finance.tab.bills", "finance.field.student-billing"])
+      requireFinanceRolePermission(actor, id);
+    if (manager) requireFinanceRolePermission(actor, "finance.action.schedule-bill-portal");
+    return actor;
+  };
+  app.get("/api/finance/bill-portal", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadBillPortalActor(String((req as any).user?.uid || ""), true);
+      return res.json({ jobs: await listBillPortal(actor.tenantId, actor.uid, actor.role === "SuperAdmin" ? "super_admin" : "admin") });
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.post("/api/finance/bill-portal", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadBillPortalActor(String((req as any).user?.uid || ""), true);
+      const role = actor.role === "SuperAdmin" ? "super_admin" : "admin";
+      if (req.body?.action === "cancel") return res.json({ cancelled: await cancelBillPortal(actor.tenantId, actor.uid, role, req.body.seriesId) });
+      if (req.body?.action !== "schedule") return res.status(400).json({ error: "Tindakan pengingat tidak valid." });
+      return res.json(await scheduleBillPortal(actor.tenantId, actor.uid, role, req.body.billId,
+        req.body.scheduledAt, req.body.stepDays, req.body.repeatCount));
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.get("/api/finance/my-bill-reminders", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadBillPortalActor(String((req as any).user?.uid || ""), false);
+      return res.json({ reminders: await myBillPortal(actor.tenantId, actor.uid) });
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  app.post("/api/finance/my-bill-reminders", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const actor = await loadBillPortalActor(String((req as any).user?.uid || ""), false);
+      return res.json({ read: await readBillPortal(actor.tenantId, actor.uid, req.body?.id) });
     } catch (error) { return financeRouteError(res, error); }
   });
 

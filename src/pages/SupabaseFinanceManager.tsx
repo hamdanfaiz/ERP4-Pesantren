@@ -12,6 +12,7 @@ import { FinanceReceivableAging } from "../components/FinanceReceivableAging";
 import { FinanceCollectionReport } from "../components/FinanceCollectionReport";
 import { FinanceDiscountReport } from "../components/FinanceDiscountReport";
 import { FinanceBillEmailSchedule } from "../components/FinanceBillEmailSchedule";
+import { FinanceBillPortalSchedule } from "../components/FinanceBillPortalSchedule";
 import { FinanceWaiverManager } from "../components/FinanceWaiverManager";
 import { FinancePaymentGateway } from "../components/FinancePaymentGateway";
 import { FinanceBillReceipt } from "../components/FinanceBillReceipt";
@@ -487,7 +488,8 @@ export function SupabaseFinanceManager() {
     ] : []),
     ...(isAdmin && canExportFinanceLedger && canReadFinanceLedger && canSeeBills ? [{ id: "student-statement", label: "Mutasi Tagihan per Santri" }] : []),
     ...(isAdmin && canSeeBills && isRolePermissionAllowed(role, "finance.tab.bills", user?.modulePermissions)
-      && isRolePermissionAllowed(role, "finance.action.schedule-bill-email", user?.modulePermissions) ? [{ id: "reminders", label: "Pengingat Tagihan" }] : []),
+      && (isRolePermissionAllowed(role, "finance.action.schedule-bill-email", user?.modulePermissions)
+        || isRolePermissionAllowed(role, "finance.action.schedule-bill-portal", user?.modulePermissions)) ? [{ id: "reminders", label: "Pengingat Tagihan" }] : []),
   ];
   const activeBillSection = billSections.some(item => item.id === billSection) ? billSection : "bills";
   const canShowCollections = isAdmin && canExportFinanceLedger && canSeeBills && financeTabs.some(item => item.id === "ledger");
@@ -577,6 +579,9 @@ export function SupabaseFinanceManager() {
           void refresh();
           return result;
         }} />}
+      {!loading && !error && isAdmin && canSeeBills && effectiveFinanceTab === "bills" && activeBillSection === "reminders" &&
+        isRolePermissionAllowed(role, "finance.action.schedule-bill-portal", user?.modulePermissions) &&
+        <FinanceBillPortalSchedule bills={visibleBills} timeZone={normalizeTenantTimeZone(user?.tenantTimeZone)} request={requestFinance} />}
       {!loading && !error && isAdmin && canSeeBills && effectiveFinanceTab === "bills" && activeBillSection === "reminders" &&
         isRolePermissionAllowed(role, "finance.tab.bills", user?.modulePermissions) &&
         isRolePermissionAllowed(role, "finance.action.schedule-bill-email", user?.modulePermissions) &&

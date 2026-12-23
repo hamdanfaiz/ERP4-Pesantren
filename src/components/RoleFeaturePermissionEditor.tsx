@@ -408,6 +408,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "budget": "Anggaran",
   "expense-requests": "Permohonan pengeluaran",
   "schedule-bill-email": "Menjadwalkan email pengingat tagihan",
+  "schedule-bill-portal": "Menjadwalkan notifikasi portal tagihan",
   "forecast": "Proyeksi",
   import: "Impor data",
   "manage-questions": "Mengelola bank soal",
