@@ -24,7 +24,8 @@ window.fetch = async (input, init) => {
       { id: "p1", recipe_id: "a", planned_on: today, meal: "lunch", portions: 3, status: "planned" },
       { id: "p2", recipe_id: "b", planned_on: addKitchenDays(today, 1), meal: "dinner", portions: 4, status: "planned" },
       { id: "p3", recipe_id: "a", planned_on: today, meal: "lunch", portions: 2, status: "produced" },
-    ], categories: [], units: [],
+    ], categories: [], units: [], archivedInventory: [],
+    productions: [{ planId: "p3", actualPortions: 1, items: [{ itemId: "rice", quantity: 2 }], reason: "Porsi berkurang" }],
   });
 };
 const user = { uid: "test", name: "Penguji", role: "Admin" as const, tenantId: "tenant", tenantName: "Uji", status: "active" };
@@ -94,6 +95,18 @@ const text = () => document.body.textContent || "";
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(scope, "all");
     scope.dispatchEvent(new Event("change", { bubbles: true }));
     await wait(() => [...document.querySelectorAll("button")].some(b => b.textContent?.includes("Unduh PDF")));
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(group, "Laporan");
+    group.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => !!select.querySelector('option[value="production-report"]'));
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "production-report");
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => text().includes("Porsi berkurang"));
+    if (!text().includes("Porsi rencana 2 · aktual 1") || !text().includes("-1")) throw Error("Missing actual production variance");
+    [...document.querySelectorAll("button")].find(b => b.textContent === "Cetak")!.click();
+    const productionFrame = document.querySelector<HTMLIFrameElement>('iframe[title="Pratinjau cetak"]');
+    if (!productionFrame?.contentDocument?.body.textContent?.includes("Laporan pemakaian bahan Kitchen")
+      || !productionFrame.contentDocument.body.textContent.includes("Porsi berkurang")) throw Error("Invalid production print preview");
+    productionFrame.remove();
     result.textContent = "passed";
   } catch (e) { result.textContent = String(e); }
   finally {
