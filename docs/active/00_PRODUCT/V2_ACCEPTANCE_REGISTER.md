@@ -98,4 +98,4 @@ Ekspor Excel memberi batang nilai berskala tetap sesuai skala rapor pada ringkas
 
 Dialog kartu santri, alumni dan dompet menyediakan pengaturan A4 atau Letter, margin serta jarak kartu. Pratinjau dan cetak ulang memakai pembagian lembar berdasarkan ukuran kartu 85,6 × 54 mm. Uji Chrome menghasilkan PDF sintetis sembilan kartu dan memeriksa jumlah halaman serta ukuran elemen pada kedua konfigurasi melalui `scripts/test-card-print-sheet-browser.mjs`. Uji cetak fisik dengan printer lembaga tetap terbuka.
 
-Rapor terbit dan rekap kelas menggunakan NIS pada identitas saat penerbitan, termasuk ketika NIS pada data induk kemudian diubah atau dikosongkan. Uji dengan identitas sintetis tersedia di `scripts/test-report-ui.tsx`. Rapor lama tanpa identitas penerbitan tetap memakai data saat ini.
+Rapor terbit dan rekap kelas menggunakan NIS pada identitas saat penerbitan jika NIS data induk masih tersedia. Jika NIS dikosongkan, keluaran tidak menampilkan NIS lama. Uji dengan identitas sintetis tersedia di `scripts/test-report-ui.tsx` dan `scripts/test-accounting-report-export.ts`. Rapor lama tanpa identitas penerbitan tetap memakai data saat ini.
