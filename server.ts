@@ -66,6 +66,8 @@ import {
   transitionCommunicationDirectMessage,
   transitionCommunicationTicket,
   upsertCommunicationTemplate,
+  listCommunicationPrivacyRequests,
+  recordCommunicationPrivacyRequest,
 } from "./src/server/communicationOps";
 import {
   getTenantSystemSettings,
@@ -6296,6 +6298,29 @@ async function startServer() {
     } catch (error) {
       return communicationRouteError(res, error);
     }
+  });
+
+  app.get("/api/communication/privacy-requests", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!communicationRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadCommunicationActor(uid);
+      return res.json(await listCommunicationPrivacyRequests(actor.tenantId, actor, Number(req.query.offset || 0)));
+    } catch (error) { return communicationRouteError(res, error); }
+  });
+
+  app.post("/api/communication/privacy-requests", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!communicationRuntimeEnabled) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadCommunicationActor(uid);
+      const result = await recordCommunicationPrivacyRequest(actor.tenantId, actor, req.body || {});
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return communicationRouteError(res, error); }
   });
 
   app.post("/api/communication/tickets", requireAuth, async (req, res) => {

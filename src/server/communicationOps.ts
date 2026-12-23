@@ -53,6 +53,55 @@ function mapRpcError(error: any): never {
   throw new CommunicationStoreError(503, "Layanan komunikasi operasional belum dapat diproses.");
 }
 
+function requirePrivacyAccess(actor: StoredUserProfile) {
+  if (!["Admin", "SuperAdmin"].includes(actor.role)
+    || !can(actor, "communication.tab.privacy-requests")
+    || !can(actor, "communication.action.manage-privacy-requests")) {
+    throw new CommunicationStoreError(403, "Akses permintaan hak data tidak diberikan.");
+  }
+}
+
+export async function listCommunicationPrivacyRequests(tenantId: string, actor: StoredUserProfile, offset: number) {
+  requirePrivacyAccess(actor);
+  const tenant = await resolveTenantUuid(tenantId);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) throw new CommunicationStoreError(400, "Halaman tidak valid.");
+  const result = await client().from("communication_privacy_requests")
+    .select("id,case_reference,request_type,status,created_at,updated_at")
+    .eq("tenant_id", tenant).order("created_at", { ascending: false }).order("id")
+    .range(offset, offset + 100);
+  if (result.error) mapRpcError(result.error);
+  const rows = (result.data || []).slice(0, 100);
+  const events = rows.length ? await client().from("communication_privacy_request_events")
+    .select("request_id,status,actor_user_id,created_at").eq("tenant_id", tenant)
+    .in("request_id", rows.map(row => row.id)).order("created_at").order("id") : { data: [], error: null };
+  if (events.error) mapRpcError(events.error);
+  return { requests: rows.map(row => ({ ...row, events: (events.data || []).filter(event => event.request_id === row.id) })),
+    hasMore: (result.data || []).length > 100 };
+}
+
+export async function recordCommunicationPrivacyRequest(tenantId: string, actor: StoredUserProfile, input: Row) {
+  requirePrivacyAccess(actor);
+  const tenant = await resolveTenantUuid(tenantId);
+  if (!isUuid(String(input.requestKey || "")) || (input.id != null && !isUuid(String(input.id)))) {
+    throw new CommunicationStoreError(400, "Kode permintaan tidak valid.");
+  }
+  const { data, error } = await client().rpc("record_communication_privacy_request", {
+    p_tenant: tenant, p_actor: actor.uid, p_request_key: input.requestKey,
+    p_case_reference: input.id ? null : String(input.caseReference || "").trim().toUpperCase(),
+    p_request_type: input.id ? null : String(input.requestType || ""),
+    p_id: input.id || null, p_status: input.id ? String(input.status || "") : null,
+  });
+  if (error) {
+    const code = String(error.code || "");
+    if (code === "42501") throw new CommunicationStoreError(403, "Akses permintaan hak data tidak diberikan.");
+    if (code === "P0002") throw new CommunicationStoreError(404, "Permintaan hak data tidak ditemukan.");
+    if (["23505", "23514"].includes(code)) throw new CommunicationStoreError(409, "Referensi sudah digunakan atau perubahan status tidak diizinkan.");
+    if (["22023", "22P02"].includes(code)) throw new CommunicationStoreError(400, "Data permintaan hak data tidak valid.");
+    throw new CommunicationStoreError(503, "Permintaan hak data belum dapat diproses.");
+  }
+  return data as { id: string; alreadyApplied: boolean };
+}
+
 export async function listCommunicationOps(tenantId: string, actor: StoredUserProfile) {
   const tenantUuid = await resolveTenantUuid(tenantId);
   const canReadHelpdesk = can(actor, "communication.tab.helpdesk");

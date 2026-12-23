@@ -12,11 +12,13 @@ import { ERPSectionNavigation, groupERPSections } from "../components/ERPSection
 import { isRolePermissionAllowed } from "../rbac";
 import { canQueueCommunicationTicket, queueCommunicationTicket, TICKET_CATEGORIES } from "../lib/offlineCommunicationTickets";
 import { offlineDeviceEnabled } from "../lib/offlineOutbox";
+import { CommunicationPrivacyWorkspace } from "../components/CommunicationPrivacyWorkspace";
 
-type CommunicationTab = "announcements" | "helpdesk" | "messages" | "permits" | "templates";
+type CommunicationTab = "announcements" | "helpdesk" | "messages" | "permits" | "templates" | "privacy-requests";
 const COMMUNICATION_TABS: Array<{ id: CommunicationTab; label: string }> = [
   { id: "announcements", label: "Pengumuman" },
   { id: "helpdesk", label: "Bantuan & Helpdesk" },
+  { id: "privacy-requests", label: "Permintaan hak data" },
   { id: "messages", label: "Pesan Langsung" },
   { id: "permits", label: "Perizinan" },
   { id: "templates", label: "Templat" },
@@ -186,7 +188,7 @@ export function SupabaseCommunicationHub() {
   const canUpdateMessage = isRolePermissionAllowed(role, "communication.action.update-message-status", user?.modulePermissions);
   const canAcknowledgeAnnouncement = isRolePermissionAllowed(role, "communication.action.acknowledge-announcement", user?.modulePermissions);
   const canReadAnnouncements = isRolePermissionAllowed(role, "communication.tab.announcements", user?.modulePermissions);
-  const visibleCommunicationTabs = COMMUNICATION_TABS.filter((item) => isRolePermissionAllowed(
+  const visibleCommunicationTabs = COMMUNICATION_TABS.filter((item) => (item.id !== "privacy-requests" || role === "Admin" || role === "SuperAdmin") && isRolePermissionAllowed(
     role,
     item.id === "permits" ? "boarding.tab.permits" : `communication.tab.${item.id}`,
     user?.modulePermissions,
@@ -533,7 +535,7 @@ export function SupabaseCommunicationHub() {
       {!visibleCommunicationTabs.length && <ERPFeatureStatus title="Akses belum tersedia" description="Akun ini belum memiliki izin untuk bagian Pusat Komunikasi." />}
       <ERPSectionNavigation label="Bagian Pusat Komunikasi" value={effectiveTab || ""}
         items={groupERPSections(visibleCommunicationTabs, { "Komunikasi": ["announcements", "messages", "templates"],
-          "Layanan": ["helpdesk", "permits"] })}
+          "Layanan": ["helpdesk", "permits", "privacy-requests"] })}
         onChange={(id) => { setTab(id as CommunicationTab); setComposeOpen(false); setMigrationPreview(null); setError(""); setNotice(""); }}>
       {effectiveTab === "announcements" && <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">Pantau pengumuman dan konfirmasi baca penerima.</div>}
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
@@ -551,6 +553,7 @@ export function SupabaseCommunicationHub() {
           : <div className="p-12 text-center"><Megaphone className="mx-auto h-8 w-8 text-slate-300" /><h2 className="mt-3 font-medium text-slate-800 dark:text-slate-200">Belum ada pengumuman</h2><p className="mt-1 text-sm text-slate-500">Pengumuman yang ditujukan kepada pesantren ini akan tampil di sini.</p></div>}
       </section>}
 
+      {effectiveTab === "privacy-requests" && <CommunicationPrivacyWorkspace />}
       {effectiveTab === "helpdesk" && <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           {opsLoading ? <div className="p-4"><ERPLoadingSkeleton variant="list" label="Memuat tiket…" rows={4} /></div>

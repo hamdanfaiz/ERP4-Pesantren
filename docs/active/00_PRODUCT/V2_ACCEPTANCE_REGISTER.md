@@ -42,7 +42,7 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 | 26. Komunikasi dan portal wali | Terbitkan pengumuman, tinjau status pengiriman dan akses wali ke santri terkait sesuai persetujuan. | `scripts/test-academic-alumni-communication-uat-http.mjs`<br>`scripts/test-communication-email.ts` | Terbuka |
 | 27. Integrasi | Uji notifikasi penyedia di sandbox dengan tanda tangan valid, pengulangan dan rekonsiliasi pembayaran. | `scripts/test-payment-gateway.ts`<br>`scripts/test-payment-gateway-browser.mjs` | Terbuka |
 | 28. Analitik dan AI | Periksa sumber dan cakupan ringkasan, bandingkan proyeksi dengan data uji, lalu uji penolakan akses. | `scripts/test-intelligence-rbac-uat-http.mjs`<br>`scripts/test-dashboard-finance-trend.mjs` | Terbuka |
-| 29. Helpdesk, audit dan kepatuhan | Kelola tiket, telusuri audit dan uji proses permintaan hak subjek sesuai kebijakan retensi. | `src/server/communicationOps.ts`<br>`docs/active/00_PRODUCT/COMMERCIAL_READINESS.md` | Terbuka |
+| 29. Helpdesk, audit dan kepatuhan | Kelola tiket, telusuri audit dan uji proses permintaan hak subjek sesuai kebijakan retensi. | `src/server/communicationOps.ts`<br>`supabase/tests/communication_privacy_requests.test.sql`<br>`docs/active/00_PRODUCT/COMMERCIAL_READINESS.md` | Terbuka |
 
 ## Gerbang lintas area
 
@@ -53,6 +53,8 @@ Persentase pengembangan dihitung dari area yang lulus pengembangan dibagi area y
 5. Selesaikan keputusan kanal, penyedia, perangkat dan kebijakan yang berlaku. Catat persetujuan penundaan serta semua temuan kritis sebelum penutupan.
 
 ## Bukti terakhir
+
+Pusat Komunikasi menyediakan pencatatan permintaan hak data dengan referensi internal, jenis permintaan dan riwayat status. Akses dibatasi ke Admin berizin pada tenant aktif. Verifikasi identitas, pemenuhan permintaan dan retensi mengikuti kebijakan lembaga. Pencatatan status tidak menjalankan penghapusan data secara otomatis. Penerimaan lembaga tetap terbuka.
 
 [PR #562](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/562) menambah pengaturan widget per akun dan tenant. CI [database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51186449259) dan [replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51186449260) lulus. Penerimaan pada lembaga pilot tetap perlu dicatat.
 
