@@ -8,6 +8,7 @@ import {
   type DocumentListFilters,
 } from "./supabaseDocumentFilters";
 import type { DocumentReadAccess } from "./documentPermissions";
+import { hasUnresolvedLetterFields, invalidLetterTemplateFields } from "../lib/documentLetterTemplateFields";
 
 const BUCKET = "erp4-private-document-attachments";
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
@@ -127,6 +128,7 @@ export async function saveSupabaseDocumentLetter(tenantId: string, actorId: stri
   if (input.templateId != null && (!isUuid(input.templateId) || !Number.isSafeInteger(input.templateVersion) || Number(input.templateVersion) < 1)) {
     throw new SupabaseDocumentError(400, "Referensi templat tidak valid.");
   }
+  if (hasUnresolvedLetterFields(input.body)) throw new SupabaseDocumentError(400, "Lengkapi kolom templat sebelum menyimpan surat.");
   if (input.headerUnitId != null && !isUuid(input.headerUnitId)) throw new SupabaseDocumentError(400, "Kop unit tidak valid.");
   if (input.signerId != null && !isUuid(input.signerId)) throw new SupabaseDocumentError(400, "Penandatangan tidak valid.");
   const { data, error } = await getClient().rpc("save_tenant_letter_with_signatory", {
@@ -191,6 +193,7 @@ export async function saveSupabaseLetterTemplate(tenantId: string, actorId: stri
     throw new SupabaseDocumentError(400, "Data templat surat tidak valid.");
   }
   const name = requiredText(input.name, 120, "Nama templat");
+  if (invalidLetterTemplateFields(input.body).length) throw new SupabaseDocumentError(400, "Kolom templat surat tidak valid.");
   if (name.length < 2) throw new SupabaseDocumentError(400, "Nama templat minimal dua karakter.");
   const { data, error } = await getClient().rpc("save_tenant_letter_template", {
     p_tenant_id: tenantId, p_actor_id: actorId, p_role: documentDbRole(role), p_template_id: input.id,

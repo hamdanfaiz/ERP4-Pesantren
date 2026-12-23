@@ -44,6 +44,8 @@ Dokumen ini menjelaskan implementasi ERP4 saat ini. Hindari mengacu pada rencana
 
 # Penandatangan surat keluar
 
+Templat surat lembaga dapat menyisipkan nomor, tanggal, perihal, pengirim dan penerima dari metadata surat keluar. Pilih kolom pada pengelola templat, lalu terapkan templat pada surat. Kolom yang datanya belum tersedia perlu dilengkapi sebelum surat disimpan. Isi hasil pengisian disimpan pada versi surat sehingga cetak ulang mempertahankan isi yang disetujui.
+
 Administrator dapat memberi izin **Penetapan sebagai penandatangan surat** pada akun Admin aktif yang berwenang. Akun pemilih memerlukan izin **Pemilihan penandatangan surat**. Daftar dibatasi ke lembaga dan unit kop yang dipilih. Akun yang ditetapkan muncul pada pilihan surat keluar.
 
 Nama dan identitas penandatangan disimpan pada versi surat. Pratinjau, cetak, dan PDF menyediakan tempat tanda tangan manual. Persetujuan surat tetap dicatat terpisah. Pengaturan ini belum menyediakan tanda tangan elektronik tersertifikasi.

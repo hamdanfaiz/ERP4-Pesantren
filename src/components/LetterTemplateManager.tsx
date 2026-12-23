@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listLetterTemplates, listLetterTemplateHistory, saveLetterTemplate, type TenantLetterTemplate } from "../services/documentLetterTemplates";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { LetterPrintPreview } from "./LetterPrintPreview";
+import { LETTER_TEMPLATE_FIELDS, invalidLetterTemplateFields } from "../lib/documentLetterTemplateFields";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700 disabled:opacity-50";
@@ -17,6 +18,17 @@ export function LetterTemplateManager() {
   const [historyError, setHistoryError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const pending = useRef<{ signature: string; requestId: string } | undefined>(undefined);
+  const bodyInput = useRef<HTMLTextAreaElement>(null);
+  const invalidFields = invalidLetterTemplateFields(draft.body);
+  function insertField(key: string) {
+    const input = bodyInput.current;
+    if (!input) return;
+    const start = input.selectionStart, end = input.selectionEnd, token = "{{" + key + "}}";
+    const body = draft.body.slice(0, start) + token + draft.body.slice(end);
+    if (body.length > 12000) return;
+    setDraft({ ...draft, body });
+    requestAnimationFrame(() => { input.focus(); input.setSelectionRange(start + token.length, start + token.length); });
+  }
   const refresh = async () => setTemplates(await listLetterTemplates());
   useEffect(() => {
     let active = true;
@@ -74,15 +86,22 @@ export function LetterTemplateManager() {
           <input required minLength={2} maxLength={120} className={field} value={draft.name}
             onChange={e => setDraft({ ...draft, name: e.target.value })} /></label>
         <label className="grid gap-1 text-sm">Isi templat
-          <textarea required maxLength={12000} rows={7} className={field} value={draft.body}
+          <textarea ref={bodyInput} required maxLength={12000} rows={7} className={field} value={draft.body}
             onChange={e => setDraft({ ...draft, body: e.target.value })} /></label>
+        <fieldset className="space-y-2 text-sm">
+          <legend className="font-semibold">Sisipkan data surat</legend>
+          <p>Data diisi otomatis saat templat digunakan pada surat keluar.</p>
+          <div className="flex flex-wrap gap-2">{LETTER_TEMPLATE_FIELDS.map(item =>
+            <button key={item.key} type="button" className={button} onClick={() => insertField(item.key)}>{item.label}</button>)}</div>
+          {!!invalidFields.length && <p role="alert">Kolom templat tidak valid. Gunakan pilihan di atas.</p>}
+        </fieldset>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.active}
           onChange={e => setDraft({ ...draft, active: e.target.checked })} />Aktif untuk surat baru</label>
         <details className="space-y-3" onToggle={event => setPreviewOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer text-sm font-semibold">Pratinjau templat</summary>
           {previewOpen && <LetterPrintPreview letterhead={letterhead} title={draft.name} body={draft.body} />}
         </details>
-        <button type="submit" className={button} disabled={busy || draft.name.trim().length < 2 || !draft.body.trim()}>Simpan versi templat</button>
+        <button type="submit" className={button} disabled={busy || draft.name.trim().length < 2 || !draft.body.trim() || !!invalidFields.length}>Simpan versi templat</button>
       </form>}
       {draft.version > 0 && <details className="text-sm">
         <summary className="cursor-pointer font-semibold">Riwayat versi templat</summary>

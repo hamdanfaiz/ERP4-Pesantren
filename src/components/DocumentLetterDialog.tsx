@@ -8,6 +8,7 @@ import { LetterPrintPreview } from "./LetterPrintPreview";
 import { downloadAccountingPdf } from "../utils/accountingReportExport";
 import { printReport } from "../utils/printReport";
 import { listLetterTemplates, type TenantLetterTemplate } from "../services/documentLetterTemplates";
+import { fillLetterTemplate, hasUnresolvedLetterFields } from "../lib/documentLetterTemplateFields";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700 disabled:opacity-50";
@@ -117,11 +118,12 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
 
   const tenantOption = (item: TenantLetterTemplate) => "tenant:" + item.id + ":" + item.version;
   function applyTemplate() {
+    if (!letter) return;
     const item = tenantTemplates.find(t => tenantOption(t) === selection);
-    if (item) { setBody(item.body); setTemplate("custom"); setApplied({ id: item.id, version: item.version }); }
+    if (item) { setBody(fillLetterTemplate(item.body, letter)); setTemplate("custom"); setApplied({ id: item.id, version: item.version }); }
     else if (selection in LETTER_TEMPLATES) {
       const code = selection as LetterTemplate;
-      setBody(LETTER_TEMPLATES[code].body); setTemplate(code); setApplied(null);
+      setBody(fillLetterTemplate(LETTER_TEMPLATES[code].body, letter)); setTemplate(code); setApplied(null);
     }
     setNotice("");
   }
@@ -205,6 +207,9 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
         <label className="block text-sm">Isi surat
           <textarea className={field} rows={10} maxLength={12000} value={body} readOnly={!editable}
             onChange={e => { setBody(e.target.value); setNotice(""); }} /></label>
+        {editable && hasUnresolvedLetterFields(body) && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+          Lengkapi kolom templat yang masih bertanda kurung ganda sebelum menyimpan surat.
+        </p>}
         <details className="space-y-3" onToggle={event => setPreviewOpen(event.currentTarget.open)}>
           <summary className="cursor-pointer text-sm font-semibold">Pratinjau surat</summary>
           <p className="text-xs text-slate-500 dark:text-slate-400">Pratinjau mengikuti isi formulir saat ini.</p>
@@ -214,7 +219,7 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
             recipient={letter.recipient} sender={letter.sender} body={body} approvedBy={letter.approval?.name}
             signatoryName={signatories.find(signer => signer.id === signerId)?.name || (letter.signatory?.id === signerId ? letter.signatory.name : undefined)} />}
         </details>
-        {editable && <button type="button" className={button} disabled={busy || !body.trim() || (!!unitId && !canSelectUnit)
+        {editable && <button type="button" className={button} disabled={busy || !body.trim() || hasUnresolvedLetterFields(body) || (!!unitId && !canSelectUnit)
           || (!!signerId && (!canSelectSignatory || !signersLoaded || !signatories.some(signer => signer.id === signerId)))}
           onClick={() => void save()}>Simpan versi surat</button>}
         {letter.status === "approved" && <div className="flex gap-2">
