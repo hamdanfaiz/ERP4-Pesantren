@@ -321,6 +321,29 @@ try {
       checkedSections.add(name); tabsChecked++;
       if (name === 'Akuntansi') for (const next of await sectionControls()) if (!sectionQueue.includes(next)) sectionQueue.push(next);
     }
+    if (label === 'Facilities' || label === 'Fleet & Logistics') {
+      for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+        await command('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1, mobile: false });
+        const section = label === 'Facilities' ? 'Servis aset' : 'Servis armada';
+        assert.ok(await selectSection(section), section + ' missing.');
+        await waitFor(() => evaluate('Boolean(document.querySelector("main h2") && Array.from(document.querySelectorAll("main button")).some(b => b.textContent.trim() === "Catat servis"))'), 'Maintenance workspace missing.');
+        await click('Catat servis');
+        await waitFor(() => evaluate('Boolean(document.querySelector("main form input[type=date]"))'), 'Maintenance form missing.');
+        assert.ok(await evaluate('(() => { const f = document.querySelector("main form input[type=date]")?.closest("form"); if (!f) return false; const r = f.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; })()'), 'Maintenance form exceeds viewport.');
+        await click('Batal');
+        await waitFor(() => evaluate('!document.querySelector("main form input[type=date]")'), 'Maintenance form did not close.');
+        if (label === 'Fleet & Logistics') {
+          assert.ok(await selectSection('Perjalanan armada'), 'Fleet trips missing.');
+          await click('Catat keberangkatan');
+          await waitFor(() => evaluate('Boolean(document.querySelector("dialog[open] input[type=number]"))'), 'Fleet departure dialog missing.');
+          assert.ok(await evaluate('(() => { const d = document.querySelector("dialog[open]"); const r = d.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && r.height <= innerHeight + 1; })()'), 'Fleet dialog exceeds viewport.');
+          await evaluate('Array.from(document.querySelectorAll("dialog[open] button")).find(b => b.textContent.trim() === "Batal")?.click()');
+          await waitFor(() => evaluate('!document.querySelector("dialog[open]")'), 'Fleet dialog did not close.');
+        }
+        await assertRendered(label + ' / ' + section);
+      }
+      await command('Emulation.clearDeviceMetricsOverride');
+    }
     if (label === 'Facilities') {
       assert.ok(await selectSection('Aset & Inventaris'), 'Facilities asset workspace missing.');
       for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
