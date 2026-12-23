@@ -18,7 +18,7 @@ DECLARE
  t uuid:='b8800000-0000-4000-8000-000000000001';
  a uuid:='b8800000-0000-4000-8000-000000000011';
  b uuid:='b8800000-0000-4000-8000-000000000012';
- e uuid; asset uuid; accum uuid; expense uuid; cash uuid; journal uuid; lines jsonb;
+ e uuid; asset uuid; accum uuid; expense uuid; cash uuid; journal uuid; facility uuid; lines jsonb;
  batch integer; amount integer; i integer; p1 jsonb; p2 jsonb; legacy jsonb; n integer; joined jsonb;
 BEGIN
  e:=(accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_entity','code','AP','name','Aset uji'))->>'id')::uuid;
@@ -28,6 +28,8 @@ BEGIN
  expense:=(accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_account','entityId',e,'code','5100','name','Beban','kind','expense','normalSide','debit','postingAllowed',true))->>'id')::uuid;
  cash:=(accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_account','entityId',e,'code','1100','name','Kas','kind','asset','normalSide','debit','postingAllowed',true))->>'id')::uuid;
  PERFORM accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_period','entityId',e,'name','2027','startsOn','2027-01-01','endsOn','2027-12-31'));
+ INSERT INTO public.tenant_reference_items(tenant_id,domain,name,code,status,description,created_by_user_id,updated_by_user_id)
+ VALUES(t,'ga_asset_category','Aset uji','ASSET-PAGE','active','Kategori uji',a,a);
  FOR batch IN 0..2 LOOP
    amount:=CASE WHEN batch<2 THEN 99 ELSE 7 END;
    SELECT jsonb_agg(jsonb_build_object('accountId',asset,'debit','1','credit','0')) INTO lines FROM generate_series(1,amount);
@@ -35,13 +37,12 @@ BEGIN
    journal:=(accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_journal','entityId',e,'date','2027-01-01','description','Perolehan uji','lines',lines))->>'id')::uuid;
    PERFORM accounting_mutate(t,b,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',e,'id',journal));
    FOR i IN 1..amount LOOP
-     INSERT INTO public.ga_facilities(tenant_id,asset_code,name,acquisition_value,status,client_request_id,created_by,updated_by)
-       VALUES(t,'AP-'||lpad((batch*99+i)::text,3,'0'),'Aset uji',1,'active',gen_random_uuid(),a,a);
+     INSERT INTO public.ga_facilities(tenant_id,asset_code,name,category,acquisition_value,status,client_request_id,created_by,updated_by)
+       VALUES(t,'AP-'||lpad((batch*99+i)::text,3,'0'),'Aset uji','Aset uji',1,'active',gen_random_uuid(),a,a) RETURNING id INTO facility;
      INSERT INTO public.accounting_fixed_assets(tenant_id,entity_id,facility_id,basis_journal_id,basis_line,
        asset_account_id,accumulated_account_id,expense_account_id,cost,residual,opening_accumulated,starts_on,
        remaining_months,evidence,status,created_by,approved_by,approved_at)
-       SELECT t,e,g.id,journal,i,asset,accum,expense,1,0,0,'2027-02-01',12,'Dasar uji','approved',a,b,now()
-       FROM public.ga_facilities g WHERE g.tenant_id=t AND g.asset_code='AP-'||lpad((batch*99+i)::text,3,'0');
+       VALUES(t,e,facility,journal,i,asset,accum,expense,1,0,0,'2027-02-01',12,'Dasar uji','approved',a,b,now());
    END LOOP;
  END LOOP;
  p1:=accounting_fixed_asset_rollforward_page(t,a,'admin',e,'2027-02-01','2027-02-28',NULL,NULL);
