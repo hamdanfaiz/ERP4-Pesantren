@@ -39,3 +39,9 @@ CI memakai Supabase lokal terisolasi dan data sintetis. Keberhasilan suatu langk
 Seluruh 29 area memiliki rujukan pemeriksaan. Beberapa langkah mencakup sebagian skenario area, sehingga jumlah rujukan belum menjadi jumlah area yang lulus seluruh kriteria. Penetapan persentase pengembangan memerlukan verifikasi skenario, akses negatif, simpan–baca dan regresi per area. Penerimaan lembaga tetap mengikuti persetujuan pemilik proses pada register.
 
 Gerbang lintas area juga masih mencakup ukuran cetak fisik, pengujian beban sesuai profil lembaga dan keputusan penyedia atau perangkat yang berlaku. Tidak ada perubahan database Production dalam tinjauan ini.
+
+## Pembaruan perjalanan dan servis aset
+
+[PR #609](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/609) menambah riwayat perjalanan armada. [CI database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51428870096) dan [replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51428870227) lulus. [PR #610](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/610) menambah pencatatan servis dan perlindungan perjalanan terbuka. [CI database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51434969735) dan [replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51434969949) lulus.
+
+[PR #611](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/611) memeriksa navigasi serta pembukaan dan penutupan formulir pada viewport desktop dan seluler. [CI](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51439283353) lulus. Ketiga PR telah digabung ke main. Uji otomatis memakai lingkungan terisolasi dan data sintetis. Penerapan migrasi di lingkungan pelanggan serta penerimaan pengelola aset tetap memerlukan bukti terpisah.
