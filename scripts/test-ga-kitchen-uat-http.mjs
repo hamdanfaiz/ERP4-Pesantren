@@ -104,6 +104,18 @@ try {
   const snapshot = await call('/api/ga/kitchen', token);
   assert.equal(Number(snapshot.inventory.find(i => i.id === inventory.id).quantity), 4);
   assert.equal(snapshot.plans.find(p => p.id === plan.id).status, 'produced');
+  const actualPlan = await mutate({ action: 'plan', recipeId: recipe.id, date: '2026-12-22', meal: 'lunch', portions: 2 });
+  const actual = { action: 'produce-actual', planId: actualPlan.id, actualPortions: 1,
+    items: [{ itemId: inventory.id, quantity: 2 }], reason: 'Porsi aktual lebih sedikit' };
+  const actualKey = randomUUID();
+  await mutate(actual, randomUUID(), denied, 403);
+  await mutate(actual, actualKey);
+  assert.equal((await mutate(actual, actualKey)).alreadyApplied, true);
+  const actualSnapshot = await call('/api/ga/kitchen', token);
+  assert.equal(Number(actualSnapshot.inventory.find(i => i.id === inventory.id).quantity), 2);
+  assert.equal(actualSnapshot.productions.find(p => p.planId === actualPlan.id).actualPortions, 1);
+  assert.equal(actualSnapshot.productions.find(p => p.planId === actualPlan.id).reason, actual.reason);
+  assert.equal((await call('/api/ga/kitchen', outsider)).productions.length, 0);
   console.log('Dapur HTTP UAT passed: recipe, plan, stock, replay and tenant permissions.');
 } finally {
   server?.kill();

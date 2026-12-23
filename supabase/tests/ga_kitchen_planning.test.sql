@@ -53,5 +53,26 @@ SELECT is((SELECT quantity FROM ga_inventory_items WHERE id='e8460000-0000-4000-
 SELECT is((pg_temp.kitchen('e8460000-0000-4000-8000-000000000202',jsonb_build_object('action','produce','planId',plan))->>'alreadyApplied')::boolean,true,'production replay idempotent') FROM kitchen_test;
 SELECT ok(pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','cancel','planId',big_plan)) IS NOT NULL,'planned menu can be cancelled') FROM kitchen_test;
 SELECT throws_ok($q$SELECT pg_temp.kitchen(gen_random_uuid(),jsonb_build_object('action','cancel','planId',plan)) FROM kitchen_test$q$,'23514',NULL,'produced menu cannot be cancelled');
+CREATE FUNCTION pg_temp.actual(req uuid,p jsonb) RETURNS jsonb LANGUAGE sql AS $$
+ SELECT public.ga_kitchen_produce_actual('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','admin',req,p)
+$$;
+ALTER TABLE kitchen_test ADD COLUMN actual_plan uuid, ADD COLUMN actual_payload jsonb;
+UPDATE kitchen_test SET actual_plan=(pg_temp.kitchen(gen_random_uuid(),jsonb_build_object(
+ 'action','plan','recipeId',recipe,'date','2026-12-23','meal','lunch','portions',2))->>'id')::uuid;
+UPDATE kitchen_test SET actual_payload=jsonb_build_object('action','produce-actual','planId',actual_plan,'actualPortions',1,
+ 'items',jsonb_build_array(jsonb_build_object('itemId','e8460000-0000-4000-8000-000000000101','quantity',2),
+ jsonb_build_object('itemId','e8460000-0000-4000-8000-000000000102','quantity',0)),'reason','Porsi aktual lebih sedikit');
+SELECT ok(NOT has_function_privilege('authenticated','public.ga_kitchen_produce_actual(uuid,uuid,text,uuid,jsonb)','EXECUTE'),'browser cannot record actual production');
+SELECT ok(has_function_privilege('service_role','public.ga_kitchen_produce_actual(uuid,uuid,text,uuid,jsonb)','EXECUTE'),'server can record actual production');
+SELECT throws_ok($q$SELECT pg_temp.actual(gen_random_uuid(),actual_payload||'{"reason":""}') FROM kitchen_test$q$,'22023',NULL,'variance requires reason');
+SELECT throws_ok($q$SELECT pg_temp.actual(gen_random_uuid(),jsonb_set(actual_payload,'{items}',(actual_payload->'items')-1)) FROM kitchen_test$q$,'22023',NULL,'missing ingredient rejected');
+SELECT throws_ok($q$SELECT pg_temp.actual(gen_random_uuid(),jsonb_set(actual_payload,'{items,1}',actual_payload->'items'->0)) FROM kitchen_test$q$,'22023',NULL,'duplicate ingredient rejected');
+SELECT throws_ok($q$SELECT pg_temp.actual(gen_random_uuid(),jsonb_set(actual_payload,'{items,0,quantity}','8')) FROM kitchen_test$q$,'23514',NULL,'insufficient actual stock rejected');
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE id='e8460000-0000-4000-8000-000000000101' AND tenant_id='e8460000-0000-4000-8000-000000000001'),7,'failed actual production leaves stock unchanged');
+SELECT ok(pg_temp.actual('e8460000-0000-4000-8000-000000000203',actual_payload) IS NOT NULL,'actual production recorded') FROM kitchen_test;
+SELECT is((pg_temp.actual('e8460000-0000-4000-8000-000000000203',actual_payload)->>'alreadyApplied')::boolean,true,'actual production replay idempotent') FROM kitchen_test;
+SELECT throws_ok($q$SELECT pg_temp.actual('e8460000-0000-4000-8000-000000000203',actual_payload||'{"reason":"Berubah"}') FROM kitchen_test$q$,'23505',NULL,'changed actual replay rejected');
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE id='e8460000-0000-4000-8000-000000000101' AND tenant_id='e8460000-0000-4000-8000-000000000001'),5,'actual consumption deducted once');
+SELECT is((SELECT payload->>'reason' FROM ga_kitchen_events WHERE request_id='e8460000-0000-4000-8000-000000000203' AND tenant_id='e8460000-0000-4000-8000-000000000001'),'Porsi aktual lebih sedikit','variance reason retained for audit');
 SELECT * FROM finish();
 ROLLBACK;
