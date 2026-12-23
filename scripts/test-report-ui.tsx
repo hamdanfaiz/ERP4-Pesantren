@@ -71,6 +71,8 @@ assert.equal(academicScoreSummary([]), undefined);
 assert.throws(() => academicScoreSummary([{ ...scored.lines[0], score: 101 }]));
 assert.throws(() => academicScoreSummary([{ ...scored.lines[0], score: NaN }]));
 const previewTable = academicReportCardPreviewTable({ ...scored, status: "draft" }, "Semester 1");
+assert.deepEqual(previewTable.rows.map(row => row[2].text), ["Formatif", "Formatif", "Sumatif", "Sumatif"]);
+assert.deepEqual(academicClassReportTable([scored], "Semester 1", "VII").rows.map(row => row[4].text), ["Formatif", "Formatif", "Sumatif", "Sumatif"]);
 assert.deepEqual(previewTable.sections, [summary]);
 const previewMarkup = renderToStaticMarkup(<AcademicReportCardPreview table={previewTable} published={false} onClose={() => {}} />);
 assert.match(previewMarkup, /Rata-rata penilaian per mata pelajaran/);
