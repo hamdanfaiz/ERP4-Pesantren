@@ -57,6 +57,12 @@ untuk melihat nominal setiap bulan. Total bulanan dicocokkan dengan total lapora
 PDF dan Excel menyertakan rincian ini untuk laporan yang memiliki data bulanan.
 Laporan lama yang telah disetujui tetap menggunakan snapshot saat diterbitkan.
 
+Pratinjau yang terbuka diperbarui otomatis sekitar 30–36 detik saat koneksi
+normal. Saat koneksi gagal, aplikasi memperjarang percobaan hingga lima menit
+dan mencoba lagi ketika halaman kembali aktif. Periksa waktu pembacaan terakhir
+dan gunakan **Perbarui laporan** untuk mencoba segera. Cetak, unduh, dan simpan
+menunggu pembacaan yang berhasil setelah kegagalan.
+
 1. Pada Laporan Keuangan, pilih templat yang disetujui, periode, unit dan dana.
    Periksa keseimbangan, pemetaan serta arus kas pada pratinjau. Isi catatan
    pendukung, simpan laporan, lalu minta pengguna lain menyetujuinya.

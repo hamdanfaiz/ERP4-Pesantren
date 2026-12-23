@@ -8,6 +8,19 @@ import "../../src/index.css";
 
 const result = document.createElement("output");
 result.id = "test-result"; result.textContent = "pending"; document.body.append(result);
+// Drive long refresh timers without waiting in the browser test.
+const nativeTimeout = window.setTimeout.bind(window), nativeClear = window.clearTimeout.bind(window);
+const polls = new Map<number, { delay: number; run: () => void }>();
+window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: any[]) => {
+  if (typeof handler === "function" && delay !== undefined && delay >= 30_000 && delay <= 300_000) {
+    const id = nativeTimeout(() => {}, 600_000);
+    polls.set(id, { delay, run: () => { window.clearTimeout(id); handler(...args); } });
+    return id;
+  }
+  return nativeTimeout(handler, delay, ...args);
+}) as typeof window.setTimeout;
+window.clearTimeout = (id?: number) => { if (id !== undefined) polls.delete(id); nativeClear(id); };
+const nextPoll = () => [...polls.values()].at(-1);
 supabase.auth.getSession = async () => ({ data: { session: { access_token: "test", user: { id: "test" } } }, error: null }) as any;
 const originalFetch = window.fetch.bind(window);
 let fail = false, noTemplates = false, missingMapping = false, mappingReads = 0, reads = 0, ledgerReads = 0, lastUnit = "";
@@ -71,6 +84,15 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     stage = "automatic preview"; await wait(() => !!button("Cetak laporan"));
     if (Number(reads) !== 1) throw Error("Selected scope must load exactly once automatically");
     if (button("Cetak laporan").matches(":disabled")) throw Error("Fresh output disabled");
+    stage = "polling backoff";
+    await wait(() => !!nextPoll());
+    if (nextPoll().delay < 30_000 || nextPoll().delay > 36_000) throw Error("Invalid normal polling delay");
+    fail = true; nextPoll().run();
+    await wait(() => !!document.body.textContent?.includes("Pembaruan gagal.") && !!nextPoll());
+    if (nextPoll().delay < 60_000 || nextPoll().delay > 72_000) throw Error("Missing failure backoff");
+    fail = false; nextPoll().run();
+    await wait(() => !document.body.textContent?.includes("Pembaruan gagal.") && !!nextPoll());
+    if (nextPoll().delay > 36_000) throw Error("Recovery did not reset backoff");
     stage = "monthly chart";
     const month = document.querySelector<HTMLSelectElement>('select[aria-label="Bulan laporan"]')!;
     if (!month || month.value !== "2026-02-01") throw Error("Latest month not selected");
@@ -181,6 +203,17 @@ const button = (text: string) => [...document.querySelectorAll("button")].find(b
     stage = "prerequisites";
     await wait(() => !!document.body.textContent?.includes("Belum ada templat disetujui."));
     if (!document.body.textContent?.includes("Pilih periode pada bagian Akuntansi.")) throw Error("Missing period guidance");
+    stage = "initial failure retry";
+    noTemplates = false; fail = true; renderReport(true, "retry");
+    await wait(() => !!document.querySelector("option[value='t']"));
+    const retrySelect = document.querySelector("select")!;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(retrySelect, "t");
+    retrySelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await wait(() => !!document.body.textContent?.includes("Koneksi gagal") && !!nextPoll());
+    fail = false; nextPoll().run();
+    await wait(() => !!button("Cetak laporan") && !button("Cetak laporan").matches(":disabled"));
     result.textContent = "passed";
-  } catch (e) { result.textContent = stage + ": " + String(e) + " buttons=" + [...document.querySelectorAll("button")].map(b=>b.textContent?.trim()).join("|"); }
+  } catch (e) { result.textContent = stage + ": " + String(e) + " selects=" + [...document.querySelectorAll("select")].map(s => s.value).join("|")
+    + " polls=" + [...polls.values()].map(p => p.delay).join("|") + " alerts=" + [...document.querySelectorAll('[role="alert"]')].map(a => a.textContent).join("|")
+    + " buttons=" + [...document.querySelectorAll("button")].map(b=>b.textContent?.trim()).join("|"); }
 })();
