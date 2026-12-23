@@ -11,7 +11,7 @@ export function canOpenKitchen(role: UserRole, permissions?: Record<string, bool
 
 export function canOpenFleet(role: UserRole, permissions?: Record<string, boolean> | null) {
   return (role === "Admin" || role === "SuperAdmin") && isModuleAccessible(role, "ga", permissions)
-    && isRolePermissionAllowed(role, "ga.tab.facilities", permissions);
+    && isRolePermissionAllowed(role, "ga.tab.fleet", permissions);
 }
 
 export function fleetAssetCategories<T extends { code: string; status: string }>(categories: T[]): T[] {

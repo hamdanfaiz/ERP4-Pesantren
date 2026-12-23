@@ -14,7 +14,7 @@ const FacilityOps = lazy(() => import("./SupabaseBoardingFacilityOpsManager").th
 const Procurement = lazy(() => import("../components/GaProcurementWorkspace").then(module => ({ default: module.GaProcurementWorkspace })));
 
 type Tab = "master" | "maintenance" | "assets" | "booking" | "procurement" | "housekeeping";
-type Facility = { id: string; asset_code: string; name: string; category: string; category_reference_id: string | null; location: string; condition: string; status: string; custodian: string };
+type Facility = { id: string; asset_code: string; name: string; category: string; category_reference_id: string | null; location: string; condition: string; status: string; custodian: string | null };
 type InventoryItem = { id: string; item_code: string; name: string; category: string; quantity: number; minimum_quantity: number; unit: string; location: string; stockStatus: string };
 type Movement = { id: string; itemName: string; reason: string; quantity_delta: number; balance_after: number; created_at: string };
 type GaSnap = { facilities: Facility[]; inventory: InventoryItem[]; movements: Movement[]; assetCategories: { id: string; code: string; name: string; status: string }[] };
@@ -50,14 +50,14 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
   const [transportCategory, setTransportCategory] = useState("");
   const [restockQty, setRestockQty] = useState<Record<string, string>>({});
   const refresh = useCallback(async () => {
-    const result = await requestGa("/api/ga/assets-snapshot");
+    const result = await requestGa(mode === "fleet" ? "/api/ga/fleet" : "/api/ga/assets-snapshot");
     setSnapshot({
       facilities: Array.isArray(result.facilities) ? result.facilities : [],
       inventory: Array.isArray(result.inventory) ? result.inventory : [],
       movements: Array.isArray(result.movements) ? result.movements : [],
       assetCategories: Array.isArray(result.assetCategories) ? result.assetCategories : [],
     });
-  }, []);
+  }, [mode]);
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -106,17 +106,26 @@ function GaLinkedPanel({ mode, canAdjustStock }: { mode: "procurement" | "fleet"
   }
 
   if (mode === "fleet") {
-    const activeAssets = transportAssets(snapshot.facilities, transportCategory);
+    const activeAssets = transportCategory ? transportAssets(snapshot.facilities, transportCategory)
+      : snapshot.facilities.filter(item => String(item.status || "").toLowerCase() !== "disposed");
     return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
       <div><h2 className="text-lg font-semibold text-slate-900 dark:text-white">Aset transportasi & logistik</h2><p className="mt-1 text-sm text-slate-500">Aset terhubung ke kategori Kendaraan atau Logistik pada katalog Facilities.</p></div>
       <label className="grid gap-1 text-sm">Kategori aset<select value={transportCategory} onChange={e => setTransportCategory(e.target.value)}
         className="rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
-        <option value="">Pilih kategori transportasi atau logistik</option>
+        <option value="">Semua kategori transportasi dan logistik</option>
         {fleetAssetCategories(snapshot.assetCategories).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select></label>
-      {transportCategory && <div className="grid gap-3 sm:grid-cols-2"><Metric label="Aset terdaftar" value={activeAssets.length} /><Metric label="Kondisi selain baik" value={activeAssets.filter((item) => item.condition !== "Baik").length} /></div>}
-      {activeAssets.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">{transportCategory ? "Belum ada aset dalam kategori ini." : "Pilih kategori untuk melihat aset."}</p>
-        : <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10"><table className="w-full min-w-[700px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Aset</th><th className="px-4 py-3">Kategori</th><th className="px-4 py-3">Lokasi / penanggung jawab</th><th className="px-4 py-3">Kondisi</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{activeAssets.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.asset_code}</div></td><td className="px-4 py-3">{item.category}</td><td className="px-4 py-3">{item.location}<div className="text-xs text-slate-400">{item.custodian || "—"}</div></td><td className="px-4 py-3">{item.condition}</td></tr>)}</tbody></table></div>}
+      <div className="grid gap-3 sm:grid-cols-2"><Metric label="Aset terdaftar" value={activeAssets.length} /><Metric label="Kondisi selain baik" value={activeAssets.filter((item) => item.condition !== "Baik").length} /></div>
+      {activeAssets.length === 0 ? <p className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-white/15">Belum ada aset dalam kategori ini.</p>
+        : <>
+          <div className="grid gap-3 md:hidden">{activeAssets.map(item => <article key={item.id}
+            className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-white/10">
+            <strong>{item.name}</strong><p className="text-xs text-slate-500">{item.asset_code} · {item.category}</p>
+            <p className="text-sm">{item.location} · {item.condition}</p>
+            {item.custodian && <p className="text-sm text-slate-500">{item.custodian}</p>}
+          </article>)}</div>
+          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10 md:block"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-white/5"><tr><th className="px-4 py-3">Aset</th><th className="px-4 py-3">Kategori</th><th className="px-4 py-3">Lokasi / penanggung jawab</th><th className="px-4 py-3">Kondisi</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-white/5">{activeAssets.map((item) => <tr key={item.id}><td className="px-4 py-3 font-medium">{item.name}<div className="text-xs text-slate-400">{item.asset_code}</div></td><td className="px-4 py-3">{item.category}</td><td className="px-4 py-3">{item.location}<div className="text-xs text-slate-400">{item.custodian || "—"}</div></td><td className="px-4 py-3">{item.condition}</td></tr>)}</tbody></table></div>
+        </>}
     </section>;
   }
 

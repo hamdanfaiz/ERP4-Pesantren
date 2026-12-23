@@ -33,6 +33,24 @@ type GeneralAffairsSnapshotInput = {
   inventoryUnits?: Array<Record<string, any>>;
 };
 
+/** Fleet exposes only transport categories and their assets. */
+export function projectFleetSnapshot(snapshot: GeneralAffairsSnapshotInput, role: UserRole,
+  permissions?: Record<string, boolean> | null) {
+  if (!isRolePermissionAllowed(role, "ga.tab.fleet", permissions)) return { facilities: [], assetCategories: [] };
+  const categories = (snapshot.assetCategories || []).filter(item =>
+    item.status === "active" && ["KENDARAAN", "LOGISTIK"].includes(String(item.code)));
+  const ids = new Set(categories.map(item => item.id));
+  const custodian = isRolePermissionAllowed(role, "ga.field.fleet-custodian", permissions);
+  return {
+    assetCategories: categories.map(({ id, code, name, status }) => ({ id, code, name, status })),
+    facilities: (snapshot.facilities || []).filter(item => ids.has(item.category_reference_id)).map(item => ({
+      id: item.id, asset_code: item.asset_code, name: item.name, category: item.category,
+      category_reference_id: item.category_reference_id, location: item.location,
+      custodian: custodian ? item.custodian : null, condition: item.condition, status: item.status,
+    })),
+  };
+}
+
 /** Project each dataset through an allowlist before returning privileged reads. */
 export function projectGeneralAffairsSnapshot(snapshot: GeneralAffairsSnapshotInput, access: GeneralAffairsReadAccess) {
   const projectReference = (item: Record<string, any>) => ({

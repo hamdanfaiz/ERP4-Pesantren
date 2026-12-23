@@ -363,6 +363,7 @@ import {
 import {
   adjustSupabaseGeneralAffairsStock,
   getSupabaseGeneralAffairsSnapshot,
+  getSupabaseFleetSnapshot,
   getGaProcurementSnapshot,
   mutateGaProcurement,
   getGaKitchenSnapshot,
@@ -373,7 +374,7 @@ import {
   manageSupabaseGeneralAffairsInventory,
   SupabaseGeneralAffairsError,
 } from "./src/server/supabaseGeneralAffairs";
-import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot } from "./src/server/generalAffairsPermissions";
+import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot, projectFleetSnapshot } from "./src/server/generalAffairsPermissions";
 import { getCooperativeReadAccess, projectCooperativeSnapshot } from "./src/server/cooperativePermissions";
 import { getDonationReadAccess, projectDonationSnapshot } from "./src/server/donationPermissions";
 import { filterCrmContactsQuery, getCrmReadAccess, projectCrmContactsPage, projectCrmInteractionsPage } from "./src/server/crmPermissions";
@@ -2706,6 +2707,19 @@ async function startServer() {
       if (error instanceof AccountingError) return res.status(error.status).json({ error: error.message });
       return generalAffairsRouteError(res, error);
     }
+  });
+
+  app.get("/api/ga/fleet", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadGeneralAffairsActor(uid);
+      requireGeneralAffairsPermission(actor, "ga.tab.fleet");
+      return res.json(projectFleetSnapshot(await getSupabaseFleetSnapshot(actor.tenantId),
+        actor.role as UserRole, actor.modulePermissions));
+    } catch (error) { return generalAffairsRouteError(res, error); }
   });
 
   app.get("/api/ga/assets-snapshot", limitExpensiveRead, requireAuth, async (req, res) => {

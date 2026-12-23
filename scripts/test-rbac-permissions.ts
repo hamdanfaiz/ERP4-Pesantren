@@ -22,7 +22,7 @@ import { getMarketplaceReadAccess, projectMarketplaceSnapshot } from "../src/ser
 import { getDashboardReadAccess, projectDashboardSnapshot } from "../src/server/dashboardPermissions";
 import { getEnterpriseReadAccess, projectEnterpriseFinanceSnapshot, projectEnterpriseUnmappedFinance, projectEnterpriseUnitsSnapshot } from "../src/server/enterprisePermissions";
 import { getFinanceBudgetReadAccess, projectFinanceBudgetFinanceSnapshot, projectFinanceBudgetSnapshot } from "../src/server/financeBudgetPermissions";
-import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot } from "../src/server/generalAffairsPermissions";
+import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot, projectFleetSnapshot } from "../src/server/generalAffairsPermissions";
 
 const permissionEditorSource = readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8");
 const genericPermissionLabelBlock = permissionEditorSource.match(/const PERMISSION_NAME_LABEL:\s*Record<string, string>\s*=\s*\{([\s\S]*?)\r?\n\};/)?.[1];
@@ -66,7 +66,7 @@ assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visi
 const retiredModule = "ecosystem" as ModuleId;
 
 const generalAffairsPermissionIds = Object.keys(ROLE_PERMISSION_POLICIES).filter((permissionId) => permissionId.startsWith("ga."));
-assert.equal(generalAffairsPermissionIds.length, 22, "the General Affairs permission matrix stays explicit and complete");
+assert.equal(generalAffairsPermissionIds.length, 24, "the General Affairs permission matrix stays explicit and complete");
 assert.equal(isModuleAssignableToRole("Pegawai", "ga"), false, "General Affairs remains outside the operational staff module ceiling");
 for (const permissionId of generalAffairsPermissionIds) {
   assert.equal(isRolePermissionAssignable("Pegawai", permissionId), false);
@@ -1708,8 +1708,28 @@ assert.equal(canOpenKitchen("Admin", { "ga.tab.kitchen": false }), false);
 assert.equal(canOpenKitchen("Pegawai", { ga: true, "ga.tab.inventory": true, "ga.tab.kitchen": true }), false);
 assert.equal(canOpenFleet("Admin"), true);
 assert.equal(canOpenFleet("Admin", { ga: false }), false);
-assert.equal(canOpenFleet("Admin", { "ga.tab.facilities": false }), false);
-assert.equal(canOpenFleet("Pegawai", { ga: true, "ga.tab.facilities": true }), false);
+assert.equal(canOpenFleet("Admin", { "ga.tab.facilities": false }), true);
+assert.equal(canOpenFleet("Admin", { "ga.tab.fleet": false }), false);
+assert.equal(canOpenFleet("Pegawai", { ga: true, "ga.tab.fleet": true }), false);
+const fleetFixture = {
+  assetCategories: [
+    { id: "vehicle", code: "KENDARAAN", name: "Kendaraan", status: "active" },
+    { id: "building", code: "GEDUNG", name: "Gedung", status: "active" },
+    { id: "old", code: "LOGISTIK", name: "Arsip", status: "inactive" },
+  ],
+  facilities: [
+    { id: "car", category_reference_id: "vehicle", custodian: "Petugas", acquisition_value: 100 },
+    { id: "building", category_reference_id: "building", custodian: "Petugas" },
+    { id: "old", category_reference_id: "old" },
+  ],
+};
+const fleet = projectFleetSnapshot(fleetFixture, "Admin", { "ga.tab.facilities": false, "ga.field.fleet-custodian": false });
+assert.deepEqual(fleet.assetCategories.map(c => c.id), ["vehicle"]);
+assert.deepEqual(fleet.facilities.map(a => a.id), ["car"]);
+assert.equal(fleet.facilities[0].custodian, null);
+assert.equal(Object.hasOwn(fleet.facilities[0], "acquisition_value"), false);
+assert.deepEqual(projectFleetSnapshot(fleetFixture, "Admin", { "ga.tab.fleet": false }).facilities, []);
+assert.deepEqual(projectFleetSnapshot(fleetFixture, "Pegawai", { "ga.tab.fleet": true }).facilities, []);
 assert.deepEqual(fleetAssetCategories([{ code: "GEDUNG", status: "active" }, { code: "KENDARAAN", status: "active" },
   { code: "LOGISTIK", status: "active" }, { code: "LOGISTIK", status: "inactive" }]).map(c => c.code), ["KENDARAAN", "LOGISTIK"]);
 const transportFixture = [{ id: "1", category_reference_id: "vehicle", status: "Active" },

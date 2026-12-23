@@ -83,6 +83,16 @@ export async function getSupabaseGeneralAffairsSnapshot(tenantIdentifier: string
   };
 }
 
+export async function getSupabaseFleetSnapshot(tenantIdentifier: string) {
+  const tenantId = await tenantIdFrom(tenantIdentifier);
+  const categories = (await listSupabaseReferenceItems(tenantId, "ga_asset_category"))
+    .filter(item => item.status === "active" && ["KENDARAAN", "LOGISTIK"].includes(item.code));
+  const facilities = categories.length ? await boundedRows("ga_facilities", tenantId,
+    "id,asset_code,name,category,category_reference_id,location,custodian,condition,status",
+    "status.asc,name.asc,id.asc", 5000, { category_reference_id: "in.(" + categories.map(item => item.id).join(",") + ")" }) : [];
+  return { facilities, assetCategories: categories };
+}
+
 export async function getGaProcurementSnapshot(tenantIdentifier: string, actorId: string, role: string, showPrices: boolean) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
   const dbRole = role === "Admin" ? "admin" : role === "SuperAdmin" ? "super_admin" : "";
