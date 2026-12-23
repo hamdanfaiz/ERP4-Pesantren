@@ -218,6 +218,10 @@ jobs:
 
       - name: Verify uploaded card design validation
         run: npm run test:printable-card-designs
+      - name: Verify card print sheet dimensions and pagination
+        run: npx tsx scripts/test-card-print-sheet.ts
+      - name: Verify card print sheets in Chrome
+        run: node scripts/test-card-print-sheet-browser.mjs
 
       - name: Verify module read smoke runner
         run: node scripts/smoke-module-reads.mjs --self-test

@@ -6,6 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { type PrintableCard, walletCardReference } from "../lib/printableCard";
+import { cardPrintSheetPlan, DEFAULT_CARD_PRINT_SHEET, splitCardPrintSheets, type CardPrintSheet } from "../lib/cardPrintSheet";
 import { prepareCardPhoto } from "../lib/printableCardPhoto";
 import { notifyPrintFailure, prepareReportLogo } from "../utils/reportLogo";
 import { CARD_FIELD_LABELS, CARD_LAYOUT_FIELDS, defaultCardLayout, isCardLayout, isWalletCardLayout, prepareCardArtwork, sameCardLayout, type CardLayout, type CardLayoutField } from "../lib/printableCardLayout";
@@ -37,7 +38,8 @@ export const cardStyles = `
   .erp-card-overlay svg, .erp-card-overlay img { width:100%; height:100%; object-fit:contain; }
 `;
 
-export function printCardGrid(grid: HTMLElement) {
+export function printCardGrid(grid: HTMLElement, layout: CardPrintSheet = DEFAULT_CARD_PRINT_SHEET) {
+  if (!cardPrintSheetPlan(layout)) throw new Error("Pengaturan lembar cetak tidak valid.");
   const frame = document.createElement("iframe");
   frame.title = "Cetak kartu";
   frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
@@ -46,7 +48,10 @@ export function printCardGrid(grid: HTMLElement) {
   if (!doc || !win) { frame.remove(); throw new Error("Pratinjau cetak belum tersedia."); }
   doc.open(); doc.write("<!doctype html><html lang='id'><head><meta charset='utf-8'></head><body></body></html>"); doc.close();
   const style = doc.createElement("style");
-  style.textContent = cardStyles + "@page{size:A4 portrait;margin:12mm}body{margin:0} .erp-card-grid{grid-template-columns:repeat(2,85.6mm)} .erp-card{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}";
+  style.textContent = cardStyles + `@page{size:${layout.paper === "A4" ? "A4" : "letter"} portrait;margin:${layout.marginMm}mm}
+    body{margin:0} .erp-card-sheet-label{display:none}
+    .erp-card-sheet + .erp-card-sheet{break-before:page;page-break-before:always}
+    .erp-card{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}`;
   doc.head.appendChild(style); doc.body.appendChild(doc.importNode(grid, true));
   const cleanup = () => frame.remove();
   win.addEventListener("afterprint", cleanup, { once: true });
@@ -56,6 +61,23 @@ export function printCardGrid(grid: HTMLElement) {
       .catch(error => { cleanup(); notifyPrintFailure(error); });
   } else start();
   window.setTimeout(cleanup, 120000);
+}
+
+export function CardSheets({ cards, layout, renderCard, sheetRef }: {
+  cards: PrintableCard[]; layout: CardPrintSheet; renderCard: (card: PrintableCard, index: number) => React.ReactNode;
+  sheetRef: React.Ref<HTMLDivElement>;
+}) {
+  const plan = cardPrintSheetPlan(layout) || cardPrintSheetPlan(DEFAULT_CARD_PRINT_SHEET)!;
+  const sheets = splitCardPrintSheets(cards.map((_, index) => index), plan.capacity);
+  const gap = cardPrintSheetPlan(layout) ? layout.gapMm : DEFAULT_CARD_PRINT_SHEET.gapMm;
+  return <div ref={sheetRef} className="space-y-4 overflow-x-auto">
+    {sheets.map((indices, page) => <div className="erp-card-sheet" key={page}>
+      <p className="erp-card-sheet-label mb-2 text-xs text-slate-500">Lembar {page + 1} dari {sheets.length}</p>
+      <div className="erp-card-grid" style={{ gridTemplateColumns: `repeat(${plan.columns},85.6mm)`, gap: `${gap}mm` }}>
+        {indices.map(index => <React.Fragment key={index}>{renderCard(cards[index], index)}</React.Fragment>)}
+      </div>
+    </div>)}
+  </div>;
 }
 
 export function PrintableCardFace({ card, institution, design, logo, photo, artwork, layout }: { card: PrintableCard; institution: string; design: CardDesign; logo?: string; photo?: string; artwork?: string; layout?: CardLayout }) {
@@ -110,6 +132,8 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
   const [photoError, setPhotoError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [sheetLayout, setSheetLayout] = useState<CardPrintSheet>({ ...DEFAULT_CARD_PRINT_SHEET });
+  const sheetPlan = cardPrintSheetPlan(sheetLayout);
   const [prepared, setPrepared] = useState<{ institution: string; cards: PrintableCard[] }>();
   const [reprinted, setReprinted] = useState<{ institution: string; design: CardDesign; cards: PrintableCard[]; artwork?: string; layout?: CardLayout }>();
   const [history, setHistory] = useState<Array<{ id: string; created_at: string; template_version: number; design: string; cards: PrintableCard[]; request_payload?: { reprintOf?: string } }> | null>(null);
@@ -213,7 +237,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     }
     return () => { active = false; };
   }, [head?.logoUrl]);
-  const valid = !!head && cards.length > 0 && cards.length <= 100
+  const valid = !!head && !!sheetPlan && cards.length > 0 && cards.length <= 100
     && (design !== "custom" || (!!artwork && layoutValid))
     && (design === "custom" || !head.logoUrl || logo?.source === head.logoUrl)
     && !photoBusy && !photoError && Object.values(photos).every(photo => photo.authorized)
@@ -250,7 +274,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
         throw new Error("Pratinjau kartu belum dapat dikonfirmasi.");
       flushSync(() => setPrepared({ institution: batch.institution, cards: batch.cards }));
       if (!grid.current) throw new Error("Pratinjau cetak belum tersedia.");
-      printCardGrid(grid.current);
+      printCardGrid(grid.current, sheetLayout);
       pendingRequest.current = undefined;
       setHistory(null); setHistoryOpen(false);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Pratinjau cetak belum tersedia."); }
@@ -266,7 +290,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     finally { setHistoryBusy(false); }
   }
   async function reprint(originalId: string) {
-    if (printing) return;
+    if (printing || !sheetPlan) return;
     if (pendingReprint.current?.originalId !== originalId)
       pendingReprint.current = { originalId, id: crypto.randomUUID() };
     setPrinting(true); setError("");
@@ -301,7 +325,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
         flushSync(() => setReprinted({ institution: batch.institution, design: batch.design, cards: batch.cards }));
       }
       if (!reprintGrid.current) throw new Error("Pratinjau cetak belum tersedia.");
-      printCardGrid(reprintGrid.current);
+      printCardGrid(reprintGrid.current, sheetLayout);
       pendingReprint.current = undefined;
       setHistory(null); setHistoryOpen(false);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Pratinjau cetak belum tersedia."); }
@@ -372,12 +396,31 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
         <p className="text-xs text-slate-500">Foto hanya digunakan selama dialog cetak ini terbuka.</p>
       </fieldset>}
       {design === "custom" && !artwork && <p className="text-sm text-slate-500">Pilih desain untuk menampilkan pratinjau.</p>}
-      <div ref={grid} className="erp-card-grid overflow-x-auto">
-        {(prepared?.cards || cards).map((card, index) => <PrintableCardFace key={index} card={card} photo={photos[index]?.data} design={design} artwork={artwork?.data} layout={layout} institution={prepared?.institution || head?.name || "Nama lembaga belum tersedia"} logo={logo && logo.source === head?.logoUrl ? logo.data : undefined} />)}
-      </div>
+      <fieldset disabled={printing} className="space-y-2 rounded-lg border border-slate-300 p-3 dark:border-slate-700">
+        <legend className="px-1 text-sm font-semibold">Pengaturan lembar cetak</legend>
+        <div className="flex flex-wrap gap-3">
+          <label className="text-sm">Kertas
+            <select className="ml-2 rounded border bg-white px-2 py-1 text-slate-900" value={sheetLayout.paper}
+              onChange={e => setSheetLayout(old => ({ ...old, paper: e.target.value as CardPrintSheet["paper"] }))}>
+              <option value="A4">A4</option><option value="Letter">Letter</option>
+            </select>
+          </label>
+          {([["marginMm", "Margin (mm)", 30], ["gapMm", "Jarak kartu (mm)", 15]] as const).map(([key, label, max]) =>
+            <label key={key} className="text-sm">{label}
+              <input type="number" min={0} max={max} step="0.5" className="ml-2 w-20 rounded border bg-transparent px-2 py-1"
+                value={Number.isFinite(sheetLayout[key]) ? sheetLayout[key] : ""}
+                onChange={e => { const value = e.target.valueAsNumber; setSheetLayout(old => ({ ...old, [key]: value })); }} />
+            </label>)}
+        </div>
+        {sheetPlan ? <p className="text-xs text-slate-500">{sheetPlan.columns} kolom × {sheetPlan.rows} baris per lembar. Ukuran kartu 85,6 × 54 mm. Pengaturan ini berlaku untuk cetakan saat ini.</p>
+          : <p role="alert" className="text-sm text-rose-600">Masukkan margin 0–30 mm dan jarak 0–15 mm yang muat pada kertas.</p>}
+      </fieldset>
+      <CardSheets cards={prepared?.cards || cards} layout={sheetLayout} sheetRef={grid} renderCard={(card, index) =>
+        <PrintableCardFace card={card} photo={photos[index]?.data} design={design} artwork={artwork?.data} layout={layout}
+          institution={prepared?.institution || head?.name || "Nama lembaga belum tersedia"} logo={logo && logo.source === head?.logoUrl ? logo.data : undefined} />} />
       {reprinted && <div aria-hidden="true" style={{ position: "fixed", left: -10000, top: 0 }}>
-        <div ref={reprintGrid} className="erp-card-grid">{reprinted.cards.map((card, index) =>
-          <PrintableCardFace key={index} card={card} institution={reprinted.institution} design={reprinted.design} artwork={reprinted.artwork} layout={reprinted.layout} />)}</div>
+        <CardSheets cards={reprinted.cards} layout={sheetLayout} sheetRef={reprintGrid} renderCard={card =>
+          <PrintableCardFace card={card} institution={reprinted.institution} design={reprinted.design} artwork={reprinted.artwork} layout={reprinted.layout} />} />
       </div>}
       {(!head || !cards.length || cards.length > 100 || cards.some(c => !c.name.trim() || !c.number.trim() || (c.kind === "wallet" && !walletCardReference(c.walletId || "")))) && <p role="alert" className="text-sm text-rose-600 dark:text-rose-300">Identitas lembaga dan nomor kartu harus tersedia. Maksimal 100 kartu per cetak.</p>}
       {error && <p role="alert">{error}</p>}
@@ -389,7 +432,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
               <summary>{new Date(batch.created_at).toLocaleString("id-ID")} · {batch.cards.length} kartu · {batch.design === "green" ? "Hijau" : batch.design === "blue" ? "Biru" : "Desain unggahan"} v{batch.template_version}{batch.request_payload?.reprintOf ? " · Cetak ulang" : ""}</summary>
               <ul className="mt-2 list-disc pl-5">{batch.cards.map((card, index) => <li key={index}>{card.name} · {card.number}</li>)}</ul>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{batch.design === "custom" ? "Cetak ulang memakai desain tersimpan atau berkas asli. Foto tidak disimpan." : "Menggunakan identitas saat permintaan dibuat. Foto dan logo tidak disimpan."}</p>
-              <button type="button" disabled={printing} onClick={() => void reprint(batch.id)} className="mt-2 rounded border px-3 py-1 disabled:opacity-50">{batch.design === "custom" ? "Cetak ulang dengan desain asli" : "Cetak ulang tanpa foto dan logo"}</button>
+              <button type="button" disabled={printing || !sheetPlan} onClick={() => void reprint(batch.id)} className="mt-2 rounded border px-3 py-1 disabled:opacity-50">{batch.design === "custom" ? "Cetak ulang dengan desain asli" : "Cetak ulang tanpa foto dan logo"}</button>
             </details>)}
         </div>}
       </div>}

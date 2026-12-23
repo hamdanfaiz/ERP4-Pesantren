@@ -16,4 +16,6 @@ Kitchen and Facilities share the existing category and unit reference catalog an
 
 Student and alumni card print previews support PNG/JPEG artwork up to 5 MB. Use a landscape design with the 85.6 × 54 mm card aspect ratio. Position and size each field in percentages, and choose text colors in the preview. Names and numbers remain visible and come from the recorded system identity.
 
-Artwork and photos stay in the browser session. Print history stores placement and the SHA-256 fingerprint of the original artwork. A custom reprint requires the same original artwork file. Photos are not retained. Built-in green and blue designs remain available.
+Authorized users can save artwork and field placement as a versioned design. Print history stores placement and the SHA-256 fingerprint of the original artwork. Reprints use the saved design when available. Older prints can require the original artwork file. Photos stay in the browser session and are not retained. Built-in green and blue designs remain available.
+
+The student, alumni and wallet card dialogs offer A4 and Letter portrait sheets, with configurable margins and spacing. The preview calculates the number of 85.6 × 54 mm cards per sheet and separates batches into pages. The settings apply to the current print or reprint. Use the printer's actual-size setting and check a test sheet before printing a batch.
