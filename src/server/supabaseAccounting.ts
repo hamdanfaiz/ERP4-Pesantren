@@ -137,6 +137,29 @@ export async function accountingDetail(actor: Actor, entity: unknown, journal: u
   if (!isAccountingId(entity) || !isAccountingId(journal)) throw new AccountingError(400, "Identitas jurnal tidak valid.");
   return rpc("accounting_journal_detail", { ...args(actor), p_entity: entity, p_journal: journal });
 }
+
+// The snapshot retains its bounded recent-journal list for existing consumers.
+// This separate read allows authorized users to browse the entire journal history.
+export async function accountingJournalPage(actor: Actor, query: Record<string, unknown>) {
+  const auth = args(actor);
+  const entity = query.entity;
+  const period = optionalId(query.period);
+  const offset = query.offset === undefined ? 0 : Number(query.offset);
+  const search = query.search === undefined ? "" : query.search;
+  const status = query.status === undefined ? "" : query.status;
+  if (!isAccountingId(entity) || !Number.isSafeInteger(offset) || offset < 0 || offset > 2147483547
+    || typeof search !== "string" || search.length > 100
+    || typeof status !== "string" || !["", "draft", "posted"].includes(status)) {
+    throw new AccountingError(400, "Parameter daftar jurnal tidak valid.");
+  }
+  const result = await rpc("accounting_journal_page", {
+    t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity, p: period,
+    off: offset, term: search.trim(), st: status,
+  });
+  const rows: unknown = result.rows;
+  if (!Array.isArray(rows)) throw new AccountingError(503, "Daftar jurnal belum dapat dimuat.");
+  return { rows: rows.slice(0, 100), hasMore: rows.length > 100, offset };
+}
 export async function accountingLedger(actor: Actor, entity: unknown, account: unknown, period: unknown, offset: unknown) {
   const n = Number(offset || 0);
   if (!isAccountingId(entity) || !isAccountingId(account) || !Number.isSafeInteger(n) || n < 0 || n > 2147483647) {
