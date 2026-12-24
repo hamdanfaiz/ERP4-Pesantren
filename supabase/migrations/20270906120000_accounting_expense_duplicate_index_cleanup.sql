@@ -58,7 +58,8 @@ BEGIN
       AND i.indexprs IS NULL
       AND i.indnkeyatts = 2
       AND i.indnatts = 2
-      AND i.indkey::SMALLINT[] = ARRAY[v_tenant_attnum, v_id_attnum]::SMALLINT[]
+      AND i.indkey[0] = v_tenant_attnum
+      AND i.indkey[1] = v_id_attnum
   ) THEN
     RAISE EXCEPTION 'Refusing to drop finance_expenses index with an unexpected definition';
   END IF;
