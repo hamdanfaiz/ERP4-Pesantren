@@ -108,13 +108,16 @@ try {
   await call('/api/erp/accounting/mutations', reviewer, { requestId: randomUUID(), payload: {
     action: 'create_period', entityId: entity.id, name: 'Periode UAT 2027', startsOn: '2027-01-01', endsOn: '2027-12-31',
   } });
+  const purchaseOrder = await admin.from('ga_purchase_orders').select('id,number').eq('tenant_id', id).eq('request_id', purchase.id).single();
+  assert.ok(!purchaseOrder.error && purchaseOrder.data, 'Issued procurement order is missing from the synthetic request.');
   const orderCatalog = await call('/api/erp/accounting/payables/procurement-orders?entity=' + entity.id, reviewer);
-  const order = orderCatalog.orders.find(row => row.id === purchase.id);
+  const order = orderCatalog.orders.find(row => row.id === purchaseOrder.data.id);
   assert.ok(order, 'Received procurement order is missing from accounting context.');
   assert.equal(order.supplier_id, supplier.id);
+  assert.equal(order.number, purchaseOrder.data.number);
   assert.equal(order.received_value, '500.00');
   const invoice = await call('/api/erp/accounting/payable-mutations', reviewer, { requestId: randomUUID(), payload: {
-    action: 'create_invoice', entityId: entity.id, supplierId: supplier.id, purchaseOrderId: purchase.id,
+    action: 'create_invoice', entityId: entity.id, supplierId: supplier.id, purchaseOrderId: purchaseOrder.data.id,
     reference: 'INV-UAT', date: '2027-01-03', dueDate: '2027-01-20', amount: '500',
     debitAccountId: expense, liabilityAccountId: liability,
   } });
