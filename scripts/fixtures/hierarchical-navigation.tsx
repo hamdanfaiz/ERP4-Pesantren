@@ -58,14 +58,20 @@ function SearchExample({ width, name }: { width: number; name: string }) {
 function OverflowExample() {
   const [expanded, setExpanded] = useState(false);
   const [value, setValue] = useState("section-1");
-  const shortGroups = ["Satu", "Dua", "Tiga", "Empat"];
-  const longGroups = ["Pendidikan dan Akademik Formal", "Asrama dan Layanan Santri", "Keuangan dan Administrasi", "Kesehatan dan Kesejahteraan"];
+  const shortGroups = ["Satu", "Dua", "Tiga", "Empat", "Lima"];
+  const longGroups = [
+    "Pendidikan akademik formal dan pembelajaran terpadu",
+    "Pengelolaan asrama dan layanan harian santri",
+    "Keuangan pesantren dan administrasi kelembagaan",
+    "Kesehatan dan kesejahteraan warga pesantren",
+    "Evaluasi program dan pelaporan manajemen",
+  ];
   const items = (expanded ? longGroups : shortGroups).map((group, index) => ({
     id: `section-${index + 1}`,
     label: `Bagian ${index + 1}`,
     group,
   }));
-  return <div id="overflow" style={{ width: 760 }}>
+  return <div id="overflow" style={{ width: 680 }}>
     <button type="button" data-expand-groups onClick={() => setExpanded(true)}>Tampilkan nama grup panjang</button>
     <ERPSectionNavigation label="Bagian uji meluap" items={items} value={value} onChange={setValue}>
       <p data-selected={value}>{value}</p>
@@ -178,10 +184,11 @@ function Test() {
         await pause();
         const rightArrow = overflow.querySelector<HTMLButtonElement>('[aria-label="Gulir tab ke kanan"]');
         if (!rightArrow) throw Error("overflow group scroll control missing after labels change");
+        if (groupStrip.scrollWidth - groupStrip.clientWidth < 100) throw Error("long groups did not create enough overflow to test scrolling");
         rightArrow.click();
         await pause(500);
         if (groupStrip.scrollLeft <= 0 || !overflow.querySelector('[aria-label="Gulir tab ke kiri"]'))
-          throw Error("overflow group scroll control did not move the strip");
+          throw Error(`overflow group scroll control did not move the strip (${groupStrip.scrollLeft}/${groupStrip.scrollWidth - groupStrip.clientWidth})`);
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
