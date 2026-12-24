@@ -65,20 +65,16 @@ BEGIN
   PERFORM public.accounting_check_actor(t,a,r);
   IF NOT EXISTS (SELECT 1 FROM public.accounting_entities WHERE tenant_id=t AND id=e) THEN
     RAISE EXCEPTION 'Badan hukum tidak ditemukan' USING ERRCODE='P0002'; END IF;
-  IF (SELECT count(*) FROM public.ga_purchase_orders o JOIN public.ga_purchase_requests q
+  IF (SELECT count(*) FROM (SELECT 1 FROM public.ga_purchase_orders o JOIN public.ga_purchase_requests q
       ON q.tenant_id=o.tenant_id AND q.entity_id=o.entity_id AND q.id=o.request_id
-      WHERE o.tenant_id=t AND o.entity_id=e AND q.status IN ('issued','partial','received')) > 500 THEN
+      WHERE o.tenant_id=t AND o.entity_id=e AND q.status IN ('issued','partial','received') LIMIT 501) bounded) > 500 THEN
     RAISE EXCEPTION 'Daftar pesanan pengadaan melewati batas tampilan' USING ERRCODE='54000';
   END IF;
   SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) INTO result
   FROM (
     SELECT o.id,o.number,o.supplier_id,s.name supplier,q.status,o.created_at,
       coalesce((SELECT sum(l.unit_price*l.received) FROM public.ga_purchase_lines l
-        WHERE l.tenant_id=o.tenant_id AND l.request_id=o.request_id),0)::text received_value,
-      coalesce((SELECT jsonb_agg(jsonb_build_object('id',l.id,'description',l.description,
-        'quantity',l.quantity,'received',l.received,'unitPrice',l.unit_price::text,
-        'receivedValue',(l.unit_price*l.received)::text) ORDER BY l.id)
-        FROM public.ga_purchase_lines l WHERE l.tenant_id=o.tenant_id AND l.request_id=o.request_id),'[]'::jsonb) lines
+        WHERE l.tenant_id=o.tenant_id AND l.request_id=o.request_id),0)::text received_value
     FROM public.ga_purchase_orders o
       JOIN public.accounting_suppliers s ON (s.tenant_id,s.entity_id,s.id)=(o.tenant_id,o.entity_id,o.supplier_id)
       JOIN public.ga_purchase_requests q ON (q.tenant_id,q.entity_id,q.id)=(o.tenant_id,o.entity_id,o.request_id)
