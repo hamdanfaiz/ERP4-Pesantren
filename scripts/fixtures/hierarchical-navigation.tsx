@@ -187,8 +187,10 @@ function Test() {
         if (groupStrip.scrollWidth - groupStrip.clientWidth < 100) throw Error("long groups did not create enough overflow to test scrolling");
         rightArrow.click();
         await pause(500);
-        if (groupStrip.scrollLeft <= 0 || !overflow.querySelector('[aria-label="Gulir tab ke kiri"]'))
+        if (groupStrip.scrollLeft <= 0)
           throw Error(`overflow group scroll control did not move the strip (${groupStrip.scrollLeft}/${groupStrip.scrollWidth - groupStrip.clientWidth})`);
+        if (!overflow.querySelector('[aria-label="Gulir tab ke kiri"]'))
+          throw Error(`left scroll control did not appear after moving ${groupStrip.scrollLeft}px`);
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"

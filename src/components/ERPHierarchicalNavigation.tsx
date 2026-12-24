@@ -73,8 +73,15 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
     if (tab.left < bounds.left) strip.scrollBy({ left: tab.left - bounds.left, behavior });
     else if (tab.right > bounds.right) strip.scrollBy({ left: tab.right - bounds.right, behavior });
   }, [activeGroup]);
-  const move = (direction: number) => tabStrip.current?.scrollBy({ left: direction * 200,
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const move = (direction: number) => {
+    const strip = tabStrip.current;
+    if (!strip) return;
+    const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+    const targetScroll = Math.max(0, Math.min(maxScroll, strip.scrollLeft + direction * 200));
+    strip.scrollBy({ left: direction * 200,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setScroll({ left: targetScroll > 1, right: targetScroll < maxScroll - 1 });
+  };
   const selectGroup = (group: string) => {
     const members = items.filter(item => (item.group || "Umum") === group);
     const first = members.find(item => item.id === lastSelection.current.get(group)) || members[0];
