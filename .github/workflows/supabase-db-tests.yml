@@ -638,6 +638,8 @@ jobs:
             echo "Refusing to seed anything except the isolated local Supabase database." >&2
             exit 1
           fi
+          source_postgres_version="$(psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --command "SELECT current_setting('server_version')")"
+          echo "VQE_SOURCE_POSTGRES_VERSION=$source_postgres_version"
           set -o pipefail
           node scripts/summarize-catalog-fingerprints.mjs --self-test
           catalog_summary="$(PGOPTIONS='-c search_path=public,extensions' psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --file scripts/fixtures/public-catalog-fingerprint.sql | tee "$RUNNER_TEMP/vqe-source-catalog.jsonl" | node scripts/summarize-catalog-fingerprints.mjs)"
