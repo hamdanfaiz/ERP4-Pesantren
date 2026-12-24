@@ -1,7 +1,7 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
 - **Tanggal:** 24 Desember 2026
-- **Baseline source:** `main` pada commit `c4f80e16416e9ae88be21d703a31a7a5470494a8`
+- **Baseline source:** `main` pada commit `53b8c7f2c17d62c0704caed974080c9045db3015`
 - **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
 - **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
@@ -41,7 +41,7 @@ Area berikut boleh disebut dalam halaman **Roadmap** atau materi yang secara jel
 | Area atau modul | Penempatan yang direncanakan | Kemampuan yang dipertimbangkan | Batas status |
 |---|---|---|---|
 | Pengadaan terpadu | Facilities, terhubung ke Finance dan Accounting | Permintaan pembelian, pemeriksaan anggaran, vendor, pesanan pembelian, penerimaan barang, pencocokan tagihan, dan jejak persetujuan. | Dasar permintaan/pengadaan ada; alur lengkap PR–PO–penerimaan dan rekonsiliasi perlu dibuktikan sebagai satu proses. |
-| Konseling dan pendampingan rahasia | Perluasan Asrama dan kedisiplinan dengan hak tersendiri | Catatan sesi terenkripsi, penugasan petugas, tindak lanjut, audit akses metadata, serta pemisahan dari catatan disiplin biasa. | Implementasi awal sedang disiapkan pada branch kerja dan flag tetap nonaktif. Belum siap dipakai umum atau dipasarkan; perlu persetujuan lembaga atas peran, persetujuan, retensi/penghapusan, prosedur rujukan, migrasi dan UAT sebelum aktivasi. |
+| Konseling dan pendampingan rahasia | Perluasan Asrama dan kedisiplinan dengan hak tersendiri | Catatan sesi terenkripsi, penugasan petugas, tindak lanjut, audit akses metadata, serta pemisahan dari catatan disiplin biasa. | Fondasi implementasi ada pada draft PR #623 dan CI terisolasi lulus. Flag tetap nonaktif. Belum siap dipakai umum atau dipasarkan; perlu persetujuan lembaga atas peran, pemberitahuan/persetujuan, retensi/penghapusan, prosedur rujukan, pemulihan kunci dan UAT sebelum aktivasi. |
 | Reservasi kunjungan asrama | Asrama | Pilihan waktu dan kapasitas kunjungan, pemeriksaan konflik, persetujuan dan status kedatangan. | Penempatan dan kunjungan memiliki dasar; pengaturan slot kapasitas serta UAT pengasuh masih menjadi rencana/gerbang penerimaan. |
 | Dasbor kustom dan laporan terjadwal | Dashboard, Finance dan Accounting | Widget menurut peran, laporan berkala, penerima, waktu pengiriman, status berhasil/gagal, dan pengiriman ulang yang tidak menggandakan hasil. | Dasbor, widget, ekspor dan laporan keuangan sudah memiliki dasar. Penjadwalan/pengiriman dan konfigurasi lanjutan tidak boleh disebut siap sebelum diuji. |
 | Pajak dan pelaporan resmi | Accounting dan HCM | Validasi format pertukaran resmi, ringkasan rekonsiliasi, serta dukungan alur pajak yang disepakati. | Register dan alat bantu perhitungan tertentu ada. Kesesuaian aturan serta format resmi harus dikonfirmasi oleh petugas berwenang untuk periode berlaku. |
@@ -81,3 +81,6 @@ Sebelum menerbitkan website, flyer, poster atau konten sosial media:
 5. Perbarui status setelah PR terintegrasi dan skenario terkait lulus. Catat bukti pada [register penerimaan V2](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md).
 
 Materi promosi tidak menyatakan bahwa semua 29 area PRD, setiap integrasi, sertifikasi, perangkat atau kebijakan tersedia di semua lembaga. Tahap deployment serta UAT lembaga tetap mengikuti pemilik environment dan pengguna yang berwenang.
+
+===END===
+
