@@ -638,6 +638,10 @@ jobs:
             echo "Refusing to seed anything except the isolated local Supabase database." >&2
             exit 1
           fi
+          set -o pipefail
+          node scripts/summarize-catalog-fingerprints.mjs --self-test
+          catalog_summary="$(PGOPTIONS='-c search_path=public,extensions' psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --file scripts/fixtures/public-catalog-fingerprint.sql | node scripts/summarize-catalog-fingerprints.mjs)"
+          echo "VQE_SOURCE_CATALOG_SUMMARY=$catalog_summary"
           psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/fixtures/vqe-pending-inventory-baseline.sql
           before="$(psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --file docs/active/06_DATABASE/VQE_PENDING_MIGRATIONS_READ_ONLY_PREFLIGHT.sql)"
           jq -e '.checks.orphan_inventory_category_refs == 0 and .checks.unexpected_inventory_category_domains == 0 and .checks.tenants_with_active_admin == 1 and .objects["public.ga_fleet_trips"] == false' <<< "$before" > /dev/null
