@@ -1,6 +1,6 @@
 # ERP4 Pesantren — Katalog kemampuan produk
 
-Edisi 24 Desember 2026. Referensi penyusunan website, brosur, poster, dan konten media sosial. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
+Edisi 25 Desember 2026. Baseline source `main`: `3a6e8fcab029ab396df0e352b6f7ff44a64968e8`. Referensi penyusunan website, brosur, poster, dan konten media sosial. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
 
 ## Status untuk materi publik
 
