@@ -38,7 +38,8 @@ DECLARE
   dim_j uuid; dim_rev uuid;
   fund_id uuid; campaign_id uuid := gen_random_uuid(); donation_id uuid := gen_random_uuid(); donation_rule uuid; donation_journal uuid; req uuid := gen_random_uuid();
   payload jsonb; result jsonb; snapshot jsonb;
-  supplier_id uuid; payable_id uuid; invoice_journal uuid; payment_journal uuid; reversal_journal uuid;
+  supplier_id uuid; other_supplier_id uuid; purchase_request_id uuid := gen_random_uuid(); purchase_order_id uuid := gen_random_uuid();
+  payable_id uuid; invoice_journal uuid; payment_journal uuid; reversal_journal uuid;
   liability uuid; expense uuid; extra_journal uuid;
   facility uuid := gen_random_uuid(); asset_account uuid; accumulated uuid; asset_id uuid; basis uuid; depreciation uuid; disposal uuid;
   unit_id_test uuid := gen_random_uuid(); plan_id_test uuid := gen_random_uuid(); line_id_test uuid := gen_random_uuid(); mapping_id uuid;
@@ -49,6 +50,8 @@ BEGIN
   IF has_table_privilege('authenticated','public.accounting_journals','SELECT')
     OR has_table_privilege('anon','public.accounting_journal_lines','SELECT')
     OR has_function_privilege('authenticated','public.accounting_mutate(uuid,uuid,text,uuid,jsonb)','EXECUTE')
+    OR has_function_privilege('authenticated','public.accounting_payable_procurement_orders(uuid,uuid,text,uuid)','EXECUTE')
+    OR has_function_privilege('authenticated','public.accounting_payable_create_from_purchase(uuid,uuid,text,uuid,jsonb)','EXECUTE')
     OR has_function_privilege('authenticated','public.accounting_lock_period_scope()','EXECUTE')
     OR has_function_privilege('anon','public.accounting_guard_period_change()','EXECUTE') THEN
     RAISE EXCEPTION 'Direct client access must be denied'; END IF;
@@ -298,11 +301,29 @@ BEGIN
     'code','5101','name','Beban','kind','expense','normalSide','debit','postingAllowed',true))->>'id')::uuid;
   supplier_id:=(public.accounting_payable_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
     'action','create_supplier','entityId',ent,'code','SUP-1','name','Pemasok uji'))->>'id')::uuid;
+  other_supplier_id:=(public.accounting_payable_mutate(t,maker,'admin',gen_random_uuid(),jsonb_build_object(
+    'action','create_supplier','entityId',ent,'code','SUP-2','name','Pemasok berbeda'))->>'id')::uuid;
+  INSERT INTO public.ga_purchase_requests(tenant_id,id,entity_id,number,title,status,created_by)
+    VALUES(t,purchase_request_id,ent,'PR-LINK-UJI','Barang uji','received',maker);
+  INSERT INTO public.ga_purchase_lines(tenant_id,request_id,description,quantity,unit_price,received)
+    VALUES(t,purchase_request_id,'Barang uji',2,100,2);
+  INSERT INTO public.ga_purchase_orders(tenant_id,id,request_id,entity_id,supplier_id,number)
+    VALUES(t,purchase_order_id,purchase_request_id,ent,supplier_id,'PO-LINK-UJI');
+  snapshot:=public.accounting_payable_procurement_orders(t,maker,'admin',ent);
+  IF snapshot->'orders'->0->>'id'<>purchase_order_id::text OR snapshot->'orders'->0->>'received_value'<>'200.00' THEN
+    RAISE EXCEPTION 'Konteks pesanan penerimaan tidak tersedia: %',snapshot; END IF;
   payload:=jsonb_build_object('action','create_invoice','entityId',ent,'supplierId',supplier_id,'reference','INV-1',
-    'date','2027-01-01','dueDate','2027-01-15','amount','100','debitAccountId',expense,'liabilityAccountId',liability);
-  payable_id:=(public.accounting_payable_mutate(t,maker,'admin',gen_random_uuid(),payload)->>'id')::uuid;
+    'date','2027-01-01','dueDate','2027-01-15','amount','100','debitAccountId',expense,'liabilityAccountId',liability,
+    'purchaseOrderId',purchase_order_id);
+  PERFORM pg_temp.expect_error('55000',format('SELECT public.accounting_payable_create_from_purchase(%L,%L,%L,gen_random_uuid(),%L::jsonb)',
+    t,maker,'admin',jsonb_set(payload,'{supplierId}',to_jsonb(other_supplier_id::text))));
+  payable_id:=(public.accounting_payable_create_from_purchase(t,maker,'admin',gen_random_uuid(),payload)->>'id')::uuid;
   PERFORM pg_temp.expect_error('23505',format('SELECT public.accounting_payable_mutate(%L,%L,%L,gen_random_uuid(),%L::jsonb)',t,maker,'admin',payload));
-  invoice_journal:=(public.accounting_payable_snapshot(t,maker,'admin',ent,'2027-02-01',0)->'payables'->0->>'journal_id')::uuid;
+  snapshot:=public.accounting_payable_snapshot(t,maker,'admin',ent,'2027-02-01',0);
+  IF snapshot->'payables'->0->>'purchase_order_id'<>purchase_order_id::text
+    OR snapshot->'payables'->0->>'purchase_order_number'<>'PO-LINK-UJI' THEN
+    RAISE EXCEPTION 'Tagihan tidak menyimpan tautan pesanan: %',snapshot; END IF;
+  invoice_journal:=(snapshot->'payables'->0->>'journal_id')::uuid;
   PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',invoice_journal));
   payload:=jsonb_build_object('action','create_payment','entityId',ent,'payableId',payable_id,'date','2027-01-10','amount','60','cashAccountId',cash);
   payment_journal:=(public.accounting_payable_mutate(t,maker,'admin',gen_random_uuid(),payload)->>'id')::uuid;
