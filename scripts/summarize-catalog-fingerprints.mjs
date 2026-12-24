@@ -38,10 +38,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const rows = [];
       for await (const line of lines) if (line.trim()) rows.push(JSON.parse(line));
       const summary = summarizeCatalog(rows);
-      if (process.argv[2] === '--comparison-details') {
-        const details = rows.filter(row => ['function', 'function_body', 'function_properties', 'relation_acl'].includes(row.kind));
+      if (process.argv[2] === '--comparison-details' || process.argv[2] === '--latest-function-details') {
+        const latestFunctionsOnly = process.argv[2] === '--latest-function-details';
+        const details = rows.filter(row => latestFunctionsOnly
+          ? ['function_body', 'function_properties'].includes(row.kind)
+          : ['function', 'function_body', 'function_properties', 'relation_acl'].includes(row.kind));
         for (let i = 0; i < details.length; i += 40) {
-          console.log('VQE_SOURCE_CATALOG_DETAILS=' + JSON.stringify(details.slice(i, i + 40)));
+          const label = latestFunctionsOnly ? 'VQE_LATEST_SOURCE_FUNCTION_DETAILS' : 'VQE_SOURCE_CATALOG_DETAILS';
+          console.log(label + '=' + JSON.stringify(details.slice(i, i + 40)));
         }
       } else console.log(JSON.stringify(summary));
     } catch (error) {
