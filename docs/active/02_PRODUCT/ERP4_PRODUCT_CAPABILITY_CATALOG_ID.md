@@ -52,7 +52,7 @@ Sumber `src/server/supabasePpdb.ts`, `src/server/supabasePublicPpdb.ts`, [pandua
 
 ### Akademik dan Diniyah
 
-Kelola kelas, jadwal, kehadiran dan penilaian. Nilai dan aturan akademik menjadi masukan rapor. Petugas meninjau kelengkapan, komentar dan validasi sebelum publikasi. Rapor yang berhak dilihat dapat dicetak dengan identitas lembaga sesuai pengaturan.
+Kelola kelas, jadwal, kehadiran dan penilaian. Rapor dapat disiapkan dari nilai serta identitas akademik yang tercatat untuk pratinjau per santri atau kelas. Petugas meninjau kelengkapan, komentar dan validasi sebelum publikasi. Rapor yang berhak dilihat dapat diekspor ke PDF atau dicetak dengan identitas lembaga sesuai pengaturan. Otomatis di sini berarti merangkai data akademik yang telah dimasukkan, bukan memberi nilai tanpa peninjauan.
 
 Sumber `src/server/supabaseAcademic.ts`, `src/pages/SupabaseAcademicReportPanel.tsx`, `src/components/DiniyahRuleSettings.tsx`.
 
@@ -168,11 +168,11 @@ Kelola berkas, metadata, alur review dan penerbitan surat. Templat dapat memakai
 
 Sumber `src/server/supabaseDocuments.ts`, `src/pages/SupabaseDocumentManager.tsx`, [panduan identitas surat](../10_MODULES/DOCUMENT_LETTER_PUBLICATION_IDENTITY.md).
 
-### Kartu santri dan alumni
+### Kartu Santri, Alumni, dan Dompet
 
-Pilih templat bawaan atau unggah desain PNG/JPEG yang sesuai. Atur posisi identitas dari data sistem pada pratinjau kartu. Desain khusus memakai rasio kartu 85,6 × 54 mm dan batas unggahan 5 MB. Riwayat cetak menyimpan posisi dan sidik berkas desain. Cetak ulang desain khusus memerlukan berkas asli yang sama.
+Pilih templat bawaan atau unggah desain PNG/JPEG yang sesuai. Atur posisi identitas dari data sistem pada pratinjau kartu Santri atau Alumni. Sistem juga menyediakan kartu dompet santri dengan QR yang berisi rujukan dompet; QR hanya menunjuk ke dompet yang sudah ada di sesi POS terautentikasi, tidak mengotorisasi pembayaran, dan tidak menyimpan saldo atau data pribadi. Desain khusus memakai rasio kartu 85,6 × 54 mm dan batas unggahan 5 MB. Kartu dompet mempertahankan QR pada ukuran minimum yang ditentukan. Riwayat cetak menyimpan posisi dan sidik berkas desain. Cetak ulang desain khusus memerlukan berkas asli yang sama.
 
-Sumber [panduan kartu](../10_MODULES/KITCHEN_STOCK_AND_CARD_ARTWORK.md), `src/components/` dan utilitas cetak terkait.
+Sumber [panduan kartu](../10_MODULES/KITCHEN_STOCK_AND_CARD_ARTWORK.md), `src/components/PrintableCardsDialog.tsx`, `src/lib/printableCard.ts`, dan `src/lib/printableCardLayout.ts`.
 
 ### Alumni
 
@@ -340,3 +340,4 @@ Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi p
 “ERP4 Pesantren dikembangkan bertahap mengikuti kebutuhan lembaga. Peta jalan V2 mencakup penyempurnaan pengadaan, konseling dengan perlindungan akses, pelaporan terjadwal, integrasi sistem dan perangkat, serta operasi tanpa jaringan yang aman. Setiap kemampuan akan melalui penetapan kebijakan dan pengujian sebelum dinyatakan tersedia. Hubungi pengelola untuk melihat demo fitur yang sudah siap dan membahas kebutuhan berikutnya.”
 
 Rujukan ruang lingkup dan keputusan terdapat pada [PRD V2](PRD_V2_COMPETITIVE_GAP.md) serta [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md). Gunakan status kandidat pada materi promosi sampai fitur bersangkutan memiliki bukti implementasi dan penerimaan.
+
