@@ -84,6 +84,12 @@ SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_student
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz')),
   0,'unassigned Ustadz receives no student identifiers');
 
+SELECT throws_ok($$SELECT public.create_boarding_counseling_session(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-24','wellbeing',
+  'v1:' || repeat('ab',5029),NULL,repeat('cd',32),'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000402')$$,
+  '22023','Data sesi konseling tidak valid','rejects ciphertext beyond the 5000-byte note cap');
+
 CREATE TEMP TABLE counseling_created AS
 SELECT public.create_boarding_counseling_session(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-24','wellbeing',

@@ -12,7 +12,8 @@ CREATE TABLE public.boarding_counseling_sessions (
     'academic', 'adaptation', 'social', 'behavior', 'family', 'wellbeing', 'other'
   )),
   note_ciphertext TEXT NOT NULL CHECK (
-    note_ciphertext ~ '^v1:[0-9a-f]{58,10056}$'
+    note_ciphertext ~ '^v1:[0-9a-f]+$'
+    AND length(note_ciphertext) BETWEEN 61 AND 10059
   ),
   follow_up_on DATE,
   client_request_id UUID NOT NULL,
@@ -192,7 +193,8 @@ BEGIN
     OR lower(COALESCE(p_expected_role, '')) NOT IN ('admin', 'super_admin', 'ustadz')
     OR p_topic_code IS NULL
     OR p_topic_code NOT IN ('academic', 'adaptation', 'social', 'behavior', 'family', 'wellbeing', 'other')
-    OR p_note_ciphertext IS NULL OR p_note_ciphertext !~ '^v1:[0-9a-f]{58,10056}$'
+    OR p_note_ciphertext IS NULL OR p_note_ciphertext !~ '^v1:[0-9a-f]+$'
+    OR length(p_note_ciphertext) NOT BETWEEN 61 AND 10059
     OR p_payload_fingerprint IS NULL OR p_payload_fingerprint !~ '^[0-9a-f]{64}$'
     OR (p_follow_up_on IS NOT NULL AND p_follow_up_on < p_session_on) THEN
     RAISE EXCEPTION 'Data sesi konseling tidak valid' USING ERRCODE = '22023';
