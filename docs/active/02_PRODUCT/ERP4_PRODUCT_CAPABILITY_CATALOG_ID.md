@@ -301,7 +301,7 @@ Gunakan tangkapan layar dari versi yang telah diuji dan data sintetis. Periksa u
 
 ## 7. Batas ketersediaan dan verifikasi
 
-Katalog ini disusun dari kode dan dokumentasi pada cabang pengembangan V2 per 23 Desember 2026. Bukti sumber menunjukkan jalur implementasi. Ketersediaan di instalasi tertentu memerlukan konfigurasi, migrasi, izin, data prasyarat dan uji penerimaan. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) dan [bukti V2](../00_PRODUCT/V2_ACCEPTANCE_EVIDENCE_2026-12-22.md).
+Katalog ini diselaraskan dengan source dan dokumentasi pada `main` commit `c4f80e16416e9ae88be21d703a31a7a5470494a8` per 24 Desember 2026. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan uji penerimaan. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) dan [bukti V2](../00_PRODUCT/V2_ACCEPTANCE_EVIDENCE_2026-12-22.md).
 
 Penyedia pembayaran, email dan pesan eksternal memerlukan kredensial serta persetujuan masing-masing. Mode luring, perangkat gerbang, OCR, sertifikasi dan analitik prediktif perlu verifikasi ruang lingkup sebelum dijanjikan kepada pelanggan. Fitur yang masih menjadi kandidat tercatat dalam [PRD V2](PRD_V2_COMPETITIVE_GAP.md).
 
@@ -335,6 +335,6 @@ Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi p
 
 ### Contoh naskah peta jalan
 
-“ERP4 Pesantren dikembangkan secara bertahap mengikuti kebutuhan lembaga. Kami membuka pembahasan integrasi pembayaran, identitas, komunikasi, dan perangkat sesuai hasil penilaian serta kesiapan penyedia. Hubungi pengelola untuk membahas ruang lingkup dan demo kemampuan yang tersedia.”
+“ERP4 Pesantren dikembangkan bertahap mengikuti kebutuhan lembaga. Peta jalan V2 mencakup penyempurnaan pengadaan, konseling dengan perlindungan akses, pelaporan terjadwal, integrasi sistem dan perangkat, serta operasi tanpa jaringan yang aman. Setiap kemampuan akan melalui penetapan kebijakan dan pengujian sebelum dinyatakan tersedia. Hubungi pengelola untuk melihat demo fitur yang sudah siap dan membahas kebutuhan berikutnya.”
 
 Rujukan ruang lingkup dan keputusan terdapat pada [PRD V2](PRD_V2_COMPETITIVE_GAP.md) serta [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md). Gunakan status kandidat pada materi promosi sampai fitur bersangkutan memiliki bukti implementasi dan penerimaan.

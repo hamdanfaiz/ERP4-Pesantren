@@ -1,8 +1,9 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
-**Tanggal:** 24 Desember 2026  
-**Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)  
-**Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
+- **Tanggal:** 24 Desember 2026
+- **Baseline source:** `main` pada commit `c4f80e16416e9ae88be21d703a31a7a5470494a8`
+- **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
+- **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
 Dokumen ini membantu tim produk dan konten membedakan kemampuan ERP4 yang sudah ditemukan dalam source, pekerjaan yang membutuhkan aktivasi atau konfigurasi, dan rencana pengembangan. Katalog utama menjelaskan modul serta alur yang sudah ada. Dokumen ini hanya merangkum bagian yang belum layak dipasarkan sebagai kemampuan umum.
 
@@ -32,6 +33,30 @@ Pemisahan ini menjaga agar daftar roadmap tidak membuat menu rencana terlihat se
 | Pemasangan mandiri | Source memuat konfigurasi deployment yang dikelola pelanggan. | Kesiapan operasional untuk instalasi lokal atau jaringan tertutup. | Buktikan backup/restore, pembaruan, observabilitas, keamanan, kapasitas dan dukungan pada profil deployment yang dipilih. |
 
 Daftar ini mengembangkan area kandidat yang dijelaskan lebih lengkap dalam [matriks gap PRD V2](PRD_V2_COMPETITIVE_GAP.md#4-matriks-kemampuan-dan-gap). Keberadaan fondasi yang berdekatan tidak berarti seluruh perluasan sudah selesai.
+
+## Modul dan kemampuan yang boleh masuk peta jalan
+
+Area berikut boleh disebut dalam halaman **Roadmap** atau materi yang secara jelas diberi label **rencana pengembangan**. Sebagian besar memperluas modul yang sudah ada; daftar ini tidak berarti kita perlu membuat menu utama baru untuk setiap baris. Status ini juga tidak menjanjikan tanggal rilis.
+
+| Area atau modul | Penempatan yang direncanakan | Kemampuan yang dipertimbangkan | Batas status |
+|---|---|---|---|
+| Pengadaan terpadu | Facilities, terhubung ke Finance dan Accounting | Permintaan pembelian, pemeriksaan anggaran, vendor, pesanan pembelian, penerimaan barang, pencocokan tagihan, dan jejak persetujuan. | Dasar permintaan/pengadaan ada; alur lengkap PR–PO–penerimaan dan rekonsiliasi perlu dibuktikan sebagai satu proses. |
+| Konseling dan pendampingan rahasia | Perluasan Asrama dan kedisiplinan dengan hak tersendiri | Catatan sesi rahasia, petugas yang ditugaskan, tindak lanjut, rujukan, serta pemisahan dari catatan disiplin biasa. | Belum menjadi fitur umum. Perlu aturan kerahasiaan, siapa yang boleh melihat, persetujuan, retensi, dan prosedur kasus sebelum implementasi/pemasaran. |
+| Reservasi kunjungan asrama | Asrama | Pilihan waktu dan kapasitas kunjungan, pemeriksaan konflik, persetujuan dan status kedatangan. | Penempatan dan kunjungan memiliki dasar; pengaturan slot kapasitas serta UAT pengasuh masih menjadi rencana/gerbang penerimaan. |
+| Dasbor kustom dan laporan terjadwal | Dashboard, Finance dan Accounting | Widget menurut peran, laporan berkala, penerima, waktu pengiriman, status berhasil/gagal, dan pengiriman ulang yang tidak menggandakan hasil. | Dasbor, widget, ekspor dan laporan keuangan sudah memiliki dasar. Penjadwalan/pengiriman dan konfigurasi lanjutan tidak boleh disebut siap sebelum diuji. |
+| Pajak dan pelaporan resmi | Accounting dan HCM | Validasi format pertukaran resmi, ringkasan rekonsiliasi, serta dukungan alur pajak yang disepakati. | Register dan alat bantu perhitungan tertentu ada. Kesesuaian aturan serta format resmi harus dikonfirmasi oleh petugas berwenang untuk periode berlaku. |
+| Penyedia pembayaran tambahan | Finance dan Accounting | Tambahan metode/penyedia pembayaran, verifikasi notifikasi, pencocokan transaksi, dan rekonsiliasi. | Adapter yang ada tidak membuktikan akun merchant atau koneksi bank aktif. Penyedia, biaya, kontrak dan sandbox menunggu keputusan. |
+| SSO dan Moodle | Pengguna, LMS dan kelas | Login terpusat serta sinkronisasi identitas, kelas, pengajar dan peserta dengan sistem eksternal yang dipilih. | LMS internal sudah ada. Integrasi Moodle/SSO belum boleh dipresentasikan sebagai tersedia tanpa pemetaan peran, pencabutan akses dan uji sinkronisasi. |
+| CBT dengan perangkat atau jaringan terbatas | CBT | Mode ujian pada jaringan lokal atau perangkat tertentu, pemulihan koneksi dan perlindungan terhadap pengulangan jawaban. | CBT online sudah ada. Penguncian perangkat, LAN, kapasitas serentak dan pemulihan gangguan perlu rancangan serta uji tersendiri. |
+| Integrasi perangkat gerbang | Presensi akademik, pegawai atau asrama sesuai kebutuhan | Pengambilan catatan perangkat, pencocokan identitas, deteksi duplikasi, dan rekonsiliasi dengan presensi aplikasi. | Presensi per domain sudah memiliki dasar. Tidak ada janji dukungan perangkat tertentu sebelum pemilihan dan pengujian perangkat. |
+| POS tanpa jaringan | Koperasi dan kantin | Antrean transaksi lokal yang terbatas, sinkronisasi terurut, kontrol saldo/stok dan penanganan konflik. | Bukan fitur POS offline yang siap dipakai. Kebijakan transaksi sensitif, keamanan perangkat, batas saldo, idempotensi dan rekonsiliasi harus disetujui serta diuji dahulu. |
+| OCR, pencarian dokumen dan tanda tangan elektronik | Dokumen digital dan surat | Ekstraksi teks untuk peninjauan, pencarian isi berkas, masa retensi otomatis dan integrasi penyedia tanda tangan yang dipilih. | Pusat dokumen, surat dan cetak tersedia. OCR memerlukan evaluasi ketepatan/privasi; tanda tangan tersertifikasi bergantung pada penyedia dan prosedur yang disetujui. |
+| Pengelolaan talenta | HCM dan penggajian | Perluasan direktori pegawai ke rekrutmen, sasaran kerja dan penilaian kinerja. | Jabatan, pegawai dan beberapa alur HRIS sudah ada. Cakupan rekrutmen/KPI dan kebijakan penilaian perlu dikonfirmasi pemilik proses. |
+| Marketplace multi-penjual | Marketplace | Akun penjual, katalog per penjual, komisi, penyelesaian dana, retur dan pembatalan. | Katalog dan pesanan memiliki dasar. Model bisnis dan tanggung jawab operasional belum diputuskan. |
+| Pengelolaan privasi dan retensi | Dokumen, komunikasi dan administrasi | Jadwal retensi, permintaan akses/koreksi/penghapusan yang terverifikasi, pelacakan keputusan dan audit. | Tiket dan audit yang ada bukan bukti bahwa seluruh kewajiban privasi sudah otomatis terpenuhi. Kebijakan lembaga dan penanggung jawab diperlukan. |
+| Instalasi lokal atau jaringan tertutup | Deployment dan operasi TI lembaga | Paket instalasi yang dapat dipelihara, pemulihan, pemantauan dan pembaruan untuk kebutuhan lingkungan khusus. | Source berjalan pada arsitektur web saat ini. Kesiapan dukungan on-premise harus dibuktikan lewat backup/restore, keamanan, kapasitas dan prosedur pembaruan. |
+
+**Aturan penamaan:** sebut baris di atas sebagai *rencana*, *kandidat* atau *sedang dikaji* sesuai bukti. Jangan menggambarkan alur disiplin yang ada sebagai konseling rahasia, daftar pilihan penyedia sebagai integrasi aktif, atau antrean luring terbatas sebagai POS offline siap operasional.
 
 ## Ruang lingkup yang sudah tercakup katalog utama
 
