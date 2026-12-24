@@ -474,7 +474,7 @@ jobs:
   database:
     name: Migrations, API auth, and pgTAP
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v5
@@ -624,6 +624,33 @@ jobs:
           SQL
           supabase migration up --local --include-all
           psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/assertions/kitchen-category-migration-rehearsal.sql
+
+      - name: Rehearse pending VQE-like migrations with existing synthetic inventory
+        run: |
+          db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
+          if [[ ! "$db_url" =~ ^postgresql://postgres:postgres@127\.0\.0\.1:[0-9]+/postgres$ ]]; then
+            echo "Refusing to reset anything except the isolated local Supabase database." >&2
+            exit 1
+          fi
+          supabase db reset --local --version 20270730000000 --no-seed
+          db_url="$(supabase status -o env | sed -n 's/^DB_URL=//p' | head -n 1 | sed 's/^"//; s/"$//')"
+          if [[ ! "$db_url" =~ ^postgresql://postgres:postgres@127\.0\.0\.1:[0-9]+/postgres$ ]]; then
+            echo "Refusing to seed anything except the isolated local Supabase database." >&2
+            exit 1
+          fi
+          psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/fixtures/vqe-pending-inventory-baseline.sql
+          before="$(psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --file docs/active/06_DATABASE/VQE_PENDING_MIGRATIONS_READ_ONLY_PREFLIGHT.sql)"
+          jq -e '.checks.orphan_inventory_category_refs == 0 and .checks.unexpected_inventory_category_domains == 0 and .checks.tenants_with_active_admin == 1 and .objects["public.ga_fleet_trips"] == false' <<< "$before" > /dev/null
+          supabase migration up --local --include-all
+          psql "$db_url" --set ON_ERROR_STOP=1 --file scripts/assertions/vqe-pending-inventory-rehearsal.sql
+          after="$(psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --file docs/active/06_DATABASE/VQE_PENDING_MIGRATIONS_READ_ONLY_PREFLIGHT.sql)"
+          jq -e '.checks.orphan_inventory_category_refs == 0 and .checks.unexpected_inventory_category_domains == 0 and .objects["public.ga_fleet_trips"] == true' <<< "$after" > /dev/null
+          applied_count="$(psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --command "SELECT count(*) FROM supabase_migrations.schema_migrations")"
+          source_count="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')"
+          if [[ "$applied_count" != "$source_count" ]]; then
+            echo "VQE-like rehearsal migration count mismatch: applied=$applied_count source=$source_count" >&2
+            exit 1
+          fi
 
       - name: Reset isolated local database after migration rehearsal
         run: |
