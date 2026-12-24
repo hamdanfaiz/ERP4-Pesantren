@@ -22,6 +22,7 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
   const [focusRequest, setFocusRequest] = useState(0);
   const [scroll, setScroll] = useState({ left: false, right: false });
   const groups = [...new Set(items.map(item => item.group || "Umum"))];
+  const groupSignature = groups.join("\u0000");
   const selectedItem = items.find(item => item.id === value);
   const activeGroup = selectedItem ? selectedItem.group || "Umum" : groups[0];
   const activeItems = items.filter(item => (item.group || "Umum") === activeGroup);
@@ -47,10 +48,22 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
     if (!strip) return;
     const update = () => setScroll({ left: strip.scrollLeft > 1, right: strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1 });
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : undefined;
-    observer?.observe(strip); strip.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update); update();
-    return () => { observer?.disconnect(); strip.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
-  }, [groups.length]);
+    const observeChildren = () => Array.from(strip.children).forEach(child => observer?.observe(child));
+    const mutationObserver = typeof MutationObserver !== "undefined" ? new MutationObserver(() => {
+      observeChildren();
+      update();
+    }) : undefined;
+    observer?.observe(strip);
+    observeChildren();
+    mutationObserver?.observe(strip, { childList: true, subtree: true, characterData: true });
+    strip.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+    return () => {
+      observer?.disconnect(); mutationObserver?.disconnect();
+      strip.removeEventListener("scroll", update); window.removeEventListener("resize", update);
+    };
+  }, [groupSignature]);
   useEffect(() => {
     const strip = tabStrip.current;
     const selected = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -60,8 +73,15 @@ export function ERPHierarchicalNavigation({ items, value, onChange, label, child
     if (tab.left < bounds.left) strip.scrollBy({ left: tab.left - bounds.left, behavior });
     else if (tab.right > bounds.right) strip.scrollBy({ left: tab.right - bounds.right, behavior });
   }, [activeGroup]);
-  const move = (direction: number) => tabStrip.current?.scrollBy({ left: direction * 200,
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const move = (direction: number) => {
+    const strip = tabStrip.current;
+    if (!strip) return;
+    const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+    const targetScroll = Math.max(0, Math.min(maxScroll, strip.scrollLeft + direction * 200));
+    strip.scrollBy({ left: direction * 200,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setScroll({ left: targetScroll > 1, right: targetScroll < maxScroll - 1 });
+  };
   const selectGroup = (group: string) => {
     const members = items.filter(item => (item.group || "Umum") === group);
     const first = members.find(item => item.id === lastSelection.current.get(group)) || members[0];

@@ -17,7 +17,7 @@ try {
   const address = server.httpServer.address();
   assert.ok(address && typeof address !== "string");
   for (const width of [1100, 600]) {
-    const args = ["--headless=new", `--window-size=${width},900`, "--disable-gpu", "--disable-background-networking", "--no-first-run",
+    const args = ["--headless=new", "--force-prefers-reduced-motion", `--window-size=${width},900`, "--disable-gpu", "--disable-background-networking", "--no-first-run",
       "--no-default-browser-check", `--user-data-dir=${profile}`, "--virtual-time-budget=8000", "--dump-dom",
       `http://127.0.0.1:${address.port}/scripts/fixtures/hierarchical-navigation.html`];
     if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox");
