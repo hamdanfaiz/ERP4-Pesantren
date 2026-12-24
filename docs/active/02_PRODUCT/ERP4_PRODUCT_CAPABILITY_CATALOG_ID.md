@@ -98,7 +98,7 @@ Siapkan badan hukum, periode, bagan akun atau COA, dana dan pemetaan. Buat jurna
 
 Gunakan pembalikan berreferensi untuk koreksi jurnal terposting. Tinjau rekonsiliasi bank, register pajak dan kebijakan penyajian bersama petugas berwenang. Hasil kosong dapat terjadi bila COA, jurnal terposting atau pemetaan belum disiapkan.
 
-Ruang kerja mencakup Bagan Akun, Periode Fiskal, Dana, Pusat Biaya dan Proyek, Jurnal, Neraca Saldo, Buku Besar, Laporan Keuangan, Pencocokan Bank, Konsolidasi dan Perpajakan sesuai izin. Tersedia pula peninjauan penggunaan dana, utang pemasok serta sumber jurnal operasional pada alur yang terhubung. Budget dan RKAT membantu membandingkan alokasi dengan realisasi.
+Ruang kerja mencakup Bagan Akun, Periode Fiskal, Dana, Pusat Biaya dan Proyek, Jurnal, Neraca Saldo, Buku Besar, Laporan Keuangan, Pencocokan Bank, Konsolidasi dan Perpajakan sesuai izin. Tersedia pula peninjauan penggunaan dana, utang pemasok serta sumber jurnal operasional pada alur yang terhubung. PO yang telah diterima dapat ditautkan ke rancangan tagihan pemasok; petugas tetap memeriksa nomor faktur, tanggal, nominal dan pemetaan akun, lalu meninjau serta memposting jurnal melalui alur yang ada. Tidak ada jurnal yang diposting otomatis dari penerimaan. Budget dan RKAT membantu membandingkan alokasi dengan realisasi.
 
 Sumber `src/components/AccountingWorkspace.tsx`, `src/server/supabaseAccounting.ts`, `src/utils/accountingReportExport.ts`, [panduan akuntansi](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md).
 
@@ -212,7 +212,7 @@ Sumber `src/server/supabaseBoardingAttendance.ts`, `src/server/supabaseBoardingD
 
 ### Pengadaan
 
-Petugas meninjau permintaan dan riwayat pengadaan sesuai status yang tersedia. Keterkaitan permintaan dengan barang serta penerimaan perlu diperiksa pada alur yang diaktifkan. Konfirmasikan cakupan operasional sebelum mempromosikan proses pengadaan menyeluruh.
+Petugas meninjau permintaan, PO, penerimaan dan riwayat pengadaan sesuai status yang tersedia. PO yang diterima dapat menjadi referensi pada rancangan utang pemasok di Accounting; nilai penerimaan hanya menjadi konteks, sedangkan faktur dan pemetaan tetap diisi serta diverifikasi petugas. Jurnal tidak diposting otomatis. Proses lengkap sampai pembayaran dan rekonsiliasi tetap perlu UAT lintas bagian sebelum dipromosikan sebagai alur menyeluruh.
 
 Sumber [panduan pengadaan](../10_MODULES/PROCUREMENT.md), [alur pengadaan](../10_MODULES/GA_PROCUREMENT_WORKFLOW.md), `src/server/supabaseGeneralAffairs.ts`.
 
@@ -301,7 +301,9 @@ Gunakan tangkapan layar dari versi yang telah diuji dan data sintetis. Periksa u
 
 ## 7. Batas ketersediaan dan verifikasi
 
-Katalog ini diselaraskan dengan source dan dokumentasi pada `main` commit `c4f80e16416e9ae88be21d703a31a7a5470494a8` per 24 Desember 2026. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan uji penerimaan. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) dan [bukti V2](../00_PRODUCT/V2_ACCEPTANCE_EVIDENCE_2026-12-22.md).
+Pembaruan 24 Desember 2026: PR #628 menghubungkan PO yang diterima dengan rancangan utang pemasok Accounting. CI untuk build, database/pgTAP/UAT sintetis dan replay migrasi sintetis lulus pada [run database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51682056358) dan [run replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51682056385). Ini bukan bukti penerimaan akuntan, UAT lembaga, maupun penerapan ke staging atau Production.
+
+Katalog ini diselaraskan dengan source dan dokumentasi pada `main` commit `a35b04b3a6743f0c9fdda54b2e9db61e0e8082cf` per 24 Desember 2026. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan uji penerimaan. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) dan [bukti V2](../00_PRODUCT/V2_ACCEPTANCE_EVIDENCE_2026-12-22.md).
 
 Penyedia pembayaran, email dan pesan eksternal memerlukan kredensial serta persetujuan masing-masing. Mode luring, perangkat gerbang, OCR, sertifikasi dan analitik prediktif perlu verifikasi ruang lingkup sebelum dijanjikan kepada pelanggan. Fitur yang masih menjadi kandidat tercatat dalam [PRD V2](PRD_V2_COMPETITIVE_GAP.md).
 

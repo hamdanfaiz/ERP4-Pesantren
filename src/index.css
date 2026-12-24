@@ -133,7 +133,7 @@
 .erp-public-login:hover, .erp-public-primary:hover { background: #065e47; }
 .erp-public-menu { display: none; }
 .erp-public-hero { position: relative; max-width: 1320px; margin: auto; padding: calc(clamp(48px,8vw,112px) + var(--public-header-height)) 28px clamp(48px,8vw,112px); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: clamp(28px,5vw,72px); }
-.erp-public-banner { background-color: #e8f2ed; background-image: linear-gradient(90deg, rgba(247,250,245,.88) 0%, rgba(247,250,245,.83) 30%, rgba(240,247,240,.70) 46%, rgba(230,241,232,.15) 70%, rgba(230,241,232,.04) 100%), url("./assets/pesantren-campus-banner.jpg"); background-position: center, center 54%; background-size: cover; }
+.erp-public-banner { background-color: #e8f2ed; background-image: linear-gradient(90deg, rgba(247,250,245,.58) 0%, rgba(247,250,245,.50) 30%, rgba(240,247,240,.32) 46%, rgba(230,241,232,.08) 70%, rgba(230,241,232,.02) 100%), url("./assets/pesantren-campus-banner.jpg"); background-position: center, center 54%; background-size: cover; }
 .erp-public-eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #07674e; font-weight: 750; font-size: 12px; letter-spacing: .07em; text-transform: uppercase; }
 .erp-public-hero h1 { color: #14382c; font-size: clamp(42px,5.7vw,78px); line-height: 1.04; letter-spacing: -.055em; font-weight: 800; margin: 18px 0; }
 .erp-public-hero h1 em { color: #00634b; font-style: normal; }
@@ -195,7 +195,7 @@
   .erp-public-nav { display: none; position: absolute; top: 100%; left: 0; right: 0; background: #f8fcf9; padding: 12px 20px; border-bottom: 1px solid #dce8e1; }
   .erp-public-nav.is-open { display: flex; flex-wrap: wrap; }
   .erp-public-hero { grid-template-columns: 1fr; padding: calc(42px + var(--public-header-height)) 20px 42px; }
-  .erp-public-banner { background-image: linear-gradient(180deg, rgba(247,250,245,.86), rgba(240,247,240,.78) 52%, rgba(230,241,232,.36)), url("./assets/pesantren-campus-banner.jpg"); }
+  .erp-public-banner { background-image: linear-gradient(180deg, rgba(247,250,245,.66), rgba(240,247,240,.50) 52%, rgba(230,241,232,.18)), url("./assets/pesantren-campus-banner.jpg"); }
   .erp-preview-screen { transform: perspective(1100px) rotateY(-10deg) rotateZ(-4deg); }
   .erp-public-program-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

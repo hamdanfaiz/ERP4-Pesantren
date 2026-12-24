@@ -55,6 +55,30 @@ function SearchExample({ width, name }: { width: number; name: string }) {
   </ERPSectionNavigation></div>;
 }
 
+function OverflowExample() {
+  const [expanded, setExpanded] = useState(false);
+  const [value, setValue] = useState("section-1");
+  const shortGroups = ["Satu", "Dua", "Tiga", "Empat", "Lima"];
+  const longGroups = [
+    "Pendidikan akademik formal dan pembelajaran terpadu",
+    "Pengelolaan asrama dan layanan harian santri",
+    "Keuangan pesantren dan administrasi kelembagaan",
+    "Kesehatan dan kesejahteraan warga pesantren",
+    "Evaluasi program dan pelaporan manajemen",
+  ];
+  const items = (expanded ? longGroups : shortGroups).map((group, index) => ({
+    id: `section-${index + 1}`,
+    label: `Bagian ${index + 1}`,
+    group,
+  }));
+  return <div id="overflow" style={{ width: 680 }}>
+    <button type="button" data-expand-groups onClick={() => setExpanded(true)}>Tampilkan nama grup panjang</button>
+    <ERPSectionNavigation label="Bagian uji meluap" items={items} value={value} onChange={setValue}>
+      <p data-selected={value}>{value}</p>
+    </ERPSectionNavigation>
+  </div>;
+}
+
 function Test() {
   const [result, setResult] = useState("pending");
   useEffect(() => {
@@ -108,7 +132,7 @@ function Test() {
           Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
           select.dispatchEvent(new Event("change", { bubbles: true }));
         };
-        const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
+        const pause = (milliseconds = 80) => new Promise(resolve => window.setTimeout(resolve, milliseconds));
         for (const root of [document.querySelector("#search-desktop")!, document.querySelector("#search-mobile")!]) {
           (Array.from(root.querySelectorAll("button")).find(button => button.textContent?.includes("Cari bagian")) as HTMLButtonElement).click();
           await pause();
@@ -153,6 +177,20 @@ function Test() {
         await pause();
         if (visibleSelect(mobile)?.value !== "journals") throw Error("mobile cross-group selection");
         change(mobileGroup, "Laporan");
+        const overflow = document.querySelector("#overflow")!;
+        const groupStrip = overflow.querySelector<HTMLElement>("[data-erp-section-groups]")!;
+        if (overflow.querySelector('[aria-label="Gulir tab ke kanan"]')) throw Error("short groups should fit");
+        (overflow.querySelector("[data-expand-groups]") as HTMLButtonElement).click();
+        await pause();
+        const rightArrow = overflow.querySelector<HTMLButtonElement>('[aria-label="Gulir tab ke kanan"]');
+        if (!rightArrow) throw Error("overflow group scroll control missing after labels change");
+        if (groupStrip.scrollWidth - groupStrip.clientWidth < 100) throw Error("long groups did not create enough overflow to test scrolling");
+        rightArrow.click();
+        await pause(500);
+        if (groupStrip.scrollLeft <= 0)
+          throw Error(`overflow group scroll control did not move the strip (${groupStrip.scrollLeft}/${groupStrip.scrollWidth - groupStrip.clientWidth})`);
+        if (!overflow.querySelector('[aria-label="Gulir tab ke kiri"]'))
+          throw Error(`left scroll control did not appear after moving ${groupStrip.scrollLeft}px`);
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
@@ -171,6 +209,7 @@ function Test() {
     <CompactExample width={900} name="compact-desktop" /><CompactExample width={350} name="compact-mobile" />
     <UngroupedExample width={900} name="plain-desktop" /><UngroupedExample width={350} name="plain-mobile" />
     <CategoryExample />
+    <OverflowExample />
     <SearchExample width={900} name="search-desktop" /><SearchExample width={350} name="search-mobile" />
     <output id="test-result">{result}</output></>;
 }

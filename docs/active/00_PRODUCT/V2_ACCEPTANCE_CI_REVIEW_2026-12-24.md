@@ -4,7 +4,7 @@ Dokumen ini mencatat verifikasi terbaru atas PR #623 dan memisahkan hasil teknis
 
 ## Perubahan yang diperiksa
 
-PR [#623](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/623) pada head `91486f94eb1dec0c603072719482a91b39e6c484` mencatat verifikasi terbaru. Fondasi sesi konseling rahasia ditambahkan pada commit `d96707449dcc666e483274ba4e836d933b89bc8a`: catatan dienkripsi di server, tabel memaksa RLS dan akses browser langsung ditutup. Flag runtime tetap `false`. PR masih draft dan belum digabung.
+PR [#623](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/623) pada head `69fc629131e3fb9e7a7d90d083af9236cdce6e63` adalah versi sebelum sinkronisasi dengan `main` terbaru. Fondasi sesi konseling rahasia ditambahkan pada commit `d96707449dcc666e483274ba4e836d933b89bc8a`: catatan dienkripsi di server, tabel memaksa RLS dan akses browser langsung ditutup. Flag runtime tetap `false`. PR masih draft dan belum digabung.
 
 ## Bukti pengembangan
 
@@ -24,6 +24,13 @@ CI pada head PR terbaru lulus:
 - [PTSAS migration replay diagnostic, retry run 315](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51539555913), termasuk replay, pemeriksaan backup/pemulihan pada data sintetis lokal, serta rekonsiliasi katalog sintetis. Percobaan pertama menemui HTTP 502 pada restart Supabase lokal di runner; retry menyelesaikan seluruh langkah dengan sukses.
 
 Workflow tersebut menggunakan database lokal terisolasi dan data sintetis. Hasilnya tidak membuktikan bahwa migrasi telah diterapkan atau fitur telah diuji pada VQE atau PTSAS Production.
+
+CI pada head sebelum sinkronisasi main lulus:
+
+- [Supabase database tests, run 4115](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51544498748).
+- [PTSAS migration replay diagnostic, run 316](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51544498850).
+
+Cabang tersebut kemudian tersinkron dengan merge perubahan terbaru ke `main`. Karena main sudah memakai versi migrasi `20270907000000` untuk Accounting, migrasi konseling dipindahkan ke versi forward-only `20270908000000` dan rehearsal dipatok ulang. CI atas hasil sinkronisasi tersebut belum selesai; hasil lama di atas tidak membuktikan perubahan setelah sinkronisasi.
 
 ## Status penerimaan
 

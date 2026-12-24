@@ -812,7 +812,7 @@ assert.match(READ_ONLY_LEDGER_QUERY, /COMMIT/);
 assert.doesNotMatch(READ_ONLY_LEDGER_QUERY, /\b(?:INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE)\b/i);
 
 const counselingMigration = sourceMigrationsWithSql.find(({ fileName }) =>
-  fileName === '20270907000000_boarding_counseling_confidential_sessions.sql');
+  fileName === '20270908000000_boarding_counseling_confidential_sessions.sql');
 assert(counselingMigration, 'Confidential counseling requires a new forward-only migration.');
 const counselingSql = counselingMigration.statements.join('\n');
 assert.match(counselingSql, /boarding_counseling_sessions[\s\S]*note_ciphertext TEXT NOT NULL/);
