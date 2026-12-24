@@ -1423,7 +1423,7 @@
     },
     {
       "file": "scripts/fixtures/public-catalog-fingerprint.sql",
-      "sha256": "739956d332072b500e77cab64b4d3a479caa69797181ee1193a577d282e234b9"
+      "sha256": "f0bea1283dc5acc243556ae816d5d20314f44bb4042889f177eeed95e6cbde5d"
     },
     {
       "file": "scripts/fixtures/operational-function-chain-fingerprints.sql",
