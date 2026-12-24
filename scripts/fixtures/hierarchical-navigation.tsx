@@ -55,6 +55,24 @@ function SearchExample({ width, name }: { width: number; name: string }) {
   </ERPSectionNavigation></div>;
 }
 
+function OverflowExample() {
+  const [expanded, setExpanded] = useState(false);
+  const [value, setValue] = useState("section-1");
+  const shortGroups = ["Satu", "Dua", "Tiga", "Empat"];
+  const longGroups = ["Pendidikan dan Akademik Formal", "Asrama dan Layanan Santri", "Keuangan dan Administrasi", "Kesehatan dan Kesejahteraan"];
+  const items = (expanded ? longGroups : shortGroups).map((group, index) => ({
+    id: `section-${index + 1}`,
+    label: `Bagian ${index + 1}`,
+    group,
+  }));
+  return <div id="overflow" style={{ width: 760 }}>
+    <button type="button" data-expand-groups onClick={() => setExpanded(true)}>Tampilkan nama grup panjang</button>
+    <ERPSectionNavigation label="Bagian uji meluap" items={items} value={value} onChange={setValue}>
+      <p data-selected={value}>{value}</p>
+    </ERPSectionNavigation>
+  </div>;
+}
+
 function Test() {
   const [result, setResult] = useState("pending");
   useEffect(() => {
@@ -153,6 +171,17 @@ function Test() {
         await pause();
         if (visibleSelect(mobile)?.value !== "journals") throw Error("mobile cross-group selection");
         change(mobileGroup, "Laporan");
+        const overflow = document.querySelector("#overflow")!;
+        const groupStrip = overflow.querySelector<HTMLElement>("[data-erp-section-groups]")!;
+        if (overflow.querySelector('[aria-label="Gulir tab ke kanan"]')) throw Error("short groups should fit");
+        (overflow.querySelector("[data-expand-groups]") as HTMLButtonElement).click();
+        await pause();
+        const rightArrow = overflow.querySelector<HTMLButtonElement>('[aria-label="Gulir tab ke kanan"]');
+        if (!rightArrow) throw Error("overflow group scroll control missing after labels change");
+        rightArrow.click();
+        await pause();
+        if (groupStrip.scrollLeft <= 0 || !overflow.querySelector('[aria-label="Gulir tab ke kiri"]'))
+          throw Error("overflow group scroll control did not move the strip");
         window.setTimeout(() => {
           const ok = desktop.querySelector("[data-selected]")?.getAttribute("data-selected") === "journals"
             && mobile.querySelector("[data-selected]")?.getAttribute("data-selected") === "reports"
@@ -171,6 +200,7 @@ function Test() {
     <CompactExample width={900} name="compact-desktop" /><CompactExample width={350} name="compact-mobile" />
     <UngroupedExample width={900} name="plain-desktop" /><UngroupedExample width={350} name="plain-mobile" />
     <CategoryExample />
+    <OverflowExample />
     <SearchExample width={900} name="search-desktop" /><SearchExample width={350} name="search-mobile" />
     <output id="test-result">{result}</output></>;
 }
