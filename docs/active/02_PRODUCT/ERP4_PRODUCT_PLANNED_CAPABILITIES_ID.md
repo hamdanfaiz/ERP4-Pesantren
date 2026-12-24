@@ -1,7 +1,7 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
 - **Tanggal:** 24 Desember 2026
-- **Baseline source:** `main` pada commit `c4f80e16416e9ae88be21d703a31a7a5470494a8`
+- **Baseline source:** `main` pada commit `a35b04b3a6743f0c9fdda54b2e9db61e0e8082cf`
 - **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
 - **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
@@ -40,7 +40,7 @@ Area berikut boleh disebut dalam halaman **Roadmap** atau materi yang secara jel
 
 | Area atau modul | Penempatan yang direncanakan | Kemampuan yang dipertimbangkan | Batas status |
 |---|---|---|---|
-| Pengadaan terpadu | Facilities, terhubung ke Finance dan Accounting | Permintaan pembelian, pemeriksaan anggaran, vendor, pesanan pembelian, penerimaan barang, pencocokan tagihan, dan jejak persetujuan. | Dasar permintaan/pengadaan ada; alur lengkap PR–PO–penerimaan dan rekonsiliasi perlu dibuktikan sebagai satu proses. |
+| Pengadaan terpadu | Facilities, terhubung ke Finance dan Accounting | Permintaan pembelian, pemeriksaan anggaran, vendor, pesanan pembelian, penerimaan barang, pencocokan tagihan, dan jejak persetujuan. | Dasar permintaan, PO dan penerimaan tersedia. PR #628 menambahkan tautan PO yang diterima ke rancangan utang pemasok Accounting; jurnal tetap menunggu pemeriksaan dan posting manual. Alur PR–PO–penerimaan–faktur–pembayaran secara utuh masih memerlukan UAT proses dan akuntan. |
 | Konseling dan pendampingan rahasia | Perluasan Asrama dan kedisiplinan dengan hak tersendiri | Catatan sesi rahasia, petugas yang ditugaskan, tindak lanjut, rujukan, serta pemisahan dari catatan disiplin biasa. | Belum menjadi fitur umum. Perlu aturan kerahasiaan, siapa yang boleh melihat, persetujuan, retensi, dan prosedur kasus sebelum implementasi/pemasaran. |
 | Reservasi kunjungan asrama | Asrama | Pilihan waktu dan kapasitas kunjungan, pemeriksaan konflik, persetujuan dan status kedatangan. | Penempatan dan kunjungan memiliki dasar; pengaturan slot kapasitas serta UAT pengasuh masih menjadi rencana/gerbang penerimaan. |
 | Dasbor kustom dan laporan terjadwal | Dashboard, Finance dan Accounting | Widget menurut peran, laporan berkala, penerima, waktu pengiriman, status berhasil/gagal, dan pengiriman ulang yang tidak menggandakan hasil. | Dasbor, widget, ekspor dan laporan keuangan sudah memiliki dasar. Penjadwalan/pengiriman dan konfigurasi lanjutan tidak boleh disebut siap sebelum diuji. |
