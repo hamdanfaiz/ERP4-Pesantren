@@ -39,7 +39,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       for await (const line of lines) if (line.trim()) rows.push(JSON.parse(line));
       const summary = summarizeCatalog(rows);
       if (process.argv[2] === '--comparison-details') {
-        const details = rows.filter(row => ['function', 'function_source', 'relation_acl'].includes(row.kind));
+        const details = rows.filter(row => ['function', 'function_body', 'function_properties', 'relation_acl'].includes(row.kind));
         for (let i = 0; i < details.length; i += 40) {
           console.log('VQE_SOURCE_CATALOG_DETAILS=' + JSON.stringify(details.slice(i, i + 40)));
         }

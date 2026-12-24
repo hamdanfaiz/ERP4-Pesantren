@@ -32,8 +32,13 @@ WITH objects(kind, object_key, definition) AS (
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind IN ('f','p')
   UNION ALL
-  SELECT 'function_source', format('%I.%I(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)),
-    jsonb_build_array(p.prosrc, p.proconfig, p.prosecdef, p.proleakproof, p.proisstrict,
+  SELECT 'function_body', format('%I.%I(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)),
+    p.prosrc
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind IN ('f','p')
+  UNION ALL
+  SELECT 'function_properties', format('%I.%I(%s)', n.nspname, p.proname, pg_get_function_identity_arguments(p.oid)),
+    jsonb_build_array(p.proconfig, p.prosecdef, p.proleakproof, p.proisstrict,
       p.proretset, p.provolatile, p.proparallel, p.prokind, p.procost, p.prorows, l.lanname)::text
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   JOIN pg_language l ON l.oid = p.prolang
