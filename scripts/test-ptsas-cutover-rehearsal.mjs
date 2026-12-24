@@ -94,8 +94,9 @@ const fleetTrips = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehea
 assert.equal(fleetTrips.pending_count, billingPages.pending_count + 1);
 assert.equal(fleetTrips.pending_in_source_order.at(-1).file, '20270905000000_ga_fleet_trip_register.sql');
 assert.deepEqual(actual.pending_in_source_order.slice(0, fleetTrips.pending_count), fleetTrips.pending_in_source_order);
-assert.equal(actual.pending_count, fleetTrips.pending_count + 1);
-assert.equal(actual.pending_in_source_order.at(-1).file, '20270906000000_ga_asset_maintenance_register.sql');
+assert.equal(actual.pending_count, fleetTrips.pending_count + 2);
+assert.equal(actual.pending_in_source_order[fleetTrips.pending_count].file, '20270906000000_ga_asset_maintenance_register.sql');
+assert.equal(actual.pending_in_source_order.at(-1).file, '20270907000000_boarding_counseling_confidential_sessions.sql');
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, last.pending_count), last.pending_in_source_order);
 assert.equal(actual.pending_at_or_before_high_water, 49);
