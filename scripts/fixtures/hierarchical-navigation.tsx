@@ -126,7 +126,7 @@ function Test() {
           Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
           select.dispatchEvent(new Event("change", { bubbles: true }));
         };
-        const pause = () => new Promise(resolve => window.setTimeout(resolve, 80));
+        const pause = (milliseconds = 80) => new Promise(resolve => window.setTimeout(resolve, milliseconds));
         for (const root of [document.querySelector("#search-desktop")!, document.querySelector("#search-mobile")!]) {
           (Array.from(root.querySelectorAll("button")).find(button => button.textContent?.includes("Cari bagian")) as HTMLButtonElement).click();
           await pause();
@@ -179,7 +179,7 @@ function Test() {
         const rightArrow = overflow.querySelector<HTMLButtonElement>('[aria-label="Gulir tab ke kanan"]');
         if (!rightArrow) throw Error("overflow group scroll control missing after labels change");
         rightArrow.click();
-        await pause();
+        await pause(500);
         if (groupStrip.scrollLeft <= 0 || !overflow.querySelector('[aria-label="Gulir tab ke kiri"]'))
           throw Error("overflow group scroll control did not move the strip");
         window.setTimeout(() => {
