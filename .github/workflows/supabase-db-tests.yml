@@ -640,6 +640,8 @@ jobs:
           fi
           source_postgres_version="$(psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --command "SELECT current_setting('server_version')")"
           echo "VQE_SOURCE_POSTGRES_VERSION=$source_postgres_version"
+          source_sequence_acl="$(psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --command "SELECT jsonb_build_object('owner', pg_get_userbyid(c.relowner), 'acl', COALESCE((SELECT string_agg(format('%s:%s:%s', CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END, a.privilege_type, a.is_grantable), ',' ORDER BY CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END, a.privilege_type, a.is_grantable) FROM aclexplode(COALESCE(c.relacl,acldefault('S'::\"char\",c.relowner))) a), ''))::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname='master_data_audit_events_id_seq' AND c.relkind='S'")"
+          echo "VQE_SOURCE_AUDIT_SEQUENCE_ACL=$source_sequence_acl"
           set -o pipefail
           node scripts/summarize-catalog-fingerprints.mjs --self-test
           catalog_summary="$(PGOPTIONS='-c search_path=public,extensions' psql "$db_url" --set ON_ERROR_STOP=1 --tuples-only --no-align --file scripts/fixtures/public-catalog-fingerprint.sql | tee "$RUNNER_TEMP/vqe-source-catalog.jsonl" | node scripts/summarize-catalog-fingerprints.mjs)"
