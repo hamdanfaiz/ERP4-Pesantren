@@ -4,7 +4,7 @@ Dokumen ini mencatat verifikasi terbaru atas PR #623 dan memisahkan hasil teknis
 
 ## Perubahan yang diperiksa
 
-PR [#623](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/623), commit `d96707449dcc666e483274ba4e836d933b89bc8a`, menambah fondasi sesi konseling rahasia pada Asrama. Catatan dienkripsi di server, tabel memaksa RLS dan akses browser langsung ditutup. Flag runtime tetap `false`. PR masih draft dan belum digabung.
+PR [#623](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/623) pada head `91486f94eb1dec0c603072719482a91b39e6c484` mencatat verifikasi terbaru. Fondasi sesi konseling rahasia ditambahkan pada commit `d96707449dcc666e483274ba4e836d933b89bc8a`: catatan dienkripsi di server, tabel memaksa RLS dan akses browser langsung ditutup. Flag runtime tetap `false`. PR masih draft dan belum digabung.
 
 ## Bukti pengembangan
 
@@ -14,19 +14,20 @@ PR [#623](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/623), commit `d96707
 | `node scripts/test-ptsas-strict-rehearsal-sequence.mjs` | Lulus | Memeriksa urutan sumber yang dipatok serta perubahan ledger yang tidak sesuai. |
 | `npm run test:migration-preflight` | Lulus | Memeriksa perbandingan versi/nama/SQL, parsing aman, TLS, dan SQL inventaris baca-saja. |
 | `npm run test:rbac-permissions` | Lulus | Mencakup batas peran, tab/tindakan/field, enkripsi, dan pembatasan akses konseling. |
+| `npm run test:ci-coverage` | Lulus | Memastikan semua 132 skrip test package dijadwalkan pada workflow database CI. |
 | `npm run lint` | Lulus | TypeScript tanpa emit. |
 | `npm run build` | Lulus | Build frontend dan server berhasil; bundler tetap memberi peringatan ukuran chunk besar, bukan kegagalan build. |
 
-CI pada commit PR yang sama lulus:
+CI pada head PR terbaru lulus:
 
-- [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51534999499), termasuk migrasi, pengujian API/RBAC, pgTAP, dan uji browser sintetis.
-- [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51534999488), termasuk replay, pemeriksaan backup/pemulihan pada data sintetis lokal, serta rekonsiliasi katalog sintetis.
+- [Supabase database tests, run 4114](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51539555959), termasuk migrasi, pengujian API/RBAC, pgTAP, dan uji browser sintetis.
+- [PTSAS migration replay diagnostic, retry run 315](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51539555913), termasuk replay, pemeriksaan backup/pemulihan pada data sintetis lokal, serta rekonsiliasi katalog sintetis. Percobaan pertama menemui HTTP 502 pada restart Supabase lokal di runner; retry menyelesaikan seluruh langkah dengan sukses.
 
 Workflow tersebut menggunakan database lokal terisolasi dan data sintetis. Hasilnya tidak membuktikan bahwa migrasi telah diterapkan atau fitur telah diuji pada VQE atau PTSAS Production.
 
 ## Status penerimaan
 
-- Area 23, kedisiplinan dan konseling, memiliki implementasi awal dan pemeriksaan otomatis yang lulus.
+- Area 23, kedisiplinan dan konseling, memiliki implementasi awal; pengujian SQL/pgTAP dan replay terisolasi lulus pada CI terbaru.
 - Penerimaan lembaga masih terbuka. Sebelum aktivasi perlu keputusan mengenai pihak yang boleh membuat/membaca sesi, pemberitahuan atau persetujuan, retensi dan penghapusan, prosedur rujukan, peninjauan audit, akses darurat, serta backup dan pemulihan kunci.
 - Belum ada catatan konseling nyata atau migrasi cloud yang dilakukan sebagai bagian dari pemeriksaan ini. Jangan aktifkan flag pada VQE atau Production tanpa keputusan dan UAT yang sesuai.
 - Area lain pada [register penerimaan V2](V2_ACCEPTANCE_REGISTER.md) tetap mengikuti skenario masing-masing. Lulusnya rangkaian CI tidak otomatis menerima 29 area sekaligus.
@@ -34,6 +35,4 @@ Workflow tersebut menggunakan database lokal terisolasi dan data sintetis. Hasil
 ## Modul yang masih direncanakan
 
 Modul yang sudah berada di peta jalan tetap boleh disebut dalam materi produk jika ditandai **rencana**, **kandidat**, atau **sedang dikaji**. Peta status dan daftar rencana ada di [Kapabilitas rencana ERP4](../02_PRODUCT/ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md). Jangan menampilkannya sebagai menu aktif, fitur yang sudah dapat digunakan, atau komitmen tanggal rilis.
-
-===END===
 

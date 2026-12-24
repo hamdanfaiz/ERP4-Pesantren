@@ -82,5 +82,3 @@ Sebelum menerbitkan website, flyer, poster atau konten sosial media:
 
 Materi promosi tidak menyatakan bahwa semua 29 area PRD, setiap integrasi, sertifikasi, perangkat atau kebijakan tersedia di semua lembaga. Tahap deployment serta UAT lembaga tetap mengikuti pemilik environment dan pengguna yang berwenang.
 
-===END===
-
