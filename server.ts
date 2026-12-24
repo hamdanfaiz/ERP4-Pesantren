@@ -23,7 +23,8 @@ import { midtransConfigs, midtransNotificationConfig } from "./src/server/midtra
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
-import { accountingPayables, mutateAccountingPayable, accountingFixedAssets, mutateAccountingFixedAsset, accountingFixedAssetRollforward, accountingFixedAssetReconciliation,
+import { accountingPayables, accountingPayableProcurementOrders, mutateAccountingPayable, mutateAccountingPayableFromPurchase,
+  accountingFixedAssets, mutateAccountingFixedAsset, accountingFixedAssetRollforward, accountingFixedAssetReconciliation,
   accountingReleaseReport, mutateAccountingRelease,
   accountingBudget, mutateAccountingBudget, accountingFunds, accountingRestrictedFundReport, accountingRestrictedFundActivity, mutateAccountingFund, accountingConsolidation, mutateAccountingConsolidation,
   accountingExpenses, mutateAccountingExpense, accountingCooperative, mutateAccountingCooperative,
@@ -4411,7 +4412,26 @@ async function startServer() {
       const permission = permissions[String(req.body?.payload?.action || "")];
       if (!permission) return res.status(400).json({ error: "Tindakan utang tidak valid." });
       for (const id of [permission, "erp.field.accounting-amounts"]) accountingPermission(actor, id);
+      if (req.body.payload.action === "create_invoice" && req.body.payload.purchaseOrderId) {
+        if (!generalAffairsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+        const gaActor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+        requireGeneralAffairsPermission(gaActor, "ga.tab.procurement");
+        requireGeneralAffairsPermission(gaActor, "ga.field.procurement-prices");
+        return res.json(await mutateAccountingPayableFromPurchase(actor, req.body.payload, req.body.requestId));
+      }
       return res.json(await mutateAccountingPayable(actor, req.body.payload, req.body.requestId));
+    } catch (error) { return accountingRouteError(res, error); }
+  });
+  app.get("/api/erp/accounting/payables/procurement-orders", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = await loadAccountingActor(String((req as any).user?.uid || ""));
+      accountingPermission(actor, "erp.field.accounting-amounts");
+      if (!generalAffairsRuntimeEnabled) return res.json({ orders: [], available: false });
+      const gaActor = await loadGeneralAffairsActor(String((req as any).user?.uid || ""));
+      requireGeneralAffairsPermission(gaActor, "ga.tab.procurement");
+      requireGeneralAffairsPermission(gaActor, "ga.field.procurement-prices");
+      return res.json({ ...await accountingPayableProcurementOrders(actor, req.query.entity), available: true });
     } catch (error) { return accountingRouteError(res, error); }
   });
   const accountingAssetPermissions = ["erp.field.accounting-amounts", "ga.tab.facilities", "ga.field.asset-values"];

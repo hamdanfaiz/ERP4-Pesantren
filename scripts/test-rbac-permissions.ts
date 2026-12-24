@@ -941,6 +941,7 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "loadEnterpriseUnitsMasterDataActor", "projectEnterpriseUnmappedMasterData",
       "loadEnterpriseUnitsFinanceActor", "projectEnterpriseUnmappedFinance", "projectEnterpriseFinanceSnapshot",
       "assignSupabaseMasterDataUnit", "assignSupabaseLegacyFinanceExpenseUnit",
+      "generalAffairsRuntimeEnabled",
     ].includes(permission)
       ? permission
       : `"${permission}"`;
@@ -968,6 +969,8 @@ assertRoutePermissions('app.post("/api/ga/procurement"', ["loadGeneralAffairsAct
   "ga.action.receive-procurement", "ga.action.adjust-stock", "ga.field.procurement-prices"]);
 assertRoutePermissions('app.post("/api/ga/procurement/suppliers"', ["loadGeneralAffairsActor", "loadAccountingActor",
   "ga.action.review-procurement", "erp.action.manage-accounting", "erp.field.accounting-amounts"]);
+assertRoutePermissions('app.get("/api/erp/accounting/payables/procurement-orders"', ["erp.field.accounting-amounts", "generalAffairsRuntimeEnabled", "ga.tab.procurement", "ga.field.procurement-prices"]);
+assertRoutePermissions('app.post("/api/erp/accounting/payable-mutations"', ["erp.action.create-journal", "erp.field.accounting-amounts", "generalAffairsRuntimeEnabled", "ga.tab.procurement", "ga.field.procurement-prices"]);
 assert.equal(isRolePermissionAllowed("Admin", "ga.action.review-procurement", { "ga.tab.procurement": false }), false);
 assertRoutePermissions('app.get("/api/ga/kitchen"', ["loadGeneralAffairsActor", "ga.tab.kitchen"]);
 assertRoutePermissions('app.post("/api/ga/kitchen"', ["loadGeneralAffairsActor", "ga.tab.kitchen",

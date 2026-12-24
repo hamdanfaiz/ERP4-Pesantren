@@ -99,7 +99,30 @@ try {
   assert.equal(final.purchases.find(p => p.id === purchase.id).status, 'received');
   const stock = await call('/api/ga/assets-snapshot', reviewer);
   assert.equal(Number(stock.inventory.find(i => i.id === inventory.id).quantity), 15);
-  console.log('Pengadaan HTTP UAT passed: permissions, isolation, approval, replay and stock.');
+  const liability = (await call('/api/erp/accounting/mutations', reviewer, { requestId: randomUUID(), payload: {
+    action: 'create_account', entityId: entity.id, code: '2101', name: 'Utang uji', kind: 'liability', normalSide: 'credit', postingAllowed: true,
+  } })).id;
+  const expense = (await call('/api/erp/accounting/mutations', reviewer, { requestId: randomUUID(), payload: {
+    action: 'create_account', entityId: entity.id, code: '5101', name: 'Beban uji', kind: 'expense', normalSide: 'debit', postingAllowed: true,
+  } })).id;
+  await call('/api/erp/accounting/mutations', reviewer, { requestId: randomUUID(), payload: {
+    action: 'create_period', entityId: entity.id, name: 'Periode UAT 2027', startsOn: '2027-01-01', endsOn: '2027-12-31',
+  } });
+  const orderCatalog = await call('/api/erp/accounting/payables/procurement-orders?entity=' + entity.id, reviewer);
+  const order = orderCatalog.orders.find(row => row.id === purchase.id);
+  assert.ok(order, 'Received procurement order is missing from accounting context.');
+  assert.equal(order.supplier_id, supplier.id);
+  assert.equal(order.received_value, '500.00');
+  const invoice = await call('/api/erp/accounting/payable-mutations', reviewer, { requestId: randomUUID(), payload: {
+    action: 'create_invoice', entityId: entity.id, supplierId: supplier.id, purchaseOrderId: purchase.id,
+    reference: 'INV-UAT', date: '2027-01-03', dueDate: '2027-01-20', amount: '500',
+    debitAccountId: expense, liabilityAccountId: liability,
+  } });
+  const payables = await call('/api/erp/accounting/payables?' + new URLSearchParams({ entity: entity.id, cutoff: '2027-02-01', offset: '0' }), reviewer);
+  const linked = payables.payables.find(row => row.id === invoice.id);
+  assert.equal(linked.purchase_order_number, order.number);
+  assert.equal(linked.status, 'draft', 'Procurement invoice must stay a draft until accounting review.');
+  console.log('Pengadaan HTTP UAT passed: permissions, isolation, approval, replay, stock and accounting draft link.');
 } finally {
   server?.kill();
   try { await isolateSyntheticTenantFixture(admin, { tenantIds: tenants, userIds: profiles }); }

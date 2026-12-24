@@ -464,12 +464,27 @@ export async function accountingPayables(actor: Actor, query: Record<string, unk
   return rpc("accounting_payable_snapshot", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
     e: query.entity, cutoff: query.cutoff, page_offset: offset });
 }
+export async function accountingPayableProcurementOrders(actor: Actor, entity: unknown) {
+  if (!isAccountingId(entity)) throw new AccountingError(400, "Badan hukum tidak valid.");
+  const auth = args(actor);
+  return rpc("accounting_payable_procurement_orders", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, e: entity });
+}
 export async function mutateAccountingPayable(actor: Actor, payload: Row, requestId: unknown) {
   if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)) {
     throw new AccountingError(400, "Permintaan utang tidak valid.");
   }
   const auth = args(actor);
   return rpc("accounting_payable_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, payload });
+}
+export async function mutateAccountingPayableFromPurchase(actor: Actor, payload: Row, requestId: unknown) {
+  if (!isAccountingId(requestId) || !payload || typeof payload !== "object" || Array.isArray(payload)
+    || payload.action !== "create_invoice" || !isAccountingId(payload.entityId)
+    || !isAccountingId(payload.purchaseOrderId) || !isAccountingId(payload.supplierId)) {
+    throw new AccountingError(400, "Sumber pesanan pengadaan tidak valid.");
+  }
+  const auth = args(actor);
+  return rpc("accounting_payable_create_from_purchase", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role,
+    req: requestId, payload });
 }
 
 export async function accountingFixedAssets(actor: Actor, entity: unknown) {

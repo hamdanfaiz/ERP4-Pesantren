@@ -2231,15 +2231,27 @@ function Payables({ entity, accounts, units, funds, onChanged }: {
   const [cutoff, setCutoff] = useState(today);
   const [offset, setOffset] = useState(0);
   const [data, setData] = useState<Row>({ suppliers: [], payables: [], aging: {} });
+  const [procurementOrders, setProcurementOrders] = useState<Row[]>([]);
+  const [procurementAvailable, setProcurementAvailable] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const canReadProcurement = can("erp.action.create-journal") && can("erp.field.accounting-amounts")
+    && can("ga.tab.procurement") && can("ga.field.procurement-prices");
   const set = (key: string, value: string) => setForm((old) => ({ ...old, [key]: value }));
   const refresh = useCallback(async () => {
     if (entity && cutoff) setData(await request("payables?" + new URLSearchParams({ entity, cutoff, offset: String(offset) })));
   }, [entity, cutoff, offset]);
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    if (!entity || !canReadProcurement) { setProcurementOrders([]); setProcurementAvailable(false); return () => { active = false; }; }
+    request("payables/procurement-orders?" + new URLSearchParams({ entity }))
+      .then((result) => { if (active) { setProcurementAvailable(result.available !== false); setProcurementOrders(result.orders || []); } })
+      .catch((e) => { if (active) { setProcurementAvailable(false); setError((e as Error).message); } });
+    return () => { active = false; };
+  }, [entity, canReadProcurement]);
   async function mutate(payload: Row, post = false) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -2281,8 +2293,17 @@ function Payables({ entity, accounts, units, funds, onChanged }: {
     </div>}
     {can("erp.action.create-journal") && <div className={panel}>
       <h3 className="font-semibold">Rancangan tagihan kredit</h3>
+      <p className="text-sm text-slate-500">Tautan pesanan hanya memberi konteks penerimaan. Cocokkan dengan faktur pemasok dan isi nominal faktur sebenarnya; sistem tidak membuat jurnal terposting otomatis.</p>
       <div className="flex flex-wrap items-end gap-2">
-        <Select value={form.supplierId || ""} onChange={(v) => set("supplierId",v)} items={data.suppliers} placeholder="Pemasok" />
+        {canReadProcurement && procurementAvailable && <label className="grid gap-1 text-sm">Pesanan pengadaan (opsional)
+          <Select value={form.purchaseOrderId || ""} onChange={(id) => {
+            const order = procurementOrders.find((candidate) => candidate.id === id);
+            setForm((old) => ({ ...old, purchaseOrderId: id, ...(order ? { supplierId: order.supplier_id } : {}) }));
+          }} items={procurementOrders.map((order) => ({ id: order.id,
+            name: `${order.number} · ${order.supplier} · diterima ${money(order.received_value)}` }))} placeholder="Pilih pesanan diterbitkan" />
+        </label>}
+        <Select value={form.supplierId || ""} onChange={(v) => setForm((old) => ({ ...old, supplierId: v, purchaseOrderId: "" }))}
+          items={data.suppliers} placeholder="Pemasok" />
         {input("reference","Nomor faktur")}{input("date","Tanggal faktur","date")}{input("dueDate","Jatuh tempo","date")}{input("amount","Nominal rupiah")}
         <Select value={form.debitAccountId || ""} onChange={(v) => set("debitAccountId",v)} items={accounts.filter((a) => ["expense","asset"].includes(a.kind))} placeholder="Akun debit" />
         <Select value={form.liabilityAccountId || ""} onChange={(v) => set("liabilityAccountId",v)} items={accounts.filter((a) => a.kind === "liability")} placeholder="Akun utang" />
@@ -2293,7 +2314,7 @@ function Payables({ entity, accounts, units, funds, onChanged }: {
     </div>}
     <div className={panel}><h3 className="font-semibold">Tagihan dan pembayaran</h3>
       {data.payables.map((p: Row) => <div key={p.id} className="space-y-2 border-t border-slate-300 pt-3 dark:border-slate-700">
-        <p className="font-semibold">{p.supplier} · {p.reference}</p>
+        <p className="font-semibold">{p.supplier} · {p.reference}{p.purchase_order_number ? " · PO " + p.purchase_order_number : ""}</p>
         <p className="text-sm">Jatuh tempo {p.due_date} · {p.overdue_days} hari lewat · Saldo {money(p.balance)}</p>
         {p.events.map((ev: Row) => <div key={ev.journalId} className="flex flex-wrap items-center gap-2 text-sm">
           <span>{{ invoice: "Faktur", payment: "Pembayaran", reverse_invoice: "Pembalikan faktur", reverse_payment: "Pembalikan pembayaran" }[ev.kind as string] || ev.kind}
