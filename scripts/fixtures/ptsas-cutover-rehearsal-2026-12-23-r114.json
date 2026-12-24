@@ -3,12 +3,12 @@
   "project_ref": "ptsasgdvgrbdtgyqieie",
   "evidence": "2026-12-15 metadata snapshot; refresh before any promotion",
   "execution": "none; review and isolated rehearsal only",
-  "source_count": 321,
-  "source_inventory_sha256": "46f5e6a58992b805094d6f793eab9044d1d5cd92e07e8e473c73317edfdc64e8",
+  "source_count": 322,
+  "source_inventory_sha256": "09c559927b84131fd0652bd917bf2a93c8cd8a245943e03a4ab90a9c550dfcc7",
   "baseline_count": 100,
   "baseline_versions_sha256": "2964726a3bf2598bbd089496aeb650c31c5555ed772f4be4677c2babd425991d",
   "high_water": "20270316000000",
-  "pending_count": 221,
+  "pending_count": 222,
   "pending_at_or_before_high_water": 49,
   "historical_statement_exceptions": [
     {
@@ -1353,6 +1353,12 @@
       "version": "20270906000000",
       "file": "20270906000000_ga_asset_maintenance_register.sql",
       "sha256": "377d03041c647427330b863756eaa6c03331c0b80c3d069f7085494b60927bdc",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270906120000",
+      "file": "20270906120000_accounting_expense_duplicate_index_cleanup.sql",
+      "sha256": "05a67750e7edf57e2ebae294eb7f67c9432b6516ee40e391c2b3266c34368d70",
       "at_or_before_high_water": false
     }
   ],
