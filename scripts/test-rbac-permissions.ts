@@ -23,6 +23,7 @@ import { getDashboardReadAccess, projectDashboardSnapshot } from "../src/server/
 import { getEnterpriseReadAccess, projectEnterpriseFinanceSnapshot, projectEnterpriseUnmappedFinance, projectEnterpriseUnitsSnapshot } from "../src/server/enterprisePermissions";
 import { getFinanceBudgetReadAccess, projectFinanceBudgetFinanceSnapshot, projectFinanceBudgetSnapshot } from "../src/server/financeBudgetPermissions";
 import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot, projectFleetSnapshot } from "../src/server/generalAffairsPermissions";
+import { decryptBoardingCounselingNote, encryptBoardingCounselingNote } from "../src/server/supabaseBoardingCounseling";
 
 const permissionEditorSource = readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8");
 const genericPermissionLabelBlock = permissionEditorSource.match(/const PERMISSION_NAME_LABEL:\s*Record<string, string>\s*=\s*\{([\s\S]*?)\r?\n\};/)?.[1];
@@ -935,6 +936,7 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "marketplace.tab.${view}",
       "requireReferenceDomainRuntimeEnabled(domain)", "loadReferenceCatalogAdmin",
       "loadDashboardActor", "getDashboardReadAccess", "projectDashboardSnapshot",
+      "listSupabaseBoardingCounseling", "createSupabaseBoardingCounseling",
       "loadFinanceBudgetActor", "getFinanceBudgetReadAccess", "projectFinanceBudgetSnapshot",
       "projectFinanceBudgetFinanceSnapshot",
       "loadEnterpriseUnitsActor", "getEnterpriseReadAccess", "projectEnterpriseUnitsSnapshot",
@@ -1004,6 +1006,62 @@ assertRoutePermissions('app.post("/api/academic/:kind"', ["academic.tab.schedule
 assertRoutePermissions('app.get("/api/boarding/snapshot"', ["boarding.tab.rooms", "listSupabaseBoardingSnapshot"]);
 assertRoutePermissions('app.get("/api/boarding/attendance"', ["boarding.tab.attendance", "getSupabaseBoardingAttendance"]);
 assertRoutePermissions('app.get("/api/boarding/discipline"', ["boarding.tab.discipline", "listSupabaseBoardingDiscipline"]);
+assertRoutePermissions('app.get("/api/boarding/counseling"', ["boarding.tab.counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounseling"]);
+assertRoutePermissions('app.post("/api/boarding/counseling"', ["boarding.tab.counseling", "boarding.action.record-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "createSupabaseBoardingCounseling"]);
+const counselingPermissions = ["boarding.tab.counseling", "boarding.action.record-counseling",
+  "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes"] as const;
+const counselingGrants = {
+  "boarding.tab.counseling": true,
+  "boarding.action.record-counseling": true,
+  "boarding.field.counseling-student-identifiers": true,
+  "boarding.field.counseling-notes": true,
+};
+for (const role of ["Admin", "SuperAdmin", "Ustadz"] as const) {
+  for (const permissionId of counselingPermissions) {
+    assert.equal(isRolePermissionAllowed(role, permissionId), false, `${permissionId} is opt-in for each ${role} account`);
+    assert.equal(isRolePermissionAllowed(role, permissionId, { ...counselingGrants }), true,
+      `${permissionId} can be explicitly granted to an authorized ${role} account`);
+    assert.equal(isRolePermissionAllowed(role, permissionId, { ...counselingGrants, [permissionId]: false }), false,
+      `${permissionId} can be explicitly denied for an individual ${role} account`);
+  }
+  assert.equal(isRolePermissionAllowed(role, "boarding.tab.counseling", { ...counselingGrants,
+    "boarding.tab.counseling": false,
+  }), false, `${role} permission overrides cannot bypass a denied counseling tab`);
+}
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.record-counseling", { ...counselingGrants,
+  "boarding.field.counseling-notes": false,
+}), false, "a session cannot be recorded if the individual lacks note access");
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.counseling", { "boarding.tab.counseling": true }), false, "a learner cannot gain confidential counseling access by a crafted override");
+const counselingServerSource = readFileSync(new URL("../src/server/supabaseBoardingCounseling.ts", import.meta.url), "utf8");
+assert.match(counselingServerSource, /createCipheriv\("aes-256-gcm"/, "counseling notes are encrypted before persistence");
+assert.match(counselingServerSource, /createHmac\("sha256"/, "counseling idempotency fingerprints do not expose note text");
+assert.doesNotMatch(counselingServerSource, /console\.(?:log|info|warn|error)\s*\(/, "counseling note service does not log sensitive records");
+const counselingMigration = readFileSync(new URL("../supabase/migrations/20270907000000_boarding_counseling_confidential_sessions.sql", import.meta.url), "utf8");
+assert.match(counselingMigration, /ENABLE ROW LEVEL SECURITY[\s\S]*FORCE ROW LEVEL SECURITY/, "counseling tables force RLS");
+assert.match(counselingMigration, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM PUBLIC, anon, authenticated/, "counseling tables deny direct client access");
+assert.match(counselingMigration, /public\.boarding_user_can_access_student/, "Ustadz counseling reads and writes are assignment-scoped");
+const previousCounselingEncryptionKey = process.env.COUNSELING_ENCRYPTION_KEY;
+const previousCounselingFingerprintKey = process.env.COUNSELING_FINGERPRINT_KEY;
+try {
+  process.env.COUNSELING_ENCRYPTION_KEY = Buffer.alloc(32, 0x2a).toString("hex");
+  process.env.COUNSELING_FINGERPRINT_KEY = Buffer.alloc(32, 0x6b).toString("hex");
+  const confidentialText = "Percakapan simulasi rahasia tanpa identitas nyata.";
+  const encryptedNote = encryptBoardingCounselingNote(confidentialText);
+  assert.notEqual(encryptedNote.includes(confidentialText), true, "encrypted note payload does not include plaintext");
+  assert.equal(decryptBoardingCounselingNote(encryptedNote), confidentialText, "encrypted counseling note round-trips");
+  assert.throws(() => decryptBoardingCounselingNote(encryptedNote.slice(0, -1) + (encryptedNote.endsWith("0") ? "1" : "0")), "tampered counseling ciphertext is rejected");
+  assert.throws(() => encryptBoardingCounselingNote(" "), "empty counseling note is rejected");
+  assert.throws(() => encryptBoardingCounselingNote("x".repeat(5001)), "oversized counseling note is rejected");
+  assert.equal(decryptBoardingCounselingNote(encryptBoardingCounselingNote("é".repeat(2500))), "é".repeat(2500), "byte limit supports valid multibyte note text");
+  assert.throws(() => encryptBoardingCounselingNote("é".repeat(2501)), "oversized UTF-8 note is rejected at the byte boundary");
+  process.env.COUNSELING_FINGERPRINT_KEY = process.env.COUNSELING_ENCRYPTION_KEY;
+  assert.throws(() => encryptBoardingCounselingNote(confidentialText), "encryption and fingerprint keys must be distinct");
+} finally {
+  if (previousCounselingEncryptionKey === undefined) delete process.env.COUNSELING_ENCRYPTION_KEY;
+  else process.env.COUNSELING_ENCRYPTION_KEY = previousCounselingEncryptionKey;
+  if (previousCounselingFingerprintKey === undefined) delete process.env.COUNSELING_FINGERPRINT_KEY;
+  else process.env.COUNSELING_FINGERPRINT_KEY = previousCounselingFingerprintKey;
+}
 assertRoutePermissions('app.get("/api/boarding/permits"', ["boarding.tab.permits", "listSupabaseBoardingPermits"]);
 const fieldProjectionSource = [
   "src/server/supabaseOnboarding.ts",
@@ -1756,4 +1814,4 @@ const transportFixture = [{ id: "1", category_reference_id: "vehicle", status: "
   { id: "2", category_reference_id: "building", status: "Active" }, { id: "3", category_reference_id: "vehicle", status: "Disposed" }];
 assert.deepEqual(transportAssets(transportFixture, "").map(a => a.id), []);
 assert.deepEqual(transportAssets(transportFixture, "vehicle").map(a => a.id), ["1"]);
-console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, Dokumen Digital, dan sesi profil ditolak lulus.");
+console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, Dokumen Digital, sesi profil ditolak, serta enkripsi dan akses konseling lulus.");

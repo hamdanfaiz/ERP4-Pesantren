@@ -811,6 +811,22 @@ assert.match(READ_ONLY_LEDGER_QUERY, /'statements', statements/);
 assert.match(READ_ONLY_LEDGER_QUERY, /COMMIT/);
 assert.doesNotMatch(READ_ONLY_LEDGER_QUERY, /\b(?:INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE)\b/i);
 
+const counselingMigration = sourceMigrationsWithSql.find(({ fileName }) =>
+  fileName === '20270907000000_boarding_counseling_confidential_sessions.sql');
+assert(counselingMigration, 'Confidential counseling requires a new forward-only migration.');
+const counselingSql = counselingMigration.statements.join('\n');
+assert.match(counselingSql, /boarding_counseling_sessions[\s\S]*note_ciphertext TEXT NOT NULL/);
+assert.match(counselingSql, /ENABLE ROW LEVEL SECURITY[\s\S]*FORCE ROW LEVEL SECURITY/);
+assert.match(counselingSql, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM PUBLIC, anon, authenticated/);
+assert.match(counselingSql, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM service_role/);
+assert.match(counselingSql, /c\.counselor_user_id = p_actor_user_id[\s\S]*boarding_user_can_access_student/);
+assert.match(counselingSql, /session_read/);
+assert.doesNotMatch(counselingSql, /GRANT\s+(?:ALL|UPDATE|DELETE)\s+ON\s+TABLE\s+public\.boarding_counseling_sessions/i);
+const counselingPgtap = readFileSync(new URL('../supabase/tests/boarding_counseling_privacy.test.sql', import.meta.url), 'utf8');
+assert.match(counselingPgtap, /foreign tenant student cannot receive a session/);
+assert.match(counselingPgtap, /another assigned Ustadz cannot read the first counselor/);
+assert.match(counselingPgtap, /session_read/);
+
 console.log('Supabase migration preflight logic passed: version/name/SQL lineage comparison, safe SQL parsing, duplicate/unknown versions, TLS enforcement, and read-only SQL.');
 
 

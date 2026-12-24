@@ -280,6 +280,9 @@ export const ROLE_PERMISSION_POLICIES = {
   "boarding.tab.permits": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
   "boarding.tab.visits": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
   "boarding.tab.discipline": ["Admin", "SuperAdmin", "Ustadz"],
+  // Counseling is confidential for every role. Each account must receive an
+  // explicit grant for each counseling tab, action, and sensitive field.
+  "boarding.tab.counseling": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.tab.attendance": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.tab.assignments": ["Admin", "SuperAdmin"],
   "boarding.tab.facility-ops": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
@@ -294,6 +297,7 @@ export const ROLE_PERMISSION_POLICIES = {
   "boarding.action.export-permit-report": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.export-room-occupancy": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.record-discipline": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.record-counseling": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.resolve-discipline": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.mark-attendance": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.assign-staff": ["Admin", "SuperAdmin"],
@@ -301,6 +305,8 @@ export const ROLE_PERMISSION_POLICIES = {
   "boarding.action.create-facility-ticket": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
   "boarding.action.resolve-facility-ticket": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.field.student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-notes": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.field.permit-identifiers": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
   "boarding.field.visit-contacts": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
   "boarding.field.facility-audits": ["Admin", "SuperAdmin", "Ustadz"],
@@ -808,6 +814,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "boarding.action.export-permit-report": ["boarding.tab.permits"],
   "boarding.action.export-room-occupancy": ["boarding.tab.rooms"],
   "boarding.action.record-discipline": ["boarding.tab.discipline"],
+  "boarding.action.record-counseling": ["boarding.tab.counseling"],
   "boarding.action.resolve-discipline": ["boarding.tab.discipline"],
   "boarding.action.mark-attendance": ["boarding.tab.attendance"],
   "boarding.action.assign-staff": ["boarding.tab.assignments"],
@@ -817,6 +824,8 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "boarding.action.create-facility-ticket": ["boarding.tab.facility-tickets"],
   "boarding.action.resolve-facility-ticket": ["boarding.tab.facility-tickets"],
   "boarding.field.student-identifiers": ["boarding.tab.rooms", "boarding.tab.discipline", "boarding.tab.attendance"],
+  "boarding.field.counseling-student-identifiers": ["boarding.tab.counseling"],
+  "boarding.field.counseling-notes": ["boarding.tab.counseling"],
   "boarding.field.permit-identifiers": ["boarding.tab.permits"],
   "boarding.field.visit-contacts": ["boarding.tab.visits"],
   "boarding.field.facility-audits": ["boarding.tab.facility-audits"],
@@ -1075,6 +1084,7 @@ export const ROLE_PERMISSION_REQUIRED_PARENTS = {
   "boarding.action.manage-visit-spaces": ["boarding.field.visit-contacts"],
   "cbt.action.print-participant-cards": ["cbt.field.participant-results", "cbt.field.student-roster"],
   "boarding.action.record-audit": ["boarding.field.facility-audits"],
+  "boarding.action.record-counseling": ["boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes"],
   "enterprise.action.manage-units": ["enterprise.field.unit-directory", "enterprise.field.unit-location"],
   "enterprise.action.map-master-data": ["enterprise.field.master-data-records", "enterprise.field.unit-directory"],
   "enterprise.action.map-finance-records": ["enterprise.field.finance-mapping-records", "enterprise.field.unit-directory"],
@@ -1356,6 +1366,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.tab.permits",
   "boarding.tab.visits",
   "boarding.tab.discipline",
+  "boarding.tab.counseling",
   "boarding.tab.attendance",
   "boarding.tab.assignments",
   "boarding.tab.facility-ops",
@@ -1369,6 +1380,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.action.export-permit-report",
   "boarding.action.export-room-occupancy",
   "boarding.action.record-discipline",
+  "boarding.action.record-counseling",
   "boarding.action.resolve-discipline",
   "boarding.action.mark-attendance",
   "boarding.action.assign-staff",
@@ -1376,6 +1388,8 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.action.create-facility-ticket",
   "boarding.action.resolve-facility-ticket",
   "boarding.field.student-identifiers",
+  "boarding.field.counseling-student-identifiers",
+  "boarding.field.counseling-notes",
   "boarding.field.permit-identifiers",
   "boarding.field.visit-contacts",
   "boarding.field.facility-audits",
@@ -1859,6 +1873,9 @@ export function isRolePermissionAllowed(
   if (requiredParents.some((parentId) => !isRolePermissionAllowed(role, parentId, userPermissions))) return false;
   // Paper signatories are explicitly designated per account by an administrator.
   if (permissionId === "document.action.sign-letter") return userPermissions?.[permissionId] === true;
+  if (permissionId.startsWith("boarding.") && permissionId.includes("counseling")) {
+    return userPermissions?.[permissionId] === true;
+  }
   if (role === "SuperAdmin") return true;
   // Role policies are the maximum. An account may choose among supported
   // permissions in that baseline, but a stored true cannot add a role the

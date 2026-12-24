@@ -424,6 +424,10 @@ import {
   resolveSupabaseBoardingDiscipline,
 } from "./src/server/supabaseBoardingDiscipline";
 import {
+  createSupabaseBoardingCounseling,
+  listSupabaseBoardingCounseling,
+} from "./src/server/supabaseBoardingCounseling";
+import {
   getSupabaseBoardingAttendance,
   setSupabaseBoardingAttendance,
 } from "./src/server/supabaseBoardingAttendance";
@@ -1048,6 +1052,7 @@ async function startServer() {
   const boardingRuntimeEnabled = String(process.env.SUPABASE_BOARDING_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingPermitsRuntimeEnabled = String(process.env.SUPABASE_BOARDING_PERMITS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingDisciplineRuntimeEnabled = String(process.env.SUPABASE_BOARDING_DISCIPLINE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
+  const boardingCounselingRuntimeEnabled = String(process.env.SUPABASE_BOARDING_COUNSELING_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingAttendanceRuntimeEnabled = String(process.env.SUPABASE_BOARDING_ATTENDANCE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingAssignmentsRuntimeEnabled = String(process.env.SUPABASE_BOARDING_ASSIGNMENTS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingFacilityOpsRuntimeEnabled = String(process.env.SUPABASE_BOARDING_FACILITY_OPS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
@@ -5829,6 +5834,36 @@ async function startServer() {
       code: "LEGACY_ARCHIVE_IMPORT_REMOVED",
       error: "Impor arsip lama telah dihentikan. Buat data awal langsung melalui modul ERP.",
     });
+  });
+
+  app.get("/api/boarding/counseling", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      return res.json(await listSupabaseBoardingCounseling(actor));
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/counseling", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.record-counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const result = await createSupabaseBoardingCounseling(actor, req.body);
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
   });
 
   app.get("/api/boarding/attendance", requireAuth, async (req, res) => {
