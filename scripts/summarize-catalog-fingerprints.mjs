@@ -37,7 +37,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
       const rows = [];
       for await (const line of lines) if (line.trim()) rows.push(JSON.parse(line));
-      console.log(JSON.stringify(summarizeCatalog(rows)));
+      const summary = summarizeCatalog(rows);
+      if (process.argv[2] === '--comparison-details') {
+        const details = rows.filter(row => ['function', 'relation_acl'].includes(row.kind));
+        for (let i = 0; i < details.length; i += 40) {
+          console.log('VQE_SOURCE_CATALOG_DETAILS=' + JSON.stringify(details.slice(i, i + 40)));
+        }
+      } else console.log(JSON.stringify(summary));
     } catch (error) {
       console.error(error.message);
       process.exitCode = 1;
