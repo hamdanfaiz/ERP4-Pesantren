@@ -1039,7 +1039,7 @@ const counselingServerSource = readFileSync(new URL("../src/server/supabaseBoard
 assert.match(counselingServerSource, /createCipheriv\("aes-256-gcm"/, "counseling notes are encrypted before persistence");
 assert.match(counselingServerSource, /createHmac\("sha256"/, "counseling idempotency fingerprints do not expose note text");
 assert.doesNotMatch(counselingServerSource, /console\.(?:log|info|warn|error)\s*\(/, "counseling note service does not log sensitive records");
-const counselingMigration = readFileSync(new URL("../supabase/migrations/20270908000000_boarding_counseling_confidential_sessions.sql", import.meta.url), "utf8");
+const counselingMigration = readFileSync(new URL("../supabase/migrations/20270909000000_boarding_counseling_confidential_sessions.sql", import.meta.url), "utf8");
 assert.match(counselingMigration, /ENABLE ROW LEVEL SECURITY[\s\S]*FORCE ROW LEVEL SECURITY/, "counseling tables force RLS");
 assert.match(counselingMigration, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM PUBLIC, anon, authenticated/, "counseling tables deny direct client access");
 assert.match(counselingMigration, /public\.boarding_user_can_access_student/, "Ustadz counseling reads and writes are assignment-scoped");
