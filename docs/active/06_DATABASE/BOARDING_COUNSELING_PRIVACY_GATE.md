@@ -12,8 +12,9 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 - Catatan dienkripsi server dengan AES-256-GCM sebelum dikirim ke database. Kunci enkripsi dan fingerprint memakai variabel server khusus `COUNSELING_ENCRYPTION_KEY` dan `COUNSELING_FINGERPRINT_KEY`, terpisah dari kunci identitas PII umum.
 - Tabel mengaktifkan dan memaksa RLS. Tidak ada akses langsung dari `anon` atau `authenticated`; hanya API server tepercaya dapat memanggil RPC.
 - Kebijakan lembaga menetapkan konselor yang ditugaskan, Admin, dan SuperAdmin sebagai pihak yang boleh mencatat atau membaca. Izin rinci per akun tetap diwajibkan; Admin/SuperAdmin dibatasi pada tenant profil aktif.
-- Kolom `case_visibility` memakai default `restricted` agar data lama tidak meluas aksesnya. `restricted` hanya dapat dibaca pencatat, Admin, dan SuperAdmin. `assigned_counselors` dapat dibaca Ustadz lain yang lolos izin rinci `boarding.field.counseling-notes` dan memiliki penugasan Asrama aktif ke santri tersebut; Admin/SuperAdmin tetap dibatasi ke tenant aktif. RPC menegakkan klasifikasi serta tenant.
-- Santri dan wali akan dilibatkan. Jawaban lembaga “Ya” belum menentukan apakah mereka menerima pemberitahuan/persetujuan, ringkasan, atau catatan lengkap. Karena itu, keduanya tetap tidak menerima isi catatan melalui aplikasi dalam perubahan ini.
+- Kolom `case_visibility` memakai default `restricted` agar akses data lama tidak meluas. `restricted` hanya dapat dibaca pencatat, Admin, dan SuperAdmin. Saat ini `assigned_counselors` dapat dibaca Ustadz lain yang lolos izin rinci `boarding.field.counseling-notes` dan memiliki penugasan Asrama aktif ke santri tersebut; Admin/SuperAdmin tetap dibatasi ke tenant aktif. RPC menegakkan klasifikasi serta tenant.
+- **Batas penugasan konselor perlu diperketat atau dikonfirmasi.** `boarding_staff_assignments` menugaskan staf ke kamar/gedung, bukan secara eksplisit menunjuk konselor untuk kasus. Cakupan `assigned_counselors` dapat mencakup Ustadz yang ditugaskan melalui kamar/gedung meski bukan konselor yang ditunjuk khusus. Default tetap `restricted` dan runtime nonaktif. Jangan memakai cakupan yang lebih luas sebelum lembaga mengonfirmasi bahwa penugasan Asrama juga merupakan penugasan konselor atau sistem memakai relasi penugasan konselor yang eksplisit.
+- Santri dan wali akan menerima pemberitahuan/persetujuan serta ringkasan yang dipilih konselor; keduanya tidak mendapat catatan mentah. Pilihan ini sudah diterima, tetapi alur pemberitahuan, persetujuan, dan ringkasan belum diimplementasikan. Sampai siap, aplikasi tidak menampilkan catatan atau ringkasan kepada mereka.
 - Cakupan pilihan di atas memengaruhi pembaca staf. Pilihan per sesi untuk lampiran, luring, ekspor, cetak, serta koreksi/hapus belum tersedia; fungsi tersebut tidak boleh dianggap aktif hanya karena cakupan staf sudah dipilih.
 - Ledger audit mencatat pembuatan sesi dan pembacaan sesi dengan metadata saja; isi catatan tidak disalin ke ledger.
 - Database menyimpan identitas relasional, tanggal, topik, dan status tindak lanjut dalam kolom terpisah dari isi terenkripsi. Kolom metadata tersebut tetap dibatasi oleh RPC server dan cakupan tenant.
@@ -27,15 +28,17 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 - **Audit:** Admin dan SuperAdmin bertanggung jawab meninjau riwayat akses. Frekuensi peninjauan belum ditentukan.
 - **Kunci:** Admin dan SuperAdmin bertanggung jawab atas cadangan dan pemulihan kunci. Kunci tetap rahasia server dan tidak boleh ditampilkan atau dikirim melalui aplikasi/chat. Rincian operator, lokasi backup, otorisasi pemulihan, dan latihan pemulihan belum ditentukan.
 - **Klasifikasi kasus:** konselor yang ditugaskan memilih akses terbatas atau akses untuk konselor lain yang berizin dan memiliki penugasan santri. Mode terbatas menjadi default. Pengaturan ini tidak memberi akses kepada Santri/Wali dan belum mengizinkan lampiran, ekspor, cetak, atau luring.
+- **Santri/Wali:** pemberitahuan/persetujuan dan ringkasan yang dipilih konselor; catatan mentah tidak dibuka. Alur teknis belum tersedia.
+- **Retensi:** mengikuti kebijakan lembaga; durasi, titik awal, pengecualian, dan penghapusan dari backup belum ditentukan. Penghapusan tetap nonaktif.
 
 ## Keputusan lembaga yang masih diperlukan sebelum implementasi lengkap
 
-1. Tentukan secara eksplisit apakah Santri/Wali menerima (a) pemberitahuan dan persetujuan tanpa akses catatan, (b) ringkasan yang dipilih konselor, atau (c) catatan lengkap untuk kategori tertentu. Tentukan juga siapa yang menyetujui akses Wali. Sampai keputusan ini jelas, aplikasi tetap tidak menampilkan isi catatan kepada mereka.
-2. Tentukan masa retensi, titik awal hitung, pengecualian kasus aktif, proses persetujuan penghapusan oleh Admin/SuperAdmin, serta bagaimana penghapusan menjangkau backup.
-3. Tetapkan metode koreksi. Rekomendasi aman: catatan lama tidak ditimpa; koreksi dibuat sebagai entri tambahan berisi alasan, waktu, dan pelaku, dengan relasi ke catatan asal. Ini belum disetujui atau dibangun.
-4. Tetapkan frekuensi peninjauan audit oleh Admin/SuperAdmin dan proses tindak lanjut bila akses tidak sesuai.
-5. Tetapkan apakah lampiran, cetak, ekspor, luring, dan koreksi catatan akan disediakan. Jika disetujui, tentukan kontrol per kasus, penerima, dan jejak audit. Fitur-fitur tersebut belum tersedia dan tetap dinonaktifkan.
-6. Tetapkan tujuan/pemberitahuan/persetujuan sebelum sesi menurut prosedur lembaga. Jawaban “Ya” yang diterima belum menguraikan tahap dan pihak yang memberi persetujuan.
+1. Implementasikan pemberitahuan dan persetujuan sebelum sesi serta ringkasan pilihan konselor bagi Santri/Wali. Tentukan siapa yang memberi persetujuan, cara mencatat/mencabutnya, dan bagaimana tautan Wali dibatasi ke anak terkait. Catatan mentah tetap tidak dapat diakses.
+2. Tentukan durasi retensi, titik awal, pengecualian kasus aktif, proses persetujuan penghapusan oleh Admin/SuperAdmin, serta cara penghapusan menjangkau backup. Jawaban saat ini menunjuk kebijakan lembaga, tetapi belum menentukan durasi/proses; penghapusan tetap nonaktif.
+3. Pastikan apakah penugasan Ustadz ke kamar/gedung sudah cukup untuk dianggap sebagai penugasan konselor. Jika tidak, batasi berbagi catatan sampai ada relasi penugasan konselor yang eksplisit.
+4. Tetapkan metode koreksi. Rekomendasi aman: jangan menimpa catatan lama; buat entri koreksi yang menyimpan alasan, waktu, pelaku, dan relasi ke catatan asal.
+5. Tetapkan frekuensi tinjauan audit dan tindak lanjut bila akses tidak sesuai.
+6. Untuk lampiran, cetak, ekspor, dan luring, definisikan penerima dan audit per kasus. Lembaga meminta pilihan per kasus oleh konselor yang ditugaskan; fiturnya belum tersedia.
 7. Tinjau persyaratan hukum/kebijakan lembaga sebelum menyimpan catatan nyata.
 
 ## Gerbang teknis berikutnya
