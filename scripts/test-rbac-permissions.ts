@@ -937,6 +937,8 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "requireReferenceDomainRuntimeEnabled(domain)", "loadReferenceCatalogAdmin",
       "loadDashboardActor", "getDashboardReadAccess", "projectDashboardSnapshot",
       "listSupabaseBoardingCounseling", "createSupabaseBoardingCounseling",
+      "listSupabaseBoardingCounselingStudents", "listSupabaseBoardingCounselorCandidates",
+      "setSupabaseBoardingCaseCounselors",
       "loadFinanceBudgetActor", "getFinanceBudgetReadAccess", "projectFinanceBudgetSnapshot",
       "projectFinanceBudgetFinanceSnapshot",
       "loadEnterpriseUnitsActor", "getEnterpriseReadAccess", "projectEnterpriseUnitsSnapshot",
@@ -1010,7 +1012,10 @@ assertRoutePermissions('app.get("/api/boarding/snapshot"', ["boarding.tab.rooms"
 assertRoutePermissions('app.get("/api/boarding/attendance"', ["boarding.tab.attendance", "getSupabaseBoardingAttendance"]);
 assertRoutePermissions('app.get("/api/boarding/discipline"', ["boarding.tab.discipline", "listSupabaseBoardingDiscipline"]);
 assertRoutePermissions('app.get("/api/boarding/counseling"', ["boarding.tab.counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounseling"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/students"', ["boarding.tab.counseling", "boarding.action.record-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselingStudents"]);
 assertRoutePermissions('app.post("/api/boarding/counseling"', ["boarding.tab.counseling", "boarding.action.record-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "createSupabaseBoardingCounseling"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/counselors"', ["boarding.tab.counseling", "boarding.action.manage-counseling-assignees", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselorCandidates"]);
+assertRoutePermissions('app.put("/api/boarding/counseling/:sessionId/counselors"', ["boarding.tab.counseling", "boarding.action.manage-counseling-assignees", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "setSupabaseBoardingCaseCounselors"]);
 const counselingPermissions = ["boarding.tab.counseling", "boarding.action.record-counseling",
   "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes"] as const;
 const counselingGrants = {
@@ -1034,6 +1039,16 @@ for (const role of ["Admin", "SuperAdmin", "Ustadz"] as const) {
 assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.record-counseling", { ...counselingGrants,
   "boarding.field.counseling-notes": false,
 }), false, "a session cannot be recorded if the individual lacks note access");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-assignees", { ...counselingGrants,
+  "boarding.action.manage-counseling-assignees": true,
+}), true, "a counselor can manage explicit case assignees only with the separate action grant");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-assignees", { ...counselingGrants,
+  "boarding.action.manage-counseling-assignees": true,
+  "boarding.field.counseling-notes": false,
+}), false, "case assignment management requires current note access");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.manage-counseling-assignees", { ...counselingGrants,
+  "boarding.action.manage-counseling-assignees": true,
+}), false, "only a Ustadz can choose other counselors for their case");
 assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.counseling", { "boarding.tab.counseling": true }), false, "a learner cannot gain confidential counseling access by a crafted override");
 const counselingServerSource = readFileSync(new URL("../src/server/supabaseBoardingCounseling.ts", import.meta.url), "utf8");
 assert.match(counselingServerSource, /createCipheriv\("aes-256-gcm"/, "counseling notes are encrypted before persistence");
@@ -1042,11 +1057,21 @@ assert.doesNotMatch(counselingServerSource, /console\.(?:log|info|warn|error)\s*
 const counselingMigration = readFileSync(new URL("../supabase/migrations/20270909000000_boarding_counseling_confidential_sessions.sql", import.meta.url), "utf8");
 assert.match(counselingMigration, /ENABLE ROW LEVEL SECURITY[\s\S]*FORCE ROW LEVEL SECURITY/, "counseling tables force RLS");
 assert.match(counselingMigration, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM PUBLIC, anon, authenticated/, "counseling tables deny direct client access");
-assert.match(counselingMigration, /public\.boarding_user_can_access_student/, "Ustadz counseling reads and writes are assignment-scoped");
+assert.match(counselingMigration, /public\.boarding_user_can_access_student/, "the original counseling migration records the room-scoped behavior that the later explicit-case migration replaces");
 const counselingScopeMigration = readFileSync(new URL("../supabase/migrations/20270910000000_boarding_counseling_case_access_scope.sql", import.meta.url), "utf8");
 assert.match(counselingScopeMigration, /case_visibility TEXT NOT NULL DEFAULT 'restricted'/, "counseling visibility defaults to the most restrictive scope");
-assert.match(counselingScopeMigration, /boarding_user_can_access_student[\s\S]*case_visibility = 'assigned_counselors' OR c\.counselor_user_id = p_actor_user_id/, "assigned-counselor scope still requires an active student assignment");
+assert.match(counselingScopeMigration, /boarding_user_can_access_student[\s\S]*case_visibility = 'assigned_counselors' OR c\.counselor_user_id = p_actor_user_id/, "the intermediate scope migration is room-scoped and is superseded by explicit per-case assignments");
 assert.match(counselingScopeMigration, /v_role <> 'ustadz' AND p_case_visibility <> 'restricted'/, "only the assigned counselor role can widen a session scope");
+const explicitCounselorMigration = readFileSync(new URL("../supabase/migrations/20270911000000_boarding_counseling_explicit_case_counselors.sql", import.meta.url), "utf8");
+assert.match(explicitCounselorMigration, /boarding_counseling_case_counselors/, "shared counseling scope is stored as explicit per-case counselor assignments");
+assert.match(explicitCounselorMigration, /assigned\.counselor_user_id = p_actor_user_id AND assigned\.status = 'active'/, "shared counseling reads require an active explicit case assignment");
+assert.match(explicitCounselorMigration, /counselor_revoked/, "revoked case counselor access is recorded in the audit ledger");
+assert.match(explicitCounselorMigration, /CREATE OR REPLACE FUNCTION public\.create_boarding_counseling_session_with_scope[\s\S]*Cakupan bersama harus memakai daftar konselor per kasus/, "legacy create RPC cannot widen case scope without explicit assignees");
+assert.match(explicitCounselorMigration, /CREATE OR REPLACE FUNCTION public\.list_boarding_counseling_sessions\([\s\S]*FROM public\.list_boarding_counseling_sessions_with_scope/, "existing session-list RPC stays compatible while enforcing new case scope");
+assert.match(explicitCounselorMigration, /CREATE OR REPLACE FUNCTION public\.create_boarding_counseling_session\([\s\S]*'restricted'/, "existing create RPC stays compatible and cannot grant shared access");
+assert.match(explicitCounselorMigration, /candidate\.module_permissions ->> 'boarding\.field\.counseling-student-identifiers'[\s\S]*candidate\.module_permissions ->> 'boarding\.field\.counseling-notes'/, "selected counselors require current granular note and identifier access");
+assert.doesNotMatch(explicitCounselorMigration, /boarding_user_can_access_student/, "explicit counseling access is not limited or granted by room assignment");
+assert.match(explicitCounselorMigration, /boarding\.action\.record-counseling[\s\S]*student\.tenant_id = p_tenant_id/, "only actors allowed to record counseling can load same-tenant student choices");
 assert.match(counselingServerSource, /list_boarding_counseling_sessions_with_scope/, "server reads sessions through the scoped RPC");
 assert.match(counselingServerSource, /p_case_visibility: caseVisibility/, "server persists the counselor-selected scope");
 const previousCounselingEncryptionKey = process.env.COUNSELING_ENCRYPTION_KEY;

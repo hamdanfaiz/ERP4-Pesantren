@@ -18,10 +18,12 @@ export type BoardingCounselingSession = {
   topicCode: string;
   note: string;
   caseVisibility: "restricted" | "assigned_counselors";
+  assignedCounselors: Array<{ userId: string; name: string }>;
   followUpOn: string | null;
   createdAt: string;
 };
 export type BoardingCounselingStudent = { id: string; name: string };
+export type BoardingCounselingCounselor = { userId: string; name: string };
 export type BoardingCounselingSnapshot = {
   sessions: BoardingCounselingSession[];
   students: BoardingCounselingStudent[];
@@ -138,13 +140,23 @@ export async function listSupabaseBoardingCounseling(actor: BoardingCounselingAc
     p_actor_user_id: actorId,
     p_expected_role: role,
   };
-  const [rows, studentRows] = await Promise.all([
+  const [rows, counselorRows] = await Promise.all([
     supabaseRequest("/rest/v1/rpc/list_boarding_counseling_sessions_with_scope", rpcActor),
-    supabaseRequest("/rest/v1/rpc/list_boarding_counseling_students", rpcActor),
+    supabaseRequest("/rest/v1/rpc/list_boarding_counseling_case_counselors", rpcActor),
   ]);
   if (!Array.isArray(rows)) throw new SupabaseOnboardingError(503, "Daftar catatan sesi belum dapat dimuat.");
-  if (!Array.isArray(studentRows)) throw new SupabaseOnboardingError(503, "Daftar santri konseling belum dapat dimuat.");
-  const sessions = rows.map((row: JsonObject): BoardingCounselingSession => ({
+  if (!Array.isArray(counselorRows)) throw new SupabaseOnboardingError(503, "Daftar konselor kasus belum dapat dimuat.");
+  const counselorsBySession = new Map<string, Array<{ userId: string; name: string }>>();
+  for (const row of counselorRows as JsonObject[]) {
+    const sessionId = String(row.session_id || "");
+    const userId = String(row.counselor_user_id || "");
+    const name = String(row.counselor_name || "").trim();
+    if (!UUID_PATTERN.test(sessionId) || !UUID_PATTERN.test(userId) || !name) continue;
+    const current = counselorsBySession.get(sessionId) || [];
+    current.push({ userId, name });
+    counselorsBySession.set(sessionId, current);
+  }
+  const sessions = (rows as JsonObject[]).map((row: JsonObject): BoardingCounselingSession => ({
     id: String(row.session_id || ""),
     studentId: String(row.student_id || ""),
     studentName: String(row.student_name || "Santri diarsipkan"),
@@ -154,14 +166,28 @@ export async function listSupabaseBoardingCounseling(actor: BoardingCounselingAc
     topicCode: String(row.topic_code || "other"),
     note: decryptBoardingCounselingNote(row.note_ciphertext),
     caseVisibility: row.case_visibility === "assigned_counselors" ? "assigned_counselors" : "restricted",
+    assignedCounselors: counselorsBySession.get(String(row.session_id || "")) || [],
     followUpOn: row.follow_up_on ? String(row.follow_up_on) : null,
     createdAt: String(row.created_at || ""),
   }));
-  const students = studentRows.map((row: JsonObject): BoardingCounselingStudent => ({
+  return { sessions, students: [] } satisfies BoardingCounselingSnapshot;
+}
+
+export async function listSupabaseBoardingCounselingStudents(actor: BoardingCounselingActor) {
+  const role = actorRole(actor);
+  const tenantId = requiredUuid(actor.tenantId, "Tenant");
+  const actorId = requiredUuid(actor.uid, "Akun");
+  const studentRows = await supabaseRequest("/rest/v1/rpc/list_boarding_counseling_students", {
+    p_tenant_id: tenantId,
+    p_actor_user_id: actorId,
+    p_expected_role: role,
+  });
+  if (!Array.isArray(studentRows)) throw new SupabaseOnboardingError(503, "Daftar santri konseling belum dapat dimuat.");
+  const students = (studentRows as JsonObject[]).map((row: JsonObject): BoardingCounselingStudent => ({
     id: String(row.student_id || ""),
     name: String(row.student_name || ""),
   })).filter((student) => UUID_PATTERN.test(student.id) && student.name.trim());
-  return { sessions, students } satisfies BoardingCounselingSnapshot;
+  return students;
 }
 
 export async function createSupabaseBoardingCounseling(actor: BoardingCounselingActor, value: unknown) {
@@ -178,19 +204,29 @@ export async function createSupabaseBoardingCounseling(actor: BoardingCounseling
     : requiredDate(input.followUpOn, "Tanggal tindak lanjut");
   const topicCode = String(input.topicCode || "").trim();
   const caseVisibility = String(input.caseVisibility || "").trim();
+  const rawCounselorIds = input.counselorUserIds === undefined ? [] : input.counselorUserIds;
+  if (!Array.isArray(rawCounselorIds) || rawCounselorIds.length > 20) {
+    throw new SupabaseOnboardingError(400, "Daftar konselor kasus tidak valid.");
+  }
+  const counselorUserIds = rawCounselorIds.map((item) => requiredUuid(item, "Akun konselor")).sort();
+  if (new Set(counselorUserIds).size !== counselorUserIds.length) {
+    throw new SupabaseOnboardingError(400, "Konselor yang sama tidak boleh dipilih dua kali.");
+  }
   const note = typeof input.note === "string" ? input.note.trim() : "";
   if (!TOPIC_CODES.has(topicCode) || !["restricted", "assigned_counselors"].includes(caseVisibility)
     || (role !== "ustadz" && caseVisibility !== "restricted")
+    || (caseVisibility === "restricted" && counselorUserIds.length > 0)
+    || (caseVisibility === "assigned_counselors" && (role !== "ustadz" || counselorUserIds.length === 0))
     || !note || Buffer.byteLength(note, "utf8") > 5000
     || (followUpOn && followUpOn < sessionOn)) {
     throw new SupabaseOnboardingError(400, "Topik, catatan, atau tanggal tindak lanjut belum valid.");
   }
   const fingerprint = payloadFingerprint({
     tenantId, actorId, studentId, sessionOn, topicCode, note, followUpOn,
-    ...(caseVisibility === "assigned_counselors" ? { caseVisibility } : {}),
+    caseVisibility, counselorUserIds,
   });
   const noteCiphertext = encryptBoardingCounselingNote(note);
-  const result = await supabaseRequest("/rest/v1/rpc/create_boarding_counseling_session_with_scope", {
+  const result = await supabaseRequest("/rest/v1/rpc/create_boarding_counseling_session_with_selected_counselors", {
     p_tenant_id: tenantId,
     p_student_id: studentId,
     p_session_on: sessionOn,
@@ -202,7 +238,62 @@ export async function createSupabaseBoardingCounseling(actor: BoardingCounseling
     p_expected_role: role,
     p_client_request_id: clientRequestId,
     p_case_visibility: caseVisibility,
+    p_assigned_counselor_ids: counselorUserIds,
   });
   if (!result || result.success !== true) throw new SupabaseOnboardingError(503, "Catatan sesi konseling belum tersimpan.");
   return { sessionId: String(result.sessionId || ""), alreadyApplied: Boolean(result.alreadyApplied) };
+}
+
+export async function listSupabaseBoardingCounselorCandidates(
+  actor: BoardingCounselingActor,
+  studentIdValue: unknown,
+  sessionIdValue?: unknown,
+) {
+  const role = actorRole(actor);
+  const tenantId = requiredUuid(actor.tenantId, "Tenant");
+  const actorId = requiredUuid(actor.uid, "Akun");
+  const studentId = requiredUuid(studentIdValue, "Santri");
+  const sessionId = sessionIdValue == null || sessionIdValue === "" ? null : requiredUuid(sessionIdValue, "Kasus");
+  const rows = await supabaseRequest("/rest/v1/rpc/list_boarding_counseling_counselor_candidates", {
+    p_tenant_id: tenantId,
+    p_student_id: studentId,
+    p_actor_user_id: actorId,
+    p_expected_role: role,
+    p_session_id: sessionId,
+  });
+  if (!Array.isArray(rows)) throw new SupabaseOnboardingError(503, "Pilihan konselor belum dapat dimuat.");
+  return (rows as JsonObject[]).map((row) => ({
+    userId: String(row.counselor_user_id || ""),
+    name: String(row.counselor_name || "").trim(),
+  })).filter((counselor) => UUID_PATTERN.test(counselor.userId) && counselor.name);
+}
+
+export async function setSupabaseBoardingCaseCounselors(
+  actor: BoardingCounselingActor,
+  sessionIdValue: unknown,
+  counselorIdsValue: unknown,
+  clientRequestIdValue: unknown,
+) {
+  const role = actorRole(actor);
+  const tenantId = requiredUuid(actor.tenantId, "Tenant");
+  const actorId = requiredUuid(actor.uid, "Akun");
+  const sessionId = requiredUuid(sessionIdValue, "Kasus");
+  const clientRequestId = requiredUuid(clientRequestIdValue, "ID permintaan");
+  if (!Array.isArray(counselorIdsValue) || counselorIdsValue.length > 20) {
+    throw new SupabaseOnboardingError(400, "Daftar konselor kasus tidak valid.");
+  }
+  const counselorUserIds = counselorIdsValue.map((item) => requiredUuid(item, "Akun konselor")).sort();
+  if (new Set(counselorUserIds).size !== counselorUserIds.length) {
+    throw new SupabaseOnboardingError(400, "Konselor yang sama tidak boleh dipilih dua kali.");
+  }
+  const result = await supabaseRequest("/rest/v1/rpc/set_boarding_counseling_case_counselors", {
+    p_tenant_id: tenantId,
+    p_session_id: sessionId,
+    p_actor_user_id: actorId,
+    p_expected_role: role,
+    p_counselor_user_ids: counselorUserIds,
+    p_client_request_id: clientRequestId,
+  });
+  if (!result || result.success !== true) throw new SupabaseOnboardingError(503, "Penugasan konselor belum tersimpan.");
+  return { alreadyApplied: Boolean(result.alreadyApplied) };
 }

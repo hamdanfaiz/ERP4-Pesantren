@@ -11,9 +11,11 @@ export type BoardingCounselingSession = {
   topicCode: string;
   note: string;
   caseVisibility: "restricted" | "assigned_counselors";
+  assignedCounselors: Array<{ userId: string; name: string }>;
   followUpOn: string | null;
   createdAt: string;
 };
+export type BoardingCounselingCounselor = { userId: string; name: string };
 export type BoardingCounselingSnapshot = {
   sessions: BoardingCounselingSession[];
   students: BoardingCounselingStudent[];
@@ -44,6 +46,10 @@ export function listSupabaseBoardingCounseling() {
   return request<BoardingCounselingSnapshot>("/api/boarding/counseling");
 }
 
+export function listSupabaseBoardingCounselingStudents() {
+  return request<{ students: BoardingCounselingStudent[] }>("/api/boarding/counseling/students");
+}
+
 export function createSupabaseBoardingCounseling(input: {
   clientRequestId: string;
   studentId: string;
@@ -51,10 +57,24 @@ export function createSupabaseBoardingCounseling(input: {
   topicCode: string;
   note: string;
   caseVisibility: "restricted" | "assigned_counselors";
+  counselorUserIds: string[];
   followUpOn: string | null;
 }) {
   return request<{ sessionId: string; alreadyApplied: boolean }>("/api/boarding/counseling", {
     method: "POST",
     body: JSON.stringify(input),
+  });
+}
+
+export function listSupabaseBoardingCounselorCandidates(studentId: string, sessionId?: string) {
+  const query = new URLSearchParams({ studentId });
+  if (sessionId) query.set("sessionId", sessionId);
+  return request<{ counselors: BoardingCounselingCounselor[] }>(`/api/boarding/counseling/counselors?${query}`);
+}
+
+export function setSupabaseBoardingCaseCounselors(sessionId: string, counselorUserIds: string[], clientRequestId: string) {
+  return request<{ alreadyApplied: boolean }>(`/api/boarding/counseling/${encodeURIComponent(sessionId)}/counselors`, {
+    method: "PUT",
+    body: JSON.stringify({ counselorUserIds, clientRequestId }),
   });
 }
