@@ -1,6 +1,6 @@
 # Gerbang privasi konseling Asrama
 
-Status: **source lokal diperbarui; lint, build, RBAC, dan pemeriksaan autentikasi API lokal lulus; runtime nonaktif; pgTAP, CI head terbaru, dan UAT implementasi baru belum terverifikasi; belum siap untuk production**.
+Status: **lint, build, RBAC, autentikasi API, pgTAP, dan replay migrasi sintetis CI lulus pada head PR `5369cf0c3ee1e1706a3721c579904e0bfc9751b2`; runtime tetap nonaktif; UAT konseling, pemulihan kunci, dan alur portal belum selesai; belum siap untuk production**.
 
 Kebijakan lembaga diperbarui pada 25 Desember 2026. Implementasi lokal kini mendukung dua cakupan akses yang dipilih per sesi oleh Ustadz/konselor yang ditugaskan. Fitur tetap nonaktif dan belum siap untuk production; beberapa keputusan kebijakan dan UAT masih terbuka.
 
@@ -52,8 +52,8 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 
 ## Gerbang teknis berikutnya
 
-1. Jalankan migrasi dan pgTAP hanya pada database lokal/tenant uji terisolasi; jangan menerapkan ke VQE atau PTSAS tanpa persetujuan terpisah. Preflight lokal belum dapat dijalankan karena `psql` tidak tersedia.
-2. Lint TypeScript, build production, tes RBAC/enkripsi/tamper, autentikasi route privat, dan pengecualian skema internal sudah lulus secara lokal. PgTAP untuk tenant isolation, kelayakan konselor, penunjukan/pencabutan, izin terkini, audit akses, dan batas ukuran masih menunggu Supabase CLI/Postgres lokal; CI untuk head terbaru juga masih harus dilihat.
+1. Migrasi, pgTAP, dan replay pada data sintetis terisolasi lulus di [CI database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51732357762) dan [CI replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51732357736). Ini bukan penerapan ke VQE/PTSAS atau bukti restore Production.
+2. Lint, build, tes RBAC/enkripsi/tamper, autentikasi route privat, dan pengecualian skema internal lulus lokal. PgTAP `boarding_counseling_privacy.test.sql` dan tes role/tab/field lulus pada workflow database dengan 90 langkah. UAT portal konseling belum dilakukan.
 3. Periksa backup/restore terisolasi dan pemulihan kedua kunci khusus tanpa menampilkan nilai kunci.
 4. Lakukan UAT dengan fixture sintetis, tanpa catatan pribadi nyata.
 5. Terapkan alur Santri/Wali setelah kebijakan lengkap; uji semua kombinasi role, izin, tenant, dan klasifikasi. Lampiran/cetak/ekspor perlu implementasi terpisah dengan kontrol per kasus sebelum dapat diuji.

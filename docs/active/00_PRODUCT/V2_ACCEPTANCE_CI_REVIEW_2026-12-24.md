@@ -2,6 +2,12 @@
 
 Dokumen ini mencatat verifikasi terbaru atas PR #623 dan memisahkan hasil teknis otomatis dari penerimaan lembaga. Bukti ini tidak menyatakan bahwa V2 telah selesai atau layak digunakan pada semua environment.
 
+## Pembaruan CI — 25 Desember 2026
+
+Pada head `5369cf0c3ee1e1706a3721c579904e0bfc9751b2`, [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51732357762) dan [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51732357736) lulus. Workflow database menyelesaikan 90 langkah; `boarding_counseling_privacy.test.sql`, uji role/tab/field dalam Chrome terisolasi, dan rangkaian database lulus. Replay manifest strict r119 dan replay sintetis dengan drift tercatat juga lulus.
+
+Hasil ini hanya membuktikan skenario data sintetis di CI terisolasi. Tidak ada migrasi cloud, aktivasi flag, atau UAT portal konseling pada staging. Persetujuan sesi, ringkasan Santri/Wali, retensi, pemulihan kunci, dan penerimaan lembaga tetap terbuka.
+
 ## Perubahan yang diperiksa
 
 PR [#623](https://github.com/hamdanfaiz/ERP4-Pesantren/pull/623) pada head `69fc629131e3fb9e7a7d90d083af9236cdce6e63` adalah versi sebelum sinkronisasi dengan `main` terbaru. Fondasi sesi konseling rahasia ditambahkan pada commit `d96707449dcc666e483274ba4e836d933b89bc8a`: catatan dienkripsi di server, tabel memaksa RLS dan akses browser langsung ditutup. Flag runtime tetap `false`. PR masih draft dan belum digabung.
