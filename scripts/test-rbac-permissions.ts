@@ -1043,6 +1043,12 @@ const counselingMigration = readFileSync(new URL("../supabase/migrations/2027090
 assert.match(counselingMigration, /ENABLE ROW LEVEL SECURITY[\s\S]*FORCE ROW LEVEL SECURITY/, "counseling tables force RLS");
 assert.match(counselingMigration, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM PUBLIC, anon, authenticated/, "counseling tables deny direct client access");
 assert.match(counselingMigration, /public\.boarding_user_can_access_student/, "Ustadz counseling reads and writes are assignment-scoped");
+const counselingScopeMigration = readFileSync(new URL("../supabase/migrations/20270910000000_boarding_counseling_case_access_scope.sql", import.meta.url), "utf8");
+assert.match(counselingScopeMigration, /case_visibility TEXT NOT NULL DEFAULT 'restricted'/, "counseling visibility defaults to the most restrictive scope");
+assert.match(counselingScopeMigration, /boarding_user_can_access_student[\s\S]*case_visibility = 'assigned_counselors' OR c\.counselor_user_id = p_actor_user_id/, "assigned-counselor scope still requires an active student assignment");
+assert.match(counselingScopeMigration, /v_role <> 'ustadz' AND p_case_visibility <> 'restricted'/, "only the assigned counselor role can widen a session scope");
+assert.match(counselingServerSource, /list_boarding_counseling_sessions_with_scope/, "server reads sessions through the scoped RPC");
+assert.match(counselingServerSource, /p_case_visibility: caseVisibility/, "server persists the counselor-selected scope");
 const previousCounselingEncryptionKey = process.env.COUNSELING_ENCRYPTION_KEY;
 const previousCounselingFingerprintKey = process.env.COUNSELING_FINGERPRINT_KEY;
 try {
