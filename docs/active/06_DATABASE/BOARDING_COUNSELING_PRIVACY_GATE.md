@@ -1,6 +1,6 @@
 # Gerbang privasi konseling Asrama
 
-Status: **lint, build, RBAC, autentikasi API, pgTAP, dan replay migrasi sintetis CI lulus pada head PR `5369cf0c3ee1e1706a3721c579904e0bfc9751b2`; runtime tetap nonaktif; UAT konseling, pemulihan kunci, dan alur portal belum selesai; belum siap untuk production**.
+Status: **lint, build, RBAC, autentikasi API, pgTAP, dan replay migrasi sintetis CI lulus pada head PR #623 `263a36e93180037166d553e80a09d1446316109b`; runtime tetap nonaktif; UAT konseling, pemulihan kunci, dan alur portal belum selesai; belum siap untuk production**.
 
 Kebijakan lembaga diperbarui pada 25 Desember 2026. Implementasi lokal kini mendukung dua cakupan akses yang dipilih per sesi oleh Ustadz/konselor yang ditugaskan. Fitur tetap nonaktif dan belum siap untuk production; beberapa keputusan kebijakan dan UAT masih terbuka.
 
@@ -24,7 +24,7 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 
 ## Keputusan lembaga yang sudah diterima
 
-- **Akses staf:** konselor yang ditugaskan, Admin, dan SuperAdmin boleh mencatat/membaca, dibatasi tenant dan izin rinci per akun.
+- **Akses catatan mentah per kasus:** konselor pencatat dan konselor lain yang ditunjuk satu per satu pada kasus tersebut boleh membaca sesuai izin rinci. Jabatan, unit, atau kelompok konselor tidak memberi akses otomatis. Admin dan SuperAdmin tetap dapat membaca dalam tenant aktif jika memiliki izin rinci.
 - **Eskalasi mendesak:** tidak ada akses darurat otomatis di aplikasi. Pimpinan lembaga tertinggi dan orang tua dihubungi melalui kanal eksternal.
 - **Persetujuan penghapusan:** Admin dan SuperAdmin menyetujui penghapusan. Keputusan ini belum menetapkan kapan record memenuhi syarat dihapus.
 - **Audit:** Admin dan SuperAdmin bertanggung jawab meninjau riwayat akses. Frekuensi peninjauan belum ditentukan.
@@ -52,8 +52,8 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 
 ## Gerbang teknis berikutnya
 
-1. Migrasi, pgTAP, dan replay pada data sintetis terisolasi lulus di [CI database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51732357762) dan [CI replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51732357736). Ini bukan penerapan ke VQE/PTSAS atau bukti restore Production.
-2. Lint, build, tes RBAC/enkripsi/tamper, autentikasi route privat, dan pengecualian skema internal lulus lokal. PgTAP `boarding_counseling_privacy.test.sql` dan tes role/tab/field lulus pada workflow database dengan 90 langkah. UAT portal konseling belum dilakukan.
+1. Migrasi, pgTAP, dan replay pada data sintetis terisolasi lulus di [CI database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51756105872) dan [CI replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51756105881). Ini bukan penerapan ke VQE/PTSAS atau bukti restore Production.
+2. Lint, build, tes RBAC/enkripsi/tamper, autentikasi route privat, dan pengecualian skema internal lulus lokal. PgTAP `boarding_counseling_privacy.test.sql` dan tes role/tab/field lulus pada workflow database. UAT portal konseling belum dilakukan.
 3. Periksa backup/restore terisolasi dan pemulihan kedua kunci khusus tanpa menampilkan nilai kunci.
 4. Lakukan UAT dengan fixture sintetis, tanpa catatan pribadi nyata.
 5. Terapkan alur Santri/Wali setelah kebijakan lengkap; uji semua kombinasi role, izin, tenant, dan klasifikasi. Lampiran/cetak/ekspor perlu implementasi terpisah dengan kontrol per kasus sebelum dapat diuji.
@@ -62,3 +62,4 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 ## Yang belum boleh dinyatakan
 
 Belum ada klaim bahwa retensi atau kepatuhan legal telah disetujui, bahwa alur penghapusan tersedia, bahwa hak akses telah diterima lembaga, atau bahwa fitur dapat diaktifkan pada instalasi mana pun. Tidak ada migrasi database staging/Production yang dilakukan oleh checkpoint ini.
+
