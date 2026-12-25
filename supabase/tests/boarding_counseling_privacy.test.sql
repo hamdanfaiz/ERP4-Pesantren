@@ -60,6 +60,9 @@ SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_ses
 SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_sessions','DELETE'), 'counseling sessions cannot be deleted before a retention policy exists');
 SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.boarding_counseling_sessions'::regclass), 'counseling session table forces RLS');
 SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.boarding_counseling_events'::regclass), 'counseling audit table forces RLS');
+SELECT ok(EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
+  AND table_name='boarding_counseling_sessions' AND column_name='case_visibility'
+  AND column_default LIKE '%restricted%'), 'new sessions default to the restricted visibility scope');
 SELECT ok(NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
   AND table_name='boarding_counseling_events' AND column_name IN ('note','note_ciphertext','payload','payload_fingerprint')),
   'counseling audit metadata schema has no note content or fingerprint column');
@@ -69,9 +72,15 @@ SELECT ok(NOT has_function_privilege('anon','public.list_boarding_counseling_stu
 SELECT ok(NOT has_function_privilege('authenticated','public.list_boarding_counseling_students(uuid,uuid,text)','EXECUTE'), 'browser role cannot invoke the student list RPC');
 SELECT ok(NOT has_function_privilege('anon','public.create_boarding_counseling_session(uuid,uuid,date,text,text,date,text,uuid,text,uuid)','EXECUTE'), 'anonymous caller cannot invoke the create RPC');
 SELECT ok(NOT has_function_privilege('authenticated','public.create_boarding_counseling_session(uuid,uuid,date,text,text,date,text,uuid,text,uuid)','EXECUTE'), 'browser role cannot invoke the create RPC');
+SELECT ok(NOT has_function_privilege('anon','public.list_boarding_counseling_sessions_with_scope(uuid,uuid,text)','EXECUTE'), 'anonymous caller cannot invoke the scoped session list RPC');
+SELECT ok(NOT has_function_privilege('authenticated','public.list_boarding_counseling_sessions_with_scope(uuid,uuid,text)','EXECUTE'), 'browser role cannot call the scoped session list RPC directly');
+SELECT ok(NOT has_function_privilege('anon','public.create_boarding_counseling_session_with_scope(uuid,uuid,date,text,text,date,text,uuid,text,uuid,text)','EXECUTE'), 'anonymous caller cannot invoke the scoped create RPC');
+SELECT ok(NOT has_function_privilege('authenticated','public.create_boarding_counseling_session_with_scope(uuid,uuid,date,text,text,date,text,uuid,text,uuid,text)','EXECUTE'), 'browser role cannot invoke the scoped create RPC directly');
 SELECT ok(has_function_privilege('service_role','public.list_boarding_counseling_students(uuid,uuid,text)','EXECUTE'), 'trusted backend can call the scoped student list RPC');
 SELECT ok(has_function_privilege('service_role','public.list_boarding_counseling_sessions(uuid,uuid,text)','EXECUTE'), 'trusted backend can call the scoped session RPC');
 SELECT ok(has_function_privilege('service_role','public.create_boarding_counseling_session(uuid,uuid,date,text,text,date,text,uuid,text,uuid)','EXECUTE'), 'trusted backend can call the scoped create RPC');
+SELECT ok(has_function_privilege('service_role','public.list_boarding_counseling_sessions_with_scope(uuid,uuid,text)','EXECUTE'), 'trusted backend can call the case-scoped session list RPC');
+SELECT ok(has_function_privilege('service_role','public.create_boarding_counseling_session_with_scope(uuid,uuid,date,text,text,date,text,uuid,text,uuid,text)','EXECUTE'), 'trusted backend can call the case-scoped create RPC');
 
 SET LOCAL ROLE service_role;
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_students(
@@ -130,6 +139,27 @@ SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_session
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')),
   2,'tenant Admin can review both sessions within the tenant');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')),
+  2,'tenant Admin can read both restricted sessions through the case-scoped RPC');
+SELECT throws_ok($$SELECT public.create_boarding_counseling_session_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-26','social',
+  'v1:' || repeat('ef',30),NULL,repeat('ef',32),'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000406','assigned_counselors')$$,
+  '42501','Hanya konselor yang ditugaskan dapat membuka cakupan catatan untuk konselor lain','Admin cannot widen access beyond their own restricted case');
+SELECT is(public.create_boarding_counseling_session_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-26','social',
+  'v1:' || repeat('ef',30),NULL,repeat('ef',32),'e9100000-0000-4000-8000-000000000012','ustadz',
+  'e9100000-0000-4000-8000-000000000406','assigned_counselors')->>'success','true','assigned counselor can select the team-visible case scope');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000015','ustadz')),
+  1,'another Ustadz with an active student assignment can read only the assigned-counselor case');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz')),
+  0,'Ustadz without the student assignment cannot read team-visible cases');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')),
+  3,'tenant Admin can read both visibility scopes inside the tenant');
 SELECT throws_ok($$SELECT public.create_boarding_counseling_session(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-24','social',
   'v1:' || repeat('ef',30),NULL,repeat('ef',32),'e9100000-0000-4000-8000-000000000011','admin',

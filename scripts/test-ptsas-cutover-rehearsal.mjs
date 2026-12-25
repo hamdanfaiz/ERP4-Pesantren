@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r117.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r118.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
@@ -104,18 +104,22 @@ assert.equal(facilitiesInventory.pending_count, procurementAccounting.pending_co
 assert.deepEqual(facilitiesInventory.pending_in_source_order.slice(0, procurementAccounting.pending_count), procurementAccounting.pending_in_source_order);
 assert.equal(facilitiesInventory.pending_in_source_order.at(-1).file, '20270908000000_accounting_facilities_inventory_scope.sql');
 assert.deepEqual(actual.pending_in_source_order.slice(0, facilitiesInventory.pending_count), facilitiesInventory.pending_in_source_order);
-const counseling = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r117.json', 'utf8'));
-assert.equal(counseling.pending_count, facilitiesInventory.pending_count + 1);
+const counseling = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r118.json', 'utf8'));
+assert.equal(counseling.pending_count, facilitiesInventory.pending_count + 2);
 assert.deepEqual(counseling.pending_in_source_order.slice(0, facilitiesInventory.pending_count), facilitiesInventory.pending_in_source_order);
-assert.equal(counseling.pending_in_source_order.at(-1).file, '20270909000000_boarding_counseling_confidential_sessions.sql');
+assert.deepEqual(counseling.pending_in_source_order.slice(-2).map(item => item.file), [
+  '20270909000000_boarding_counseling_confidential_sessions.sql',
+  '20270910000000_boarding_counseling_case_access_scope.sql',
+]);
 assert.deepEqual(actual.pending_in_source_order.slice(0, counseling.pending_count), counseling.pending_in_source_order);
-assert.equal(actual.pending_count, fleetTrips.pending_count + 5);
-assert.deepEqual(actual.pending_in_source_order.slice(-5).map(item => item.file), [
+assert.equal(actual.pending_count, fleetTrips.pending_count + 6);
+assert.deepEqual(actual.pending_in_source_order.slice(-6).map(item => item.file), [
   '20270906000000_ga_asset_maintenance_register.sql',
   '20270906120000_accounting_expense_duplicate_index_cleanup.sql',
   '20270907000000_accounting_payable_procurement_link.sql',
   '20270908000000_accounting_facilities_inventory_scope.sql',
   '20270909000000_boarding_counseling_confidential_sessions.sql',
+  '20270910000000_boarding_counseling_case_access_scope.sql',
 ]);
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
 assert.deepEqual(actual.pending_in_source_order.slice(0, last.pending_count), last.pending_in_source_order);

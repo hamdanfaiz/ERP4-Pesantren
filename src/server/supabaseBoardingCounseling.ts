@@ -17,6 +17,7 @@ export type BoardingCounselingSession = {
   sessionOn: string;
   topicCode: string;
   note: string;
+  caseVisibility: "restricted" | "assigned_counselors";
   followUpOn: string | null;
   createdAt: string;
 };
@@ -138,7 +139,7 @@ export async function listSupabaseBoardingCounseling(actor: BoardingCounselingAc
     p_expected_role: role,
   };
   const [rows, studentRows] = await Promise.all([
-    supabaseRequest("/rest/v1/rpc/list_boarding_counseling_sessions", rpcActor),
+    supabaseRequest("/rest/v1/rpc/list_boarding_counseling_sessions_with_scope", rpcActor),
     supabaseRequest("/rest/v1/rpc/list_boarding_counseling_students", rpcActor),
   ]);
   if (!Array.isArray(rows)) throw new SupabaseOnboardingError(503, "Daftar catatan sesi belum dapat dimuat.");
@@ -152,6 +153,7 @@ export async function listSupabaseBoardingCounseling(actor: BoardingCounselingAc
     sessionOn: String(row.session_on || ""),
     topicCode: String(row.topic_code || "other"),
     note: decryptBoardingCounselingNote(row.note_ciphertext),
+    caseVisibility: row.case_visibility === "assigned_counselors" ? "assigned_counselors" : "restricted",
     followUpOn: row.follow_up_on ? String(row.follow_up_on) : null,
     createdAt: String(row.created_at || ""),
   }));
@@ -175,14 +177,20 @@ export async function createSupabaseBoardingCounseling(actor: BoardingCounseling
     ? null
     : requiredDate(input.followUpOn, "Tanggal tindak lanjut");
   const topicCode = String(input.topicCode || "").trim();
+  const caseVisibility = String(input.caseVisibility || "").trim();
   const note = typeof input.note === "string" ? input.note.trim() : "";
-  if (!TOPIC_CODES.has(topicCode) || !note || Buffer.byteLength(note, "utf8") > 5000
+  if (!TOPIC_CODES.has(topicCode) || !["restricted", "assigned_counselors"].includes(caseVisibility)
+    || (role !== "ustadz" && caseVisibility !== "restricted")
+    || !note || Buffer.byteLength(note, "utf8") > 5000
     || (followUpOn && followUpOn < sessionOn)) {
     throw new SupabaseOnboardingError(400, "Topik, catatan, atau tanggal tindak lanjut belum valid.");
   }
-  const fingerprint = payloadFingerprint({ tenantId, actorId, studentId, sessionOn, topicCode, note, followUpOn });
+  const fingerprint = payloadFingerprint({
+    tenantId, actorId, studentId, sessionOn, topicCode, note, followUpOn,
+    ...(caseVisibility === "assigned_counselors" ? { caseVisibility } : {}),
+  });
   const noteCiphertext = encryptBoardingCounselingNote(note);
-  const result = await supabaseRequest("/rest/v1/rpc/create_boarding_counseling_session", {
+  const result = await supabaseRequest("/rest/v1/rpc/create_boarding_counseling_session_with_scope", {
     p_tenant_id: tenantId,
     p_student_id: studentId,
     p_session_on: sessionOn,
@@ -193,6 +201,7 @@ export async function createSupabaseBoardingCounseling(actor: BoardingCounseling
     p_actor_user_id: actorId,
     p_expected_role: role,
     p_client_request_id: clientRequestId,
+    p_case_visibility: caseVisibility,
   });
   if (!result || result.success !== true) throw new SupabaseOnboardingError(503, "Catatan sesi konseling belum tersimpan.");
   return { sessionId: String(result.sessionId || ""), alreadyApplied: Boolean(result.alreadyApplied) };
