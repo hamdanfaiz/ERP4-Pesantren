@@ -1,7 +1,7 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
-- **Tanggal:** 24 Desember 2026
-- **Baseline source:** `main` pada commit `a35b04b3a6743f0c9fdda54b2e9db61e0e8082cf`
+- **Tanggal:** 25 Desember 2026
+- **Baseline source:** `main` pada commit `3a6e8fcab029ab396df0e352b6f7ff44a64968e8`
 - **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
 - **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
@@ -81,3 +81,4 @@ Sebelum menerbitkan website, flyer, poster atau konten sosial media:
 5. Perbarui status setelah PR terintegrasi dan skenario terkait lulus. Catat bukti pada [register penerimaan V2](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md).
 
 Materi promosi tidak menyatakan bahwa semua 29 area PRD, setiap integrasi, sertifikasi, perangkat atau kebijakan tersedia di semua lembaga. Tahap deployment serta UAT lembaga tetap mengikuti pemilik environment dan pengguna yang berwenang.
+
