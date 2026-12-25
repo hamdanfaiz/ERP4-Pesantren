@@ -14,14 +14,18 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, encrypted_password, e
   ('e9100000-0000-4000-8000-000000000012','00000000-0000-0000-0000-000000000000','authenticated','authenticated','counseling-ustadz@test.invalid','',now(),'{}','{}',now(),now()),
   ('e9100000-0000-4000-8000-000000000013','00000000-0000-0000-0000-000000000000','authenticated','authenticated','counseling-unassigned@test.invalid','',now(),'{}','{}',now(),now()),
   ('e9100000-0000-4000-8000-000000000014','00000000-0000-0000-0000-000000000000','authenticated','authenticated','counseling-admin-b@test.invalid','',now(),'{}','{}',now(),now()),
-  ('e9100000-0000-4000-8000-000000000015','00000000-0000-0000-0000-000000000000','authenticated','authenticated','counseling-ustadz-peer@test.invalid','',now(),'{}','{}',now(),now());
+  ('e9100000-0000-4000-8000-000000000015','00000000-0000-0000-0000-000000000000','authenticated','authenticated','counseling-ustadz-peer@test.invalid','',now(),'{}','{}',now(),now()),
+  ('e9100000-0000-4000-8000-000000000016','00000000-0000-0000-0000-000000000000','authenticated','authenticated','counseling-super-admin-a@test.invalid','',now(),'{}','{}',now(),now()),
+  ('e9100000-0000-4000-8000-000000000017','00000000-0000-4000-8000-000000000000','authenticated','authenticated','counseling-admin-no-note-permission@test.invalid','',now(),'{}','{}',now(),now());
 
 INSERT INTO public.profiles (user_id, tenant_id, email, display_name, role, status, module_permissions) VALUES
   ('e9100000-0000-4000-8000-000000000011','e9100000-0000-4000-8000-000000000001','counseling-admin-a@test.invalid','Admin A','admin','active','{"boarding":true}'),
   ('e9100000-0000-4000-8000-000000000012','e9100000-0000-4000-8000-000000000001','counseling-ustadz@test.invalid','Ustadz A','ustadz','active','{"boarding":true}'),
   ('e9100000-0000-4000-8000-000000000013','e9100000-0000-4000-8000-000000000001','counseling-unassigned@test.invalid','Ustadz Tanpa Penugasan','ustadz','active','{"boarding":true}'),
   ('e9100000-0000-4000-8000-000000000014','e9100000-0000-4000-8000-000000000002','counseling-admin-b@test.invalid','Admin B','admin','active','{"boarding":true}'),
-  ('e9100000-0000-4000-8000-000000000015','e9100000-0000-4000-8000-000000000001','counseling-ustadz-peer@test.invalid','Ustadz Peer','ustadz','active','{"boarding":true}');
+  ('e9100000-0000-4000-8000-000000000015','e9100000-0000-4000-8000-000000000001','counseling-ustadz-peer@test.invalid','Ustadz Peer','ustadz','active','{"boarding":true}'),
+  ('e9100000-0000-4000-8000-000000000016','e9100000-0000-4000-8000-000000000001','counseling-super-admin-a@test.invalid','SuperAdmin A','super_admin','active','{"boarding":true,"boarding.tab.counseling":true,"boarding.field.counseling-student-identifiers":true,"boarding.field.counseling-notes":true}'),
+  ('e9100000-0000-4000-8000-000000000017','e9100000-0000-4000-8000-000000000001','counseling-admin-no-note-permission@test.invalid','Admin Tanpa Izin Catatan','admin','active','{"boarding":true,"boarding.tab.counseling":true,"boarding.field.counseling-student-identifiers":true}');
 UPDATE public.profiles
 SET module_permissions = module_permissions || '{"boarding.tab.counseling":true,"boarding.action.record-counseling":true,"boarding.field.counseling-student-identifiers":true,"boarding.field.counseling-notes":true}'::JSONB
 WHERE user_id IN ('e9100000-0000-4000-8000-000000000011','e9100000-0000-4000-8000-000000000012','e9100000-0000-4000-8000-000000000013','e9100000-0000-4000-8000-000000000014','e9100000-0000-4000-8000-000000000015');
@@ -101,7 +105,7 @@ SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_student
   1,'Admin receives active students from its own tenant only');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_students(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000012','ustadz')),
-  1,'assigned Ustadz receives only the student within the assigned room');
+  1,'Ustadz with record permission receives active students from the current tenant');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_students(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz')),
   1,'Ustadz with counseling record permission can select a tenant student without a room assignment');
@@ -142,13 +146,13 @@ SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_session
 SELECT is(public.create_boarding_counseling_session(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-25','adaptation',
   'v1:' || repeat('ef',30),NULL,repeat('ef',32),'e9100000-0000-4000-8000-000000000012','ustadz',
-  'e9100000-0000-4000-8000-000000000405')->>'success','true','assigned Ustadz can record a session for a student in the assigned room');
+  'e9100000-0000-4000-8000-000000000405')->>'success','true','Ustadz with record permission can record a tenant student case');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000012','ustadz')),
   1,'Ustadz can read their own note for an assigned student');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000015','ustadz')),
-  0,'another assigned Ustadz cannot read the first counselor’s note');
+  0,'another Ustadz in the same room cannot read the first counselor’s note without explicit case assignment');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')),
   2,'tenant Admin can review both sessions within the tenant');
@@ -191,6 +195,17 @@ SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_session
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')),
   3,'tenant Admin can read both visibility scopes inside the tenant');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000016','super_admin')),
+  3,'tenant SuperAdmin with detailed counseling permission can read cases in the active tenant');
+SELECT throws_ok($$SELECT * FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000017','admin')$$,
+  '42501','Izin rinci konseling tidak aktif untuk akun ini',
+  'Admin role cannot bypass the detailed permission required to read raw counseling notes');
+SELECT throws_ok($$SELECT * FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000002','e9100000-0000-4000-8000-000000000016','super_admin')$$,
+  '42501','Akun tidak dapat membaca catatan konseling pada tenant ini',
+  'SuperAdmin profile scoped to tenant A cannot read tenant B counseling notes');
 SELECT is(public.set_boarding_counseling_case_counselors(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
   'e9100000-0000-4000-8000-000000000012','ustadz',ARRAY[]::UUID[],
@@ -239,3 +254,4 @@ SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_session
 
 SELECT * FROM finish();
 ROLLBACK;
+
