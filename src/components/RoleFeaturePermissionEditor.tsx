@@ -349,6 +349,7 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "record-discipline": "Pencatatan kedisiplinan",
   counseling: "Catatan konseling rahasia",
   "record-counseling": "Pencatatan sesi konseling",
+  "manage-counseling-assignees": "Memilih dan mencabut akses konselor per kasus",
   "counseling-student-identifiers": "Identitas santri pada konseling",
   "counseling-notes": "Isi catatan konseling rahasia",
   "record-notes": "Catatan penilaian internal",

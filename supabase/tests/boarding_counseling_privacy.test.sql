@@ -22,6 +22,12 @@ INSERT INTO public.profiles (user_id, tenant_id, email, display_name, role, stat
   ('e9100000-0000-4000-8000-000000000013','e9100000-0000-4000-8000-000000000001','counseling-unassigned@test.invalid','Ustadz Tanpa Penugasan','ustadz','active','{"boarding":true}'),
   ('e9100000-0000-4000-8000-000000000014','e9100000-0000-4000-8000-000000000002','counseling-admin-b@test.invalid','Admin B','admin','active','{"boarding":true}'),
   ('e9100000-0000-4000-8000-000000000015','e9100000-0000-4000-8000-000000000001','counseling-ustadz-peer@test.invalid','Ustadz Peer','ustadz','active','{"boarding":true}');
+UPDATE public.profiles
+SET module_permissions = module_permissions || '{"boarding.tab.counseling":true,"boarding.action.record-counseling":true,"boarding.field.counseling-student-identifiers":true,"boarding.field.counseling-notes":true}'::JSONB
+WHERE user_id IN ('e9100000-0000-4000-8000-000000000011','e9100000-0000-4000-8000-000000000012','e9100000-0000-4000-8000-000000000013','e9100000-0000-4000-8000-000000000014','e9100000-0000-4000-8000-000000000015');
+UPDATE public.profiles
+SET module_permissions = module_permissions || '{"boarding.action.manage-counseling-assignees":true}'::JSONB
+WHERE user_id IN ('e9100000-0000-4000-8000-000000000012','e9100000-0000-4000-8000-000000000013','e9100000-0000-4000-8000-000000000015');
 \ir test_support/seed_tenant_reference_catalogs.psql
 
 INSERT INTO public.organization_units (id, tenant_id, code, name, unit_type, status, created_by_user_id, updated_by_user_id)
@@ -57,9 +63,12 @@ SELECT ok(NOT has_table_privilege('anon','public.boarding_counseling_sessions','
 SELECT ok(NOT has_table_privilege('authenticated','public.boarding_counseling_sessions','SELECT'), 'authenticated cannot read confidential sessions directly');
 SELECT ok(NOT has_table_privilege('authenticated','public.boarding_counseling_events','SELECT'), 'authenticated cannot read counseling audit metadata directly');
 SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_sessions','UPDATE'), 'counseling sessions cannot be rewritten in place');
+SELECT ok(has_column_privilege('service_role','public.boarding_counseling_sessions','case_visibility','UPDATE'), 'trusted RPC can update only the case visibility column');
 SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_sessions','DELETE'), 'counseling sessions cannot be deleted before a retention policy exists');
 SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.boarding_counseling_sessions'::regclass), 'counseling session table forces RLS');
 SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.boarding_counseling_events'::regclass), 'counseling audit table forces RLS');
+SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.boarding_counseling_case_counselors'::regclass), 'explicit counselor assignment table forces RLS');
+SELECT ok(NOT has_table_privilege('authenticated','public.boarding_counseling_case_counselors','SELECT'), 'browser role cannot read explicit counselor assignments directly');
 SELECT ok(EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
   AND table_name='boarding_counseling_sessions' AND column_name='case_visibility'
   AND column_default LIKE '%restricted%'), 'new sessions default to the restricted visibility scope');
@@ -81,6 +90,10 @@ SELECT ok(has_function_privilege('service_role','public.list_boarding_counseling
 SELECT ok(has_function_privilege('service_role','public.create_boarding_counseling_session(uuid,uuid,date,text,text,date,text,uuid,text,uuid)','EXECUTE'), 'trusted backend can call the scoped create RPC');
 SELECT ok(has_function_privilege('service_role','public.list_boarding_counseling_sessions_with_scope(uuid,uuid,text)','EXECUTE'), 'trusted backend can call the case-scoped session list RPC');
 SELECT ok(has_function_privilege('service_role','public.create_boarding_counseling_session_with_scope(uuid,uuid,date,text,text,date,text,uuid,text,uuid,text)','EXECUTE'), 'trusted backend can call the case-scoped create RPC');
+SELECT ok(NOT has_function_privilege('authenticated','public.list_boarding_counseling_counselor_candidates(uuid,uuid,uuid,text,uuid)','EXECUTE'), 'browser role cannot list counseling case candidates directly');
+SELECT ok(has_function_privilege('service_role','public.list_boarding_counseling_counselor_candidates(uuid,uuid,uuid,text,uuid)','EXECUTE'), 'trusted backend can list explicitly assignable counselors');
+SELECT ok(NOT has_function_privilege('authenticated','public.set_boarding_counseling_case_counselors(uuid,uuid,uuid,text,uuid[],uuid)','EXECUTE'), 'browser role cannot change case counselor access directly');
+SELECT ok(has_function_privilege('service_role','public.set_boarding_counseling_case_counselors(uuid,uuid,uuid,text,uuid[],uuid)','EXECUTE'), 'trusted backend can change case counselor access');
 
 SET LOCAL ROLE service_role;
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_students(
@@ -91,7 +104,7 @@ SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_student
   1,'assigned Ustadz receives only the student within the assigned room');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_students(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz')),
-  0,'unassigned Ustadz receives no student identifiers');
+  1,'Ustadz with counseling record permission can select a tenant student without a room assignment');
 
 SELECT throws_ok($$SELECT public.create_boarding_counseling_session(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-24','wellbeing',
@@ -146,20 +159,60 @@ SELECT throws_ok($$SELECT public.create_boarding_counseling_session_with_scope(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-26','social',
   'v1:' || repeat('ef',30),NULL,repeat('ef',32),'e9100000-0000-4000-8000-000000000011','admin',
   'e9100000-0000-4000-8000-000000000406','assigned_counselors')$$,
-  '42501','Hanya konselor yang ditugaskan dapat membuka cakupan catatan untuk konselor lain','Admin cannot widen access beyond their own restricted case');
-SELECT is(public.create_boarding_counseling_session_with_scope(
+  '42501','Cakupan bersama harus memakai daftar konselor per kasus','legacy scoped create cannot widen access without explicit assignees');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_counselor_candidates(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000012','ustadz',NULL)
+  WHERE counselor_user_id='e9100000-0000-4000-8000-000000000015'),1,
+  'a Ustadz with explicit counseling permissions is available for per-case selection');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_counselor_candidates(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000013','ustadz',NULL)
+  WHERE counselor_user_id='e9100000-0000-4000-8000-000000000015'),1,
+  'Ustadz without a room assignment can explicitly select a counselor for the tenant case');
+SELECT throws_ok($$SELECT * FROM public.list_boarding_counseling_counselor_candidates(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000302',
+  'e9100000-0000-4000-8000-000000000012','ustadz',NULL)$$,
+  'P0002','Santri tidak ditemukan pada tenant ini','candidate lookup cannot enumerate counselors for a foreign-tenant student');
+CREATE TEMP TABLE counseling_shared_created AS
+SELECT public.create_boarding_counseling_session_with_selected_counselors(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-26','social',
   'v1:' || repeat('ef',30),NULL,repeat('ef',32),'e9100000-0000-4000-8000-000000000012','ustadz',
-  'e9100000-0000-4000-8000-000000000406','assigned_counselors')->>'success','true','assigned counselor can select the team-visible case scope');
-SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
-  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000015','ustadz')),
-  1,'another Ustadz with an active student assignment can read only the assigned-counselor case');
+  'e9100000-0000-4000-8000-000000000406','assigned_counselors',
+  ARRAY['e9100000-0000-4000-8000-000000000013'::UUID]) AS result;
+SELECT is((SELECT result->>'success' FROM counseling_shared_created),'true','assigned Ustadz can create a case with an explicitly selected counselor');
+SELECT is((SELECT result->>'alreadyApplied' FROM counseling_shared_created),'false','first shared case request is not a replay');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz')),
-  0,'Ustadz without the student assignment cannot read team-visible cases');
+  1,'explicitly selected counselor can read the shared case without a room assignment');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000015','ustadz')),
+  0,'an unselected Ustadz cannot read the case');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')),
   3,'tenant Admin can read both visibility scopes inside the tenant');
+SELECT is(public.set_boarding_counseling_case_counselors(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
+  'e9100000-0000-4000-8000-000000000012','ustadz',ARRAY[]::UUID[],
+  'e9100000-0000-4000-8000-000000000407')->>'success','true','case author can revoke explicit counselor access');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz')),
+  0,'revoked counselor immediately loses access');
+SELECT is((SELECT count(*)::integer FROM public.boarding_counseling_events
+  WHERE tenant_id='e9100000-0000-4000-8000-000000000001' AND event_type='counselor_revoked'
+    AND subject_user_id='e9100000-0000-4000-8000-000000000013'),1,'counselor revocation is audited without note content');
+SELECT is(public.set_boarding_counseling_case_counselors(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
+  'e9100000-0000-4000-8000-000000000012','ustadz',ARRAY['e9100000-0000-4000-8000-000000000013'::UUID],
+  'e9100000-0000-4000-8000-000000000408')->>'success','true','case author can reassign a previously revoked counselor');
+UPDATE public.profiles SET module_permissions = module_permissions || '{"boarding.field.counseling-notes":false}'::JSONB
+WHERE user_id='e9100000-0000-4000-8000-000000000013';
+SELECT throws_ok($$SELECT * FROM public.list_boarding_counseling_sessions_with_scope(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz')$$,
+  '42501','Izin rinci konseling tidak aktif untuk akun ini',
+  'explicit assignment does not bypass a current note permission denial');
+UPDATE public.profiles SET module_permissions = module_permissions || '{"boarding.field.counseling-notes":true}'::JSONB
+WHERE user_id='e9100000-0000-4000-8000-000000000013';
 SELECT throws_ok($$SELECT public.create_boarding_counseling_session(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-24','social',
   'v1:' || repeat('ef',30),NULL,repeat('ef',32),'e9100000-0000-4000-8000-000000000011','admin',
@@ -175,11 +228,11 @@ SELECT throws_ok($$SELECT public.create_boarding_counseling_session(
   'v1:' || repeat('ab',30),NULL,repeat('de',32),'e9100000-0000-4000-8000-000000000011','admin',
   'e9100000-0000-4000-8000-000000000403')$$,
   '22023','Data sesi konseling tidak valid','null topic code is rejected');
-SELECT throws_ok($$SELECT public.create_boarding_counseling_session(
+SELECT is(public.create_boarding_counseling_session(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','2026-12-24','wellbeing',
   'v1:' || repeat('ab',30),NULL,repeat('de',32),'e9100000-0000-4000-8000-000000000013','ustadz',
-  'e9100000-0000-4000-8000-000000000404')$$,
-  '42501','Santri berada di luar penugasan petugas','unassigned Ustadz cannot record a session');
+  'e9100000-0000-4000-8000-000000000404')->>'success','true',
+  'Ustadz with explicit counseling permission can record a tenant case without a room assignment');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions(
   'e9100000-0000-4000-8000-000000000002','e9100000-0000-4000-8000-000000000014','admin')),
   0,'another tenant cannot read counseling sessions');

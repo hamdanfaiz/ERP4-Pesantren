@@ -1,6 +1,6 @@
 # Gerbang privasi konseling Asrama
 
-Status: **implementasi lokal awal; runtime nonaktif; belum siap untuk production**.
+Status: **source lokal diperbarui; lint, build, RBAC, dan pemeriksaan autentikasi API lokal lulus; runtime nonaktif; pgTAP, CI head terbaru, dan UAT implementasi baru belum terverifikasi; belum siap untuk production**.
 
 Kebijakan lembaga diperbarui pada 25 Desember 2026. Implementasi lokal kini mendukung dua cakupan akses yang dipilih per sesi oleh Ustadz/konselor yang ditugaskan. Fitur tetap nonaktif dan belum siap untuk production; beberapa keputusan kebijakan dan UAT masih terbuka.
 
@@ -12,8 +12,8 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 - Catatan dienkripsi server dengan AES-256-GCM sebelum dikirim ke database. Kunci enkripsi dan fingerprint memakai variabel server khusus `COUNSELING_ENCRYPTION_KEY` dan `COUNSELING_FINGERPRINT_KEY`, terpisah dari kunci identitas PII umum.
 - Tabel mengaktifkan dan memaksa RLS. Tidak ada akses langsung dari `anon` atau `authenticated`; hanya API server tepercaya dapat memanggil RPC.
 - Kebijakan lembaga menetapkan konselor yang ditugaskan, Admin, dan SuperAdmin sebagai pihak yang boleh mencatat atau membaca. Izin rinci per akun tetap diwajibkan; Admin/SuperAdmin dibatasi pada tenant profil aktif.
-- Kolom `case_visibility` memakai default `restricted` agar data lama tidak meluas aksesnya. `restricted` hanya dapat dibaca pencatat, Admin, dan SuperAdmin. Saat ini `assigned_counselors` dapat dibaca Ustadz lain yang lolos izin rinci `boarding.field.counseling-notes` dan memiliki penugasan Asrama aktif ke santri tersebut; Admin/SuperAdmin tetap dibatasi ke tenant aktif. RPC menegakkan klasifikasi serta tenant.
-- **Batas penugasan konselor perlu diperketat atau dikonfirmasi.** `boarding_staff_assignments` saat ini menugaskan staf ke kamar/gedung, bukan secara eksplisit menunjuk konselor untuk kasus. Karena itu cakupan `assigned_counselors` dapat mencakup Ustadz yang ditugaskan ke santri melalui kamar/gedung meski bukan konselor yang ditunjuk khusus. Default tetap `restricted` dan flag runtime mati. Jangan mengaktifkan cakupan yang lebih luas sebelum lembaga mengonfirmasi bahwa penugasan Asrama yang ada memang menjadi penugasan konselor, atau sistem memakai relasi penugasan konselor yang eksplisit.
+- Kolom `case_visibility` memakai default `restricted` agar data lama tidak meluas aksesnya. `restricted` hanya dapat dibaca pencatat, Admin, dan SuperAdmin. `assigned_counselors` memakai tabel `boarding_counseling_case_counselors`; hanya Ustadz aktif yang dipilih satu per satu untuk kasus itu dan masih memiliki izin rinci dapat membaca catatan. Admin/SuperAdmin tetap dibatasi ke tenant aktif. Penempatan kamar/gedung tidak memberi maupun membatasi akses catatan.
+- Penambahan/pencabutan penerima dilakukan oleh konselor pencatat dengan izin terpisah `boarding.action.manage-counseling-assignees`. Kandidat adalah akun Ustadz aktif dalam tenant yang memiliki izin tab, identitas, dan catatan konseling; penempatan kamar bukan syarat untuk menerima penugasan eksplisit. Daftar santri untuk pencatatan hanya disediakan lewat endpoint yang mensyaratkan izin `record-counseling`; endpoint baca catatan tidak membawa seluruh roster ke konselor yang hanya diberi hak baca. RPC memeriksa ulang tenant, status, role dan izin saat penugasan disimpan serta setiap catatan dibaca. Cakupan bersama pada record lama dari draft berbasis penempatan kamar akan dipersempit menjadi `restricted`, karena tidak ada penerima eksplisit yang bisa dipertahankan. Pencabutan berlaku pada pembacaan berikutnya. Akses dari halaman yang sudah terbuka tidak dapat ditarik dari memori browser sebelum halaman ditutup/di-refresh; catatan tidak disimpan luring.
 - Santri dan wali akan mendapat pemberitahuan/persetujuan serta ringkasan yang dipilih konselor; keduanya tidak mendapat catatan mentah. Pilihan kebijakan ini sudah diterima, tetapi alur pemberitahuan, persetujuan dan penerbitan ringkasan belum diimplementasikan. Sampai siap, aplikasi tidak menampilkan catatan atau ringkasan kepada mereka.
 - Relasi portal yang dapat dipakai ulang sudah tersedia: identitas Santri memakai `profiles.linked_santri_id`; akun Wali memakai `guardian_user_accounts` dan `guardian_students`, diperiksa oleh `guardian_can_access_student`. Belum ada tabel/payload ringkasan atau catatan persetujuan khusus konseling. Gunakan relasi tepercaya yang ada dan jangan membuat salinan pemetaan wali–santri.
 - Persetujuan di CRM saat ini adalah persetujuan pemasaran (`crm_contacts.marketing_consent`), bukan persetujuan konseling. Jangan memakai kolom itu untuk memutus akses atau persetujuan sesi konseling.
@@ -29,7 +29,7 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 - **Persetujuan penghapusan:** Admin dan SuperAdmin menyetujui penghapusan. Keputusan ini belum menetapkan kapan record memenuhi syarat dihapus.
 - **Audit:** Admin dan SuperAdmin bertanggung jawab meninjau riwayat akses. Frekuensi peninjauan belum ditentukan.
 - **Kunci:** Admin dan SuperAdmin bertanggung jawab atas cadangan dan pemulihan kunci. Kunci tetap rahasia server dan tidak boleh ditampilkan atau dikirim melalui aplikasi/chat. Rincian operator, lokasi backup, otorisasi pemulihan, dan latihan pemulihan belum ditentukan.
-- **Klasifikasi kasus:** konselor yang ditugaskan memilih akses terbatas atau akses untuk konselor lain yang berizin dan memiliki penugasan santri. Mode terbatas menjadi default. Pengaturan ini tidak memberi akses kepada Santri/Wali dan belum mengizinkan lampiran, ekspor, cetak, atau luring.
+- **Klasifikasi kasus:** konselor pencatat memilih akses terbatas atau memilih satu per satu akun Ustadz lain yang berizin untuk kasus itu. Mode terbatas menjadi default. Penempatan kamar/gedung tidak memberi akses otomatis dan bukan syarat penugasan konselor kasus. Pengaturan ini tidak memberi akses kepada Santri/Wali dan belum mengizinkan lampiran, ekspor, cetak, atau luring.
 - **Santri/Wali:** lembaga memilih pemberitahuan/persetujuan dan ringkasan yang ditulis/dipilih konselor untuk kasus yang boleh dibagikan. Catatan mentah tidak pernah dibuka melalui pilihan ini. Alur teknis dan izin portal belum diimplementasikan.
 - **Retensi:** lembaga memilih mengikuti kebijakan lembaga. Durasi, titik awal perhitungan, pengecualian, dan penghapusan dari backup belum diberikan; penghapusan tetap nonaktif sampai ketentuan tersebut disepakati.
 
@@ -52,8 +52,8 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 
 ## Gerbang teknis berikutnya
 
-1. Jalankan migrasi dan pgTAP hanya pada database lokal/tenant uji terisolasi; jangan menerapkan ke VQE atau PTSAS tanpa persetujuan terpisah.
-2. Uji lint, RBAC, enkripsi/tamper, tenant isolation, penugasan konselor, kedua cakupan baca Ustadz, audit akses, dan batas ukuran. Cakupan kedua belum membuktikan penunjukan konselor yang eksplisit.
+1. Jalankan migrasi dan pgTAP hanya pada database lokal/tenant uji terisolasi; jangan menerapkan ke VQE atau PTSAS tanpa persetujuan terpisah. Preflight lokal belum dapat dijalankan karena `psql` tidak tersedia.
+2. Lint TypeScript, build production, tes RBAC/enkripsi/tamper, autentikasi route privat, dan pengecualian skema internal sudah lulus secara lokal. PgTAP untuk tenant isolation, kelayakan konselor, penunjukan/pencabutan, izin terkini, audit akses, dan batas ukuran masih menunggu Supabase CLI/Postgres lokal; CI untuk head terbaru juga masih harus dilihat.
 3. Periksa backup/restore terisolasi dan pemulihan kedua kunci khusus tanpa menampilkan nilai kunci.
 4. Lakukan UAT dengan fixture sintetis, tanpa catatan pribadi nyata.
 5. Terapkan alur Santri/Wali setelah kebijakan lengkap; uji semua kombinasi role, izin, tenant, dan klasifikasi. Lampiran/cetak/ekspor perlu implementasi terpisah dengan kontrol per kasus sebelum dapat diuji.
@@ -62,4 +62,3 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 ## Yang belum boleh dinyatakan
 
 Belum ada klaim bahwa retensi atau kepatuhan legal telah disetujui, bahwa alur penghapusan tersedia, bahwa hak akses telah diterima lembaga, atau bahwa fitur dapat diaktifkan pada instalasi mana pun. Tidak ada migrasi database staging/Production yang dilakukan oleh checkpoint ini.
-
