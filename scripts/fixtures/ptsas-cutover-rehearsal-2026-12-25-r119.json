@@ -1395,7 +1395,7 @@
   "rehearsal_inputs": [
     {
       "file": "scripts/plan-ptsas-cutover-rehearsal.mjs",
-      "sha256": "287fbdb965b82708cdb88cb21165daf60adeac70a0bcfb67106ef9b57286fed4"
+      "sha256": "aef23303ab8fb1c2bd1695af12ae5b0b09c94781ed5b5c77f4cfdc082635e40f"
     },
     {
       "file": "scripts/diagnose-ptsas-migration-replay.mjs",
@@ -1407,7 +1407,7 @@
     },
     {
       "file": "scripts/lib/ptsas-strict-rehearsal.mjs",
-      "sha256": "c8c33a80221e03dd1191e0dab92618b05eb2082d17b427943e962a5278a82620"
+      "sha256": "b474de51fcde33620ad84fdc9383d70fa84cdcb8b13722447f72169a5b812b88"
     },
     {
       "file": "scripts/test-ptsas-strict-rehearsal-sequence.mjs",

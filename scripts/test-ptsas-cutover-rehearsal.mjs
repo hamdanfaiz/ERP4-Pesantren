@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-27-r119.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r119.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
@@ -158,4 +158,3 @@ assert.throws(() => classifyVersions(files, { ...ledger, versions: [...ledger.ve
 assert.throws(() => classifyVersions(files, ledger, { ...review, rows: [] }), /coverage/);
 assert.throws(() => classifyVersions(files, ledger, { ...review, project_ref: 'other' }), /project reference/);
 console.log('PTSAS cutover rehearsal manifest and tamper checks passed.');
-
