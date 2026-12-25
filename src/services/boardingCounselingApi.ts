@@ -10,6 +10,7 @@ export type BoardingCounselingSession = {
   sessionOn: string;
   topicCode: string;
   note: string;
+  caseVisibility: "restricted" | "assigned_counselors";
   followUpOn: string | null;
   createdAt: string;
 };
@@ -49,6 +50,7 @@ export function createSupabaseBoardingCounseling(input: {
   sessionOn: string;
   topicCode: string;
   note: string;
+  caseVisibility: "restricted" | "assigned_counselors";
   followUpOn: string | null;
 }) {
   return request<{ sessionId: string; alreadyApplied: boolean }>("/api/boarding/counseling", {

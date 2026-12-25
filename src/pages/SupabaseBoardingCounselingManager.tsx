@@ -32,7 +32,7 @@ export function SupabaseBoardingCounselingManager() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const requestId = useRef<string | null>(null);
-  const [form, setForm] = useState({ studentId: "", sessionOn: today(), topicCode: "academic", note: "", followUpOn: "" });
+  const [form, setForm] = useState({ studentId: "", sessionOn: today(), topicCode: "academic", caseVisibility: "restricted" as "restricted" | "assigned_counselors", note: "", followUpOn: "" });
   const canReadStudentIdentifiers = isRolePermissionAllowed(role, "boarding.field.counseling-student-identifiers", user?.modulePermissions);
   const canReadNotes = isRolePermissionAllowed(role, "boarding.field.counseling-notes", user?.modulePermissions);
   const canRecord = isRolePermissionAllowed(role, "boarding.action.record-counseling", user?.modulePermissions)
@@ -68,11 +68,12 @@ export function SupabaseBoardingCounselingManager() {
         studentId: form.studentId,
         sessionOn: form.sessionOn,
         topicCode: form.topicCode,
+        caseVisibility: form.caseVisibility,
         note: form.note,
         followUpOn: form.followUpOn || null,
       });
       requestId.current = null;
-      setForm((current) => ({ ...current, sessionOn: today(), topicCode: "academic", note: "", followUpOn: "" }));
+      setForm((current) => ({ ...current, sessionOn: today(), topicCode: "academic", caseVisibility: "restricted", note: "", followUpOn: "" }));
       setShowForm(false);
       setNotice(result.alreadyApplied ? "Catatan sesi sudah pernah tersimpan." : "Catatan sesi berhasil disimpan.");
       await refresh();
@@ -123,6 +124,20 @@ export function SupabaseBoardingCounselingManager() {
             {TOPICS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <label className="space-y-1.5 text-sm font-medium">Cakupan akses catatan
+          <select value={form.caseVisibility} onChange={(event) => setForm((current) => ({
+            ...current,
+            caseVisibility: event.target.value as "restricted" | "assigned_counselors",
+          }))} disabled={role !== "Ustadz"} className={fieldClass}>
+            <option value="restricted">Terbatas · konselor pencatat, Admin, dan SuperAdmin</option>
+            <option value="assigned_counselors">Konselor terkait · petugas berizin dengan penugasan santri, Admin, dan SuperAdmin</option>
+          </select>
+          <span className="block text-xs font-normal text-slate-500">
+            {role === "Ustadz"
+              ? "Konselor yang ditugaskan memilih cakupan. Cakupan konselor terkait tetap memerlukan izin catatan dan penugasan Asrama aktif. Akses Santri dan Wali tidak dibuka melalui pilihan ini."
+              : "Catatan yang dibuat Admin atau SuperAdmin tetap terbatas pada pencatat, Admin, dan SuperAdmin."}
+          </span>
+        </label>
         <label className="space-y-1.5 text-sm font-medium">Tindak lanjut (opsional)
           <input type="date" min={form.sessionOn} value={form.followUpOn} onChange={(event) => setForm((current) => ({ ...current, followUpOn: event.target.value }))} className={fieldClass} />
         </label>
@@ -148,7 +163,9 @@ export function SupabaseBoardingCounselingManager() {
           <span className="text-xs text-slate-500">Petugas: {session.counselorName}</span>
         </div>
         <details className="mt-3 rounded-lg border border-slate-200 px-3 py-2 dark:border-white/10">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Lihat catatan rahasia</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Lihat catatan · {session.caseVisibility === "assigned_counselors" ? "konselor terkait" : "terbatas"}
+          </summary>
           <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-slate-300">{session.note}</p>
           {session.followUpOn && <p className="mt-3 text-xs font-medium text-slate-500">Tindak lanjut: {dateLabel(session.followUpOn)}</p>}
         </details>
