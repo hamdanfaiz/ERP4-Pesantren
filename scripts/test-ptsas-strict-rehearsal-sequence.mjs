@@ -8,6 +8,10 @@ const sequence = verifyStrictSequence();
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-16.json', 'utf8'));
 const oldVersions = new Set(previous.steps.filter((step) => step.kind === 'migration').map((step) => step.version));
 assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge' || oldVersions.has(step.version)), previous.steps);
+const previousRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-25-r118.json', 'utf8'));
+assert.deepEqual(sequence.steps.slice(0, previousRelease.steps.length - 1), previousRelease.steps.slice(0, -1));
+assert.equal(sequence.steps.at(-2).version, '20270911000000');
+assert.equal(sequence.steps.at(-1).bridge, 'remaining');
 assert.equal(sequence.steps.filter((step) => step.kind === 'migration').length, manifest.pending_count);
 assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge').map((step) => step.bridge),
   ['ga', 'marketplace', 'remaining']);

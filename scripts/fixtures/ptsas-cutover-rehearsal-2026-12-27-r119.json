@@ -1395,7 +1395,7 @@
   "rehearsal_inputs": [
     {
       "file": "scripts/plan-ptsas-cutover-rehearsal.mjs",
-      "sha256": "f4edf11f5ead1bca2051cfc25597d18c6bf00dc3de441c4445373e35e5ea7643"
+      "sha256": "287fbdb965b82708cdb88cb21165daf60adeac70a0bcfb67106ef9b57286fed4"
     },
     {
       "file": "scripts/diagnose-ptsas-migration-replay.mjs",
@@ -1407,11 +1407,11 @@
     },
     {
       "file": "scripts/lib/ptsas-strict-rehearsal.mjs",
-      "sha256": "c7d249265612215f7266e54542f73b2f27efeb221e5320385ae1332d790bd2d1"
+      "sha256": "c8c33a80221e03dd1191e0dab92618b05eb2082d17b427943e962a5278a82620"
     },
     {
       "file": "scripts/test-ptsas-strict-rehearsal-sequence.mjs",
-      "sha256": "7b63f043de90e5adf40b60e253441b20486e64e716a9db2fbf0339c9717c5e07"
+      "sha256": "cd94fd47900b56ad03904350b8fe87202a1aee0d8660a92af519d1e1870f219d"
     },
     {
       "file": "scripts/preflight-supabase-migrations.mjs",
@@ -1498,4 +1498,3 @@
     "Pass staging, RLS, application UAT and load tests before an approved Production change."
   ]
 }
-
