@@ -49,4 +49,3 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 ## Yang belum boleh dinyatakan
 
 Belum ada klaim bahwa retensi atau kepatuhan legal telah disetujui, bahwa alur penghapusan tersedia, bahwa hak akses telah diterima lembaga, atau bahwa fitur dapat diaktifkan pada instalasi mana pun. Tidak ada migrasi database staging/Production yang dilakukan oleh checkpoint ini.
-

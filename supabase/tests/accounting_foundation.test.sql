@@ -46,6 +46,7 @@ DECLARE
   fund_rule uuid; fund_journal uuid;
   category_id uuid := gen_random_uuid(); expense_id uuid := gen_random_uuid(); ledger_id uuid := gen_random_uuid(); expense_rule uuid;
   inventory_account uuid; inventory_item uuid := gen_random_uuid(); movement uuid := gen_random_uuid(); issue uuid := gen_random_uuid();
+  kitchen_category_id uuid;
 BEGIN
   IF has_table_privilege('authenticated','public.accounting_journals','SELECT')
     OR has_table_privilege('anon','public.accounting_journal_lines','SELECT')
@@ -507,6 +508,10 @@ BEGIN
   PERFORM public.accounting_mutate(t,checker,'admin',gen_random_uuid(),jsonb_build_object('action','post_journal','entityId',ent,'id',journal));
   IF jsonb_array_length(public.accounting_inventory_snapshot(t,maker,'admin',ent)->'sources')<>2 THEN
     RAISE EXCEPTION 'Daftar mutasi persediaan tidak sesuai'; END IF;
+  SELECT id INTO STRICT kitchen_category_id FROM public.tenant_reference_items
+    WHERE tenant_id=t AND domain='kitchen_inventory_category' AND status='active' ORDER BY code LIMIT 1;
+  PERFORM pg_temp.expect_error('23514',format('SELECT public.transfer_ga_inventory_to_kitchen(%L,%L,%L,gen_random_uuid(),%L) ',
+    t,maker,inventory_item,kitchen_category_id));
 END $$;
 SELECT pass('Accounting lifecycle, balance, immutability, isolation and retry');
 SELECT * FROM finish();
