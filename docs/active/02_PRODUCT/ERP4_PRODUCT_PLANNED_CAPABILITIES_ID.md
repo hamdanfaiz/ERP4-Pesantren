@@ -1,7 +1,7 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
 - **Tanggal:** 25 Desember 2026
-- **Baseline source:** `main` pada commit `b8d42865a41e96e1a9a1058a11d9dcb9b9a22ee7`
+- **Baseline source:** `main` pada commit `aaed8be5f4ecc242a76fa5e719b62e3e4178857e`
 - **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
 - **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
