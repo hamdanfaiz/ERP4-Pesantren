@@ -1,6 +1,6 @@
 # ERP4 Pesantren — Katalog kemampuan produk
 
-Edisi 25 Desember 2026. Baseline source `main`: `3a6e8fcab029ab396df0e352b6f7ff44a64968e8`. Referensi penyusunan website, brosur, poster, dan konten media sosial. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
+Edisi 25 Desember 2026. Baseline source `main`: `aaed8be5f4ecc242a76fa5e719b62e3e4178857e`. Referensi penyusunan website, brosur, poster, dan konten media sosial. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
 
 ## Status untuk materi publik
 
@@ -94,7 +94,9 @@ Sumber `src/server/supabaseFinance.ts`, `src/components/FinanceCashier.tsx`, `sr
 
 ### Accounting
 
-Siapkan badan hukum, periode, bagan akun atau COA, dana dan pemetaan. Buat jurnal debit-kredit, tinjau dan setujui sebelum pembukuan. Buku besar dan neraca saldo menampilkan jurnal terposting. Laporan posisi keuangan, kinerja dan arus kas mengikuti templat, pemetaan, periode serta cakupan. Laporan yang disetujui mempertahankan snapshot. Tersedia keluaran PDF dan Excel pada laporan yang mendukungnya.
+Siapkan badan hukum, periode, bagan akun atau COA, dana dan pemetaan. Buat jurnal debit-kredit, tinjau dan setujui sebelum pembukuan. Buku besar dan neraca saldo menampilkan jurnal terposting. Laporan posisi keuangan, kinerja dan arus kas mengikuti templat, pemetaan, periode serta cakupan. Laporan yang disetujui mempertahankan snapshot. Tersedia keluaran PDF dan Excel pada laporan yang mendukungnya. Persediaan pada accounting sarana hanya mencakup barang Facilities yang diklasifikasikan umum; stok bahan dapur tetap berada di Kitchen dan tidak masuk ke halaman persediaan Facilities. Pemindahan stok Facilities yang sudah tertaut ke penilaian Accounting ditolak agar klasifikasi sumber dan jurnalnya tetap konsisten.
+
+Sumber batas persediaan: `supabase/migrations/20270908000000_accounting_facilities_inventory_scope.sql`, `supabase/tests/accounting_operational_source_pages.test.sql`, dan `supabase/tests/accounting_foundation.test.sql`.
 
 Gunakan pembalikan berreferensi untuk koreksi jurnal terposting. Tinjau rekonsiliasi bank, register pajak dan kebijakan penyajian bersama petugas berwenang. Hasil kosong dapat terjadi bila COA, jurnal terposting atau pemetaan belum disiapkan.
 
@@ -268,6 +270,10 @@ Hubungkan penerimaan santri, akademik, Tahfidz, asrama, keuangan dan operasional
 
 Dari pendaftaran hingga alumni, kelola layanan pesantren dengan alur yang saling terhubung. Pantau perkembangan santri, catat transaksi, susun laporan dan siapkan dokumen dari data lembaga. Hubungi pengelola untuk melihat demo sesuai kebutuhan pesantren Anda.
 
+### Pesan untuk modul dalam rencana
+
+Materi publik boleh memperkenalkan perluasan berikut di bagian **Rencana V2**, dengan penanda bahwa fitur tersebut belum tersedia sebagai kemampuan umum. Contoh teks: “Rencana pengembangan ERP4 Pesantren mencakup laporan terjadwal dan analitik lanjutan, integrasi identitas dan LMS eksternal, dukungan ujian serta presensi berbasis perangkat, POS terbatas tanpa jaringan, pencarian dokumen berbantuan OCR, integrasi tanda tangan elektronik, pendampingan rahasia dengan kontrol akses khusus, serta perluasan pengadaan, marketplace dan pengelolaan privasi.” Jangan mencantumkan tanggal rilis atau menyajikan contoh roadmap sebagai tangkapan layar fitur aktif.
+
 ### Ide konten media sosial
 
 - Akuntansi — Tampilkan alur jurnal, buku besar dan laporan dari data demo. Ajakan melihat contoh laporan dengan periode yang sama.
@@ -340,4 +346,3 @@ Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi p
 “ERP4 Pesantren dikembangkan bertahap mengikuti kebutuhan lembaga. Peta jalan V2 mencakup penyempurnaan pengadaan, konseling dengan perlindungan akses, pelaporan terjadwal, integrasi sistem dan perangkat, serta operasi tanpa jaringan yang aman. Setiap kemampuan akan melalui penetapan kebijakan dan pengujian sebelum dinyatakan tersedia. Hubungi pengelola untuk melihat demo fitur yang sudah siap dan membahas kebutuhan berikutnya.”
 
 Rujukan ruang lingkup dan keputusan terdapat pada [PRD V2](PRD_V2_COMPETITIVE_GAP.md) serta [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md). Gunakan status kandidat pada materi promosi sampai fitur bersangkutan memiliki bukti implementasi dan penerimaan.
-
