@@ -102,7 +102,7 @@ Hubungi pengelola lembaga bila selisih tetap ada.
 
 Gunakan urutan ini sebelum membuat transaksi baru:
 
-1. **Pastikan menu dan izin tersedia.** Jika Accounting atau Laporan Keuangan tidak muncul, minta Admin memeriksa izin modul, tab, dan nominal akun serta konfigurasi runtime Accounting/Finance pada lingkungan yang sedang dipakai. Rujuk matriks [flag runtime modul](../00_PRODUCT/MODULE_RUNTIME_FLAG_MATRIX.md). Pengelola sistem harus memastikan konfigurasi browser dan server cocok, lalu memulai ulang layanan bila variabel server berubah.
+1. **Pastikan menu dan izin tersedia.** Jika Accounting atau Laporan Keuangan tidak muncul, minta Admin memeriksa izin modul, tab, dan kolom data yang diperlukan serta konfigurasi runtime Accounting/Finance pada lingkungan yang sedang dipakai. Rujuk matriks [flag runtime modul](../00_PRODUCT/MODULE_RUNTIME_FLAG_MATRIX.md). Pengelola sistem harus memastikan konfigurasi browser dan server cocok, lalu memulai ulang layanan bila variabel server berubah.
 2. **Periksa cakupan.** Pilih badan hukum dan periode fiskal yang benar. Mulai dengan Semua unit dan Semua dana untuk memastikan filter tidak mengecualikan transaksi; setelah itu terapkan unit atau dana yang dibutuhkan.
 3. **Periksa templat.** Pilih versi templat berstatus disetujui. Jika belum ada, siapkan pemetaan akun pada templat dan minta pengguna berwenang lain menyetujuinya. Templat yang masih berupa rancangan tidak dapat dipilih untuk pratinjau.
 4. **Periksa jurnal terposting.** Neraca saldo dan laporan hanya menghitung jurnal yang sudah terposting pada cakupan tersebut; rancangan jurnal belum masuk angka. Jika neraca saldo kosong, cocokkan periode dan cakupan dahulu, lalu pastikan transaksi sumber yang sah sudah ditinjau dan diposting.
