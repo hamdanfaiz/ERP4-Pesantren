@@ -29,9 +29,20 @@ INSERT INTO public.ga_inventory_movements(tenant_id,item_id,quantity_delta,balan
  'a8280000-0000-4000-8000-000000000011','2027-01-01 00:00:00.123456+00'::timestamptz FROM generate_series(1,205) n;
 DO $$
 DECLARE t uuid:='a8280000-0000-4000-8000-000000000001'; a uuid:='a8280000-0000-4000-8000-000000000011';
- w uuid; e uuid; p jsonb; q jsonb; cur jsonb; n int;
+ w uuid; e uuid; p jsonb; q jsonb; cur jsonb; n int; kitchen_item_id uuid; kitchen_movement_id uuid;
+ kitchen_category text; inventory_unit text;
 BEGIN
  e:=(accounting_mutate(t,a,'admin',gen_random_uuid(),'{"action":"create_entity","code":"PAGE","name":"Uji"}')->>'id')::uuid;
+ SELECT name INTO STRICT kitchen_category FROM public.tenant_reference_items
+   WHERE tenant_id=t AND domain='kitchen_inventory_category' AND status='active' ORDER BY code LIMIT 1;
+ SELECT name INTO STRICT inventory_unit FROM public.tenant_reference_items
+   WHERE tenant_id=t AND domain='ga_inventory_unit' AND name='Pcs' AND status='active' ORDER BY code LIMIT 1;
+ INSERT INTO public.ga_inventory_items(tenant_id,item_code,name,category,quantity,minimum_quantity,unit,location,
+   inventory_scope,client_request_id,created_by,updated_by)
+   VALUES(t,'PAGE-KITCHEN','Bahan Kitchen Uji',kitchen_category,3,0,inventory_unit,'Dapur Uji','kitchen',
+     gen_random_uuid(),a,a) RETURNING id INTO kitchen_item_id;
+ INSERT INTO public.ga_inventory_movements(tenant_id,item_id,quantity_delta,balance_after,reason,client_request_id,created_by,created_at)
+   VALUES(t,kitchen_item_id,3,3,'Stok awal Kitchen Uji',gen_random_uuid(),a,'2028-01-01 00:00:00+00') RETURNING id INTO kitchen_movement_id;
  SELECT id INTO STRICT w FROM cooperative_wallets WHERE tenant_id=t AND student_id='a8280000-0000-4000-8000-000000000201';
  FOR n IN 1..205 LOOP
    PERFORM top_up_cooperative_wallet(t,a,w,100,'Uji '||n,gen_random_uuid());
@@ -42,6 +53,16 @@ BEGIN
  IF jsonb_array_length(q->'sources')<>5 OR q->'nextCursor'<>'null'::jsonb THEN RAISE EXCEPTION 'Halaman mutasi kedua salah'; END IF;
  SELECT count(DISTINCT x->>'id') INTO n FROM jsonb_array_elements((p->'sources')||(q->'sources')) x;
  IF n<>205 THEN RAISE EXCEPTION 'Mutasi berulang atau hilang'; END IF;
+ IF EXISTS (SELECT 1 FROM jsonb_array_elements(accounting_inventory_snapshot(t,a,'admin',e)->'sources') AS source(value)
+   WHERE source.value->>'id'=kitchen_movement_id::text) THEN RAISE EXCEPTION 'Mutasi Kitchen masuk snapshot Persediaan Sarana'; END IF;
+ BEGIN
+   PERFORM accounting_inventory_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_journal',
+     'entityId',e,'movementId',kitchen_movement_id,'unitId',gen_random_uuid(),'inventoryAccountId',gen_random_uuid(),
+     'counterpartAccountId',gen_random_uuid(),'unitCost','1','evidence','Uji penolakan bahan Kitchen','date','2027-01-01'));
+   RAISE EXCEPTION 'Mutasi Kitchen dapat dijurnal dari Persediaan Sarana' USING ERRCODE='PZ001';
+ EXCEPTION WHEN SQLSTATE 'P0002' THEN
+   IF SQLERRM<>'Mutasi persediaan tidak ditemukan' THEN RAISE; END IF;
+ END;
  p:=accounting_cooperative_page(t,a,'admin',e,NULL,NULL); cur:=p->'nextCursor';
  IF jsonb_array_length(p->'sources')<>200 OR cur='null'::jsonb THEN RAISE EXCEPTION 'Halaman koperasi pertama salah'; END IF;
  q:=accounting_cooperative_page(t,a,'admin',e,(cur->>'date')::date,(cur->>'id')::uuid);
