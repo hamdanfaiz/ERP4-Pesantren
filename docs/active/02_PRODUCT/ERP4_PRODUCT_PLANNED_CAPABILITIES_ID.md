@@ -1,7 +1,7 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
 - **Tanggal:** 25 Desember 2026
-- **Baseline source:** `main` pada commit `3a6e8fcab029ab396df0e352b6f7ff44a64968e8`
+- **Baseline source:** `main` pada commit `b8d42865a41e96e1a9a1058a11d9dcb9b9a22ee7`
 - **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
 - **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
@@ -34,9 +34,9 @@ Pemisahan ini menjaga agar daftar roadmap tidak membuat menu rencana terlihat se
 
 Daftar ini mengembangkan area kandidat yang dijelaskan lebih lengkap dalam [matriks gap PRD V2](PRD_V2_COMPETITIVE_GAP.md#4-matriks-kemampuan-dan-gap). Keberadaan fondasi yang berdekatan tidak berarti seluruh perluasan sudah selesai.
 
-## Modul dan kemampuan yang boleh masuk peta jalan
+## Perluasan Rencana V2 yang belum tersedia sebagai kemampuan umum
 
-Area berikut boleh disebut dalam halaman **Roadmap** atau materi yang secara jelas diberi label **rencana pengembangan**. Sebagian besar memperluas modul yang sudah ada; daftar ini tidak berarti kita perlu membuat menu utama baru untuk setiap baris. Status ini juga tidak menjanjikan tanggal rilis.
+Perluasan pada tabel berikut boleh dimasukkan ke website, flyer, poster, atau konten media sosial pada bagian yang jelas diberi label **Rencana V2**. Beberapa area sudah memiliki kemampuan dasar di ERP4, tetapi perluasan yang tercantum belum siap digunakan sebagai kemampuan umum. Jangan menampilkannya sebagai menu aktif, fitur yang sudah dapat didemokan, atau layanan yang tersedia untuk dibeli. Status ini tidak menjanjikan tanggal rilis.
 
 | Area atau modul | Penempatan yang direncanakan | Kemampuan yang dipertimbangkan | Batas status |
 |---|---|---|---|
@@ -81,4 +81,3 @@ Sebelum menerbitkan website, flyer, poster atau konten sosial media:
 5. Perbarui status setelah PR terintegrasi dan skenario terkait lulus. Catat bukti pada [register penerimaan V2](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md).
 
 Materi promosi tidak menyatakan bahwa semua 29 area PRD, setiap integrasi, sertifikasi, perangkat atau kebijakan tersedia di semua lembaga. Tahap deployment serta UAT lembaga tetap mengikuti pemilik environment dan pengguna yang berwenang.
-
