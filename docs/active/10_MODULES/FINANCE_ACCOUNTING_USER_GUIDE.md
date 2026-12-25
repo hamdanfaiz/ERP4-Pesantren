@@ -98,6 +98,24 @@ atau pemetaan berubah, buat pratinjau baru dan tinjau perbedaannya. Hindari
 mengulang pelunasan atau posting sebelum memastikan hasil permintaan sebelumnya.
 Hubungi pengelola lembaga bila selisih tetap ada.
 
+## Jika laporan kosong atau belum tampil
+
+Gunakan urutan ini sebelum membuat transaksi baru:
+
+1. **Pastikan menu dan izin tersedia.** Jika Accounting atau Laporan Keuangan tidak muncul, minta Admin memeriksa izin modul, tab, dan nominal akun serta konfigurasi runtime Accounting/Finance pada lingkungan yang sedang dipakai. Rujuk matriks [flag runtime modul](../00_PRODUCT/MODULE_RUNTIME_FLAG_MATRIX.md). Pengelola sistem harus memastikan konfigurasi browser dan server cocok, lalu memulai ulang layanan bila variabel server berubah.
+2. **Periksa cakupan.** Pilih badan hukum dan periode fiskal yang benar. Mulai dengan Semua unit dan Semua dana untuk memastikan filter tidak mengecualikan transaksi; setelah itu terapkan unit atau dana yang dibutuhkan.
+3. **Periksa templat.** Pilih versi templat berstatus disetujui. Jika belum ada, siapkan pemetaan akun pada templat dan minta pengguna berwenang lain menyetujuinya. Templat yang masih berupa rancangan tidak dapat dipilih untuk pratinjau.
+4. **Periksa jurnal terposting.** Neraca saldo dan laporan hanya menghitung jurnal yang sudah terposting pada cakupan tersebut; rancangan jurnal belum masuk angka. Jika neraca saldo kosong, cocokkan periode dan cakupan dahulu, lalu pastikan transaksi sumber yang sah sudah ditinjau dan diposting.
+5. **Periksa pemetaan.** Jika laporan menampilkan **Akun yang perlu dipetakan**, buka rincian akun dan dana, petakan setiap kombinasi ke bagian templat yang tepat, klasifikasikan akun kas untuk arus kas, lalu setujui versi templat baru. Tampilkan ulang pratinjau setelah perubahan.
+6. **Periksa pembacaan terakhir.** Bila ada pesan bahwa pembaruan gagal, gunakan **Perbarui laporan** dan tunggu pembacaan berhasil sebelum menyimpan atau mengunduh. Laporan yang sudah disetujui adalah snapshot; buat pratinjau dan snapshot baru jika sumber berubah.
+
+Laporan kosong dapat berarti belum ada jurnal terposting pada badan hukum, periode, unit, atau dana yang dipilih. Data sintetis hanya digunakan pada lingkungan uji yang terisolasi; jangan membuat transaksi dummy di Production untuk mengisi laporan.
+
+Alur ini tercermin pada `FinancialReports` dan `ReportMappingDiagnostics` di
+`src/components/AccountingWorkspace.tsx`, endpoint laporan pada
+`src/server/supabaseAccounting.ts`, serta pemeriksaan runtime Accounting di
+`server.ts` dan `src/publicRuntimeConfigKeys.ts`.
+
 Rujukan lanjutan
 [Laporan dan pajak](ACCOUNTING_REPORTS_AND_TAX.md),
 [buku besar dan integrasi](ACCOUNTING_REPORTS_AND_TAX.md) dan
