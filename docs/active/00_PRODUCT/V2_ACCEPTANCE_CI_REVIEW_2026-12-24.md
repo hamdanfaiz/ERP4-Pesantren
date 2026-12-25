@@ -36,12 +36,12 @@ CI pada head sebelum sinkronisasi main lulus:
 - [Supabase database tests, run 4115](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51544498748).
 - [PTSAS migration replay diagnostic, run 316](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51544498850).
 
-Cabang tersebut kemudian tersinkron dengan perubahan terbaru ke `main`. Perubahan Accounting memakai versi migrasi `20270908000000` untuk membatasi persediaan Facilities, sehingga migrasi konseling dipindahkan ke versi forward-only `20270909000000`. Migrasi cakupan akses per sesi menggunakan versi `20270910000000`; rehearsal gabungan Accounting dan konseling dipatok pada manifest `2026-12-25-r118`. CI atas perubahan terbaru tetap diperlukan. Hasil CI sebelumnya tidak membuktikan perubahan setelah sinkronisasi.
+Cabang tersebut kemudian tersinkron dengan perubahan terbaru ke `main`. Perubahan Accounting memakai versi migrasi `20270908000000` untuk membatasi persediaan Facilities, sehingga migrasi konseling dipindahkan ke versi forward-only `20270909000000`. Migrasi cakupan akses per sesi menggunakan versi `20270910000000`; rehearsal gabungan Accounting dan konseling dipatok pada manifest `2026-12-25-r118`. Pada saat catatan 24 Desember ini dibuat, CI atas perubahan terbaru masih diperlukan. Kesimpulan historis itu disupersesi oleh pembaruan CI 25 Desember di bagian atas.
 
 ## Status penerimaan
 
 - Area 23, kedisiplinan dan konseling, memiliki implementasi awal; pengujian SQL/pgTAP dan replay terisolasi lulus pada CI terbaru.
-- Penerimaan lembaga masih terbuka. Sebelum aktivasi perlu keputusan mengenai pihak yang boleh membuat/membaca sesi, pemberitahuan atau persetujuan, retensi dan penghapusan, prosedur rujukan, peninjauan audit, akses darurat, serta backup dan pemulihan kunci.
+- Penerimaan lembaga masih terbuka. Akses staf dan eskalasi mendesak lewat kanal eksternal sudah diputuskan. Pihak yang wajib menyetujui sesi, retensi dan penghapusan, frekuensi audit, detail pemulihan kunci, serta UAT masih perlu diselesaikan.
 - Belum ada catatan konseling nyata atau migrasi cloud yang dilakukan sebagai bagian dari pemeriksaan ini. Jangan aktifkan flag pada VQE atau Production tanpa keputusan dan UAT yang sesuai.
 - Area lain pada [register penerimaan V2](V2_ACCEPTANCE_REGISTER.md) tetap mengikuti skenario masing-masing. Lulusnya rangkaian CI tidak otomatis menerima 29 area sekaligus.
 
