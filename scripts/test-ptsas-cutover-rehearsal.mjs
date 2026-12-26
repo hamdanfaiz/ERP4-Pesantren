@@ -6,7 +6,7 @@ const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
 const approvedPendingSourceRevisions = new Set([
-  '20270815000000', '20270817000000', '20270908000000', '20270914000000',
+  '20270815000000', '20270817000000', '20270908000000', '20270913000000', '20270914000000',
 ]);
 const observedPendingSourceRevisions = new Set();
 function assertHistoricalPendingRecords(prefix, historicalRecords, approvedRevisions = approvedPendingSourceRevisions) {
@@ -36,7 +36,7 @@ const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-r
 assertHistoricalPendingRecords(
   actual.pending_in_source_order.slice(0, priorRehearsal.pending_count),
   priorRehearsal.pending_in_source_order,
-  new Set(['20270908000000', '20270914000000']),
+  new Set(['20270908000000', '20270913000000', '20270914000000']),
 );
 assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256);
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);

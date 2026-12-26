@@ -28,7 +28,7 @@ for (let index = 0; index < strictPrefix.length; index += 1) {
 }
 assert.deepEqual([...observedRevisions].sort(), [...approvedRevisions].sort());
 const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-26-r121.json', 'utf8'));
-const changedCurrentRevisions = new Set(['20270908000000', '20270914000000']);
+const changedCurrentRevisions = new Set(['20270908000000', '20270913000000', '20270914000000']);
 const observedCurrentRevisions = new Set();
 assert.equal(sequence.steps.length, priorRehearsal.steps.length);
 for (let index = 0; index < sequence.steps.length; index += 1) {
