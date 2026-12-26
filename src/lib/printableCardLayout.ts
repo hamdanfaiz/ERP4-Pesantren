@@ -2,6 +2,8 @@ export const CARD_LAYOUT_FIELDS = ["institution", "kind", "name", "number", "det
 export type CardLayoutField = typeof CARD_LAYOUT_FIELDS[number];
 export type CardBox = { x: number; y: number; width: number; height: number; size: number; color: string; visible: boolean };
 export type CardLayout = Record<CardLayoutField, CardBox>;
+const CARD_ARTWORK_ASPECT_RATIO = 85.6 / 54;
+const CARD_ARTWORK_ASPECT_TOLERANCE = 0.03;
 export const CARD_FIELD_LABELS: Record<CardLayoutField, string> = {
   institution: "Nama lembaga", kind: "Jenis kartu", name: "Nama", number: "Nomor", detail: "Kelas / angkatan", photo: "Foto", qr: "QR",
 };
@@ -33,7 +35,12 @@ export function isWalletCardLayout(value: unknown): value is CardLayout {
     && value.qr.width >= 16 && value.qr.height >= 25;
 }
 
-export async function prepareCardArtwork(file: File): Promise<{ data: string; hash: string }> {
+export function isCardArtworkAspect(width: number, height: number) {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 || width <= height) return false;
+  return Math.abs(width / height - CARD_ARTWORK_ASPECT_RATIO) <= CARD_ARTWORK_ASPECT_RATIO * CARD_ARTWORK_ASPECT_TOLERANCE;
+}
+
+export async function prepareCardArtwork(file: File, options: { requireCardAspect?: boolean } = {}): Promise<{ data: string; hash: string }> {
   if (!["image/png", "image/jpeg"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024)
     throw new Error("Pilih desain PNG atau JPEG maksimal 5 MB.");
   const bytes = await file.arrayBuffer();
@@ -46,6 +53,8 @@ export async function prepareCardArtwork(file: File): Promise<{ data: string; ha
   try {
     if (!image.width || !image.height || image.width > 8192 || image.height > 8192 || image.width * image.height > 40_000_000)
       throw new Error("Dimensi desain terlalu besar.");
+    if (options.requireCardAspect && !isCardArtworkAspect(image.width, image.height))
+      throw new Error("Gunakan desain lanskap dengan rasio kartu 85,6 × 54 mm.");
     const canvas = document.createElement("canvas"); canvas.width = 1600; canvas.height = 1009;
     const ctx = canvas.getContext("2d"); if (!ctx) throw new Error("Pratinjau desain belum tersedia.");
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);

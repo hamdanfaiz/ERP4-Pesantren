@@ -83,6 +83,7 @@
     "test:runtime-diagnostics": "tsx scripts/test-runtime-diagnostics.ts",
     "test:rbac-permissions": "tsx scripts/test-rbac-permissions.ts",
     "test:communication-attachment": "tsx scripts/test-communication-attachment.ts",
+    "test:counseling-attachment-crypto": "tsx scripts/test-counseling-attachment-crypto.ts",
     "test:auth-recovery-redirect": "tsx scripts/test-auth-recovery-redirect.ts",
     "test:document-list-filters": "tsx scripts/test-document-list-filters.ts",
     "test:document-letter-template-fields": "tsx scripts/test-document-letter-template-fields.ts",
@@ -147,6 +148,7 @@
     "test:user-messages:security": "node scripts/test-user-messages.mjs",
     "test:crm-broadcast-audience": "tsx scripts/test-crm-broadcast-audience.ts",
     "test:ui-modernization-browser": "node scripts/test-ui-modernization-browser.mjs",
+    "test:kitchen-material-requirements": "tsx scripts/test-kitchen-material-requirements.ts",
     "test:ui-copy": "node scripts/test-ui-copy.mjs"
   },
   "dependencies": {

@@ -3,7 +3,7 @@ import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
-import { ERPLoadingSkeleton } from "./ERPDesignSystem";
+import { ERPNotice, ERPLoadingSkeleton } from "./ERPDesignSystem";
 import { ERPSectionNavigation } from "./ERPSectionNavigation";
 import { StudentSavingsWorkspace } from "./StudentSavingsWorkspace";
 import { PayrollRegister } from "./PayrollRegister";
@@ -16,7 +16,7 @@ import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { publishAccountingReportUpdate, subscribeAccountingReportUpdates } from "../lib/accountingReportUpdates";
 import { accountingReportRefreshDelay } from "../lib/accountingReportRefresh";
 import { printReport } from "../utils/printReport";
-import { cashFlowSection, comparativeReportTable, financialStatementSections, withAccountingReportPresentation, withAccountingComparisonPresentation, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
+import { accountingReportCsv, cashFlowSection, comparativeReportTable, financialStatementSections, withAccountingReportPresentation, withAccountingComparisonPresentation, downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { Pph21AnnualEstimator, Pph21MonthlyEstimator } from "./Pph21MonthlyEstimator";
 import { Pph23Estimator } from "./Pph23Estimator";
 import { PphFinalRentEstimator } from "./PphFinalRentEstimator";
@@ -30,14 +30,10 @@ import { privateEntityComparativeTable, privateEntityReport } from "../utils/acc
 import { prepareAccountingDraftBatch } from "../lib/accountingDraftBatch";
 import { planAccountingAccruals } from "../lib/accountingAccrualPlan";
 import { planAccountingDonations } from "../lib/accountingDonationPlan";
-
-const accountingGroup = (id: string) => {
-  if (["masters", "entities", "periods", "funds-master", "dimensions-master", "unit-links"].includes(id)) return "Pengaturan";
-  if (["journals", "balance", "ledger", "bank"].includes(id)) return "Buku & Rekonsiliasi";
-  if (["reports", "presentation", "consolidation", "funds", "dimensions"].includes(id)) return "Laporan";
-  if (["tax", "payroll", "payables", "assets", "budget"].includes(id)) return "Pengelolaan";
-  return "Jurnal Lintas Modul";
-};
+import { accountingReportPreviewUsable, accountingReportReadiness } from "../lib/accountingReportReadiness";
+import { accountingGroup } from "../lib/accountingNavigation";
+import { accountingSetupSteps } from "../lib/accountingSetupReadiness";
+import { AccountingSetupChecklist } from "./AccountingSetupChecklist";
 
 type Row = Record<string, any>;
 type PrepareAccountingReport = (table: ExportTable, fullReport?: boolean) => ExportTable;
@@ -110,6 +106,7 @@ export function AccountingWorkspace() {
   const create = can("erp.action.create-journal") && amounts;
   const post = can("erp.action.post-journal") && amounts;
   const [data, setData] = useState<Snapshot>(empty);
+  const [snapshotLoaded, setSnapshotLoaded] = useState(false);
   const [entity, setEntity] = useState("");
   const [period, setPeriod] = useState("");
   const [tab, setTab] = useState("masters");
@@ -135,14 +132,19 @@ export function AccountingWorkspace() {
   const [journalRevision, setJournalRevision] = useState(0);
   const reloadSequence = useRef(0);
   const set = (key: string, value: string) => setForm((old) => ({ ...old, [key]: value }));
+  const navigateSection = (id: string) => {
+    setTab(id); setForm({}); setNotice(""); setError("");
+  };
   const reload = useCallback(async () => {
     const sequence = ++reloadSequence.current;
+    setSnapshotLoaded(false);
     const params = new URLSearchParams();
     if (entity) params.set("entity", entity);
     if (period) params.set("period", period);
     const result = await request("snapshot?" + params);
     if (sequence !== reloadSequence.current) return;
     setData(result as Snapshot);
+    setSnapshotLoaded(true);
     if (!entity && result.entities?.length) setEntity(current => current || result.entities[0].id);
   }, [entity, period]);
   useEffect(() => {
@@ -177,7 +179,8 @@ export function AccountingWorkspace() {
         { tenantId: user?.tenantId, actorId: user?.uid, payload });
       const result = await request("mutations", { requestId: lease.requestId, payload: { ...payload, ...(payload.action === "create_entity" ? {} : { entityId: entity }) } });
       lease.clear();
-      setNotice("Perubahan berhasil disimpan."); setForm({}); setDetail([]); setSelectedJournal("");
+      setNotice(payload.action === "post_journal" ? "Jurnal berhasil diposting." : "Perubahan berhasil disimpan.");
+      setForm({}); setDetail([]); setSelectedJournal("");
       setJournalRevision(v => v + 1);
       if (payload.action === "create_entity") { setEntity(result.id); setPeriod(""); }
       if (payload.action === "create_journal") setLines([{ accountId: "", debit: "", credit: "" }, { accountId: "", debit: "", credit: "" }]);
@@ -228,6 +231,17 @@ export function AccountingWorkspace() {
     onClick={() => mutate({ action, ...form, ...extra })}>Simpan</button>;
   const updateLine = (i: number, key: string, value: string) => setLines((old) => old.map((l, n) => n === i ? { ...l, [key]: value } : l));
   const postingAccounts = data.accounts.filter((a) => a.active && a.posting_allowed);
+  const selectedAccounts = entity ? data.accounts.filter((a) => a.entity_id === entity) : [];
+  const selectedPostingAccounts = selectedAccounts.filter((a) => a.active && a.posting_allowed);
+  const selectedPeriods = entity ? data.periods.filter((p) => p.entity_id === entity) : [];
+  const setupSteps = accountingSetupSteps({
+    entityCount: data.entities.length,
+    hasSelectedEntity: Boolean(entity && data.entities.some((item) => item.id === entity)),
+    accountCount: selectedAccounts.length,
+    postingAccountCount: selectedPostingAccounts.length,
+    periodCount: selectedPeriods.length,
+    hasPostedJournal: Boolean(data.trialBalance.length),
+  });
   const balance = lines.reduce((acc, l) => {
     const d = String(l.debit || "0"), c = String(l.credit || "0");
     return /^\d{1,14}$/.test(d) && /^\d{1,14}$/.test(c) ? [acc[0] + BigInt(d), acc[1] + BigInt(c)] : acc;
@@ -241,9 +255,9 @@ export function AccountingWorkspace() {
         <button className={field} onClick={() => reload().catch((e) => setError(e.message))}>Muat ulang</button>
       </div>
     </div>
-    <ERPSectionNavigation label="Bagian Akuntansi" value={tab} onChange={(v) => {
-      setTab(v); setForm({}); setNotice(""); setError("");
-    }}
+    {snapshotLoaded && <AccountingSetupChecklist steps={setupSteps} canManage={manage} canOpenJournals={amounts}
+      onNavigate={(next) => { if (next) navigateSection(next); }} />}
+    <ERPSectionNavigation label="Bagian Akuntansi" value={tab} onChange={navigateSection}
       items={[{ id: "masters", label: "Bagan Akun" }, ...(manage ? [{ id: "entities", label: "Badan Hukum" }] : []),
         { id: "periods", label: "Periode Fiskal" }, { id: "funds-master", label: "Dana" },
         { id: "dimensions-master", label: "Pusat Biaya & Proyek" }, ...(manage ? [{ id: "unit-links", label: "Relasi Unit" }] : []),
@@ -404,7 +418,8 @@ export function AccountingWorkspace() {
     </div>}
     {tab === "reports" && amounts && <FinancialReports key={entity} entity={entity} period={period}
       entityName={data.entities.find(e => e.id === entity)?.name || ""}
-      accounts={postingAccounts} funds={data.funds} periods={data.periods} units={data.units} />}
+      accounts={postingAccounts} funds={data.funds} periods={data.periods} units={data.units}
+      onOpenJournals={create || post ? () => navigateSection("journals") : undefined} />}
     {tab === "bank" && amounts && <BankReconciliation key={entity} entity={entity} accounts={postingAccounts} />}
     {tab === "payroll" && payrollAccess && <PayrollRegister key={entity} entity={entity} accounts={postingAccounts}
       units={data.units.filter(u => u.entityId === entity)} request={request} onChanged={reload} />}
@@ -3307,7 +3322,7 @@ function ReportMappingDiagnostics({ scope, funds }: { scope: Record<string, stri
   }
   return <section className="space-y-2 rounded-lg border border-amber-500/40 p-3 text-sm" aria-label="Rincian pemetaan akun">
     <h4 className="font-semibold">Akun yang perlu dipetakan</h4>
-    <p>Periksa akun terposting pada cakupan laporan ini di Pengaturan → Pemetaan templat laporan. Buat dan setujui versi templat yang memuat akun tersebut.</p>
+    <p>Periksa akun terposting pada cakupan laporan ini di panel Pemetaan templat laporan pada bagian Laporan Keuangan. Buat dan setujui versi templat yang memuat akun tersebut.</p>
     {error && <p role="alert">{error}</p>}
     {total !== null && <p role="status">Menampilkan {rows.length} dari {total} kombinasi akun dan dana.</p>}
     {!!rows.length && <ul className="divide-y divide-slate-300 dark:divide-slate-700">{rows.map(row => <li key={row.accountId + ":" + (row.fundId || "")} className="py-2">
@@ -3318,8 +3333,9 @@ function ReportMappingDiagnostics({ scope, funds }: { scope: Record<string, stri
   </section>;
 }
 
-export function FinancialReports({ entity, entityName, period, accounts, funds, periods, units }: {
+export function FinancialReports({ entity, entityName, period, accounts, funds, periods, units, onOpenJournals }: {
   entity: string; entityName: string; period: string; accounts: Row[]; funds: Row[]; periods: Row[]; units: Row[];
+  onOpenJournals?: () => void;
 }) {
   const { role, user } = useAuth();
   const letterhead = useReportLetterhead(entityName);
@@ -3544,11 +3560,19 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
   const selectedPeriod = periods.find((p) => p.id === period);
   const templates = data.templates || [];
   const approvedTemplates = templates.filter((t: Row) => t.status === "approved");
+  const reportStatus = accountingReportReadiness(result);
+  const reportContractValid = reportStatus !== "unknown";
+  const reportOutputReady = accountingReportPreviewUsable(result, {
+    archived,
+    scopeMatches: resultScope === scopeKey,
+    stale: previewStale,
+    refreshing: refreshingPreview,
+  });
   const cashAccounts = accounts.filter((a) => (data.mappings || []).some((m: Row) =>
     m.template_id === template && m.account_id === a.id && m.is_cash));
   const prepareReport: PrepareAccountingReport = (table, fullReport = false) => {
-    if (!result || (!archived && resultScope !== scopeKey))
-      throw new Error("Laporan untuk filter ini belum tersedia.");
+    if (!reportOutputReady)
+      throw new Error("Status kesiapan laporan belum dapat dipastikan. Perbarui laporan sebelum mencetak atau mengekspor.");
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
     const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
     return withAccountingReportPresentation(table, result, { letterhead, fullReport, scope: {
@@ -3557,7 +3581,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     } });
   };
   function exportTable(): ExportTable | null {
-    if (!canExport || !result || (!archived && (resultScope !== scopeKey || previewStale || refreshingPreview))) return null;
+    if (!canExport || !reportOutputReady || !result) return null;
     const unitName = result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit";
     const fundName = result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana";
     if (result.profile === "sak_emkm" || result.profile === "sak_ep") {
@@ -3592,15 +3616,9 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     try { await downloadAccountingPdf(table); } catch { setError("Laporan PDF belum dapat diunduh."); }
   }
   function exportCsv() {
-    if (!canExport || !result || (!archived && (resultScope !== scopeKey || previewStale || refreshingPreview))) return;
-    const escape = (v: unknown) => {
-      let s = String(v ?? "");
-      if (/^\s*[=+@]/.test(s) || /^\s*-[^\d]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
-      return '"' + s.replace(/"/g, '""') + '"';
-    };
-    const rows = [["Kode", "Akun", "Kelompok", "Awal", "Mutasi", "Akhir"],
-      ...(result.rows || []).map((r: Row) => [r.code, r.label, r.section, r.opening, r.movement, r.closing])];
-    const blob = new Blob(["\uFEFF" + rows.map((r) => r.map(escape).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const table = exportTable();
+    if (!table) return;
+    const blob = new Blob([accountingReportCsv(table)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob); const link = document.createElement("a");
     link.href = url; link.download = "laporan-keuangan.csv"; link.click(); URL.revokeObjectURL(url);
   }
@@ -3614,7 +3632,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         <p className="font-semibold">Persiapan laporan</p>
         <ul className="mt-1 list-disc space-y-1 pl-5">
           {!period && <li>Pilih periode pada bagian Akuntansi. Jika belum tersedia, buat periode melalui Pengaturan → Periode Fiskal.</li>}
-          {dataLoaded && !approvedTemplates.length && <li>Belum ada templat disetujui. Siapkan pemetaan akun pada Pemetaan templat laporan, lalu minta pengguna berwenang menyetujuinya.</li>}
+          {dataLoaded && !approvedTemplates.length && <li>Belum ada templat disetujui. Siapkan pemetaan akun pada panel Pemetaan templat laporan di bagian Laporan Keuangan, lalu minta pengguna berwenang menyetujuinya.</li>}
         </ul>
       </div>}
       <div className="flex flex-wrap gap-2">
@@ -3637,7 +3655,17 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           </button>
         </div>}
         {!archived && previewStale && <p role="alert" className="rounded-lg border border-amber-500/50 p-3 text-sm text-amber-800 dark:text-amber-300">Pembaruan gagal. Angka yang terlihat berasal dari pembacaan terakhir. Perbarui laporan sebelum mencetak, mengunduh, atau menyimpan.</p>}
-        <fieldset disabled={!archived && (previewStale || refreshingPreview)} className="min-w-0 space-y-4 border-0 p-0">
+        {!reportContractValid && <ERPNotice tone="warning" title="Status kesiapan laporan belum dapat dipastikan">
+          {archived
+            ? "Riwayat laporan tersimpan ini tidak lengkap atau belum dapat diperiksa. Pilih laporan lain; cetak dan ekspor tidak tersedia untuk data ini."
+            : "Respons laporan belum memiliki struktur baris atau metadata yang valid. Perbarui laporan; cetak, ekspor, dan penyimpanan tidak tersedia sampai datanya dapat diperiksa."}
+        </ERPNotice>}
+        <fieldset disabled={!reportOutputReady} className="min-w-0 space-y-4 border-0 p-0">
+        {reportContractValid && <>
+        {!archived && !previewStale && !refreshingPreview && resultScope === scopeKey && reportStatus === "no-posted-journals" && <ERPNotice tone="info" title="Belum ada jurnal pada laporan ini">
+          Posting jurnal pada bagian Jurnal, lalu perbarui laporan untuk melihat hasilnya.
+          {onOpenJournals && <div className="mt-3"><button type="button" className={button} onClick={onOpenJournals}>Buka bagian Jurnal</button></div>}
+        </ERPNotice>}
         {!archived && Number(result.unmapped) > 0 && <ReportMappingDiagnostics
           key={[entity, period, template, unit, fund, result.unmapped].join(":")}
           scope={{ entity, period, template, unit, fund }} funds={funds} />}
@@ -3645,16 +3673,16 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           report={result} formatAmount={money} onAccount={archived ? undefined : entry => {
             if (entry.account) setSourceRow({ account: entry.account, fund: entry.fund || "", label: entry.label });
           }} />
-        {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports prepare={prepareReport} canExport={canExport} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+        {result.profile === "sak_emkm" || result.profile === "sak_ep" ? <EmkmExports prepare={prepareReport} canExport={canExport && reportOutputReady} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={(result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit")
             + " · " + (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />
-        : <NonprofitExports prepare={prepareReport} canExport={canExport} entity={entity} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
+        : <NonprofitExports prepare={prepareReport} canExport={canExport && reportOutputReady} entity={entity} snapshot={result as NonprofitSnapshot} notes={archived ? archivedNotes : notes}
           onNotes={setNotes} archived={archived} scope={
             (result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit") + " · " +
             (result.fundId ? funds.find(f => f.id === result.fundId)?.name || result.fundId : "Semua dana")} />}
         <AccountingFundPeriodReport source={{ rows: result.rows || [], periodIncome: result.periodIncome, periodExpense: result.periodExpense, unmapped: result.unmapped, startsOn: result.startsOn, endsOn: result.endsOn }} fundNames={Object.fromEntries(funds.map(f => [f.id, f.name]))}
           scope={result.unitId ? units.find(u => u.id === result.unitId)?.name || result.unitId : "Semua unit"}
-          canExport={canExport} />
+          canExport={canExport && reportOutputReady} />
         <p className="font-semibold">{archived ? "Laporan tersimpan" : "Pratinjau"} · {result.startsOn} – {result.endsOn}</p>
         <p>Aset {money(result.assets)} · Liabilitas {money(result.liabilities)} · {result.profile === "sak_emkm" || result.profile === "sak_ep" ? "Ekuitas" : "Aset neto"} {money(result.netAssetsIncludingResult)}</p>
         <p>Penghasilan {money(result.periodIncome)} · Beban {money(result.periodExpense)}</p>
@@ -3681,13 +3709,13 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
           <button className={field} onClick={() => {
             const table = exportTable(); if (!table) return;
             try { printReport(table); } catch { setError("Laporan belum dapat dicetak."); }
-          }}>Cetak laporan</button>
-          <button className={field} onClick={exportCsv}>Ekspor CSV</button>
+          }} disabled={!reportOutputReady}>Cetak laporan</button>
+          <button className={field} onClick={exportCsv} disabled={!reportOutputReady}>Ekspor CSV</button>
           <button className={field} onClick={() => {
             const table = exportTable(); if (!table) return;
             try { downloadAccountingWorkbook(table); } catch { setError("Laporan Excel belum dapat diunduh."); }
-          }}>Ekspor Excel</button>
-          <button className={field} onClick={exportPdf}>Ekspor PDF</button>
+          }} disabled={!reportOutputReady}>Ekspor Excel</button>
+          <button className={field} onClick={exportPdf} disabled={!reportOutputReady}>Ekspor PDF</button>
         </div>}
         {!archived && selectedPeriod?.status === "closed" && can("erp.action.create-journal") && <div className="flex flex-wrap gap-2">
           <textarea className={field} placeholder="Catatan atas laporan keuangan" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -3695,6 +3723,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
             || !!result.unmapped || !!result.untaggedCash || !!result.invalidInternal}
             onClick={() => mutate({ action: "save_report", templateId: template, periodId: period, unitId: unit, fundId: fund, notes })}>Simpan laporan</button>
         </div>}
+        </>}
         </fieldset>
       </>}
       <div className={panel}>

@@ -12,6 +12,7 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets, onLayoutSaved
   const [dragged, setDragged] = useState<DashboardWidgetId | null>(null);
   const [notice, setNotice] = useState("");
   const [ready, setReady] = useState(false);
+  const [customizable, setCustomizable] = useState(true);
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -24,7 +25,12 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets, onLayoutSaved
         const response = await fetch("/api/dashboard/layout", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal });
         const payload = await response.json();
         if (!response.ok || !(payload.layout === null || isDashboardLayout(payload.layout))) throw new Error();
-        if (!controller.signal.aborted) { setLayout(normalizeDashboardLayout(payload.layout)); setReady(true); }
+        if (!controller.signal.aborted) {
+          setLayout(normalizeDashboardLayout(payload.layout));
+          setCustomizable(payload.customizable !== false);
+          setReady(true);
+          if (payload.customizable === false) setNotice("Pengaturan dashboard pribadi belum tersedia. Ringkasan bawaan tetap ditampilkan.");
+        }
       } catch { if (!controller.signal.aborted) setNotice("Pengaturan dashboard belum dapat dimuat."); }
     })();
     return () => controller.abort();
@@ -55,7 +61,7 @@ export function DashboardWidgetLayout({ tenantId, userId, widgets, onLayoutSaved
     finally { setSaving(false); }
   }
   return <section className="space-y-4" aria-label="Widget dashboard">
-    {tenantId && userId && <div className="flex justify-end">{!ready && notice && <button type="button" onClick={() => setAttempt(value => value + 1)} className="px-3 text-sm underline">Coba lagi</button>}
+    {tenantId && userId && customizable && <div className="flex justify-end">{!ready && notice && <button type="button" onClick={() => setAttempt(value => value + 1)} className="px-3 text-sm underline">Coba lagi</button>}
       <button type="button" disabled={!ready || saving || !availableIds.size} onClick={() => { setDraft(effectiveLayout); setNotice(""); }}
       className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700"><Settings2 size={16} /> Atur dashboard</button></div>}
     {notice && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{notice}</p>}

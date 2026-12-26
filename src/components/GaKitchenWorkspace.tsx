@@ -13,7 +13,7 @@ import { addKitchenDays, kitchenMaterialRequirements, kitchenToday } from "../li
 import { kitchenAllergens as allergens, kitchenMeals as meals, kitchenMenuExport, kitchenMenuReport } from "../lib/kitchenMenuReport";
 import { kitchenProductionExport, kitchenProductionReport } from "../lib/kitchenProductionReport";
 
-type Item = { id: string; item_code: string; name: string; unit: string; quantity: number; category?: string };
+type Item = { id: string; item_code: string; name: string; unit: string; quantity: number; minimum_quantity?: number; category?: string };
 type Recipe = { id: string; name: string; yield_portions: number; allergens: string[]; allergen_reviewed: boolean; active: boolean };
 type Ingredient = { recipe_id: string; item_id: string; quantity: number };
 type Plan = { id: string; recipe_id: string; planned_on: string; meal: string; portions: number; status: string };
@@ -147,9 +147,19 @@ export function GaKitchenWorkspace() {
     {section === "stock" && <>
       <div className={panel}><h2 className="font-semibold">Persediaan bahan dapur</h2>
         {!data.inventory.length && <p className="text-sm text-slate-500">Belum ada bahan dapur.</p>}
-        {data.inventory.map(i => <div key={i.id} className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
-          <span>{i.name} <small className="text-slate-500">· {i.item_code}</small></span><span>{i.quantity} {i.unit}</span>
-        </div>)}
+        {data.inventory.map(i => {
+          const minimum = i.minimum_quantity ?? 0;
+          const stockState = i.quantity <= 0 ? "Habis" : minimum > 0 && i.quantity <= minimum ? "Menipis" : "Cukup";
+          const stockTone = stockState === "Habis" ? "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+            : stockState === "Menipis" ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              : "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200";
+          return <div key={i.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+            <span className="min-w-0"><span className="block font-medium">{i.name}</span><small className="text-slate-500">{i.item_code} · {i.category || "Kategori belum tersedia"} · Minimum {minimum} {i.unit}</small></span>
+            <span aria-label={`Stok ${stockState}: ${i.quantity} ${i.unit}`} className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${stockTone}`}>
+              {i.quantity} {i.unit} · {stockState}
+            </span>
+          </div>;
+        })}
       </div>
       {can("ga.action.manage-kitchen") && <>
         <SupabaseModuleReferenceSettings domains={["kitchen_inventory_category"]} label="Pengaturan kategori bahan Kitchen" />

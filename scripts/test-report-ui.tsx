@@ -11,6 +11,156 @@ import { AcademicClassReportPreview } from "../src/components/AcademicClassRepor
 import { isAcademicSignatureRoles } from "../src/lib/academicReportLayout";
 import { academicReportReadiness } from "../src/lib/academicReportReadiness";
 import { boardingAttendanceReport } from "../src/lib/boardingAttendanceReport";
+import { accountingReportPreviewUsable, accountingReportReadiness } from "../src/lib/accountingReportReadiness";
+import { accountingSetupSteps } from "../src/lib/accountingSetupReadiness";
+import { AccountingSetupChecklist } from "../src/components/AccountingSetupChecklist";
+import { FinancialReportVisuals } from "../src/components/FinancialReportVisuals";
+
+assert.deepEqual(accountingSetupSteps({ entityCount: 0, hasSelectedEntity: false, accountCount: 0,
+  postingAccountCount: 0, periodCount: 0, hasPostedJournal: false }).map(step => step.id), ["entity"]);
+assert.deepEqual(accountingSetupSteps({ entityCount: 1, hasSelectedEntity: false, accountCount: 0,
+  postingAccountCount: 0, periodCount: 0, hasPostedJournal: false }).map(step => step.id), ["select-entity"]);
+assert.deepEqual(accountingSetupSteps({ entityCount: 1, hasSelectedEntity: true, accountCount: 0,
+  postingAccountCount: 0, periodCount: 0, hasPostedJournal: false }).map(step => step.id), ["accounts", "period"]);
+assert.deepEqual(accountingSetupSteps({ entityCount: 1, hasSelectedEntity: true, accountCount: 3,
+  postingAccountCount: 0, periodCount: 1, hasPostedJournal: false }).map(step => step.id), ["posting-account"]);
+assert.deepEqual(accountingSetupSteps({ entityCount: 1, hasSelectedEntity: true, accountCount: 3,
+  postingAccountCount: 2, periodCount: 0, hasPostedJournal: false }).map(step => step.id), ["period"]);
+const readyForFirstPosting = accountingSetupSteps({ entityCount: 1, hasSelectedEntity: true, accountCount: 3,
+  postingAccountCount: 2, periodCount: 1, hasPostedJournal: false });
+assert.deepEqual(readyForFirstPosting.map(step => step.id), ["journal"]);
+assert.equal(accountingSetupSteps({ entityCount: 1, hasSelectedEntity: true, accountCount: 3,
+  postingAccountCount: 2, periodCount: 1, hasPostedJournal: true }).length, 0);
+const setupMarkup = renderToStaticMarkup(<AccountingSetupChecklist steps={readyForFirstPosting} canManage={false}
+  canOpenJournals={true} onNavigate={() => {}} />);
+assert.match(setupMarkup, /Persiapan data akuntansi/);
+assert.match(setupMarkup, /jurnal seimbang/);
+assert.match(setupMarkup, /Buka Jurnal/);
+const restrictedSetupMarkup = renderToStaticMarkup(<AccountingSetupChecklist steps={readyForFirstPosting} canManage={false}
+  canOpenJournals={false} onNavigate={() => {}} />);
+assert.match(restrictedSetupMarkup, /Hubungi Admin/);
+assert.doesNotMatch(restrictedSetupMarkup, /<button/);
+
+const readinessReport = (overrides: Record<string, unknown> = {}) => ({
+  profile: "sak_emkm", templateId: "template-1", templateVersion: 1, periodId: "period-1",
+  startsOn: "2026-01-01", endsOn: "2026-12-31", unitId: null, fundId: null,
+  rows: [
+    { accountId: "account-1", fundId: null, code: "1-01", name: "Kas", section: "asset",
+      label: "Kas", opening: "100", movement: "20", closing: "120" },
+    { accountId: "account-2", fundId: null, code: "3-01", name: "Ekuitas", section: "equity",
+      label: "Ekuitas", opening: "120", movement: "0", closing: "120" },
+  ],
+  cashFlows: [{ journalId: "journal-1", lineNo: 1, category: "operating", receipt: "20", payment: "0" }],
+  assets: "120", liabilities: "0", netAssetsIncludingResult: "120", periodIncome: "0", periodExpense: "0",
+  openingCash: "100", closingCash: "120", classifiedCashFlow: "20", unmapped: 0, untaggedCash: 0,
+  invalidInternal: 0, balanced: true, cashReconciled: true,
+  monthlyActivity: [{ month: "2026-12-01", income: "0", expense: "0", lines: 0 }],
+  ...overrides,
+});
+const emptyReadinessReport = (overrides: Record<string, unknown> = {}) => readinessReport({
+  rows: [], assets: "0", liabilities: "0", netAssetsIncludingResult: "0", periodIncome: "0", periodExpense: "0",
+  openingCash: "0", closingCash: "0", classifiedCashFlow: "0", cashFlows: [], ...overrides,
+});
+assert.equal(accountingReportReadiness(null), "unknown");
+assert.equal(accountingReportReadiness({ ...readinessReport(), profile: "unknown" }), "unknown");
+assert.equal(accountingReportReadiness(emptyReadinessReport()), "no-posted-journals");
+assert.equal(accountingReportReadiness(emptyReadinessReport({ unmapped: 2 })), "unmapped-accounts");
+assert.equal(accountingReportReadiness(readinessReport()), "available");
+assert.equal(accountingReportReadiness(readinessReport({ unmapped: -1 })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ unmapped: "0" })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ rows: [null] })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ rows: [[]] })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ rows: [{ id: "line" }] })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ startsOn: "2026-02-30" })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ cashFlows: undefined })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ cashFlows: [{ category: "unknown", receipt: "5", payment: "0", journalId: "j", lineNo: 1 }] })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ monthlyActivity: [{ month: "2026-12-01", income: "bad", expense: "0", lines: 0 }] })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ monthlyActivity: undefined })), "available");
+assert.equal(accountingReportReadiness(readinessReport({ rows: [{ ...readinessReport().rows[0], closing: "121" }] })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ assets: "119" })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ periodIncome: "1" })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ classifiedCashFlow: "19" })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ balanced: false })), "unknown");
+assert.equal(accountingReportReadiness(readinessReport({ cashReconciled: false })), "unknown");
+const largeInteger = "9007199254740993";
+assert.equal(accountingReportReadiness(readinessReport({
+  rows: [
+    { accountId: "large-asset", fundId: null, code: "1", name: "Kas", section: "asset", label: "Kas", opening: "0", movement: largeInteger, closing: largeInteger },
+    { accountId: "large-equity", fundId: null, code: "3", name: "Ekuitas", section: "equity", label: "Ekuitas", opening: largeInteger, movement: "0", closing: largeInteger },
+  ],
+  cashFlows: [{ journalId: "large-journal", lineNo: 1, category: "operating", receipt: largeInteger, payment: "0" }],
+  assets: largeInteger, liabilities: "0", netAssetsIncludingResult: largeInteger,
+  openingCash: "0", closingCash: largeInteger, classifiedCashFlow: largeInteger,
+})), "available");
+const nonprofitReadinessRows = [
+  { accountId: "a", fundId: null, code: "1", name: "Kas", section: "asset", label: "Kas", opening: "0", movement: "80", closing: "80" },
+  { accountId: "l", fundId: null, code: "2", name: "Utang", section: "liability", label: "Utang", opening: "0", movement: "20", closing: "20" },
+  { accountId: "nw", fundId: null, code: "3", name: "Bebas", section: "net_without", label: "Bebas", opening: "0", movement: "30", closing: "30" },
+  { accountId: "nr", fundId: null, code: "4", name: "Terikat", section: "net_with", label: "Terikat", opening: "0", movement: "10", closing: "10" },
+  { accountId: "iw", fundId: null, code: "5", name: "Pendapatan bebas", section: "income_without", label: "Pendapatan bebas", opening: "0", movement: "20", closing: "20" },
+  { accountId: "ir", fundId: null, code: "6", name: "Pendapatan terikat", section: "income_with", label: "Pendapatan terikat", opening: "0", movement: "10", closing: "10" },
+  { accountId: "ew", fundId: null, code: "7", name: "Beban bebas", section: "expense_without", label: "Beban bebas", opening: "0", movement: "5", closing: "5" },
+  { accountId: "er", fundId: null, code: "8", name: "Beban terikat", section: "expense_with", label: "Beban terikat", opening: "0", movement: "5", closing: "5" },
+];
+assert.equal(accountingReportReadiness(readinessReport({ profile: "pesantren_2024", rows: nonprofitReadinessRows,
+  assets: "80", liabilities: "20", netAssetsIncludingResult: "60", periodIncome: "30", periodExpense: "10" })), "available");
+const privateReadinessRows = [
+  { ...nonprofitReadinessRows[0], movement: "100", closing: "100" },
+  nonprofitReadinessRows[1],
+  { ...nonprofitReadinessRows[2], section: "equity", movement: "55", closing: "55" },
+  { ...nonprofitReadinessRows[4], section: "income", movement: "40", closing: "40" },
+  { ...nonprofitReadinessRows[6], section: "expense", movement: "10", closing: "10" },
+  { accountId: "oci", fundId: null, code: "OCI", name: "OCI", section: "oci", label: "OCI", opening: "0", movement: "-5", closing: "-5" },
+];
+assert.equal(accountingReportReadiness(readinessReport({ profile: "sak_ep", rows: privateReadinessRows,
+  assets: "100", liabilities: "20", netAssetsIncludingResult: "80", periodIncome: "40", periodExpense: "10" })), "available");
+const completeReportState = { archived: false, scopeMatches: true, stale: false, refreshing: false };
+assert.equal(accountingReportPreviewUsable(readinessReport(), completeReportState), true);
+assert.equal(accountingReportPreviewUsable({ rows: [] }, completeReportState), false);
+assert.equal(accountingReportPreviewUsable(emptyReadinessReport(), completeReportState), true);
+assert.equal(accountingReportPreviewUsable(emptyReadinessReport(), { ...completeReportState, stale: true }), false);
+assert.equal(accountingReportPreviewUsable(emptyReadinessReport(), { ...completeReportState, refreshing: true }), false);
+assert.equal(accountingReportPreviewUsable(emptyReadinessReport(), { ...completeReportState, scopeMatches: false }), false);
+assert.equal(accountingReportPreviewUsable(readinessReport(), {
+  archived: true, scopeMatches: false, stale: true, refreshing: true,
+}), true);
+assert.equal(accountingReportPreviewUsable(readinessReport({ rows: [null] }), {
+  archived: true, scopeMatches: false, stale: true, refreshing: true,
+}), false);
+
+const financialVisualReport = {
+  profile: "sak_emkm", assets: "100", liabilities: "35", netAssetsIncludingResult: "65",
+  periodIncome: "70", periodExpense: "20", unmapped: 0, untaggedCash: 0, invalidInternal: 0, cashReconciled: true,
+  rows: [
+    { accountId: "asset", code: "1-01", label: "Kas", fundId: "", section: "asset", closing: "100", movement: "100" },
+    { accountId: "debt", code: "2-01", label: "Utang", fundId: "", section: "liability", closing: "35", movement: "35" },
+    { accountId: "capital", code: "3-01", label: "Ekuitas", fundId: "", section: "equity", closing: "90", movement: "0" },
+    { accountId: "income", code: "4-01", label: "Iuran", fundId: "", section: "income", closing: "5", movement: "70" },
+    { accountId: "expense", code: "5-01", label: "Operasional", fundId: "", section: "expense", closing: "30", movement: "20" },
+  ],
+  cashFlows: [
+    { category: "operating", receipt: "50", payment: "10", journalId: "journal-op", lineNo: 1 },
+    { category: "investing", receipt: "0", payment: "0", journalId: "journal-invest", lineNo: 2 },
+    { category: "financing", receipt: "0", payment: "0", journalId: "journal-finance", lineNo: 3 },
+  ],
+  monthlyActivity: [
+    { month: "2026-11-01", income: "30", expense: "10", lines: 2 },
+    { month: "2026-12-01", income: "40", expense: "10", lines: 2 },
+  ],
+};
+const financialVisualMarkup = renderToStaticMarkup(<FinancialReportVisuals report={financialVisualReport}
+  formatAmount={amount => "Rp " + amount} onAccount={() => {}} />);
+assert.match(financialVisualMarkup, /aria-label="Ringkasan visual laporan"/);
+assert.match(financialVisualMarkup, /Posisi keuangan/);
+assert.match(financialVisualMarkup, /Kinerja periode/);
+assert.match(financialVisualMarkup, /Arus kas neto per aktivitas/);
+assert.match(financialVisualMarkup, /Penghasilan dan beban bulanan/);
+assert.match(financialVisualMarkup, /Lihat rincian Aset/);
+assert.match(financialVisualMarkup, /Rincian bulanan/);
+const emptyFinancialVisualMarkup = renderToStaticMarkup(<FinancialReportVisuals report={{ ...financialVisualReport, rows: [] }}
+  formatAmount={amount => "Rp " + amount} />);
+assert.match(emptyFinancialVisualMarkup, /Belum ada akun terpetakan dalam laporan ini/);
+assert.doesNotMatch(emptyFinancialVisualMarkup, /Penghasilan dan beban bulanan/);
 
 const boarding = boardingAttendanceReport([
   { studentId: "s1", studentName: "Rahasia A", nis: "111", roomId: "r1", room: "Kamar A", status: "Hadir", markedAt: null },

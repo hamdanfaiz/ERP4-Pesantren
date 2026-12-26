@@ -2,16 +2,39 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r119.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-26-r121.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
+const approvedPendingSourceRevisions = new Set(['20270815000000', '20270817000000']);
+const observedPendingSourceRevisions = new Set();
+function assertHistoricalPendingRecords(prefix, historicalRecords) {
+  assert.equal(prefix.length, historicalRecords.length);
+  for (let index = 0; index < prefix.length; index += 1) {
+    const now = prefix[index];
+    const then = historicalRecords[index];
+    if (approvedPendingSourceRevisions.has(now.version)) {
+      assert.equal(now.version, then.version);
+      assert.equal(now.file, then.file);
+      assert.notEqual(now.sha256, then.sha256, `approved migration revision ${now.version} must remain visible`);
+      observedPendingSourceRevisions.add(now.version);
+    } else {
+      assert.deepEqual(now, then);
+    }
+  }
+}
+function assertHistoricalPendingPrefix(current, historical) {
+  assertHistoricalPendingRecords(
+    current.pending_in_source_order.slice(0, historical.pending_count),
+    historical.pending_in_source_order,
+  );
+}
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
-assert.deepEqual(actual.pending_in_source_order.slice(0, previous.pending_count), previous.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, previous);
 assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256);
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);
 assert.equal(actual.baseline_count, 100);
 const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r92.json', 'utf8'));
-assert.deepEqual(actual.pending_in_source_order.slice(0, prior.pending_count), prior.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, prior);
 const walletRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r97.json', 'utf8'));
 assert.equal(walletRelease.pending_count, prior.pending_count + 6);
 assert.deepEqual(actual.pending_in_source_order.slice(prior.pending_count, prior.pending_count + 4).map(item => item.file), [
@@ -19,91 +42,91 @@ assert.deepEqual(actual.pending_in_source_order.slice(prior.pending_count, prior
   '20270817000000_kitchen_inventory_categories.sql', '20270818000000_document_letter_published_letterhead.sql',
 ]);
 const previousRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r93.json', 'utf8'));
-assert.deepEqual(actual.pending_in_source_order.slice(0, previousRelease.pending_count), previousRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, previousRelease);
 const lastRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r94.json', 'utf8'));
-assert.deepEqual(actual.pending_in_source_order.slice(0, lastRelease.pending_count), lastRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, lastRelease);
 assert.equal(walletRelease.pending_count, lastRelease.pending_count + 3);
 assert.equal(actual.pending_in_source_order[lastRelease.pending_count].file, '20270818000000_document_letter_published_letterhead.sql');
 const cardRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r95.json', 'utf8'));
-assert.deepEqual(actual.pending_in_source_order.slice(0, cardRelease.pending_count), cardRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, cardRelease);
 assert.equal(walletRelease.pending_count, cardRelease.pending_count + 2);
 assert.equal(actual.pending_in_source_order[cardRelease.pending_count].file, '20270819000000_printable_card_design_library.sql');
 const designRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r96.json', 'utf8'));
-assert.deepEqual(actual.pending_in_source_order.slice(0, designRelease.pending_count), designRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, designRelease);
 assert.equal(walletRelease.pending_count, designRelease.pending_count + 1);
 assert.equal(actual.pending_in_source_order[designRelease.pending_count].file, '20270820000000_wallet_card_designs.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, walletRelease.pending_count), walletRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, walletRelease);
 const dashboardRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r98.json', 'utf8'));
 assert.equal(dashboardRelease.pending_count, walletRelease.pending_count + 1);
 assert.equal(dashboardRelease.pending_in_source_order.at(-1).file, '20270821000000_dashboard_widget_preferences.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, dashboardRelease.pending_count), dashboardRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, dashboardRelease);
 const privacyRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r99.json', 'utf8'));
 assert.equal(privacyRelease.pending_count, dashboardRelease.pending_count + 1);
-assert.deepEqual(actual.pending_in_source_order.slice(0, privacyRelease.pending_count), privacyRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, privacyRelease);
 assert.equal(privacyRelease.pending_in_source_order.at(-1).file, '20270822000000_communication_privacy_requests.sql');
 const fleetRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r100.json', 'utf8'));
 assert.equal(fleetRelease.pending_count, privacyRelease.pending_count + 1);
-assert.deepEqual(actual.pending_in_source_order.slice(0, fleetRelease.pending_count), fleetRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, fleetRelease);
 assert.equal(fleetRelease.pending_in_source_order.at(-1).file, '20270823000000_fleet_scoped_asset_actions.sql');
 const academicRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r101.json', 'utf8'));
 assert.equal(academicRelease.pending_count, fleetRelease.pending_count + 1);
-assert.deepEqual(actual.pending_in_source_order.slice(0, academicRelease.pending_count), academicRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, academicRelease);
 assert.equal(academicRelease.pending_in_source_order.at(-1).file, '20270824000000_academic_report_print_layout.sql');
 const billingRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r102.json', 'utf8'));
 assert.equal(billingRelease.pending_count, academicRelease.pending_count + 1);
 assert.equal(billingRelease.pending_in_source_order.at(-1).file, '20270825000000_bill_email_delivery_status.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, billingRelease.pending_count), billingRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, billingRelease);
 const diagnosticsRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r103.json', 'utf8'));
 assert.equal(diagnosticsRelease.pending_count, billingRelease.pending_count + 1);
 assert.equal(diagnosticsRelease.pending_in_source_order.at(-1).file, '20270826000000_accounting_report_mapping_diagnostics.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, diagnosticsRelease.pending_count), diagnosticsRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, diagnosticsRelease);
 const kitchenRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r104.json', 'utf8'));
 assert.equal(kitchenRelease.pending_count, diagnosticsRelease.pending_count + 1);
 assert.equal(kitchenRelease.pending_in_source_order.at(-1).file, '20270827000000_kitchen_actual_production.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, kitchenRelease.pending_count), kitchenRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, kitchenRelease);
 const workspaceRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r105.json', 'utf8'));
 assert.equal(workspaceRelease.pending_count, kitchenRelease.pending_count + 1);
 assert.equal(workspaceRelease.pending_in_source_order.at(-1).file, '20270828000000_academic_report_workspace_paging.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, workspaceRelease.pending_count), workspaceRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, workspaceRelease);
 const journalRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r106.json', 'utf8'));
 assert.equal(journalRelease.pending_count, workspaceRelease.pending_count + 1);
 assert.equal(journalRelease.pending_in_source_order.at(-1).file, '20270829000000_accounting_journal_pagination.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, journalRelease.pending_count), journalRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, journalRelease);
 const donationRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r107.json', 'utf8'));
 assert.equal(donationRelease.pending_count, journalRelease.pending_count + 1);
-assert.deepEqual(actual.pending_in_source_order.slice(0, donationRelease.pending_count), donationRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, donationRelease);
 assert.equal(actual.pending_in_source_order[donationRelease.pending_count].file, '20270831000000_accounting_fixed_asset_report_pages.sql');
 const assetRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r108.json', 'utf8'));
-assert.deepEqual(actual.pending_in_source_order.slice(0, assetRelease.pending_count), assetRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, assetRelease);
 assert.equal(actual.pending_in_source_order[assetRelease.pending_count].file, '20270901000000_accounting_restricted_fund_report_pages.sql');
 const fundRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r109.json', 'utf8'));
 assert.equal(fundRelease.pending_count, donationRelease.pending_count + 2);
-assert.deepEqual(actual.pending_in_source_order.slice(0, fundRelease.pending_count), fundRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, fundRelease);
 const revisionRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r110.json', 'utf8'));
 assert.equal(revisionRelease.pending_count, fundRelease.pending_count + 1);
 assert.equal(revisionRelease.pending_count, assetRelease.pending_count + 2);
-assert.deepEqual(actual.pending_in_source_order.slice(0, revisionRelease.pending_count), revisionRelease.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, revisionRelease);
 const releasePages = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r111.json', 'utf8'));
 assert.equal(releasePages.pending_count, revisionRelease.pending_count + 1);
-assert.deepEqual(actual.pending_in_source_order.slice(0, releasePages.pending_count), releasePages.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, releasePages);
 const billingPages = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r112.json', 'utf8'));
 assert.equal(billingPages.pending_count, releasePages.pending_count + 1);
 assert.equal(billingPages.pending_in_source_order.at(-1).file, '20270904000000_finance_bill_portal_reminders.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, billingPages.pending_count), billingPages.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, billingPages);
 const fleetTrips = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-23-r113.json', 'utf8'));
 assert.equal(fleetTrips.pending_count, billingPages.pending_count + 1);
 assert.equal(fleetTrips.pending_in_source_order.at(-1).file, '20270905000000_ga_fleet_trip_register.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, fleetTrips.pending_count), fleetTrips.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, fleetTrips);
 const procurementAccounting = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-24-r115.json', 'utf8'));
 assert.equal(procurementAccounting.pending_count, fleetTrips.pending_count + 3);
 assert.deepEqual(procurementAccounting.pending_in_source_order.slice(0, fleetTrips.pending_count), fleetTrips.pending_in_source_order);
 assert.equal(procurementAccounting.pending_in_source_order.at(-1).file, '20270907000000_accounting_payable_procurement_link.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, procurementAccounting.pending_count), procurementAccounting.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, procurementAccounting);
 const facilitiesInventory = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r116.json', 'utf8'));
 assert.equal(facilitiesInventory.pending_count, procurementAccounting.pending_count + 1);
 assert.deepEqual(facilitiesInventory.pending_in_source_order.slice(0, procurementAccounting.pending_count), procurementAccounting.pending_in_source_order);
 assert.equal(facilitiesInventory.pending_in_source_order.at(-1).file, '20270908000000_accounting_facilities_inventory_scope.sql');
-assert.deepEqual(actual.pending_in_source_order.slice(0, facilitiesInventory.pending_count), facilitiesInventory.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, facilitiesInventory);
 const counseling = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r118.json', 'utf8'));
 assert.equal(counseling.pending_count, facilitiesInventory.pending_count + 2);
 assert.deepEqual(counseling.pending_in_source_order.slice(0, facilitiesInventory.pending_count), facilitiesInventory.pending_in_source_order);
@@ -111,13 +134,26 @@ assert.deepEqual(counseling.pending_in_source_order.slice(-2).map(item => item.f
   '20270909000000_boarding_counseling_confidential_sessions.sql',
   '20270910000000_boarding_counseling_case_access_scope.sql',
 ]);
-assert.deepEqual(actual.pending_in_source_order.slice(0, counseling.pending_count), counseling.pending_in_source_order);
-assert.equal(pinned.pending_count, counseling.pending_count + 1);
-assert.deepEqual(pinned.pending_in_source_order.slice(0, counseling.pending_count), counseling.pending_in_source_order);
-assert.equal(pinned.pending_in_source_order.at(-1).file, '20270911000000_boarding_counseling_explicit_case_counselors.sql');
+assertHistoricalPendingPrefix(actual, counseling);
+const explicitCounselors = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-25-r119.json', 'utf8'));
+assert.equal(explicitCounselors.pending_count, counseling.pending_count + 1);
+assert.deepEqual(explicitCounselors.pending_in_source_order.slice(0, counseling.pending_count), counseling.pending_in_source_order);
+assert.equal(explicitCounselors.pending_in_source_order.at(-1).file, '20270911000000_boarding_counseling_explicit_case_counselors.sql');
+assert.equal(pinned.pending_count, explicitCounselors.pending_count + 5);
+assertHistoricalPendingRecords(
+  pinned.pending_in_source_order.slice(0, explicitCounselors.pending_count),
+  explicitCounselors.pending_in_source_order,
+);
+assert.deepEqual(pinned.pending_in_source_order.slice(-5).map(item => item.file), [
+  '20270912000000_boarding_counseling_case_outputs.sql',
+  '20270913000000_boarding_counseling_private_attachments.sql',
+  '20270914000000_boarding_counseling_pre_session_consent.sql',
+  '20270915000000_boarding_counseling_corrections_and_monthly_review.sql',
+  '20270916000000_boarding_counseling_selected_summaries.sql',
+]);
 assert.deepEqual(actual.pending_in_source_order.slice(0, pinned.pending_count), pinned.pending_in_source_order);
-assert.equal(actual.pending_count, fleetTrips.pending_count + 7);
-assert.deepEqual(actual.pending_in_source_order.slice(-7).map(item => item.file), [
+assert.equal(actual.pending_count, fleetTrips.pending_count + 12);
+assert.deepEqual(actual.pending_in_source_order.slice(-12).map(item => item.file), [
   '20270906000000_ga_asset_maintenance_register.sql',
   '20270906120000_accounting_expense_duplicate_index_cleanup.sql',
   '20270907000000_accounting_payable_procurement_link.sql',
@@ -125,9 +161,15 @@ assert.deepEqual(actual.pending_in_source_order.slice(-7).map(item => item.file)
   '20270909000000_boarding_counseling_confidential_sessions.sql',
   '20270910000000_boarding_counseling_case_access_scope.sql',
   '20270911000000_boarding_counseling_explicit_case_counselors.sql',
+  '20270912000000_boarding_counseling_case_outputs.sql',
+  '20270913000000_boarding_counseling_private_attachments.sql',
+  '20270914000000_boarding_counseling_pre_session_consent.sql',
+  '20270915000000_boarding_counseling_corrections_and_monthly_review.sql',
+  '20270916000000_boarding_counseling_selected_summaries.sql',
 ]);
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
-assert.deepEqual(actual.pending_in_source_order.slice(0, last.pending_count), last.pending_in_source_order);
+assertHistoricalPendingPrefix(actual, last);
+assert.deepEqual([...observedPendingSourceRevisions].sort(), [...approvedPendingSourceRevisions].sort());
 assert.equal(actual.pending_at_or_before_high_water, 49);
 assert.equal(actual.historical_statement_exceptions.length, 4);
 assert.deepEqual(actual.pending_in_source_order.map((m) => m.version),

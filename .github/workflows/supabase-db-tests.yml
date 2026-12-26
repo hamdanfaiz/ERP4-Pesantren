@@ -163,6 +163,9 @@ jobs:
       - name: Verify private announcement attachments
         run: npm run test:communication-attachment
 
+      - name: Verify counseling attachment encryption and retry safety
+        run: npm run test:counseling-attachment-crypto
+
       - name: Verify Wali santri selection stays within linked children
         run: npm run test:guardian-student-selection
 
@@ -840,7 +843,7 @@ jobs:
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-ga-kitchen-uat-http.mjs
 
       - name: Verify kitchen material requirements
-        run: npx tsx scripts/test-kitchen-material-requirements.ts
+        run: npm run test:kitchen-material-requirements
 
       - name: Verify kitchen requirements in isolated Chrome
         run: node scripts/test-kitchen-requirements-browser.mjs

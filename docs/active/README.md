@@ -12,6 +12,7 @@ Setelah fitur diterapkan dan digabung, pindahkan dokumentasinya ke folder `compl
 - [Rekonsiliasi PR #1–#13 — 11 Des 2026](00_PRODUCT/PR_1_11_RECONCILIATION_2026-12-11.md) — status lama, padanan pada source aktif, dan alasan tidak menggabungkan branch lama secara massal.
 - [Kesiapan Komersial dan Handoff Backend](00_PRODUCT/COMMERCIAL_READINESS.md) — status, bukti, risiko migrasi, dan tahapan handoff; periksa tanggal snapshot sebelum menggunakannya.
 - [Snapshot baca-saja PTSAS–VQE — 14 Des 2026](06_DATABASE/PTSAS_PRODUCTION_VQE_READ_ONLY_SNAPSHOT_2026-12-14.md) — validasi ledger, perbedaan katalog aktual, FORCE RLS, dan Advisor terbaru; tidak mengubah Production.
+- [Snapshot ledger migrasi VQE staging — 25 Des 2026](06_DATABASE/VQE_STAGING_LEDGER_READ_ONLY_2026-12-25.md) — pembacaan metadata 283 migrasi, 45 versi source yang belum tercatat, dan batas pemakaian rehearsal PTSAS; tidak mengubah database.
 - [Checkpoint RBAC Pegawai dan verifikasi rilis — 6 Des 2026](00_PRODUCT/CHECKPOINT_2026-12-06_EMPLOYEE_RBAC.md) — status patch lokal PR #320, hasil tes, batas UAT, serta gerbang VQE/Production.
 - [Matriks Cakupan UAT Role dan Akun — 30 Nov 2026](00_PRODUCT/ROLE_BASED_UAT_COVERAGE_2026-11-30.md) — bukti UAT per role/preview, fixture sintetis, batas yang belum diuji, dan gerbang role berikutnya.
 - [Checkpoint HRIS dan audit rilis — 24 Nov 2026](00_PRODUCT/CHECKPOINT_2026-11-24_HRIS_AND_RELEASE_AUDIT.md) — hasil tes HRIS, status/pengganti PR tertutup, gerbang aktivasi staging, dan batas promosi Production.

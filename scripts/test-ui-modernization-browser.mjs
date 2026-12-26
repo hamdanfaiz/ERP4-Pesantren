@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,10 +66,16 @@ browser.stderr?.on("data", chunk => { browserDiagnostic = (browserDiagnostic + c
 browser.on("error", error => { browserDiagnostic += error.message; });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 let socket;
+let testError;
 try {
   const active = path.join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 150 && !existsSync(active) && browser.exitCode === null; i++) await delay(200);
-  assert.ok(existsSync(active), "Chrome tidak terbuka. " + browserDiagnostic);
+  for (let i = 0; i < 600 && !existsSync(active); i++) {
+    if ((browser.exitCode !== null && browser.exitCode !== 0) || browserDiagnostic.includes("spawn ")) {
+      throw new Error(`Browser exited before DevTools started (${browser.exitCode}): ${browserDiagnostic.trim() || "no diagnostics"}`);
+    }
+    await delay(100);
+  }
+  assert.ok(existsSync(active), "Browser DevTools tidak siap dalam 60 detik. " + (browserDiagnostic.trim() || "Tidak ada diagnostik browser."));
   const port = readFileSync(active, "utf8").split(/\r?\n/)[0];
   const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
   socket = new WebSocket(tab.webSocketDebuggerUrl);
@@ -132,7 +138,26 @@ try {
   await waitFor("!document.querySelector('.erp-public-header').classList.contains('is-scrolled')");
   assert.equal(await evaluate("!!document.querySelector('.erp-preview-browser')"), false);
   assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).transform"), "none");
-  assert.match(await evaluate("getComputedStyle(document.querySelector('.erp-public-register')).boxShadow"), /rgb|rgba/);
+  const registrationStyle = await evaluate(`(() => {
+    const button = document.querySelector('.erp-public-register');
+    const style = getComputedStyle(button);
+    const highlight = getComputedStyle(button, '::before');
+    return {
+      background: style.backgroundImage,
+      shadow: style.boxShadow,
+      textShadow: style.textShadow,
+      transition: style.transitionProperty,
+      highlightBackground: highlight.backgroundImage,
+      highlightPosition: highlight.position,
+    };
+  })()`);
+  assert.match(registrationStyle.background, /linear-gradient/);
+  assert.match(registrationStyle.shadow, /inset/);
+  assert.match(registrationStyle.shadow, /0px 4px 0px/);
+  assert.match(registrationStyle.textShadow, /rgb|rgba/);
+  assert.match(registrationStyle.transition, /transform/);
+  assert.match(registrationStyle.highlightBackground, /linear-gradient/);
+  assert.equal(registrationStyle.highlightPosition, "absolute");
   await evaluate("document.documentElement.classList.add('dark')");
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-public-hero h1')).color"), "rgb(20, 56, 44)");
   if (process.env.ERP4_UI_SCREENSHOT_PATH) {
@@ -142,10 +167,43 @@ try {
     writeFileSync(process.env.ERP4_UI_SCREENSHOT_PATH, Buffer.from(capture.data, "base64"));
   }
   console.log("Uji navigasi, koneksi, akun, cetak, pertukaran data, dan landing page lulus.");
+} catch (error) {
+  testError = error;
 } finally {
-  socket?.close(); browser.kill();
+  if (socket?.readyState === WebSocket.OPEN) {
+    const socketClosed = new Promise(resolve => {
+      if (socket.readyState === WebSocket.CLOSED) resolve();
+      else socket.addEventListener("close", resolve, { once: true });
+    });
+    try { socket.send(JSON.stringify({ id: 999999, method: "Browser.close" })); } catch {}
+    await Promise.race([socketClosed, delay(3000)]);
+  }
+  socket?.close();
+  const browserExit = new Promise(resolve => {
+    if (browser.exitCode !== null || browser.signalCode !== null) resolve();
+    else browser.once("exit", resolve);
+  });
+  if (browser.exitCode === null && browser.signalCode === null) {
+    if (process.platform === "win32" && browser.pid) {
+      const stopped = spawnSync("taskkill.exe", ["/PID", String(browser.pid), "/T", "/F"], { windowsHide: true, encoding: "utf8" });
+      if (stopped.error) browser.kill();
+    } else browser.kill();
+  }
+  await Promise.race([browserExit, delay(5000)]);
   await new Promise(resolve => server.close(resolve));
   await delay(500);
-  if (path.dirname(path.resolve(profile)) === path.resolve(tmpdir()) && path.basename(profile).startsWith("erp4-ui-browser-"))
-    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch { /* Chrome may still hold a file. */ }
+  const resolvedProfile = path.resolve(profile);
+  assert.equal(path.dirname(resolvedProfile), path.resolve(tmpdir()));
+  assert.ok(path.basename(resolvedProfile).startsWith("erp4-ui-browser-"));
+  let cleanupError;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try { rmSync(resolvedProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); cleanupError = undefined; break; }
+    catch (error) {
+      cleanupError = error;
+      if (process.platform !== "win32" || !["EPERM", "EBUSY", "ENOTEMPTY"].includes(error?.code)) break;
+      await delay(250);
+    }
+  }
+  if (cleanupError && !testError) throw cleanupError;
 }
+if (testError) throw testError;

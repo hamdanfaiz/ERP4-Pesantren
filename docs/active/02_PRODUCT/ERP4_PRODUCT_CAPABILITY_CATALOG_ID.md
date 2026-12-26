@@ -118,7 +118,7 @@ Sumber `src/server/supabaseGeneralAffairs.ts`, `src/pages/SupabaseGeneralAffairs
 
 ### Kitchen
 
-Kelola bahan makanan, resep, rencana menu, kebutuhan bahan dan produksi. Laporan kebutuhan membandingkan rencana dengan stok dan menunjukkan kekurangan. Produksi yang dicatat memengaruhi stok sesuai alurnya. Pemindahan bahan dari Facilities memerlukan klasifikasi dan izin kedua ruang kerja.
+Kelola bahan makanan, resep, rencana menu, kebutuhan bahan dan produksi. Laporan kebutuhan membandingkan rencana dengan stok dan menunjukkan kekurangan. Produksi yang dicatat memengaruhi stok sesuai alurnya. Resep dapat mencatat alergen yang diketahui dan status peninjauan manual. Sistem tidak mencocokkan resep dengan kebutuhan diet per santri atau memverifikasi kandungan maupun kontaminasi silang. Pemindahan bahan dari Facilities memerlukan klasifikasi dan izin kedua ruang kerja.
 
 Sumber `src/pages/GaKitchenPage.tsx`, [panduan Kitchen](../10_MODULES/KITCHEN_STOCK_AND_CARD_ARTWORK.md), [perencanaan dapur](../10_MODULES/GA_KITCHEN_PLANNING.md).
 
