@@ -182,6 +182,11 @@ SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_guardia
   'e9100000-0000-4000-8000-000000000011','admin')
   WHERE guardian_user_id='e9100000-0000-4000-8000-000000000019'),1,
   'only an active Wali linked to the selected Santri is offered for case consent');
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_guardian_candidates(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000013','ustadz')
+  WHERE guardian_user_id='e9100000-0000-4000-8000-000000000019'),1,
+  'an authorized Ustadz can request consent without a room assignment');
 
 CREATE TEMP TABLE counseling_consent_created AS
 SELECT public.create_boarding_counseling_consent_request(

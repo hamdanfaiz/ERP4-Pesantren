@@ -109,8 +109,7 @@ BEGIN
     OR COALESCE(v_permissions ->> 'boarding.tab.counseling', 'false') <> 'true'
     OR COALESCE(v_permissions ->> 'boarding.action.record-counseling', 'false') <> 'true'
     OR COALESCE(v_permissions ->> 'boarding.field.counseling-student-identifiers', 'false') <> 'true'
-    OR COALESCE(v_permissions ->> 'boarding.field.counseling-notes', 'false') <> 'true'
-    OR (v_role = 'ustadz' AND NOT public.boarding_user_can_access_student(p_tenant_id, p_actor_user_id, p_student_id)) THEN
+    OR COALESCE(v_permissions ->> 'boarding.field.counseling-notes', 'false') <> 'true' THEN
     RAISE EXCEPTION 'Akun tidak berhak memilih Wali untuk persetujuan konseling' USING ERRCODE = '42501';
   END IF;
 
@@ -181,8 +180,7 @@ BEGIN
     OR COALESCE(v_permissions ->> 'boarding.tab.counseling', 'false') <> 'true'
     OR COALESCE(v_permissions ->> 'boarding.action.record-counseling', 'false') <> 'true'
     OR COALESCE(v_permissions ->> 'boarding.field.counseling-student-identifiers', 'false') <> 'true'
-    OR COALESCE(v_permissions ->> 'boarding.field.counseling-notes', 'false') <> 'true'
-    OR (v_role = 'ustadz' AND NOT public.boarding_user_can_access_student(p_tenant_id, p_actor_user_id, p_student_id)) THEN
+    OR COALESCE(v_permissions ->> 'boarding.field.counseling-notes', 'false') <> 'true' THEN
     RAISE EXCEPTION 'Permintaan persetujuan konseling tidak valid atau tidak diizinkan' USING ERRCODE = '42501';
   END IF;
 
