@@ -715,12 +715,12 @@ SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_case_at
   0,'an Admin without attachment permission receives no attachment policy metadata');
 SELECT is(public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
-  'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000432',
+  'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000433',
   'e9100000-0000-4000-8000-000000000432','application/pdf',100,133,repeat('aa',32))->>'alreadyCompleted',
   'false','assigned case counselor can reserve an encrypted upload');
 SELECT is(public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
-  'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000432',
+  'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000433',
   'e9100000-0000-4000-8000-000000000432','application/pdf',100,133,repeat('aa',32))->>'alreadyCompleted',
   'false','repeating the exact upload reservation is idempotent');
 SELECT throws_ok($$SELECT public.reserve_boarding_counseling_attachment_upload(
