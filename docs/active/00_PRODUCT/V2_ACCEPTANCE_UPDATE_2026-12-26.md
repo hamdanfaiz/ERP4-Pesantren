@@ -540,3 +540,9 @@ Pada head `bd575c6779626078d9fb97d7b9120b020310a549`, workflow [Supabase databas
 Workflow [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51977177615) juga selesai sukses pada job **Synthetic ledger replay diagnostic**. Hasil itu bukti rehearsal sintetis; bukan eksekusi DDL langsung, pembacaan terbaru ledger live, atau persetujuan promosi.
 
 Kedua workflow menguatkan validasi teknis pada commit tersebut, tetapi tidak menyelesaikan semua gerbang 29 area. Register tetap mencatat 29/29 area parsial, 0/29 memenuhi kriteria pengembangan penuh, dan 0/29 diterima lembaga. CI ini tidak membuktikan UAT semua role/tenant di Hostinger atau lingkungan Production. Tidak ada perubahan database live, feature flag, atau deployment Production.
+
+### CI GitHub head PR #623 diperbarui — 27 Desember 2026, 00:38 WIB
+
+Pada head `3a34a993b55ec2902bebc4830d56287b65c73fde`, [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51981624123) dan [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51981624045) keduanya selesai dengan status sukses. Job DB mencakup migrasi dan pgTAP pada Supabase lokal terisolasi, suite UAT sintetis lokal, verifikasi build/runtime pelanggan, navigasi responsif, RBAC, serta simulasi backup dan pemulihan sintetis. Replay diagnostik membandingkan urutan migrasi dan pemulihan pada database sintetis.
+
+Ini memperbarui bukti CI setelah dua commit dokumentasi yang mengikuti head `bd575c...`. Hasilnya tetap bukan UAT tenant di Hostinger, bukan pembacaan atau perubahan Production, dan bukan bukti posting jurnal dengan transaksi lembaga. Status penerimaan tetap 29/29 parsial, 0/29 memenuhi gerbang pengembangan penuh, dan 0/29 diterima lembaga. PR #623 tetap draft; tidak ada migrasi cloud, perubahan feature flag, atau deployment.
