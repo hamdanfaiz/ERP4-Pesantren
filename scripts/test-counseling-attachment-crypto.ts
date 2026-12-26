@@ -58,7 +58,9 @@ assert.throws(() => decryptCounselingAttachment(
 const encryptedNote = encryptBoardingCounselingNote(plainText);
 assert.notEqual(encryptedNote, plainText);
 assert.equal(decryptBoardingCounselingNote(encryptedNote), plainText);
-assert.throws(() => decryptBoardingCounselingNote(encryptedNote.slice(0, -2) + "00"),
+assert.throws(() => decryptBoardingCounselingNote(
+  encryptedNote.slice(0, -1) + (encryptedNote.endsWith("0") ? "1" : "0"),
+),
   "note authentication tag must reject altered data");
 
 const summaryText = "Rencana tindak lanjut yang disampaikan secara terpisah kepada Santri.";
