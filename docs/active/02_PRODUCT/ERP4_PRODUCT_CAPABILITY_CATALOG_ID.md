@@ -1,6 +1,6 @@
 # ERP4 Pesantren — Katalog kemampuan produk
 
-Edisi 27 Desember 2026. Source kandidat: PR #623, head implementasi `04e322bf157aa097910737057aeb8c5a08669ed9`; pembaruan dokumentasi register terbaru ada pada head `9dab69c557bb60664be6dff5f121030c1f1971a2`. Referensi penyusunan website, brosur, poster, dan konten media sosial. PR masih draft dan belum masuk `main`; fitur di bawah yang berasal dari PR hanya boleh dipakai untuk demo setelah build dan alurnya diverifikasi. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
+Edisi 27 Desember 2026. Source kandidat: PR #623, head implementasi `04e322bf157aa097910737057aeb8c5a08669ed9`. Referensi penyusunan website, brosur, poster, dan konten media sosial. PR masih draft dan belum masuk `main`; fitur di bawah yang berasal dari PR hanya boleh dipakai untuk demo setelah build dan alurnya diverifikasi. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
 
 ## Status untuk materi publik
 
@@ -307,7 +307,7 @@ Gunakan tangkapan layar dari versi yang telah diuji dan data sintetis. Periksa u
 
 ## 7. Batas ketersediaan dan verifikasi
 
-Pembaruan 27 Desember 2026: PR #623 melanjutkan Accounting, dokumen/cetakan, operasi, navigasi dan RBAC, serta menambahkan alur konseling privat sesuai keputusan kebijakan lembaga. CI pada source head implementasi lulus untuk build, database/pgTAP, replay sintetis dan skenario otomatis yang dicatat pada [register penerimaan V2](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md). Ini bukan bukti UAT Hostinger/VQE atau penerimaan lembaga. CI dokumentasi head terbaru masih tercatat terpisah pada [pembaruan bukti 27 Desember](../00_PRODUCT/V2_ACCEPTANCE_UPDATE_2026-12-27.md).
+Pembaruan 27 Desember 2026: PR #623 melanjutkan Accounting, dokumen/cetakan, operasi, navigasi dan RBAC, serta menambahkan alur konseling privat sesuai keputusan kebijakan lembaga. CI source head implementasi lulus untuk build, database/pgTAP, replay sintetis dan skenario otomatis yang dicatat pada [register penerimaan V2](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md). Ini bukan bukti UAT Hostinger/VQE atau penerimaan lembaga.
 
 Katalog ini diselaraskan dengan source kandidat PR #623 pada head `04e322bf157aa097910737057aeb8c5a08669ed9` per 27 Desember 2026. Source head tersebut memiliki hasil CI sukses pada [workflow database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406977) dan [workflow replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406998). PR masih draft, belum di-merge, dan hasil CI memakai Supabase lokal terisolasi. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan UAT. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) serta [pembaruan bukti 27 Desember](../00_PRODUCT/V2_ACCEPTANCE_UPDATE_2026-12-27.md).
 
@@ -346,3 +346,4 @@ Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi p
 “ERP4 Pesantren dikembangkan bertahap mengikuti kebutuhan lembaga. Peta jalan V2 mencakup penyempurnaan pengadaan, konseling dengan perlindungan akses, pelaporan terjadwal, integrasi sistem dan perangkat, serta operasi tanpa jaringan yang aman. Setiap kemampuan akan melalui penetapan kebijakan dan pengujian sebelum dinyatakan tersedia. Hubungi pengelola untuk melihat demo fitur yang sudah siap dan membahas kebutuhan berikutnya.”
 
 Rujukan ruang lingkup dan keputusan terdapat pada [PRD V2](PRD_V2_COMPETITIVE_GAP.md) serta [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md). Gunakan status kandidat pada materi promosi sampai fitur bersangkutan memiliki bukti implementasi dan penerimaan.
+

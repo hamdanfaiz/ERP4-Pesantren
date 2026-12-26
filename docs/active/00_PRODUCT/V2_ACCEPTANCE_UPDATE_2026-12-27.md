@@ -2,7 +2,7 @@
 
 ## Head dan cakupan verifikasi
 
-Head PR #623 yang diperiksa adalah `04e322bf157aa097910737057aeb8c5a08669ed9` pada branch `codex/v2-confidential-counseling-20261224`.
+Source implementasi PR #623 yang diuji adalah commit `04e322bf157aa097910737057aeb8c5a08669ed9` pada branch `codex/v2-confidential-counseling-20261224`. Commit dokumentasi sesudahnya tidak mengubah source yang diuji; penerimaan tetap hanya mencakup skenario CI pada commit implementasi tersebut.
 
 - [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406977) selesai sukses. Ketiga job berhasil: instalasi NPM untuk lingkungan pelanggan, migrasi/API auth/pgTAP, serta build frontend dan Firebase bundle guard.
 - [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406998) selesai sukses pada head yang sama.
@@ -26,3 +26,4 @@ Snapshot baca-saja VQE yang dicatat pada pembaruan sebelumnya masih menunjukkan 
 ## Langkah berikutnya
 
 Lanjutkan audit/implementasi per gap dan catat bukti per area. Pertahankan perubahan database hanya pada CI terisolasi sampai ada rencana staging yang disetujui dan hasil rehearsal sesuai register. Jangan menandai V2 selesai sebelum semua persyaratan, gerbang lintas area, UAT yang berlaku, dan keputusan kebijakan memiliki bukti.
+
