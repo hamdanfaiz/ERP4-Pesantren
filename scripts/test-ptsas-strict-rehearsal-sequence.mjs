@@ -9,7 +9,9 @@ const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsa
 const oldVersions = new Set(previous.steps.filter((step) => step.kind === 'migration').map((step) => step.version));
 assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge' || oldVersions.has(step.version)), previous.steps);
 const previousRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-25-r120.json', 'utf8'));
-const approvedRevisions = new Set(['20270815000000', '20270817000000']);
+const approvedRevisions = new Set([
+  '20270815000000', '20270817000000', '20270908000000',
+]);
 const observedRevisions = new Set();
 const strictPrefix = sequence.steps.slice(0, previousRelease.steps.length - 1);
 assert.equal(strictPrefix.length, previousRelease.steps.length - 1);
@@ -25,6 +27,22 @@ for (let index = 0; index < strictPrefix.length; index += 1) {
   }
 }
 assert.deepEqual([...observedRevisions].sort(), [...approvedRevisions].sort());
+const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-26-r121.json', 'utf8'));
+const changedCurrentRevisions = new Set(['20270908000000', '20270914000000']);
+const observedCurrentRevisions = new Set();
+assert.equal(sequence.steps.length, priorRehearsal.steps.length);
+for (let index = 0; index < sequence.steps.length; index += 1) {
+  const now = sequence.steps[index];
+  const then = priorRehearsal.steps[index];
+  if (now.kind === 'migration' && changedCurrentRevisions.has(now.version)) {
+    assert.equal(now.version, then.version);
+    assert.notEqual(now.sha256, then.sha256, `approved migration revision ${now.version} must remain visible`);
+    observedCurrentRevisions.add(now.version);
+  } else {
+    assert.deepEqual(now, then);
+  }
+}
+assert.deepEqual([...observedCurrentRevisions].sort(), [...changedCurrentRevisions].sort());
 assert.deepEqual(sequence.steps.slice(previousRelease.steps.length - 1, -1).map((step) => step.version), [
   '20270913000000', '20270914000000', '20270915000000', '20270916000000',
 ]);

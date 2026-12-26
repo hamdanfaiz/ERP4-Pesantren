@@ -47,10 +47,14 @@ SELECT is((SELECT inventory_scope FROM ga_inventory_items WHERE id=(SELECT facil
 SELECT is((SELECT category_reference_domain FROM ga_inventory_items WHERE id=(SELECT facilities_item FROM inventory_scope_test)),
   'ga_inventory_category','Facilities writer keeps the Facilities category domain');
 SELECT throws_ok($q$SELECT public.manage_ga_inventory_item('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
- jsonb_build_object('action','update','id',(SELECT kitchen_item FROM inventory_scope_test),'itemCode','K-WRITER','name','Minyak Uji','category','Bahan Pangan Lain','minimumQuantity',1,'unit','Pcs','unitCost',2,'location','Dapur','clientRequestId','e8460000-0000-4000-8000-000000000303'))$q$,
+ jsonb_build_object('action','update','id',(SELECT kitchen_item FROM inventory_scope_test),
+ 'itemCode',(SELECT item_code FROM ga_inventory_items WHERE id=(SELECT kitchen_item FROM inventory_scope_test)),
+ 'name','Minyak Uji','category','Bahan Pangan Lain','minimumQuantity',1,'unit','Pcs','unitCost',2,'location','Dapur','clientRequestId','e8460000-0000-4000-8000-000000000303'))$q$,
  '42501',NULL,'Facilities writer cannot update Kitchen stock');
 SELECT throws_ok($q$SELECT public.manage_kitchen_inventory_item('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
- jsonb_build_object('action','update','id',(SELECT facilities_item FROM inventory_scope_test),'itemCode','F-WRITER','name','Sabun Uji','category','Konsumsi','minimumQuantity',1,'unit','Pcs','unitCost',2,'location','Asrama','clientRequestId','e8460000-0000-4000-8000-000000000304'))$q$,
+ jsonb_build_object('action','update','id',(SELECT facilities_item FROM inventory_scope_test),
+ 'itemCode',(SELECT item_code FROM ga_inventory_items WHERE id=(SELECT facilities_item FROM inventory_scope_test)),
+ 'name','Sabun Uji','category','Konsumsi','minimumQuantity',1,'unit','Pcs','unitCost',2,'location','Asrama','clientRequestId','e8460000-0000-4000-8000-000000000304'))$q$,
  '42501',NULL,'Kitchen writer cannot update Facilities stock');
 UPDATE inventory_scope_test SET transferred_item='e8460000-0000-4000-8000-000000000103';
 SELECT is((public.transfer_ga_inventory_to_kitchen('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',

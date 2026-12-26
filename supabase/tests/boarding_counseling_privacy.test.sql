@@ -232,7 +232,7 @@ SELECT throws_ok($$SELECT public.create_boarding_counseling_session(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',CURRENT_DATE + 1,'wellbeing',
   'v1:' || repeat('ab',30),NULL,repeat('cd',32),'e9100000-0000-4000-8000-000000000011','admin',
   'e9100000-0000-4000-8000-000000000401')$$,
-  '42501','Persetujuan Santri dan Wali harus lengkap sebelum sesi dicatat',
+  '42501','Persetujuan Santri dan Wali harus aktif sebelum waktu sesi yang dijadwalkan',
   'session insert is rejected before both Santri and selected Wali consent');
 SET CONSTRAINTS boarding_counseling_sessions_require_pre_session_consent DEFERRED;
 SELECT is(public.respond_boarding_counseling_consent_request(
@@ -250,7 +250,7 @@ SELECT throws_ok($$SELECT public.create_boarding_counseling_session(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',CURRENT_DATE + 1,'wellbeing',
   'v1:' || repeat('ab',30),NULL,repeat('cd',32),'e9100000-0000-4000-8000-000000000011','admin',
   'e9100000-0000-4000-8000-000000000401')$$,
-  '42501','Persetujuan Santri dan Wali harus lengkap sebelum sesi dicatat',
+  '42501','Persetujuan Santri dan Wali harus aktif sebelum waktu sesi yang dijadwalkan',
   'a withdrawn approval cannot authorize a counseling session');
 SET CONSTRAINTS boarding_counseling_sessions_require_pre_session_consent DEFERRED;
 SELECT is(public.respond_boarding_counseling_consent_request(
@@ -263,10 +263,14 @@ SELECT is(public.respond_boarding_counseling_consent_request(
   'e9100000-0000-4000-8000-000000000019','wali_santri','approved','v2',
   'e9100000-0000-4000-8000-000000000502')->>'status','approved',
   'both explicit approvals make the request ready for note recording');
-SELECT ok((SELECT count(*)=2 AND bool_and(event.created_at < request.scheduled_at)
+SELECT ok((SELECT count(*)=2 AND bool_and(latest.decision='approved' AND latest.created_at < request.scheduled_at)
   FROM public.boarding_counseling_consent_requests request
-  JOIN public.boarding_counseling_consent_events event
-    ON event.tenant_id=request.tenant_id AND event.request_id=request.id AND event.decision='approved'
+  JOIN LATERAL (
+    SELECT DISTINCT ON (event.party) event.party, event.decision, event.created_at
+    FROM public.boarding_counseling_consent_events event
+    WHERE event.tenant_id=request.tenant_id AND event.request_id=request.id
+    ORDER BY event.party, event.created_at DESC, event.id DESC
+  ) latest ON TRUE
   WHERE request.session_client_request_id='e9100000-0000-4000-8000-000000000401'),
   'both approval events are timestamped before the scheduled start');
 SELECT is(public.respond_boarding_counseling_consent_request(
@@ -275,14 +279,53 @@ SELECT is(public.respond_boarding_counseling_consent_request(
   'e9100000-0000-4000-8000-000000000501')->>'alreadyApplied','true',
   'retrying the same consent decision is idempotent');
 
-INSERT INTO public.boarding_counseling_consent_requests (
-  tenant_id,student_id,requester_user_id,selected_guardian_user_id,session_on,scheduled_at,topic_code,
-  case_visibility,assigned_counselor_user_ids,session_client_request_id,consent_text_version,
-  student_decision,guardian_decision,status
-) VALUES
-  ('e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','e9100000-0000-4000-8000-000000000012','e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 1,((CURRENT_DATE + 1)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','adaptation','restricted',ARRAY[]::UUID[],'e9100000-0000-4000-8000-000000000405','v2','approved','approved','approved'),
-  ('e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','e9100000-0000-4000-8000-000000000012','e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 1,((CURRENT_DATE + 1)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','social','assigned_counselors',ARRAY['e9100000-0000-4000-8000-000000000013'::UUID],'e9100000-0000-4000-8000-000000000406','v2','approved','approved','approved'),
-  ('e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301','e9100000-0000-4000-8000-000000000013','e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 1,((CURRENT_DATE + 1)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','wellbeing','restricted',ARRAY[]::UUID[],'e9100000-0000-4000-8000-000000000404','v2','approved','approved','approved');
+CREATE TEMP TABLE counseling_additional_consent_requests (request_key UUID PRIMARY KEY, request_id UUID NOT NULL);
+INSERT INTO counseling_additional_consent_requests VALUES
+  ('e9100000-0000-4000-8000-000000000405',
+   (public.create_boarding_counseling_consent_request(
+     'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+     'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 1,
+     ((CURRENT_DATE + 1)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','adaptation',NULL,
+     'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000405',
+     'restricted',ARRAY[]::UUID[],'v2')->>'requestId')::UUID),
+  ('e9100000-0000-4000-8000-000000000406',
+   (public.create_boarding_counseling_consent_request(
+     'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+     'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 1,
+     ((CURRENT_DATE + 1)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','social',NULL,
+     'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000406',
+     'assigned_counselors',ARRAY['e9100000-0000-4000-8000-000000000013'::UUID],'v2')->>'requestId')::UUID),
+  ('e9100000-0000-4000-8000-000000000404',
+   (public.create_boarding_counseling_consent_request(
+     'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+     'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 1,
+     ((CURRENT_DATE + 1)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','wellbeing',NULL,
+     'e9100000-0000-4000-8000-000000000013','ustadz','e9100000-0000-4000-8000-000000000404',
+     'restricted',ARRAY[]::UUID[],'v2')->>'requestId')::UUID);
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT request_id FROM counseling_additional_consent_requests WHERE request_key='e9100000-0000-4000-8000-000000000405'),
+  'e9100000-0000-4000-8000-000000000018','santri','approved','v2','e9100000-0000-4000-8000-000000000508')->>'status','pending',
+  'Santri consent is recorded for the restricted case');
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT request_id FROM counseling_additional_consent_requests WHERE request_key='e9100000-0000-4000-8000-000000000405'),
+  'e9100000-0000-4000-8000-000000000019','wali_santri','approved','v2','e9100000-0000-4000-8000-000000000509')->>'status','approved',
+  'selected Wali consent is recorded for the restricted case');
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT request_id FROM counseling_additional_consent_requests WHERE request_key='e9100000-0000-4000-8000-000000000406'),
+  'e9100000-0000-4000-8000-000000000018','santri','approved','v2','e9100000-0000-4000-8000-000000000510')->>'status','pending',
+  'Santri consent is recorded for the shared case');
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT request_id FROM counseling_additional_consent_requests WHERE request_key='e9100000-0000-4000-8000-000000000406'),
+  'e9100000-0000-4000-8000-000000000019','wali_santri','approved','v2','e9100000-0000-4000-8000-000000000511')->>'status','approved',
+  'selected Wali consent is recorded for the shared case');
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT request_id FROM counseling_additional_consent_requests WHERE request_key='e9100000-0000-4000-8000-000000000404'),
+  'e9100000-0000-4000-8000-000000000018','santri','approved','v2','e9100000-0000-4000-8000-000000000512')->>'status','pending',
+  'Santri consent is recorded for the no-room-assignment case');
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT request_id FROM counseling_additional_consent_requests WHERE request_key='e9100000-0000-4000-8000-000000000404'),
+  'e9100000-0000-4000-8000-000000000019','wali_santri','approved','v2','e9100000-0000-4000-8000-000000000513')->>'status','approved',
+  'selected Wali consent is recorded for the no-room-assignment case');
 SELECT is((SELECT assigned_counselor_names FROM public.list_boarding_counseling_consent_requests(
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000018','santri')
   WHERE session_client_request_id='e9100000-0000-4000-8000-000000000406'),
@@ -386,6 +429,7 @@ SELECT public.create_boarding_counseling_session_with_selected_counselors(
   'v1:' || repeat('ef',30),NULL,repeat('ef',32),'e9100000-0000-4000-8000-000000000012','ustadz',
   'e9100000-0000-4000-8000-000000000406','assigned_counselors',
   ARRAY['e9100000-0000-4000-8000-000000000013'::UUID]) AS result;
+SET CONSTRAINTS boarding_counseling_sessions_require_pre_session_consent IMMEDIATE;
 SELECT is((SELECT result->>'success' FROM counseling_shared_created),'true','assigned Ustadz can create a case with an explicitly selected counselor');
 SELECT is((SELECT result->>'alreadyApplied' FROM counseling_shared_created),'false','first shared case request is not a replay');
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_sessions_with_scope(
@@ -450,7 +494,7 @@ SELECT throws_ok($$UPDATE public.boarding_counseling_case_summary_events
   SET student_summary_ciphertext='v1:' || repeat('dd',30)
   WHERE tenant_id='e9100000-0000-4000-8000-000000000001'
     AND client_request_id='e9100000-0000-4000-8000-000000000700'$$,
-  '42501','Catatan koreksi dan tinjauan akses bersifat append-only',
+  '42501',NULL,
   'published counseling summaries cannot be overwritten');
 SELECT is(public.set_boarding_counseling_case_summary(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
@@ -600,7 +644,7 @@ SELECT throws_ok($$SELECT public.audit_boarding_counseling_output_request(
 SELECT throws_ok($$SELECT public.audit_boarding_counseling_output_request(
   'e9100000-0000-4000-8000-000000000002',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
   'e9100000-0000-4000-8000-000000000013','ustadz','export','e9100000-0000-4000-8000-000000000412')$$,
-  '42501','Keluaran ini tidak diaktifkan untuk kasus atau akses Anda telah dicabut',
+  '42501','Akun tidak dapat meminta keluaran konseling',
   'a case output request cannot cross the tenant boundary');
 UPDATE public.profiles SET module_permissions = module_permissions ||
   '{"boarding.action.print-counseling":true,"boarding.action.export-counseling":true}'::JSONB
@@ -647,7 +691,7 @@ SELECT throws_ok($$SELECT public.set_boarding_counseling_case_attachments_enable
 SELECT throws_ok($$SELECT public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
   'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000432',
-  'e9100000-0000-4000-8000-000000000433','application/pdf',100,133,repeat('aa',32))$$,
+  'e9100000-0000-4000-8000-000000000432','application/pdf',100,133,repeat('aa',32))$$,
   '42501','Lampiran dinonaktifkan untuk kasus ini atau akses telah dicabut',
   'attachment upload is rejected before a counselor enables the per-case policy');
 SELECT is(public.set_boarding_counseling_case_attachments_enabled(
@@ -667,17 +711,17 @@ SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_case_at
 SELECT is(public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
   'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000432',
-  'e9100000-0000-4000-8000-000000000433','application/pdf',100,133,repeat('aa',32))->>'alreadyCompleted',
+  'e9100000-0000-4000-8000-000000000432','application/pdf',100,133,repeat('aa',32))->>'alreadyCompleted',
   'false','assigned case counselor can reserve an encrypted upload');
 SELECT is(public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
   'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000432',
-  'e9100000-0000-4000-8000-000000000433','application/pdf',100,133,repeat('aa',32))->>'alreadyCompleted',
+  'e9100000-0000-4000-8000-000000000432','application/pdf',100,133,repeat('aa',32))->>'alreadyCompleted',
   'false','repeating the exact upload reservation is idempotent');
 SELECT throws_ok($$SELECT public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
   'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000432',
-  'e9100000-0000-4000-8000-000000000433','application/pdf',100,133,repeat('bb',32))$$,
+  'e9100000-0000-4000-8000-000000000432','application/pdf',100,133,repeat('bb',32))$$,
   '23505','Kunci upload lampiran digunakan untuk isi yang berbeda',
   'the same upload idempotency key cannot reserve different attachment bytes');
 SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_attachments(

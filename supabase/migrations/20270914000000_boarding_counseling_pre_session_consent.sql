@@ -122,7 +122,8 @@ BEGIN
     AND relation.guardian_id = guardian.id AND relation.student_id = p_student_id
   JOIN public.profiles profile ON profile.tenant_id = account.tenant_id AND profile.user_id = account.user_id
   WHERE account.tenant_id = p_tenant_id AND account.status = 'active'
-    AND guardian.status IN ('active', 'aktif') AND profile.status = 'active' AND profile.role = 'wali_santri'
+    AND lower(btrim(COALESCE(guardian.status, ''))) IN ('active', 'aktif')
+    AND profile.status = 'active' AND profile.role = 'wali_santri'
   ORDER BY profile.display_name, account.user_id;
 END;
 $$;

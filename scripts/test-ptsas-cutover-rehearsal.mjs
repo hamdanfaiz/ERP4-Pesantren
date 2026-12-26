@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-26-r121.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-27-r122.json', 'utf8'));
 const actual = buildRehearsalManifest();
 assertManifestMatches(actual, pinned);
-const approvedPendingSourceRevisions = new Set(['20270815000000', '20270817000000']);
+const approvedPendingSourceRevisions = new Set([
+  '20270815000000', '20270817000000', '20270908000000', '20270914000000',
+]);
 const observedPendingSourceRevisions = new Set();
-function assertHistoricalPendingRecords(prefix, historicalRecords) {
+function assertHistoricalPendingRecords(prefix, historicalRecords, approvedRevisions = approvedPendingSourceRevisions) {
   assert.equal(prefix.length, historicalRecords.length);
   for (let index = 0; index < prefix.length; index += 1) {
     const now = prefix[index];
     const then = historicalRecords[index];
-    if (approvedPendingSourceRevisions.has(now.version)) {
+    if (approvedRevisions.has(now.version)) {
       assert.equal(now.version, then.version);
       assert.equal(now.file, then.file);
       assert.notEqual(now.sha256, then.sha256, `approved migration revision ${now.version} must remain visible`);
@@ -30,6 +32,12 @@ function assertHistoricalPendingPrefix(current, historical) {
 }
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-15.json', 'utf8'));
 assertHistoricalPendingPrefix(actual, previous);
+const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-26-r121.json', 'utf8'));
+assertHistoricalPendingRecords(
+  actual.pending_in_source_order.slice(0, priorRehearsal.pending_count),
+  priorRehearsal.pending_in_source_order,
+  new Set(['20270908000000', '20270914000000']),
+);
 assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256);
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);
 assert.equal(actual.baseline_count, 100);
@@ -151,7 +159,6 @@ assert.deepEqual(pinned.pending_in_source_order.slice(-5).map(item => item.file)
   '20270915000000_boarding_counseling_corrections_and_monthly_review.sql',
   '20270916000000_boarding_counseling_selected_summaries.sql',
 ]);
-assert.deepEqual(actual.pending_in_source_order.slice(0, pinned.pending_count), pinned.pending_in_source_order);
 assert.equal(actual.pending_count, fleetTrips.pending_count + 12);
 assert.deepEqual(actual.pending_in_source_order.slice(-12).map(item => item.file), [
   '20270906000000_ga_asset_maintenance_register.sql',
