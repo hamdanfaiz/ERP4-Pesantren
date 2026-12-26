@@ -2,12 +2,12 @@
 
 ## Head dan cakupan verifikasi
 
-Source implementasi PR #623 yang diuji adalah commit `04e322bf157aa097910737057aeb8c5a08669ed9` pada branch `codex/v2-confidential-counseling-20261224`. Commit dokumentasi sesudahnya tidak mengubah source yang diuji; penerimaan tetap hanya mencakup skenario CI pada commit implementasi tersebut.
+Source implementasi PR #623 yang diuji adalah commit `04e322bf157aa097910737057aeb8c5a08669ed9` pada branch `codex/v2-confidential-counseling-20261224`. Head PR dokumentasi saat CI dijalankan adalah `f2e30524ad43f2c5d6ed2b968116b6604ac63d32`; commit dokumentasi tidak mengubah source implementasi.
 
-- [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406977) selesai sukses. Ketiga job berhasil: instalasi NPM untuk lingkungan pelanggan, migrasi/API auth/pgTAP, serta build frontend dan Firebase bundle guard.
-- [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406998) selesai sukses pada head yang sama.
+- [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52021009596) selesai sukses. Ketiga job berhasil: instalasi NPM untuk lingkungan pelanggan, migrasi/API auth/pgTAP, serta build frontend dan Firebase bundle guard.
+- [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52021009542) selesai sukses pada head yang sama.
 
-Job database mencakup replay dan tes pgTAP, integrasi Accounting pada Supabase lokal terisolasi, API/tenant UAT sintetis untuk modul yang dikonfigurasi, tes Dapur dan laporan cetaknya di desktop/mobile, pusat dokumen dan Storage privat, desain kartu, navigasi/RBAC, serta backup dan restore database sintetis. Rincian step sukses dapat dilihat pada halaman run GitHub.
+Run pada head PR `f2e30524` selesai sukses: ketiga job database lulus, termasuk replay migrasi dan pgTAP, Accounting pada Supabase lokal terisolasi, API/tenant UAT sintetis, modul operasional, laporan Dapur desktop/mobile, pusat dokumen dan Storage privat, desain kartu, navigasi/RBAC, laporan Accounting, serta backup dan restore sintetis. Rincian langkah lulus tersedia pada halaman run GitHub.
 
 ## Batas bukti
 
