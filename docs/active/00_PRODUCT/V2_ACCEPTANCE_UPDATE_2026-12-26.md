@@ -525,7 +525,7 @@ Lulus: `test:counseling-attachment-crypto`, `test:rbac-permissions`, `test:ui-co
 
 PR #633 (`Document financial report readiness checks`) hanya mengubah `docs/active/10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md`. Head `6fdc4442a6116355135a9fbf7ba0fbf85b5d60dc` memiliki workflow Supabase database tests berstatus sukses; tidak ada review thread, dan GitHub menyatakan PR mergeable. PR di-squash merge ke `main` sebagai `3c73faf5f81eb78b89fa0d814b26e5dfa8896907`. Perubahan itu menambah langkah diagnosa UI saat laporan kosong dan larangan membuat transaksi dummy di Production; tidak mengubah aplikasi, database, atau deployment.
 
-Setelah merge PR #633, `main` berada pada `3c73faf5f81eb78b89fa0d814b26e5dfa8896907`, yang juga menjadi base PR #623 pada pemeriksaan ini. Head PR #623 saat ini `bd575c6779626078d9fb97d7b9120b020310a549`; PR masih draft dan open.
+Setelah merge PR #633, `main` berada pada `3c73faf5f81eb78b89fa0d814b26e5dfa8896907`, yang juga menjadi base PR #623 pada pemeriksaan ini. Pada saat pekerjaan CI yang dirangkum di bawah berjalan, head PR #623 adalah `bd575c6779626078d9fb97d7b9120b020310a549` dan PR masih draft serta open.
 
 ### Rehearsal migrasi lokal diperbarui — 26 Desember 2026
 
