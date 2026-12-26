@@ -35,6 +35,7 @@
     "test:api:finance-storage": "node scripts/test-finance-storage-http.mjs",
     "test:api:library-storage": "node scripts/test-library-storage-http.mjs",
     "test:api:document-center": "node scripts/test-document-center-http.mjs",
+    "test:api:printable-card-designs": "node scripts/test-printable-card-designs-uat-http.mjs",
     "test:db:backup-restore": "node scripts/test-database-backup-restore.mjs",
     "test:ptsas-data-migrations": "node scripts/test-ptsas-data-migrations.mjs",
     "test:supabase-test-environment": "node scripts/test-supabase-test-environment.mjs",
