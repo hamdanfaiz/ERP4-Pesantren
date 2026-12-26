@@ -824,7 +824,7 @@ assert.match(counselingSql, /session_read/);
 assert.doesNotMatch(counselingSql, /GRANT\s+(?:ALL|UPDATE|DELETE)\s+ON\s+TABLE\s+public\.boarding_counseling_sessions/i);
 const counselingPgtap = readFileSync(new URL('../supabase/tests/boarding_counseling_privacy.test.sql', import.meta.url), 'utf8');
 assert.match(counselingPgtap, /foreign tenant student cannot receive a session/);
-assert.match(counselingPgtap, /another assigned Ustadz cannot read the first counselor/);
+assert.match(counselingPgtap, /another Ustadz in the same room cannot read the first counselor/);
 assert.match(counselingPgtap, /session_read/);
 
 console.log('Supabase migration preflight logic passed: version/name/SQL lineage comparison, safe SQL parsing, duplicate/unknown versions, TLS enforcement, and read-only SQL.');

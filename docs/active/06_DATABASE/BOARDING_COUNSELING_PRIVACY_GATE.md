@@ -1,6 +1,6 @@
 # Gerbang privasi konseling Asrama
 
-Status: **source lokal diperbarui; lint, build, RBAC, dan pemeriksaan autentikasi API lokal lulus; runtime nonaktif; pgTAP, CI head terbaru, dan UAT implementasi baru belum terverifikasi; belum siap untuk production**.
+Status: **CI lint, build, pgTAP, dan replay migrasi sintetis lulus pada head PR #623 `87c0a20034c1dfa1a0ab1cae150eec2f5745921c`; runtime tetap nonaktif; perubahan tambahan pada worktree lokal, UAT konseling, pemulihan kunci, serta alur portal belum selesai; belum siap untuk production**.
 
 Kebijakan lembaga diperbarui pada 25 Desember 2026. Implementasi lokal kini mendukung dua cakupan akses yang dipilih per sesi oleh Ustadz/konselor yang ditugaskan. Fitur tetap nonaktif dan belum siap untuk production; beberapa keputusan kebijakan dan UAT masih terbuka.
 
@@ -24,7 +24,7 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 
 ## Keputusan lembaga yang sudah diterima
 
-- **Akses staf:** konselor yang ditugaskan, Admin, dan SuperAdmin boleh mencatat/membaca, dibatasi tenant dan izin rinci per akun.
+- **Akses catatan mentah per kasus:** konselor pencatat dan konselor lain yang ditunjuk satu per satu pada kasus tersebut boleh membaca sesuai izin rinci. Jabatan, unit, atau kelompok konselor tidak memberi akses otomatis. Admin dan SuperAdmin tetap dapat membaca dalam tenant aktif jika memiliki izin rinci.
 - **Eskalasi mendesak:** tidak ada akses darurat otomatis di aplikasi. Pimpinan lembaga tertinggi dan orang tua dihubungi melalui kanal eksternal.
 - **Persetujuan penghapusan:** Admin dan SuperAdmin menyetujui penghapusan. Keputusan ini belum menetapkan kapan record memenuhi syarat dihapus.
 - **Audit:** Admin dan SuperAdmin bertanggung jawab meninjau riwayat akses. Frekuensi peninjauan belum ditentukan.
@@ -52,8 +52,8 @@ Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lemba
 
 ## Gerbang teknis berikutnya
 
-1. Jalankan migrasi dan pgTAP hanya pada database lokal/tenant uji terisolasi; jangan menerapkan ke VQE atau PTSAS tanpa persetujuan terpisah. Preflight lokal belum dapat dijalankan karena `psql` tidak tersedia.
-2. Lint TypeScript, build production, tes RBAC/enkripsi/tamper, autentikasi route privat, dan pengecualian skema internal sudah lulus secara lokal. PgTAP untuk tenant isolation, kelayakan konselor, penunjukan/pencabutan, izin terkini, audit akses, dan batas ukuran masih menunggu Supabase CLI/Postgres lokal; CI untuk head terbaru juga masih harus dilihat.
+1. Migrasi, pgTAP, dan replay pada data sintetis terisolasi lulus pada head PR #623 `87c0a20034c1dfa1a0ab1cae150eec2f5745921c`: [CI database run 4167](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51758653900) dan [CI replay run 346](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51758653895). Ini bukan penerapan ke VQE/PTSAS atau bukti pemulihan Production.
+2. Tes tambahan yang ada di worktree aktif sesudah head tersebut perlu dijalankan terhadap cabang tersinkron; runtime staging dan UAT lembaga belum terverifikasi.
 3. Periksa backup/restore terisolasi dan pemulihan kedua kunci khusus tanpa menampilkan nilai kunci.
 4. Lakukan UAT dengan fixture sintetis, tanpa catatan pribadi nyata.
 5. Terapkan alur Santri/Wali setelah kebijakan lengkap; uji semua kombinasi role, izin, tenant, dan klasifikasi. Lampiran/cetak/ekspor perlu implementasi terpisah dengan kontrol per kasus sebelum dapat diuji.
