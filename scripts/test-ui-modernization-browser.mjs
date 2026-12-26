@@ -1,209 +1,1 @@
-import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const chrome = [process.env.CHROME_BIN, "/usr/bin/google-chrome", "/usr/bin/chromium",
-  ...[process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].filter(Boolean)
-    .map(p => path.join(p, "Google", "Chrome", "Application", "chrome.exe"))].find(p => p && existsSync(p));
-assert.ok(chrome, "Chrome diperlukan untuk pengujian antarmuka.");
-const mocks = { name: "fixture-mocks", setup(build) {
-  build.onResolve({ filter: /\.ttf\?url$/ }, () => ({ path: "font", namespace: "fixture" }));
-  build.onResolve({ filter: /(?:contexts\/AuthContext|hooks\/useSystemSettings)$/ }, args =>
-    ({ path: args.path.includes("AuthContext") ? "auth" : "settings", namespace: "fixture" }));
-  build.onLoad({ filter: /.*/, namespace: "fixture" }, args => ({
-    loader: "js",
-    contents: args.path === "font" ? 'export default "/font.ttf"' : args.path === "auth"
-      ? 'export const useAuth=()=>({role:"Admin",user:{uid:"test",name:"Admin Uji",email:"admin@example.invalid",tenantName:"Pesantren Uji"},logout:()=>{window.fixtureLoggedOut=true}})'
-      : 'export const useSystemSettings=()=>({getUserAllowedModules:()=>["dashboard","master-data","users","settings","ppdb","cbt","tahfidz","boarding","academic","lms","library","finance","communication","healthcare","cooperative","laundry","enterprise","erp","hris","ga","document","alumni","crm","donation","marketplace","intelligence"]})'
-  }));
-} };
-const bundle = await build({ stdin: { resolveDir: root, loader: "tsx", contents: `
-  import React,{useRef,useState} from "react"; import {createRoot} from "react-dom/client";
-  import {Sidebar} from "./src/components/Sidebar"; import {HeaderAccountMenu} from "./src/components/HeaderAccountMenu";
-  import {ConnectionProvider} from "./src/contexts/ConnectionContext"; import {ConnectionIndicator} from "./src/components/ConnectionIndicator";
-  import {PageReportActions} from "./src/components/PageReportActions"; import {MasterDataExchange} from "./src/components/MasterDataExchange";
-  import {FrontendOverview} from "./src/pages/FrontendOverview";
-  function Fixture(){ const ref=useRef(null);const [mobile,setMobile]=useState(false);const [exchange,setExchange]=useState(false);
-    const [landing,setLanding]=useState(false);
-    if(landing)return <FrontendOverview branding={{logoUrl:"",schoolName:"Pesantren Uji"}} onLoginClick={()=>setLanding(false)} />;
-    return <ConnectionProvider><div style={{display:"flex",height:"100vh"}}><Sidebar activeModule="dashboard" onNavigate={id=>window.fixtureModule=id}
-      mobileOpen={mobile} onCloseMobile={()=>setMobile(false)} /><div><header><button id="mobile" onClick={()=>setMobile(true)}>Navigasi</button>
-      <ConnectionIndicator/><HeaderAccountMenu/><button id="exchange" onClick={()=>setExchange(true)}>Pertukaran</button>
-      <button id="landing" onClick={()=>setLanding(true)}>Beranda</button></header>
-      <PageReportActions root={ref} moduleName="Dashboard"/><div ref={ref}><h2>Daftar</h2>
-      <table><thead><tr><th>Nama</th><th>Aksi</th></tr></thead><tbody><tr><td>Santri Uji</td><td><button>Ubah</button></td></tr></tbody></table></div></div>
-      {exchange&&<MasterDataExchange canImportStudents canExportStudents importStructures={["Gedung"]} exportStructures={[]}
-       onClose={()=>setExchange(false)} onTransfer={(mode,dataset)=>{window.fixtureTransfer=[mode,dataset];setExchange(false)}}/>}</div></ConnectionProvider>
-  } createRoot(document.getElementById("app")).render(<Fixture/>);` }, bundle: true, write: false, platform: "browser", plugins: [mocks] });
-const styles = readFileSync(path.join(root, "src/index.css"), "utf8");
-const css = styles.split(".erp-public-v2")[1].split(".erp-sidebar-slot")[0];
-const legacyLandingCss = styles.split("/* Public landing page styling */")[1].split("/* Shared ERP4 design primitives")[0];
-const shellCss = styles.split("/* Floating application navigation */")[1].split("/* ERP4 shared design system */")[0];
-let ready = true;
-const server = createServer((req, res) => {
-  if (req.url === "/assets/pesantren-campus-banner.jpg") return res.writeHead(200, { "Content-Type": "image/jpeg" }).end(readFileSync(path.join(root, "src/assets/pesantren-campus-banner.jpg")));
-  if (req.url === "/health/ready") return res.writeHead(ready ? 200 : 503, { "Content-Type": "application/json" }).end(JSON.stringify({ status: ready ? "ready" : "unavailable" }));
-  if (req.url === "/control/offline" || req.url === "/control/online") { ready = req.url.endsWith("/online"); return res.end("ok"); }
-  if (req.url === "/app.js") return res.writeHead(200, { "Content-Type": "application/javascript" }).end(bundle.outputFiles[0].contents);
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><html><head><style>
-  :root{--erp-text:#172b25;--erp-text-muted:#53675e;--erp-surface:#fff;--erp-surface-subtle:#e9f0ec;--erp-border:#cbd5ce;--erp-brand:#08775c;--erp-focus:#08775c}
-  *{box-sizing:border-box}body{margin:0;background:#e7f0eb;font:14px system-ui}button{cursor:pointer;border:0;background:none;color:inherit;font:inherit} .erp-public-v2${css} @layer components { ${legacyLandingCss} } ${shellCss}</style></head>
-  <body><div id="app"></div><script src="/app.js"></script></body></html>`);
-});
-await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const profile = mkdtempSync(path.join(tmpdir(), "erp4-ui-browser-"));
-const browser = spawn(chrome, [...(process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : []),
-  "--headless=new", "--disable-background-networking", "--no-first-run", "--remote-debugging-address=127.0.0.1",
-  "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"], { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
-let browserDiagnostic = "";
-browser.stderr?.on("data", chunk => { browserDiagnostic = (browserDiagnostic + chunk.toString()).slice(-2000); });
-browser.on("error", error => { browserDiagnostic += error.message; });
-const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
-let socket;
-let testError;
-try {
-  const active = path.join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 600 && !existsSync(active); i++) {
-    if ((browser.exitCode !== null && browser.exitCode !== 0) || browserDiagnostic.includes("spawn ")) {
-      throw new Error(`Browser exited before DevTools started (${browser.exitCode}): ${browserDiagnostic.trim() || "no diagnostics"}`);
-    }
-    await delay(100);
-  }
-  assert.ok(existsSync(active), "Browser DevTools tidak siap dalam 60 detik. " + (browserDiagnostic.trim() || "Tidak ada diagnostik browser."));
-  const port = readFileSync(active, "utf8").split(/\r?\n/)[0];
-  const tab = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
-  socket = new WebSocket(tab.webSocketDebuggerUrl);
-  await new Promise((resolve, reject) => { socket.addEventListener("open", resolve, { once: true }); socket.addEventListener("error", reject, { once: true }); });
-  let sequence = 0; const pending = new Map();
-  socket.addEventListener("message", event => { const message = JSON.parse(event.data), item = pending.get(message.id);
-    if (!item) return; pending.delete(message.id); clearTimeout(item.timer); message.error ? item.reject(new Error(message.error.message)) : item.resolve(message.result); });
-  const command = (method, params = {}) => new Promise((resolve, reject) => { const id = ++sequence;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error(method + " timeout")); }, 10000);
-    pending.set(id, { resolve, reject, timer }); socket.send(JSON.stringify({ id, method, params })); });
-  const evaluate = async expression => { const result = await command("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text); return result.result?.value; };
-  const waitFor = async expression => { for (let i = 0; i < 100; i++) { if (await evaluate(expression)) return; await delay(100); } throw Error("Gagal: " + expression); };
-  await command("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-  await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
-  await waitFor("!!document.querySelector('.erp-connection-button.is-online')");
-  await evaluate("document.querySelector('.erp-sidebar-toggle').click()");
-  await waitFor("document.querySelector('.erp-sidebar-slot').classList.contains('is-collapsed')");
-  await evaluate("document.querySelector('.erp-sidebar-toggle').click(); document.querySelector('[aria-label=\"Master Data\"]').click()");
-  assert.equal(await evaluate("window.fixtureModule"), "master-data");
-  await evaluate("document.querySelector('.erp-account-trigger').click()");
-  await waitFor("document.querySelector('.erp-account-popover').textContent.includes('Admin Uji')");
-  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
-  await waitFor("!document.querySelector('.erp-account-popover')");
-  await evaluate("fetch('/control/offline').then(()=>window.dispatchEvent(new Event('online')))");
-  await waitFor("!!document.querySelector('.erp-connection-button.is-offline')");
-  await evaluate("fetch('/control/online').then(()=>window.dispatchEvent(new Event('online')))");
-  await waitFor("!!document.querySelector('.erp-connection-button.is-online')");
-  await waitFor("!!document.querySelector('.erp-page-report')");
-  await evaluate("document.querySelector('.erp-page-report summary').click(); new MutationObserver(()=>{const f=document.querySelector('iframe');if(f)f.contentWindow.print=()=>{window.fixturePrinted=f.contentDocument.body.textContent}}).observe(document.body,{childList:true}); document.querySelector('.erp-page-report button').click()");
-  await waitFor("!!window.fixturePrinted");
-  assert.match(await evaluate("window.fixturePrinted"), /Santri Uji/);
-  assert.doesNotMatch(await evaluate("window.fixturePrinted"), /Ubah/);
-  await evaluate("document.querySelector('#exchange').click()");
-  await waitFor("!!document.querySelector('[role=dialog]')");
-  await evaluate("document.querySelector('[role=dialog] select').value='Gedung'; document.querySelector('[role=dialog] select').dispatchEvent(new Event('change',{bubbles:true}));");
-  await evaluate("[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent.includes('Pilih berkas')).click()");
-  await waitFor("!!window.fixtureTransfer");
-  assert.deepEqual(await evaluate("window.fixtureTransfer"), ["import", "Gedung"]);
-  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
-  await evaluate("document.querySelector('#mobile').click()");
-  await waitFor("document.querySelector('.erp-sidebar-slot').classList.contains('is-mobile-open')");
-  await evaluate("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
-  await waitFor("!document.querySelector('.erp-sidebar-slot').classList.contains('is-mobile-open')");
-  await evaluate("document.querySelector('#landing').click()");
-  await waitFor("!!document.querySelector('.erp-public-hero')");
-  assert.match(await evaluate("document.querySelector('.erp-public-hero h1').textContent"), /Rabbani/);
-  await waitFor("!!document.querySelector('.erp-public-preview .erp-preview-screen')");
-  assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).display"), "grid");
-  assert.match(await evaluate("document.querySelector('.erp-public-preview figcaption').textContent"), /Pratinjau/);
-  assert.match(await evaluate("getComputedStyle(document.querySelector('.erp-public-banner')).backgroundImage"), /pesantren-campus-banner/);
-  assert.equal(await evaluate("document.querySelector('.erp-public-banner').getBoundingClientRect().top"), 0);
-  assert.equal(await evaluate("document.querySelector('.erp-public-header').getBoundingClientRect().height"), 72);
-  assert.equal(await evaluate("document.querySelectorAll('.erp-preview-stack .erp-preview-screen').length"), 3);
-  assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).borderRadius"), "1px");
-  await evaluate("window.scrollTo(0, 300)");
-  await waitFor("document.querySelector('.erp-public-header').classList.contains('is-scrolled')");
-  assert.equal(await evaluate("Math.round(document.querySelector('.erp-public-header').getBoundingClientRect().top)"), 0);
-  await evaluate("window.scrollTo(0, 0)");
-  await waitFor("!document.querySelector('.erp-public-header').classList.contains('is-scrolled')");
-  assert.equal(await evaluate("!!document.querySelector('.erp-preview-browser')"), false);
-  assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).transform"), "none");
-  const registrationStyle = await evaluate(`(() => {
-    const button = document.querySelector('.erp-public-register');
-    const style = getComputedStyle(button);
-    const highlight = getComputedStyle(button, '::before');
-    return {
-      background: style.backgroundImage,
-      shadow: style.boxShadow,
-      textShadow: style.textShadow,
-      transition: style.transitionProperty,
-      highlightBackground: highlight.backgroundImage,
-      highlightPosition: highlight.position,
-    };
-  })()`);
-  assert.match(registrationStyle.background, /linear-gradient/);
-  assert.match(registrationStyle.shadow, /inset/);
-  assert.match(registrationStyle.shadow, /0px 4px 0px/);
-  assert.match(registrationStyle.textShadow, /rgb|rgba/);
-  assert.match(registrationStyle.transition, /transform/);
-  assert.match(registrationStyle.highlightBackground, /linear-gradient/);
-  assert.equal(registrationStyle.highlightPosition, "absolute");
-  await evaluate("document.documentElement.classList.add('dark')");
-  assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-public-hero h1')).color"), "rgb(20, 56, 44)");
-  if (process.env.ERP4_UI_SCREENSHOT_PATH) {
-    await command("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-    await delay(500);
-    const capture = await command("Page.captureScreenshot", { format: "png" });
-    writeFileSync(process.env.ERP4_UI_SCREENSHOT_PATH, Buffer.from(capture.data, "base64"));
-  }
-  console.log("Uji navigasi, koneksi, akun, cetak, pertukaran data, dan landing page lulus.");
-} catch (error) {
-  testError = error;
-} finally {
-  if (socket?.readyState === WebSocket.OPEN) {
-    const socketClosed = new Promise(resolve => {
-      if (socket.readyState === WebSocket.CLOSED) resolve();
-      else socket.addEventListener("close", resolve, { once: true });
-    });
-    try { socket.send(JSON.stringify({ id: 999999, method: "Browser.close" })); } catch {}
-    await Promise.race([socketClosed, delay(3000)]);
-  }
-  socket?.close();
-  const browserExit = new Promise(resolve => {
-    if (browser.exitCode !== null || browser.signalCode !== null) resolve();
-    else browser.once("exit", resolve);
-  });
-  if (browser.exitCode === null && browser.signalCode === null) {
-    if (process.platform === "win32" && browser.pid) {
-      const stopped = spawnSync("taskkill.exe", ["/PID", String(browser.pid), "/T", "/F"], { windowsHide: true, encoding: "utf8" });
-      if (stopped.error) browser.kill();
-    } else browser.kill();
-  }
-  await Promise.race([browserExit, delay(5000)]);
-  await new Promise(resolve => server.close(resolve));
-  await delay(500);
-  const resolvedProfile = path.resolve(profile);
-  assert.equal(path.dirname(resolvedProfile), path.resolve(tmpdir()));
-  assert.ok(path.basename(resolvedProfile).startsWith("erp4-ui-browser-"));
-  let cleanupError;
-  for (let attempt = 0; attempt < 10; attempt++) {
-    try { rmSync(resolvedProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); cleanupError = undefined; break; }
-    catch (error) {
-      cleanupError = error;
-      if (process.platform !== "win32" || !["EPERM", "EBUSY", "ENOTEMPTY"].includes(error?.code)) break;
-      await delay(250);
-    }
-  }
-  if (cleanupError && !testError) throw cleanupError;
-}
-if (testError) throw testError;
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíç®=N‹Z–‹­¦ëeŠw¬Õ¥µÁ½ÉÐ…ÍÍ•ÉÐ™É½´€‰¹½‘”é…ÍÍ•ÉÐ½ÍÑÉ¥Ðˆì4)¥µÁ½ÉÐìÍÁ…Ý¸°ÍÁ…Ý¹Må¹Œô™É½´€‰¹½‘”é¡¥±‘}ÁÉ½•ÍÌˆì4)¥µÁ½ÉÐìÉ•…Ñ•M•ÉÙ•Èô™É½´€‰¹½‘”é¡ÑÑÀˆì4)¥µÁ½ÉÐì•á¥ÍÑÍMå¹Œ°µ­‘Ñ•µÁMå¹Œ°É•…‘¥±•Må¹Œ°ÉµMå¹Œ°ÝÉ¥Ñ•¥±•Må¹Œô™É½´€‰¹½‘”é™Ìˆì4)¥µÁ½ÉÐìÑµÁ‘¥Èô™É½´€‰¹½‘”é½Ìˆì4)¥µÁ½ÉÐÁ…Ñ ™É½´€‰¹½‘”éÁ…Ñ ˆì4)¥µÁ½ÉÐì™¥±•UI1Q½A…Ñ ô™É½´€‰¹½‘”éÕÉ°ˆì4)¥µÁ½ÉÐì‰Õ¥±ô™É½´€‰•Í‰Õ¥±ˆì4(4)½¹ÍÐÉ½½Ð€ôÁ…Ñ ¹É•Í½±Ù”¡Á…Ñ ¹‘¥É¹…µ”¡™¥±•UI1Q½A…Ñ ¡¥µÁ½ÉÐ¹µ•Ñ„¹ÕÉ°¤¤°€ˆ¸¸ˆ¤ì4)½¹ÍÐ¡É½µ”€ômÁÉ½•ÍÌ¹•¹Ø¹!I=5}	%8°€ˆ½ÕÍÈ½‰¥¸½½½±”µ¡É½µ”ˆ°€ˆ½ÕÍÈ½‰¥¸½¡É½µ¥Õ´ˆ°4(€€¸¸¹mÁÉ½•ÍÌ¹•¹Ø¹AÉ½É…µ¥±•Ì°ÁÉ½•ÍÌ¹•¹Ùl‰AÉ½É…µ¥±•Ì¡ààØ¤‰ut¹™¥±Ñ•È¡	½½±•…¸¤4(€€€€¹µ…À¡À€ôøÁ…Ñ ¹©½¥¸¡À°€‰½½±”ˆ°€‰¡É½µ”ˆ°€‰ÁÁ±¥…Ñ¥½¸ˆ°€‰¡É½µ”¹•á”ˆ¤¥t¹™¥¹¡À€ôøÀ€˜˜•á¥ÍÑÍMå¹Œ¡À¤¤ì4)…ÍÍ•ÉÐ¹½¬¡¡É½µ”°€‰¡É½µ”‘¥Á•É±Õ­…¸Õ¹ÑÕ¬Á•¹Õ©¥…¸…¹Ñ…ÉµÕ­„¸ˆ¤ì4)½¹ÍÐµ½­Ì€ôì¹…µ”è€‰™¥áÑÕÉ”µµ½­Ìˆ°Í•ÑÕÀ¡‰Õ¥±¤ì4(€‰Õ¥±¹½¹I•Í½±Ù”¡ì™¥±Ñ•Èè€½p¹ÑÑ™pýÕÉ°¼ô°€ ¤€ôø€¡ìÁ…Ñ è€‰™½¹Ðˆ°¹…µ•ÍÁ…”è€‰™¥áÑÕÉ”ˆô¤¤ì4(€‰Õ¥±¹½¹I•Í½±Ù”¡ì™¥±Ñ•Èè€¼ üé½¹Ñ•áÑÍp½ÕÑ¡½¹Ñ•áÑñ¡½½­Íp½ÕÍ•MåÍÑ•µM•ÑÑ¥¹Ì¤¼ô°…ÉÌ€ôø4(€€€€¡ìÁ…Ñ è…ÉÌ¹Á…Ñ ¹¥¹±Õ‘•Ì ‰ÕÑ¡½¹Ñ•áÐˆ¤€ü€‰…ÕÑ ˆ€è€‰Í•ÑÑ¥¹Ìˆ°¹…µ•ÍÁ…”è€‰™¥áÑÕÉ”ˆô¤¤ì4(€‰Õ¥±¹½¹1½…¡ì™¥±Ñ•Èè€¼¸¨¼°¹…µ•ÍÁ…”è€‰™¥áÑÕÉ”ˆô°…ÉÌ€ôø€¡ì4(€€€±½…‘•Èè€‰©Ìˆ°4(€€€½¹Ñ•¹ÑÌè…ÉÌ¹Á…Ñ €ôôô€‰™½¹Ðˆ€ü€•áÁ½ÉÐ‘•™…Õ±Ð€ˆ½™½¹Ð¹ÑÑ˜ˆœ€è…ÉÌ¹Á…Ñ €ôôô€‰…ÕÑ ˆ4(€€€€€€ü€•áÁ½ÉÐ½¹ÍÐÕÍ•ÕÑ ô ¤ôø¡íÉ½±”è‰‘µ¥¸ˆ±ÕÍ•ÈéíÕ¥è‰Ñ•ÍÐˆ±¹…µ”è‰‘µ¥¸U©¤ˆ±•µ…¥°è‰…‘µ¥¹•á…µÁ±”¹¥¹Ù…±¥ˆ±Ñ•¹…¹Ñ9…µ”è‰A•Í…¹ÑÉ•¸U©¤‰ô±±½½ÕÐè ¤ôùíÝ¥¹‘½Ü¹™¥áÑÕÉ•1½•‘=ÕÐõÑÉÕ•õô¤œ4(€€€€€€è€•áÁ½ÉÐ½¹ÍÐÕÍ•MåÍÑ•µM•ÑÑ¥¹Ìô ¤ôø¡í•ÑUÍ•É±±½Ý•‘5½‘Õ±•Ìè ¤ôùl‰‘…Í¡‰½…Éˆ°‰µ…ÍÑ•Èµ‘…Ñ„ˆ°‰ÕÍ•ÉÌˆ°‰Í•ÑÑ¥¹Ìˆ°‰ÁÁ‘ˆˆ°‰‰Ðˆ°‰Ñ…¡™¥‘èˆ°‰‰½…É‘¥¹œˆ°‰……‘•µ¥Œˆ°‰±µÌˆ°‰±¥‰É…Éäˆ°‰™¥¹…¹”ˆ°‰½µµÕ¹¥…Ñ¥½¸ˆ°‰¡•…±Ñ¡…É”ˆ°‰½½Á•É…Ñ¥Ù”ˆ°‰±…Õ¹‘Éäˆ°‰•¹Ñ•ÉÁÉ¥Í”ˆ°‰•ÉÀˆ°‰¡É¥Ìˆ°‰„ˆ°‰‘½Õµ•¹Ðˆ°‰…±Õµ¹¤ˆ°‰É´ˆ°‰‘½¹…Ñ¥½¸ˆ°‰µ…É­•ÑÁ±…”ˆ°‰¥¹Ñ•±±¥•¹”‰uô¤œ4(€ô¤¤ì4)ôôì4)½¹ÍÐ‰Õ¹‘±”€ô…Ý…¥Ð‰Õ¥±¡ìÍÑ‘¥¸èìÉ•Í½±Ù•¥ÈèÉ½½Ð°±½…‘•Èè€‰ÑÍàˆ°½¹Ñ•¹ÑÌè€4(€¥µÁ½ÉÐI•…Ð±íÕÍ•I•˜±ÕÍ•MÑ…Ñ•ô™É½´€‰É•…Ðˆì¥µÁ½ÉÐíÉ•…Ñ•I½½Ñô™É½´€‰É•…Ðµ‘½´½±¥•¹Ðˆì4(€¥µÁ½ÉÐíM¥‘•‰…Éô™É½´€ˆ¸½ÍÉŒ½½µÁ½¹•¹ÑÌ½M¥‘•‰…Èˆì¥µÁ½ÉÐí!•…‘•É½Õ¹Ñ5•¹Õô™É½´€ˆ¸½ÍÉŒ½½µÁ½¹•¹ÑÌ½!•…‘•É½Õ¹Ñ5•¹Ôˆì4(€¥µÁ½ÉÐí½¹¹•Ñ¥½¹AÉ½Ù¥‘•Éô™É½´€ˆ¸½ÍÉŒ½½¹Ñ•áÑÌ½½¹¹•Ñ¥½¹½¹Ñ•áÐˆì¥µÁ½ÉÐí½¹¹•Ñ¥½¹%¹‘¥…Ñ½Éô™É½´€ˆ¸½ÍÉŒ½½µÁ½¹•¹ÑÌ½½¹¹•Ñ¥½¹%¹‘¥…Ñ½Èˆì4(€¥µÁ½ÉÐíA…•I•Á½ÉÑÑ¥½¹Íô™É½´€ˆ¸½ÍÉŒ½½µÁ½¹•¹ÑÌ½A…•I•Á½ÉÑÑ¥½¹Ìˆì¥µÁ½ÉÐí5…ÍÑ•É…Ñ…á¡…¹•ô™É½´€ˆ¸½ÍÉŒ½½µÁ½¹•¹ÑÌ½5…ÍÑ•É…Ñ…á¡…¹”ˆì4(€¥µÁ½ÉÐíÉ½¹Ñ•¹‘=Ù•ÉÙ¥•Ýô™É½´€ˆ¸½ÍÉŒ½Á…•Ì½É½¹Ñ•¹‘=Ù•ÉÙ¥•Üˆì4(€™Õ¹Ñ¥½¸¥áÑÕÉ” ¥ì½¹ÍÐÉ•˜õÕÍ•I•˜¡¹Õ±°¤í½¹ÍÐmµ½‰¥±”±Í•Ñ5½‰¥±•tõÕÍ•MÑ…Ñ”¡™…±Í”¤í½¹ÍÐm•á¡…¹”±Í•Ñá¡…¹•tõÕÍ•MÑ…Ñ”¡™…±Í”¤ì4(€€€½¹ÍÐm±…¹‘¥¹œ±Í•Ñ1…¹‘¥¹tõÕÍ•MÑ…Ñ”¡™…±Í”¤ì4(€€€¥˜¡±…¹‘¥¹œ¥É•ÑÕÉ¸€ñÉ½¹Ñ•¹‘=Ù•ÉÙ¥•Ü‰É…¹‘¥¹œõíí±½½UÉ°èˆˆ±Í¡½½±9…µ”è‰A•Í…¹ÑÉ•¸U©¤‰õô½¹1½¥¹±¥¬õì ¤ôùÍ•Ñ1…¹‘¥¹œ¡™…±Í”¥ô€¼øì4(€€€É•ÑÕÉ¸€ñ½¹¹•Ñ¥½¹AÉ½Ù¥‘•Èøñ‘¥ØÍÑå±”õíí‘¥ÍÁ±…äè‰™±•àˆ±¡•¥¡ÐèˆÄÀÁÙ ‰õôøñM¥‘•‰…È…Ñ¥Ù•5½‘Õ±”ô‰‘…Í¡‰½…Éˆ½¹9…Ù¥…Ñ”õí¥ôùÝ¥¹‘½Ü¹™¥áÑÕÉ•5½‘Õ±”õ¥‘ô4(€€€€€µ½‰¥±•=Á•¸õíµ½‰¥±•ô½¹±½Í•5½‰¥±”õì ¤ôùÍ•Ñ5½‰¥±”¡™…±Í”¥ô€¼øñ‘¥Øøñ¡•…‘•Èøñ‰ÕÑÑ½¸¥ô‰µ½‰¥±”ˆ½¹±¥¬õì ¤ôùÍ•Ñ5½‰¥±”¡ÑÉÕ”¥ôù9…Ù¥…Í¤ð½‰ÕÑÑ½¸ø4(€€€€€€ñ½¹¹•Ñ¥½¹%¹‘¥…Ñ½È¼øñ!•…‘•É½Õ¹Ñ5•¹Ô¼øñ‰ÕÑÑ½¸¥ô‰•á¡…¹”ˆ½¹±¥¬õì ¤ôùÍ•Ñá¡…¹”¡ÑÉÕ”¥ôùA•ÉÑÕ­…É…¸ð½‰ÕÑÑ½¸ø4(€€€€€€ñ‰ÕÑÑ½¸¥ô‰±…¹‘¥¹œˆ½¹±¥¬õì ¤ôùÍ•Ñ1…¹‘¥¹œ¡ÑÉÕ”¥ôù	•É…¹‘„ð½‰ÕÑÑ½¸øð½¡•…‘•Èø4(€€€€€€ñA…•I•Á½ÉÑÑ¥½¹ÌÉ½½ÐõíÉ•™ôµ½‘Õ±•9…µ”ô‰…Í¡‰½…Éˆ¼øñ‘¥ØÉ•˜õíÉ•™ôøñ Èù…™Ñ…Èð½ Èø4(€€€€€€ñÑ…‰±”øñÑ¡•…øñÑÈøñÑ ù9…µ„ð½Ñ øñÑ ù­Í¤ð½Ñ øð½ÑÈøð½Ñ¡•…øñÑ‰½‘äøñÑÈøñÑùM…¹ÑÉ¤U©¤ð½ÑøñÑøñ‰ÕÑÑ½¸ùU‰… ð½‰ÕÑÑ½¸øð½Ñøð½ÑÈøð½Ñ‰½‘äøð½Ñ…‰±”øð½‘¥Øøð½‘¥Øø4(€€€€€í•á¡…¹”˜˜ñ5…ÍÑ•É…Ñ…á¡…¹”…¹%µÁ½ÉÑMÑÕ‘•¹ÑÌ…¹áÁ½ÉÑMÑÕ‘•¹ÑÌ¥µÁ½ÉÑMÑÉÕÑÕÉ•Ìõíl‰•‘Õ¹œ‰uô•áÁ½ÉÑMÑÉÕÑÕÉ•Ìõímuô4(€€€€€€½¹±½Í”õì ¤ôùÍ•Ñá¡…¹”¡™…±Í”¥ô½¹QÉ…¹Í™•Èõì¡µ½‘”±‘…Ñ…Í•Ð¤ôùíÝ¥¹‘½Ü¹™¥áÑÕÉ•QÉ…¹Í™•Èõmµ½‘”±‘…Ñ…Í•ÑtíÍ•Ñá¡…¹”¡™…±Í”¥õô¼ùôð½‘¥Øøð½½¹¹•Ñ¥½¹AÉ½Ù¥‘•Èø4(€ôÉ•…Ñ•I½½Ð¡‘½Õµ•¹Ð¹•Ñ±•µ•¹Ñ	å% ‰…ÁÀˆ¤¤¹É•¹‘•È ñ¥áÑÕÉ”¼ø¤í€ô°‰Õ¹‘±”èÑÉÕ”°ÝÉ¥Ñ”è™…±Í”°Á±…Ñ™½É´è€‰‰É½ÝÍ•Èˆ°Á±Õ¥¹Ìèmµ½­Ítô¤ì4)½¹ÍÐÍÑå±•Ì€ôÉ•…‘¥±•Må¹Œ¡Á…Ñ ¹©½¥¸¡É½½Ð°€‰ÍÉŒ½¥¹‘•à¹ÍÌˆ¤°€‰ÕÑ˜àˆ¤ì4)½¹ÍÐÍÌ€ôÍÑå±•Ì¹ÍÁ±¥Ð ˆ¹•ÉÀµÁÕ‰±¥ŒµØÈˆ¥lÅt¹ÍÁ±¥Ð ˆ¹•ÉÀµÍ¥‘•‰…ÈµÍ±½Ðˆ¥lÁtì4)½¹ÍÐ±•…å1…¹‘¥¹ÍÌ€ôÍÑå±•Ì¹ÍÁ±¥Ð ˆ¼¨AÕ‰±¥Œ±…¹‘¥¹œÁ…”ÍÑå±¥¹œ€¨¼ˆ¥lÅt¹ÍÁ±¥Ð ˆ¼¨M¡…É•I@Ð‘•Í¥¸ÁÉ¥µ¥Ñ¥Ù•Ìˆ¥lÁtì4)½¹ÍÐÍ¡•±±ÍÌ€ôÍÑå±•Ì¹ÍÁ±¥Ð ˆ¼¨±½…Ñ¥¹œ…ÁÁ±¥…Ñ¥½¸¹…Ù¥…Ñ¥½¸€¨¼ˆ¥lÅt¹ÍÁ±¥Ð ˆ¼¨I@ÐÍ¡…É•‘•Í¥¸ÍåÍÑ•´€¨¼ˆ¥lÁtì4)±•ÐÉ•…‘ä€ôÑÉÕ”ì4)½¹ÍÐÍ•ÉÙ•È€ôÉ•…Ñ•M•ÉÙ•È ¡É•Ä°É•Ì¤€ôøì4(€¥˜€¡É•Ä¹ÕÉ°€ôôô€ˆ½…ÍÍ•ÑÌ½Á•Í…¹ÑÉ•¸µ…µÁÕÌµ‰…¹¹•È¹©Áœˆ¤É•ÑÕÉ¸É•Ì¹ÝÉ¥Ñ•!•… ÈÀÀ°ì€‰½¹Ñ•¹ÐµQåÁ”ˆè€‰¥µ…”½©Á•œˆô¤¹•¹¡É•…‘¥±•Må¹Œ¡Á…Ñ ¹©½¥¸¡É½½Ð°€‰ÍÉŒ½…ÍÍ•ÑÌ½Á•Í…¹ÑÉ•¸µ…µÁÕÌµ‰…¹¹•È¹©Áœˆ¤¤¤ì4(€¥˜€¡É•Ä¹ÕÉ°€ôôô€ˆ½¡•…±Ñ ½É•…‘äˆ¤É•ÑÕÉ¸É•Ì¹ÝÉ¥Ñ•!•…¡É•…‘ä€ü€ÈÀÀ€è€ÔÀÌ°ì€‰½¹Ñ•¹ÐµQåÁ”ˆè€‰…ÁÁ±¥…Ñ¥½¸½©Í½¸ˆô¤¹•¹¡)M=8¹ÍÑÉ¥¹¥™ä¡ìÍÑ…ÑÕÌèÉ•…‘ä€ü€‰É•…‘äˆ€è€‰Õ¹…Ù…¥±…‰±”ˆô¤¤ì4(€¥˜€¡É•Ä¹ÕÉ°€ôôô€ˆ½½¹ÑÉ½°½½™™±¥¹”ˆñðÉ•Ä¹ÕÉ°€ôôô€ˆ½½¹ÑÉ½°½½¹±¥¹”ˆ¤ìÉ•…‘ä€ôÉ•Ä¹ÕÉ°¹•¹‘Í]¥Ñ  ˆ½½¹±¥¹”ˆ¤ìÉ•ÑÕÉ¸É•Ì¹•¹ ‰½¬ˆ¤ìô4(€¥˜€¡É•Ä¹ÕÉ°€ôôô€ˆ½…ÁÀ¹©Ìˆ¤É•ÑÕÉ¸É•Ì¹ÝÉ¥Ñ•!•… ÈÀÀ°ì€‰½¹Ñ•¹ÐµQåÁ”ˆè€‰…ÁÁ±¥…Ñ¥½¸½©…Ù…ÍÉ¥ÁÐˆô¤¹•¹¡‰Õ¹‘±”¹½ÕÑÁÕÑ¥±•ÍlÁt¹½¹Ñ•¹ÑÌ¤ì4(€É•Ì¹ÝÉ¥Ñ•!•… ÈÀÀ°ì€‰½¹Ñ•¹ÐµQåÁ”ˆè€‰Ñ•áÐ½¡Ñµ°ì¡…ÉÍ•ÐõÕÑ˜´àˆô¤¹•¹¡€ð…‘½ÑåÁ”¡Ñµ°øñ¡Ñµ°øñ¡•…øñÍÑå±”ø4(€€éÉ½½Ñì´µ•ÉÀµÑ•áÐèŒÄÜÉˆÈÔì´µ•ÉÀµÑ•áÐµµÕÑ•èŒÔÌØÜÕ”ì´µ•ÉÀµÍÕÉ™…”è™™˜ì´µ•ÉÀµÍÕÉ™…”µÍÕ‰Ñ±”è”å˜Á•Œì´µ•ÉÀµ‰½É‘•Èè‰Õ”ì´µ•ÉÀµ‰É…¹èŒÀàÜÜÕŒì´µ•ÉÀµ™½ÕÌèŒÀàÜÜÕô4(€€©í‰½àµÍ¥é¥¹œé‰½É‘•Èµ‰½áõ‰½‘åíµ…É¥¸èÀí‰…­É½Õ¹è”Ý˜Á•ˆí™½¹ÐèÄÑÁàÍåÍÑ•´µÕ¥õ‰ÕÑÑ½¹íÕÉÍ½ÈéÁ½¥¹Ñ•Èí‰½É‘•ÈèÀí‰…­É½Õ¹é¹½¹”í½±½Èé¥¹¡•É¥Ðí™½¹Ðé¥¹¡•É¥Ñô€¹•ÉÀµÁÕ‰±¥ŒµØÈ‘íÍÍô±…å•È½µÁ½¹•¹ÑÌì€‘í±•…å1…¹‘¥¹ÍÍôô€‘íÍ¡•±±ÍÍôð½ÍÑå±”øð½¡•…ø4(€€ñ‰½‘äøñ‘¥Ø¥ô‰…ÁÀˆøð½‘¥ØøñÍÉ¥ÁÐÍÉŒôˆ½…ÁÀ¹©Ìˆøð½ÍÉ¥ÁÐøð½‰½‘äøð½¡Ñµ°ù€¤ì4)ô¤ì4)…Ý…¥Ð¹•ÜAÉ½µ¥Í”¡É•Í½±Ù”€ôøÍ•ÉÙ•È¹±¥ÍÑ•¸ À°€ˆÄÈÜ¸À¸À¸Äˆ°É•Í½±Ù”¤¤ì4)½¹ÍÐÁÉ½™¥±”€ôµ­‘Ñ•µÁMå¹Œ¡Á…Ñ ¹©½¥¸¡ÑµÁ‘¥È ¤°€‰•ÉÀÐµÕ¤µ‰É½ÝÍ•È´ˆ¤¤ì4)½¹ÍÐ‰É½ÝÍ•È€ôÍÁ…Ý¸¡¡É½µ”°l¸¸¸¡ÁÉ½•ÍÌ¹Á±…Ñ™½É´€ôôô€‰±¥¹Õàˆ€˜˜ÁÉ½•ÍÌ¹•¹Ø¹$€ülˆ´µ¹¼µÍ…¹‘‰½à‰t€èmt¤°4(€€ˆ´µ¡•…‘±•ÍÌõ¹•Üˆ°€ˆ´µ‘¥Í…‰±”µ‰…­É½Õ¹µ¹•ÑÝ½É­¥¹œˆ°€ˆ´µ¹¼µ™¥ÉÍÐµÉÕ¸ˆ°€ˆ´µÉ•µ½Ñ”µ‘•‰Õ¥¹œµ…‘‘É•ÍÌôÄÈÜ¸À¸À¸Äˆ°4(€€ˆ´µÉ•µ½Ñ”µ‘•‰Õ¥¹œµÁ½ÉÐôÀˆ°€ˆ´µÕÍ•Èµ‘…Ñ„µ‘¥Èôˆ€¬ÁÉ½™¥±”°€‰…‰½ÕÐé‰±…¹¬‰t°ìÝ¥¹‘½ÝÍ!¥‘”èÑÉÕ”°ÍÑ‘¥¼èl‰¥¹½É”ˆ°€‰¥¹½É”ˆ°€‰Á¥Á”‰tô¤ì4)±•Ð‰É½ÝÍ•É¥…¹½ÍÑ¥Œ€ô€ˆˆì4)‰É½ÝÍ•È¹ÍÑ‘•ÉÈü¹½¸ ‰‘…Ñ„ˆ°¡Õ¹¬€ôøì‰É½ÝÍ•É¥…¹½ÍÑ¥Œ€ô€¡‰É½ÝÍ•É¥…¹½ÍÑ¥Œ€¬¡Õ¹¬¹Ñ½MÑÉ¥¹œ ¤¤¹Í±¥” ´ÈÀÀÀ¤ìô¤ì4)‰É½ÝÍ•È¹½¸ ‰•ÉÉ½Èˆ°•ÉÉ½È€ôøì‰É½ÝÍ•É¥…¹½ÍÑ¥Œ€¬ô•ÉÉ½È¹µ•ÍÍ…”ìô¤ì4)½¹ÍÐ‘•±…ä€ôµÌ€ôø¹•ÜAÉ½µ¥Í”¡É•Í½±Ù”€ôøÍ•ÑQ¥µ•½ÕÐ¡É•Í½±Ù”°µÌ¤¤ì4)±•ÐÍ½­•Ðì4)±•ÐÑ•ÍÑÉÉ½Èì4)ÑÉäì4(€½¹ÍÐ…Ñ¥Ù”€ôÁ…Ñ ¹©½¥¸¡ÁÉ½™¥±”°€‰•ÙQ½½±ÍÑ¥Ù•A½ÉÐˆ¤ì4(€±•ÐÁ½ÉÐì4(€™½È€¡±•Ð¤€ô€Àì¤€ð€ØÀÀ€˜˜€…Á½ÉÐì¤¬¬¤ì4(€€€¥˜€ ¡‰É½ÝÍ•È¹•á¥Ñ½‘”€„ôô¹Õ±°€˜˜‰É½ÝÍ•È¹•á¥Ñ½‘”€„ôô€À¤ñð‰É½ÝÍ•É¥…¹½ÍÑ¥Œ¹¥¹±Õ‘•Ì ‰ÍÁ…Ý¸€ˆ¤¤ì4(€€€€€Ñ¡É½Ü¹•ÜÉÉ½È¡	É½ÝÍ•È•á¥Ñ•‰•™½É”•ÙQ½½±ÌÍÑ…ÉÑ•€ ‘í‰É½ÝÍ•È¹•á¥Ñ½‘•ô¤è€‘í‰É½ÝÍ•É¥…¹½ÍÑ¥Œ¹ÑÉ¥´ ¤ñð€‰¹¼‘¥…¹½ÍÑ¥Ì‰õ€¤ì4(€€€ô4(€€€¥˜€¡•á¥ÍÑÍMå¹Œ¡…Ñ¥Ù”¤¤ì4(€€€€€½¹ÍÐ…¹‘¥‘…Ñ”€ôÉ•…‘¥±•Må¹Œ¡…Ñ¥Ù”°€‰ÕÑ˜àˆ¤¹ÍÁ±¥Ð ½qÈýq¸¼¥lÁt¹ÑÉ¥´ ¤ì4(€€€€€¥˜€ ½yq¬¼¹Ñ•ÍÐ¡…¹‘¥‘…Ñ”¤¤Á½ÉÐ€ô…¹‘¥‘…Ñ”ì4(€€€ô4(€€€…Ý…¥Ð‘•±…ä ÄÀÀ¤ì4(€ô4(€…ÍÍ•ÉÐ¹½¬¡Á½ÉÐ°€‰	É½ÝÍ•È•ÙQ½½±ÌÑ¥‘…¬Í¥…À‘…±…´€ØÀ‘•Ñ¥¬¸€ˆ€¬€¡‰É½ÝÍ•É¥…¹½ÍÑ¥Œ¹ÑÉ¥´ ¤ñð€‰Q¥‘…¬…‘„‘¥…¹½ÍÑ¥¬‰É½ÝÍ•È¸ˆ¤¤ì4(€½¹ÍÐÑ…ˆ€ô…Ý…¥Ð€¡…Ý…¥Ð™•Ñ ¡¡ÑÑÀè¼¼ÄÈÜ¸À¸À¸Äè‘íÁ½ÉÑô½©Í½¸½¹•Üý…‰½ÕÐé‰±…¹­€°ìµ•Ñ¡½è€‰AUPˆô¤¤¹©Í½¸ ¤ì4(€Í½­•Ð€ô¹•Ü]•‰M½­•Ð¡Ñ…ˆ¹Ý•‰M½­•Ñ•‰Õ•ÉUÉ°¤ì4(€…Ý…¥Ð¹•ÜAÉ½µ¥Í” ¡É•Í½±Ù”°É•©•Ð¤€ôøìÍ½­•Ð¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰½Á•¸ˆ°Ë®=¶‰žËkºwµçdˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµ…½Õ¹ÐµÁ½Á½Ù•Èœ¤¹Ñ•áÑ½¹Ñ•¹Ð¹¥¹±Õ‘•Ì ‘µ¥¸U©¤œ¤ˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹‘¥ÍÁ…Ñ¡Ù•¹Ð¡¹•Ü-•å‰½…É‘Ù•¹Ð ­•å‘½Ý¸œ±í­•äèÍ…Á”œ±‰Õ‰‰±•ÌéÑÉÕ•ô¤¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµ…½Õ¹ÐµÁ½Á½Ù•Èœ¤ˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰™•Ñ  œ½½¹ÑÉ½°½½™™±¥¹”œ¤¹Ñ¡•¸  ¤ôùÝ¥¹‘½Ü¹‘¥ÍÁ…Ñ¡Ù•¹Ð¡¹•ÜÙ•¹Ð ½¹±¥¹”œ¤¤¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ„…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµ½¹¹•Ñ¥½¸µ‰ÕÑÑ½¸¹¥Ìµ½™™±¥¹”œ¤ˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰™•Ñ  œ½½¹ÑÉ½°½½¹±¥¹”œ¤¹Ñ¡•¸  ¤ôùÝ¥¹‘½Ü¹‘¥ÍÁ…Ñ¡Ù•¹Ð¡¹•ÜÙ•¹Ð ½¹±¥¹”œ¤¤¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ„…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµ½¹¹•Ñ¥½¸µ‰ÕÑÑ½¸¹¥Ìµ½¹±¥¹”œ¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ„…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁ…”µÉ•Á½ÉÐœ¤ˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁ…”µÉ•Á½ÉÐÍÕµµ…Éäœ¤¹±¥¬ ¤ì¹•Ü5ÕÑ…Ñ¥½¹=‰Í•ÉÙ•È  ¤ôùí½¹ÍÐ˜õ‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È ¥™É…µ”œ¤í¥˜¡˜¥˜¹½¹Ñ•¹Ñ]¥¹‘½Ü¹ÁÉ¥¹Ðô ¤ôùíÝ¥¹‘½Ü¹™¥áÑÕÉ•AÉ¥¹Ñ•õ˜¹½¹Ñ•¹Ñ½Õµ•¹Ð¹‰½‘ä¹Ñ•áÑ½¹Ñ•¹Ñõô¤¹½‰Í•ÉÙ”¡‘½Õµ•¹Ð¹‰½‘ä±í¡¥±‘1¥ÍÐéÑÉÕ•ô¤ì‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁ…”µÉ•Á½ÉÐ‰ÕÑÑ½¸œ¤¹±¥¬ ¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ„…Ý¥¹‘½Ü¹™¥áÑÕÉ•AÉ¥¹Ñ•ˆ¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰Ý¥¹‘½Ü¹™¥áÑÕÉ•AÉ¥¹Ñ•ˆ¤°€½M…¹ÑÉ¤U©¤¼¤ì4(€…ÍÍ•ÉÐ¹‘½•Í9½Ñ5…Ñ ¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰Ý¥¹‘½Ü¹™¥áÑÕÉ•AÉ¥¹Ñ•ˆ¤°€½U‰… ¼¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ•á¡…¹”œ¤¹±¥¬ ¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ„…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È mÉ½±”õ‘¥…±½tœ¤ˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È mÉ½±”õ‘¥…±½tÍ•±•Ðœ¤¹Ù…±Õ”ô•‘Õ¹œœì‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È mÉ½±”õ‘¥…±½tÍ•±•Ðœ¤¹‘¥ÍÁ…Ñ¡Ù•¹Ð¡¹•ÜÙ•¹Ð ¡…¹”œ±í‰Õ‰‰±•ÌéÑÉÕ•ô¤¤ìˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰l¸¸¹‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½É±° mÉ½±”õ‘¥…±½t‰ÕÑÑ½¸œ¥t¹™¥¹¡ˆôùˆ¹Ñ•áÑ½¹Ñ•¹Ð¹¥¹±Õ‘•Ì A¥±¥ ‰•É­…Ìœ¤¤¹±¥¬ ¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ„…Ý¥¹‘½Ü¹™¥áÑÕÉ•QÉ…¹Í™•Èˆ¤ì4(€…ÍÍ•ÉÐ¹‘••ÁÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰Ý¥¹‘½Ü¹™¥áÑÕÉ•QÉ…¹Í™•Èˆ¤°l‰¥µÁ½ÉÐˆ°€‰•‘Õ¹œ‰t¤ì4(€…Ý…¥Ð½µµ…¹ ‰µÕ±…Ñ¥½¸¹Í•Ñ•Ù¥•5•ÑÉ¥Í=Ù•ÉÉ¥‘”ˆ°ìÝ¥‘Ñ è€ÌäÀ°¡•¥¡Ðè€àÀÀ°‘•Ù¥•M…±•…Ñ½Èè€Ä°µ½‰¥±”è™…±Í”ô¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œµ½‰¥±”œ¤¹±¥¬ ¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÍ¥‘•‰…ÈµÍ±½Ðœ¤¹±…ÍÍ1¥ÍÐ¹½¹Ñ…¥¹Ì ¥Ìµµ½‰¥±”µ½Á•¸œ¤ˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰Ý¥¹‘½Ü¹‘¥ÍÁ…Ñ¡Ù•¹Ð¡¹•Ü-•å‰½…É‘Ù•¹Ð ­•å‘½Ý¸œ±í­•äèÍ…Á”ô¤¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÍ¥‘•‰…ÈµÍ±½Ðœ¤¹±…ÍÍ1¥ÍÐ¹½¹Ñ…¥¹Ì ¥Ìµµ½‰¥±”µ½Á•¸œ¤ˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ±…¹‘¥¹œœ¤¹±¥¬ ¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ„…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ¡•É¼œ¤ˆ¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ¡•É¼ Äœ¤¹Ñ•áÑ½¹Ñ•¹Ðˆ¤°€½I…‰‰…¹¤¼¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ„…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥ŒµÁÉ•Ù¥•Ü€¹•ÉÀµÁÉ•Ù¥•ÜµÍÉ••¸œ¤ˆ¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰•Ñ½µÁÕÑ•‘MÑå±”¡‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÉ•Ù¥•ÜµÍÉ••¸œ¤¤¹‘¥ÍÁ±…äˆ¤°€‰É¥ˆ¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥ŒµÁÉ•Ù¥•Ü™¥…ÁÑ¥½¸œ¤¹Ñ•áÑ½¹Ñ•¹Ðˆ¤°€½AÉ…Ñ¥¹©…Ô¼¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰•Ñ½µÁÕÑ•‘MÑå±”¡‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ‰…¹¹•Èœ¤¤¹‰…­É½Õ¹‘%µ…”ˆ¤°€½Á•Í…¹ÑÉ•¸µ…µÁÕÌµ‰…¹¹•È¼¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ‰…¹¹•Èœ¤¹•Ñ	½Õ¹‘¥¹±¥•¹ÑI•Ð ¤¹Ñ½Àˆ¤°€À¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ¡•…‘•Èœ¤¹•Ñ	½Õ¹‘¥¹±¥•¹ÑI•Ð ¤¹¡•¥¡Ðˆ¤°€ÜÈ¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½É±° œ¹•ÉÀµÁÉ•Ù¥•ÜµÍÑ…¬€¹•ÉÀµÁÉ•Ù¥•ÜµÍÉ••¸œ¤¹±•¹Ñ ˆ¤°€Ì¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰•Ñ½µÁÕÑ•‘MÑå±”¡‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÉ•Ù¥•ÜµÍÉ••¸œ¤¤¹‰½É‘•ÉI…‘¥ÕÌˆ¤°€ˆÅÁàˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰Ý¥¹‘½Ü¹ÍÉ½±±Q¼ À°€ÌÀÀ¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ‰‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ¡•…‘•Èœ¤¹±…ÍÍ1¥ÍÐ¹½¹Ñ…¥¹Ì ¥ÌµÍÉ½±±•œ¤ˆ¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰5…Ñ ¹É½Õ¹¡‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ¡•…‘•Èœ¤¹•Ñ	½Õ¹‘¥¹±¥•¹ÑI•Ð ¤¹Ñ½À¤ˆ¤°€À¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰Ý¥¹‘½Ü¹ÍÉ½±±Q¼ À°€À¤ˆ¤ì4(€…Ý…¥ÐÝ…¥Ñ½È ˆ…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ¡•…‘•Èœ¤¹±…ÍÍ1¥ÍÐ¹½¹Ñ…¥¹Ì ¥ÌµÍÉ½±±•œ¤ˆ¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ˆ„…‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÉ•Ù¥•Üµ‰É½ÝÍ•Èœ¤ˆ¤°™…±Í”¤ì4(€…ÍÍ•ÉÐ¹¹½ÑÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰•Ñ½µÁÕÑ•‘MÑå±”¡‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÉ•Ù¥•ÜµÍÉ••¸œ¤¤¹ÑÉ…¹Í™½É´ˆ¤°€‰¹½¹”ˆ¤ì4(€½¹ÍÐÉ•¥ÍÑÉ…Ñ¥½¹MÑå±”€ô…Ý…¥Ð•Ù…±Õ…Ñ”¡€  ¤€ôøì4(€€€½¹ÍÐ‰ÕÑÑ½¸€ô‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥ŒµÉ•¥ÍÑ•Èœ¤ì4(€€€½¹ÍÐÍÑå±”€ô•Ñ½µÁÕÑ•‘MÑå±”¡‰ÕÑÑ½¸¤ì4(€€€½¹ÍÐ¡¥¡±¥¡Ð€ô•Ñ½µÁÕÑ•‘MÑå±”¡‰ÕÑÑ½¸°€œèé‰•™½É”œ¤ì4(€€€É•ÑÕÉ¸ì4(€€€€€‰…­É½Õ¹èÍÑå±”¹‰…­É½Õ¹‘%µ…”°4(€€€€€Í¡…‘½ÜèÍÑå±”¹‰½áM¡…‘½Ü°4(€€€€€Ñ•áÑM¡…‘½ÜèÍÑå±”¹Ñ•áÑM¡…‘½Ü°4(€€€€€ÑÉ…¹Í¥Ñ¥½¸èÍÑå±”¹ÑÉ…¹Í¥Ñ¥½¹AÉ½Á•ÉÑä°4(€€€€€¡¥¡±¥¡Ñ	…­É½Õ¹è¡¥¡±¥¡Ð¹‰…­É½Õ¹‘%µ…”°4(€€€€€¡¥¡±¥¡ÑA½Í¥Ñ¥½¸è¡¥¡±¥¡Ð¹Á½Í¥Ñ¥½¸°4(€€€ôì4(€ô¤ ¥€¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡É•¥ÍÑÉ…Ñ¥½¹MÑå±”¹‰…­É½Õ¹°€½±¥¹•…ÈµÉ…‘¥•¹Ð¼¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡É•¥ÍÑÉ…Ñ¥½¹MÑå±”¹Í¡…‘½Ü°€½¥¹Í•Ð¼¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡É•¥ÍÑÉ…Ñ¥½¹MÑå±”¹Í¡…‘½Ü°€¼ÁÁà€ÑÁà€ÁÁà¼¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡É•¥ÍÑÉ…Ñ¥½¹MÑå±”¹Ñ•áÑM¡…‘½Ü°€½É‰ñÉ‰„¼¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡É•¥ÍÑÉ…Ñ¥½¹MÑå±”¹ÑÉ…¹Í¥Ñ¥½¸°€½ÑÉ…¹Í™½É´¼¤ì4(€…ÍÍ•ÉÐ¹µ…Ñ ¡É•¥ÍÑÉ…Ñ¥½¹MÑå±”¹¡¥¡±¥¡Ñ	…­É½Õ¹°€½±¥¹•…ÈµÉ…‘¥•¹Ð¼¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡É•¥ÍÑÉ…Ñ¥½¹MÑå±”¹¡¥¡±¥¡ÑA½Í¥Ñ¥½¸°€‰…‰Í½±ÕÑ”ˆ¤ì4(€…Ý…¥Ð•Ù…±Õ…Ñ” ‰‘½Õµ•¹Ð¹‘½Õµ•¹Ñ±•µ•¹Ð¹±…ÍÍ1¥ÍÐ¹…‘ ‘…É¬œ¤ˆ¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡…Ý…¥Ð•Ù…±Õ…Ñ” ‰•Ñ½µÁÕÑ•‘MÑå±”¡‘½Õµ•¹Ð¹ÅÕ•ÉåM•±•Ñ½È œ¹•ÉÀµÁÕ‰±¥Œµ¡•É¼ Äœ¤¤¹½±½Èˆ¤°€‰Éˆ ÈÀ°€ÔØ°€ÐÐ¤ˆ¤ì4(€¥˜€¡ÁÉ½•ÍÌ¹•¹Ø¹I@Ñ}U%}MI9M!=Q}AQ ¤ì4(€€€…Ý…¥Ð½µµ…¹ ‰µÕ±…Ñ¥½¸¹Í•Ñ•Ù¥•5•ÑÉ¥Í=Ù•ÉÉ¥‘”ˆ°ìÝ¥‘Ñ è€ÄÐÐÀ°¡•¥¡Ðè€äÀÀ°‘•Ù¥•M…±•…Ñ½Èè€Ä°µ½‰¥±”è™…±Í”ô¤ì4(€€€…Ý…¥Ð‘•±…ä ÔÀÀ¤ì4(€€€½¹ÍÐ…ÁÑÕÉ”€ô…Ý…¥Ð½µµ…¹ ‰A…”¹…ÁÑÕÉ•MÉ••¹Í¡½Ðˆ°ì™½Éµ…Ðè€‰Á¹œˆô¤ì4(€€€ÝÉ¥Ñ•¥±•Må¹Œ¡ÁÉ½•ÍÌ¹•¹Ø¹I@Ñ}U%}MI9M!=Q}AQ °	Õ™™•È¹™É½´¡…ÁÑÕÉ”¹‘…Ñ„°€‰‰…Í”ØÐˆ¤¤ì4(€ô4(€½¹Í½±”¹±½œ ‰U©¤¹…Ù¥…Í¤°­½¹•­Í¤°…­Õ¸°•Ñ…¬°Á•ÉÑÕ­…É…¸‘…Ñ„°‘…¸±…¹‘¥¹œÁ…”±Õ±ÕÌ¸ˆ¤ì4)ô…Ñ €¡•ÉÉ½È¤ì4(€Ñ•ÍÑÉÉ½È€ô•ÉÉ½Èì4)ô™¥¹…±±äì4(€¥˜€¡Í½­•Ðü¹É•…‘åMÑ…Ñ”€ôôô]•‰M½­•Ð¹=A8¤ì4(€€€½¹ÍÐÍ½­•Ñ±½Í•€ô¹•ÜAÉ½µ¥Í”¡É•Í½±Ù”€ôøì4(€€€€€¥˜€¡Í½­•Ð¹É•…‘åMÑ…Ñ”€ôôô]•‰M½­•Ð¹1=M¤É•Í½±Ù” ¤ì4(€€€€€•±Í”Í½­•Ð¹…‘‘Ù•¹Ñ1¥ÍÑ•¹•È ‰±½Í”ˆ°É•Í½±Ù”°ì½¹”èÑÉÕ”ô¤ì4(€€€ô¤ì4(€€€ÑÉäìÍ½­•Ð¹Í•¹¡)M=8¹ÍÑÉ¥¹¥™ä¡ì¥è€ääääää°µ•Ñ¡½è€‰	É½ÝÍ•È¹±½Í”ˆô¤¤ìô…Ñ íô4(€€€…Ý…¥ÐAÉ½µ¥Í”¹É…”¡mÍ½­•Ñ±½Í•°‘•±…ä ÌÀÀÀ¥t¤ì4(€ô4(€Í½­•Ðü¹±½Í” ¤ì4(€½¹ÍÐ‰É½ÝÍ•Éá¥Ð€ô¹•ÜAÉ½µ¥Í”¡É•Í½±Ù”€ôøì4(€€€¥˜€¡‰É½ÝÍ•È¹•á¥Ñ½‘”€„ôô¹Õ±°ñð‰É½ÝÍ•È¹Í¥¹…±½‘”€„ôô¹Õ±°¤É•Í½±Ù” ¤ì4(€€€•±Í”‰É½ÝÍ•È¹½¹” ‰•á¥Ðˆ°É•Í½±Ù”¤ì4(€ô¤ì4(€¥˜€¡‰É½ÝÍ•È¹•á¥Ñ½‘”€ôôô¹Õ±°€˜˜‰É½ÝÍ•È¹Í¥¹…±½‘”€ôôô¹Õ±°¤ì4(€€€¥˜€¡ÁÉ½•ÍÌ¹Á±…Ñ™½É´€ôôô€‰Ý¥¸ÌÈˆ€˜˜‰É½ÝÍ•È¹Á¥¤ì4(€€€€€½¹ÍÐÍÑ½ÁÁ•€ôÍÁ…Ý¹Må¹Œ ‰Ñ…Í­­¥±°¹•á”ˆ°lˆ½A%ˆ°MÑÉ¥¹œ¡‰É½ÝÍ•È¹Á¥¤°€ˆ½Pˆ°€ˆ½‰t°ìÝ¥¹‘½ÝÍ!¥‘”èÑÉÕ”°•¹½‘¥¹œè€‰ÕÑ˜àˆô¤ì4(€€€€€¥˜€¡ÍÑ½ÁÁ•¹•ÉÉ½È¤‰É½ÝÍ•È¹­¥±° ¤ì4(€€€ô•±Í”‰É½ÝÍ•È¹­¥±° ¤ì4(€ô4(€…Ý…¥ÐAÉ½µ¥Í”¹É…”¡m‰É½ÝÍ•Éá¥Ð°‘•±…ä ÔÀÀÀ¥t¤ì4(€…Ý…¥Ð¹•ÜAÉ½µ¥Í”¡É•Í½±Ù”€ôøÍ•ÉÙ•È¹±½Í”¡É•Í½±Ù”¤¤ì4(€…Ý…¥Ð‘•±…ä ÔÀÀ¤ì4(€½¹ÍÐÉ•Í½±Ù•‘AÉ½™¥±”€ôÁ…Ñ ¹É•Í½±Ù”¡ÁÉ½™¥±”¤ì4(€…ÍÍ•ÉÐ¹•ÅÕ…°¡Á…Ñ ¹‘¥É¹…µ”¡É•Í½±Ù•‘AÉ½™¥±”¤°Á…Ñ ¹É•Í½±Ù”¡ÑµÁ‘¥È ¤¤¤ì4(€…ÍÍ•ÉÐ¹½¬¡Á…Ñ ¹‰…Í•¹…µ”¡É•Í½±Ù•‘AÉ½™¥±”¤¹ÍÑ…ÉÑÍ]¥Ñ  ‰•ÉÀÐµÕ¤µ‰É½ÝÍ•È´ˆ¤¤ì4(€±•Ð±•…¹ÕÁÉÉ½Èì4(€™½È€¡±•Ð…ÑÑ•µÁÐ€ô€Àì…ÑÑ•µÁÐ€ð€ÄÀì…ÑÑ•µÁÐ¬¬¤ì4(€€€ÑÉäìÉµMå¹Œ¡É•Í½±Ù•‘AÉ½™¥±”°ìÉ•ÕÉÍ¥Ù”èÑÉÕ”°™½É”èÑÉÕ”°µ…áI•ÑÉ¥•Ìè€Ô°É•ÑÉå•±…äè€ÈÀÀô¤ì±•…¹ÕÁÉÉ½È€ôÕ¹‘•™¥¹•ì‰É•…¬ìô4(€€€…Ñ €¡•ÉÉ½È¤ì4(€€€€€±•…¹ÕÁÉÉ½È€ô•ÉÉ½Èì4(€€€€€¥˜€¡ÁÉ½•ÍÌ¹Á±…Ñ™½É´€„ôô€‰Ý¥¸ÌÈˆñð€…l‰AI4ˆ°€‰	UMdˆ°€‰9=Q5AQd‰t¹¥¹±Õ‘•Ì¡•ÉÉ½Èü¹½‘”¤¤‰É•…¬ì4(€€€€€…Ý…¥Ð‘•±…ä ÈÔÀ¤ì4(€€€ô4(€ô4(€¥˜€¡±•…¹ÕÁÉÉ½È€˜˜€…Ñ•ÍÑÉÉ½È¤Ñ¡É½Ü±•…¹ÕÁÉÉ½Èì4)ô4)¥˜€¡Ñ•ÍÑÉÉ½È¤Ñ¡É½ÜÑ•ÍÑÉÉ½Èì4(
