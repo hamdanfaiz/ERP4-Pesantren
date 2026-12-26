@@ -694,6 +694,11 @@ jobs:
 
       - name: Run database tests
         run: npm run test:db
+      - name: Verify Accounting posting, reports, approvals, and exports on isolated local Supabase
+        env:
+          ERP4_SUPABASE_TEST_TARGET: local
+          ERP4_ACCOUNTING_BROWSER_UAT: "true"
+        run: npm run test:accounting:integration
       - name: Verify data-dependent PTSAS migrations on synthetic records
         shell: bash
         run: |
@@ -887,5 +892,6 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+
 
 
