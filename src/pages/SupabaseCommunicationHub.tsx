@@ -175,6 +175,7 @@ export function SupabaseCommunicationHub() {
   const [migrationBusy, setMigrationBusy] = useState(false);
   const [ticketDraft, setTicketDraft] = useState({ subject: "", category: "Lainnya", description: "" });
   const ticketRequest = useRef<{ signature: string; id: string } | null>(null);
+  const ticketTransitionRequests = useRef(new Map<string, string>());
   const [online, setOnline] = useState(() => serviceIsOnline());
   const [messageDraft, setMessageDraft] = useState({ toUserId: "", body: "" });
   const [templateDraft, setTemplateDraft] = useState({ id: "", name: "", content: "" });
@@ -408,12 +409,19 @@ export function SupabaseCommunicationHub() {
 
   const transitionTicket = async (ticket: Ticket, status: string) => {
     if (!canTransitionTicket) { setError("Akun ini tidak memiliki izin mengubah status tiket."); return; }
+    const requestSignature = JSON.stringify([user?.tenantId || "", user?.uid || "", ticket.id, status]);
+    let clientRequestId = ticketTransitionRequests.current.get(requestSignature);
+    if (!clientRequestId) {
+      clientRequestId = crypto.randomUUID();
+      ticketTransitionRequests.current.set(requestSignature, clientRequestId);
+    }
     setBusy(true); setError(""); setNotice("");
     try {
       await requestCommunication(`/api/communication/tickets/${encodeURIComponent(ticket.id)}/status`, {
         method: "POST",
-        body: JSON.stringify({ status, clientRequestId: crypto.randomUUID() }),
+        body: JSON.stringify({ status, clientRequestId }),
       });
+      ticketTransitionRequests.current.delete(requestSignature);
       setNotice(`Status tiket diperbarui: ${TICKET_STATUS_LABEL[status] || status}.`);
       await refreshOps();
     } catch (cause: any) {
