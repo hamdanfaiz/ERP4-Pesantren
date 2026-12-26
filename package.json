@@ -35,6 +35,7 @@
     "test:api:finance-storage": "node scripts/test-finance-storage-http.mjs",
     "test:api:library-storage": "node scripts/test-library-storage-http.mjs",
     "test:api:document-center": "node scripts/test-document-center-http.mjs",
+    "test:api:printable-card-designs": "node scripts/test-printable-card-designs-uat-http.mjs",
     "test:db:backup-restore": "node scripts/test-database-backup-restore.mjs",
     "test:ptsas-data-migrations": "node scripts/test-ptsas-data-migrations.mjs",
     "test:supabase-test-environment": "node scripts/test-supabase-test-environment.mjs",
@@ -51,6 +52,7 @@
     "test:accounting-report-comparison": "tsx scripts/test-accounting-report-comparison.ts",
     "test:accounting-report-export": "tsx scripts/test-accounting-report-export.ts",
     "test:accounting-accrual-plan": "tsx scripts/test-accounting-accrual-plan.ts",
+    "test:accounting:integration": "node scripts/uat-accounting-vqe.mjs",
     "test:accounting-donation-plan": "tsx scripts/test-accounting-donation-plan.ts",
     "test:payroll-annual-report": "tsx scripts/test-payroll-annual-report.ts",
     "test:pph21-monthly": "tsx scripts/test-pph21-monthly.ts",
@@ -83,6 +85,7 @@
     "test:runtime-diagnostics": "tsx scripts/test-runtime-diagnostics.ts",
     "test:rbac-permissions": "tsx scripts/test-rbac-permissions.ts",
     "test:communication-attachment": "tsx scripts/test-communication-attachment.ts",
+    "test:counseling-attachment-crypto": "tsx scripts/test-counseling-attachment-crypto.ts",
     "test:auth-recovery-redirect": "tsx scripts/test-auth-recovery-redirect.ts",
     "test:document-list-filters": "tsx scripts/test-document-list-filters.ts",
     "test:document-letter-template-fields": "tsx scripts/test-document-letter-template-fields.ts",
@@ -147,6 +150,7 @@
     "test:user-messages:security": "node scripts/test-user-messages.mjs",
     "test:crm-broadcast-audience": "tsx scripts/test-crm-broadcast-audience.ts",
     "test:ui-modernization-browser": "node scripts/test-ui-modernization-browser.mjs",
+    "test:kitchen-material-requirements": "tsx scripts/test-kitchen-material-requirements.ts",
     "test:ui-copy": "node scripts/test-ui-copy.mjs"
   },
   "dependencies": {
@@ -193,3 +197,4 @@
     "vite": "^6.2.3"
   }
 }
+

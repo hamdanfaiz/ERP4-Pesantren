@@ -1,0 +1,482 @@
+{
+  "source": "Supabase MCP read-only VQE migration ledger",
+  "project_ref": "vqemuyzveuirlkvdggjd",
+  "observed_at_utc": "2026-12-25T22:45Z",
+  "local_source_count": 329,
+  "applied_count": 283,
+  "high_water": "20270730000000",
+  "missing_source": [],
+  "missing_names": [],
+  "name_differences": [],
+  "out_of_order": [],
+  "pending_count": 46,
+  "source_inventory_sha256": "416aaed476ca1492c56d6753efa260bfc9c5d845817870e66474b19f235d2b44",
+  "pending_sql_sha256": "f677851d32a4ff06ec30cd2770247bc2e5a7570e3d9f5fd7164be7abba84d112",
+  "pending_sql_files": [
+    {
+      "file": "20270731000000_document_letter_versions.sql",
+      "sha256": "32cc2c7056e440de4c97cd7901dfd42aa4c3cd1fb33d9c28501b6d682c1e7de4"
+    },
+    {
+      "file": "20270801000000_boarding_visit_space_capacity.sql",
+      "sha256": "bdef6fae6e59fca7fa1416c29a897631ed6d19a6b99d083b478717bf03c636a7"
+    },
+    {
+      "file": "20270802000000_ga_procurement_workflow.sql",
+      "sha256": "23ad979a41c626114cf87a45934c7ebcfd06f77d1e6fdd43e3648a16f7326ca6"
+    },
+    {
+      "file": "20270803000000_ga_kitchen_planning.sql",
+      "sha256": "e1929c975b0c09694ad389fdaf56ba552e2606adc6d636a6d9ac0c5df18a8ba7"
+    },
+    {
+      "file": "20270804000000_tenant_letter_templates.sql",
+      "sha256": "beeea9a92238e2dcf55bc39f3c6c849268204813f5595bb9b0111742e5fa00bb"
+    },
+    {
+      "file": "20270805000000_document_letter_approval_imprints.sql",
+      "sha256": "6524c380d4b39faf44b2336db58bfac185ac72e3408db93e9c02d17a8a3ea82d"
+    },
+    {
+      "file": "20270806000000_document_letter_unit_letterheads.sql",
+      "sha256": "9a300ccb143cdfdf6478c40f7eadbf74d19c34c5a6fc57481224b12d1d936ae4"
+    },
+    {
+      "file": "20270807000000_accounting_report_source_ledger.sql",
+      "sha256": "97d8bba99bedddb467b9b3dfebc7a1a02764a9d08f4b73425ee7b16267d91893"
+    },
+    {
+      "file": "20270808000000_printable_card_history.sql",
+      "sha256": "999012ec1a42e5285cb9d2495a518e62762b7a2c83daeb6dee07c941aa210ab8"
+    },
+    {
+      "file": "20270809000000_document_letter_signatories.sql",
+      "sha256": "b6d3f623e70fa10f3f9af68142c39f428402ee40be9f54aec4320c81c7e88e63"
+    },
+    {
+      "file": "20270810000000_academic_report_publication_identity.sql",
+      "sha256": "7ceccf1ed3f69907af9a7f171a07bf84c280e8d6450c005580568c02db4fd249"
+    },
+    {
+      "file": "20270811000000_academic_report_templates.sql",
+      "sha256": "a6667612b3cd99d3ffec53251b099521234cdcc72616af48c883fc4e0f88b8a6"
+    },
+    {
+      "file": "20270812000000_printable_card_reprints.sql",
+      "sha256": "d97018246abb9a8c9814cfd0b65dd44b5ac8494aa76c89ea7538d24f29b43b77"
+    },
+    {
+      "file": "20270813000000_accounting_monthly_report_activity.sql",
+      "sha256": "cc64556a13e7b1cbb335f17634330ca0a9c06b3bc8f3afb13e9e5a2a422f3608"
+    },
+    {
+      "file": "20270814000000_finance_bill_email_history.sql",
+      "sha256": "ed0a3d106a648c2e74ec7712b051b48b6c6415e5a3c405df2705c605539ac3f3"
+    },
+    {
+      "file": "20270815000000_separate_kitchen_consumables.sql",
+      "sha256": "528c161eefb72133a757fc0b725e4371ed775e1349c8c914d42f200669ebdfc6"
+    },
+    {
+      "file": "20270816000000_printable_card_custom_artwork.sql",
+      "sha256": "e4a4d25374e8e0be4c1b20a5fc04e0d5c78767f2a1d7469504cd433bf1eacfc7"
+    },
+    {
+      "file": "20270817000000_kitchen_inventory_categories.sql",
+      "sha256": "604d2a0879a78840cf22ab781194fcedce275461c59cb439ed8f6e6464209d8a"
+    },
+    {
+      "file": "20270818000000_document_letter_published_letterhead.sql",
+      "sha256": "27e4a53099fa6af04d174965b4c71f010ad204e36b117fea6053fbac99ad2e08"
+    },
+    {
+      "file": "20270819000000_printable_card_design_library.sql",
+      "sha256": "8cba51fcb57b4210f10624d24cb75d417981a7ab615033e88160c6e9b34701f1"
+    },
+    {
+      "file": "20270820000000_wallet_card_designs.sql",
+      "sha256": "7606ebcb5b3d0015aabfa31a2a7af3eed952dc9938a64213fbcf8995fde9859a"
+    },
+    {
+      "file": "20270821000000_dashboard_widget_preferences.sql",
+      "sha256": "f0d87034f567b71457e2c75d51bc91bdd764296675aedd9278740ae2a2e20a3c"
+    },
+    {
+      "file": "20270822000000_communication_privacy_requests.sql",
+      "sha256": "549d1923c150f3bb18144d9b0570cc8ec1c03a19ed71869b705935a3a1c0a7e2"
+    },
+    {
+      "file": "20270823000000_fleet_scoped_asset_actions.sql",
+      "sha256": "85f1675d27c992f0f3ace04a04c177cb089a1d17446a558c368075cfde62e84a"
+    },
+    {
+      "file": "20270824000000_academic_report_print_layout.sql",
+      "sha256": "f05693cdefb02a8e420ee2683ad34127aab2faa9a42d2bdb15c9880a6c083237"
+    },
+    {
+      "file": "20270825000000_bill_email_delivery_status.sql",
+      "sha256": "2fab23b77b1f07747291d4b298c7f1a95f9302817cb052dbc7cfa6ef904a8b2c"
+    },
+    {
+      "file": "20270826000000_accounting_report_mapping_diagnostics.sql",
+      "sha256": "4e288af3a18d0126a59f49104dcf3110aa7ef59340c5be3246a33b9fb9cc6af3"
+    },
+    {
+      "file": "20270827000000_kitchen_actual_production.sql",
+      "sha256": "cf38c3fe9f80668b00fc480eecbe6345a09aeeaf3e5cac3be4bd05860049395f"
+    },
+    {
+      "file": "20270828000000_academic_report_workspace_paging.sql",
+      "sha256": "a2cdc632e64219c2964ae2664bebd73029ff96b389ad2c4e3c45fa49542f261a"
+    },
+    {
+      "file": "20270829000000_accounting_journal_pagination.sql",
+      "sha256": "e3a42ce0e06173c7c5a8fc2dc3d533491fc1fd68bbcf5f49a11708f7921b64f0"
+    },
+    {
+      "file": "20270830000000_accounting_donation_source_pages.sql",
+      "sha256": "8b3d4a05867d221d08a53035565d43e84169d749cdcf69b11b3822c374685277"
+    },
+    {
+      "file": "20270831000000_accounting_fixed_asset_report_pages.sql",
+      "sha256": "b87b0a43fb0a5f146c9452e8f20c39f3ed887df67207b92f0bab3f278c6e9ed4"
+    },
+    {
+      "file": "20270901000000_accounting_restricted_fund_report_pages.sql",
+      "sha256": "40f508636badf70468a8ca7a57be0d94dea10c032d3106d56967646d1b1b77f7"
+    },
+    {
+      "file": "20270902000000_accounting_fixed_asset_report_revision.sql",
+      "sha256": "6fedfd4e39e53cfa82020a3ae23622a4492b62f778ad22c3e5fe6da2dfe547e3"
+    },
+    {
+      "file": "20270903000000_accounting_release_report_pages.sql",
+      "sha256": "f14863c09eac1a2eb51e0bbda92f2b144d69fe4f1f9d8fc678be01dfcca38b48"
+    },
+    {
+      "file": "20270904000000_finance_bill_portal_reminders.sql",
+      "sha256": "e9409f1e805bc945c5f88834286bf6629ac133eb3f9a14a3804ac37b5a24eb24"
+    },
+    {
+      "file": "20270905000000_ga_fleet_trip_register.sql",
+      "sha256": "2fc280bc409b8162bc9bbda215239fe4e16308f83266e59bc73459a47141e8cc"
+    },
+    {
+      "file": "20270906000000_ga_asset_maintenance_register.sql",
+      "sha256": "377d03041c647427330b863756eaa6c03331c0b80c3d069f7085494b60927bdc"
+    },
+    {
+      "file": "20270906120000_accounting_expense_duplicate_index_cleanup.sql",
+      "sha256": "05a67750e7edf57e2ebae294eb7f67c9432b6516ee40e391c2b3266c34368d70"
+    },
+    {
+      "file": "20270907000000_accounting_payable_procurement_link.sql",
+      "sha256": "b753bb51adabb71a908e27d9d326cda59b71b2fb39f297fb217b8e7f946343c9"
+    },
+    {
+      "file": "20270908000000_accounting_facilities_inventory_scope.sql",
+      "sha256": "364fdb872cd2b000317f82c4d225ec5d858999f0bad3dc071a96640d3fce6b92"
+    },
+    {
+      "file": "20270909000000_boarding_counseling_confidential_sessions.sql",
+      "sha256": "aa0b31b43004ba0f3eaf6136abc0226a9ebde329e648a3ef695eb6c96d5a86c0"
+    },
+    {
+      "file": "20270910000000_boarding_counseling_case_access_scope.sql",
+      "sha256": "08593696c9a5c55d52813def782b3ea30a4eac0dd467b23cf5deaa3a7a79f0d9"
+    },
+    {
+      "file": "20270911000000_boarding_counseling_explicit_case_counselors.sql",
+      "sha256": "d8b4c2b79afc46785707d45cc84089315b256c5ec792013df6f2710edab7b04c"
+    },
+    {
+      "file": "20270912000000_boarding_counseling_case_outputs.sql",
+      "sha256": "1861254b39f5fbce1e245c896167c9e1e20f38d213d172ce82284efd6e53e7ec"
+    },
+    {
+      "file": "20270913000000_boarding_counseling_private_attachments.sql",
+      "sha256": "071e938060f9c9df1cba65de13513c07cce721b400e5c20f41c29737b8ee4ec4"
+    }
+  ],
+  "pending": [
+    {
+      "version": "20270731000000",
+      "name": "document_letter_versions",
+      "file": "20270731000000_document_letter_versions.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270801000000",
+      "name": "boarding_visit_space_capacity",
+      "file": "20270801000000_boarding_visit_space_capacity.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270802000000",
+      "name": "ga_procurement_workflow",
+      "file": "20270802000000_ga_procurement_workflow.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270803000000",
+      "name": "ga_kitchen_planning",
+      "file": "20270803000000_ga_kitchen_planning.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270804000000",
+      "name": "tenant_letter_templates",
+      "file": "20270804000000_tenant_letter_templates.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270805000000",
+      "name": "document_letter_approval_imprints",
+      "file": "20270805000000_document_letter_approval_imprints.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270806000000",
+      "name": "document_letter_unit_letterheads",
+      "file": "20270806000000_document_letter_unit_letterheads.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270807000000",
+      "name": "accounting_report_source_ledger",
+      "file": "20270807000000_accounting_report_source_ledger.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270808000000",
+      "name": "printable_card_history",
+      "file": "20270808000000_printable_card_history.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270809000000",
+      "name": "document_letter_signatories",
+      "file": "20270809000000_document_letter_signatories.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270810000000",
+      "name": "academic_report_publication_identity",
+      "file": "20270810000000_academic_report_publication_identity.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270811000000",
+      "name": "academic_report_templates",
+      "file": "20270811000000_academic_report_templates.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270812000000",
+      "name": "printable_card_reprints",
+      "file": "20270812000000_printable_card_reprints.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270813000000",
+      "name": "accounting_monthly_report_activity",
+      "file": "20270813000000_accounting_monthly_report_activity.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270814000000",
+      "name": "finance_bill_email_history",
+      "file": "20270814000000_finance_bill_email_history.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270815000000",
+      "name": "separate_kitchen_consumables",
+      "file": "20270815000000_separate_kitchen_consumables.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270816000000",
+      "name": "printable_card_custom_artwork",
+      "file": "20270816000000_printable_card_custom_artwork.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270817000000",
+      "name": "kitchen_inventory_categories",
+      "file": "20270817000000_kitchen_inventory_categories.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270818000000",
+      "name": "document_letter_published_letterhead",
+      "file": "20270818000000_document_letter_published_letterhead.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270819000000",
+      "name": "printable_card_design_library",
+      "file": "20270819000000_printable_card_design_library.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270820000000",
+      "name": "wallet_card_designs",
+      "file": "20270820000000_wallet_card_designs.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270821000000",
+      "name": "dashboard_widget_preferences",
+      "file": "20270821000000_dashboard_widget_preferences.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270822000000",
+      "name": "communication_privacy_requests",
+      "file": "20270822000000_communication_privacy_requests.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270823000000",
+      "name": "fleet_scoped_asset_actions",
+      "file": "20270823000000_fleet_scoped_asset_actions.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270824000000",
+      "name": "academic_report_print_layout",
+      "file": "20270824000000_academic_report_print_layout.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270825000000",
+      "name": "bill_email_delivery_status",
+      "file": "20270825000000_bill_email_delivery_status.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270826000000",
+      "name": "accounting_report_mapping_diagnostics",
+      "file": "20270826000000_accounting_report_mapping_diagnostics.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270827000000",
+      "name": "kitchen_actual_production",
+      "file": "20270827000000_kitchen_actual_production.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270828000000",
+      "name": "academic_report_workspace_paging",
+      "file": "20270828000000_academic_report_workspace_paging.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270829000000",
+      "name": "accounting_journal_pagination",
+      "file": "20270829000000_accounting_journal_pagination.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270830000000",
+      "name": "accounting_donation_source_pages",
+      "file": "20270830000000_accounting_donation_source_pages.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270831000000",
+      "name": "accounting_fixed_asset_report_pages",
+      "file": "20270831000000_accounting_fixed_asset_report_pages.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270901000000",
+      "name": "accounting_restricted_fund_report_pages",
+      "file": "20270901000000_accounting_restricted_fund_report_pages.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270902000000",
+      "name": "accounting_fixed_asset_report_revision",
+      "file": "20270902000000_accounting_fixed_asset_report_revision.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270903000000",
+      "name": "accounting_release_report_pages",
+      "file": "20270903000000_accounting_release_report_pages.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270904000000",
+      "name": "finance_bill_portal_reminders",
+      "file": "20270904000000_finance_bill_portal_reminders.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270905000000",
+      "name": "ga_fleet_trip_register",
+      "file": "20270905000000_ga_fleet_trip_register.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270906000000",
+      "name": "ga_asset_maintenance_register",
+      "file": "20270906000000_ga_asset_maintenance_register.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270906120000",
+      "name": "accounting_expense_duplicate_index_cleanup",
+      "file": "20270906120000_accounting_expense_duplicate_index_cleanup.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270907000000",
+      "name": "accounting_payable_procurement_link",
+      "file": "20270907000000_accounting_payable_procurement_link.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270908000000",
+      "name": "accounting_facilities_inventory_scope",
+      "file": "20270908000000_accounting_facilities_inventory_scope.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270909000000",
+      "name": "boarding_counseling_confidential_sessions",
+      "file": "20270909000000_boarding_counseling_confidential_sessions.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270910000000",
+      "name": "boarding_counseling_case_access_scope",
+      "file": "20270910000000_boarding_counseling_case_access_scope.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270911000000",
+      "name": "boarding_counseling_explicit_case_counselors",
+      "file": "20270911000000_boarding_counseling_explicit_case_counselors.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270912000000",
+      "name": "boarding_counseling_case_outputs",
+      "file": "20270912000000_boarding_counseling_case_outputs.sql",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270913000000",
+      "name": "boarding_counseling_private_attachments",
+      "file": "20270913000000_boarding_counseling_private_attachments.sql",
+      "at_or_before_high_water": false
+    }
+  ],
+  "production_authorized": false,
+  "live_ledger_reconfirmed_at_utc": "2026-12-26T02:28Z",
+  "source_fingerprinted_at_utc": "2026-12-26T02:45:33Z"
+}

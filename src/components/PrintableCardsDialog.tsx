@@ -156,7 +156,10 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     const response = await fetch("/api/printable-cards/" + customKind + "/designs" + path, {
       ...options, cache: "no-store", headers: { ...options.headers, Authorization: "Bearer " + token },
     });
-    if (!response.ok) throw new Error("Desain kartu belum dapat dimuat atau disimpan.");
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(typeof payload?.error === "string" ? payload.error : "Desain kartu belum dapat dimuat atau disimpan.");
+    }
     return response;
   }
   async function designFile(id: string) {
@@ -212,7 +215,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     if (!file) return;
     const sequence = ++artworkSequence.current;
     artworkFile.current = undefined; setSelectedDesign(""); setArtwork(undefined); setArtworkError(""); setArtworkBusy(true); setDesignNotice("");
-    try { const result = await prepareCardArtwork(file); if (sequence === artworkSequence.current) { artworkFile.current = file; setArtwork(result); } }
+    try { const result = await prepareCardArtwork(file, { requireCardAspect: true }); if (sequence === artworkSequence.current) { artworkFile.current = file; setArtwork(result); } }
     catch (cause) { if (sequence === artworkSequence.current) setArtworkError((cause as Error).message); }
     finally { if (sequence === artworkSequence.current) setArtworkBusy(false); }
   }

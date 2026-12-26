@@ -6,17 +6,30 @@ import { createClient } from '@supabase/supabase-js';
 import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
-const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment();
+const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({
+  allowStagingWrites: process.env.ERP4_ALLOW_STAGING_MUTATIONS === 'true',
+});
 assertSyntheticUatTarget(target, url);
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, serviceKey, options);
 const tenants = [], users = [], profiles = [];
 let server;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const safeFailureCode = error => {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  const name = typeof error?.name === 'string' ? error.name : '';
+  const status = Number(error?.status || error?.statusCode);
+  const message = typeof error?.message === 'string' ? error.message : '';
+  return code.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 48)
+    || (Number.isSafeInteger(status) && status > 0 ? `HTTP_${status}` : '')
+    || (name ? `ERR_${name.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40)}` : '')
+    || (/fetch|network|timeout|ECONN|ENOTFOUND/i.test(message) ? 'NETWORK' : '')
+    || (/permission|not authorized|row.level security/i.test(message) ? 'AUTHORIZATION' : 'unknown');
+};
 async function tenant() {
   const id = randomUUID();
   const result = await admin.from('tenants').insert({ id, slug: 'kitchen-' + id.slice(0, 12), name: 'Dapur UAT Sintetis', status: 'active' });
-  assert.ok(!result.error, 'Synthetic tenant creation failed.');
+  if (result.error) throw new Error(`Synthetic tenant creation failed (${safeFailureCode(result.error)}).`);
   tenants.push(id);
   return id;
 }
@@ -70,7 +83,12 @@ try {
   const category = refs.data.find(r => r.domain === 'ga_inventory_category' && r.code === 'ATK');
   const kitchenCategory = refs.data.find(r => r.domain === 'kitchen_inventory_category' && r.code === 'BAHAN_PANGAN');
   const unit = refs.data.find(r => r.domain === 'ga_inventory_unit' && r.code === 'PCS');
-  assert.ok(category && kitchenCategory && unit);
+  const missingReferences = [
+    !category && 'ga_inventory_category:ATK',
+    !kitchenCategory && 'kitchen_inventory_category:BAHAN_PANGAN',
+    !unit && 'ga_inventory_unit:PCS',
+  ].filter(Boolean);
+  assert.deepEqual(missingReferences, [], 'Synthetic tenant is missing seeded references: ' + missingReferences.join(', '));
   const inventory = await mutate({ action: 'stock-create', item: { action: 'create',
     categoryReferenceId: kitchenCategory.id, unitReferenceId: unit.id, name: 'Bahan UAT', initialQuantity: 10, minimumQuantity: 0, unitCost: 0, location: 'Dapur UAT' } });
   await mutate({ action: 'stock-create', item: { action: 'create', categoryReferenceId: category.id, unitReferenceId: unit.id,

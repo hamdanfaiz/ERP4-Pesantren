@@ -86,6 +86,73 @@ assert.throws(
   'The stage permission check detects a missing action guard',
 );
 
+function routeBlock(routeDeclaration) {
+  const start = source.indexOf(routeDeclaration);
+  const end = source.indexOf('\n  app.', start + routeDeclaration.length);
+  assert.ok(start >= 0 && end > start, `Expected route declaration: ${routeDeclaration}`);
+  return source.slice(start, end);
+}
+
+const counselingSummaryReadRoute = routeBlock('app.get("/api/boarding/counseling/shared-summaries"');
+assert.match(counselingSummaryReadRoute, /requireAuth/, 'shared summaries require authentication');
+assert.match(counselingSummaryReadRoute, /boarding\.tab\.counseling-consent/,
+  'shared summaries require the Santri/Wali counseling portal tab');
+assert.match(counselingSummaryReadRoute, /boarding\.action\.read-counseling-summary/,
+  'shared summaries require a separate recipient read permission');
+
+const counselingSummaryWriteRoute = routeBlock('app.put("/api/boarding/counseling/:sessionId/shared-summary"');
+assert.match(counselingSummaryWriteRoute, /requireAuth/, 'summary publication requires authentication');
+for (const permission of [
+  'boarding.tab.counseling',
+  'boarding.action.publish-counseling-summary',
+  'boarding.field.counseling-student-identifiers',
+  'boarding.field.counseling-notes',
+]) assert.ok(counselingSummaryWriteRoute.includes('requireActorRolePermission(actor, "' + permission + '")'),
+  'summary publication requires ' + permission);
+
+const cardActorStart = source.indexOf('const printableCardActor = async');
+const cardActorEnd = source.indexOf('const printableCardRouteError', cardActorStart);
+assert.ok(cardActorStart >= 0 && cardActorEnd > cardActorStart, 'Printable-card actor gate exists');
+const cardActor = source.slice(cardActorStart, cardActorEnd);
+for (const required of [
+  'requireMasterDataAdmin(actor)',
+  '"master-data.tab.students"',
+  '"master-data.action.print-student-card"',
+  'requireAlumniPermission(actor, "alumni.action.print-card")',
+  'requireCooperativePermission(actor, "cooperative.action.print-wallet-card")',
+]) assert.ok(cardActor.includes(required), `Card reads and print requests require ${required}`);
+
+const cardReadAndPrintRoutes = [
+  'app.get("/api/printable-cards/:kind/designs"',
+  'app.get("/api/printable-cards/:kind/designs/:id/artwork"',
+  'app.get("/api/printable-cards/:kind/history"',
+  'app.post("/api/printable-cards/:kind/requests"',
+  'app.post("/api/printable-cards/:kind/reprints"',
+];
+for (const declaration of cardReadAndPrintRoutes) {
+  const route = routeBlock(declaration);
+  assert.match(route, /requireAuth/, `${declaration} requires authentication`);
+  assert.match(route, /printableCardActor\(/, `${declaration} requires card-kind and tenant authorization`);
+}
+
+const saveCardDesignRoute = routeBlock('app.post("/api/printable-cards/:kind/designs"');
+for (const permission of [
+  'master-data.action.manage-student-card-designs',
+  'alumni.action.manage-card-designs',
+  'cooperative.action.manage-wallet-card-designs',
+]) assert.ok(saveCardDesignRoute.includes(permission), `Design writes require ${permission}`);
+assert.throws(
+  () => assert.match(saveCardDesignRoute.replace('master-data.action.manage-student-card-designs', ''),
+    /master-data\.action\.manage-student-card-designs/),
+  'The card-design policy check detects a missing student-design manager guard',
+);
+
+const printableDesignSource = await readFile(new URL('../src/server/printableCardDesigns.ts', import.meta.url), 'utf8');
+assert.match(printableDesignSource, /\.eq\("tenant_id", tenant\)/, 'Saved card designs are tenant-scoped');
+assert.match(printableDesignSource, /\.eq\("kind", kind\)/, 'Saved card designs are kind-scoped');
+assert.match(printableDesignSource, /storage\.from\(bucket\)\.download\(path\(tenant, kind, design\.artwork_hash, design\.content_type\)\)/,
+  'Card artwork is read from its tenant and kind scoped private-storage path');
+
 // Mutation check proves the guard catches a private route that accidentally loses requireAuth.
 const profileRoute = 'app.get("/api/auth/profile", requireAuth,';
 assert.ok(source.includes(profileRoute), 'Expected profile route declaration was not found for mutation check.');

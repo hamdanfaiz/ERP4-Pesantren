@@ -1,7 +1,7 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
-- **Tanggal:** 25 Desember 2026
-- **Baseline source:** `main` pada commit `aaed8be5f4ecc242a76fa5e719b62e3e4178857e`
+- **Tanggal:** 27 Desember 2026
+- **Source kandidat:** PR #623, head implementasi `04e322bf157aa097910737057aeb8c5a08669ed9`; PR masih draft dan belum masuk `main`.
 - **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
 - **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
@@ -41,8 +41,9 @@ Perluasan pada tabel berikut boleh dimasukkan ke website, flyer, poster, atau ko
 | Area atau modul | Penempatan yang direncanakan | Kemampuan yang dipertimbangkan | Batas status |
 |---|---|---|---|
 | Pengadaan terpadu | Facilities, terhubung ke Finance dan Accounting | Permintaan pembelian, pemeriksaan anggaran, vendor, pesanan pembelian, penerimaan barang, pencocokan tagihan, dan jejak persetujuan. | Dasar permintaan, PO dan penerimaan tersedia. PR #628 menambahkan tautan PO yang diterima ke rancangan utang pemasok Accounting; jurnal tetap menunggu pemeriksaan dan posting manual. Alur PR–PO–penerimaan–faktur–pembayaran secara utuh masih memerlukan UAT proses dan akuntan. |
-| Konseling dan pendampingan rahasia | Perluasan Asrama dan kedisiplinan dengan hak tersendiri | Catatan sesi rahasia, petugas yang ditugaskan, tindak lanjut, rujukan, serta pemisahan dari catatan disiplin biasa. | Belum menjadi fitur umum. Perlu aturan kerahasiaan, siapa yang boleh melihat, persetujuan, retensi, dan prosedur kasus sebelum implementasi/pemasaran. |
+| Konseling dan pendampingan rahasia | Perluasan Asrama dan kedisiplinan dengan hak tersendiri | Catatan sesi rahasia, petugas yang ditugaskan, tindak lanjut, rujukan, serta pemisahan dari catatan disiplin biasa. | Source kandidat PR #623 sudah memuat alur sesi privat. Kebijakan lembaga yang disepakati: konselor yang ditugaskan per kasus serta Admin/SuperAdmin dengan izin tenant boleh membaca catatan mentah; Santri dan Wali yang dipilih eksplisit memberi persetujuan sebelum sesi dan hanya menerima ringkasan yang dipilih konselor; konselor menentukan cakupan pembaca staf per kasus; cetak/ekspor dan lampiran bersifat pilihan per kasus serta tetap tunduk pada izin rinci; koreksi bersifat append-only; tidak ada penghapusan otomatis sebelum retensi ditetapkan; Admin/SuperAdmin meninjau audit bulanan dan bertanggung jawab atas pemulihan kunci; kasus mendesak memakai kanal eksternal ke pimpinan tertinggi dan orang tua. pgTAP, replay dan build CI lokal lulus, tetapi runtime tetap nonaktif dan UAT Hostinger/VQE, pemulihan kunci serta penerimaan operasional belum terbukti. Jangan pasarkan sebagai fitur siap pakai. |
 | Reservasi kunjungan asrama | Asrama | Pilihan waktu dan kapasitas kunjungan, pemeriksaan konflik, persetujuan dan status kedatangan. | Penempatan dan kunjungan memiliki dasar; pengaturan slot kapasitas serta UAT pengasuh masih menjadi rencana/gerbang penerimaan. |
+| Menu sesuai kebutuhan diet dan alergi | Kitchen | Informasi kebutuhan diet yang disetujui lembaga, peringatan saat memilih menu, peninjauan petugas dan riwayat perubahan. | Saat ini resep dapat mencatat daftar alergen umum dan status tinjauan manual. Sistem belum memiliki profil kebutuhan diet santri, pencocokan menu, verifikasi kandungan atau kontrol kontaminasi silang. Perlu kebijakan data sensitif, persetujuan, pemilik data, hak akses, proses pembaruan dan batas tanggung jawab sebelum dikembangkan atau dipasarkan. |
 | Dasbor kustom dan laporan terjadwal | Dashboard, Finance dan Accounting | Widget menurut peran, laporan berkala, penerima, waktu pengiriman, status berhasil/gagal, dan pengiriman ulang yang tidak menggandakan hasil. | Dasbor, widget, ekspor dan laporan keuangan sudah memiliki dasar. Penjadwalan/pengiriman dan konfigurasi lanjutan tidak boleh disebut siap sebelum diuji. |
 | Pajak dan pelaporan resmi | Accounting dan HCM | Validasi format pertukaran resmi, ringkasan rekonsiliasi, serta dukungan alur pajak yang disepakati. | Register dan alat bantu perhitungan tertentu ada. Kesesuaian aturan serta format resmi harus dikonfirmasi oleh petugas berwenang untuk periode berlaku. |
 | Penyedia pembayaran tambahan | Finance dan Accounting | Tambahan metode/penyedia pembayaran, verifikasi notifikasi, pencocokan transaksi, dan rekonsiliasi. | Adapter yang ada tidak membuktikan akun merchant atau koneksi bank aktif. Penyedia, biaya, kontrak dan sandbox menunggu keputusan. |
@@ -81,3 +82,4 @@ Sebelum menerbitkan website, flyer, poster atau konten sosial media:
 5. Perbarui status setelah PR terintegrasi dan skenario terkait lulus. Catat bukti pada [register penerimaan V2](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md).
 
 Materi promosi tidak menyatakan bahwa semua 29 area PRD, setiap integrasi, sertifikasi, perangkat atau kebijakan tersedia di semua lembaga. Tahap deployment serta UAT lembaga tetap mengikuti pemilik environment dan pengguna yang berwenang.
+

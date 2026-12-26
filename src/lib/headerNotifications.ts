@@ -7,6 +7,18 @@ export type HeaderNotification = {
   unread: boolean;
 };
 
+export function hasPendingCounselingConsent(requests: unknown[], role: string): boolean {
+  if (role !== "Santri" && role !== "Walisantri") return false;
+  const decisionField = role === "Walisantri" ? "guardianDecision" : "studentDecision";
+  return requests.some((value) => {
+    const row = record(value);
+    if (!row) return false;
+    const status = text(row.status).toLowerCase();
+    const decision = text(row[decisionField]).toLowerCase();
+    return !["declined", "consumed"].includes(status) && ["pending", "withdrawn"].includes(decision);
+  });
+}
+
 const text = (value: unknown): string => typeof value === "string" ? value.trim() : "";
 const record = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === "object" && !Array.isArray(value)

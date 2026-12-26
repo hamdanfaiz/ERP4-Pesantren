@@ -11,7 +11,7 @@ const chrome = [process.env.CHROME_BIN, "/usr/bin/google-chrome", "/usr/bin/goog
 assert.ok(chrome, "Chrome is required for card print sheet testing.");
 const profile = mkdtempSync(path.join(tmpdir(), "erp-card-print-"));
 const server = await createServer({ server: { host: "127.0.0.1", port: 0, hmr: false } });
-const args = ["--headless=new", "--disable-background-networking", "--disable-extensions", "--disable-sync",
+const args = ["--headless=new", "--disable-crash-reporter", "--disable-background-networking", "--disable-extensions", "--disable-sync",
   "--no-first-run", "--no-default-browser-check", "--remote-debugging-address=127.0.0.1",
   "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"];
 if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox");
@@ -24,13 +24,31 @@ async function wait(check, label) {
   }
   throw new Error("Timeout: " + label);
 }
+async function waitForDevToolsFile(file, process) {
+  for (let i = 0; i < 300; i++) {
+    if (existsSync(file)) return;
+    if (process.exitCode !== null || process.signalCode !== null) {
+      throw new Error(`Chromium exited before DevTools started (code ${process.exitCode ?? "none"}, signal ${process.signalCode ?? "none"}). Set CHROME_BIN to a working Chromium executable.`);
+    }
+    await delay(200);
+  }
+  throw new Error("Timeout: Chromium DevTools startup.");
+}
+async function stopBrowser(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return true;
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve(false), 5000);
+    child.once("exit", () => { clearTimeout(timer); resolve(true); });
+    child.kill();
+  });
+}
 try {
   await server.listen();
   const address = server.httpServer.address();
   assert.ok(address && typeof address !== "string");
   browser = spawn(chrome, args, { windowsHide: true, stdio: "ignore" });
   const active = path.join(profile, "DevToolsActivePort");
-  await wait(() => existsSync(active), "Chrome");
+  await waitForDevToolsFile(active, browser);
   const port = readFileSync(active, "utf8").split(/\r?\n/)[0];
   const tab = await (await fetch("http://127.0.0.1:" + port + "/json/new?about:blank", { method: "PUT" })).json();
   socket = new WebSocket(tab.webSocketDebuggerUrl);
@@ -60,6 +78,8 @@ try {
   const click = label => evaluate(`Array.from(document.querySelectorAll("button")).find(b => b.textContent === ${JSON.stringify(label)}).click()`);
   await command("Page.navigate", { url: `http://127.0.0.1:${address.port}/scripts/fixtures/card-print-sheet.html` });
   await wait(() => evaluate('document.querySelectorAll(".erp-card").length === 9'), "cards");
+  await wait(() => evaluate('document.body.dataset.artworkAspect || ""'), "card artwork aspect checks");
+  assert.equal(await evaluate('document.body.dataset.artworkAspect'), "passed");
   assert.equal(await evaluate('document.querySelectorAll(".erp-card-sheet").length'), 2);
   await click("Cetak");
   await wait(() => evaluate('!!document.body.dataset.result'), "default print");
@@ -88,10 +108,13 @@ try {
   console.log("Card print sheet browser checks passed.");
 } finally {
   if (socket) socket.close();
-  if (browser) browser.kill();
-  await server.close(); await delay(700);
+  const browserStopped = await stopBrowser(browser);
+  await server.close();
   const resolved = path.resolve(profile);
   assert.equal(path.dirname(resolved), path.resolve(tmpdir()));
   assert.ok(path.basename(resolved).startsWith("erp-card-print-"));
-  rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  if (browserStopped) {
+    try { rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+    catch (error) { console.warn("Unable to remove isolated browser profile:", error?.code || "cleanup error"); }
+  } else console.warn("Browser did not exit; leaving its isolated temporary profile in place.");
 }

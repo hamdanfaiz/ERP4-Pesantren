@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { canOpenKitchen, canOpenFleet, fleetAssetCategories, transportAssets } from "../src/lib/gaNavigation";
+import { MENU_GROUPS } from "../src/components/Sidebar";
 import { readFileSync } from "node:fs";
 import { ALL_SYSTEM_MODULE_IDS, findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
 import type { ModuleId } from "../src/types";
+import { filterRoleFeaturePermissionGroups, RoleFeaturePermissionEditor } from "../src/components/RoleFeaturePermissionEditor";
 import { parseWalletCardReference, walletCardReference } from "../src/lib/printableCard";
+import { buildFinanceNavigationSections } from "../src/lib/financeNavigation";
+import { tenantDateTimeInputValue, tenantLocalDateTimeToIso } from "../src/lib/tenantTimeZone";
 import { canReadAcademicStudentRoster, hasAcademicWorkspaceAccess, projectAcademicSnapshotForPermissions, projectAcademicStudentIdentifiers } from "../src/server/academicPermissions";
 import { hasLmsWorkspaceAccess, projectLmsSnapshotForPermissions } from "../src/server/lmsPermissions";
 import { getHrisVisibleTabIds, projectHrisSnapshotForPermissions } from "../src/lib/hrisPermissions";
@@ -23,6 +29,10 @@ import { getDashboardReadAccess, projectDashboardSnapshot } from "../src/server/
 import { getEnterpriseReadAccess, projectEnterpriseFinanceSnapshot, projectEnterpriseUnmappedFinance, projectEnterpriseUnitsSnapshot } from "../src/server/enterprisePermissions";
 import { getFinanceBudgetReadAccess, projectFinanceBudgetFinanceSnapshot, projectFinanceBudgetSnapshot } from "../src/server/financeBudgetPermissions";
 import { getGeneralAffairsReadAccess, projectGeneralAffairsSnapshot, projectFleetSnapshot } from "../src/server/generalAffairsPermissions";
+import { counselingAttachmentFingerprint, counselingAttachmentType, decryptCounselingAttachment,
+  readSupabaseBoardingCounselingAttachment,
+  decryptBoardingCounselingNote, encryptCounselingAttachment, encryptBoardingCounselingNote } from "../src/server/supabaseBoardingCounseling";
+import { COUNSELING_CONSENT_TEXT_VERSION, counselingConsentDisclosure } from "../src/lib/boardingCounselingConsent";
 
 const permissionEditorSource = readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8");
 const genericPermissionLabelBlock = permissionEditorSource.match(/const PERMISSION_NAME_LABEL:\s*Record<string, string>\s*=\s*\{([\s\S]*?)\r?\n\};/)?.[1];
@@ -57,6 +67,30 @@ assert.deepEqual(
   [],
   "permission labels stay localized for every assignable permission",
 );
+
+const adminPermissionGroupMap = new Map<string, ReturnType<typeof getUserOverridableRolePermissionIds>>();
+for (const permissionId of getUserOverridableRolePermissionIds("Admin")) {
+  const [moduleId] = permissionId.split(".");
+  const group = adminPermissionGroupMap.get(moduleId) || [];
+  group.push(permissionId);
+  adminPermissionGroupMap.set(moduleId, group);
+}
+const adminPermissionGroups = [...adminPermissionGroupMap.entries()];
+const tahfidzSearch = filterRoleFeaturePermissionGroups(adminPermissionGroups, "Pencapaian Tahfidz");
+assert.equal(tahfidzSearch.length, 1, "permission search narrows a feature to its module");
+assert.ok(tahfidzSearch[0][1].some((permissionId) => permissionId === "tahfidz.tab.badges"), "search returns the matching Tahfidz tab");
+const facilityActionSearch = filterRoleFeaturePermissionGroups(adminPermissionGroups, "Pelaporan fasilitas");
+assert.ok(facilityActionSearch.some(([moduleId, permissions]) => moduleId === "boarding"
+  && permissions.some((permissionId) => permissionId === "boarding.action.create-facility-ticket")
+  && getRolePermissionParentTabs("boarding.action.create-facility-ticket").every((parentId) => permissions.includes(parentId))),
+"search keeps the matching action with its parent tab for context");
+assert.deepEqual(filterRoleFeaturePermissionGroups(adminPermissionGroups, "izin-yang-tidak-ada"), [], "permission search reports no unrelated results");
+assert.equal(filterRoleFeaturePermissionGroups(adminPermissionGroups, "").reduce((total, [, permissions]) => total + permissions.length, 0),
+  getUserOverridableRolePermissionIds("Admin").length, "empty search preserves every overridable permission");
+const permissionEditorMarkup = renderToStaticMarkup(createElement(RoleFeaturePermissionEditor, {
+  role: "Admin", modulePermissions: { finance: true }, overrides: {}, actorRole: "SuperAdmin", onChange: () => undefined,
+}));
+assert.match(permissionEditorMarkup, /Cari modul, tab, tindakan, atau data/, "the permission editor exposes its search field with an accessible label");
 
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visit"), true);
 assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.visits", { boarding: true }), false);
@@ -935,6 +969,19 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "marketplace.tab.${view}",
       "requireReferenceDomainRuntimeEnabled(domain)", "loadReferenceCatalogAdmin",
       "loadDashboardActor", "getDashboardReadAccess", "projectDashboardSnapshot",
+      "listSupabaseBoardingCounseling", "createSupabaseBoardingCounseling",
+      "listSupabaseBoardingCounselingAccessReviews", "recordSupabaseBoardingCounselingAccessReview",
+      "listSupabaseBoardingCounselingAccessEvents",
+      "listSupabaseBoardingCounselingCorrections", "appendSupabaseBoardingCounselingCorrection",
+      "listSupabaseBoardingCounselingStudents", "listSupabaseBoardingCounselorCandidates",
+      "listSupabaseBoardingCounselingGuardians", "createSupabaseBoardingCounselingConsentRequest",
+      "listSupabaseBoardingCounselingConsentRequests", "respondSupabaseBoardingCounselingConsentRequest",
+      "listSupabaseBoardingCounselingGuardianCandidates", "createSupabaseBoardingCounselingConsentRequest",
+      "listSupabaseBoardingCounselingConsentRequests", "respondSupabaseBoardingCounselingConsentRequest",
+      "setSupabaseBoardingCaseCounselors",
+      "setSupabaseBoardingCounselingCaseOutputPolicy", "auditSupabaseBoardingCounselingOutputRequest",
+      "setSupabaseBoardingCounselingAttachmentsEnabled", "listSupabaseBoardingCounselingAttachments",
+      "uploadSupabaseBoardingCounselingAttachment", "readSupabaseBoardingCounselingAttachment",
       "loadFinanceBudgetActor", "getFinanceBudgetReadAccess", "projectFinanceBudgetSnapshot",
       "projectFinanceBudgetFinanceSnapshot",
       "loadEnterpriseUnitsActor", "getEnterpriseReadAccess", "projectEnterpriseUnitsSnapshot",
@@ -1007,6 +1054,315 @@ assertRoutePermissions('app.post("/api/academic/:kind"', ["academic.tab.schedule
 assertRoutePermissions('app.get("/api/boarding/snapshot"', ["boarding.tab.rooms", "listSupabaseBoardingSnapshot"]);
 assertRoutePermissions('app.get("/api/boarding/attendance"', ["boarding.tab.attendance", "getSupabaseBoardingAttendance"]);
 assertRoutePermissions('app.get("/api/boarding/discipline"', ["boarding.tab.discipline", "listSupabaseBoardingDiscipline"]);
+assertRoutePermissions('app.get("/api/boarding/counseling"', ["boarding.tab.counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounseling"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/guardians"', ["boarding.tab.counseling", "boarding.action.record-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselingGuardians"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/consent-requests"', ["boarding.tab.counseling-consent", "listSupabaseBoardingCounselingConsentRequests"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/consent-requests"', ["boarding.tab.counseling", "boarding.action.record-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "createSupabaseBoardingCounselingConsentRequest"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/consent-requests/:requestId/decision"', ["boarding.tab.counseling-consent", "boarding.action.respond-counseling-consent", "respondSupabaseBoardingCounselingConsentRequest"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/students"', ["boarding.tab.counseling", "boarding.action.record-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselingStudents"]);
+assertRoutePermissions('app.post("/api/boarding/counseling"', ["boarding.tab.counseling", "boarding.action.record-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "createSupabaseBoardingCounseling"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/access-reviews"', ["boarding.tab.counseling", "boarding.action.review-counseling-access", "listSupabaseBoardingCounselingAccessReviews"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/access-reviews"', ["boarding.tab.counseling", "boarding.action.review-counseling-access", "recordSupabaseBoardingCounselingAccessReview"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/access-events"', ["boarding.tab.counseling", "boarding.action.review-counseling-access", "listSupabaseBoardingCounselingAccessEvents"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/:sessionId/corrections"', ["boarding.tab.counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselingCorrections"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/:sessionId/corrections"', ["boarding.tab.counseling", "boarding.action.correct-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "appendSupabaseBoardingCounselingCorrection"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/counselors"', ["boarding.tab.counseling", "boarding.action.manage-counseling-assignees", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselorCandidates"]);
+assertRoutePermissions('app.put("/api/boarding/counseling/:sessionId/counselors"', ["boarding.tab.counseling", "boarding.action.manage-counseling-assignees", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "setSupabaseBoardingCaseCounselors"]);
+assertRoutePermissions('app.put("/api/boarding/counseling/:sessionId/output-policy"', ["boarding.tab.counseling", "boarding.action.manage-counseling-output", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "setSupabaseBoardingCounselingCaseOutputPolicy"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/:sessionId/output-requests"', ["boarding.tab.counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "boarding.action.print-counseling", "boarding.action.export-counseling", "auditSupabaseBoardingCounselingOutputRequest"]);
+assertRoutePermissions('app.put("/api/boarding/counseling/:sessionId/attachment-policy"', ["boarding.tab.counseling", "boarding.action.manage-counseling-attachments", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "setSupabaseBoardingCounselingAttachmentsEnabled"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/:sessionId/attachments"', ["boarding.tab.counseling", "boarding.action.read-counseling-attachments", "boarding.action.manage-counseling-attachments", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselingAttachments"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/:sessionId/attachments"', ["boarding.tab.counseling", "boarding.action.manage-counseling-attachments", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "uploadSupabaseBoardingCounselingAttachment"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/:sessionId/attachments/:attachmentId"', ["boarding.tab.counseling", "boarding.action.read-counseling-attachments", "boarding.action.manage-counseling-attachments", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "readSupabaseBoardingCounselingAttachment"]);
+const counselingPermissions = ["boarding.tab.counseling", "boarding.action.record-counseling",
+  "boarding.action.correct-counseling",
+  "boarding.action.print-counseling", "boarding.action.export-counseling",
+  "boarding.action.read-counseling-attachments",
+  "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes"] as const;
+const counselingGrants = {
+  "boarding.tab.counseling": true,
+  "boarding.action.record-counseling": true,
+  "boarding.action.correct-counseling": true,
+  "boarding.action.print-counseling": true,
+  "boarding.action.export-counseling": true,
+  "boarding.action.read-counseling-attachments": true,
+  "boarding.field.counseling-student-identifiers": true,
+  "boarding.field.counseling-notes": true,
+};
+for (const role of ["Admin", "SuperAdmin", "Ustadz"] as const) {
+  for (const permissionId of counselingPermissions) {
+    assert.equal(isRolePermissionAllowed(role, permissionId), false, `${permissionId} is opt-in for each ${role} account`);
+    assert.equal(isRolePermissionAllowed(role, permissionId, { ...counselingGrants }), true,
+      `${permissionId} can be explicitly granted to an authorized ${role} account`);
+    assert.equal(isRolePermissionAllowed(role, permissionId, { ...counselingGrants, [permissionId]: false }), false,
+      `${permissionId} can be explicitly denied for an individual ${role} account`);
+  }
+  assert.equal(isRolePermissionAllowed(role, "boarding.tab.counseling", { ...counselingGrants,
+    "boarding.tab.counseling": false,
+  }), false, `${role} permission overrides cannot bypass a denied counseling tab`);
+}
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.record-counseling", { ...counselingGrants,
+  "boarding.field.counseling-notes": false,
+}), false, "a session cannot be recorded if the individual lacks note access");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-assignees", { ...counselingGrants,
+  "boarding.action.manage-counseling-assignees": true,
+}), true, "a counselor can manage explicit case assignees only with the separate action grant");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-assignees", { ...counselingGrants,
+  "boarding.action.manage-counseling-assignees": true,
+  "boarding.field.counseling-notes": false,
+}), false, "case assignment management requires current note access");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.correct-counseling", { ...counselingGrants,
+  "boarding.action.correct-counseling": true,
+}), true, "an explicitly authorized counselor can append a correction while note access remains active");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.correct-counseling", { ...counselingGrants,
+  "boarding.action.correct-counseling": true,
+  "boarding.field.counseling-notes": false,
+}), false, "corrections require current access to counseling notes");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.review-counseling-access", {
+  "boarding.tab.counseling": true, "boarding.action.review-counseling-access": true,
+}), true,
+  "a tenant Admin may review the monthly access summary with explicit permission");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.review-counseling-access", { "boarding.action.review-counseling-access": true }), false,
+  "a counselor cannot receive the Admin-only monthly access review action");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.manage-counseling-assignees", { ...counselingGrants,
+  "boarding.action.manage-counseling-assignees": true,
+}), false, "only a Ustadz can choose other counselors for their case");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-output", { ...counselingGrants,
+  "boarding.action.manage-counseling-output": true,
+}), true, "a case counselor can manage outputs with a separate per-account grant");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-output"), false,
+  "case output management is never enabled by the role baseline alone");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-attachments", { ...counselingGrants,
+  "boarding.action.manage-counseling-attachments": true,
+}), true, "case counselor can manage attachments with a separate account grant");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-attachments"), false,
+  "case attachment management is opt-in, not enabled by the role baseline");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.read-counseling-attachments", { ...counselingGrants,
+  "boarding.action.read-counseling-attachments": true,
+}), true, "tenant Admin can read attachments when explicitly authorized");
+assert.equal(isRolePermissionAllowed("Santri", "boarding.action.read-counseling-attachments", { "boarding.action.read-counseling-attachments": true }), false,
+  "student role cannot gain raw counseling attachment access by a crafted override");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.print-counseling"), false,
+  "case printing is never enabled by the role baseline alone");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.export-counseling"), false,
+  "case export is never enabled by the role baseline alone");
+for (const role of ["Admin", "SuperAdmin", "Ustadz"] as const) {
+  const counselingOverrideIds = getUserOverridableRolePermissionIds(role);
+  for (const permissionId of [
+    "boarding.tab.counseling",
+    "boarding.action.record-counseling",
+    "boarding.action.correct-counseling",
+    "boarding.action.print-counseling",
+    "boarding.action.export-counseling",
+    "boarding.field.counseling-student-identifiers",
+    "boarding.field.counseling-notes",
+    "boarding.action.read-counseling-attachments",
+  ] as const) {
+    assert.ok(counselingOverrideIds.includes(permissionId), `${permissionId} is available to assign per ${role} counseling account`);
+  }
+  if (role === "Ustadz") {
+    for (const permissionId of ["boarding.action.manage-counseling-assignees", "boarding.action.manage-counseling-output", "boarding.action.manage-counseling-attachments"] as const) {
+      assert.ok(counselingOverrideIds.includes(permissionId), `${permissionId} is available to assign per ${role} counseling account`);
+    }
+  } else {
+    for (const permissionId of ["boarding.action.manage-counseling-assignees", "boarding.action.manage-counseling-output", "boarding.action.manage-counseling-attachments"] as const) {
+      assert.equal(counselingOverrideIds.includes(permissionId), false, `${permissionId} remains limited to the responsible counselor, not ${role}`);
+    }
+  }
+}
+assert.equal(isValidRolePermissionOverrides({
+  "boarding.tab.counseling": true,
+  "boarding.action.record-counseling": true,
+  "boarding.action.correct-counseling": true,
+  "boarding.action.manage-counseling-assignees": true,
+  "boarding.action.manage-counseling-output": true,
+  "boarding.action.manage-counseling-attachments": true,
+  "boarding.action.read-counseling-attachments": true,
+  "boarding.action.print-counseling": true,
+  "boarding.action.export-counseling": true,
+  "boarding.field.counseling-student-identifiers": true,
+  "boarding.field.counseling-notes": true,
+}, "Ustadz"), true, "counseling permissions can be persisted as explicit per-user overrides");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.manage-counseling-output", { ...counselingGrants,
+  "boarding.action.manage-counseling-output": true,
+}), false, "Admins review output settings but do not choose them for the case counselor");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.export-counseling", { ...counselingGrants,
+  "boarding.action.export-counseling": true,
+  "boarding.field.counseling-notes": false,
+}), false, "case export requires current permission to read counseling notes");
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.counseling", { "boarding.tab.counseling": true }), false, "a learner cannot gain confidential counseling access by a crafted override");
+const consentPermissions = ["boarding.tab.counseling-consent", "boarding.action.respond-counseling-consent"] as const;
+for (const role of ["Santri", "Walisantri"] as const) {
+  const consentGrants = {
+    "boarding.tab.counseling-consent": true,
+    "boarding.action.respond-counseling-consent": true,
+  };
+  for (const permissionId of consentPermissions) {
+    assert.equal(isRolePermissionAllowed(role, permissionId), false, `${permissionId} is opt-in for ${role}`);
+    assert.equal(isRolePermissionAllowed(role, permissionId, consentGrants), true, `${permissionId} can be explicitly granted to ${role}`);
+    assert.equal(isRolePermissionAllowed(role, permissionId, { ...consentGrants, [permissionId]: false }), false,
+      `${permissionId} can be explicitly denied for ${role}`);
+    assert.ok(getUserOverridableRolePermissionIds(role).includes(permissionId), `${permissionId} can be individually assigned to ${role}`);
+  }
+  assert.equal(isRolePermissionAllowed(role, "boarding.action.respond-counseling-consent", {
+    ...consentGrants, "boarding.tab.counseling-consent": false,
+  }), false, `${role} cannot respond when the consent tab is denied`);
+}
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.respond-counseling-consent", {
+  "boarding.tab.counseling-consent": true, "boarding.action.respond-counseling-consent": true,
+}), false, "staff cannot impersonate a Santri or Wali consent decision");
+const counselingConsentInboxSource = readFileSync(new URL("../src/pages/SupabaseBoardingCounselingConsentInbox.tsx", import.meta.url), "utf8");
+assert.match(counselingConsentInboxSource, /formatTenantDateTime\(request\.scheduledAt, timeZone\)/,
+  "Santri and Wali see the exact scheduled start in tenant-local time");
+assert.match(counselingConsentInboxSource, /counselingConsentDisclosure\(request\)[\s\S]*disclosure\.paragraphs\.map/,
+  "the consent inbox renders the shared disclosure copy");
+const scheduledConsentDisclosure = counselingConsentDisclosure({
+  consentTextVersion: COUNSELING_CONSENT_TEXT_VERSION,
+  requesterName: "Ustadz UAT",
+  caseVisibility: "restricted",
+  assignedCounselorUserIds: [],
+  assignedCounselorNames: [],
+});
+assert.match(scheduledConsentDisclosure?.paragraphs.join(" ") || "", /Persetujuan harus diberikan sebelum waktu mulai yang dijadwalkan/,
+  "the consent UI states that approval must precede the scheduled start");
+assert.match(counselingConsentInboxSource, /ownDecision === "approved" && request\.status !== "declined" && request\.status !== "consumed"/,
+  "a party can withdraw its approval while the session is still unrecorded, including while the other party is pending");
+assert.doesNotMatch(counselingConsentInboxSource, /request\.note|request\.noteCiphertext|request\.rawNote/,
+  "the Santri/Wali consent inbox never reads or renders raw counseling notes");
+const counselingServerSource = readFileSync(new URL("../src/server/supabaseBoardingCounseling.ts", import.meta.url), "utf8");
+assert.match(counselingServerSource, /createCipheriv\("aes-256-gcm"/, "counseling notes are encrypted before persistence");
+assert.match(counselingServerSource, /createHmac\("sha256"/, "counseling idempotency fingerprints do not expose note text");
+assert.doesNotMatch(counselingServerSource, /console\.(?:log|info|warn|error)\s*\(/, "counseling note service does not log sensitive records");
+const counselingMigration = readFileSync(new URL("../supabase/migrations/20270909000000_boarding_counseling_confidential_sessions.sql", import.meta.url), "utf8");
+assert.match(counselingMigration, /ENABLE ROW LEVEL SECURITY[\s\S]*FORCE ROW LEVEL SECURITY/, "counseling tables force RLS");
+assert.match(counselingMigration, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM PUBLIC, anon, authenticated/, "counseling tables deny direct client access");
+assert.match(counselingMigration, /public\.boarding_user_can_access_student/, "the original counseling migration records the room-scoped behavior that the later explicit-case migration replaces");
+const counselingScopeMigration = readFileSync(new URL("../supabase/migrations/20270910000000_boarding_counseling_case_access_scope.sql", import.meta.url), "utf8");
+assert.match(counselingScopeMigration, /case_visibility TEXT NOT NULL DEFAULT 'restricted'/, "counseling visibility defaults to the most restrictive scope");
+assert.match(counselingScopeMigration, /boarding_user_can_access_student[\s\S]*case_visibility = 'assigned_counselors' OR c\.counselor_user_id = p_actor_user_id/, "the intermediate scope migration is room-scoped and is superseded by explicit per-case assignments");
+assert.match(counselingScopeMigration, /v_role <> 'ustadz' AND p_case_visibility <> 'restricted'/, "only the assigned counselor role can widen a session scope");
+const explicitCounselorMigration = readFileSync(new URL("../supabase/migrations/20270911000000_boarding_counseling_explicit_case_counselors.sql", import.meta.url), "utf8");
+assert.match(explicitCounselorMigration, /boarding_counseling_case_counselors/, "shared counseling scope is stored as explicit per-case counselor assignments");
+assert.match(explicitCounselorMigration, /assigned\.counselor_user_id = p_actor_user_id AND assigned\.status = 'active'/, "shared counseling reads require an active explicit case assignment");
+assert.match(explicitCounselorMigration, /counselor_revoked/, "revoked case counselor access is recorded in the audit ledger");
+assert.match(explicitCounselorMigration, /CREATE OR REPLACE FUNCTION public\.create_boarding_counseling_session_with_scope[\s\S]*Cakupan bersama harus memakai daftar konselor per kasus/, "legacy create RPC cannot widen case scope without explicit assignees");
+assert.match(explicitCounselorMigration, /CREATE OR REPLACE FUNCTION public\.list_boarding_counseling_sessions\([\s\S]*FROM public\.list_boarding_counseling_sessions_with_scope/, "existing session-list RPC stays compatible while enforcing new case scope");
+assert.match(explicitCounselorMigration, /CREATE OR REPLACE FUNCTION public\.create_boarding_counseling_session\([\s\S]*'restricted'/, "existing create RPC stays compatible and cannot grant shared access");
+assert.match(explicitCounselorMigration, /candidate\.module_permissions ->> 'boarding\.field\.counseling-student-identifiers'[\s\S]*candidate\.module_permissions ->> 'boarding\.field\.counseling-notes'/, "selected counselors require current granular note and identifier access");
+assert.doesNotMatch(explicitCounselorMigration, /boarding_user_can_access_student/, "explicit counseling access is not limited or granted by room assignment");
+assert.match(explicitCounselorMigration, /boarding\.action\.record-counseling[\s\S]*student\.tenant_id = p_tenant_id/, "only actors allowed to record counseling can load same-tenant student choices");
+assert.match(counselingServerSource, /list_boarding_counseling_sessions_with_scope/, "server reads sessions through the scoped RPC");
+assert.match(counselingServerSource, /p_case_visibility: caseVisibility/, "server persists the counselor-selected scope");
+const counselingOutputMigration = readFileSync(new URL("../supabase/migrations/20270912000000_boarding_counseling_case_outputs.sql", import.meta.url), "utf8");
+assert.match(counselingOutputMigration, /print_enabled BOOLEAN NOT NULL DEFAULT FALSE[\s\S]*export_enabled BOOLEAN NOT NULL DEFAULT FALSE/, "case print/export choices default to disabled");
+assert.match(counselingOutputMigration, /event_metadata JSONB NOT NULL DEFAULT '\{\}'::JSONB/, "output audit metadata is structured and contains no note column");
+assert.match(counselingOutputMigration, /boarding\.action\.manage-counseling-output/, "only explicitly permissioned counselors can change output policy");
+assert.match(counselingOutputMigration, /session_print_requested[\s\S]*session_export_requested/, "print/export requests receive separate audit event types");
+assert.doesNotMatch(counselingOutputMigration, /CREATE POLICY|GRANT .* TO authenticated|PUBLIC.*EXECUTE/, "output policy RPCs do not add browser table access or public execution");
+assert.match(counselingServerSource, /audit_boarding_counseling_output_request/, "server requires a database authorization and audit RPC before output");
+const counselingAttachmentMigration = readFileSync(new URL("../supabase/migrations/20270913000000_boarding_counseling_private_attachments.sql", import.meta.url), "utf8");
+assert.match(counselingAttachmentMigration, /attachments_enabled BOOLEAN NOT NULL DEFAULT FALSE/, "case attachments remain disabled until a counselor opts in");
+assert.match(counselingAttachmentMigration, /boarding_counseling_attachments ENABLE ROW LEVEL SECURITY[\s\S]*boarding_counseling_attachments FORCE ROW LEVEL SECURITY/, "attachment metadata forces RLS");
+assert.match(counselingAttachmentMigration, /VALUES \('erp4-private-counseling-attachments',[\s\S]*FALSE/, "attachment bucket is private");
+assert.match(counselingAttachmentMigration, /lower\(COALESCE\(p_expected_role, ''\)\) <> 'ustadz'/, "only an Ustadz counselor can set the per-case attachment policy and upload");
+assert.doesNotMatch(counselingAttachmentMigration, /GRANT .* TO authenticated|CREATE POLICY/, "browser roles cannot directly read counseling attachment records or storage");
+assert.match(counselingAttachmentMigration, /session_attachment_download_requested/, "authorized attachment download requests are audited");
+const counselingAttachmentReadRpc = counselingAttachmentMigration.slice(
+  counselingAttachmentMigration.indexOf("CREATE FUNCTION public.read_boarding_counseling_attachment("),
+  counselingAttachmentMigration.indexOf("\nREVOKE ALL ON FUNCTION public.list_boarding_counseling_case_attachment_policy("),
+);
+assert.match(counselingAttachmentReadRpc, /boarding-counseling-download-audit:[\s\S]*v_existing\.event_type <> 'session_attachment_download_requested'/,
+  "download audit IDs are serialized and existing keys must match the same download event");
+assert.match(counselingAttachmentReadRpc, /v_existing\.event_metadata ->> 'attachmentId' IS DISTINCT FROM p_attachment_id::TEXT/,
+  "download audit replay cannot be reused for a different attachment");
+assert.doesNotMatch(counselingAttachmentReadRpc, /ON CONFLICT DO NOTHING/,
+  "a collision with an unrelated event must not silently suppress a download audit");
+const attachmentReadService = counselingServerSource.slice(
+  counselingServerSource.indexOf("export async function readSupabaseBoardingCounselingAttachment("),
+);
+assert.match(attachmentReadService, /const clientRequestId = randomUUID\(\)/,
+  "the trusted server generates a fresh audit id for every attachment download request");
+assert.doesNotMatch(attachmentReadService, /clientRequestIdValue/,
+  "download audit IDs cannot be selected by the browser caller");
+const counselingConsentMigration = readFileSync(new URL("../supabase/migrations/20270914000000_boarding_counseling_pre_session_consent.sql", import.meta.url), "utf8");
+const counselingManagerSource = readFileSync(new URL("../src/pages/SupabaseBoardingCounselingManager.tsx", import.meta.url), "utf8");
+const scheduledCounselingStart = tenantLocalDateTimeToIso("2026-12-27T13:00", "Asia/Jakarta");
+assert.equal(scheduledCounselingStart, "2026-12-27T06:00:00.000Z",
+  "tenant-local scheduled counseling time converts to the expected UTC instant");
+assert.equal(tenantDateTimeInputValue(scheduledCounselingStart, "Asia/Jakarta"), "2026-12-27T13:00",
+  "saved scheduled counseling time displays back in the tenant timezone");
+assert.throws(() => tenantLocalDateTimeToIso("2026-03-08T02:30", "America/New_York"),
+  "a nonexistent daylight-saving local time is rejected rather than silently shifted");
+assert.match(counselingManagerSource, /type="datetime-local"[\s\S]*tenantCurrentDateTimeInput\(timeZone\)/,
+  "counselors select a real tenant-local session start, not only a date");
+assert.match(counselingManagerSource, /Persetujuan sebelum sesi[\s\S]*sebelum waktu mulai yang dijadwalkan/,
+  "the counseling workflow explains the actual pre-session approval rule");
+assert.match(counselingManagerSource, /followUpOn: current\.followUpOn && current\.followUpOn < sessionOn \? "" : current\.followUpOn/,
+  "changing a session date clears a follow-up date that would become invalid");
+assert.match(counselingConsentMigration, /scheduled_at TIMESTAMPTZ NOT NULL/,
+  "consent request records the scheduled start as an instant");
+assert.match(counselingConsentMigration, /event\.created_at < v_request\.scheduled_at/,
+  "the database requires each approval event to precede the scheduled start");
+assert.match(counselingConsentMigration, /clock_timestamp\(\) >= v_request\.scheduled_at[\s\S]*Permintaan persetujuan tidak dapat diubah setelah waktu mulai yang dijadwalkan/,
+  "new consent decisions, declines, and withdrawals cannot change an expired request");
+assert.match(counselingConsentMigration, /GRANT UPDATE \(student_decision, guardian_decision, status, consumed_session_id, updated_at\)/,
+  "trusted service can update consent state but cannot change the requested schedule");
+assert.match(counselingConsentMigration, /boarding_counseling_consent_requests ENABLE ROW LEVEL SECURITY[\s\S]*boarding_counseling_consent_requests FORCE ROW LEVEL SECURITY[\s\S]*boarding_counseling_consent_events ENABLE ROW LEVEL SECURITY[\s\S]*boarding_counseling_consent_events FORCE ROW LEVEL SECURITY/,
+  "consent metadata and decisions force RLS");
+assert.match(counselingConsentMigration, /BEFORE UPDATE OR DELETE ON public\.boarding_counseling_consent_events/,
+  "consent decision history is append-only");
+assert.match(counselingConsentMigration, /CREATE CONSTRAINT TRIGGER boarding_counseling_sessions_require_pre_session_consent[\s\S]*DEFERRABLE INITIALLY DEFERRED/,
+  "session creation requires consent at transaction completion after counselor rows exist");
+assert.match(counselingConsentMigration, /student_decision <> 'approved' OR v_request\.guardian_decision <> 'approved'/,
+  "Santri and selected Wali must approve before a session can persist");
+assert.match(counselingConsentMigration, /v_request\.requester_user_id IS DISTINCT FROM NEW\.counselor_user_id[\s\S]*v_request\.assigned_counselor_user_ids/,
+  "the session writer and explicit counselor list must match the approved request");
+assert.doesNotMatch(counselingConsentMigration, /GRANT .* TO authenticated|CREATE POLICY/,
+  "consent does not expose browser table access");
+assert.match(counselingServerSource, /createCipheriv\("aes-256-gcm"/, "attachment bytes are encrypted before storage");
+const previousCounselingEncryptionKey = process.env.COUNSELING_ENCRYPTION_KEY;
+const previousCounselingFingerprintKey = process.env.COUNSELING_FINGERPRINT_KEY;
+try {
+  process.env.COUNSELING_ENCRYPTION_KEY = Buffer.alloc(32, 0x2a).toString("hex");
+  process.env.COUNSELING_FINGERPRINT_KEY = Buffer.alloc(32, 0x6b).toString("hex");
+  const confidentialText = "Percakapan simulasi rahasia tanpa identitas nyata.";
+  const encryptedNote = encryptBoardingCounselingNote(confidentialText);
+  assert.notEqual(encryptedNote.includes(confidentialText), true, "encrypted note payload does not include plaintext");
+  assert.equal(decryptBoardingCounselingNote(encryptedNote), confidentialText, "encrypted counseling note round-trips");
+  assert.throws(() => decryptBoardingCounselingNote(encryptedNote.slice(0, -1) + (encryptedNote.endsWith("0") ? "1" : "0")), "tampered counseling ciphertext is rejected");
+  assert.throws(() => encryptBoardingCounselingNote(" "), "empty counseling note is rejected");
+  assert.throws(() => encryptBoardingCounselingNote("x".repeat(5001)), "oversized counseling note is rejected");
+  assert.equal(decryptBoardingCounselingNote(encryptBoardingCounselingNote("é".repeat(2500))), "é".repeat(2500), "byte limit supports valid multibyte note text");
+  assert.throws(() => encryptBoardingCounselingNote("é".repeat(2501)), "oversized UTF-8 note is rejected at the byte boundary");
+  const attachmentPdf = Buffer.from("%PDF-1.7\nsynthetic fixture\n%%EOF\n", "utf8");
+  assert.equal(counselingAttachmentType(attachmentPdf, "application/pdf"), "application/pdf", "PDF attachment signature and terminator are checked");
+  assert.throws(() => counselingAttachmentType(Buffer.from("not a PDF", "utf8"), "application/pdf"), "PDF MIME cannot disguise unrelated bytes");
+  assert.throws(() => counselingAttachmentType(attachmentPdf, "image/png"), "the selected content type must match the attachment bytes");
+  const attachmentTenantId = "e9100000-0000-4000-8000-000000000001";
+  const attachmentSessionId = "e9100000-0000-4000-8000-000000000301";
+  const attachmentId = "e9100000-0000-4000-8000-000000000431";
+  const attachmentFingerprint = counselingAttachmentFingerprint(attachmentPdf);
+  const encryptedAttachment = encryptCounselingAttachment(attachmentPdf, attachmentTenantId, attachmentSessionId,
+    attachmentId, "application/pdf", attachmentFingerprint);
+  assert.equal(encryptedAttachment.bytes.includes(attachmentPdf), false, "stored attachment bytes do not expose plaintext PDF bytes");
+  assert.deepEqual(decryptCounselingAttachment(encryptedAttachment.bytes, attachmentTenantId, attachmentSessionId,
+    attachmentId, "application/pdf"), attachmentPdf, "encrypted counseling attachment round-trips");
+  assert.deepEqual(encryptCounselingAttachment(attachmentPdf, attachmentTenantId, attachmentSessionId,
+    attachmentId, "application/pdf", attachmentFingerprint).bytes, encryptedAttachment.bytes,
+  "same idempotent upload request produces byte-identical ciphertext");
+  assert.throws(() => decryptCounselingAttachment(encryptedAttachment.bytes, attachmentTenantId,
+    "e9100000-0000-4000-8000-000000000302", attachmentId, "application/pdf"), "attachment ciphertext is bound to its tenant and case");
+  const tamperedAttachment = Buffer.from(encryptedAttachment.bytes); tamperedAttachment[tamperedAttachment.length - 1] ^= 1;
+  assert.throws(() => decryptCounselingAttachment(tamperedAttachment, attachmentTenantId, attachmentSessionId,
+    attachmentId, "application/pdf"), "tampered attachment ciphertext is rejected");
+  process.env.COUNSELING_FINGERPRINT_KEY = process.env.COUNSELING_ENCRYPTION_KEY;
+  assert.throws(() => encryptBoardingCounselingNote(confidentialText), "encryption and fingerprint keys must be distinct");
+} finally {
+  if (previousCounselingEncryptionKey === undefined) delete process.env.COUNSELING_ENCRYPTION_KEY;
+  else process.env.COUNSELING_ENCRYPTION_KEY = previousCounselingEncryptionKey;
+  if (previousCounselingFingerprintKey === undefined) delete process.env.COUNSELING_FINGERPRINT_KEY;
+  else process.env.COUNSELING_FINGERPRINT_KEY = previousCounselingFingerprintKey;
+}
 assertRoutePermissions('app.get("/api/boarding/permits"', ["boarding.tab.permits", "listSupabaseBoardingPermits"]);
 const fieldProjectionSource = [
   "src/server/supabaseOnboarding.ts",
@@ -1717,6 +2073,44 @@ assert.equal(parseWalletCardReference('{"type":"other","id":"a1700000-0000-4000-
 assert.equal(parseWalletCardReference("invalid"), undefined);
 assert.equal(walletCardReference("invalid"), undefined);
 
+const sidebarItemIds = MENU_GROUPS.flatMap(group => group.items.map(item => item.id));
+assert.equal(new Set(sidebarItemIds).size, sidebarItemIds.length, "sidebar modules have one navigation entry each");
+const operationsItems = MENU_GROUPS.find(group => group.label === "Operations")?.items || [];
+assert.deepEqual(operationsItems.map(item => [item.id, item.label]), [
+  ["finance", "Finance"], ["erp", "Accounting"], ["communication", "Communications"],
+  ["healthcare", "Clinic"], ["cooperative", "Canteen"], ["laundry", "Laundry"],
+  ["ga-kitchen", "Kitchen"], ["ga-fleet", "Fleet & Logistics"],
+], "Finance precedes Accounting, and Kitchen/Fleet are Operations modules alongside Clinic, Canteen, and Laundry");
+assert.ok(MENU_GROUPS.find(group => group.label === "Resource Management")?.items.some(item =>
+  item.id === "ga" && item.label === "Facilities"), "Facilities stays under Resource Management");
+
+const financeNavigation = buildFinanceNavigationSections({
+  financeTabs: [
+    { id: "gateway", label: "Gateway Pembayaran" }, { id: "bills", label: "Tagihan" },
+    { id: "expenses", label: "Pengeluaran" }, { id: "ledger", label: "Buku Besar" },
+  ],
+  billSections: [
+    { id: "bills", label: "Daftar Tagihan" }, { id: "cashier", label: "Loket Pembayaran" },
+    { id: "waivers", label: "Pembebasan Tagihan" }, { id: "aging", label: "Laporan Umur Tagihan" },
+    { id: "discounts", label: "Laporan Potongan dan Beasiswa" },
+    { id: "student-statement", label: "Mutasi Tagihan per Santri" }, { id: "reminders", label: "Pengingat Tagihan" },
+  ],
+  canShowCollections: true,
+  isAdmin: true,
+});
+assert.deepEqual(financeNavigation.map(({ id, group }) => [id, group]), [
+  ["bills", "Tagihan"], ["waivers", "Tagihan"], ["reminders", "Tagihan"],
+  ["gateway", "Pembayaran"], ["cashier", "Pembayaran"], ["expenses", "Pengeluaran"],
+  ["ledger", "Buku & Rekonsiliasi"], ["aging", "Laporan"], ["discounts", "Laporan"],
+  ["student-statement", "Laporan"], ["collections", "Laporan"], ["references", "Pengaturan"],
+], "Finance navigation groups the real billing sections in product order");
+const limitedFinanceNavigation = buildFinanceNavigationSections({
+  financeTabs: [{ id: "bills", label: "Tagihan" }], billSections: [{ id: "bills", label: "Daftar Tagihan" }],
+  canShowCollections: false, isAdmin: false,
+});
+assert.deepEqual(limitedFinanceNavigation.map(({ id, group }) => [id, group]), [["bills", "Tagihan"]],
+  "hidden Finance reports and settings are not added to navigation without their gates");
+
 assert.equal(canOpenKitchen("Admin"), true);
 assert.equal(canOpenKitchen("Admin", { ga: false }), false);
 assert.equal(canOpenKitchen("Admin", { "ga.tab.inventory": false }), true);
@@ -1759,4 +2153,57 @@ const transportFixture = [{ id: "1", category_reference_id: "vehicle", status: "
   { id: "2", category_reference_id: "building", status: "Active" }, { id: "3", category_reference_id: "vehicle", status: "Disposed" }];
 assert.deepEqual(transportAssets(transportFixture, "").map(a => a.id), []);
 assert.deepEqual(transportAssets(transportFixture, "vehicle").map(a => a.id), ["1"]);
-console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, Dokumen Digital, dan sesi profil ditolak lulus.");
+
+async function verifyCounselingDownloadAuditIds() {
+  const previousFetch = globalThis.fetch;
+  const previousSupabaseUrl = process.env.SUPABASE_URL;
+  const previousSupabaseSecretKey = process.env.SUPABASE_SECRET_KEY;
+  const tenantId = "e9100000-0000-4000-8000-000000000001";
+  const sessionId = "e9100000-0000-4000-8000-000000000301";
+  const attachmentId = "e9100000-0000-4000-8000-000000000431";
+  const requestBodies: Array<Record<string, unknown>> = [];
+  try {
+    process.env.SUPABASE_URL = "https://supabase.test.invalid";
+    process.env.SUPABASE_SECRET_KEY = "sb_secret_synthetic_test_key";
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      assert.match(String(input), /^https:\/\/supabase\.test\.invalid\/rest\/v1\/rpc\/read_boarding_counseling_attachment$/);
+      requestBodies.push(JSON.parse(String(init?.body || "{}")) as Record<string, unknown>);
+      return Response.json([{
+        content_type: "application/pdf",
+        file_size: 1,
+        ciphertext_size: 0,
+        ciphertext_sha256: "f".repeat(64),
+        storage_path: `${tenantId}/${sessionId}/${attachmentId}.enc`,
+      }]);
+    }) as typeof fetch;
+    const actor = { uid: "e9100000-0000-4000-8000-000000000011", tenantId, role: "Admin" };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await assert.rejects(
+        readSupabaseBoardingCounselingAttachment(actor, sessionId, attachmentId),
+        /Metadata lampiran tersimpan tidak valid/,
+        "synthetic invalid metadata stops before the storage download",
+      );
+    }
+    assert.equal(requestBodies.length, 2, "both synthetic calls reached only the mocked RPC");
+    const firstId = requestBodies[0].p_client_request_id;
+    const secondId = requestBodies[1].p_client_request_id;
+    assert.match(String(firstId), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      "the first download audit ID is a server-generated UUID");
+    assert.match(String(secondId), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      "the second download audit ID is a server-generated UUID");
+    assert.notEqual(firstId, secondId, "separate download attempts cannot reuse the audit id");
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousSupabaseUrl;
+    if (previousSupabaseSecretKey === undefined) delete process.env.SUPABASE_SECRET_KEY;
+    else process.env.SUPABASE_SECRET_KEY = previousSupabaseSecretKey;
+  }
+}
+
+void verifyCounselingDownloadAuditIds().then(() => {
+  console.log("RBAC role ceiling, izin tab/tindakan/kolom, batas pemberian modul, Dokumen Digital, sesi profil ditolak, serta enkripsi dan akses konseling lulus.");
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

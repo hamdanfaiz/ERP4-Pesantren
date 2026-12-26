@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -26,6 +25,7 @@ const bundle = await build({
     import { SupabaseAcademicPortal } from "./src/pages/SupabaseAcademicPortal";
     import { SupabaseAcademicReportPanel } from "./src/pages/SupabaseAcademicReportPanel";
     import { AuthContext } from "./src/contexts/AuthContext";
+    import { HeaderNotifications } from "./src/components/HeaderNotifications";
     import { supabase } from "./src/utils/supabase";
     import { boardingAttendanceReport } from "./src/lib/boardingAttendanceReport";
     import { downloadAccountingPdf, downloadAccountingPdfBatch, downloadAccountingWorkbook } from "./src/utils/accountingReportExport";
@@ -64,9 +64,14 @@ const bundle = await build({
         return Response.json({periodStart:"2026-12-01",periodEnd:"2026-12-31",ppdb:{enabled:true,total:5,accepted:3,pending:2,stages:[]},
           masterData:{enabled:true,activeStudents:10,maleStudents:4,femaleStudents:6},finance:{enabled:false}});
       }
+      if (url === "/api/boarding/counseling/consent-requests") {
+        return Response.json({requests:[{id:"consent-uji",studentName:"Santri Rahasia",topicCode:"family",status:"pending",
+          studentDecision:"pending",guardianDecision:"approved",sessionOn:"2026-12-27"}]});
+      }
       if (url === "/api/dashboard/layout") {
         const layouts=window.fixtureDashboardLayouts ||= {};
         if (options?.method === "PUT") { const body=JSON.parse(options.body); layouts[body.userId]=body.layout; return Response.json({layout:body.layout}); }
+        if (window.fixtureDashboardLayoutMissing === true) return Response.json({layout:null,customizable:false});
         return Response.json({layout:layouts[window.fixtureDashboardAccount || "user-a"] || null});
       }
       if (typeof url === "string" && url.startsWith("/api/academic/portal")) {
@@ -197,7 +202,17 @@ const bundle = await build({
         <DashboardWidgetLayout key={account} tenantId="tenant-uji" userId={account}
           widgets={limited ? {admissions:<div>Widget pendaftar</div>} : {admissions:<div>Widget pendaftar</div>,students:<div>Widget santri</div>}} /></div>;
     }
+    function HeaderNotificationFixture() {
+      const [destination,setDestination]=React.useState("");
+      return <div id="header-notification-fixture"><AuthContext.Provider value={{role:"Santri",
+        user:{uid:"student-consent",tenantId:"tenant-uji",modulePermissions:{boarding:true,
+          "boarding.tab.counseling-consent":true,"boarding.action.respond-counseling-consent":true}},isAuthenticated:true,isLoading:false}}>
+        <HeaderNotifications onOpenCommunication={()=>setDestination("communication")}
+          onOpenCounselingConsent={()=>setDestination("boarding-consent")} />
+      </AuthContext.Provider>{destination && <p id="header-notification-destination">{destination}</p>}</div>;
+    }
     createRoot(document.getElementById("root")).render(<>
+      <HeaderNotificationFixture />
       <DashboardLayoutFixture />
       <div id="dashboard-report-fixture"><AuthContext.Provider value={{role:"Admin",user:{uid:"report-user",tenantId:"tenant-uji"},isAuthenticated:true,isLoading:false}}>
         <SupabaseDashboardOverview /></AuthContext.Provider></div>
@@ -289,13 +304,32 @@ const server = createServer((req, res) => {
   else res.writeHead(404).end();
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const profile = mkdtempSync(path.join(tmpdir(), "erp4-report-browser-"));
+const profileRoot = path.join(root, "node_modules");
+const profile = mkdtempSync(path.join(profileRoot, "erp4-report-browser-"));
 const args = ["--headless=new", "--disable-background-networking", "--disable-extensions", "--disable-sync", "--no-first-run",
   "--no-default-browser-check", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank"];
 if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox");
 const browser = spawn(chrome, args, { windowsHide: true, stdio: "ignore" });
 let socket;
+let testFailure;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function stopBrowser(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return true;
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = stopped => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); resolve(stopped);
+    };
+    const timer = setTimeout(() => finish(false), 10000);
+    child.once("exit", () => finish(true));
+    if (process.platform === "win32") {
+      const killer = spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+      killer.once("error", () => child.kill());
+      killer.once("exit", code => { if (code !== 0) child.kill(); });
+    } else child.kill();
+  });
+}
 async function wait(check, label) {
   for (let i = 0; i < 300; i++) { try { if (await check()) return; } catch { /* still loading */ } await delay(200); }
   throw new Error("Timeout: " + label);
@@ -327,6 +361,14 @@ try {
   await command("Page.setDownloadBehavior", { behavior: "allow", downloadPath: profile });
   await command("Page.navigate", { url: "http://127.0.0.1:" + server.address().port + "/" });
   await wait(() => evaluate('Boolean(document.querySelector("#ranking button"))'), "tampilan laporan");
+  await evaluate('document.querySelector(\'#header-notification-fixture button[aria-label="Notifikasi"]\').click()');
+  await wait(() => evaluate('document.querySelector("#header-notification-fixture").textContent.includes("Tinjau persetujuan")'), "Notifikasi persetujuan konseling");
+  const consentNotice = await evaluate('document.querySelector("#header-notification-fixture").textContent');
+  assert.match(consentNotice, /menunggu tanggapan Anda/);
+  assert.doesNotMatch(consentNotice, /Belum ada notifikasi/);
+  assert.doesNotMatch(consentNotice, /Santri Rahasia|Keluarga|2026-12-27/);
+  await evaluate('document.querySelector(\'#header-notification-fixture button:not([aria-label="Notifikasi"])\').click()');
+  await wait(() => evaluate('document.querySelector("#header-notification-destination")?.textContent === "boarding-consent"'), "Tautan portal persetujuan");
   await evaluate('document.querySelector(\'#dashboard-export-fixture button:nth-child(3)\').click(); document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentWindow.print=()=>{}');
   const dashboardPrint = await evaluate('document.querySelector(\'iframe[title="Pratinjau cetak"]\').contentDocument.body.textContent');
   assert.match(dashboardPrint, /Pesantren Uji/); assert.match(dashboardPrint, /Diterima/);
@@ -444,6 +486,12 @@ try {
   assert.equal(await evaluate('window.fixtureDashboardLayouts["user-a"].find(w=>w.id==="admissions").visible'), false);
   await evaluate('document.querySelectorAll("#dashboard-layout-fixture > button")[1].click()');
   await wait(() => evaluate('document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget santri") && !document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget pendaftar")'), "Preferensi asli dipertahankan");
+  await evaluate('window.fixtureDashboardLayoutMissing=true; document.querySelector("#dashboard-layout-fixture > button").click()');
+  await wait(() => evaluate('document.querySelector("#dashboard-layout-fixture").textContent.includes("Pengaturan dashboard pribadi belum tersedia")'), "Fallback preferensi dashboard");
+  assert.equal(await evaluate('[...document.querySelectorAll("#dashboard-layout-fixture button")].some(b=>b.textContent.includes("Atur dashboard"))'), false);
+  assert.equal(await evaluate('document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget pendaftar") && document.querySelector("#dashboard-layout-fixture").textContent.includes("Widget santri")'), true);
+  await evaluate('window.fixtureDashboardLayoutMissing=false; document.querySelector("#dashboard-layout-fixture > button").click()');
+  await wait(() => evaluate('[...document.querySelectorAll("#dashboard-layout-fixture button")].some(b=>b.textContent.includes("Atur dashboard") && !b.disabled)'), "Preferensi dashboard tersedia kembali");
   await evaluate(`(() => { const saved=window.fixtureDashboardLayouts["user-a"];
     window.fixtureDashboardLayouts["report-user"]=saved.map(w=>({...w,visible:w.id==="students"}));
     window.fixtureDashboardAccount="report-user";
@@ -727,12 +775,49 @@ try {
       }
     }
   }
-  console.log("Formulir simulasi pajak dan unduhan PDF serta Excel sintetis lulus.");
+  console.log("Notifikasi persetujuan, formulir simulasi pajak, dan unduhan PDF/Excel sintetis lulus.");
+} catch (error) {
+  testFailure = error;
+  throw error;
 } finally {
-  if (socket) socket.close();
-  browser.kill(); await new Promise(resolve => server.close(resolve)); await delay(700);
+  if (socket?.readyState === WebSocket.OPEN) {
+    const socketClosed = new Promise(resolve => {
+      if (socket.readyState === WebSocket.CLOSED) resolve();
+      else socket.addEventListener("close", resolve, { once: true });
+    });
+    try { socket.send(JSON.stringify({ id: 999999, method: "Browser.close" })); } catch {}
+    await Promise.race([socketClosed, delay(3000)]);
+  }
+  socket?.close();
+  const browserStopped = await stopBrowser(browser);
+  const serverClosed = new Promise(resolve => server.close(resolve));
+  server.closeAllConnections?.();
+  await Promise.race([serverClosed, delay(1000)]);
   const resolved = path.resolve(profile);
-  assert.equal(path.dirname(resolved), path.resolve(tmpdir()));
+  assert.equal(path.dirname(resolved), path.resolve(profileRoot));
   assert.ok(path.basename(resolved).startsWith("erp4-report-browser-"));
-  rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  if (!browserStopped) {
+    const message = "Browser process did not exit; temporary profile left intact for cleanup.";
+    if (testFailure) console.error(message); else throw new Error(message);
+  } else {
+    let cleanupError;
+    for (let attempt = 0; attempt < 10; attempt++) {
+      try {
+        rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+        cleanupError = undefined;
+        break;
+      } catch (error) {
+        cleanupError = error;
+        if (!['EBUSY', 'ENOTEMPTY', 'EPERM'].includes(error?.code)) break;
+        await delay(250);
+      }
+    }
+    if (cleanupError) {
+      const error = cleanupError;
+      if (testFailure) console.error("Temporary browser profile cleanup failed after the test error.");
+      else if (process.platform === "win32" && error?.code === "EPERM")
+        console.warn("Browser assertions passed; Windows sandbox retained the temporary profile under ignored node_modules.");
+      else throw error;
+    }
+  }
 }

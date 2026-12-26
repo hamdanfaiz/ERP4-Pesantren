@@ -1,6 +1,6 @@
 # ERP4 Pesantren — Katalog kemampuan produk
 
-Edisi 25 Desember 2026. Baseline source `main`: `aaed8be5f4ecc242a76fa5e719b62e3e4178857e`. Referensi penyusunan website, brosur, poster, dan konten media sosial. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
+Edisi 27 Desember 2026. Source kandidat: PR #623, head implementasi `04e322bf157aa097910737057aeb8c5a08669ed9`. Referensi penyusunan website, brosur, poster, dan konten media sosial. PR masih draft dan belum masuk `main`; fitur di bawah yang berasal dari PR hanya boleh dipakai untuk demo setelah build dan alurnya diverifikasi. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
 
 ## Status untuk materi publik
 
@@ -118,7 +118,7 @@ Sumber `src/server/supabaseGeneralAffairs.ts`, `src/pages/SupabaseGeneralAffairs
 
 ### Kitchen
 
-Kelola bahan makanan, resep, rencana menu, kebutuhan bahan dan produksi. Laporan kebutuhan membandingkan rencana dengan stok dan menunjukkan kekurangan. Produksi yang dicatat memengaruhi stok sesuai alurnya. Pemindahan bahan dari Facilities memerlukan klasifikasi dan izin kedua ruang kerja.
+Kelola bahan makanan, resep, rencana menu, kebutuhan bahan dan produksi. Laporan kebutuhan membandingkan rencana dengan stok dan menunjukkan kekurangan. Produksi yang dicatat memengaruhi stok sesuai alurnya. Resep dapat mencatat alergen yang diketahui dan status peninjauan manual. Sistem tidak mencocokkan resep dengan kebutuhan diet per santri atau memverifikasi kandungan maupun kontaminasi silang. Pemindahan bahan dari Facilities memerlukan klasifikasi dan izin kedua ruang kerja.
 
 Sumber `src/pages/GaKitchenPage.tsx`, [panduan Kitchen](../10_MODULES/KITCHEN_STOCK_AND_CARD_ARTWORK.md), [perencanaan dapur](../10_MODULES/GA_KITCHEN_PLANNING.md).
 
@@ -307,9 +307,9 @@ Gunakan tangkapan layar dari versi yang telah diuji dan data sintetis. Periksa u
 
 ## 7. Batas ketersediaan dan verifikasi
 
-Pembaruan 24 Desember 2026: PR #628 menghubungkan PO yang diterima dengan rancangan utang pemasok Accounting. CI untuk build, database/pgTAP/UAT sintetis dan replay migrasi sintetis lulus pada [run database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51682056358) dan [run replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51682056385). Ini bukan bukti penerimaan akuntan, UAT lembaga, maupun penerapan ke staging atau Production.
+Pembaruan 27 Desember 2026: PR #623 melanjutkan Accounting, dokumen/cetakan, operasi, navigasi dan RBAC, serta menambahkan alur konseling privat sesuai keputusan kebijakan lembaga. CI source head implementasi lulus untuk build, database/pgTAP, replay sintetis dan skenario otomatis yang dicatat pada [register penerimaan V2](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md). Ini bukan bukti UAT Hostinger/VQE atau penerimaan lembaga.
 
-Katalog ini diselaraskan dengan source dan dokumentasi pada `main` commit `a35b04b3a6743f0c9fdda54b2e9db61e0e8082cf` per 24 Desember 2026. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan uji penerimaan. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) dan [bukti V2](../00_PRODUCT/V2_ACCEPTANCE_EVIDENCE_2026-12-22.md).
+Katalog ini diselaraskan dengan source kandidat PR #623 pada head `04e322bf157aa097910737057aeb8c5a08669ed9` per 27 Desember 2026. Source head tersebut memiliki hasil CI sukses pada [workflow database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406977) dan [workflow replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406998). PR masih draft, belum di-merge, dan hasil CI memakai Supabase lokal terisolasi. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan UAT. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) serta [pembaruan bukti 27 Desember](../00_PRODUCT/V2_ACCEPTANCE_UPDATE_2026-12-27.md).
 
 Penyedia pembayaran, email dan pesan eksternal memerlukan kredensial serta persetujuan masing-masing. Mode luring, perangkat gerbang, OCR, sertifikasi dan analitik prediktif perlu verifikasi ruang lingkup sebelum dijanjikan kepada pelanggan. Fitur yang masih menjadi kandidat tercatat dalam [PRD V2](PRD_V2_COMPETITIVE_GAP.md).
 
@@ -346,3 +346,4 @@ Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi p
 “ERP4 Pesantren dikembangkan bertahap mengikuti kebutuhan lembaga. Peta jalan V2 mencakup penyempurnaan pengadaan, konseling dengan perlindungan akses, pelaporan terjadwal, integrasi sistem dan perangkat, serta operasi tanpa jaringan yang aman. Setiap kemampuan akan melalui penetapan kebijakan dan pengujian sebelum dinyatakan tersedia. Hubungi pengelola untuk melihat demo fitur yang sudah siap dan membahas kebutuhan berikutnya.”
 
 Rujukan ruang lingkup dan keputusan terdapat pada [PRD V2](PRD_V2_COMPETITIVE_GAP.md) serta [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md). Gunakan status kandidat pada materi promosi sampai fitur bersangkutan memiliki bukti implementasi dan penerimaan.
+

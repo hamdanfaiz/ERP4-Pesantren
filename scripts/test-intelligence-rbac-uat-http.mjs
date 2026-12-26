@@ -26,6 +26,7 @@ async function main() {
   const admin = createClient(url, serviceKey, options);
   const tenantIds = [], userIds = [];
   let server, failure;
+  const serverDiagnostics = new Set();
   try {
     async function createTenant() {
       const id = randomUUID();
@@ -64,8 +65,30 @@ async function main() {
       env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production',
         SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
         SUPABASE_TAHFIDZ_RUNTIME_ENABLED: 'true', SUPABASE_DASHBOARD_RUNTIME_ENABLED: 'true',
-        SUPABASE_SYSTEM_SETTINGS_RUNTIME_ENABLED: 'true' },
-      stdio: ['ignore', 'ignore', 'ignore'],
+        SUPABASE_SYSTEM_SETTINGS_RUNTIME_ENABLED: 'true', ERP4_DASHBOARD_UAT_DIAGNOSTICS: 'true' },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let serverDiagnosticBuffer = '';
+    server.stderr?.on('data', chunk => {
+      serverDiagnosticBuffer += String(chunk);
+      for (const marker of ['ERP4 dashboard identity unavailable', 'ERP4 dashboard unexpected error', 'ERP4 dashboard layout optional-column fallback']) {
+        if (serverDiagnosticBuffer.includes(marker)) serverDiagnostics.add(marker);
+      }
+      const layoutReady = serverDiagnosticBuffer.match(/ERP4 dashboard layout route ready\s+{"trace":(\d+),"customizable":(true|false),"status":(\d+)\}/);
+      if (layoutReady) serverDiagnostics.add('ERP4 dashboard layout route ready trace=' + layoutReady[1] + ' customizable=' + layoutReady[2] + ' status=' + layoutReady[3]);
+      const layoutCaught = serverDiagnosticBuffer.match(/ERP4 dashboard layout route caught\s+{"type":"([A-Za-z0-9_.-]{1,64})","code":"([A-Za-z0-9_.-]{1,32})"\}/);
+      if (layoutCaught) serverDiagnostics.add('ERP4 dashboard layout route caught type=' + layoutCaught[1] + ' code=' + layoutCaught[2]);
+      const layoutFinish = serverDiagnosticBuffer.match(/ERP4 dashboard layout request finished\s+{"trace":(\d+),"status":(\d+)\}/);
+      if (layoutFinish) serverDiagnostics.add('ERP4 dashboard layout finished trace=' + layoutFinish[1] + ' status=' + layoutFinish[2]);
+      const tenantError = serverDiagnosticBuffer.match(/ERP4 dashboard tenant resolution unavailable\s+\{"status":\d+(?:,"code":"([A-Za-z0-9_.-]{1,32})")?\}/);
+      if (tenantError) serverDiagnostics.add('ERP4 dashboard tenant resolution unavailable code=' + (tenantError[1] || 'none'));
+      const upstreamError = serverDiagnosticBuffer.match(/ERP4 dashboard upstream unavailable\s+\{"resource":"([^"\r\n]{1,96})","status":\d+,"code":"([A-Za-z0-9_.-]{1,32})"\}/);
+      if (upstreamError) serverDiagnostics.add('ERP4 dashboard upstream unavailable resource=' + upstreamError[1] + ' code=' + upstreamError[2]);
+      const dashboardDataError = serverDiagnosticBuffer.match(/ERP4 dashboard data unavailable\s+\{"route":"([^"\r\n]{1,96})","status":\d+(?:,"code":"([A-Za-z0-9_.-]{1,32})")?\}/);
+      if (dashboardDataError) {
+        serverDiagnostics.add('ERP4 dashboard data unavailable route=' + dashboardDataError[1] + ' code=' + (dashboardDataError[2] || 'none'));
+        serverDiagnosticBuffer = '';
+      }
     });
     let ready = false;
     const deadline = Date.now() + 45000;
@@ -100,7 +123,7 @@ async function main() {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const data = await response.json().catch(() => ({}));
       if (response.status !== status) throw new Error(path.split('?')[0] + ' expected ' + status + ' got ' + response.status
-        + ' (' + String(data.error || '').replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 90) + ').');
+        + ' (code=' + safeCode(data.code) + '; ' + String(data.error || '').replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 90) + ').');
       return data;
     }
     const widgetIds = ['admissions','students','outstanding','wallet','cashflow','admission-chart','cashflow-chart','cashflow-trend','payment-status'];
@@ -149,10 +172,13 @@ async function main() {
       catch (error) { failure ||= error; }
     }
   }
-  if (failure) throw failure;
+  if (failure) {
+    const diagnostic = serverDiagnostics.size ? ' [' + [...serverDiagnostics].join(', ') + ']' : '';
+    throw new Error(String(failure?.message || 'unknown failure') + diagnostic);
+  }
 }
 main().catch(error => {
   console.error('Intelligence UAT failed: ' + String(error?.message || 'unknown').replace(/sb_(?:secret|publishable)_[A-Za-z0-9_-]+/gi, '[redacted-key]')
-    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]').slice(0, 240));
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]').slice(0, 600));
   process.exitCode = 1;
 });

@@ -11,6 +11,7 @@ import { dashboardDataQuality } from "../utils/dashboardDataQuality";
 import { FinanceTrendAnalysis } from "../components/FinanceTrendAnalysis";
 import { TahfidzCohortAnalysis } from "../components/TahfidzCohortAnalysis";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
+import { INTELLIGENCE_TAB_GROUPS, INTELLIGENCE_TABS, type IntelligenceTab } from "../lib/intelligenceNavigation";
 import { ReportDownloads } from "../components/ReportDownloads";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { dashboardAdmissionStageLabel, dashboardReportTable, dashboardLayoutReportTable, type DashboardReportSource } from "../utils/dashboardReportExport";
@@ -21,14 +22,6 @@ import { DASHBOARD_WIDGETS, availableDashboardLayout, defaultDashboardLayout, is
 const SupabaseDashboardBarChart = React.lazy(() => import("../components/SupabaseDashboardBarChart").then((module) => ({ default: module.SupabaseDashboardBarChart })));
 
 type DashboardPeriod = "today" | "week" | "month" | "year";
-type IntelligenceTab = "executive" | "predictive" | "tahfidz-ai" | "warehouse" | "knowledge";
-const INTELLIGENCE_TABS: Array<{ id: IntelligenceTab; label: string }> = [
-  { id: "executive", label: "Ringkasan Eksekutif" },
-  { id: "predictive", label: "Tren Keuangan" },
-  { id: "tahfidz-ai", label: "Capaian Tahfidz" },
-  { id: "warehouse", label: "Kualitas Data" },
-  { id: "knowledge", label: "Pencarian Dokumen" },
-];
 type DashboardSnapshot = DashboardReportSource & {
   ppdb: { enabled: boolean; total?: number; accepted?: number; pending?: number; stages?: Array<{ stage: string; count: number }> };
   masterData: { enabled: boolean; activeStudents?: number; maleStudents?: number; femaleStudents?: number };
@@ -428,7 +421,6 @@ function IntelligenceSections({ enabled, items, value, onChange, children }: {
 }) {
   if (!enabled) return <>{children}</>;
   return <ERPSectionNavigation label="Bagian pusat data analitik" value={value} onChange={onChange}
-    items={groupERPSections(items, { "Ringkasan": ["executive"], "Analisis": ["predictive", "tahfidz-ai"],
-      "Data & Dokumen": ["warehouse", "knowledge"] })}>{children}</ERPSectionNavigation>;
+    items={groupERPSections(items, INTELLIGENCE_TAB_GROUPS)}>{children}</ERPSectionNavigation>;
 }
 

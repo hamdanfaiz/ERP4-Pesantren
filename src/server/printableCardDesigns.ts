@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { isCardLayout, isWalletCardLayout, sameCardLayout } from "../lib/printableCardLayout";
+import { isCardArtworkAspect, isCardLayout, isWalletCardLayout, sameCardLayout } from "../lib/printableCardLayout";
 import { PrintableCardHistoryError } from "./printableCardHistory";
 
 export type CustomCardKind = "student" | "alumni" | "wallet";
@@ -48,7 +48,8 @@ export function cardArtworkDimensions(bytes: Buffer, type: string): [number, num
 export function validCardArtwork(bytes: Buffer, type: string) {
   if (!bytes.length || bytes.length > 5 * 1024 * 1024) return false;
   const dimensions = cardArtworkDimensions(bytes, type);
-  return !!dimensions && dimensions.every(n => n > 0 && n <= 8192) && dimensions[0] * dimensions[1] <= 40_000_000;
+  return !!dimensions && dimensions.every(n => n > 0 && n <= 8192) && dimensions[0] * dimensions[1] <= 40_000_000
+    && isCardArtworkAspect(...dimensions);
 }
 export async function listCardDesigns(tenant: string, kind: CustomCardKind, offset = 0, hash?: string) {
   checkScope(tenant, kind);
@@ -66,7 +67,13 @@ export async function saveCardDesign(tenant: string, actor: string, kind: Custom
   const layout = meta?.layout;
   if (!isCardLayout(layout)) return fail(400, "Desain kartu tidak valid.");
   if (!uuid.test(actor) || !name || name.length > 100 || !layout.name.visible || !layout.number.visible
-    || (kind === "wallet" && !isWalletCardLayout(layout)) || !validCardArtwork(bytes, type)) return fail(400, "Desain kartu tidak valid.");
+    || (kind === "wallet" && !isWalletCardLayout(layout))) return fail(400, "Desain kartu tidak valid.");
+  if (!validCardArtwork(bytes, type)) {
+    const dimensions = cardArtworkDimensions(bytes, type);
+    const bounded = !!dimensions && dimensions.every(n => n > 0 && n <= 8192) && dimensions[0] * dimensions[1] <= 40_000_000;
+    if (bounded && !isCardArtworkAspect(...dimensions)) return fail(400, "Gunakan desain lanskap dengan rasio kartu 85,6 × 54 mm.");
+    return fail(400, "Desain kartu tidak valid.");
+  }
   const hash = createHash("sha256").update(bytes).digest("hex");
   const db = client();
   const upload = await db.storage.from(bucket).upload(path(tenant, kind, hash, type), bytes, { contentType: type, upsert: false });

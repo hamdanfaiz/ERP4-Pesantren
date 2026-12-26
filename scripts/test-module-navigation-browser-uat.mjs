@@ -43,6 +43,7 @@ const labels = ['Dashboard', 'Master Data', 'Users', 'PPDB', 'CBT', 'Tahfidz', '
   'Academic', 'LMS', 'Library', 'Finance', 'Accounting', 'Communications', 'Clinic', 'Canteen', 'Laundry',
   'Kitchen', 'Fleet & Logistics', 'Multi-unit', 'HCM', 'Facilities', 'E-Document', 'Alumni', 'Donor', 'ZIZWAF',
   'Marketplace', 'Research Center'];
+const continueOnModuleError = process.env.ERP4_NAVIGATION_CONTINUE_ON_MODULE_ERROR === 'true';
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(check, message, timeout = 30000) {
   const until = Date.now() + timeout;
@@ -59,6 +60,23 @@ async function freePort() {
   await new Promise((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
   return port;
 }
+async function stopChild(child) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return true;
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = stopped => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); resolve(stopped);
+    };
+    const timer = setTimeout(() => finish(false), 10000);
+    child.once('exit', () => finish(true));
+    if (process.platform === 'win32') {
+      const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+      killer.once('error', () => child.kill());
+      killer.once('exit', code => { if (code !== 0) child.kill(); });
+    } else child.kill();
+  });
+}
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const tenantId = randomUUID();
 const email = `navigation-${tenantId}@example.test`;
@@ -72,6 +90,7 @@ let server;
 let browser;
 let profileDir;
 let socket;
+let testFailure;
 try {
   const tenant = await admin.from('tenants').insert({ id: tenantId, slug: `nav-${tenantId.slice(0, 12)}`,
     name: 'UAT Navigasi Sintetis', status: 'active' });
@@ -133,19 +152,23 @@ try {
     if (message.method === 'Network.requestWillBeSent') {
       const requestUrl = new URL(message.params.request.url);
       if (requestUrl.origin === new URL(origin).origin && requestUrl.pathname.startsWith('/api/')) {
-        apiRequests.set(message.params.requestId, requestUrl.pathname);
+        apiRequests.set(message.params.requestId, {
+          method: message.params.request.method || 'GET',
+          path: requestUrl.pathname,
+        });
         if (requestUrl.pathname === '/api/master-data/students') studentRequests.push(Date.now());
+      }
+    }
+    if (message.method === 'Network.responseReceived' && message.params.response.status >= 400) {
+      const url = new URL(message.params.response.url);
+      if (url.origin === new URL(origin).origin && url.pathname.startsWith('/api/')) {
+        const request = apiRequests.get(message.params.requestId);
+        failures.push(`${message.params.response.status} ${request?.method || 'GET'} ${url.pathname}`);
       }
     }
     if (message.method === 'Network.responseReceived' || message.method === 'Network.loadingFinished'
       || message.method === 'Network.loadingFailed') {
       apiRequests.delete(message.params.requestId);
-    }
-    if (message.method === 'Network.responseReceived' && message.params.response.status >= 400) {
-      const url = new URL(message.params.response.url);
-      if (url.origin === new URL(origin).origin && url.pathname.startsWith('/api/')) {
-        failures.push(`${message.params.response.status} ${url.pathname}`);
-      }
     }
     const request = pending.get(message.id);
     if (!request) return;
@@ -177,7 +200,8 @@ try {
     try {
       await waitFor(() => apiRequests.size === 0, `API requests did not settle for ${label}.`, hosted ? 15000 : 20000);
     } catch {
-      throw new Error(`API response headers did not arrive for ${label}: ${[...apiRequests.values()].join(', ')}`);
+      throw new Error(`API response headers did not arrive for ${label}: ${[...apiRequests.values()]
+        .map(({ method, path }) => `${method} ${path}`).join(', ')}`);
     }
     if (label === 'Master Data' || label === 'Master Data / Data Entitas') {
       await delay(2000);
@@ -185,10 +209,12 @@ try {
       assert.ok(recent.length <= 4, 'Daftar santri dimuat berulang tanpa perubahan tampilan.');
     }
     const text = await evaluate('document.querySelector("main").innerText');
+    const currentExceptions = exceptions.splice(0);
+    const currentFailures = failures.splice(0);
     assert.ok(!/Fitur ini belum tersedia saat ini\.|Akses Modul Dibatasi|Akses Platform SuperAdmin|Modul .+ belum dapat ditampilkan/.test(text),
       `${label} rendered a placeholder or access denial.`);
-    assert.equal(exceptions.length, 0, `Browser exception while opening ${label}.`);
-    assert.equal(failures.length, 0, `API failure while opening ${label}: ${failures.join(', ')}`);
+    assert.equal(currentExceptions.length, 0, `Browser exception while opening ${label}.`);
+    assert.equal(currentFailures.length, 0, `API failure while opening ${label}: ${currentFailures.join(', ')}`);
   };
   await command('Runtime.enable');
   await command('Network.enable');
@@ -203,7 +229,9 @@ try {
   await click('Masuk');
   await waitFor(() => evaluate('Boolean(document.querySelector(".erp-sidebar-panel"))'), 'Admin dashboard missing.');
   let tabsChecked = 0;
+  const moduleFailures = [];
   for (const label of labels) {
+    try {
     await click(label, true);
     const element = button(label, true);
     await waitFor(() => evaluate(`Boolean((${element})?.getAttribute('aria-current') === 'page'
@@ -360,6 +388,13 @@ try {
       }
       await command('Emulation.clearDeviceMetricsOverride');
     }
+    } catch (error) {
+      const detail = `${label}: ${error instanceof Error ? error.message : 'unknown UAT failure'}`;
+      moduleFailures.push(detail);
+      if (!continueOnModuleError) throw error;
+      console.error('Module UAT failed; continuing diagnostic pass: ' + detail);
+      await command('Emulation.clearDeviceMetricsOverride').catch(() => {});
+    }
   }
   if (target === 'local') {
     const promote = await admin.from('profiles').update({ role: 'super_admin' })
@@ -416,12 +451,16 @@ try {
     const actual = await evaluate('Array.from(document.querySelectorAll(".erp-sidebar-panel button.erp-sidebar-item")).map(b => b.textContent.trim()).filter(Boolean).sort()');
     assert.deepEqual(actual, [...roleCase.menus].sort(), 'Sidebar boundary mismatch for ' + roleCase.role + '/' + (roleCase.scope || 'baseline'));
   }
+  if (moduleFailures.length) throw new Error(`Navigation UAT found ${moduleFailures.length} module failure(s):\n${moduleFailures.join('\n')}`);
   console.log('Role sidebar UAT passed for ' + roleCases.length + ' synthetic role scopes.');
   console.log(`Browser navigation UAT passed (${target}) for ${labels.length + (target === 'local' ? 1 : 0)} modules and ${tabsChecked} visible standard tabs.`);
+} catch (error) {
+  testFailure = error;
+  throw error;
 } finally {
   socket?.close();
-  browser?.kill();
-  server?.kill();
+  const browserStopped = await stopChild(browser);
+  await stopChild(server);
   try {
     if (tenantCreated || profileCreated) await isolateSyntheticTenantFixture(admin, {
       tenantIds: tenantCreated ? [tenantId] : [], userIds: [...(profileCreated ? [userId] : []), ...roleProfileIds],
@@ -440,7 +479,18 @@ try {
       const resolved = path.resolve(profileDir);
       assert.equal(path.dirname(resolved), path.resolve(tmpdir()));
       assert.ok(path.basename(resolved).startsWith('erp4-nav-browser-'));
-      rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+      if (!browserStopped) {
+        const message = 'Edge did not exit; the isolated temporary profile was left intact for cleanup.';
+        if (testFailure) console.error(message); else throw new Error(message);
+      } else {
+        try { rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+        catch (error) {
+          if (process.platform === 'win32' && error?.code === 'EPERM')
+            console.warn('Windows sandbox retained the isolated Edge profile under the system temp directory.');
+          else if (testFailure) console.error('Temporary Edge profile cleanup failed after the UAT error.');
+          else throw error;
+        }
+      }
     }
   }
 }

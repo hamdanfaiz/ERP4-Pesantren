@@ -422,6 +422,26 @@ async function main() {
       200, 'Read designated signatory');
     assert.equal(readLetter.signatory.id, documentAdmin.uid);
     assert.equal(readLetter.templateId, templateId);
+    const letterReview = await expectJson(await requestJson(`${apiBase}/api/documents/${outgoing.documentId}/status`, adminToken,
+      { status: 'in_review', note: 'Tinjau kop dan identitas surat.' }, 'PATCH'), 201, 'Submit synthetic letter for review');
+    assert.equal(letterReview.status, 'in_review');
+    const approved = await expectJson(await requestJson(`${apiBase}/api/documents/${outgoing.documentId}/status`, adminToken,
+      { status: 'approved', note: 'Setujui surat sintetis.' }, 'PATCH'), 201, 'Approve synthetic letter');
+    assert.equal(approved.status, 'approved');
+    const publishedLetter = await expectJson(await fetch(letterUrl, { headers: { Authorization: `Bearer ${adminToken}` } }),
+      200, 'Read approved letter publication snapshot');
+    assert.equal(publishedLetter.approval?.name, 'Document HTTP test admin', 'Approval records the publisher identity');
+    assert.equal(publishedLetter.publicationLetterhead?.name, 'Unit Uji', 'Approval freezes the selected unit letterhead');
+    const { error: publisherSourceError } = await admin.from('profiles')
+      .update({ display_name: 'Admin Uji Berubah' }).eq('tenant_id', tenantId).eq('user_id', documentAdmin.uid);
+    if (publisherSourceError) throw new Error('Unable to change synthetic publisher profile after approval.');
+    const { error: imprintSourceError } = await admin.from('organization_units')
+      .update({ name: 'Unit Uji Diubah', location: 'Alamat Uji Diubah' }).eq('tenant_id', tenantId).eq('id', unitId);
+    if (imprintSourceError) throw new Error('Unable to change synthetic source unit after approval.');
+    const stablePublication = await expectJson(await fetch(letterUrl, { headers: { Authorization: `Bearer ${adminToken}` } }),
+      200, 'Read immutable letter publication snapshot');
+    assert.equal(stablePublication.approval?.name, 'Document HTTP test admin', 'Later profile changes cannot rewrite publisher identity');
+    assert.equal(stablePublication.publicationLetterhead?.name, 'Unit Uji', 'Later unit changes cannot rewrite the approved letterhead');
     const { error: revokeError } = await admin.from('profiles').update({
       module_permissions: { document: true, 'document.action.select-signatory': false },
     }).eq('tenant_id', tenantId).eq('user_id', documentAdmin.uid);
@@ -465,4 +485,5 @@ main().catch((error) => {
   console.error(`Document Center HTTP test failed (${detail}${diagnostic && diagnostic !== detail ? `: ${diagnostic}` : ''}). Check the selected Supabase test project and migration state.`);
   process.exitCode = 1;
 });
+
 

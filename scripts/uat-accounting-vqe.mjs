@@ -4,12 +4,17 @@ import { randomUUID, randomBytes, randomInt } from 'node:crypto';
 import { createServer } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
 import { tsImport } from 'tsx/esm/api';
-import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
-// Explicit VQE-only opt-in. Audit records require suspending fixtures after the run.
-if (process.env.ERP4_SUPABASE_TEST_TARGET !== 'staging') throw new Error('Uji memerlukan staging VQE.');
-const { url, anonKey, serviceKey } = getSupabaseTestEnvironment({ allowStagingWrites: true });
+// The integration runner accepts only the isolated local GitHub database or explicitly opted-in VQE.
+// Audit records require suspending fixtures after the run.
+const requestedTarget = process.env.ERP4_SUPABASE_TEST_TARGET;
+if (requestedTarget !== 'local' && requestedTarget !== 'staging') {
+  throw new Error('Uji memerlukan target local CI atau staging VQE yang diizinkan.');
+}
+const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
+assertSyntheticUatTarget(target, url);
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, serviceKey, options);
 const tenantIds = [], userIds = [];
@@ -757,3 +762,4 @@ try {
   server?.kill();
   await isolateSyntheticTenantFixture(admin, { tenantIds, userIds });
 }
+

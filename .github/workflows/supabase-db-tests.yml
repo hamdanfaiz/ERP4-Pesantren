@@ -163,6 +163,9 @@ jobs:
       - name: Verify private announcement attachments
         run: npm run test:communication-attachment
 
+      - name: Verify counseling attachment encryption and retry safety
+        run: npm run test:counseling-attachment-crypto
+
       - name: Verify Wali santri selection stays within linked children
         run: npm run test:guardian-student-selection
 
@@ -691,6 +694,11 @@ jobs:
 
       - name: Run database tests
         run: npm run test:db
+      - name: Verify Accounting posting, reports, approvals, and exports on isolated local Supabase
+        env:
+          ERP4_SUPABASE_TEST_TARGET: local
+          ERP4_ACCOUNTING_BROWSER_UAT: "true"
+        run: npm run test:accounting:integration
       - name: Verify data-dependent PTSAS migrations on synthetic records
         shell: bash
         run: |
@@ -797,6 +805,9 @@ jobs:
       - name: Verify Document Center API, tenant relationships, and private Storage
         run: npm run test:api:document-center
 
+      - name: Verify printable card design HTTP, versioning, and private Storage
+        run: ERP4_SUPABASE_TEST_TARGET=local npm run test:api:printable-card-designs
+
       - name: Verify synthetic UAT target restrictions
         run: node scripts/test-supabase-uat-target.mjs
 
@@ -840,7 +851,7 @@ jobs:
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-ga-kitchen-uat-http.mjs
 
       - name: Verify kitchen material requirements
-        run: npx tsx scripts/test-kitchen-material-requirements.ts
+        run: npm run test:kitchen-material-requirements
 
       - name: Verify kitchen requirements in isolated Chrome
         run: node scripts/test-kitchen-requirements-browser.mjs
@@ -881,5 +892,6 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+
 
 

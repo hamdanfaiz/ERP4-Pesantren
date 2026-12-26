@@ -811,6 +811,47 @@ assert.match(READ_ONLY_LEDGER_QUERY, /'statements', statements/);
 assert.match(READ_ONLY_LEDGER_QUERY, /COMMIT/);
 assert.doesNotMatch(READ_ONLY_LEDGER_QUERY, /\b(?:INSERT|UPDATE|DELETE|ALTER|DROP|CREATE|TRUNCATE)\b/i);
 
+const counselingMigration = sourceMigrationsWithSql.find(({ fileName }) =>
+  fileName === '20270909000000_boarding_counseling_confidential_sessions.sql');
+assert(counselingMigration, 'Confidential counseling requires a new forward-only migration.');
+const counselingSql = counselingMigration.statements.join('\n');
+assert.match(counselingSql, /boarding_counseling_sessions[\s\S]*note_ciphertext TEXT NOT NULL/);
+assert.match(counselingSql, /ENABLE ROW LEVEL SECURITY[\s\S]*FORCE ROW LEVEL SECURITY/);
+assert.match(counselingSql, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM PUBLIC, anon, authenticated/);
+assert.match(counselingSql, /REVOKE ALL ON TABLE public\.boarding_counseling_sessions, public\.boarding_counseling_events FROM service_role/);
+assert.match(counselingSql, /c\.counselor_user_id = p_actor_user_id[\s\S]*boarding_user_can_access_student/);
+assert.match(counselingSql, /session_read/);
+assert.doesNotMatch(counselingSql, /GRANT\s+(?:ALL|UPDATE|DELETE)\s+ON\s+TABLE\s+public\.boarding_counseling_sessions/i);
+const counselingPgtap = readFileSync(new URL('../supabase/tests/boarding_counseling_privacy.test.sql', import.meta.url), 'utf8');
+assert.match(counselingPgtap, /foreign tenant student cannot receive a session/);
+assert.match(counselingPgtap, /another Ustadz in the same room cannot read the first counselor/);
+assert.match(counselingPgtap, /session_read/);
+
+const counselingOutputsMigration = sourceMigrationsWithSql.find(({ fileName }) =>
+  fileName === '20270912000000_boarding_counseling_case_outputs.sql');
+assert(counselingOutputsMigration, 'Counseling outputs require a separate forward-only migration.');
+const counselingOutputsSql = counselingOutputsMigration.statements.join('\n');
+assert.match(counselingOutputsSql, /print_enabled BOOLEAN NOT NULL DEFAULT FALSE[\s\S]*export_enabled BOOLEAN NOT NULL DEFAULT FALSE/,
+  'existing and new counseling cases keep print/export disabled by default');
+assert.match(counselingOutputsSql, /event_metadata JSONB NOT NULL DEFAULT '\{\}'::JSONB[\s\S]*jsonb_typeof\(event_metadata\) = 'object'/,
+  'output audit metadata is constrained to a JSON object');
+assert.match(counselingOutputsSql, /CREATE FUNCTION public\.set_boarding_counseling_case_output_policy[\s\S]*SECURITY INVOKER/,
+  'case output choices are checked by a caller-context RPC');
+assert.match(counselingOutputsSql, /CREATE FUNCTION public\.audit_boarding_counseling_output_request[\s\S]*boarding\.action\.print-counseling[\s\S]*boarding\.action\.export-counseling/,
+  'print and export use distinct granular permissions');
+assert.match(counselingOutputsSql, /assignment\.counselor_user_id = p_actor_user_id\s+AND assignment\.status = 'active'/,
+  'Ustadz output actions require a current explicit per-case assignment');
+assert.match(counselingOutputsSql, /FOR UPDATE OF session/,
+  'an output request serializes with a per-case output-policy change');
+assert.match(counselingOutputsSql, /REVOKE ALL ON FUNCTION public\.audit_boarding_counseling_output_request[\s\S]*FROM PUBLIC, anon, authenticated/,
+  'browser roles cannot call the output audit RPC');
+assert.doesNotMatch(counselingOutputsSql, /SECURITY DEFINER|CREATE POLICY|GRANT [^;]+ TO authenticated/i,
+  'the output migration does not create a security-definer bypass or direct browser policy');
+assert.match(counselingPgtap, /case print and export choices default to disabled/);
+assert.match(counselingPgtap, /selected counselor cannot change output choices without a separate detailed permission/);
+assert.match(counselingPgtap, /a case output request cannot cross the tenant boundary/);
+assert.match(counselingPgtap, /output audit metadata contains neither note ciphertext nor note fingerprint values/);
+
 console.log('Supabase migration preflight logic passed: version/name/SQL lineage comparison, safe SQL parsing, duplicate/unknown versions, TLS enforcement, and read-only SQL.');
 
 

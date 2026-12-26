@@ -1,12 +1,12 @@
 # Goal Pengembangan ERP4 Pesantren V2
 
-**Status** Goal untuk pelaksanaan bertahap setelah persetujuan prinsip PRD V2
+**Status** Pelaksanaan aktif berdasarkan persetujuan prinsip PRD V2; penerimaan teknis dan UAT tetap berjalan bertahap.
 
 **Tanggal** 21 Desember 2026
 
 **Acuan** [PRD V2 dan analisis gap](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md)
 
-**Bukti terkini** [Penerimaan per area V2](V2_ACCEPTANCE_EVIDENCE_2026-12-22.md) mencatat hasil pengembangan dan pemeriksaan yang masih terbuka.
+**Bukti terkini** [Register penerimaan V2](V2_ACCEPTANCE_REGISTER.md), [tinjauan bukti CI/UAT](V2_ACCEPTANCE_CI_REVIEW_2026-12-24.md), dan [rekonsiliasi ledger staging VQE](../06_DATABASE/VQE_STAGING_RECONCILIATION_2026-12-26.md) mencatat hasil pengembangan serta gerbang yang masih terbuka.
 
 **Baseline penilaian** `f9571785568b11ec97d9ad249841cf435986f3f5`. Periksa ulang `main` dan worktree sebelum setiap tahap.
 
@@ -22,7 +22,7 @@ Keberhasilan dinilai dari alur yang dapat digunakan dan diuji pada staging teris
 |---|---|---|
 | COA dan jurnal | `src/components/AccountingWorkspace.tsx`, tab Bagan Akun & Periode dan Jurnal, serta `src/server/supabaseAccounting.ts` | Badan hukum, periode, COA dan pemetaan tersedia untuk akun uji. Jurnal disetujui dan terposting sebelum masuk laporan. COA disiapkan melalui bagan akun. |
 | Laporan | `FinancialReports` pada `AccountingWorkspace.tsx`, `src/utils/accountingReportExport.ts`, [panduan akuntansi](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md) | Pratinjau memerlukan templat disetujui dan periode. Pemetaan dan klasifikasi kas memengaruhi kelengkapan posisi keuangan, kinerja serta arus kas. Periksa juga izin dan flag runtime. |
-| Pembaruan laporan | `accountingSnapshot`, `accountingLedger` dan `FinancialReports` | Permintaan baca dan pratinjau mengambil data sesuai cakupan. Belum ada bukti pembaruan otomatis lintas sesi dari penelusuran ini. Laporan tersimpan mengikuti aturan snapshot dan persetujuan. |
+| Pembaruan laporan | `accountingSnapshot`, `accountingLedger`, `FinancialReports`, `src/lib/accountingReportUpdates.ts` dan `src/lib/accountingReportRefresh.ts` | Pratinjau otomatis saat entitas/templat/periode lengkap, notifikasi pembaruan lintas tab, polling saat tab aktif (30 detik dengan backoff sampai 5 menit), waktu baca, serta status stale/error telah diterapkan. `npx tsx scripts/test-accounting-report-refresh.ts` dan `node scripts/test-financial-report-freshness-browser.mjs` lulus lokal terhadap API sintetis pada viewport 1100 dan 600 px. Fixture browser mencakup posting jurnal → pemberitahuan sukses → refresh laporan. UAT setelah posting sintetis di staging dan penerimaan lintas peran/tenant masih terbuka. Laporan tersimpan mengikuti aturan snapshot dan persetujuan. |
 | Rapor | `src/server/supabaseAcademic.ts` dan `supabase/migrations/20270309000000_academic_report_card.sql` | Alur validasi dan publikasi tersedia di sumber. Uji nilai sumber, komentar, izin, keluaran cetak dan akses wali/santri. |
 | Cetakan | `src/utils/printReport.ts`, `src/components/PPDBReceiptModal.tsx`, `src/components/FinanceBillReceipt.tsx` | Ada fasilitas cetak dan kop pada keluaran tertentu. Periksa cakupan identitas lembaga, pilihan templat, kartu santri, alumni dan dompet sebelum menambah layanan baru. |
 
@@ -42,7 +42,7 @@ Belum dilakukan uji runtime pada tahap penyusunan goal. Penyebab tampilan yang b
 |---|---|
 | Rapor otomatis | Ambil nilai dan identitas dari data akademik yang sah. Dukung periode, kelas dan santri, komentar, validasi, penguncian serta publikasi. Pratinjau dan cetak satuan atau kelas sesuai izin. Tampilkan data yang belum lengkap sebelum penerbitan. |
 | Surat menyurat | Gunakan templat yang dapat dikelola lembaga dengan kop, logo, alamat, nomor surat, tanggal, tujuan, isi dan penandatangan sesuai kebutuhan. Dukung pilihan header pengirim sesuai profil pengguna dan kewenangan unit. Simpan versi serta riwayat penerbitan. |
-| Kartu santri dan alumni | Gunakan identitas, foto yang diizinkan dan nomor unik dari sumber terkait. Dukung templat kartu, pratinjau, ukuran cetak dan pencetakan kelompok sesuai izin. Status alumni mengikuti data alumni. |
+| Kartu santri dan alumni | Gunakan identitas, foto yang diizinkan dan nomor unik dari sumber terkait. Izinkan lembaga mengunggah desain kartu yang dibuat di luar sistem, menempatkan field identitas secara terukur, menyimpan versi desain, melihat pratinjau, dan mencetak satuan atau kelompok sesuai izin. Status alumni mengikuti data alumni. |
 | Kartu dompet santri | Tampilkan identitas dan pengenal kartu yang aman untuk alur dompet/kasir existing. Hindari menaruh saldo atau data sensitif dalam kode yang dapat dibaca umum. Penerbitan atau penggantian kartu tidak mengubah saldo. |
 | Cetakan lain | Tinjau kuitansi, bukti pembayaran, formulir PPDB dan laporan operasional yang sudah ada. Gunakan kembali fasilitas cetak dan ekspor, lalu lengkapi keluaran yang belum setara. |
 
@@ -67,7 +67,10 @@ Belum dilakukan uji runtime pada tahap penyusunan goal. Penyebab tampilan yang b
 
 - Gunakan data sintetis pada lingkungan uji terisolasi. Siapkan badan hukum, periode, COA, pemetaan, templat, jurnal dan akun pemeriksa. Jalankan transaksi seimbang, koreksi melalui pembalikan, dan rekonsiliasi angka laporan dengan jurnal terposting.
 - Uji laporan pada dua cakupan dan dua periode, termasuk akun tanpa pemetaan. Pastikan rancangan dan data lembaga lain tidak masuk laporan. Uji hak melihat, mengelola, menyetujui, dan mengekspor.
-- Uji rapor dari nilai sumber sampai publikasi untuk santri/wali yang tepat. Uji surat dan kartu dengan identitas unit berbeda, nomor unik, foto kosong, cetak kelompok dan percobaan ulang.
+- Uji rapor dari nilai sumber sampai publikasi untuk santri/wali yang tepat. Uji surat dan kartu dengan identitas unit berbeda, nomor unik, foto kosong, desain kartu unggahan dan versinya, cetak kelompok, serta percobaan ulang.
+- Uji hierarki navigasi pada desktop dan mobile. Label sidebar harus memetakan Finance & Budget menjadi Accounting, Finance & Billing menjadi Finance, Dapur & Katering menjadi Kitchen, dan Sarana & Prasarana menjadi Facilities. Accounting berada di Operations tepat di bawah Finance; Kitchen dan Fleet & Logistics menjadi menu Operations sejajar dengan Clinic, Canteen dan Laundry; Facilities tetap di Resource Management. Tab panjang memisahkan kelompok/submodul, dapat dijangkau tanpa keluar frame, dan tetap membedakan menu utama dari submodul.
+- Uji batas persediaan Kitchen dan Facilities: bahan makanan/bahan habis pakai dapur memakai kategori dan saldo Kitchen tersendiri; stok tersebut tidak tampil atau memengaruhi hitungan/mutasi Facilities. Peralatan dapur tetap dicatat sebagai aset Facilities. Uji izin lintas modul dan penolakan referensi kategori yang salah.
+- Penempatan operasi mengikuti alur kerja pemakainya: Kitchen, Fleet & Logistics, Laundry, Canteen dan Clinic terlihat sebagai pintu masuk Operations; Facilities menampung aset fisik dan pemeliharaan fasilitas. Finance tetap menjadi tujuan integrasi tagihan, biaya dan pencatatan akuntansi. Tolok ukur publik mendukung pemisahan tugas ini: ePesantren menampilkan eAsset, eLaundry dan eToko sebagai layanan terpisah serta memiliki bagian akuntansi/laporan; Klasstra memisahkan Transport & GPS Fleet Management dan menghubungkannya dengan Hostel serta Inventory & Asset Management; Scool360 menyediakan Transportation dan Inventory sebagai add-on terpisah. Ini pembanding UX/katalog, bukan blueprint skema ERP4: [ePesantren](https://epesantren.co.id/semua-keunggulan/), [Klasstra Transport Management](https://www.klasstra.com/product/features/transport-management), [Scool360 Features](https://scool360.com/features).
 - Simpan bukti commit, lingkungan, hasil otomatis dan UAT, serta contoh keluaran yang bebas data pribadi. Laporkan kendala dan hasil aktual pada setiap checkpoint.
 
 ## 7. Batas dan keputusan

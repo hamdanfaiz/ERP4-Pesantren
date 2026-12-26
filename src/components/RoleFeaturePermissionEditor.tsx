@@ -347,6 +347,20 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   quran: "Al-Qur’an",
   "record-audit": "Pencatatan audit fasilitas",
   "record-discipline": "Pencatatan kedisiplinan",
+  counseling: "Catatan konseling rahasia",
+  "record-counseling": "Pencatatan sesi konseling",
+  "read-counseling-summary": "Membaca ringkasan konseling yang dipilih penerima",
+  "publish-counseling-summary": "Menerbitkan ringkasan khusus Santri atau Wali",
+  "correct-counseling": "Menambahkan koreksi catatan konseling tanpa menimpa catatan awal",
+  "review-counseling-access": "Meninjau rekap akses konseling bulanan",
+  "manage-counseling-assignees": "Memilih dan mencabut akses konselor per kasus",
+  "manage-counseling-output": "Mengatur pilihan cetak dan ekspor kasus konseling",
+  "manage-counseling-attachments": "Mengaktifkan dan mengunggah lampiran privat pada kasus konseling",
+  "read-counseling-attachments": "Membaca dan mengunduh lampiran privat pada kasus konseling",
+  "print-counseling": "Mencetak satu kasus konseling yang diizinkan",
+  "export-counseling": "Mengekspor satu kasus konseling yang diizinkan",
+  "counseling-student-identifiers": "Identitas santri pada konseling",
+  "counseling-notes": "Isi catatan konseling rahasia",
   "record-notes": "Catatan penilaian internal",
   "record-setoran": "Pencatatan setoran",
   "recorded-by": "Identitas pencatat",
@@ -426,6 +440,27 @@ function humanizePermissionName(value: string): string {
 
 function humanizeModulePermissionName(moduleId: string, value: string): string {
   if (moduleId === "boarding" && value === "visits") return "Kunjungan Wali";
+  if (moduleId === "boarding") {
+    const labels: Record<string, string> = {
+      counseling: "Catatan konseling rahasia",
+      "counseling-consent": "Persetujuan konseling",
+      "record-counseling": "Mengajukan sesi konseling",
+      "correct-counseling": "Menambahkan koreksi tanpa mengubah catatan awal",
+      "review-counseling-access": "Mencatat tinjauan akses bulanan",
+      "respond-counseling-consent": "Menyetujui, menolak, atau menarik persetujuan",
+      "read-counseling-summary": "Membaca ringkasan pilihan konselor, tanpa catatan mentah",
+      "publish-counseling-summary": "Menerbitkan ringkasan terpisah untuk Santri atau Wali",
+      "manage-counseling-assignees": "Menetapkan konselor pada kasus",
+      "manage-counseling-output": "Memilih cetak dan ekspor untuk kasus",
+      "manage-counseling-attachments": "Mengelola lampiran kasus",
+      "read-counseling-attachments": "Membaca lampiran kasus",
+      "print-counseling": "Mencetak ringkasan kasus yang diizinkan",
+      "export-counseling": "Mengekspor ringkasan kasus yang diizinkan",
+      "counseling-student-identifiers": "Identitas santri pada kasus konseling",
+      "counseling-notes": "Catatan mentah konseling",
+    };
+    if (labels[value]) return labels[value];
+  }
   if (moduleId === "users") {
     const labels: Record<string, string> = {
       directory: "Direktori akun pesantren",
@@ -563,6 +598,42 @@ function humanizeModulePermissionName(moduleId: string, value: string): string {
   return humanizePermissionName(value);
 }
 
+export function filterRoleFeaturePermissionGroups(
+  groups: readonly (readonly [string, readonly RolePermissionId[]])[],
+  query: string,
+): [string, RolePermissionId[]][] {
+  const term = query.trim().toLocaleLowerCase("id-ID");
+  if (!term) return groups.map(([moduleId, permissions]) => [moduleId, [...permissions]]);
+
+  const moduleNames = new Map(ALL_MODULE_LIST.map((item) => [item.id, item.name]));
+  return groups.flatMap(([moduleId, permissions]) => {
+    const moduleName = moduleNames.get(moduleId as ModuleId) || moduleId;
+    if (moduleName.toLocaleLowerCase("id-ID").includes(term)) return [[moduleId, [...permissions]]];
+
+    const matches = new Set(permissions.filter((permissionId) => {
+      const [, kind, name] = permissionId.split(".");
+      const kindLabel = kind === "tab" ? "tab" : kind === "action" ? "tindakan" : "data";
+      return `${kindLabel} ${humanizeModulePermissionName(moduleId, name)}`
+        .toLocaleLowerCase("id-ID").includes(term);
+    }));
+
+    for (const permissionId of [...matches]) {
+      for (const parentId of [...getRolePermissionParentTabs(permissionId), ...getRolePermissionRequiredParents(permissionId)]) {
+        if (permissions.includes(parentId)) matches.add(parentId);
+      }
+      if (permissionId.split(".")[1] === "tab") {
+        for (const childId of permissions) {
+          if (getRolePermissionParentTabs(childId).some((parentId) => parentId === permissionId)) matches.add(childId);
+        }
+      }
+    }
+
+    return matches.size
+      ? [[moduleId, permissions.filter((permissionId) => matches.has(permissionId))]]
+      : [];
+  });
+}
+
 function actorCanManageModule(actorRole: UserRole, actorPermissions: Record<string, boolean> | null | undefined, moduleId: string): boolean {
   return actorRole === "SuperAdmin"
     || (actorRole === "Admin" && isModuleAccessible(actorRole, moduleId as ModuleId, actorPermissions));
@@ -585,6 +656,7 @@ export function RoleFeaturePermissionEditor({
   disabled?: boolean;
   onChange: (next: Partial<Record<RolePermissionId, boolean>>) => void;
 }) {
+  const [search, setSearch] = React.useState("");
   const byModule = new Map<string, RolePermissionId[]>();
   for (const permissionId of getUserOverridableRolePermissionIds(role)) {
     const [moduleId] = permissionId.split(".");
@@ -595,6 +667,7 @@ export function RoleFeaturePermissionEditor({
 
   const moduleNames = new Map(ALL_MODULE_LIST.map((item) => [item.id, item.name]));
   const groups = [...byModule.entries()].sort(([left], [right]) => left.localeCompare(right));
+  const visibleGroups = filterRoleFeaturePermissionGroups(groups, search);
 
   if (groups.length === 0) return null;
 
@@ -651,16 +724,24 @@ export function RoleFeaturePermissionEditor({
       </span>
     </summary>
     <div className="max-h-80 space-y-3 overflow-y-auto border-t border-slate-200 p-3 dark:border-white/10">
+      <div>
+        <label htmlFor="role-feature-permission-search" className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-200">Cari modul, tab, tindakan, atau data</label>
+        <input id="role-feature-permission-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+          placeholder="Contoh: Pencapaian Tahfidz atau Pelaporan fasilitas"
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" />
+      </div>
       <div className="flex justify-end">
         <button type="button" onClick={() => onChange({})} disabled={disabled}
           className="rounded-md px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white">
           Kembalikan ke bawaan peran
         </button>
       </div>
-      {groups.map(([moduleId, permissions]) => {
+      {visibleGroups.length === 0 && <p role="status" className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">Tidak ada izin yang cocok dengan pencarian.</p>}
+      {visibleGroups.map(([moduleId, permissions]) => {
+        const allPermissions = byModule.get(moduleId) || permissions;
         const moduleEnabled = isModuleAccessible(role, moduleId as ModuleId, modulePermissions);
         const actorCanManage = actorCanManageModule(actorRole, actorPermissions, moduleId);
-        const configuredEnabledCount = permissions.filter((permissionId) => {
+        const configuredEnabledCount = allPermissions.filter((permissionId) => {
           return isRolePermissionAllowed(role, permissionId, permissionState);
         }).length;
         const enabledCount = moduleEnabled ? configuredEnabledCount : 0;
@@ -680,10 +761,11 @@ export function RoleFeaturePermissionEditor({
             childrenByTab.set(parentTabId, group);
           });
         });
-        return <details key={moduleId} className="group rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950/60">
+        return <details key={moduleId} open={Boolean(search.trim()) || undefined} className="group rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950/60">
           <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2.5 text-xs marker:hidden">
             <span className="min-w-0 flex-1 font-semibold text-slate-800 dark:text-slate-100">{moduleNames.get(moduleId as ModuleId) || moduleId}</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">{enabledCount}/{permissions.length} izin aktif</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">{enabledCount}/{allPermissions.length} izin aktif</span>
+            {search.trim() && <span className="text-[10px] text-slate-500 dark:text-slate-400">{permissions.length} hasil cocok</span>}
             {!moduleEnabled && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">Modul utama nonaktif</span>}
             {moduleEnabled && <span className="text-[10px] text-slate-500 dark:text-slate-400">Buka untuk mengatur fitur</span>}
             <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
