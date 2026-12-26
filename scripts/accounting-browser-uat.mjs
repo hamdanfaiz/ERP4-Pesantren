@@ -6,8 +6,11 @@ import path from 'node:path';
 
 // Only an isolated browser profile is used. Credentials remain in memory.
 export async function runAccountingBrowser(origin, { email, password }, { report, previousReport, groupBank, groupEntity, entity, compound }) {
-  const chrome = process.env.CHROME_BIN || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe');
-  assert.ok(existsSync(chrome), 'Chrome tidak ditemukan.');
+  const chrome = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium',
+    ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)
+      .map(dir => path.join(dir, 'Google', 'Chrome', 'Application', 'chrome.exe'))]
+    .find(file => file && existsSync(file));
+  assert.ok(chrome, 'Chrome tidak ditemukan.');
   const profile = mkdtempSync(path.join(tmpdir(), 'erp4-accounting-browser-'));
   let browser, socket;
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -228,3 +231,4 @@ for (const label of ['Jurnal', 'Neraca Saldo', 'Buku Besar', 'Laporan Keuangan',
     rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
+
