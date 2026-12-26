@@ -715,12 +715,12 @@ SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_case_at
   0,'an Admin without attachment permission receives no attachment policy metadata');
 SELECT is(public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
-  'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000433',
+  'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000432',
   'e9100000-0000-4000-8000-000000000432','application/pdf',100,133,repeat('aa',32))->>'alreadyCompleted',
   'false','assigned case counselor can reserve an encrypted upload');
 SELECT is(public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
-  'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000433',
+  'e9100000-0000-4000-8000-000000000012','ustadz','e9100000-0000-4000-8000-000000000432',
   'e9100000-0000-4000-8000-000000000432','application/pdf',100,133,repeat('aa',32))->>'alreadyCompleted',
   'false','repeating the exact upload reservation is idempotent');
 SELECT throws_ok($$SELECT public.reserve_boarding_counseling_attachment_upload(
@@ -747,7 +747,7 @@ SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_attachm
   1,'explicitly assigned counselor can read attachment metadata within the case');
 SELECT is((SELECT count(*)::INTEGER FROM public.read_boarding_counseling_attachment(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
-  'e9100000-0000-4000-8000-000000000433','e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000432','e9100000-0000-4000-8000-000000000011','admin',
   'e9100000-0000-4000-8000-000000000434')),
   1,'tenant Admin with explicit permissions can request verified private attachment metadata');
 SELECT is((SELECT count(*)::INTEGER FROM public.boarding_counseling_events
@@ -756,11 +756,11 @@ SELECT is((SELECT count(*)::INTEGER FROM public.boarding_counseling_events
     AND session_id=(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created)
     AND actor_user_id='e9100000-0000-4000-8000-000000000011'
     AND event_type='session_attachment_download_requested'
-    AND event_metadata->>'attachmentId'='e9100000-0000-4000-8000-000000000433'),
+    AND event_metadata->>'attachmentId'='e9100000-0000-4000-8000-000000000432'),
   1,'attachment download audit records the exact actor, case, and attachment');
 SELECT is((SELECT count(*)::INTEGER FROM public.read_boarding_counseling_attachment(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
-  'e9100000-0000-4000-8000-000000000433','e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000432','e9100000-0000-4000-8000-000000000011','admin',
   'e9100000-0000-4000-8000-000000000434')),
   1,'the same exact download request can be safely retried');
 SELECT is((SELECT count(*)::INTEGER FROM public.boarding_counseling_events
@@ -770,7 +770,7 @@ SELECT is((SELECT count(*)::INTEGER FROM public.boarding_counseling_events
   1,'an exact download retry does not create duplicate audit events');
 SELECT throws_ok($$SELECT * FROM public.read_boarding_counseling_attachment(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
-  'e9100000-0000-4000-8000-000000000433','e9100000-0000-4000-8000-000000000013','ustadz',
+  'e9100000-0000-4000-8000-000000000432','e9100000-0000-4000-8000-000000000013','ustadz',
   'e9100000-0000-4000-8000-000000000434')$$,
   '23505','Kunci permintaan unduh digunakan untuk tindakan lain',
   'a prior download audit key cannot suppress a different actor read');
@@ -781,7 +781,7 @@ SELECT throws_ok($$SELECT * FROM public.list_boarding_counseling_attachments(
 SELECT throws_ok($$SELECT public.reserve_boarding_counseling_attachment_upload(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
   'e9100000-0000-4000-8000-000000000015','ustadz','e9100000-0000-4000-8000-000000000436',
-  'e9100000-0000-4000-8000-000000000437','application/pdf',100,133,repeat('cc',32))$$,
+  'e9100000-0000-4000-8000-000000000436','application/pdf',100,133,repeat('cc',32))$$,
   '42501','Akses lampiran konseling ditolak','a counselor without case assignment cannot upload despite an attachment action grant');
 SELECT throws_ok($$SELECT * FROM public.list_boarding_counseling_attachments(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
@@ -797,7 +797,7 @@ SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_attachm
   0,'disabling a case hides stored attachment metadata without deleting ciphertext');
 SELECT throws_ok($$SELECT * FROM public.read_boarding_counseling_attachment(
   'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'sessionId')::UUID FROM counseling_shared_created),
-  'e9100000-0000-4000-8000-000000000433','e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000432','e9100000-0000-4000-8000-000000000011','admin',
   'e9100000-0000-4000-8000-000000000438')$$,
   'P0002','Lampiran tidak ditemukan pada tenant ini','disabled attachment cannot be downloaded');
 SELECT is((SELECT count(*)::INTEGER FROM public.boarding_counseling_events
