@@ -4,6 +4,25 @@ import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from 
 
 const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-27-r123.json', 'utf8'));
 const actual = buildRehearsalManifest();
+const mismatchedKeys = Object.keys(actual).filter(key => JSON.stringify(actual[key]) !== JSON.stringify(pinned[key]));
+if (mismatchedKeys.length > 0) {
+  console.error('PTSAS rehearsal manifest mismatch keys:', mismatchedKeys.join(', '));
+  for (const key of mismatchedKeys) {
+    if (key === 'pending_in_source_order') {
+      const index = actual[key].findIndex((record, i) => JSON.stringify(record) !== JSON.stringify(pinned[key][i]));
+      console.error('First pending mismatch:', index, { actual: actual[key][index], pinned: pinned[key][index] });
+    } else if (key === 'rehearsal_inputs') {
+      const diffs = actual[key].filter((record, i) => JSON.stringify(record) !== JSON.stringify(pinned[key][i]));
+      console.error('Rehearsal input mismatches:', diffs.map(record => ({
+        file: record.file,
+        actual: record.sha256,
+        pinned: pinned[key].find(item => item.file === record.file)?.sha256,
+      })));
+    } else {
+      console.error(key, { actual: actual[key], pinned: pinned[key] });
+    }
+  }
+}
 assertManifestMatches(actual, pinned);
 const approvedPendingSourceRevisions = new Set([
   '20270815000000', '20270817000000', '20270908000000', '20270914000000',
