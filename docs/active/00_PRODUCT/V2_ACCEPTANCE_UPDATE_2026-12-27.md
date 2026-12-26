@@ -7,7 +7,11 @@ Source implementasi PR #623 yang diuji adalah commit `04e322bf157aa097910737057a
 - [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52021009596) selesai sukses. Ketiga job berhasil: instalasi NPM untuk lingkungan pelanggan, migrasi/API auth/pgTAP, serta build frontend dan Firebase bundle guard.
 - [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52021009542) selesai sukses pada head yang sama.
 
-Run pada head PR `f2e30524` selesai sukses: ketiga job database lulus, termasuk replay migrasi dan pgTAP, Accounting pada Supabase lokal terisolasi, API/tenant UAT sintetis, modul operasional, laporan Dapur desktop/mobile, pusat dokumen dan Storage privat, desain kartu, navigasi/RBAC, laporan Accounting, serta backup dan restore sintetis. Rincian langkah lulus tersedia pada halaman run GitHub.
+Run pada head PR `f2e30524` selesai sukses: ketiga job lulus. Rerun dokumentasi head `e6a25e5ddf6b3f0e2bf074232eaf1d2056c6b405` juga selesai sukses:
+- [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52023353788): ketiga job lulus, termasuk replay/migrasi, pgTAP, integrasi Accounting lokal, UAT modul sintetis, navigasi/RBAC desktop-mobile, kartu/Storage privat, serta backup/restore sintetis.
+- [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52023353844): job selesai sukses. Laporan replay mencatat 17 perubahan posisi kolom antara katalog sesudah bridge sintetis dan source replay bersih; tidak ada objek yang hanya ada di salah satu sisi dan laporan menandai `blocking: false`. Ini simulasi sintetis, bukan perbandingan live atau rencana penerapan.
+
+Source implementasi tetap `04e322bf157aa097910737057aeb8c5a08669ed9`; commit head `e6a25e5` hanya dokumentasi.
 
 ## Batas bukti
 
