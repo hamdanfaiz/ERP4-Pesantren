@@ -391,7 +391,8 @@ BEGIN
   ));
   SELECT event.* INTO v_existing
   FROM public.boarding_counseling_events event
-  WHERE event.tenant_id = p_tenant_id AND event.client_request_id = p_client_request_id;
+  WHERE event.tenant_id = p_tenant_id AND event.client_request_id = p_client_request_id
+  FOR UPDATE;
   IF FOUND THEN
     IF v_existing.session_id IS DISTINCT FROM p_session_id
       OR v_existing.actor_user_id IS DISTINCT FROM p_actor_user_id
