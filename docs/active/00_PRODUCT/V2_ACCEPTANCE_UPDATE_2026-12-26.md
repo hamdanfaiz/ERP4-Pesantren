@@ -552,3 +552,13 @@ Ini memperbarui bukti CI setelah dua commit dokumentasi yang mengikuti head `bd5
 Pembacaan `list_migrations` VQE melalui MCP staging berhasil lagi tanpa query aplikasi atau mutasi. Ledger memuat 283 versi sampai `20270730000000_accounting_fixed_asset_reconciliation`. Perbandingan terhadap checkout PR #623 menemukan 333 file migrasi source: 50 belum tercatat, dari `20270731000000_document_letter_versions` sampai `20270917000000_boarding_counseling_private_read_order`; tidak ditemukan versi remote-only atau pasangan nama yang berbeda. Angka 332/49 pada catatan sebelumnya adalah snapshot sebelum migrasi terakhir di source dan kini superseded.
 
 CI pada head source `3a34a993...` sudah meluluskan workflow database (migrasi dan pgTAP pada Supabase lokal terisolasi) serta rehearsal replay sintetis. Bukti itu tidak mengubah kesimpulan UAT: VQE masih tertinggal 50 versi, sehingga route yang bergantung pada migrasi tersebut belum bisa dinyatakan lulus di staging. Tidak ada migrasi diterapkan, feature flag diaktifkan, atau data Production disentuh.
+
+
+### Addendum CI PR #623 — head `640ff631a27f02d25ea058b7e67ca44c855ffd83`
+
+Pada 26 Desember 2026 pukul 21:37 UTC, kedua workflow untuk head ini terverifikasi selesai sukses:
+
+- [Supabase database tests — run 52010347702](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52010347702): instalasi lockfile, build/frontend, replay migrasi pada Supabase lokal terisolasi, tes database/pgTAP, migrasi dengan data sintetis, API auth dan isolasi tenant, UAT HTTP sintetis lintas modul, navigasi semua modul di Chrome terisolasi, RBAC role/tab/field, serta backup dan restore lokal sintetis.
+- [PTSAS migration replay diagnostic — run 52010347682](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52010347682): validasi manifest dan ledger yang direkam, perbandingan katalog terhadap snapshot, replay urutan ketat dengan drift sintetis, dan pemulihan backup pada basis data lokal terisolasi.
+
+Hasil sukses mengikat pemeriksaan tersebut ke source head yang tercantum. Ini memperkuat bukti pengembangan CI untuk sejumlah skenario, tetapi tidak mengubah status area menjadi lulus penuh: tidak ada penerimaan lembaga, UAT pada runtime VQE, atau verifikasi angka pada Production dalam kedua workflow. Migrasi tidak diterapkan ke VQE atau Production, feature flag tidak diaktifkan, dan tidak ada deployment. Snapshot register tetap 29/29 area parsial, 0/29 lulus pengembangan penuh, dan 0/29 diterima lembaga; PR #623 masih terbuka dan berstatus draft.
