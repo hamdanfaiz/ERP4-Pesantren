@@ -525,9 +525,18 @@ Lulus: `test:counseling-attachment-crypto`, `test:rbac-permissions`, `test:ui-co
 
 PR #633 (`Document financial report readiness checks`) hanya mengubah `docs/active/10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md`. Head `6fdc4442a6116355135a9fbf7ba0fbf85b5d60dc` memiliki workflow Supabase database tests berstatus sukses; tidak ada review thread, dan GitHub menyatakan PR mergeable. PR di-squash merge ke `main` sebagai `3c73faf5f81eb78b89fa0d814b26e5dfa8896907`. Perubahan itu menambah langkah diagnosa UI saat laporan kosong dan larangan membuat transaksi dummy di Production; tidak mengubah aplikasi, database, atau deployment.
 
-Setelah merge, `origin/main` maju ke `3c73faf`. Branch kerja sekarang memuat `origin/main` dan head PR #623 sebagai ancestor; perubahan V2 lokal sudah lulus build dan regresi yang dicatat di bawah, tetapi CI PR terbaru belum berjalan.
+Setelah merge PR #633, `main` berada pada `3c73faf5f81eb78b89fa0d814b26e5dfa8896907`, yang juga menjadi base PR #623 pada pemeriksaan ini. Head PR #623 saat ini `bd575c6779626078d9fb97d7b9120b020310a549`; PR masih draft dan open.
+
 ### Rehearsal migrasi lokal diperbarui — 26 Desember 2026
 
 Pin rehearsal disegarkan sebagai r121 untuk 332 migrasi source dan 232 versi yang belum ada pada snapshot ledger baca-saja; urutan terakhir `20270916000000`. Dua perubahan pada migrasi `20270815000000` dan `20270817000000` dicatat sebagai revisi source eksplisit. Snapshot ledger VQE yang tersedia tidak mencatat kedua versi tersebut; bukti ledger Production tersimpan berhenti sebelum versi itu. Test membandingkan seluruh sejarah lain secara ketat dan mengizinkan perubahan hash hanya pada dua versi tersebut. Rehearsal menghasilkan manifest dan sequence sintetis saja.
 
 Lulus setelah pembaruan: `node scripts/test-ptsas-cutover-rehearsal.mjs`, `node scripts/test-ptsas-strict-rehearsal-sequence.mjs`, dan `npm run test:migration-preflight`. Ini hanya memvalidasi snapshot lokal; bukan bukti ledger live terbaru, bukan persetujuan promosi, dan tidak menjalankan SQL pada Supabase. Production dan VQE tidak diubah.
+
+### CI GitHub head PR #623 — 26 Desember 2026, 16:44 UTC
+
+Pada head `bd575c6779626078d9fb97d7b9120b020310a549`, workflow [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51977177353) selesai sukses. Ketiga job lulus: instalasi NPM untuk lingkungan pelanggan; migrasi, autentikasi API dan pgTAP; serta build frontend dan guard bundle Firebase.
+
+Workflow [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51977177615) juga selesai sukses pada job **Synthetic ledger replay diagnostic**. Hasil itu bukti rehearsal sintetis; bukan eksekusi DDL langsung, pembacaan terbaru ledger live, atau persetujuan promosi.
+
+Kedua workflow menguatkan validasi teknis pada commit tersebut, tetapi tidak menyelesaikan semua gerbang 29 area. Register tetap mencatat 29/29 area parsial, 0/29 memenuhi kriteria pengembangan penuh, dan 0/29 diterima lembaga. CI ini tidak membuktikan UAT semua role/tenant di Hostinger atau lingkungan Production. Tidak ada perubahan database live, feature flag, atau deployment Production.
