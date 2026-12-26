@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 15227)
-Total output lines: 1542
-
 {
   "format": 1,
   "project_ref": "ptsasgdvgrbdtgyqieie",
@@ -612,7 +609,337 @@ Total output lines: 1542
       "version": "20270505000000",
       "file": "20270505000000_accounting_source_tenant_keys.sql",
       "sha256": "2916fbff577b291388828febb5244ce782e22c2a6418a699c28a3e94142c3f95",
-      "at_or_before_high_water": fal…3227 tokens truncated…r_before_high_water": false
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270506000000",
+      "file": "20270506000000_accounting_receivables_aging.sql",
+      "sha256": "6586e1954c25f9612c973bc81174e5c29f9859ce33f6422e01eb3f3b67866727",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270507000000",
+      "file": "20270507000000_accounting_bank_group_matching.sql",
+      "sha256": "49d18b2458bc677169fba95206c1e568190bc65311b3099e2e82414f280aad24",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270508000000",
+      "file": "20270508000000_accounting_period_serialization.sql",
+      "sha256": "c92ae448f4fcecf23ad10d7fdc79243e74b493aa6019c07f72fbabd7d8d70a45",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270509000000",
+      "file": "20270509000000_finance_bill_due_dates.sql",
+      "sha256": "f33c6e92b67fedb83ff5b7ba2d8b3d12b13ee7a20d31d6d5633b258492330c87",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270510000000",
+      "file": "20270510000000_accounting_dimensions.sql",
+      "sha256": "4f1aa33d2dfc2d0c303c17bf2e024a9f8135fffa76c0073310aa19ccd6527aa5",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270511000000",
+      "file": "20270511000000_accounting_cashbook_report.sql",
+      "sha256": "b609fca95752c48565d170825cfe06cc090a06905d6ab107da74c2ddc79c3593",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270512000000",
+      "file": "20270512000000_accounting_psak118_presentation.sql",
+      "sha256": "1100eb8e8f9c98d9f5edd0c790a21adec664c39852f8ea049ef18b9c20ee0d14",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270513000000",
+      "file": "20270513000000_accounting_tax_register.sql",
+      "sha256": "920a673b76122b88bd088ef822a1438959ade9d8dbe6d20330bec0906981faea",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270514000000",
+      "file": "20270514000000_accounting_tax_corrections.sql",
+      "sha256": "ed0e23f3a5f4ca23118af52d88ef6b354844e5e6319ee331fc8374880944f8c2",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270515000000",
+      "file": "20270515000000_accounting_ledger_export.sql",
+      "sha256": "0dc84330343d60c2b3bffc6b4a4bf73a22581629e11103f6638fd7c0e2869d32",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270516000000",
+      "file": "20270516000000_accounting_management_measures.sql",
+      "sha256": "1cb4c5aea445aeca4f5e27cd8a8d4de20d51d68037651150b71226e51c9ebab0",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270517000000",
+      "file": "20270517000000_communication_class_audiences.sql",
+      "sha256": "13005e0fc68eac13243dbfbfacb5c3d072606db71cc640d10ab6042f4a0d3c6f",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270518000000",
+      "file": "20270518000000_diniyah_assessment_rules.sql",
+      "sha256": "ccb5dd56cc96063226aeeafa980b7e9b8029fdb263b10f318d95079eb5f2d4c9",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270519000000",
+      "file": "20270519000000_communication_scheduled_publication.sql",
+      "sha256": "2bf7e80664ccc9a821af623879907faf3d68d6ce0410aa8edb9a350d01731850",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270520000000",
+      "file": "20270520000000_tahfidz_exam_rubrics.sql",
+      "sha256": "4f4d736a42f56976e43a272537d418dc6492757249d82fcb272a121ae17d7ace",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270521000000",
+      "file": "20270521000000_student_savings.sql",
+      "sha256": "7570da88835000e99d1f78bd28c2e95fd9b7f44abf8d465d1a18fdfc41b9b3da",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270522000000",
+      "file": "20270522000000_finance_installment_bills.sql",
+      "sha256": "63c206bb81d1e72042651065ed1cc6ab30069ebe4453eb9a8f28e3d2576d9f72",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270523000000",
+      "file": "20270523000000_boarding_offline_attendance_guard.sql",
+      "sha256": "eee664d1004e0cbb53c348d74263f76eb71d218db0b79a53f9bd2282c4abbb77",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270524000000",
+      "file": "20270524000000_student_savings_bulk_deposits.sql",
+      "sha256": "9e859b377b14f486f0c7bc3b26f5a40ef9715ba6316fac95404d0337751a93cb",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270525000000",
+      "file": "20270525000000_finance_employee_expense_scope.sql",
+      "sha256": "b3a6195bf9882ccdd299f18892f311c24afe7cb63500054dd385bf6ab65f2763",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270526000000",
+      "file": "20270526000000_payroll_register_journal.sql",
+      "sha256": "1dac785c65d6622726d362a3766344b94bfc8beab82663b2edb4d0960fdc134e",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270527000000",
+      "file": "20270527000000_payroll_employer_costs.sql",
+      "sha256": "ac8968a568113e3435d0ee05aaa2a2b80e921dcdd8826d1d4a44c0af7b9422d0",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270528000000",
+      "file": "20270528000000_ppdb_selection_tracks.sql",
+      "sha256": "e3592e6242f6506949871b4d1eb227a760a0e7af05467c6c919f3a07fd1711cb",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270529000000",
+      "file": "20270529000000_payroll_employee_employer_allocations.sql",
+      "sha256": "8b633458e3a52999a38710ca7f2f509e8b556df238ce7caf9ffa27522340de34",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270530000000",
+      "file": "20270530000000_accounting_emkm_report_profile.sql",
+      "sha256": "645069b221832f52acad740414c87b2e171d80c2410a39b445ed7ea360a5060c",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270531000000",
+      "file": "20270531000000_accounting_sak_ep_report_profile.sql",
+      "sha256": "e189d0626d5898c24ca576691ca8bd6d869ea27a5a76254e193e8f491a5c73dd",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270601000000",
+      "file": "20270601000000_communication_recurring_announcements.sql",
+      "sha256": "a34ae7a76e72f924137652b96210f9bdf222b2e535726843d93bb26ce3b874cd",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270602000000",
+      "file": "20270602000000_tahfidz_certificate_numbers.sql",
+      "sha256": "dc132f433593421924979ab20120df352e274968818f90a1efbcabe617b15de5",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270603000000",
+      "file": "20270603000000_tahfidz_ranking_export.sql",
+      "sha256": "0c9685a153b6ab1bc2e9d12c5b8c1d3aafae03b0447938d64495d2ad47fdb9c6",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270604000000",
+      "file": "20270604000000_hris_offline_attendance.sql",
+      "sha256": "66b0cd3816bc9b33d233d78762af6e6aeaf3dfa1bc0ac9fd77a080cbae90df08",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270605000000",
+      "file": "20270605000000_boarding_return_timing.sql",
+      "sha256": "96401c78fbeee82e24c053591022a169d1fc4c99ed663c2f3a797789c75764a8",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270606000000",
+      "file": "20270606000000_finance_bill_discounts.sql",
+      "sha256": "742e67ace23f384866a8fe77e85c8187a513e3522768c1b135fcee366bde1796",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270607000000",
+      "file": "20270607000000_payment_gateway_virtual_accounts.sql",
+      "sha256": "4e2a661de614c763af5a65bf79fa074cad7f9d7a5ecedeec0d212b058881c40c",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270608000000",
+      "file": "20270608000000_enforce_gateway_tenant_foreign_keys.sql",
+      "sha256": "c219e751e569fdef9e44ffa923b652f42af68549f5850b642294c466258ff762",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270609000000",
+      "file": "20270609000000_payroll_annual_register.sql",
+      "sha256": "f4a1e6a469c84ed9d8d254cca9da57453ba86af3de96a5b12b991cc4f099d88b",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270610000000",
+      "file": "20270610000000_finance_bill_waiver_policy.sql",
+      "sha256": "abd030b05008f26467eefeb718643295b24cdeab8d462e0b2647e1380a0c4106",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270611000000",
+      "file": "20270611000000_finance_waiver_accounting_guards.sql",
+      "sha256": "a241c09d8c4fff8577844a66ff72e74c91580a62d6770e0aeaf957158a2d8461",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270612000000",
+      "file": "20270612000000_ppdb_selection_decisions.sql",
+      "sha256": "73ed0830d97f3957f09c1b51207e1bd311f71d0a5c354f9f6050afb39fa84762",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270613000000",
+      "file": "20270613000000_ppdb_selection_cohort_guard.sql",
+      "sha256": "2593796f7b27f283300b7228a7ddf0768eb23bdfdc388f3133f11b19190fb8a0",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270614000000",
+      "file": "20270614000000_ppdb_selection_legacy_compatibility.sql",
+      "sha256": "2adf64754db33b14020c8d2d66b0a29ed50c2131b064d345468d9bb7947297f6",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270615000000",
+      "file": "20270615000000_gateway_status_reconciliation.sql",
+      "sha256": "2081af45e0113b809adb464082531bd8e424669948d7669c85dd558610045657",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270616000000",
+      "file": "20270616000000_tax_reconciliation_report.sql",
+      "sha256": "dd2b7e76d8389e7725127c6d4fde36ef1e4cc525d534fc468a9d34250dd548ce",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270617000000",
+      "file": "20270617000000_accounting_indirect_cashflow.sql",
+      "sha256": "a36016bd00fe29d190a0b9ef7356517690f6b787ac250ff234505ca303d3edce",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270618000000",
+      "file": "20270618000000_communication_announcement_attachments.sql",
+      "sha256": "9974703484c779d00e63b91821c049633a74f983af874c30130b5ec8af6062bf",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270619000000",
+      "file": "20270619000000_midtrans_permata_virtual_accounts.sql",
+      "sha256": "ea7792a2be3bace033e7233164bb720a15f944518836864e01ad6250334e267f",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270620000000",
+      "file": "20270620000000_tenant_dashboard_calendar.sql",
+      "sha256": "815ce9c2ed05d8576e66aa546eb4b461f4da98e7e9ec091c90658c707d2de1aa",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270621000000",
+      "file": "20270621000000_scheduled_bill_email.sql",
+      "sha256": "78231aa524490ea84118373d9924e1aeee2b7c397d029050aa64c617560433db",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270622000000",
+      "file": "20270622000000_boarding_guardian_visits.sql",
+      "sha256": "a5604393e5c5dd9d588951430f6d3b9d3a86e3ef684201670ea9ef13c6e98e8d",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270623000000",
+      "file": "20270623000000_accounting_bank_statement.sql",
+      "sha256": "4e8bd14ed09d9be0b6fd2a346d2de92461a5d6375c81987aa47918af9905757e",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270624000000",
+      "file": "20270624000000_accounting_restricted_fund_report.sql",
+      "sha256": "c3b55cc1ac18ce54b4a0beb8e145d0425d625302f7d15f7b49b0862fa21038f2",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270625000000",
+      "file": "20270625000000_accounting_consolidation.sql",
+      "sha256": "8c31bdcdf8a176f949d447e89ccfe8a79c89bc6d1f05980f232c3faffa26a218",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270626000000",
+      "file": "20270626000000_lms_offline_first_submission.sql",
+      "sha256": "e669285bcf27df44caca24715eef0872609664b532c16730396c5fbf2201aebb",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270627000000",
+      "file": "20270627000000_cbt_guarded_answer_sync.sql",
+      "sha256": "b4aea990d94c4cb72e59491172dd720c9e6b4e69d30d414a7c999de7c5149744",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270628000000",
+      "file": "20270628000000_cbt_submission_lock_order.sql",
+      "sha256": "1651ce0317d07d7ff77198c021073bbe769c6b92b555afd560b7b4815386f978",
+      "at_or_before_high_water": false
+    },
+    {
+      "version": "20270629000000",
+      "file": "20270629000000_finance_bill_email_series.sql",
+      "sha256": "db9c4b2d2b339b9fbca8bdf411ac449ad2acb9a30a27ec94d8bffc1a838367f6",
+      "at_or_before_high_water": false
     },
     {
       "version": "20270630000000",
