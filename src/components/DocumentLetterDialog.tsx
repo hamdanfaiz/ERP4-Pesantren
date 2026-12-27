@@ -9,6 +9,7 @@ import { downloadAccountingPdf } from "../utils/accountingReportExport";
 import { printReport } from "../utils/printReport";
 import { listLetterTemplates, type TenantLetterTemplate } from "../services/documentLetterTemplates";
 import { fillLetterTemplate, hasUnresolvedLetterFields } from "../lib/documentLetterTemplateFields";
+import { toERPUserMessage } from "../utils/userMessages";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white p-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium dark:border-slate-700 disabled:opacity-50";
@@ -22,7 +23,7 @@ async function letterRequest(id: string, body?: object) {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "Surat belum dapat diproses.");
+  if (!response.ok) throw new Error(toERPUserMessage(data.error, "Surat belum dapat diproses."));
   return data;
 }
 
@@ -66,7 +67,7 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
         setApplied({ id: data.templateId, version: data.templateVersion });
         setSelection("tenant:" + data.templateId + ":" + data.templateVersion);
       } else { setApplied(null); setSelection(data.template || "custom"); }
-    }).catch(e => { if (active) setError(e.message); }).finally(() => { if (active) setBusy(false); });
+    }).catch(e => { if (active) setError(toERPUserMessage(e, "Surat belum dapat dimuat.")); }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [documentId]);
 
@@ -144,7 +145,7 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
       pending.current = null; setNotice("Versi surat berhasil disimpan.");
       try { setLetter(await letterRequest(documentId)); }
       catch { setNotice("Versi surat tersimpan. Muat ulang surat untuk memperbarui kop."); }
-    } catch (e) { setError(e instanceof Error ? e.message : "Surat belum dapat disimpan."); }
+    } catch (e) { setError(toERPUserMessage(e, "Surat belum dapat disimpan.")); }
     finally { setBusy(false); }
   }
   async function output(format: "print" | "pdf") {
@@ -154,7 +155,7 @@ export function DocumentLetterDialog({ documentId, canEdit, onClose }: {
       const table = documentLetterTable(letter, letter.unitLetterhead ? unitReportLetterhead(letter.unitLetterhead) : letterhead);
       if (format === "print") printReport(table);
       else await downloadAccountingPdf(table, "surat-" + letter.documentId + ".pdf");
-    } catch (e) { setError(e instanceof Error ? e.message : "Surat belum dapat dicetak."); }
+    } catch (e) { setError(toERPUserMessage(e, "Surat belum dapat dicetak.")); }
   }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
     <section role="dialog" aria-modal="true" aria-label="Surat keluar"
