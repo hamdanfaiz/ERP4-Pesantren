@@ -281,4 +281,3 @@ try {
   server?.kill();
   await isolateSyntheticTenantFixture(admin, { tenantIds, userIds });
 }
-
