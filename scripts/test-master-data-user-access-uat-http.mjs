@@ -114,6 +114,11 @@ async function main() {
     assert.equal(rejectedImport.error, null);
     assert.equal(rejectedImport.count, 0, 'An invalid duplicate batch must not partially import its valid row');
     await call(teacher, '/api/master-data/students/import/preview', { rows: importRows }, 403);
+    await call(teacher, '/api/master-data/students/import/apply', { rows: importRows }, 403);
+    const unauthorizedImport = await admin.from('students').select('id', { count: 'exact', head: true })
+      .eq('tenant_id', tenant).eq('source_system', 'legacy_import').eq('source_record_id', importId);
+    assert.equal(unauthorizedImport.error, null);
+    assert.equal(unauthorizedImport.count, 0, 'An unauthorized import attempt must not write student data');
     const importPreview = await call(manager, '/api/master-data/students/import/preview', { rows: importRows }, 200);
     assert.equal(importPreview.readyCount, 1, 'Valid template row passes relational preflight');
     assert.equal(importPreview.errorCount, 0, 'Valid template row has no relation errors');
