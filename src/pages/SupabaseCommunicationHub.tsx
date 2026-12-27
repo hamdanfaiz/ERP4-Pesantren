@@ -421,9 +421,9 @@ export function SupabaseCommunicationHub() {
         method: "POST",
         body: JSON.stringify({ status, clientRequestId }),
       });
-      ticketTransitionRequests.current.delete(requestSignature);
       setNotice(`Status tiket diperbarui: ${TICKET_STATUS_LABEL[status] || status}.`);
       await refreshOps();
+      ticketTransitionRequests.current.delete(requestSignature);
     } catch (cause: any) {
       setError(toERPUserMessage(cause, "Status tiket belum dapat diubah."));
     } finally { setBusy(false); }
