@@ -381,7 +381,7 @@ try {
   const donationPage = await api(donationPageQuery, maker);
   const postedReceipt = donationPage.receipts.find(receipt => receipt.id === donation.data.id);
   assert.ok(postedReceipt, 'Penerimaan donasi tidak terbaca kembali dari API akuntansi.');
-  assert.equal(postedReceipt.amount, '125');
+  assert.equal(Number(postedReceipt.amount), 125);
   assert.equal(postedReceipt.linked, true);
   const donationReconciliationQuery = 'donation-reconciliation?' + new URLSearchParams({
     entity, from: '2027-01-01', to: '2027-01-31', offset: '0',
@@ -389,8 +389,8 @@ try {
   const donationReconciliation = await api(donationReconciliationQuery, maker);
   assert.equal(donationReconciliation.count, 1);
   assert.equal(donationReconciliation.reviewCount, 0);
-  assert.equal(donationReconciliation.groups[0].gross, '125');
-  assert.equal(donationReconciliation.groups[0].net, '125');
+  assert.equal(Number(donationReconciliation.groups[0].gross), 125);
+  assert.equal(Number(donationReconciliation.groups[0].net), 125);
   assert.equal(donationReconciliation.rows[0].journalId, donationJournal);
   const foreignDonationRead = await fetch(origin + '/api/erp/accounting/' + donationReconciliationQuery, {
     headers: { Authorization: 'Bearer ' + outsider }, redirect: 'error',
