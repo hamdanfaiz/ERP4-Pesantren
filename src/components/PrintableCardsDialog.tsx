@@ -9,6 +9,7 @@ import { type PrintableCard, walletCardReference } from "../lib/printableCard";
 import { cardPrintSheetPlan, DEFAULT_CARD_PRINT_SHEET, splitCardPrintSheets, type CardPrintSheet } from "../lib/cardPrintSheet";
 import { prepareCardPhoto } from "../lib/printableCardPhoto";
 import { notifyPrintFailure, prepareReportLogo } from "../utils/reportLogo";
+import { toERPUserMessage } from "../utils/userMessages";
 import { CARD_FIELD_LABELS, CARD_LAYOUT_FIELDS, defaultCardLayout, isCardLayout, isWalletCardLayout, prepareCardArtwork, sameCardLayout, type CardLayout, type CardLayoutField } from "../lib/printableCardLayout";
 
 type CardDesign = "green" | "blue" | "custom";
@@ -158,7 +159,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
-      throw new Error(typeof payload?.error === "string" ? payload.error : "Desain kartu belum dapat dimuat atau disimpan.");
+      throw new Error(toERPUserMessage(payload?.error, "Desain kartu belum dapat dimuat atau disimpan."));
     }
     return response;
   }
@@ -188,7 +189,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
       if (sequence === artworkSequence.current) {
         artworkFile.current = file; setArtwork(result); setLayout(saved.layout); setDesignName(saved.name); setSelectedDesign(id); setPrepared(undefined);
       }
-    } catch (e) { setDesignError((e as Error).message); } finally { setDesignBusy(false); }
+    } catch (e) { setDesignError(toERPUserMessage(e, "Desain kartu belum dapat dimuat.")); } finally { setDesignBusy(false); }
   }
   async function saveDesign() {
     const file = artworkFile.current;
@@ -201,7 +202,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
       setSelectedDesign(saved.id);
       setDesigns(old => [saved, ...old.filter(d => d.id !== saved.id)]);
       setDesignNotice(`Desain ${saved.name} versi ${saved.version} tersimpan.`); setDesignRevision(v => v + 1);
-    } catch (e) { setDesignError((e as Error).message); } finally { setDesignBusy(false); }
+    } catch (e) { setDesignError(toERPUserMessage(e, "Desain kartu belum dapat disimpan.")); } finally { setDesignBusy(false); }
   }
   async function loadMoreDesigns() {
     setDesignBusy(true); setDesignError("");
@@ -209,14 +210,14 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
       const response = await designFetch("?offset=" + designs.length);
       const data: { designs: SavedDesign[] } = await response.json();
       setDesigns(old => [...old, ...data.designs]); setMoreDesigns(data.designs.length === 50);
-    } catch (e) { setDesignError((e as Error).message); } finally { setDesignBusy(false); }
+    } catch (e) { setDesignError(toERPUserMessage(e, "Daftar desain belum dapat dimuat.")); } finally { setDesignBusy(false); }
   }
   async function selectArtwork(file?: File) {
     if (!file) return;
     const sequence = ++artworkSequence.current;
     artworkFile.current = undefined; setSelectedDesign(""); setArtwork(undefined); setArtworkError(""); setArtworkBusy(true); setDesignNotice("");
     try { const result = await prepareCardArtwork(file, { requireCardAspect: true }); if (sequence === artworkSequence.current) { artworkFile.current = file; setArtwork(result); } }
-    catch (cause) { if (sequence === artworkSequence.current) setArtworkError((cause as Error).message); }
+    catch (cause) { if (sequence === artworkSequence.current) setArtworkError(toERPUserMessage(cause, "Desain kartu belum dapat diproses.")); }
     finally { if (sequence === artworkSequence.current) setArtworkBusy(false); }
   }
   async function selectPhoto(file?: File) {
@@ -227,7 +228,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     try {
       const data = await prepareCardPhoto(file);
       if (sequence === photoSequence.current) setPhotos(old => ({ ...old, [index]: { data, authorized: false } }));
-    } catch (cause) { if (sequence === photoSequence.current) setPhotoError((cause as Error).message); }
+    } catch (cause) { if (sequence === photoSequence.current) setPhotoError(toERPUserMessage(cause, "Foto kartu belum dapat diproses.")); }
     finally { if (sequence === photoSequence.current) setPhotoBusy(false); }
   }
   useEffect(() => {
@@ -236,7 +237,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     if (head?.logoUrl) {
       const source = head.logoUrl;
       prepareReportLogo(source).then(result => { if (active) setLogo({ source, data: result.data }); })
-        .catch(cause => { if (active) setError(cause.message); });
+        .catch(cause => { if (active) setError(toERPUserMessage(cause, "Logo lembaga belum dapat dimuat.")); });
     }
     return () => { active = false; };
   }, [head?.logoUrl]);
@@ -255,7 +256,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || "Riwayat kartu belum dapat diproses.");
+    if (!response.ok) throw new Error(toERPUserMessage(payload.error, "Riwayat kartu belum dapat diproses."));
     return payload;
   }
   async function print() {
@@ -280,7 +281,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
       printCardGrid(grid.current, sheetLayout);
       pendingRequest.current = undefined;
       setHistory(null); setHistoryOpen(false);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pratinjau cetak belum tersedia."); }
+    } catch (cause) { setError(toERPUserMessage(cause, "Pratinjau kartu belum dapat dicetak.")); }
     finally { setPrinting(false); }
   }
   async function toggleHistory() {
@@ -289,7 +290,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
     if (history) return;
     setHistoryBusy(true); setHistoryError("");
     try { const result = await cardRequest("history"); setHistory(Array.isArray(result.batches) ? result.batches : []); }
-    catch (cause) { setHistoryError(cause instanceof Error ? cause.message : "Riwayat kartu belum tersedia."); }
+    catch (cause) { setHistoryError(toERPUserMessage(cause, "Riwayat kartu belum dapat dimuat.")); }
     finally { setHistoryBusy(false); }
   }
   async function reprint(originalId: string) {
@@ -331,7 +332,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
       printCardGrid(reprintGrid.current, sheetLayout);
       pendingReprint.current = undefined;
       setHistory(null); setHistoryOpen(false);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Pratinjau cetak belum tersedia."); }
+    } catch (cause) { setError(toERPUserMessage(cause, "Cetak ulang kartu belum dapat diproses.")); }
     finally { setPrinting(false); }
   }
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -446,7 +447,7 @@ export function PrintableCardsDialog({ cards, onClose }: { cards: PrintableCard[
           void prepareCardArtwork(file).then(result => {
             if (result.hash !== reprintArtwork.hash) throw new Error("Berkas desain berbeda dari cetakan asli.");
             reprintImage.current = result; void reprint(reprintArtwork.originalId);
-          }).catch(cause => setError(cause.message));
+          }).catch(cause => setError(toERPUserMessage(cause, "Desain kartu belum dapat diproses.")));
         }} /><button type="button" onClick={() => { setReprintArtwork(undefined); pendingReprint.current = undefined; }}>Batal</button>
       </div>}
       <button type="button" disabled={!valid || !sourcesReady || printing} onClick={() => void print()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{printing ? "Menyiapkan cetak…" : `Cetak ${cards.length} kartu`}</button>
