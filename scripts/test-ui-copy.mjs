@@ -107,6 +107,8 @@ const sidebarSource = fs.readFileSync(path.join(root, "src/components/Sidebar.ts
 const financeSource = fs.readFileSync(path.join(root, "src/pages/SupabaseFinanceManager.tsx"), "utf8");
 const financeBudgetSource = fs.readFileSync(path.join(root, "src/pages/SupabaseFinanceBudgetManager.tsx"), "utf8");
 const accountingSource = fs.readFileSync(path.join(root, "src/components/AccountingWorkspace.tsx"), "utf8");
+assert.match(accountingSource, /toERPUserMessage\(result\.error, "Data akuntansi belum dapat diproses\."\)/,
+  "Accounting API errors must be normalized before they can appear in UI alerts.");
 const intelligenceSource = fs.readFileSync(path.join(root, "src/pages/SupabaseDashboardOverview.tsx"), "utf8");
 const intelligenceNavigationSource = fs.readFileSync(path.join(root, "src/lib/intelligenceNavigation.ts"), "utf8");
 const hierarchicalNavigationSource = fs.readFileSync(path.join(root, "src/components/ERPHierarchicalNavigation.tsx"), "utf8");
