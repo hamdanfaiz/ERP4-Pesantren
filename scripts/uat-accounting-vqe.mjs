@@ -377,6 +377,27 @@ try {
     ruleId: rule, sourceId: donation.data.id }))).id;
   await mutate('donation-mutations', maker, base({ action: 'create_journal', ruleId: rule, sourceId: donation.data.id }), 409);
   await mutate('mutations', checker, base({ action: 'post_journal', id: donationJournal }));
+  const donationPageQuery = 'donations?' + new URLSearchParams({ entity });
+  const donationPage = await api(donationPageQuery, maker);
+  const postedReceipt = donationPage.receipts.find(receipt => receipt.id === donation.data.id);
+  assert.ok(postedReceipt, 'Penerimaan donasi tidak terbaca kembali dari API akuntansi.');
+  assert.equal(postedReceipt.amount, '125');
+  assert.equal(postedReceipt.linked, true);
+  const donationReconciliationQuery = 'donation-reconciliation?' + new URLSearchParams({
+    entity, from: '2027-01-01', to: '2027-01-31', offset: '0',
+  });
+  const donationReconciliation = await api(donationReconciliationQuery, maker);
+  assert.equal(donationReconciliation.count, 1);
+  assert.equal(donationReconciliation.reviewCount, 0);
+  assert.equal(donationReconciliation.groups[0].gross, '125');
+  assert.equal(donationReconciliation.groups[0].net, '125');
+  assert.equal(donationReconciliation.rows[0].journalId, donationJournal);
+  const foreignDonationRead = await fetch(origin + '/api/erp/accounting/' + donationReconciliationQuery, {
+    headers: { Authorization: 'Bearer ' + outsider }, redirect: 'error',
+  });
+  assert.ok(foreignDonationRead.status >= 400 && foreignDonationRead.status < 500,
+    'Tenant lain tidak boleh membaca rekonsiliasi donasi.');
+  await foreignDonationRead.body?.cancel();
   const payableAccount = (await mutate('mutations', maker, base({ action: 'create_account', code: '2101',
     name: 'Utang pemasok', kind: 'liability', normalSide: 'credit', postingAllowed: true }))).id;
   const expense = (await mutate('mutations', maker, base({ action: 'create_account', code: '5101',

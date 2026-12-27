@@ -139,3 +139,13 @@ Run CI yang sama memverifikasi transaksi Tabungan/Koperasi melalui HTTP dan pgTA
 - Karena alur saldo titipan, transaksi kasir, simpan-baca, ledger, akses dan idempotensi kini memiliki bukti, Area 22 berubah menjadi **Lulus pengembangan**.
 
 Pengembangan kini **15/29 area (51,7%) lulus gerbang pengembangan**, 14/29 parsial, dan penerimaan lembaga 0/29. UAT kasir/organisasi dan environment Hostinger tetap terbuka.
+
+## Gerbang pengembangan Pajak — 28 Desember 2026
+
+Run [Supabase database tests — 52160870051](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52160870051) menyelesaikan integrasi akuntansi dan suite penghitungan pajak pada Supabase lokal terisolasi.
+
+- UAT mencatat aturan pajak dan meminta persetujuan aktor berbeda, mengaitkan entri dengan jurnal terposting, membaca register periode, melunasi kewajiban, lalu mengoreksi entri lewat pembalikan jurnal dan permintaan void yang disetujui.
+- Rute register menolak pembacaan oleh tenant lain. Suite kalkulasi PPh 21, PPh 23, PPh final sewa dan PPN serta unduhan laporan sintetis juga lulus.
+- Karena penyimpanan, pembacaan periode, koreksi dan pembatasan akses memiliki bukti terintegrasi, Area 5 berubah menjadi **Lulus pengembangan**.
+
+Snapshot pengembangan kini **16/29 area (55,2%) lulus gerbang pengembangan**, 13/29 parsial, dan penerimaan lembaga 0/29. UAT petugas pajak, penerapan aturan hukum dan penerimaan lembaga tetap terbuka. Angka ini tidak menyatakan sistem siap deployment.
