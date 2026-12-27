@@ -49,3 +49,15 @@ Endpoint `/runtime-config.json` pada preview [PR #623](https://rugged-whitesmoke
 Ini hanya bukti konfigurasi publik yang dikirim ke browser. Pemeriksaan tidak membuktikan environment variable server, login, izin Admin, API, atau simpan-baca data. Halaman preview masih menampilkan formulir masuk dan UAT Admin belum berlangsung. Flag Konseling yang kosong sesuai dengan gate keamanan yang belum lulus; fitur tetap tidak boleh dianggap siap dipakai.
 
 Tidak ada perubahan Hostinger, Supabase, feature flag, data, atau Production. Register tetap **29/29 parsial, 0/29 lulus penuh, 0/29 diterima lembaga**.
+
+## Pengulangan pemeriksaan lokal — head `737282e` (27 Desember 2026)
+
+Pada worktree PR #623, lima pemeriksaan lokal selesai sukses:
+
+- `npm run test:rbac-permissions` — batas role dan izin tab/tindakan/kolom, batas pemberian izin, serta kebijakan akses konseling.
+- `npm run test:kitchen-material-requirements` — perhitungan kebutuhan bahan dan stok Kitchen.
+- `npm run test:report-ui` — validasi kontrak dan tampilan pratinjau laporan Accounting.
+- `npm run test:printable-card-designs` — validasi desain kartu dan batas akses.
+- `npm run test:ui-copy` — salinan UI yang menghadap pengguna, hierarki modul, dan pemeriksaan HRIS.
+
+Ini tes source lokal yang sudah tercakup pada fungsi masing-masing; tes tersebut tidak menghubungkan browser ke Hostinger, tidak membaca/menulis Supabase, dan tidak menambah bukti UAT. Status register tetap **29/29 parsial, 0/29 lulus penuh, 0/29 diterima lembaga**. PR #623 tetap draft.
