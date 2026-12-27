@@ -31,3 +31,13 @@ Snapshot baca-saja VQE yang dicatat pada pembaruan sebelumnya masih menunjukkan 
 
 Lanjutkan audit/implementasi per gap dan catat bukti per area. Pertahankan perubahan database hanya pada CI terisolasi sampai ada rencana staging yang disetujui dan hasil rehearsal sesuai register. Jangan menandai V2 selesai sebelum semua persyaratan, gerbang lintas area, UAT yang berlaku, dan keputusan kebijakan memiliki bukti.
 
+## Pembaruan bukti CI — head 19b84ff (27 Desember 2026)
+
+Source head PR #623 `19b84ff93ec1705ea4c9d246ecb771d0dba2e821` menambahkan retry-safe status transition Helpdesk dengan fingerprint tenant/aktor/tiket/status, serta tes pemulihan kunci fixture sintetis untuk lampiran konseling.
+
+- [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52030133902) selesai sukses. Ini memverifikasi rangkaian build dan tes pada Supabase lokal terisolasi, termasuk tes kriptografi konseling yang diperbarui.
+- [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52030133968) selesai sukses dan menghasilkan artifact laporan replay sintetis.
+
+Tes kunci mensimulasikan pergantian ke kunci fixture yang tidak cocok lalu pemulihan ke nilai fixture awal: dekripsi dan fingerprint kembali sesuai setelah fixture dipulihkan. Tes ini **bukan** backup/restore kunci operasional; lokasi penyimpanan, petugas berwenang, prosedur recovery, serta latihan pemulihan tetap belum dibuktikan.
+
+Kedua workflow tersebut tidak mengubah VQE atau Production. Snapshot penerimaan tetap **29/29 area memiliki bukti parsial, 0/29 lulus penuh, dan 0/29 diterima lembaga**. Runtime konseling tetap nonaktif, dan UAT Hostinger/portal serta validasi environment tujuan masih terbuka.
