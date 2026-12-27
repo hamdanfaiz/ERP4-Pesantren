@@ -169,13 +169,15 @@ try {
   assert.ok(teacherScope.courses.some(row => row.id === course.id));
   assert.ok(teacherScope.courses.some(row => row.id === draftCourse.id));
   assert.ok(!teacherScope.courses.some(row => row.id === otherInstructorCourse.id));
-  assert.ok(teacherScope.courses.every(row => row.instructorUserId === teacher.uid),
-    `Instructor scope mismatch: expected ${teacher.uid}; received ${JSON.stringify(teacherScope.courses.map(row => ({ id: row.id, instructorUserId: row.instructorUserId })))}`);
+  assert.ok(teacherScope.courses.every(row => row.instructorUserId === ""),
+    'Instructor ids are redacted from the Ustadz snapshot by field-level RBAC.');
   await denied(await request('/api/lms/catalog/enroll', teacher.token, 'POST',
     { item: { courseId: course.id, studentId } }), 'Teacher enrollment rejected.', 403);
   const classItem = { courseId: course.id, classId, apply: false };
   const adminSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200, 'Admin class options.');
   assert.ok(adminSnapshot.classes.some(item => item.id === classId));
+  assert.equal(adminSnapshot.courses.find(row => row.id === course.id)?.instructorUserId, teacher.uid,
+    'Admin with instructor-directory permission can read the course instructor id.');
   const teacherSnapshot = await json(await request('/api/lms/snapshot', teacher.token), 200, 'Teacher class options.');
   assert.equal(teacherSnapshot.classes.length, 0);
   const classPreview = await catalog('enroll-class', classItem, owner.token, 200);
