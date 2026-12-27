@@ -49,6 +49,7 @@ async function main() {
       return { uid, token: signed.data.session.access_token };
     }
     const tenant = await createTenant();
+    const otherTenant = await createTenant();
     const allowed = await createActor(tenant, 'admin');
     const noField = await createActor(tenant, 'admin', { 'intelligence.field.tahfidz-leaderboard': false, 'dashboard.field.operational-signals': false });
     const noExport = await createActor(tenant, 'admin', { 'dashboard.action.export-summary': false });
@@ -58,6 +59,7 @@ async function main() {
     });
     const noTab = await createActor(tenant, 'admin', { 'intelligence.tab.tahfidz-ai': false });
     const teacher = await createActor(tenant, 'ustadz');
+    const otherTenantAdmin = await createActor(otherTenant, 'admin');
     const port = await portNumber();
     const origin = 'http://127.0.0.1:' + port;
     server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
@@ -135,6 +137,12 @@ async function main() {
     assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200, 'PUT', { userId: allowed.uid, layout })).layout, layout);
     assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200)).layout, layout);
     assert.equal((await request(noExport, '/api/dashboard/layout', 200)).layout, null);
+    const otherTenantLayout = widgetIds.map((id, index) => ({ id, visible: index % 2 === 0, width: index % 3 === 0 ? 2 : 1 }));
+    assert.equal((await request(otherTenantAdmin, '/api/dashboard/layout', 200)).layout, null);
+    await request(allowed, '/api/dashboard/layout', 403, 'PUT', { userId: otherTenantAdmin.uid, layout: otherTenantLayout });
+    assert.deepEqual((await request(otherTenantAdmin, '/api/dashboard/layout', 200, 'PUT', { userId: otherTenantAdmin.uid, layout: otherTenantLayout })).layout, otherTenantLayout);
+    assert.deepEqual((await request(otherTenantAdmin, '/api/dashboard/layout', 200)).layout, otherTenantLayout);
+    assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200)).layout, layout, 'A second tenant cannot replace the first tenant user layout');
     for (const view of ['executive', 'predictive', 'tahfidz-ai', 'warehouse', 'knowledge']) {
       const snapshot = await request(allowed, '/api/dashboard/snapshot?surface=intelligence&view=' + view, 200);
       assert.ok(snapshot.ppdb && snapshot.finance && Array.isArray(snapshot.operationalSignals));
