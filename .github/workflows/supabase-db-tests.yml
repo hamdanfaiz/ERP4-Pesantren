@@ -799,6 +799,9 @@ jobs:
       - name: Verify Finance proof and PPDB document Storage HTTP flows
         run: npm run test:api:finance-storage
 
+      - name: Verify local synthetic UAT public PPDB, private documents, and onboarding
+        run: ERP4_SUPABASE_TEST_TARGET=local npm run test:api:ppdb-uat
+
       - name: Verify private digital library Storage HTTP flows
         run: npm run test:api:library-storage
 

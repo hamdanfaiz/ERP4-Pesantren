@@ -33,6 +33,7 @@
     "test:api:auth-tenant": "node scripts/test-api-auth-tenant.mjs",
     "test:api-route-auth-policy": "node scripts/test-api-route-auth-policy.mjs",
     "test:api:finance-storage": "node scripts/test-finance-storage-http.mjs",
+    "test:api:ppdb-uat": "node scripts/test-ppdb-uat-http.mjs",
     "test:api:library-storage": "node scripts/test-library-storage-http.mjs",
     "test:api:document-center": "node scripts/test-document-center-http.mjs",
     "test:api:printable-card-designs": "node scripts/test-printable-card-designs-uat-http.mjs",
