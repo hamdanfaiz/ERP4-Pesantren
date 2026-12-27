@@ -2,7 +2,7 @@
 
 ## Cakupan pemeriksaan
 
-Pemeriksaan ini mencatat CI terbaru pada commit aplikasi `a9f1446a823eaaf7d6c517109b3a218bebad029d`, ditambah pembacaan ledger migrasi VQE yang hanya membaca metadata. Commit dokumentasi setelah source head tersebut tidak mengubah aplikasi. PR #623 masih terbuka sebagai draft dan belum merged. Dokumen ini tidak menyatakan environment Hostinger atau Production siap.
+Dokumen ini bersifat kronologis. Bagian-bagian sebelumnya merekam CI pada source head `a9f1446a823eaaf7d6c517109b3a218bebad029d` serta pembacaan metadata ledger VQE pada tanggal yang sama. Status gerbang terbaru setelahnya dicatat di bagian paling bawah, pada source head `d78b8e06da8c046e96adfc63e605056c8ae464e0`. PR #623 masih terbuka sebagai draft dan belum merged. Dokumen ini tidak menyatakan environment Hostinger atau Production siap.
 
 ## CI pada source head
 
@@ -97,3 +97,26 @@ Pada snapshot PR #623 head `21951a98661f6424f38649abf49f123f53117f10`, perbandin
 - Run sebelumnya pada head `de160dc` gagal pada guard dokumentasi menu Dapur karena batas pemasaran pencocokan diet belum dinyatakan tegas. Catatan kini menjelaskan bahwa kemampuan itu belum tersedia dan belum boleh dipasarkan; guard yang sama pada frontend job head `21951a9` selesai sukses.
 
 Tidak ada perubahan database VQE/PTSAS atau deployment.
+
+## Verifikasi CI dan tiga gerbang area tambahan — 28 Desember 2026
+
+Source head `d78b8e06da8c046e96adfc63e605056c8ae464e0` telah selesai diperiksa pada dua workflow:
+
+- [Supabase database tests — run 52158637638](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52158637638) berstatus sukses. Job migrasi/API/pgTAP menyelesaikan 92 langkah; build frontend menyelesaikan 147 langkah; pemeriksaan instalasi npm menyelesaikan 7 langkah.
+- [PTSAS migration replay diagnostic — run 52158637691](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52158637691) juga berstatus sukses. Langkahnya menjalankan replay urutan pin pada drift sintetis. Hasil ini tetap bukti diagnostik terisolasi dan tidak membuktikan replay tanpa bridge ke Production, backup/restore Production, atau kesiapan cutover.
+
+### Area 2 — Data Induk
+
+HTTP UAT membuat tenant dan data sintetis pada Supabase lokal CI. Impor duplikat ditolak sebelum penulisan apa pun; pegawai tanpa izin tidak dapat melakukan preview atau apply; impor valid mempertahankan tautan jenjang, kelas, kamar dan gedung; detail baca mengembalikan tautan kelas; pengulangan tidak membuat santri kedua; dan ekspor mempertahankan ID sumber serta mengecualikan tenant lain. Karena simpan-baca dan akses negatif untuk skenario minimum sekarang lulus, status pengembangan Area 2 berubah menjadi **Lulus pengembangan**. UAT Hostinger/VQE dan penerimaan operator tetap terbuka.
+
+### Area 4 — Tagihan dan pembayaran
+
+HTTP UAT memverifikasi pelunasan tagihan dengan posting tepat satu entri `finance_ledger` setelah replay, serta pembebasan tagihan dengan pembuat dan penyetuju berbeda. Role Santri tidak dapat menyetujui; policy dan permintaan tersimpan dan terbaca; pembebasan tidak membuat transaksi kas atau kuitansi; data lintas tenant tidak terlihat. Pada workflow yang sama, pgTAP dan suite browser memverifikasi aturan umur tagihan, format kuitansi/unduhan, riwayat pengingat, dan simulator pembayaran sintetis. Status pengembangan Area 4 berubah menjadi **Lulus pengembangan**. Provider/webhook pembayaran nyata dan penerimaan petugas tetap terbuka dan tercatat pada Area 27.
+
+### Area 26 — Komunikasi dan portal Wali
+
+HTTP UAT menerbitkan pengumuman bertarget, memeriksa akses Wali yang berelasi serta acknowledgement, menolak role yang tidak berhak, dan mengisolasi tenant lain. PgTAP menguji penerima canonical, relasi kelas, akun suspended, opt-in email, serta antrean provider sintetis. Status pengembangan Area 26 berubah menjadi **Lulus pengembangan**. Konfigurasi/deliverability email di hosting dan penerimaan lembaga tetap terbuka.
+
+Dengan bukti ini, pengembangan Goal V2 berada pada **12/29 area (41,4%) lulus gerbang pengembangan**; 17/29 masih parsial. Penerimaan lembaga tetap **0/29**. Angka ini adalah hitungan gerbang area, bukan persentase seluruh baris kode atau kesiapan deployment. UAT environment tujuan, rekonsiliasi dan urutan migrasi Production, serta persetujuan pemilik proses masih harus diselesaikan.
+
+PR #623 tetap terbuka sebagai draft. Tidak ada database VQE/PTSAS, data aplikasi, feature flag, atau deployment yang diubah oleh verifikasi CI ini.
