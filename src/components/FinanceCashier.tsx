@@ -3,6 +3,7 @@ import { buildInstallmentReceipt } from "../lib/financeBillReceipt";
 import { downloadAccountingPdf } from "../utils/accountingReportExport";
 import { printReport } from "../utils/printReport";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
+import { toERPUserMessage } from "../utils/userMessages";
 
 type CashierBill = { id: string; subjectKey: string; santriName: string; type: string; period: string;
   amount: number; paidAmount: number; status: string };
@@ -48,13 +49,13 @@ export function FinanceCashier({ bills, locked, settle, record, history, institu
       const saved = await record({ billId: installment, amount: Number(amount) });
       setNotice("Pembayaran tercatat · Kuitansi " + saved.receiptNo + " · Sisa " + money(saved.remaining));
       setInstallment(""); setAmount(""); setSelected([]); setHistoryRows(null); setHistoryBill("");
-    } catch (e) { setError(e instanceof Error ? e.message : "Pembayaran belum dapat dicatat."); }
+    } catch (e) { setError(toERPUserMessage(e, "Pembayaran belum dapat dicatat.")); }
     finally { setBusy(false); }
   }
   async function showHistory(id: string) {
     setBusy(true); setError(""); setHistoryRows(null); setHistoryBill(id);
     try { setHistoryRows((await history(id)).rows); }
-    catch (e) { setError(e instanceof Error ? e.message : "Riwayat belum dapat dimuat."); }
+    catch (e) { setError(toERPUserMessage(e, "Riwayat belum dapat dimuat.")); }
     finally { setBusy(false); }
   }
   async function outputReceipt(payment: PaymentHistory, format: "pdf" | "print") {
@@ -73,7 +74,7 @@ export function FinanceCashier({ bills, locked, settle, record, history, institu
     try {
       const receipt = await settle({ billIds: chosen.map(b => b.id).sort(), total, tendered: cash });
       setResult(receipt); setSelected([]); setTendered(""); setSubject("");
-    } catch (e) { setError(e instanceof Error ? e.message : "Pembayaran belum dapat dicatat."); }
+    } catch (e) { setError(toERPUserMessage(e, "Pembayaran belum dapat dicatat.")); }
     finally { setBusy(false); }
   }
   return <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
