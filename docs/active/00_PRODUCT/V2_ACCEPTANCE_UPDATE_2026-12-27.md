@@ -107,6 +107,17 @@ Source pada head PR #623 `a1eda862fdc6916d5f3d7259a4f14ed4928fb465` menyertakan 
 - Pemeriksaan HRIS memastikan jabatan yang dibuat melalui API muncul pada snapshot formulir pegawai terbaru, tersimpan sebagai relasi pegawai, dan tidak dapat dibaca atau dipakai tenant lain. Uji ini dijalankan bersama rangkaian SDM dan isolasi tenant.
 - Rangkaian yang sama juga lulus pemeriksaan navigasi/tab semua modul, hierarki desktop/mobile, izin role/field/tab, dan pemulihan backup aplikasi pada data sintetis.
 
-Preview Hostinger PR #623 melayani commit `a1eda86`; halaman publik terbuka di browser. Ini membuktikan build preview dan halaman awal saja. Login serta simpan-baca tiap modul di preview belum diuji pada sesi ini.
+Preview Hostinger PR #623 melayani head `10316c6` (commit dokumentasi saja; source implementasi tetap `a1eda86`); halaman publik terbuka di browser. Ini membuktikan build preview dan halaman awal saja. Login serta simpan-baca tiap modul di preview belum diuji pada sesi ini.
 
 Semua tes CI di atas memakai Supabase lokal terisolasi dan data sintetis. VQE serta PTSAS Production tidak diubah. Pemeriksaan baca-saja sebelumnya tetap menunjukkan VQE belum mencatat migrasi Kitchen `20270815000000` dan `20270817000000`; karena itu tidak ada klaim bahwa skema live sudah siap atau sama dengan source. PR #623 masih draft dan belum merged. Register tetap **2/29 lulus pengembangan, 27/29 parsial, 0/29 diterima lembaga** karena kriteria penutupan lintas area dan penerimaan runtime/kelembagaan yang tertulis masih belum semuanya dibuktikan.
+
+
+## Pengulangan CI pada head dokumentasi `10316c6` — 27 Desember 2026
+
+Setelah pembaruan bukti ini, seluruh workflow pada head PR `10316c64f171d89325236363fcdf08a15f11162e` selesai sukses:
+
+- [Supabase database tests — run 52134482121](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52134482121): build/Firebase guard 147/147 langkah, database/migrasi/API auth/pgTAP 92/92 langkah, serta pemasangan NPM 7/7 langkah.
+- [PTSAS migration replay diagnostic — run 52134482149](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52134482149): replay sequence, drift sintetis, dan backup/restore sintetis lulus.
+- PR tetap draft dan belum merged. Source aplikasi pada head tersebut tidak berubah dari `a1eda86`; commit `10316c6` hanya memperbarui bukti dokumentasi.
+
+Ini adalah verifikasi otomatis lokal sintetis. Hasil tidak membuktikan login atau simpan-baca setiap modul pada Hostinger, tidak menyamakan ledger VQE dengan source, dan tidak menjadi persetujuan penerimaan lembaga. Tidak ada migrasi database live atau perubahan Production.
