@@ -71,4 +71,21 @@ assert.equal(decryptBoardingCounselingNote(encryptedSummary), summaryText,
 assert.throws(() => encryptBoardingCounselingSummary("x".repeat(2001)),
   "shared summaries must respect the UTF-8 byte limit");
 
-console.log("Counseling crypto tests passed: private attachment validation, authenticated encryption, tenant/case binding, tamper rejection, note encryption, and selected-summary encryption.");
+// A recovery drill swaps the active configuration, then restores the protected
+// fixture keys. Ciphertext and keyed fingerprints must match after restoration.
+const backedUpEncryptionKey = process.env.COUNSELING_ENCRYPTION_KEY;
+const backedUpFingerprintKey = process.env.COUNSELING_FINGERPRINT_KEY;
+process.env.COUNSELING_ENCRYPTION_KEY = "53".repeat(32);
+process.env.COUNSELING_FINGERPRINT_KEY = "64".repeat(32);
+assert.throws(() => decryptBoardingCounselingNote(encryptedNote),
+  "ciphertext must not decrypt with an unrelated replacement key");
+assert.notEqual(counselingAttachmentFingerprint(pdf), fingerprint,
+  "fingerprints must be bound to the restored fingerprint key");
+process.env.COUNSELING_ENCRYPTION_KEY = backedUpEncryptionKey;
+process.env.COUNSELING_FINGERPRINT_KEY = backedUpFingerprintKey;
+assert.equal(decryptBoardingCounselingNote(encryptedNote), plainText,
+  "restoring the original key must make existing ciphertext readable");
+assert.equal(counselingAttachmentFingerprint(pdf), fingerprint,
+  "restoring the original fingerprint key must preserve request identity");
+
+console.log("Counseling crypto tests passed: private attachment validation, authenticated encryption, tenant/case binding, tamper rejection, note encryption, selected-summary encryption, and synthetic key recovery.");
