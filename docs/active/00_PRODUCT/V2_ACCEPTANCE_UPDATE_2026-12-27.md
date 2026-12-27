@@ -69,3 +69,18 @@ Pada Windows, `npm run test:accounting-report-export`, `npm run test:accounting-
 Browser test meninggalkan dua profil sementara di `node_modules` yang diabaikan Git dan terkunci saat upaya pembersihan Windows. Tidak ada file ter-track berubah akibat tes. Hasil ini memperkuat verifikasi lokal laporan, cetak, dan ekspor, tetapi tidak membuktikan angka PostgreSQL tujuan, konfigurasi Hostinger, atau UAT peran. Register tetap **29/29 parsial, 0/29 lulus penuh, 0/29 diterima lembaga**.
 
 Pemeriksaan tambahan pada worktree yang sama: `npm run test:ci-coverage` memastikan semua 136 test script package terjadwal di workflow database; `npm run test:runtime-config-http` lulus setelah diizinkan menghubungi server loopback; `npm run test:deployment-target`, `npm run test:customer-deployment-flags`, `npm run test:build-source-fingerprint`, `npm run lint`, dan `npm run build` lulus. Guard konfigurasi menemukan 23 nilai runtime publik dalam allowlist dan 44 gate server fail-closed. Build menghasilkan bundle server dan klien, dengan peringatan chunk `react-pdf` sekitar 1,46 MB (0,49 MB gzip) serta anotasi komentar paket Zod yang dihapus Rollup. Ini masih build/test lokal tanpa koneksi Supabase; tidak membuktikan environment Hostinger, migrasi tujuan, atau alur pengguna nyata.
+
+## Perbandingan ledger VQE dan PTSAS — baca-saja
+
+Pada head source PR #623 `ac085255a4d59eb36edd99046b750191c0aa3967`, ledger kedua proyek dibaca ulang melalui konektor Supabase pada 27 Desember 2026. Versi dibandingkan dengan nama file migrasi di `supabase/migrations` pada head PR dan `origin/main` lokal. Tidak ada SQL mutasi yang dijalankan.
+
+| Sumber | Jumlah versi | Versi paling akhir | Versi source yang belum tercatat |
+| --- | ---: | --- | ---: |
+| Source PR #623 | 334 | `20270918000000` | — |
+| `origin/main` | 324 | `20270908000000` | — |
+| VQE staging `vqemuyzveuirlkvdggjd` | 283 | `20270730000000` | 51 dari source PR (41 dari main dan 10 khusus PR) |
+| PTSAS Production `ptsasgdvgrbdtgyqieie` | 178 | `20270416000000` | 156 dari source PR (146 dari main dan 10 khusus PR) |
+
+Semua versi yang ada pada ledger VQE maupun PTSAS ditemukan dalam source PR saat pemeriksaan; tidak ditemukan versi ledger live yang berada di luar source tersebut. Seluruh 178 versi Production juga terdapat pada ledger VQE. Ini membuktikan **ledger migrasi kedua proyek tidak sama**, walaupun konfigurasi aplikasi/hosting mungkin menggunakan variabel yang serupa. Merge source ke `main` sendiri tidak membuktikan bahwa migrasi database sudah diterapkan.
+
+Perbandingan ledger tidak membuktikan kesamaan atau perbedaan DDL aktual, isi data, policy/RLS, extension, trigger, Storage, atau environment Hostinger. Karena Production ledger tertinggal lebih jauh, jangan menganggap migrasi PR otomatis aman untuk diterapkan setelah merge. Tim deployment perlu meninjau DDL aktual, backup/restore, dependency dan urutan migrasi, lalu menjalankan rehearsal terisolasi dan rencana penerapan yang disetujui. Pemeriksaan ini tidak melakukan langkah-langkah tersebut dan tidak mengubah VQE, PTSAS, flag, ataupun deployment.
