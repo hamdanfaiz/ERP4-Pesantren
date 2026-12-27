@@ -440,12 +440,23 @@ try {
   assert.ok(!limitedProfile.error, 'Pembatasan field uji gagal disimpan.');
   const limitedSnapshot = await donationApi('/api/donation/snapshot', limitedToken);
   assert.equal(limitedSnapshot.donors.length, 0);
+  const limitedCampaign = limitedSnapshot.campaigns.find(item => item.id === campaign.id);
+  assert.ok(limitedCampaign, 'Kampanye tanpa data finansial harus tetap dapat dibaca.');
+  assert.equal(limitedCampaign.target, 0);
+  assert.equal(limitedCampaign.current, 0);
   const limitedDonation = limitedSnapshot.donations.find(item => item.id === donation.id);
   assert.ok(limitedDonation, 'Baris penerimaan tanpa identitas masih harus tersedia untuk role terbatas.');
+  assert.equal(limitedDonation.donor_id, null);
   assert.equal(limitedDonation.donorName, 'Identitas dibatasi');
   assert.equal(limitedDonation.amount, 0);
+  assert.equal(limitedDonation.amountExact, null);
   assert.equal(limitedDonation.receipt_number, '');
+  assert.equal(limitedDonation.reference_note, '');
+  assert.equal(limitedDonation.void_reason, null);
   assert.equal(limitedSnapshot.summary.totalConfirmed, 0);
+  await donationApi('/api/donation/transactions', limitedToken, { donorName: 'Donatur anonim', amount: 125,
+    fundType: 'education', paymentMethod: 'cash', receivedAt: '2027-01-02T08:00:00+07:00',
+    clientRequestId: randomUUID() }, 403);
   await donationApi('/api/donation/donors', limitedToken, { action: 'create', fullName: 'Tidak diizinkan',
     donorType: 'community', status: 'active', clientRequestId: randomUUID() }, 403);
   const foreignDonationRead = await fetch(origin + '/api/erp/accounting/' + donationReconciliationQuery, {
