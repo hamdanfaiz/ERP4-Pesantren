@@ -2,17 +2,17 @@
 
 ## Cakupan pemeriksaan
 
-Pemeriksaan ini mencatat CI terbaru untuk source PR #623 pada commit aplikasi `4486b32a4a67f5603aeb39933ae961aa128b0e5d`, ditambah pembacaan ledger migrasi VQE yang hanya membaca metadata. PR #623 masih terbuka sebagai draft dan belum merged. Dokumen ini tidak menyatakan environment Hostinger atau Production siap.
+Pemeriksaan ini mencatat CI terbaru pada commit aplikasi `a9f1446a823eaaf7d6c517109b3a218bebad029d`, ditambah pembacaan ledger migrasi VQE yang hanya membaca metadata. Commit dokumentasi setelah source head tersebut tidak mengubah aplikasi. PR #623 masih terbuka sebagai draft dan belum merged. Dokumen ini tidak menyatakan environment Hostinger atau Production siap.
 
 ## CI pada source head
 
-[Supabase database tests — run 52144924360](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52144924360) selesai sukses dengan tiga job:
+[Supabase database tests — run 52149136732](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52149136732) selesai sukses dengan tiga job:
 
 - `Migrations, API auth, and pgTAP`: 92 langkah selesai sukses.
 - `Verify NPM installation for customer environments`: 7 langkah selesai sukses.
 - `Frontend build and Firebase bundle guard`: 147 langkah selesai sukses.
 
-[PTSAS migration replay diagnostic — run 52144924409](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52144924409) juga berstatus sukses, dengan catatan penting di bawah.
+[PTSAS migration replay diagnostic — run 52149136741](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52149136741) juga berstatus sukses, dengan catatan penting di bawah. Kedua workflow berjalan terhadap head `a9f1446`; source pada commit dokumentasi setelahnya tidak berubah.
 
 ## Gerbang pengembangan Accounting
 
@@ -32,9 +32,10 @@ Karena skenario minimum Area 3, kontrol akses negatif, simpan-baca, pembalikan, 
 
 Kesimpulan job replay perlu dibaca dengan batas berikut:
 
-- Jalur replay tanpa jembatan sintetis berhenti pada `20270412000000_align_superadmin_operational_module_guards.sql`, dengan pesan bahwa fragmen RBAC yang diharapkan pada `public.manage_ga_inventory_item(uuid,uuid,jsonb)` ditemukan `0` kali.
-- Eksperimen jembatan lokal untuk fungsi General Affairs dan Marketplace melanjutkan replay sintetis; pemeriksaan urutan ketat dan suite tes database sesudahnya lulus.
-- Maka status workflow `success` **tidak membuktikan replay source tanpa jembatan berhasil**. Rehearsal masih memiliki ketergantungan pada jembatan lokal yang tercatat. Ketidakcocokan ini perlu ditinjau sebelum menjadikan urutan migrasi sebagai bukti kesiapan cutover.
+- Snapshot manifest Production yang dipakai workflow memiliki 100 versi baseline sampai `20270316000000`, 234 versi source yang belum tercatat, dan 49 versi pending yang berada pada/lebih awal dari high-water mark. Karena itu workflow menguji rekonsiliasi ledger bergap; ini bukan reset bersih source semata.
+- Jalur replay tanpa jembatan sintetis berhenti pada `20270412000000_align_superadmin_operational_module_guards.sql`, karena fragmen RBAC pada `public.manage_ga_inventory_item(uuid,uuid,jsonb)` ditemukan `0` kali. Eksperimen bridge General Affairs/Marketplace menyelesaikan urutan lokal; strict sequence dan suite pgTAP sesudahnya lulus.
+- Perbandingan catalog hasil bridge dengan replay source bersih menemukan **17 perbedaan `column_position`**, tanpa objek/kolom yang hilang atau ekstra; laporan menandai perbedaan itu `blocking: false`. Beda urutan tetap perlu ditinjau terhadap consumer yang membaca kolom secara posisional.
+- Maka status workflow `success` **tidak membuktikan replay tanpa bridge berhasil** dan belum layak menjadi bukti kesiapan cutover. Bridge merupakan langkah diagnostic lokal, bukan rencana migrasi live.
 - Job ini bukan restore Production dan tidak menulis ke VQE atau PTSAS. Hasil backup/restore di dalamnya memakai database lokal dan tenant sintetis.
 
 ## Ledger VQE, pembacaan baca-saja
@@ -50,17 +51,17 @@ Seluruh 283 versi ledger VQE ditemukan dengan nama yang cocok di source. Tidak d
 
 ## Status penerimaan yang dihitung
 
-- Pengadaan dan Dapur kini juga memenuhi gerbang pengembangan pada CI source head yang lulus; source setelahnya pada commit `a9f1446` hanya mengubah dokumentasi.
+- Pengadaan dan Dapur kini juga memenuhi gerbang pengembangan pada CI source head `a9f1446` yang lulus; commit setelahnya hanya berisi perubahan dokumentasi.
 - Pengembangan: **5 dari 29 area (17,2%)** lulus gerbang pengembangan; 24/29 masih parsial.
 - Penerimaan lembaga: **0 dari 29 area (0%)** diterima.
 - Ini bukan persentase semua baris kode dan bukan persentase kesiapan deploy. Gerbang lintas area, environment tujuan, replay migrasi, dan UAT pemilik proses tetap perlu ditutup sebelum Goal V2 selesai.
 
 ## Gerbang pengembangan Pengadaan dan Dapur
 
-Run [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52144924360) pada source head `4486b32` berstatus sukses. Commit `a9f1446` sesudahnya hanya berisi perubahan dokumentasi, sehingga source aplikasi yang diperiksa tidak berubah.
+Run [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52149136732) pada source head `a9f1446` berstatus sukses. Commit `8576ca4` sesudahnya hanya berisi perubahan dokumentasi, sehingga source aplikasi yang diperiksa tidak berubah.
 
 - Pengadaan: CI menguji pemisahan requester/reviewer, izin, isolasi tenant, retry idempoten, persetujuan, penerbitan pesanan, penerimaan parsial dan akhir, pembaruan stok, serta PO diterima yang muncul sebagai rancangan utang Accounting tanpa posting otomatis.
 - Dapur: CI menguji referensi kategori Kitchen, stok Kitchen tidak tampil atau memengaruhi mutasi Facilities, transfer bahan dengan audit/idempotensi, peralatan tetap di Facilities, resep/menu, kebutuhan bahan, produksi terencana/aktual, penolakan lintas tenant/role, tinjauan alergen, serta cetak laporan pada lebar desktop dan mobile.
 - Kedua status hanya lulus pada gerbang pengembangan. Migrasi serta referensi Kitchen yang belum tercatat di VQE berarti runtime staging belum tervalidasi; tidak ada perubahan live dilakukan.
 
-Perubahan file register pada commit dokumentasi setelah source head tersebut belum tercakup dalam run CI di atas. Semua job setelah commit dokumentasi perlu dilihat ulang jika branch diperbarui.
+CI tidak menjalankan ulang setelah commit dokumentasi setelah source head `a9f1446`; perubahan tersebut tidak mengubah source. Jalankan kembali gate terkait bila ada perubahan aplikasi atau migration berikutnya.
