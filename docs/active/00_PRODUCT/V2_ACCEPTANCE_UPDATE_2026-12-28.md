@@ -51,8 +51,8 @@ Seluruh 283 versi ledger VQE ditemukan dengan nama yang cocok di source. Tidak d
 
 ## Status penerimaan yang dihitung
 
-- Pengadaan dan Dapur kini juga memenuhi gerbang pengembangan pada CI source head `a9f1446` yang lulus; commit setelahnya hanya berisi perubahan dokumentasi.
-- Pengembangan: **5 dari 29 area (17,2%)** lulus gerbang pengembangan; 24/29 masih parsial.
+- Pengadaan, Dapur, dan Tahfidz/Tahsin kini memenuhi gerbang pengembangan pada CI source head `a9f1446` yang lulus; commit setelahnya hanya berisi perubahan dokumentasi.
+- Pengembangan: **6 dari 29 area (20,7%)** lulus gerbang pengembangan; 23/29 masih parsial.
 - Penerimaan lembaga: **0 dari 29 area (0%)** diterima.
 - Ini bukan persentase semua baris kode dan bukan persentase kesiapan deploy. Gerbang lintas area, environment tujuan, replay migrasi, dan UAT pemilik proses tetap perlu ditutup sebelum Goal V2 selesai.
 
@@ -65,3 +65,14 @@ Run [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actio
 - Kedua status hanya lulus pada gerbang pengembangan. Migrasi serta referensi Kitchen yang belum tercatat di VQE berarti runtime staging belum tervalidasi; tidak ada perubahan live dilakukan.
 
 CI tidak menjalankan ulang setelah commit dokumentasi setelah source head `a9f1446`; perubahan tersebut tidak mengubah source. Jalankan kembali gate terkait bila ada perubahan aplikasi atau migration berikutnya.
+
+## Gerbang pengembangan Tahfidz dan Tahsin
+
+Run [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52149136732) pada source head `a9f1446` berstatus sukses; commit `686ccc1` dan commit dokumentasi sebelumnya tidak mengubah aplikasi.
+
+- HTTP UAT lokal terisolasi memeriksa login, pemuatan 114 Surah dari katalog Supabase, penyimpanan setoran Ziyadah, retry idempoten, nilai Surah/ayat yang tersimpan, dan leaderboard yang mengurutkan berdasarkan jumlah ayat hafalan unik. Tes yang sama memeriksa batas akses Santri, Ustadz yang ditugaskan, dan tenant lain.
+- Suite pgTAP memeriksa kontrak tulis dan batas tenant/halaqah, termasuk deduplikasi ayat yang tumpang tindih. Tes terpisah memeriksa target, presisi angka, pencapaian, analisis cohort, dan ringkasan cetak yang memakai data murid terpilih serta scope pengguna/tenant.
+- UAT Tahsin lokal menguji penyimpanan, dua request bersamaan, replay yang sama, replay dengan konteks salah, penolakan role/tenant, pembacaan Santri, serta pemisahan catatan Tahsin dari hitungan hafalan.
+- Langkah CI terkait Tahfidz, Tahsin, katalog Surah/Ayat, cetak, target, pencapaian, dan cohort selesai sukses. Karena seluruh skenario minimum pengembangan, simpan-baca, pemeriksaan akses negatif dan regresi memiliki bukti CI pada source yang sama, Area 11 berubah menjadi **Lulus pengembangan**.
+
+Status ini tidak membuktikan konfigurasi runtime atau penerimaan pada VQE/Hostinger. UAT lembaga tetap terbuka dan tidak ada perubahan staging maupun Production yang dilakukan.
