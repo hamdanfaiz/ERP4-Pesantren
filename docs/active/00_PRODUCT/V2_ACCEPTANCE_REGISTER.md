@@ -162,4 +162,8 @@ Pada source head `3a34a993...`, [workflow Supabase database tests](https://githu
 
 Pada source head `4546cf193a94088beded1cdbadd29330a05fe691`, [workflow Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51991947962) dan [workflow PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51991947943) selesai sukses. Test HTTP kartu berjalan pada Supabase lokal terisolasi dan memverifikasi unggah PNG sintetis untuk kartu Santri, Alumni, dan Dompet; retry yang idempoten; revisi layout yang menghasilkan versi baru; simpan-baca metadata dan byte artwork; izin tulis granular; isolasi tenant; dan bucket Storage privat. Langkah itu tidak mengubah VQE atau Production. Test tidak membuktikan UAT visual pada Hostinger, hasil cetak fisik, atau penerimaan lembaga; Area 20 tetap Parsial dan status register agregat tidak berubah.
 
+### Konfigurasi runtime publik Hostinger — 27 Desember 2026
+
+Pembacaan `/runtime-config.json` pada preview PR #623 mengonfirmasi proyek klien VQE. Dari 20 pilihan runtime klien yang terlihat, 18 aktif; pilihan Konseling dan jadwal wawancara PPDB kosong. Tidak ada publishable key yang dicatat. Endpoint publik ini tidak membuktikan konfigurasi server, sesi Admin, RBAC, API, atau penyimpanan data. Browser masih menampilkan login sehingga UAT Admin belum berjalan. Bukti ini tidak mengubah status area: **29/29 parsial, 0/29 lulus penuh, 0/29 diterima lembaga**.
+
 

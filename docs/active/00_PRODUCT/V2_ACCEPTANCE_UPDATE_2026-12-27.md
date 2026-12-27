@@ -41,3 +41,11 @@ Source head PR #623 `19b84ff93ec1705ea4c9d246ecb771d0dba2e821` menambahkan retry
 Tes kunci mensimulasikan pergantian ke kunci fixture yang tidak cocok lalu pemulihan ke nilai fixture awal: dekripsi dan fingerprint kembali sesuai setelah fixture dipulihkan. Tes ini **bukan** backup/restore kunci operasional; lokasi penyimpanan, petugas berwenang, prosedur recovery, serta latihan pemulihan tetap belum dibuktikan.
 
 Kedua workflow tersebut tidak mengubah VQE atau Production. Snapshot penerimaan tetap **29/29 area memiliki bukti parsial, 0/29 lulus penuh, dan 0/29 diterima lembaga**. Runtime konseling tetap nonaktif, dan UAT Hostinger/portal serta validasi environment tujuan masih terbuka.
+
+## Pemeriksaan runtime publik Hostinger — 27 Desember 2026
+
+Endpoint `/runtime-config.json` pada preview [PR #623](https://rugged-whitesmoke-mink-46.hostingersite.com/) dibaca melalui browser. Konfigurasi klien mengarah ke proyek VQE `vqemuyzveuirlkvdggjd`. Dari 20 pilihan runtime klien yang terlihat, 18 bernilai aktif; `VITE_SUPABASE_BOARDING_COUNSELING_RUNTIME_ENABLED` dan `VITE_SUPABASE_PPDB_INTERVIEW_SCHEDULE_ENABLED` kosong. Nilai publishable key tidak disalin ke catatan ini.
+
+Ini hanya bukti konfigurasi publik yang dikirim ke browser. Pemeriksaan tidak membuktikan environment variable server, login, izin Admin, API, atau simpan-baca data. Halaman preview masih menampilkan formulir masuk dan UAT Admin belum berlangsung. Flag Konseling yang kosong sesuai dengan gate keamanan yang belum lulus; fitur tetap tidak boleh dianggap siap dipakai.
+
+Tidak ada perubahan Hostinger, Supabase, feature flag, data, atau Production. Register tetap **29/29 parsial, 0/29 lulus penuh, 0/29 diterima lembaga**.
