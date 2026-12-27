@@ -514,6 +514,7 @@ try {
   await evaluate('document.querySelector("#ppdb-application-fixture button").click()');
   const ppdbPrint = await evaluate(`(() => { const f=document.querySelector('iframe[title="Pratinjau cetak"]');
     const text=f.contentDocument.body.textContent; f.contentWindow.print=()=>{}; return text; })()`);
+  assert.match(ppdbPrint, /Lembaga Kasir Uji/); assert.match(ppdbPrint, /Jalan Kasir Uji/);
   assert.match(ppdbPrint, /PPDB-UJI-01/); assert.match(ppdbPrint, /Terdaftar/); assert.doesNotMatch(ppdbPrint, /uji@example.invalid/);
   await evaluate(`document.querySelector('iframe[title="Pratinjau cetak"]').remove(); document.querySelectorAll("#ppdb-application-fixture button")[1].click()`);
   const ppdbPdf = path.join(profile, "formulir-pendaftaran-ppdb.pdf");
