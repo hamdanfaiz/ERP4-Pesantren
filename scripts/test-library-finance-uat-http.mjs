@@ -159,6 +159,50 @@ async function main() {
     assert.equal(settled.ledger.filter(row => row.sourceId === issuedBill.id).length, 1, 'Settlement posts once');
     assert.equal(finance.expenses.find(row => row.id === submitted.expenseId)?.status, 'approved');
     assert.equal(finance.ledger.filter(row => row.sourceId === submitted.expenseId).length, 1);
+
+    const waiverBatch = { clientRequestId: randomUUID(), items: [{ studentId, feeTypeReferenceId: fee.id,
+      period: 'Periode Uji Pembebasan', amount: 75000 }] };
+    await call(manager, '/api/finance/bills', { batch: waiverBatch }, 201);
+    const waiverBill = (await call(manager, '/api/finance/snapshot', undefined, 200)).bills
+      .find(row => row.period === waiverBatch.items[0].period);
+    assert.ok(waiverBill, 'Unpaid bill is available for waiver review');
+    const policyCode = 'UAT-WVR-' + randomUUID().slice(0, 8);
+    const policy = await call(manager, '/api/finance/waivers', { requestId: randomUUID(), payload: {
+      action: 'create_policy', code: policyCode, name: 'Beasiswa Uji Integrasi',
+      feeTypeId: fee.id, startsOn: '2000-01-01', endsOn: '2099-12-31',
+    } }, 200);
+    assert.equal(policy.action, 'create_policy', 'Waiver policy is created through the authenticated API');
+    const waiverRequest = await call(requester, '/api/finance/waivers', { requestId: randomUUID(), payload: {
+      action: 'request', billId: waiverBill.id, policyId: policy.id, reason: 'Beasiswa sintetis untuk uji',
+    } }, 200);
+    assert.equal(waiverRequest.action, 'request', 'Waiver request is submitted by a separate actor');
+    const pendingWaiver = await call(manager, '/api/finance/waivers', undefined, 200);
+    assert.ok(pendingWaiver.policies.some(row => row.id === policy.id && row.code === policyCode),
+      'Waiver policy is read back through the authenticated API');
+    assert.equal(pendingWaiver.requests.find(row => row.id === waiverRequest.id)?.status, 'pending');
+    await call(learner, '/api/finance/waivers', { requestId: randomUUID(), payload: {
+      action: 'approve', id: waiverRequest.id, reason: 'Tidak berwenang',
+    } }, 403);
+    const approvalPayload = { action: 'approve', id: waiverRequest.id, reason: 'Dokumen sintetis diperiksa' };
+    const approvalRequestId = randomUUID();
+    const approvedWaiver = await call(manager, '/api/finance/waivers', {
+      requestId: approvalRequestId, payload: approvalPayload,
+    }, 200);
+    assert.equal(approvedWaiver.action, 'approve', 'A different authorized actor approves the waiver');
+    assert.deepEqual(await call(manager, '/api/finance/waivers', {
+      requestId: approvalRequestId, payload: approvalPayload,
+    }, 200), approvedWaiver, 'Waiver approval retry returns the same result');
+    const afterWaiver = await call(manager, '/api/finance/snapshot', undefined, 200);
+    assert.equal(afterWaiver.bills.find(row => row.id === waiverBill.id)?.status, 'waived', 'Approved bill is waived');
+    assert.equal(afterWaiver.ledger.filter(row => row.sourceId === waiverBill.id).length, 0,
+      'A full waiver does not create a cash receipt or payment ledger entry');
+    const approvedWaivers = await call(manager, '/api/finance/waivers', undefined, 200);
+    assert.equal(approvedWaivers.requests.find(row => row.id === waiverRequest.id)?.status, 'approved',
+      'Approval status is persisted and read back');
+    const foreignWaivers = await call(foreign, '/api/finance/waivers', undefined, 200);
+    assert.equal(foreignWaivers.policies.length, 0, 'Waiver policies are tenant-scoped');
+    assert.equal(foreignWaivers.requests.length, 0, 'Waiver requests are tenant-scoped');
+
     const lock = { clientRequestId: randomUUID(), locked: true };
     await call(manager, '/api/finance/lock', { lock }, 200);
     await call(requester, '/api/finance/expenses', { expense: { ...expense, clientRequestId: randomUUID() } }, 423);
