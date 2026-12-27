@@ -149,3 +149,12 @@ Run [Supabase database tests — 52160870051](https://github.com/hamdanfaiz/ERP4
 - Karena penyimpanan, pembacaan periode, koreksi dan pembatasan akses memiliki bukti terintegrasi, Area 5 berubah menjadi **Lulus pengembangan**.
 
 Snapshot pengembangan kini **16/29 area (55,2%) lulus gerbang pengembangan**, 13/29 parsial, dan penerimaan lembaga 0/29. UAT petugas pajak, penerapan aturan hukum dan penerimaan lembaga tetap terbuka. Angka ini tidak menyatakan sistem siap deployment.
+
+## Gerbang pengembangan CBT, SDM, dan penggajian — 28 Desember 2026
+
+Run [Supabase database tests — 52162622153](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52162622153) pada source head `00d31a5a4b31e50b7bec67a61142655ebd399b30` selesai sukses untuk job migrasi/API/pgTAP, build frontend, dan instalasi NPM. Seluruh 89 langkah pada job database/API dan langkah build serta browser ikut sukses.
+
+- **Area 10 — CBT: lulus gerbang pengembangan.** UAT HTTP pada Supabase lokal terisolasi memverifikasi mulai dan melanjutkan attempt oleh peserta tertugaskan, perlombaan dua perangkat, pemulihan jawaban setelah reload, penolakan save/submit basi serta soal/opsi asing, penilaian saat submit, replay idempoten, dan isolasi peserta maupun tenant. Pengujian navigasi/peran browser dan pencetakan kartu juga lulus. UAT peserta dan penerimaan lembaga pada Hostinger tetap terbuka.
+- **Area 14 — SDM dan penggajian: lulus gerbang pengembangan.** UAT menyimpan dan membaca pegawai, shift/jadwal, presensi serta cuti dalam scope peran/tenant; verifikasi jabatan memastikan katalog tersedia di formulir pegawai. Skenario penggajian memeriksa pembuat/pemberi persetujuan yang berbeda, jurnal sumber, pelunasan komponen, replay idempoten, penolakan tenant lain, dan pembalikan yang memulihkan saldo kewajiban. UAT petugas dan penerimaan lembaga tetap terbuka.
+
+Snapshot pengembangan kini **18/29 area (62,1%) lulus gerbang pengembangan** dan **11/29 masih parsial**; penerimaan lembaga **0/29**. Ini adalah status gerbang berdasarkan bukti source/CI, bukan persentase seluruh pekerjaan, validasi environment Hostinger/VQE, atau kesiapan produksi. Area 6 ZISWAF masih parsial sampai bukti simpan-baca penerimaan sumber dan rekonsiliasi donasi pada workflow CI diperoleh.
