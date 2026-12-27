@@ -117,6 +117,25 @@ HTTP UAT memverifikasi pelunasan tagihan dengan posting tepat satu entri `financ
 
 HTTP UAT menerbitkan pengumuman bertarget, memeriksa akses Wali yang berelasi serta acknowledgement, menolak role yang tidak berhak, dan mengisolasi tenant lain. PgTAP menguji penerima canonical, relasi kelas, akun suspended, opt-in email, serta antrean provider sintetis. Status pengembangan Area 26 berubah menjadi **Lulus pengembangan**. Konfigurasi/deliverability email di hosting dan penerimaan lembaga tetap terbuka.
 
-Dengan bukti ini, pengembangan Goal V2 berada pada **12/29 area (41,4%) lulus gerbang pengembangan**; 17/29 masih parsial. Penerimaan lembaga tetap **0/29**. Angka ini adalah hitungan gerbang area, bukan persentase seluruh baris kode atau kesiapan deployment. UAT environment tujuan, rekonsiliasi dan urutan migrasi Production, serta persetujuan pemilik proses masih harus diselesaikan.
+Pada snapshot setelah pembaruan tiga area tersebut, pengembangan Goal V2 berada pada **12/29 area (41,4%) lulus gerbang pengembangan**; 17/29 masih parsial. Penerimaan lembaga tetap **0/29**. Angka ini adalah hitungan gerbang area, bukan persentase seluruh baris kode atau kesiapan deployment. UAT environment tujuan, rekonsiliasi dan urutan migrasi Production, serta persetujuan pemilik proses masih harus diselesaikan.
 
 PR #623 tetap terbuka sebagai draft. Tidak ada database VQE/PTSAS, data aplikasi, feature flag, atau deployment yang diubah oleh verifikasi CI ini.
+
+## Gerbang pengembangan Asrama dan Kesehatan — 28 Desember 2026
+
+Run [Supabase database tests — 52158637638](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52158637638) pada source head `d78b8e06da8c046e96adfc63e605056c8ae464e0` juga meluluskan HTTP UAT Asrama/UKS, room assignment race, laporan okupansi/keterlambatan/waktu kembali, serta pgTAP terkait kunjungan Wali.
+
+- **Area 12 — Asrama:** HTTP UAT menyimpan penempatan kamar, membaca kembali relasi kamar/gedung dan riwayat, serta menolak perubahan Santri/tenant lain. Uji konkurensi membuktikan hanya satu penempatan berhasil untuk kamar berkapasitas satu dan nilai occupancy sesuai. PgTAP menguji relasi Wali, izin, reservasi kunjungan yang tumpang tindih/berkapasitas, pembatalan, audit dan retry idempoten. Status berubah menjadi **Lulus pengembangan**.
+- **Area 24 — Kesehatan:** HTTP UAT menolak akses rekam medis untuk Santri, menyimpan/membaca rekam medis dan kunjungan, memeriksa retry idempoten serta konflik payload, menolak tenant lain, dan menyimpan obat melalui referensi kategori/unit beserta mutasi stok. Status berubah menjadi **Lulus pengembangan**.
+
+Dengan pembaruan tersebut, total menjadi **14/29 area (48,3%) lulus gerbang pengembangan**, 15/29 parsial, dan penerimaan lembaga 0/29. UAT Hostinger, tenant dan petugas tetap terbuka; hasil CI Supabase lokal bukan penerimaan lingkungan tujuan.
+
+## Gerbang pengembangan Tabungan dan Kantin — 28 Desember 2026
+
+Run CI yang sama memverifikasi transaksi Tabungan/Koperasi melalui HTTP dan pgTAP.
+
+- PgTAP menguji program tabungan, persetujuan dua aktor, deposit/penarikan, saldo, jurnal terkait, replay idempoten, perubahan payload saat replay, opsi bulk deposit, dan pembatasan akses langsung.
+- HTTP UAT menyimpan pembelian kantin dengan saldo dompet, memperbarui stok dan saldo tepat sekali, memastikan satu posting `finance_ledger`, membaca kembali hasil, menolak retry dengan payload berbeda, dan memverifikasi pencabutan izin menolak penjualan berikutnya.
+- Karena alur saldo titipan, transaksi kasir, simpan-baca, ledger, akses dan idempotensi kini memiliki bukti, Area 22 berubah menjadi **Lulus pengembangan**.
+
+Pengembangan kini **15/29 area (51,7%) lulus gerbang pengembangan**, 14/29 parsial, dan penerimaan lembaga 0/29. UAT kasir/organisasi dan environment Hostinger tetap terbuka.

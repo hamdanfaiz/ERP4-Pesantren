@@ -3,12 +3,12 @@ import { spawn } from 'node:child_process';
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { createClient } from '@supabase/supabase-js';
-import { getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
+import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
-// Explicitly opt-in staging test. Synthetic tenants are suspended after the test.
+// Synthetic runtime UAT for isolated local CI or explicitly configured VQE staging.
 const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
-assert.equal(target, 'staging');
+assertSyntheticUatTarget(target, url);
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, serviceKey, options);
 const tenantIds = [];
@@ -214,7 +214,7 @@ try {
   assert.ok(result && result.status === 'completed' && result.submittedAt);
   assert.equal(result.score, 50);
   assert.equal(result.passed, false);
-  console.log('VQE CBT UAT passed: question/exam replay, attempt, autosave, grading, and isolation.');
+  console.log('Synthetic CBT UAT passed: question/exam replay, attempt, autosave, grading, and isolation.');
 } finally {
   server?.kill();
   await isolateSyntheticTenantFixture(admin, { tenantIds, userIds });

@@ -829,8 +829,14 @@ jobs:
       - name: Verify local synthetic UAT pendidikan, UKS dan Asrama
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-education-health-boarding-uat-http.mjs
 
+      - name: Verify local synthetic UAT CBT attempt, autosave and tenant isolation
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-cbt-uat-http.mjs
+
       - name: Verify local synthetic UAT alur SDM dan Asrama
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-hris-boarding-workflows-uat-http.mjs
+
+      - name: Verify local synthetic UAT register and settlement penggajian
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-payroll-settlement-uat-http.mjs
 
       - name: Verify local synthetic UAT sirkulasi dan transaksi Keuangan
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-library-finance-uat-http.mjs
