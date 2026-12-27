@@ -143,6 +143,13 @@ async function main() {
     assert.equal(submitted.syncToMasterData, false, 'Public registration does not create a student before Admin onboarding.');
     assert.deepEqual(submitted.documents, { kk: true, birthCertificate: true, reportCards: true, ijazah: false, skhun: false, pasPhoto: true });
 
+    const initialDocumentRows = await admin.from('candidate_documents').select('kk_path,birth_certificate_path,report_cards_path,pas_photo_path')
+      .eq('tenant_id', tenantId).eq('candidate_id', candidateId);
+    assert.ok(!initialDocumentRows.error && initialDocumentRows.data?.length === 1, 'Initial private document metadata is persisted exactly once.');
+    const initialDocumentPaths = Object.values(initialDocumentRows.data[0]).filter(value => typeof value === 'string');
+    assert.equal(initialDocumentPaths.length, 4);
+    storedDocumentPaths = [...initialDocumentPaths];
+
     const replay = await submit(registrationInput);
     assert.equal(replay.id, candidateId, 'Same public request is idempotent.');
     assert.equal(replay.registrationId, submitted.registrationId, 'Retry preserves the assigned registration number.');
@@ -155,9 +162,15 @@ async function main() {
     const documentRows = await admin.from('candidate_documents').select('kk_path,birth_certificate_path,report_cards_path,pas_photo_path')
       .eq('tenant_id', tenantId).eq('candidate_id', candidateId);
     assert.ok(!documentRows.error && documentRows.data?.length === 1, 'Document metadata is persisted exactly once.');
-    storedDocumentPaths = Object.values(documentRows.data[0]).filter(value => typeof value === 'string');
-    assert.equal(storedDocumentPaths.length, 4);
-    assert.ok(storedDocumentPaths.every(path => path.startsWith(`${tenantId}/${candidateId}/`)), 'Private objects stay under their tenant and candidate prefix.');
+    const currentDocumentPaths = Object.values(documentRows.data[0]).filter(value => typeof value === 'string');
+    storedDocumentPaths = [...new Set([...storedDocumentPaths, ...currentDocumentPaths])];
+    assert.equal(currentDocumentPaths.length, 4);
+    assert.ok(currentDocumentPaths.every(path => path.startsWith(`${tenantId}/${candidateId}/`)), 'Private objects stay under their tenant and candidate prefix.');
+    assert.ok(currentDocumentPaths.every(path => !initialDocumentPaths.includes(path)), 'A retry replaces document pointers with its newly uploaded objects.');
+    for (const previousPath of initialDocumentPaths) {
+      const staleObject = await admin.storage.from('ppdb-documents').download(previousPath);
+      assert.ok(staleObject.error, 'A successful idempotent retry removes the previous private document object.');
+    }
 
     const [anonymousDocument, adminDocument, adminSearch, restrictedSearch, restrictedDocument, foreignSearch, foreignDocument] = await Promise.all([
       fetch(`${url}/storage/v1/object/ppdb-documents/${storedDocumentPaths[0].split('/').map(encodeURIComponent).join('/')}`, {
@@ -172,6 +185,9 @@ async function main() {
     assert.equal(anonymousDocument.ok, false, 'Anonymous storage clients cannot read a private PPDB document.');
     assert.equal(adminDocument.status, 200, 'Authorized tenant Admin can download the document through the audited API.');
     assert.deepEqual(Buffer.from(await adminDocument.arrayBuffer()), pdfBytes, 'Admin download returns the original uploaded bytes.');
+    const accessAudit = await admin.from('ppdb_document_access_events').select('actor_user_id,document_key,candidate_id')
+      .eq('tenant_id', tenantId).eq('candidate_id', candidateId).eq('actor_user_id', manager.uid).eq('document_key', 'kk');
+    assert.ok(!accessAudit.error && accessAudit.data?.length === 1, 'Authorized document download records one tenant-scoped audit event.');
     assert.ok(adminSearch.candidates?.some(row => row.id === candidateId), 'Admin can find the submitted candidate.');
     assert.equal(restrictedDocument.status, 403, 'Account without PPDB module access cannot download candidate documents.');
     assert.ok(!foreignSearch.candidates?.some(row => row.id === candidateId), 'Candidate search is isolated to the Admin tenant.');
