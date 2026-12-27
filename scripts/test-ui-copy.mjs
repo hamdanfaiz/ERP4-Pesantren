@@ -109,6 +109,9 @@ const financeBudgetSource = fs.readFileSync(path.join(root, "src/pages/SupabaseF
 const accountingSource = fs.readFileSync(path.join(root, "src/components/AccountingWorkspace.tsx"), "utf8");
 assert.match(accountingSource, /toERPUserMessage\(result\.error, "Data akuntansi belum dapat diproses\."\)/,
   "Accounting API errors must be normalized before they can appear in UI alerts.");
+assert.match(accountingSource, /function accountingUserMessage\(error: unknown/);
+assert.doesNotMatch(accountingSource, /set(?:Error|JournalError|StatementError)\([^\n]*\.message/,
+  "Accounting UI handlers must not show raw exception text.");
 const intelligenceSource = fs.readFileSync(path.join(root, "src/pages/SupabaseDashboardOverview.tsx"), "utf8");
 const intelligenceNavigationSource = fs.readFileSync(path.join(root, "src/lib/intelligenceNavigation.ts"), "utf8");
 const hierarchicalNavigationSource = fs.readFileSync(path.join(root, "src/components/ERPHierarchicalNavigation.tsx"), "utf8");
