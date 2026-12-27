@@ -101,6 +101,47 @@ async function main() {
     const detail = await call(manager, '/api/master-data/students/' + first.record.supabaseId, undefined, 200);
     assert.equal(detail.record?.nis, first.record.nis, 'Student readback');
     await call(foreign, '/api/master-data/students/' + first.record.supabaseId, undefined, 404);
+    const importId = 'UAT-IMPORT-' + randomUUID();
+    const importRows = [{ id: importId, name: 'Santri Impor Uji', nis: String(randomInt(800000000, 999999999)),
+      gender: 'L', grade: 'VII', className: 'Kelas Uji', room: 'Kamar Uji', dormitory: 'Gedung Uji', status: 'Aktif' }];
+    const duplicateImportRows = [importRows[0], { ...importRows[0], name: 'Duplikat Baris Uji' }];
+    const duplicatePreview = await call(manager, '/api/master-data/students/import/preview', { rows: duplicateImportRows }, 200);
+    assert.equal(duplicatePreview.readyCount, 1, 'One valid row remains visible in a duplicate preview');
+    assert.equal(duplicatePreview.errorCount, 1, 'Duplicate source IDs are identified before import');
+    await call(manager, '/api/master-data/students/import/apply', { rows: duplicateImportRows }, 400);
+    const rejectedImport = await admin.from('students').select('id', { count: 'exact', head: true })
+      .eq('tenant_id', tenant).eq('source_system', 'legacy_import').eq('source_record_id', importId);
+    assert.equal(rejectedImport.error, null);
+    assert.equal(rejectedImport.count, 0, 'An invalid duplicate batch must not partially import its valid row');
+    await call(teacher, '/api/master-data/students/import/preview', { rows: importRows }, 403);
+    const importPreview = await call(manager, '/api/master-data/students/import/preview', { rows: importRows }, 200);
+    assert.equal(importPreview.readyCount, 1, 'Valid template row passes relational preflight');
+    assert.equal(importPreview.errorCount, 0, 'Valid template row has no relation errors');
+    const importResult = await call(manager, '/api/master-data/students/import/apply', { rows: importRows }, 200);
+    assert.equal(importResult.imported, 1, 'Valid template row is imported');
+    assert.equal(importResult.errorCount, 0, 'Valid template import has no backend errors');
+    const importedRow = await admin.from('students')
+      .select('id,tenant_id,source_system,source_record_id,nis,grade,grade_level_reference_id,class_id,room_id,building_id')
+      .eq('tenant_id', tenant).eq('source_system', 'legacy_import').eq('source_record_id', importId).single();
+    assert.equal(importedRow.error, null, 'Imported student is present in the owning tenant');
+    assert.equal(importedRow.data.nis, importRows[0].nis, 'Imported unique NIS is preserved');
+    assert.equal(importedRow.data.grade_level_reference_id, grade.record.id, 'Imported grade is linked to the tenant catalog');
+    assert.equal(importedRow.data.class_id, classroom.record.id, 'Imported class relation is preserved');
+    assert.equal(importedRow.data.room_id, room.record.id, 'Imported room assignment is persisted');
+    assert.equal(importedRow.data.building_id, building.record.id, 'Imported building relation is derived and persisted');
+    const importedDetail = await call(manager, '/api/master-data/students/' + importedRow.data.id, undefined, 200);
+    assert.equal(importedDetail.record?.name, importRows[0].name, 'Imported student is readable through Master Data API');
+    assert.equal(importedDetail.record?.classId, classroom.record.id, 'Master Data API returns the imported class relation');
+    const repeatedPreview = await call(manager, '/api/master-data/students/import/preview', { rows: importRows }, 200);
+    assert.equal(repeatedPreview.skippedCount, 1, 'Previously imported source row is identified as a skip');
+    const repeatedImport = await call(manager, '/api/master-data/students/import/apply', { rows: importRows }, 200);
+    assert.equal(repeatedImport.imported, 0, 'Retry does not create a second student');
+    assert.equal(repeatedImport.skipped, 1, 'Retry reports the already imported row');
+    const exportResult = await call(manager, '/api/master-data/students/export', undefined, 200);
+    assert.ok(exportResult.records.some(record => record.id === importedRow.data.id && record.nis === importRows[0].nis),
+      'Imported linked student is available in the tenant export');
+    const foreignExport = await call(foreign, '/api/master-data/students/export', undefined, 200);
+    assert.ok(!foreignExport.records.some(record => record.id === importedRow.data.id), 'Student export is tenant-scoped');
     const structures = await call(manager, '/api/master-data/structures', undefined, 200);
     assert.ok(JSON.stringify(structures).includes(room.record.id), 'Structure readback');
     const naming = await call(manager, '/api/master-data/naming-series', undefined, 200);
