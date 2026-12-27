@@ -143,10 +143,10 @@ async function main() {
     assert.equal(repeatedImport.imported, 0, 'Retry does not create a second student');
     assert.equal(repeatedImport.skipped, 1, 'Retry reports the already imported row');
     const exportResult = await call(manager, '/api/master-data/students/export', undefined, 200);
-    assert.ok(exportResult.records.some(record => record.id === importedRow.data.id && record.nis === importRows[0].nis),
-      'Imported linked student is available in the tenant export');
+    assert.ok(exportResult.records.some(record => record.id === importId && record.nis === importRows[0].nis),
+      'Imported linked student preserves its source ID in the tenant export');
     const foreignExport = await call(foreign, '/api/master-data/students/export', undefined, 200);
-    assert.ok(!foreignExport.records.some(record => record.id === importedRow.data.id), 'Student export is tenant-scoped');
+    assert.ok(!foreignExport.records.some(record => record.id === importId), 'Student export is tenant-scoped');
     const structures = await call(manager, '/api/master-data/structures', undefined, 200);
     assert.ok(JSON.stringify(structures).includes(room.record.id), 'Structure readback');
     const naming = await call(manager, '/api/master-data/naming-series', undefined, 200);
