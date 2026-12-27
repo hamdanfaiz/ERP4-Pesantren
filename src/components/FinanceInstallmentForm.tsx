@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { BulkBillStudents } from "./BulkBillStudents";
 import { buildFinanceInstallments } from "../lib/financeInstallments";
+import { toERPUserMessage } from "../utils/userMessages";
 
 type Student = { id: string; name: string; grade: string; classId?: string; className?: string };
 type Fee = { id: string; name: string };
@@ -25,7 +26,7 @@ export function FinanceInstallmentForm({ students, fees, saving, onClose, onSubm
     try {
       const items = buildFinanceInstallments(selected, fee, period, Number(total), dates, tuition ? "tuition" : undefined);
       setError(""); await onSubmit(items);
-    } catch (e) { setError(e instanceof Error ? e.message : "Cicilan belum dapat diterbitkan."); }
+    } catch (e) { setError(toERPUserMessage(e, "Cicilan belum dapat diterbitkan.")); }
   };
   return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
     <form onSubmit={submit} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
