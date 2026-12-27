@@ -98,19 +98,26 @@ async function main() {
       roomId: room.record.id, buildingId: building.record.id, status: 'Active' } }, 201);
     const studentId = student.record.supabaseId;
     const learner = await createActor(tenant, 'santri', { id: studentId, nis: student.record.nis, name: 'Santri Uji Integrasi' });
-    const unitId = randomUUID(), titleId = randomUUID();
+    const unitId = randomUUID();
     await insert(admin, 'organization_units', { id: unitId, tenant_id: tenant, code: 'UAT-HRIS',
       name: 'Unit SDM Uji', unit_type: 'lainnya', status: 'active',
       created_by_user_id: manager.uid, updated_by_user_id: manager.uid });
-    await insert(admin, 'tenant_reference_items', { id: titleId, tenant_id: tenant, domain: 'hris_job_title',
-      code: 'UAT-TITLE', name: 'Petugas Uji', description: 'Jabatan sintetis', status: 'active',
-      organization_unit_id: unitId, created_by_user_id: manager.uid, updated_by_user_id: manager.uid });
+    const title = await ref('hris_job_title', 'UAT-TITLE', 'Petugas Uji');
+    const titleId = title.id;
+    const freshFormSnapshot = await call(manager, '/api/hris/snapshot', undefined, 200);
+    assert.ok(freshFormSnapshot.jobTitleOptions.some(item => item.id === titleId && item.name === 'Petugas Uji'),
+      'A job title created through the application must be available to the employee form.');
+    const foreignCatalog = await call(foreign, '/api/hris/snapshot', undefined, 200);
+    assert.ok(!foreignCatalog.jobTitleOptions.some(item => item.id === titleId),
+      'A job title reference must not appear in another tenant employee form.');
     const employeeInput = { id: randomUUID(), clientRequestId: randomUUID(), fullName: 'Pegawai Uji',
       jobTitleReferenceId: titleId, organizationUnitId: unitId, employmentStatus: 'active' };
     const employee = await call(manager, '/api/hris/employees', { employee: employeeInput }, 200);
     const employeeReplay = await call(manager, '/api/hris/employees', { employee: employeeInput }, 200);
     assert.equal(employeeReplay.id, employee.id, 'Employee replay');
     await call(learner, '/api/hris/employees', { employee: employeeInput }, 403);
+    await call(foreign, '/api/hris/employees', { employee: { ...employeeInput, id: randomUUID(),
+      clientRequestId: randomUUID(), fullName: 'Pegawai tenant lain' } }, 400);
     const staffAttendance = { employeeId: employee.id, workDate: '2026-12-14', status: 'present',
       checkInAt: '2026-12-14T00:00:00Z', checkOutAt: null, clientRequestId: randomUUID(),
       offlineScope: { tenantId: tenant, actorId: manager.uid } };
@@ -144,9 +151,15 @@ async function main() {
     await call(manager, '/api/hris/leave-requests/' + leave.id + '/review', review, 200);
     await call(manager, '/api/hris/leave-requests/' + leave.id + '/review', review, 200);
     const hris = await call(manager, '/api/hris/snapshot', undefined, 200);
-    assert.ok(JSON.stringify(hris).includes(employee.id) && JSON.stringify(hris).includes(leave.id));
+    const persistedEmployee = hris.employees.find(item => item.id === employee.id);
+    assert.ok(persistedEmployee && hris.leaveRequests.some(item => item.id === leave.id));
+    assert.equal(persistedEmployee.jobTitleReferenceId, titleId, 'The employee retains the selected job-title relationship.');
+    assert.equal(persistedEmployee.jobTitle, 'Petugas Uji', 'The linked employee name is read back from the job-title catalog.');
+    assert.equal(persistedEmployee.organizationUnitId, unitId, 'The employee retains the selected organization-unit relationship.');
+    assert.ok(hris.jobTitleOptions.some(item => item.id === titleId), 'The saved job title remains available after employee save.');
     const foreignHris = await call(foreign, '/api/hris/snapshot', undefined, 200);
-    assert.ok(!JSON.stringify(foreignHris).includes(employee.id));
+    assert.ok(!foreignHris.employees.some(item => item.id === employee.id));
+    assert.ok(!foreignHris.jobTitleOptions.some(item => item.id === titleId));
 
     const incidentInput = { clientRequestId: randomUUID(), studentId, offense: 'Catatan uji',
       category: 'Ringan', points: 5, incidentDate: '2026-12-15' };
