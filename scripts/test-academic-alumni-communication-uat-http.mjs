@@ -297,6 +297,47 @@ async function main() {
     assert.equal(transitionAudit.data.length, 1, 'Denied and replayed requests do not duplicate status audit events');
     assert.equal(transitionAudit.data[0].actor_user_id, manager.uid, 'Ticket audit records the authorized operator');
     assert.equal(transitionAudit.data[0].details?.to, 'in_progress', 'Ticket audit records the transition target');
+
+    const privacyPath = '/api/communication/privacy-requests';
+    const privacyRequest = { requestKey: randomUUID(),
+      caseReference: 'UAT-' + randomUUID().slice(0, 10).toUpperCase(), requestType: 'access' };
+    const privacyCreated = await call(manager, privacyPath, privacyRequest, 201);
+    const privacyReplay = await call(manager, privacyPath, privacyRequest, 200);
+    assert.equal(privacyReplay.id, privacyCreated.id, 'Privacy request replay preserves the request');
+    assert.equal(privacyReplay.alreadyApplied, true, 'Privacy request replay is idempotent');
+    await call(teacher, privacyPath, undefined, 403);
+    await call(wali, privacyPath, undefined, 403);
+    await call(santri, privacyPath, undefined, 403);
+    await call(teacher, privacyPath, { ...privacyRequest, requestKey: randomUUID() }, 403);
+    await call(wali, privacyPath, { ...privacyRequest, requestKey: randomUUID() }, 403);
+    await call(santri, privacyPath, { ...privacyRequest, requestKey: randomUUID() }, 403);
+
+    const foreignPrivacy = await call(foreign, privacyPath, { requestKey: randomUUID(),
+      caseReference: 'UAT-' + randomUUID().slice(0, 10).toUpperCase(), requestType: 'correction' }, 201);
+    const privacyList = await call(manager, privacyPath, undefined, 200);
+    const listedPrivacy = privacyList.requests.find(row => row.id === privacyCreated.id);
+    assert.ok(listedPrivacy && listedPrivacy.status === 'received', 'Admin reads own tenant privacy request');
+    assert.ok(!privacyList.requests.some(row => row.id === foreignPrivacy.id), 'Privacy request list is tenant-scoped');
+    const privacyTransitionKey = randomUUID();
+    const privacyTransition = { requestKey: privacyTransitionKey, id: privacyCreated.id, status: 'verified' };
+    const verifiedPrivacy = await call(manager, privacyPath, privacyTransition, 201);
+    assert.equal(verifiedPrivacy.id, privacyCreated.id);
+    assert.equal(verifiedPrivacy.alreadyApplied, false, 'First privacy status transition is applied');
+    const verifiedReplay = await call(manager, privacyPath, privacyTransition, 200);
+    assert.equal(verifiedReplay.alreadyApplied, true, 'Privacy status transition replay is idempotent');
+    await call(manager, privacyPath, { ...privacyTransition, status: 'in_review' }, 409);
+    await call(manager, privacyPath, { requestKey: randomUUID(), id: foreignPrivacy.id, status: 'verified' }, 404);
+    const privacyReadback = await call(manager, privacyPath, undefined, 200);
+    const verifiedReadback = privacyReadback.requests.find(row => row.id === privacyCreated.id);
+    assert.equal(verifiedReadback?.status, 'verified', 'Privacy status is persisted');
+    assert.deepEqual(verifiedReadback?.events.map(row => row.status), ['received', 'verified'],
+      'Privacy status history is returned in order');
+    const privacyAudit = await admin.from('communication_privacy_request_events')
+      .select('actor_user_id,status').eq('tenant_id', tenant).eq('request_id', privacyCreated.id).order('created_at').order('id');
+    assert.equal(privacyAudit.error, null, 'Privacy request audit read');
+    assert.deepEqual(privacyAudit.data.map(row => row.status), ['received', 'verified'],
+      'Denied and replayed privacy operations do not duplicate audit events');
+    assert.ok(privacyAudit.data.every(row => row.actor_user_id === manager.uid), 'Privacy audit records the authorized operator');
     console.log('Academic, Alumni and Communication UAT passed with isolated synthetic tenants.');
   } catch (error) { failure = error; }
   finally {
@@ -317,3 +358,4 @@ main().catch(error => {
     .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]').slice(0, 240));
   process.exitCode = 1;
 });
+
