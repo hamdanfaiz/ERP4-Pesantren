@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
@@ -25,7 +26,7 @@ export function PayrollSettlements({ entity, run, accounts, request, onChanged }
   const load = () => request("payroll-settlements?" + new URLSearchParams({ entity, run }));
   useEffect(() => {
     let active = true;
-    load().then(r => { if (active) setData(r); }).catch(e => { if (active) setMessage(e.message); });
+    load().then(r => { if (active) setData(r); }).catch(e => { if (active) setMessage(toERPUserMessage(e, "Pelunasan penggajian belum dapat dimuat.")); });
     return () => { active = false; };
   }, [entity, run, request]);
   useEffect(() => {
@@ -41,7 +42,7 @@ export function PayrollSettlements({ entity, run, accounts, request, onChanged }
       await request("payroll-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setAmount(""); setData(await load()); await onChanged();
       setMessage("Perubahan tersimpan. Periksa jurnal pada menu Jurnal.");
-    } catch (e) { setMessage((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setMessage(toERPUserMessage(e, "Perubahan pelunasan belum dapat disimpan.")); } finally { setBusy(false); }
   }
   const remaining = (c: Row) => BigInt(c.amount) - BigInt(c.settled);
   return <section className="space-y-3 rounded-xl border border-slate-300 p-3 dark:border-slate-700">

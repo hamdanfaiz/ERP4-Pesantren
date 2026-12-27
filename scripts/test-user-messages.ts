@@ -72,9 +72,13 @@ const guardedModuleFiles = [
   "src/components/ZakatFitrahEstimator.tsx",
   "src/components/ZakatMalEstimator.tsx",
   "src/pages/SupabaseBoardingVisitsManager.tsx",
+  "src/components/DiniyahRuleSettings.tsx",
+  "src/components/FinanceWaiverManager.tsx",
+  "src/components/PayrollSettlements.tsx",
+  "src/pages/PasswordRecoveryView.tsx",
 ];
 const rawServiceErrorSetter = /set[A-Za-z0-9_]+\(\s*[A-Za-z_$][\w$]*\s*(?:\?\.message|\.message|instanceof\s+Error)/;
-const rawServiceErrorToast = /show[A-Za-z0-9_]*Toast\([^)]*\b[A-Za-z_$][\w$]*(?:\?\.message|\.message)/;
+const rawServiceErrorToast = /show[A-Za-z0-9_]*Toast\([^)]*\b(?:e|err|error|cause|problem|exception|[A-Za-z_$]*Error)\??\.message/i;
 const rawServiceErrorTemplate = /\$\{\s*(?:error|err|caught|exception)\??\.message\s*(?:\|\|[^}]*)?\}/i;
 for (const relativePath of guardedModuleFiles) {
   const source = fs.readFileSync(path.join(root, relativePath), "utf8");
@@ -85,6 +89,20 @@ for (const relativePath of guardedModuleFiles) {
   assert.doesNotMatch(source, rawServiceErrorTemplate, `${relativePath} does not interpolate raw service errors into UI copy`);
 }
 
+
+function collectUiFiles(directory: string): string[] {
+  return fs.readdirSync(path.join(root, directory), { withFileTypes: true }).flatMap((entry) => {
+    const relativePath = path.posix.join(directory, entry.name);
+    if (entry.isDirectory()) return collectUiFiles(relativePath);
+    return /\\.(?:ts|tsx)$/.test(entry.name) ? [relativePath] : [];
+  });
+}
+for (const relativePath of [...collectUiFiles("src/components"), ...collectUiFiles("src/pages")]) {
+  const source = fs.readFileSync(path.join(root, relativePath), "utf8");
+  assert.doesNotMatch(source, rawServiceErrorSetter, `${relativePath} does not pass raw service error text to UI state`);
+  assert.doesNotMatch(source, rawServiceErrorToast, `${relativePath} does not pass raw service error text to a toast`);
+  assert.doesNotMatch(source, rawServiceErrorTemplate, `${relativePath} does not interpolate raw service error text into UI copy`);
+}
 
 const fallback = "Tindakan belum dapat diproses. Silakan coba kembali.";
 assert.equal(toERPUserMessage(new TypeError("Failed to fetch"), fallback), "Koneksi sedang bermasalah. Periksa jaringan lalu coba kembali.");

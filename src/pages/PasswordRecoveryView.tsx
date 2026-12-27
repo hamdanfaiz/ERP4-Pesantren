@@ -86,7 +86,7 @@ export function PasswordRecoveryView({ onCompleted, onBack }: Props) {
         window.history.replaceState(null, '', `${window.location.pathname}?passwordRecovery=1`);
         setHasRecoverySession(true);
       } else {
-        setError(result.message);
+        setError(toERPUserMessage(result.message, 'Tautan pemulihan tidak dapat diverifikasi. Minta tautan baru dari halaman masuk.'));
       }
       setIsVerifying(false);
     });

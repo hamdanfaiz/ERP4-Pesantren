@@ -106,7 +106,7 @@ export function GuardianSelfRegistrationView({ callback = false, onBack, onActiv
       .then((result) => {
         if (cancelled) return;
         if (result.status === "notice") {
-          setNotice(result.message);
+          setNotice(toERPUserMessage(result.message, "Pendaftaran akun belum dapat dipastikan. Coba kembali."));
           return;
         }
         setActivated(true);
