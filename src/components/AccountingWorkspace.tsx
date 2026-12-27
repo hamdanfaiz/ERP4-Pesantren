@@ -81,6 +81,9 @@ async function request(path: string, body?: unknown): Promise<Row> {
   }
   return result;
 }
+function accountingUserMessage(error: unknown, fallback = "Permintaan belum dapat diselesaikan. Silakan coba kembali.") {
+  return toERPUserMessage(error, fallback);
+}
 function Select({ value, onChange, items, placeholder }: {
   value: string; onChange: (value: string) => void; items: Row[]; placeholder: string;
 }) {
@@ -151,7 +154,7 @@ export function AccountingWorkspace() {
   useEffect(() => {
     let active = true;
     setError("");
-    reload().catch((e) => { if (active) setError(e.message); });
+    reload().catch((e) => { if (active) setError(accountingUserMessage(e)); });
     return () => { active = false; };
   }, [reload, user?.uid, user?.tenantId]);
   useEffect(() => { setDetail([]); setSelectedJournal(""); setLedger([]); setLedgerMeta(null); setOffset(0); }, [entity, period]);
@@ -168,7 +171,7 @@ export function AccountingWorkspace() {
       if (period) params.set("period", period);
       request("journals?" + params).then(result => {
         if (active) { setJournalRows(result.rows || []); setJournalHasMore(Boolean(result.hasMore)); }
-      }).catch(e => { if (active) setJournalError((e as Error).message); })
+      }).catch(e => { if (active) setJournalError(accountingUserMessage(e)); })
         .finally(() => { if (active) setJournalLoading(false); });
     }, 250);
     return () => { active = false; window.clearTimeout(timer); };
@@ -186,13 +189,13 @@ export function AccountingWorkspace() {
       if (payload.action === "create_entity") { setEntity(result.id); setPeriod(""); }
       if (payload.action === "create_journal") setLines([{ accountId: "", debit: "", credit: "" }, { accountId: "", debit: "", credit: "" }]);
       await reload();
-    } catch (e) { setError(e instanceof Error ? e.message : "Perubahan belum dapat disimpan."); }
+    } catch (e) { setError(accountingUserMessage(e, "Perubahan belum dapat disimpan.")); }
     finally { setBusy(false); }
   }
   async function journal(id: string) {
     setError(""); setSelectedJournal(id); setDetail([]);
     try { const result = await request("journal?" + new URLSearchParams({ entity, id })); setDetail(result.lines || []); }
-    catch (e) { setError((e as Error).message); }
+    catch (e) { setError(accountingUserMessage(e)); }
   }
   async function loadLedger(start: number) {
     setError("");
@@ -200,7 +203,7 @@ export function AccountingWorkspace() {
       const params = new URLSearchParams({ entity, account: ledgerAccount, offset: String(start) });
       if (period) params.set("period", period);
       const result = await request("ledger?" + params); setLedger(result.rows || []); setLedgerMeta(result); setOffset(start);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
   }
   async function exportLedger(format: "pdf" | "xlsx") {
     if (!can("erp.action.export-accounting-reports") || !ledgerMeta || !ledgerAccount) return;
@@ -224,7 +227,7 @@ export function AccountingWorkspace() {
       table.summary = ["Saldo awal debit bersih " + money(ledgerMeta.opening), "Saldo akhir debit bersih " + money(ledgerMeta.closing)];
       if (format === "pdf") await downloadAccountingPdf(table, "buku-besar.pdf");
       else downloadAccountingWorkbook(table, "buku-besar.xlsx");
-    } catch (e) { setError((e as Error).message); } finally { setLedgerExporting(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setLedgerExporting(false); }
   }
   const input = (key: string, label: string, type = "text") => <label className="grid gap-1 text-sm">{label}
     <input className={field} type={type} value={form[key] || ""} onChange={(e) => set(key, e.target.value)} /></label>;
@@ -253,7 +256,7 @@ export function AccountingWorkspace() {
       <div className="flex flex-wrap gap-3">
         <Select value={entity} onChange={(v) => { setEntity(v); setPeriod(""); setForm({}); }} items={data.entities} placeholder="Pilih badan hukum" />
         <Select value={period} onChange={setPeriod} items={data.periods} placeholder="Semua periode" />
-        <button className={field} onClick={() => reload().catch((e) => setError(e.message))}>Muat ulang</button>
+        <button className={field} onClick={() => reload().catch((e) => setError(accountingUserMessage(e)))}>Muat ulang</button>
       </div>
     </div>
     {snapshotLoaded && <AccountingSetupChecklist steps={setupSteps} canManage={manage} canOpenJournals={amounts}
@@ -462,7 +465,7 @@ function TaxReconciliation({ entity, starts, ends, canExport }: { entity: string
     try {
       const result = await request("tax-reconciliation?" + new URLSearchParams({ entity, starts, ends }));
       setRows(result.rows || []);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const display: Row[] = (rows || []).map(r => ({ ...r, month: String(r.month).slice(0, 7),
     type: taxTypes.find(t => t.id === r.tax_type)?.name || r.tax_type,
@@ -475,7 +478,7 @@ function TaxReconciliation({ entity, starts, ends, canExport }: { entity: string
     try {
       if (format === "pdf") await downloadAccountingPdf(table, "rekonsiliasi-pajak.pdf");
       else downloadAccountingWorkbook(table, "rekonsiliasi-pajak.xlsx");
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
   }
   return <div className={panel}><h3 className="font-semibold">Pencocokan saldo pajak bulanan</h3>
     <p className="text-sm text-slate-500">Saldo awal, pencatatan, pelunasan, koreksi, dan saldo akhir menurut tanggal efektif. Gunakan periode di atas, maksimal 366 hari.</p>
@@ -518,7 +521,7 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
   async function load(n: number) {
     setBusy(true); setError("");
     try { setData(await page(n)); setOffset(n); }
-    catch (e) { setError((e as Error).message); setData(null); } finally { setBusy(false); }
+    catch (e) { setError(accountingUserMessage(e)); setData(null); } finally { setBusy(false); }
   }
   useEffect(() => { if (entity) void load(0); }, [entity]);
   async function mutate(payload: Row) {
@@ -530,12 +533,12 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
       await request("tax-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); setPreparedType(null); setLines([]); setSearch("");
       await load(0);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   async function findLines() {
     setBusy(true); setError(""); setLines([]); set("line", "");
     try { setLines((await request("tax-lines?" + new URLSearchParams({ entity, search }))).lines || []); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   async function exportRegister(format: "pdf" | "xlsx") {
     if (!data || busy || !can("erp.action.export-tax-register") || !can("erp.field.accounting-amounts")) return;
@@ -567,7 +570,7 @@ function TaxRegister({ entity, period }: { entity: string; period?: Row }) {
       table.separateSheets = true;
       if (format === "pdf") await downloadAccountingPdf(table, "register-pajak.pdf");
       else downloadAccountingWorkbook(table, "register-pajak.xlsx");
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const input = (key: string, label: string, type = "text") => <label className="grid gap-1 text-sm">{label}
     <input className={field} type={type} value={form[key] || ""} onChange={e => set(key, e.target.value)} /></label>;
@@ -680,7 +683,7 @@ function PresentationReport({ entity, period, periods, accounts, dimensions }: {
   const refresh = useCallback(async () => {
     if (entity) setPolicies((await request("presentation?" + new URLSearchParams({ entity }))).policies || []);
   }, [entity]);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   useEffect(() => { setReport(null); }, [policy, period, previous]);
   async function mutate(payload: Row) {
     setBusy(true); setError("");
@@ -690,12 +693,12 @@ function PresentationReport({ entity, period, periods, accounts, dimensions }: {
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("presentation-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setName(""); setRationale(""); setMapping({}); await refresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   async function show() {
     setBusy(true); setError(""); setReport(null);
     try { setReport(await request("presentation?" + new URLSearchParams({ entity, policy, period, previous }))); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const rows: Row[] = report?.rows || [];
   const categoryName = (id: string) => presentationCategories.find(c => c.id === id)?.name || "Belum dipetakan";
@@ -788,7 +791,7 @@ function ExpenseNatureNotes({ entity, policy, period, previous, accounts, dimens
   const refresh = useCallback(async () => {
     setNotes((await request("expense-nature?" + new URLSearchParams({ entity }))).notes || []);
   }, [entity]);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   const updateMapping = (index: number, changes: Row) => {
     setMappings(old => old.map((m, i) => i === index ? { ...m, ...changes } : m)); setPreview(null);
   };
@@ -800,7 +803,7 @@ function ExpenseNatureNotes({ entity, policy, period, previous, accounts, dimens
   async function show() {
     setBusy(true); setError(""); setSelected("");
     try { setPreview(await request("expense-nature-preview", payload())); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   async function mutate(p: Row) {
     setBusy(true); setError("");
@@ -809,7 +812,7 @@ function ExpenseNatureNotes({ entity, policy, period, previous, accounts, dimens
         { tenantId: user?.tenantId, actorId: user?.uid, payload: p });
       const result = await request("expense-nature-mutations", { requestId: lease.requestId, payload: p });
       lease.clear(); setSelected(result.id); setPreview(null); await refresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const visible = notes.filter(n => n.policy_id === policy && n.period_id === period && (n.previous_id || "") === previous);
   const chosen = visible.find(n => n.id === selected);
@@ -922,7 +925,7 @@ function ManagementMeasures({ entity, period, periods, policies }: {
   const refresh = useCallback(async () => {
     setMeasures((await request("management-measures?" + new URLSearchParams({ entity }))).measures || []);
   }, [entity]);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
   const update = (i: number, key: string, value: string) => setItems(old => old.map((x, n) => n === i ? { ...x, [key]: value } : x));
   async function mutate(payload: Row) {
@@ -933,7 +936,7 @@ function ManagementMeasures({ entity, period, periods, policies }: {
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("management-measures", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); setItems([{}]); await refresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const chosen = measures.find(m => m.id === selected);
   const snapshot = chosen?.snapshot;
@@ -1007,7 +1010,7 @@ function IndirectCashFlow({ entity, periods, policies }: { entity: string; perio
     setReports(r.reports || []);
     setTemplates((t.templates || []).filter((x: Row) => x.status === "approved" && x.profile === "pesantren_2024"));
   }, [entity]);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   const clearPreview = () => { previewSequence.current += 1; setSource(null); setItems([]); setError(""); };
   async function preview() {
     setBusy(true); clearPreview();
@@ -1016,7 +1019,7 @@ function IndirectCashFlow({ entity, periods, policies }: { entity: string; perio
       const result = await request("indirect-cashflow?" + new URLSearchParams({ entity, policy, template, period }));
       if (sequence === previewSequence.current) setSource(result);
     }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const update = (i: number, key: string, value: string) =>
     setItems(old => old.map((x, n) => n === i ? { ...x, [key]: value } : x));
@@ -1033,7 +1036,7 @@ function IndirectCashFlow({ entity, periods, policies }: { entity: string; perio
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("indirect-cashflow", { requestId: lease.requestId, payload: full });
       lease.clear(); clearPreview(); await refresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const chosen = reports.find(r => r.id === selected);
   const snapshot = chosen?.snapshot;
@@ -1103,7 +1106,7 @@ function CashBook({ entity, template, period, unit, fund, accounts }: {
   async function load(start: number) {
     setBusy(true); setError(""); setResult(null);
     try { setResult(await page(start)); setOffset(start); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   async function exportBook(format: "pdf" | "xlsx") {
     if (!canExport || !result) return;
@@ -1124,7 +1127,7 @@ function CashBook({ entity, template, period, unit, fund, accounts }: {
       table.summary = ["Saldo awal " + money(result.opening), "Saldo akhir " + money(result.closing)];
       if (format === "pdf") await downloadAccountingPdf(table, "buku-kas-bank.pdf");
       else downloadAccountingWorkbook(table, "buku-kas-bank.xlsx");
-    } catch (e) { setError((e as Error).message || "Laporan belum dapat diunduh."); }
+    } catch (e) { setError(accountingUserMessage(e, "Laporan belum dapat diunduh.")); }
     finally { setBusy(false); }
   }
   return <div className={panel}><h4 className="font-semibold">Buku kas dan bank</h4>
@@ -1175,7 +1178,7 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
   }, [parent]);
   useEffect(() => {
     alive.current = true;
-    refresh().catch(e => { if (alive.current) setError(e.message); });
+    refresh().catch(e => { if (alive.current) setError(accountingUserMessage(e)); });
     return () => { alive.current = false; ++sequence.current; };
   }, [refresh]);
   async function selectRun(id: string) {
@@ -1198,7 +1201,7 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
       setComparison(table);
       if (format === "pdf") await downloadAccountingPdf(table, "konsolidasi-komparatif.pdf");
       if (format === "xlsx") downloadAccountingWorkbook(table, "konsolidasi-komparatif.xlsx");
-    } catch (e) { setComparison(null); setError((e as Error).message); }
+    } catch (e) { setComparison(null); setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   async function toggleMember(id: string, checked: boolean) {
@@ -1213,7 +1216,7 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
       const data = await request("snapshot?" + new URLSearchParams({ entity: id }));
       if (alive.current) setSourceAccounts(old => ({ ...old, [id]: data.accounts || [] }));
     } catch (e) {
-      if (alive.current) { setError((e as Error).message); setMembers(old => old.filter(x => x !== id)); }
+      if (alive.current) { setError(accountingUserMessage(e)); setMembers(old => old.filter(x => x !== id)); }
     } finally {
       if (alive.current) setLoadingMembers(old => old.filter(x => x !== id));
     }
@@ -1234,7 +1237,7 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
         { tenantId: user?.tenantId, actorId: user?.uid, payload });
       const result = await request("consolidation-mutations", { requestId: lease.requestId, payload });
       lease.clear(); await refresh(); await selectRun(result.id);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   async function download(format: "pdf" | "xlsx") {
     setError(""); setBusy(true);
@@ -1260,7 +1263,7 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
       ];
       if (format === "pdf") await downloadAccountingPdf(table, "neraca-saldo-konsolidasi.pdf");
       else downloadAccountingWorkbook(table, "neraca-saldo-konsolidasi.xlsx");
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
@@ -1311,7 +1314,7 @@ function ConsolidationWorkspace({ parent, entities, accounts, period }: {
     </section>
     <section className={panel}>
       <h3 className="font-semibold">Riwayat konsolidasi</h3>
-      <Select value={selected} onChange={id => void selectRun(id).catch(e => setError(e.message))}
+      <Select value={selected} onChange={id => void selectRun(id).catch(e => setError(accountingUserMessage(e)))}
         items={runs.map(r => ({ id: r.id, name: r.title + " · " + ({ draft: "Rancangan", approved: "Disetujui", discarded: "Dibatalkan" }[r.status as string] || r.status) }))}
         placeholder="Pilih laporan" />
       {run && <>
@@ -1381,7 +1384,7 @@ function DimensionReport({ entity, period, dimensions }: { entity: string; perio
     try {
       const result = await page(start);
       setRows(result.rows || []); setCount(Number(result.count)); setRevision(result.revision); setOffset(start); setLoaded(true);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   function reset() { setLoaded(false); setRows([]); setOffset(0); setError(""); }
@@ -1406,7 +1409,7 @@ function DimensionReport({ entity, period, dimensions }: { entity: string; perio
           cell(r.project_name || "Tanpa proyek"), cell(r.debit, true), cell(r.credit, true)]) };
       if (format === "pdf") await downloadAccountingPdf(table, "buku-besar-dimensi.pdf");
       else downloadAccountingWorkbook(table, "buku-besar-dimensi.xlsx");
-    } catch (e) { setError((e as Error).message || "Laporan belum dapat diunduh."); }
+    } catch (e) { setError(accountingUserMessage(e, "Laporan belum dapat diunduh.")); }
     finally { setBusy(false); }
   }
   return <div className={panel}><h3 className="font-semibold">Buku besar menurut pusat biaya dan proyek</h3>
@@ -1472,7 +1475,7 @@ function InventoryPosting({ entity, accounts, units, funds, onChanged }: {
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
   const source = sources.find(s => s.id === form.movementId);
   async function save() {
@@ -1482,7 +1485,7 @@ function InventoryPosting({ entity, accounts, units, funds, onChanged }: {
       const lease = await pendingMutationIds.acquire("erp:accounting:inventory", { tenantId: user?.tenantId, actorId: user?.uid, payload });
       await request("inventory-mutations", { requestId: lease.requestId, payload });
       lease.clear(); setForm({}); await refresh(); await onChanged();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
@@ -1507,7 +1510,7 @@ function InventoryPosting({ entity, accounts, units, funds, onChanged }: {
     <div className={panel}><h3 className="font-semibold">Mutasi terbaru</h3>
       {sources.map(s => <div key={s.id} className="flex flex-wrap gap-2 text-sm"><span>{s.item_code} · {s.name} · {s.quantity_delta} · {s.created_at.slice(0,10)}</span>
         {s.linked && <span>Jurnal {s.journal_status === "posted" ? "terposting" : s.journal_id ? "rancangan" : "terkait"} {s.amount && "· " + money(s.amount)} {s.evidence && "· " + s.evidence}</span>}</div>)}
-      {data.nextCursor && <button className={field} disabled={loadingMore} onClick={() => void loadMore().catch(e => setError(e.message))}>
+      {data.nextCursor && <button className={field} disabled={loadingMore} onClick={() => void loadMore().catch(e => setError(accountingUserMessage(e)))}>
         {loadingMore ? "Memuat…" : "Muat mutasi sebelumnya"}</button>}
     </div>
   </div>;
@@ -1522,7 +1525,7 @@ function CooperativePosting({ entity, accounts, units, onChanged }: {
   const [form, setForm] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
   async function mutate(payload: Row) {
     setBusy(true); setError("");
@@ -1532,7 +1535,7 @@ function CooperativePosting({ entity, accounts, units, onChanged }: {
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("cooperative-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); await refresh(); await onChanged();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const event = form.event || "";
   const account = (key: string, label: string, kind: string) => <Select value={form[key] || ""}
@@ -1580,7 +1583,7 @@ function CooperativePosting({ entity, accounts, units, onChanged }: {
             onClick={() => mutate({ action: "create_journal", ledgerId: s.ledgerId, ruleId: form["rule-" + s.ledgerId] })}>Buat jurnal</button>
         </>}
       </div>)}
-      {data.nextCursor && <button className={field} disabled={loadingMore} onClick={() => void loadMore().catch(e => setError(e.message))}>
+      {data.nextCursor && <button className={field} disabled={loadingMore} onClick={() => void loadMore().catch(e => setError(accountingUserMessage(e)))}>
         {loadingMore ? "Memuat…" : "Muat transaksi sebelumnya"}</button>}
     </div>
   </div>;
@@ -1598,7 +1601,7 @@ function ExpensePosting({ entity, accounts, units, funds, onChanged }: {
   const refresh = useCallback(async () => {
     if (entity) setData(await request("expenses?" + new URLSearchParams({ entity })));
   }, [entity]);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
   async function mutate(payload: Row) {
     setBusy(true); setError("");
@@ -1608,7 +1611,7 @@ function ExpensePosting({ entity, accounts, units, funds, onChanged }: {
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("expense-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); await refresh(); await onChanged();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
@@ -1661,7 +1664,7 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
   const refresh = useCallback(async () => {
     if (entity) setData(await request("funds?" + new URLSearchParams({ entity })));
   }, [entity]);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   const set = (key: string, value: string) => setForm(old => ({ ...old, [key]: value }));
   async function mutate(payload: Row) {
     setBusy(true); setError("");
@@ -1671,7 +1674,7 @@ function FundControls({ entity, accounts }: { entity: string; accounts: Row[] })
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("fund-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); await refresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const input = (key: string, label: string, type = "text") => <label className="grid gap-1 text-sm">{label}
     <input className={field} type={type} value={form[key] || ""} onChange={e => set(key,e.target.value)} /></label>;
@@ -1745,7 +1748,7 @@ export function RestrictedReleaseDisclosure({ entity, can }: { entity: string; c
         }
         setData({ ...result, entries, allocation_candidates: allocations });
       }
-    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    } catch (e) { if (current === sequence.current) setError(accountingUserMessage(e)); }
     finally { if (current === sequence.current) setBusy(false); }
   }
   async function save(payload: Row) {
@@ -1756,7 +1759,7 @@ export function RestrictedReleaseDisclosure({ entity, can }: { entity: string; c
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("restricted-release-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setJournal(""); setEvidence(""); setAmount(""); await load();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const events: Row[] = [];
   const choices: Row[] = (data?.allocation_candidates || []).map((r: Row) => ({ ...r,
@@ -1832,7 +1835,7 @@ function RestrictedFundActivity({ entity, canExport }: { entity: string; canExpo
       if (current !== sequence.current) return;
       if (selected) { setDetail(result.detail || []); setFund(selected); setOffset(page); setJournal(""); setJournalLines([]); }
       else { setReport(result); setDetail([]); setFund(""); setOffset(0); }
-    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    } catch (e) { if (current === sequence.current) setError(accountingUserMessage(e)); }
     finally { if (current === sequence.current) setBusy(false); }
   }
   async function openJournal(id: string) {
@@ -1841,7 +1844,7 @@ function RestrictedFundActivity({ entity, canExport }: { entity: string; canExpo
     try {
       const result = await request("journal?" + new URLSearchParams({ entity, id }));
       if (current === sequence.current) { setJournal(id); setJournalLines(result.lines || []); }
-    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    } catch (e) { if (current === sequence.current) setError(accountingUserMessage(e)); }
     finally { if (current === sequence.current) setBusy(false); }
   }
   const rows: Row[] = report?.rows || [];
@@ -1903,7 +1906,7 @@ export function RestrictedFundReport({ entity, canExport }: { entity: string; ca
       const result = await request("restricted-fund-report?" + new URLSearchParams({ entity, cutoff }));
       if (current === sequence.current) setReport(result);
     } catch (e) {
-      if (current === sequence.current) setError((e as Error).message);
+      if (current === sequence.current) setError(accountingUserMessage(e));
     } finally { if (current === sequence.current) setBusy(false); }
   }
   async function loadMore() {
@@ -1925,7 +1928,7 @@ export function RestrictedFundReport({ entity, canExport }: { entity: string; ca
         for (const row of result.rows || []) merged.set(key(row), row);
         return { ...previous, rows: [...merged.values()], nextOffset: result.nextOffset };
       });
-    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    } catch (e) { if (current === sequence.current) setError(accountingUserMessage(e)); }
     finally { if (current === sequence.current) setBusy(false); }
   }
   const rows: Row[] = report?.rows || [];
@@ -1980,7 +1983,7 @@ function BudgetComparison({ entity, accounts }: { entity: string; accounts: Row[
     if (!plan) setPlans(data.plans || []);
     setLines(data.lines || []);
   }, [entity, plan]);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   const set = (key: string, value: string) => setSelection(old => ({ ...old, [key]: value }));
   async function mutate(payload: Row) {
     setBusy(true); setError("");
@@ -1990,7 +1993,7 @@ function BudgetComparison({ entity, accounts }: { entity: string; accounts: Row[
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("budget-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setSelection({}); await refresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   return <div className="space-y-4">
     {error && <p role="alert">{error}</p>}
@@ -2040,7 +2043,7 @@ export function FixedAssetRollforward({ entity, canExport }: { entity: string; c
     try {
       const result = await request("fixed-asset-rollforward?" + new URLSearchParams({ entity, from, to }));
       if (current === sequence.current) setReport(result);
-    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    } catch (e) { if (current === sequence.current) setError(accountingUserMessage(e)); }
     finally { if (current === sequence.current) setBusy(false); }
   }
   async function loadMore() {
@@ -2064,7 +2067,7 @@ export function FixedAssetRollforward({ entity, canExport }: { entity: string; c
         for (const row of result.rows || []) merged.set(row.id, row);
         return { ...previous, rows: [...merged.values()], nextCursor: result.nextCursor };
       });
-    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    } catch (e) { if (current === sequence.current) setError(accountingUserMessage(e)); }
     finally { if (current === sequence.current) setBusy(false); }
   }
   const columns: Column[] = [["Kode", "code"], ["Aset", "name"], ["Biaya awal", "openingCost", true],
@@ -2103,7 +2106,7 @@ function FixedAssetReconciliation({ entity, canExport }: { entity: string; canEx
     try {
       const result = await request("fixed-asset-reconciliation?" + new URLSearchParams({ entity, cutoff }));
       if (current === sequence.current) setReport(result);
-    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    } catch (e) { if (current === sequence.current) setError(accountingUserMessage(e)); }
     finally { if (current === sequence.current) setBusy(false); }
   }
   const columns: Column[] = [["Kode akun", "code"], ["Nama akun", "name"], ["Register", "registerBalance", true],
@@ -2141,7 +2144,7 @@ function FixedAssets({ entity, accounts, onChanged }: { entity: string; accounts
   const refresh = useCallback(async () => {
     if (entity) setData(await request("fixed-assets?" + new URLSearchParams({ entity })));
   }, [entity]);
-  useEffect(() => { refresh().catch(e => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch(e => setError(accountingUserMessage(e))); }, [refresh]);
   async function mutate(payload: Row, post = false) {
     setBusy(true); setError(""); setNotice("");
     try {
@@ -2151,7 +2154,7 @@ function FixedAssets({ entity, accounts, onChanged }: { entity: string; accounts
       await request(post ? "mutations" : "fixed-asset-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); setNotice(post ? "Jurnal berhasil diposting." : "Perubahan berhasil disimpan.");
       await refresh(); await onChanged();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const input = (key: string, label: string, type = "text") => <label className="grid gap-1 text-sm">{label}
     <input className={field} type={type} value={form[key] || ""} onChange={e => set(key, e.target.value)} /></label>;
@@ -2259,13 +2262,13 @@ function Payables({ entity, accounts, units, funds, onChanged }: {
   const refresh = useCallback(async () => {
     if (entity && cutoff) setData(await request("payables?" + new URLSearchParams({ entity, cutoff, offset: String(offset) })));
   }, [entity, cutoff, offset]);
-  useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch((e) => setError(accountingUserMessage(e))); }, [refresh]);
   useEffect(() => {
     let active = true;
     if (!entity || !canReadProcurement) { setProcurementOrders([]); setProcurementAvailable(false); return () => { active = false; }; }
     request("payables/procurement-orders?" + new URLSearchParams({ entity }))
       .then((result) => { if (active) { setProcurementAvailable(result.available !== false); setProcurementOrders(result.orders || []); } })
-      .catch((e) => { if (active) { setProcurementAvailable(false); setError((e as Error).message); } });
+      .catch((e) => { if (active) { setProcurementAvailable(false); setError(accountingUserMessage(e)); } });
     return () => { active = false; };
   }, [entity, canReadProcurement]);
   async function mutate(payload: Row, post = false) {
@@ -2278,7 +2281,7 @@ function Payables({ entity, accounts, units, funds, onChanged }: {
       lease.clear(); setForm({}); setNotice(post ? "Jurnal berhasil diposting." : "Perubahan berhasil disimpan.");
       await refresh(); await onChanged();
       return result;
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   const input = (key: string, label: string, type = "text") => <label className="grid gap-1 text-sm">{label}
@@ -2375,7 +2378,7 @@ function SppReconciliation({ entity }: { entity: string }) {
     try {
       const r = await request("spp-reconciliation?" + new URLSearchParams({ entity, cutoff, offset: String(start) }));
       setResult(r); setOffset(start);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
   }
   return <div className={panel}>
     <h3 className="font-semibold">Pencocokan piutang SPP</h3>
@@ -2431,7 +2434,7 @@ function SppPreview({ entity, accounts }: { entity: string; accounts: Row[] }) {
     let active = true;
     if (entity) request("spp-preview?" + new URLSearchParams({ entity }))
       .then((r) => { if (active) setBills(r.bills || []); })
-      .catch((e) => { if (active) setError(e.message); });
+      .catch((e) => { if (active) setError(accountingUserMessage(e)); });
     return () => { active = false; };
   }, [entity]);
   async function preview() {
@@ -2439,7 +2442,7 @@ function SppPreview({ entity, accounts }: { entity: string; accounts: Row[] }) {
     try {
       const r = await request("spp-preview?" + new URLSearchParams({ entity, bill, event, amount, debit, credit }));
       setResult(r);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
   }
   const billOptions = bills.map((b) => ({ id: b.id, name: b.fee_type + " · " + b.period + " · " + money(b.amount) }));
   return <div className={panel}>
@@ -2476,7 +2479,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
   }, [entity, manageAutomation]);
   useEffect(() => {
     setAutomation(null); setAutomationRule("");
-    void loadAutomation().catch(e => setError(e.message));
+    void loadAutomation().catch(e => setError(accountingUserMessage(e)));
   }, [loadAutomation]);
   const [rules, setRules] = useState<Row[]>([]);
   const [sources, setSources] = useState<Row[]>([]);
@@ -2498,7 +2501,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
     setRules(r.rules || []); setSources(r.sources || []); setSourceCursor(r.nextCursor || null);
     setAdvances(a.sources || []); setAdvanceCursor(a.nextCursor || null);
   }, [entity]);
-  useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch((e) => setError(accountingUserMessage(e))); }, [refresh]);
   async function loadMoreSources() {
     if (!sourceCursor || busy) return;
     setBusy(true); setError("");
@@ -2509,7 +2512,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
         return [...old, ...(result.sources || []).filter((s: Row) => !keys.has(s.source_kind + ":" + s.source_id))];
       });
       setSourceCursor(result.nextCursor || null);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   async function loadMoreAdvances() {
@@ -2522,7 +2525,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
         return [...old, ...(result.sources || []).filter((s: Row) => !keys.has(s.source_id))];
       });
       setAdvanceCursor(result.nextCursor || null);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   async function mutate(payload: Row) {
@@ -2534,7 +2537,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
       await request("spp-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); setNotice("Perubahan berhasil disimpan.");
       await refresh(); await onChanged();
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   async function configureAutomation(enabled: boolean, ruleId = automationRule) {
@@ -2548,7 +2551,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
         { tenantId: user?.tenantId, actorId: user?.uid, payload });
       await request("spp-automation", { requestId: lease.requestId, payload });
       lease.clear(); await loadAutomation(); setNotice("Pengaturan otomatisasi disimpan.");
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   const scenario = scenarios.find((s) => s.id === form.event);
@@ -2583,7 +2586,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
       if (outcome.failed) setError("Sumber " + outcome.failed.slice(0, 8) + " belum selesai. " + (outcome.error || ""));
       setShowAccrualPlan(false);
       await refresh(); await onChanged();
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   async function prepareBatch() {
@@ -2604,7 +2607,7 @@ function SppPosting({ entity, accounts, onChanged }: { entity: string; accounts:
       setNotice(`${outcome.completed.length} rancangan jurnal disiapkan untuk ditinjau.`);
       if (outcome.failed) setError(`Sumber ${outcome.failed.slice(0, 8)} belum selesai. ${outcome.error || ""}`);
       await refresh(); await onChanged();
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   return <div className={panel}>
@@ -2741,7 +2744,7 @@ function DonationLedgerReconciliation({ entity, canExport }: { entity: string; c
     try {
       const result = await request("donation-reconciliation?" + new URLSearchParams({ entity, from, to, offset: String(page) }));
       if (current === sequence.current) { setReport(result); setOffset(page); }
-    } catch (e) { if (current === sequence.current) { setReport(null); setError((e as Error).message); } }
+    } catch (e) { if (current === sequence.current) { setReport(null); setError(accountingUserMessage(e)); } }
     finally { if (current === sequence.current) setBusy(false); }
   }
   const groups: Row[] = report?.groups || [];
@@ -2797,7 +2800,7 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
     if (current === generation.current) setData(result);
   }, [entity]);
   useEffect(() => {
-    refresh().catch((e) => setError(e.message));
+    refresh().catch((e) => setError(accountingUserMessage(e)));
     return () => { generation.current++; };
   }, [refresh]);
   async function loadMore() {
@@ -2813,7 +2816,7 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
         for (const row of result.receipts || []) receipts.set(row.id, row);
         return { ...old, receipts: [...receipts.values()], nextCursor: result.nextCursor };
       });
-    } catch (e) { if (current === generation.current) setError((e as Error).message); }
+    } catch (e) { if (current === generation.current) setError(accountingUserMessage(e)); }
     finally { if (current === generation.current) setLoadingMore(false); }
   }
   const set = (k: string, v: string) => setForm((old) => ({ ...old, [k]: v }));
@@ -2825,7 +2828,7 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
         { tenantId: user?.tenantId, actorId: user?.uid, payload: full });
       await request("donation-mutations", { requestId: lease.requestId, payload: full });
       lease.clear(); setForm({}); setNotice("Perubahan berhasil disimpan."); await refresh();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const rule = (data.rules || []).find((r: Row) => r.id === form.ruleId);
   const receipts = (data.receipts || []).filter((d: Row) => d.status === "confirmed" && !d.linked &&
@@ -2848,7 +2851,7 @@ function DonationPosting({ entity, accounts, funds }: { entity: string; accounts
       if (outcome.failed) setError("Sumber " + outcome.failed.slice(0, 8) + " belum selesai. " + (outcome.error || ""));
       setShowPlan(false);
       await refresh();
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
     finally { setBusy(false); }
   }
   return <div className={panel}>
@@ -2933,7 +2936,7 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
   useEffect(() => {
     ++loadSequence.current;
     setSelected(""); setDetail(null); setStatement(null); setStatementError(""); setError(""); setRecords([]);
-    refresh().catch((e) => setError(e.message));
+    refresh().catch((e) => setError(accountingUserMessage(e)));
     return () => { ++loadSequence.current; };
   }, [refresh]);
   const load = useCallback(async (id: string) => {
@@ -2948,7 +2951,7 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
       const report = await request("bank-statement?" + query);
       if (sequence === loadSequence.current) setStatement(report);
     } catch (e) {
-      if (sequence === loadSequence.current) setStatementError((e as Error).message);
+      if (sequence === loadSequence.current) setStatementError(accountingUserMessage(e));
     }
   }, [entity]);
   async function mutate(payload: Row) {
@@ -2961,7 +2964,7 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
       lease.clear(); setNotice("Perubahan berhasil disimpan.");
       if (payload.action === "create") { setForm({}); setLines([{ date: "", description: "", amount: "" }]); }
       await refresh(); await load(payload.action === "create" ? saved.id : selected);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const set = (key: string, value: string) => setForm((old) => ({ ...old, [key]: value }));
   const changeLine = (i: number, value: Row) => setLines((old) => old.map((l, n) => n === i ? { ...l, ...value } : l));
@@ -2972,7 +2975,7 @@ function BankReconciliation({ entity, accounts }: { entity: string; accounts: Ro
     <h3 className="font-semibold">Pencocokan kas dan bank</h3>
       <p className="text-sm text-slate-500">Cocokkan rekening koran dengan jurnal terposting. Persetujuan memerlukan periode tertutup dan pengguna lain.</p>
       {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-      <Select value={selected} onChange={(id) => load(id).catch((e) => setError(e.message))}
+      <Select value={selected} onChange={(id) => load(id).catch((e) => setError(accountingUserMessage(e)))}
         items={records.map((r) => ({ id: r.id, name: r.reference + " · " + r.ends_on + (r.status === "approved" ? " · Disetujui" : " · Rancangan") }))}
         placeholder="Pilih pencocokan" />
       {detail && <>
@@ -3131,7 +3134,7 @@ function NonprofitCategoryView({ entity, snapshot, scope, canExport, prepare }: 
     setPolicies([]); setPolicy(""); setTable(null); setError(""); setBusy(false);
     request("presentation?" + new URLSearchParams({ entity })).then(r => {
       if (active) setPolicies((r.policies || []).filter((p: Row) => p.approved_at));
-    }).catch(e => { if (active) setError(e.message); });
+    }).catch(e => { if (active) setError(accountingUserMessage(e)); });
     return () => { active = false; generation.current++; };
   }, [entity, snapshot]);
   async function show() {
@@ -3145,7 +3148,7 @@ function NonprofitCategoryView({ entity, snapshot, scope, canExport, prepare }: 
         throw new Error("Kebijakan penyajian belum dapat diverifikasi.");
       }
       setTable(nonprofitCategoryReport(snapshot, result.rows, Number(result.policy.version), scope));
-    } catch (e) { if (current === generation.current) setError((e as Error).message); }
+    } catch (e) { if (current === generation.current) setError(accountingUserMessage(e)); }
     finally { if (current === generation.current) setBusy(false); }
   }
   if (!snapshot.periodId) return null;
@@ -3177,7 +3180,7 @@ function NonprofitCategoryComparison({ entity, current, previous, scope, canExpo
     let active = true;
     request("presentation?" + new URLSearchParams({ entity })).then(r => {
       if (active) setPolicies((r.policies || []).filter((p: Row) => p.approved_at));
-    }).catch(e => { if (active) setError(e.message); });
+    }).catch(e => { if (active) setError(accountingUserMessage(e)); });
     return () => { active = false; generation.current++; };
   }, [entity]);
   async function show() {
@@ -3192,7 +3195,7 @@ function NonprofitCategoryComparison({ entity, current, previous, scope, canExpo
       if (result.policy?.id !== policy || !result.policy?.approved_at || !Array.isArray(result.rows))
         throw new Error("Kebijakan penyajian belum dapat diverifikasi.");
       setTable(nonprofitCategoryComparativeReport(current, previous, result.rows, Number(result.policy.version), scope));
-    } catch (e) { if (id === generation.current) setError((e as Error).message); }
+    } catch (e) { if (id === generation.current) setError(accountingUserMessage(e)); }
     finally { if (id === generation.current) setBusy(false); }
   }
   return <div className={panel}>
@@ -3274,7 +3277,7 @@ function ReportSourceLedger({ entity, period, unit, account, fund, label, onClos
         entity, period, unit, account, fund, offset: String(start),
       }));
       if (current === sequence.current) { setPage(data); setOffset(start); }
-    } catch (e) { if (current === sequence.current) setError((e as Error).message); }
+    } catch (e) { if (current === sequence.current) setError(accountingUserMessage(e)); }
     finally { if (current === sequence.current) setBusy(false); }
   }, [entity, period, unit, account, fund]);
   useEffect(() => { void load(0); return () => { sequence.current++; }; }, [load]);
@@ -3318,7 +3321,7 @@ function ReportMappingDiagnostics({ scope, funds }: { scope: Record<string, stri
       if (!mounted.current) return;
       if (!Array.isArray(page.rows) || !Number.isSafeInteger(page.total)) throw new Error("Rincian pemetaan tidak valid.");
       setRows(previous => [...previous, ...page.rows]); setTotal(page.total);
-    } catch (e) { if (mounted.current) setError((e as Error).message); }
+    } catch (e) { if (mounted.current) setError(accountingUserMessage(e)); }
     finally { if (mounted.current) setLoading(false); }
   }
   return <section className="space-y-2 rounded-lg border border-amber-500/40 p-3 text-sm" aria-label="Rincian pemetaan akun">
@@ -3399,7 +3402,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       setData(reports); setDataLoaded(true);
     }
   }, [entity]);
-  useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+  useEffect(() => { refresh().catch((e) => setError(accountingUserMessage(e))); }, [refresh]);
   useLayoutEffect(() => {
     ++previewSequence.current; previewInFlight.current = false; previewUpdatePending.current = false; previewFailures.current = 0;
     setRefreshingPreview(false); setLastRead(null); setPreviewStale(false); setResult(null); setResultScope(null); setArchived(false); setSourceRow(null);
@@ -3420,7 +3423,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       lease.clear(); setNotice("Perubahan berhasil disimpan."); await refresh();
       if (payload.action === "create_template") { setName(""); setMaps([{ accountId: "", section: "", label: "", isCash: false }]); }
       if (payload.action === "save_report") setNotes("");
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(accountingUserMessage(e)); } finally { setBusy(false); }
   }
   const refreshPreview = useCallback(async (): Promise<void> => {
     if (!entity || !template || !period) return;
@@ -3435,7 +3438,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
       }
     } catch (e) {
       if (sequence === previewSequence.current) {
-        previewFailures.current++; setPreviewStale(true); setError((e as Error).message);
+        previewFailures.current++; setPreviewStale(true); setError(accountingUserMessage(e));
       }
     }
     finally {
@@ -3515,7 +3518,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         setArchiveStatus(run.approved_at ? "Disetujui" : "Tersimpan");
       }
     }
-    catch (e) { if (sequence === previewSequence.current) { setArchived(false); setError((e as Error).message); } }
+    catch (e) { if (sequence === previewSequence.current) { setArchived(false); setError(accountingUserMessage(e)); } }
   }
   async function compareRuns() {
     clearComparison();
@@ -3547,7 +3550,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
         setNonprofitComparison(withAccountingComparisonPresentation(nonprofitComparativeTable(project, prior, runs[0].notes || "", runs[1].notes || "", scope), presentation));
         setCategoryPair({ current: project, previous: prior, scope });
       }
-    } catch (e) { if (sequence === comparisonSequence.current) setError((e as Error).message); }
+    } catch (e) { if (sequence === comparisonSequence.current) setError(accountingUserMessage(e)); }
     finally { if (sequence === comparisonSequence.current) setComparing(false); }
   }
   async function loadCash(offset: number) {
@@ -3555,7 +3558,7 @@ export function FinancialReports({ entity, entityName, period, accounts, funds, 
     try {
       const r = await request("ledger?" + new URLSearchParams({ entity, account: cashAccount, period, offset: String(offset) }));
       setCashRows(r.rows || []); setCashOffset(offset);
-    } catch (e) { setError((e as Error).message); }
+    } catch (e) { setError(accountingUserMessage(e)); }
   }
   const changeMap = (i: number, value: Row) => setMaps((old) => old.map((m, n) => n === i ? { ...m, ...value } : m));
   const selectedPeriod = periods.find((p) => p.id === period);
