@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
+import { toERPUserMessage } from "../utils/userMessages";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 import { ERPNotice, ERPLoadingSkeleton } from "./ERPDesignSystem";
@@ -73,7 +74,7 @@ async function request(path: string, body?: unknown): Promise<Row> {
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
   const result = await res.json();
-  if (!res.ok) throw new Error(result.error || "Data akuntansi belum dapat diproses.");
+  if (!res.ok) throw new Error(toERPUserMessage(result.error, "Data akuntansi belum dapat diproses."));
   if (body && (path === "mutations" || path.endsWith("-mutations"))) {
     const payload = (body as { payload?: { entityId?: unknown } }).payload;
     publishAccountingReportUpdate(payload?.entityId);
