@@ -258,6 +258,16 @@ async function main() {
     const ticketCreated = await call(manager, '/api/communication/tickets', ticket, 201);
     const ticketReplay = await call(manager, '/api/communication/tickets', ticket, 200);
     assert.equal(ticketCreated.id, ticketReplay.id, 'Ticket replay');
+    const teacherTicket = await call(teacher, '/api/communication/tickets', { ...ticket,
+      clientRequestId: randomUUID(), subject: 'Tiket Ustadz Uji' }, 201);
+    const waliTicket = await call(wali, '/api/communication/tickets', { ...ticket,
+      clientRequestId: randomUUID(), subject: 'Tiket Wali Uji' }, 201);
+    await call(santri, '/api/communication/tickets', { ...ticket, clientRequestId: randomUUID() }, 403);
+    await call(santri, '/api/communication/ops', undefined, 403);
+    const teacherOps = await call(teacher, '/api/communication/ops', undefined, 200);
+    assert.deepEqual(teacherOps.tickets.map(row => row.id), [teacherTicket.id], 'Ustadz sees only own ticket');
+    const waliOps = await call(wali, '/api/communication/ops', undefined, 200);
+    assert.deepEqual(waliOps.tickets.map(row => row.id), [waliTicket.id], 'Wali sees only own ticket');
     const ticketScope = { tenantId: tenant, actorId: manager.uid };
     const offlineTicket = { ...ticket, clientRequestId: randomUUID(), offlineScope: ticketScope };
     await call(manager, '/api/communication/tickets', { ...offlineTicket, offlineScope: { ...ticketScope, actorId: teacher.uid } }, 403);
@@ -265,10 +275,28 @@ async function main() {
     const offlineReplayed = await call(manager, '/api/communication/tickets', offlineTicket, 200);
     assert.equal(offlineCreated.id, offlineReplayed.id, 'Offline ticket replay');
     await call(manager, '/api/communication/tickets', { ...offlineTicket, description: 'Uraian berubah' }, 409);
-    await call(manager, '/api/communication/tickets/' + ticketCreated.id + '/status',
-      { status: 'in_progress', clientRequestId: randomUUID() }, 200);
+    const transitionRequestId = randomUUID();
+    const transitionPath = '/api/communication/tickets/' + ticketCreated.id + '/status';
+    const transition = { status: 'in_progress', clientRequestId: transitionRequestId };
+    const transitioned = await call(manager, transitionPath, transition, 200);
+    assert.equal(transitioned.status, 'in_progress');
+    assert.equal(transitioned.alreadyApplied, false, 'First ticket transition is applied');
+    const transitionReplay = await call(manager, transitionPath, transition, 200);
+    assert.equal(transitionReplay.alreadyApplied, true, 'Ticket transition replay is idempotent');
+    await call(manager, transitionPath, { status: 'resolved', clientRequestId: transitionRequestId }, 409);
+    await call(teacher, transitionPath, { status: 'resolved', clientRequestId: randomUUID() }, 403);
+    await call(wali, transitionPath, { status: 'resolved', clientRequestId: randomUUID() }, 403);
+    await call(foreign, transitionPath, { status: 'resolved', clientRequestId: randomUUID() }, 404);
     const ops = await call(manager, '/api/communication/ops', undefined, 200);
     assert.ok(ops.tickets.some(row => row.id === ticketCreated.id && row.status === 'in_progress'), 'Ticket readback');
+    assert.ok(ops.tickets.some(row => row.id === teacherTicket.id) && ops.tickets.some(row => row.id === waliTicket.id),
+      'Admin with roster access sees submitted tickets');
+    const transitionAudit = await admin.from('communication_ticket_events')
+      .select('actor_user_id,details').eq('tenant_id', tenant).eq('ticket_id', ticketCreated.id).eq('event_type', 'status_changed');
+    assert.equal(transitionAudit.error, null, 'Ticket transition audit read');
+    assert.equal(transitionAudit.data.length, 1, 'Denied and replayed requests do not duplicate status audit events');
+    assert.equal(transitionAudit.data[0].actor_user_id, manager.uid, 'Ticket audit records the authorized operator');
+    assert.equal(transitionAudit.data[0].details?.to, 'in_progress', 'Ticket audit records the transition target');
     console.log('Academic, Alumni and Communication UAT passed with isolated synthetic tenants.');
   } catch (error) { failure = error; }
   finally {
