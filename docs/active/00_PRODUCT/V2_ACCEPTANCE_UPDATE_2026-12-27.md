@@ -61,3 +61,9 @@ Pada worktree PR #623, lima pemeriksaan lokal selesai sukses:
 - `npm run test:ui-copy` — salinan UI yang menghadap pengguna, hierarki modul, dan pemeriksaan HRIS.
 
 Ini tes source lokal yang sudah tercakup pada fungsi masing-masing; tes tersebut tidak menghubungkan browser ke Hostinger, tidak membaca/menulis Supabase, dan tidak menambah bukti UAT. Status register tetap **29/29 parsial, 0/29 lulus penuh, 0/29 diterima lembaga**. PR #623 tetap draft.
+
+## Pemeriksaan cetak dan refresh browser — head `456a2d6` (27 Desember 2026)
+
+Pada Windows, `npm run test:accounting-report-export`, `npm run test:accounting-report-comparison`, dan `npm run test:report-download-browser` lulus. Browser test dijalankan serial memakai Edge melalui loopback lokal dan data fixture; `test-report-download-browser` memvalidasi unduhan PDF/Excel sintetis, sedangkan `test-financial-report-freshness-browser.mjs` lulus pada viewport 1100 dan 600 px termasuk refresh serta status keluaran laporan. Percobaan paralel awal gagal pada diagnostik pemetaan; pengulangan serial lulus, sehingga hasil paralel tersebut tidak dicatat sebagai lulus. Vite mencatat permintaan fixture lain ke API port 3000 yang tidak aktif; permintaan itu tidak menggagalkan assertion laporan pada run serial.
+
+Browser test meninggalkan dua profil sementara di `node_modules` yang diabaikan Git dan terkunci saat upaya pembersihan Windows. Tidak ada file ter-track berubah akibat tes. Hasil ini memperkuat verifikasi lokal laporan, cetak, dan ekspor, tetapi tidak membuktikan angka PostgreSQL tujuan, konfigurasi Hostinger, atau UAT peran. Register tetap **29/29 parsial, 0/29 lulus penuh, 0/29 diterima lembaga**.
