@@ -55,6 +55,7 @@ async function main() {
     }
 
     const manager = await createAdminActor(tenantId, 'Admin PPDB UAT');
+    const reviewer = await createAdminActor(tenantId, 'Pemeriksa PPDB UAT');
     const restrictedManager = await createAdminActor(tenantId, 'Admin PPDB Terbatas UAT', { ppdb: false });
     const foreignManager = await createAdminActor(foreignTenantId, 'Admin Tenant Lain UAT');
     const gradeCode = '07';
@@ -196,7 +197,38 @@ async function main() {
     await restrictedDocument.body?.cancel();
     await foreignDocument.body?.cancel();
 
-    await call(manager, `/api/ppdb/candidates/${candidateId}`, { core: { stage: 'Accepted' } }, 200, 'PATCH');
+    await call(manager, `/api/ppdb/candidates/${candidateId}`, { core: { stage: 'Entry Exam' } }, 200, 'PATCH');
+    await call(manager, `/api/ppdb/candidates/${candidateId}`, {
+      core: { stage: 'Interview' }, workflow: {
+        examScores: { math: 80, science: 80, english: 80, tpa: 80, quran: 80 },
+        interviewScores: { academicPotential: 4, personality: 4, communication: 4 },
+      },
+    }, 200, 'PATCH');
+    const selectionTrack = await call(manager, '/api/ppdb/selection-tracks', {
+      action: 'save', gradeId: grade.data.id, name: 'Jalur UAT ' + requestId.slice(0, 8), quota: 1, active: true,
+    }, 200);
+    assert.ok(selectionTrack.id, 'Selection track is created through the Admin API.');
+    await call(manager, '/api/ppdb/selection-tracks', {
+      action: 'assign', candidateId, trackId: selectionTrack.id, expectedTrackId: null,
+    }, 200);
+    await call(manager, `/api/ppdb/candidates/${candidateId}`, { core: { stage: 'Accepted' } }, 409, 'PATCH');
+    const selection = await call(manager, '/api/ppdb/selection-preview', {
+      gradeId: grade.data.id, trackId: selectionTrack.id, weights: { exam: 60, interview: 40, religious: 0 }, quota: 1,
+    }, 200);
+    const selectionRow = selection.rows?.find(row => row.id === candidateId);
+    assert.ok(selectionRow && selectionRow.rank === 1 && selectionRow.score !== null, 'Interview candidate appears in the ranked selection preview.');
+    const decision = await call(manager, '/api/ppdb/selection-decisions', {
+      action: 'request', requestId: randomUUID(), candidateId, gradeId: grade.data.id, trackId: selectionTrack.id,
+      trackRevision: selection.trackRevision, weights: { exam: 60, interview: 40, religious: 0 }, quota: 1,
+      rank: selectionRow.rank, evidenceHash: selectionRow.evidenceHash, outcome: 'accepted', reason: 'UAT keputusan seleksi sintetis',
+    }, 200);
+    assert.ok(decision.id, 'Admin can request an auditable selection decision.');
+    await call(reviewer, '/api/ppdb/selection-decisions', {
+      action: 'approve', id: decision.id, reason: 'Persetujuan pemeriksa kedua untuk UAT',
+    }, 200);
+    const accepted = await call(manager, '/api/ppdb/candidates/search', { search: submitted.name }, 200);
+    assert.equal(accepted.candidates?.find(row => row.id === candidateId)?.stage, 'Accepted',
+      'Candidate acceptance follows a second-Admin-approved selection decision.');
     const building = await call(manager, '/api/master-data/structures/Gedung', {
       record: { name: 'Gedung PPDB UAT', status: 'Active' },
     }, 201);
@@ -226,7 +258,7 @@ async function main() {
     assert.equal(student.record?.roomId, room.record.id);
     await call(foreignManager, '/api/master-data/students/' + onboarded.santriId, undefined, 404);
 
-    console.log('Public PPDB, private document access, tenant isolation, accepted-candidate onboarding, and automatic NIS UAT passed.');
+    console.log('Public PPDB, private document access, tenant isolation, approved selection decision, onboarding, and automatic NIS UAT passed.');
   } catch (error) {
     failure = error;
   } finally {
