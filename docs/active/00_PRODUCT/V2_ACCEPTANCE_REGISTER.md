@@ -68,6 +68,12 @@ Rekap rapor kelas menyediakan pratinjau dan ringkasan rata-rata penilaian per ma
 
 Rapor menampilkan ringkasan rata-rata penilaian per mata pelajaran dan kategori formatif atau sumatif, dengan jumlah penilaian serta skala visual 0–100. Ringkasan memakai bobot sama dan tidak menetapkan nilai akhir resmi. Pratinjau, cetak, PDF dan Excel menggunakan nilai dari rincian rapor yang sama.
 
+### Simpan-baca referensi jabatan HRIS — 27 Desember 2026
+
+Pada head PR #623 `13c2be2eebede9af6c5d6e38d7630ceb508fd789`, CI database run `52041401124` menjalankan `scripts/test-hris-boarding-workflows-uat-http.mjs` terhadap Supabase lokal terisolasi. Uji membuat unit dan referensi `hris_job_title` milik tenant, membuat pegawai lewat `jobTitleReferenceId`, mengulang request idempoten, membaca pegawai kembali pada snapshot HRIS, menolak aksi role Santri, serta memastikan tenant lain tidak melihat pegawai tersebut. Log job menyatakan “HRIS and boarding workflows UAT passed.”
+
+`npm run test:hris-job-title-catalog` pada run yang sama juga lulus untuk penyegaran snapshot sebelum formulir pegawai dibuka, tombol tambah katalog yang tersambung ke handler simpan, pencocokan ID referensi tenant, dan penolakan referensi lintas tenant. Bagian UI itu memakai fetch sintetis dan pemeriksaan source; uji HTTP memakai database lokal CI. Bukti ini mencakup save/read backend terisolasi, belum membuktikan klik Admin pada Hostinger/VQE atau penerimaan lembaga. Area SDM tetap Parsial sampai UAT environment tujuan selesai.
+
 Templat surat keluar mendukung pengisian nomor, tanggal, perihal, pengirim dan penerima dari metadata surat. Kolom yang belum tersedia harus dilengkapi sebelum penyimpanan. Uji pengisian, kolom tidak dikenal dan nilai kosong tersedia di `scripts/test-document-letter-template-fields.ts`.
 
 Ekspor Excel menambahkan grafik batang posisi keuangan, kinerja periode dan arus kas per aktivitas ketika rincian yang sah tersedia. Grafik merujuk sel nilai sumber pada lembar yang sama. Nilai di luar ketelitian Excel dipertahankan sebagai teks dengan pemberitahuan. Pengujian mencakup buku kerja satu dan beberapa lembar serta pembacaan independen dengan openpyxl.
