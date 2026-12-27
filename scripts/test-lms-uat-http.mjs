@@ -169,7 +169,8 @@ try {
   assert.ok(teacherScope.courses.some(row => row.id === course.id));
   assert.ok(teacherScope.courses.some(row => row.id === draftCourse.id));
   assert.ok(!teacherScope.courses.some(row => row.id === otherInstructorCourse.id));
-  assert.ok(teacherScope.courses.every(row => row.instructorUserId === teacher.uid));
+  assert.ok(teacherScope.courses.every(row => row.instructorUserId === teacher.uid),
+    `Instructor scope mismatch: expected ${teacher.uid}; received ${JSON.stringify(teacherScope.courses.map(row => ({ id: row.id, instructorUserId: row.instructorUserId })))}`);
   await denied(await request('/api/lms/catalog/enroll', teacher.token, 'POST',
     { item: { courseId: course.id, studentId } }), 'Teacher enrollment rejected.', 403);
   const classItem = { courseId: course.id, classId, apply: false };
