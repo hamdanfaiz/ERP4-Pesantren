@@ -102,3 +102,10 @@ RBAC menambah izin terpisah untuk membaca dan menerbitkan; editor izin memberi l
 
 Workflow [database CI](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406977) pada source head PR #623 `04e322bf157aa097910737057aeb8c5a08669ed9` selesai sukses; job memakai Supabase lokal terisolasi, menerapkan migrasi, dan menjalankan rangkaian database tests/pgTAP. [Synthetic ledger replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406998) pada head yang sama juga selesai sukses. Dengan demikian pgTAP untuk consent, privasi, akses kasus, ringkasan, dan koreksi mendapat bukti CI pada PostgreSQL lokal, bukan hanya tes logika atau PGlite. Ini belum membuktikan UAT penyimpanan, akses portal Santri/Wali, pemulihan kunci, penerimaan kebijakan, atau operasi pada VQE. Runtime konseling tetap nonaktif dan tidak ada perubahan Supabase.
 
+## Pembaruan bukti CI — head 19b84ff (27 Desember 2026)
+
+Pada source head PR #623 `19b84ff93ec1705ea4c9d246ecb771d0dba2e821`, workflow [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52030133902) dan [PTSAS migration replay diagnostic](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52030133968) selesai sukses.
+
+Tes kriptografi sintetis mengganti kunci dengan nilai fixture lain dan memastikan ciphertext tidak bisa dibaca serta fingerprint berubah; setelah fixture awal dipulihkan, dekripsi dan fingerprint kembali cocok. Ini memberi bukti bahwa ciphertext terikat ke kunci pada tes, tetapi tidak menguji backup persisten, kontrol akses penyimpanan kunci, prosedur pemulihan operator, maupun latihan recovery atas backup nyata. Jangan menyebutnya bukti backup/restore operasional.
+
+Semua hasil tersebut berasal dari CI lokal terisolasi/data sintetis. UAT portal, persetujuan lembaga, pemulihan kunci operasional, dan penerimaan masih terbuka. Runtime konseling tetap nonaktif; VQE dan Production tidak diubah.
