@@ -129,7 +129,7 @@ async function main() {
       return data;
     }
     const widgetIds = ['admissions','students','outstanding','wallet','cashflow','admission-chart','cashflow-chart','cashflow-trend','payment-status'];
-    const layout = widgetIds.map(id => ({ id, visible: id !== 'admissions', width: 1 }));
+    const layout = [...widgetIds].reverse().map((id, index) => ({ id, visible: id !== 'admissions', width: index % 3 === 0 ? 4 : index % 2 === 0 ? 2 : 1 }));
     assert.equal((await request(allowed, '/api/dashboard/layout', 200)).layout, null);
     await request(teacher, '/api/dashboard/layout', 403);
     await request(allowed, '/api/dashboard/layout', 403, 'PUT', { userId: noExport.uid, layout });
