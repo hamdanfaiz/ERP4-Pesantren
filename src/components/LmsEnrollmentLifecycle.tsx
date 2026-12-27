@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 
 type Enrollment = { id: string; studentName: string; status: string; updatedAt: string };
 type Page = { rows: Enrollment[]; hasMore: boolean };
@@ -24,7 +25,7 @@ export function LmsEnrollmentLifecycle({ courses, disabled, load, save }: Props)
     if (!course) { setBusy(false); return; }
     setBusy(true);
     load(course, offset).then(result => { if (live) setPage(result); })
-      .catch(cause => { if (live) setError(cause instanceof Error ? cause.message : "Riwayat belum dapat dimuat."); })
+      .catch(cause => { if (live) setError(toERPUserMessage(cause, "Riwayat belum dapat dimuat.")); })
       .finally(() => { if (live) setBusy(false); });
     return () => { live = false; };
   }, [course, offset, version, load]);
@@ -36,7 +37,7 @@ export function LmsEnrollmentLifecycle({ courses, disabled, load, save }: Props)
       const ok = await save({ enrollmentId: item.id, expectedUpdatedAt: item.updatedAt, status: target, reason: reason.trim() });
       if (ok) setVersion(v => v + 1);
       else setError("Perubahan belum terkonfirmasi. Muat ulang riwayat sebelum mencoba kembali.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Perubahan belum dapat disimpan."); }
+    } catch (cause) { setError(toERPUserMessage(cause, "Perubahan belum dapat disimpan.")); }
     finally { setBusy(false); }
   }
   return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">

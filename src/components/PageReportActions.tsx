@@ -1,4 +1,5 @@
 import React, { useEffect, useState, type RefObject } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { Download, FileText, Printer } from "lucide-react";
 import { downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 import { printReport } from "../utils/printReport";
@@ -68,7 +69,7 @@ export function PageReportActions({ root, moduleName }: { root: RefObject<HTMLDi
       if (format === "print") printReport(document);
       else if (format === "pdf") await downloadAccountingPdf(document, "laporan.pdf");
       else downloadAccountingWorkbook(report, "laporan.xlsx");
-    } catch (e) { setError(e instanceof Error ? e.message : "Laporan belum dapat dibuat."); }
+    } catch (e) { setError(toERPUserMessage(e, "Laporan belum dapat dibuat.")); }
     finally { setBusy(false); }
   }
   return <section className="erp-page-report print:hidden" aria-label="Cetak dan unduh halaman">

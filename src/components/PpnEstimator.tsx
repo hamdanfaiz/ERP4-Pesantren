@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { estimatePpn, type PpnBasis } from "../lib/ppnEstimate";
 
 export function PpnEstimator({ onPrepare, prepareDisabled = false }: {
@@ -18,7 +19,7 @@ export function PpnEstimator({ onPrepare, prepareDisabled = false }: {
     try {
       const estimate = estimatePpn(Number(price), basis, confirmed);
       setResult({ tax: estimate.tax, dpp: Number(estimate.basisNumerator / estimate.basisDenominator) });
-    } catch (e) { setError(e instanceof Error ? e.message : "Simulasi belum dapat dihitung."); }
+    } catch (e) { setError(toERPUserMessage(e, "Simulasi belum dapat dihitung.")); }
   };
   return <details className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Simulasi PPN</summary>

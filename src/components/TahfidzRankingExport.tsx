@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 
 type Ranking = {
@@ -39,7 +40,7 @@ export function TahfidzRankingExport({ ranking, loadRanking }: { ranking: Rankin
       else downloadAccountingWorkbook(table, filename + ".xlsx");
     } catch (problem) {
       if (timedOut) setError("Waktu penyusunan laporan habis. Silakan coba kembali.");
-      else if (!request.signal.aborted) setError(problem instanceof Error ? problem.message : "Laporan belum dapat diunduh.");
+      else if (!request.signal.aborted) setError(toERPUserMessage(problem, "Laporan belum dapat diunduh."));
     } finally {
       window.clearTimeout(timeout);
       if (controller.current === request) controller.current = null;

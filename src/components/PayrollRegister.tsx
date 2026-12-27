@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { pendingMutationIds } from "../utils/pendingMutationId";
@@ -44,7 +45,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
     setLoaded(false); setData({ employees: [], runs: [] }); setDetail(null); setError("");
     request("payroll?" + new URLSearchParams({ entity, ...(unit ? { unit } : {}) })).then(r => {
       if (active) { setData({ employees: r.employees || [], runs: r.runs || [] }); setLoaded(true); }
-    }).catch(e => { if (active) setError(e.message); });
+    }).catch(e => { if (active) setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); });
     return () => { active = false; };
   }, [entity, unit, request]);
   const updateLine = (i: number, key: keyof Line, value: string) => setLines(old => old.map((l, n) => n === i ? { ...l, [key]: value } : l));
@@ -67,12 +68,12 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
       lease.clear(); setLines([emptyLine()]); setEmployerAmount("0"); setAllocateEmployer(false); setAllocations({}); setReason(""); setDetail(null);
       const r = await request("payroll?" + new URLSearchParams({ entity, ...(unit ? { unit } : {}) }));
       setData({ employees: r.employees || [], runs: r.runs || [] }); await onChanged();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setBusy(false); }
   }
   async function openRun(id: string) {
     setBusy(true); setError(""); setDetail(null); setReason("");
     try { const r = await request("payroll-detail?" + new URLSearchParams({ entity, run: id })); setDetail({ ...data.runs.find(x => x.id === id), items: r.items }); }
-    catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    catch (e) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setBusy(false); }
   }
   async function exportRun(format: "pdf" | "xlsx", employeeId?: string) {
     if (!detail) return;
@@ -83,7 +84,7 @@ export function PayrollRegister({ entity, accounts, units, request, onChanged }:
       const name = (employeeId ? "slip" : "register") + "-penggajian-" + detail.month.slice(0, 7) + "." + format;
       if (format === "pdf") await downloadAccountingPdf(table, name);
       else downloadAccountingWorkbook(table, name);
-    } catch (e) { setError((e as Error).message || "Laporan belum dapat diunduh."); }
+    } catch (e) { setError(toERPUserMessage(e, "Laporan belum dapat diunduh.")); }
   }
   const accountSelect = (key: string, label: string, kind: string) => <label className="grid gap-1 text-sm">{label}
     <select className={input} value={mapping[key] || ""} onChange={e => setMapping(old => ({ ...old, [key]: e.target.value }))}>

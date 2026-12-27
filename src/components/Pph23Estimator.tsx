@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { estimatePph23, PPH23_TYPES, type Pph23Type } from "../lib/pph23Estimate";
 
 export function Pph23Estimator({ onPrepare, prepareDisabled = false }: {
@@ -15,7 +16,7 @@ export function Pph23Estimator({ onPrepare, prepareDisabled = false }: {
     event.preventDefault(); clear();
     if (!type || !base.trim()) return;
     try { setResult(estimatePph23(Number(base), type, confirmed)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Simulasi belum dapat dihitung."); }
+    catch (e) { setError(toERPUserMessage(e, "Simulasi belum dapat dihitung.")); }
   };
   return <details className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Simulasi PPh 23</summary>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { getAccessToken } from "../authSession";
 
 type Event = { status: string; actor_user_id: string; created_at: string };
@@ -45,7 +46,7 @@ export function CommunicationPrivacyWorkspace() {
     let active = true;
     privacyApi("?offset=0").then(data => {
       if (active) { setRows(data.requests || []); setMore(Boolean(data.hasMore)); }
-    }).catch(e => { if (active) setError(e.message); });
+    }).catch(e => { if (active) setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); });
     return () => { active = false; };
   }, []);
   async function save(payload: object) {
@@ -57,12 +58,12 @@ export function CommunicationPrivacyWorkspace() {
       retry.current = null;
       if (!("id" in payload)) setReference("");
       await load(0);
-    } catch (e) { setError(e instanceof Error ? e.message : "Permintaan belum dapat diproses."); }
+    } catch (e) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses.")); }
     finally { setBusy(false); }
   }
   async function page(start: number) {
     setBusy(true); setError("");
-    try { await load(start); } catch (e) { setError(e instanceof Error ? e.message : "Data belum dapat dimuat."); }
+    try { await load(start); } catch (e) { setError(toERPUserMessage(e, "Data belum dapat dimuat.")); }
     finally { setBusy(false); }
   }
   return <section className="space-y-4 rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">

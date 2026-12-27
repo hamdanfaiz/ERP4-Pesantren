@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 
 export type PpdbSelectionTrack = { id: string; gradeId: string; name: string; quota: number; active: boolean; revision: number };
 type Request = (path: string, init: RequestInit) => Promise<any>;
@@ -27,7 +28,7 @@ export function PpdbSelectionTracks({ grades, candidates, request }: {
     if (!Array.isArray(result.tracks)) throw new Error("Daftar jalur belum dapat dimuat.");
     setTracks(result.tracks);
   }
-  useEffect(() => { void reload().catch(e => setError(e.message)); }, []);
+  useEffect(() => { void reload().catch(e => setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali."))); }, []);
   function reset() { setEditing(null); setName(""); setQuota(1); setActive(true); setGradeId(""); }
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setMessage("");
@@ -35,7 +36,7 @@ export function PpdbSelectionTracks({ grades, candidates, request }: {
       await request("/api/ppdb/selection-tracks", post({ action: "save", gradeId, name: name.trim(), quota, active,
         id: editing?.id, revision: editing?.revision }));
       await reload(); reset(); setMessage("Jalur seleksi disimpan.");
-    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+    } catch (e: any) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setBusy(false); }
   }
   async function chooseCandidate(id: string) {
     setCandidateId(id); setCandidateTrack(null); setTrackId(""); setError(""); setMessage("");
@@ -44,7 +45,7 @@ export function PpdbSelectionTracks({ grades, candidates, request }: {
     try {
       const result = await request("/api/ppdb/selection-tracks/read", post({ candidateId: id }));
       setCandidateTrack(result); setTrackId(result.trackId || "");
-    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+    } catch (e: any) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setBusy(false); }
   }
   async function assign(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setMessage("");
@@ -53,7 +54,7 @@ export function PpdbSelectionTracks({ grades, candidates, request }: {
         expectedTrackId: candidateTrack?.trackId || null }));
       setCandidateTrack(current => current ? { ...current, trackId: trackId || null } : current);
       setMessage("Jalur calon disimpan.");
-    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+    } catch (e: any) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setBusy(false); }
   }
   return <section className="space-y-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <h2 className="font-semibold">Jalur dan kuota seleksi</h2>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import type { ExportTable } from "../utils/accountingReportExport";
 import { letterheadDetails } from "../utils/reportLetterhead";
 import { prepareReportLogo } from "../utils/reportLogo";
@@ -19,7 +20,7 @@ export function AcademicReportCardPreview({ table, published, onClose, actions }
     let active = true;
     setLogo(""); setLogoError("");
     if (logoUrl) void prepareReportLogo(logoUrl).then(result => { if (active) setLogo(result.data); })
-      .catch(error => { if (active) setLogoError(error.message); });
+      .catch(error => { if (active) setLogoError(toERPUserMessage(error, "Permintaan belum dapat diproses. Silakan coba kembali.")); });
     return () => { active = false; };
   }, [logoUrl]);
   return <dialog ref={dialog} aria-label="Pratinjau rapor" onCancel={event => { event.preventDefault(); onClose(); }}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import type { SelectionPolicy } from "../lib/ppdbSelectionPreview";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 
@@ -32,7 +33,7 @@ export function PpdbSelectionDecisions({ rows, scope, actor, canRequest, canRevi
     setNextCursor(result.nextCursor || null);
     } finally { setLoading(false); }
   }
-  useEffect(() => { setDecisions([]); setNextCursor(null); setError(""); void reload().catch(e => setError(e.message)); }, [view]);
+  useEffect(() => { setDecisions([]); setNextCursor(null); setError(""); void reload().catch(e => setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali."))); }, [view]);
   async function save(payload: Record<string, unknown>) {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -42,7 +43,7 @@ export function PpdbSelectionDecisions({ rows, scope, actor, canRequest, canRevi
       setCandidate(""); setReason(""); setReviewReasons({});
       if (payload.action === "approve") onReviewed();
       await reload(); setMessage("Keputusan diperbarui.");
-    } catch (e: any) { setError(e.message || "Keputusan belum dapat disimpan."); } finally { setBusy(false); }
+    } catch (e: any) { setError(toERPUserMessage(e, "Keputusan belum dapat disimpan.")); } finally { setBusy(false); }
   }
   const eligible = (rows || []).filter(r => r.stage === "Interview" && r.rank !== null && r.score !== null);
   function submit(e: React.FormEvent) {
@@ -70,7 +71,7 @@ export function PpdbSelectionDecisions({ rows, scope, actor, canRequest, canRevi
     <div className="flex flex-wrap gap-2">
       {(["pending", "history"] as const).map(v => <button type="button" className={control} key={v} disabled={busy || loading}
         aria-pressed={view === v} onClick={() => setView(v)}>{v === "pending" ? "Menunggu" : "Riwayat"}</button>)}
-      <button type="button" className={control} disabled={busy || loading} onClick={() => void reload().catch(e => setError(e.message))}>Muat ulang</button>
+      <button type="button" className={control} disabled={busy || loading} onClick={() => void reload().catch(e => setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")))}>Muat ulang</button>
     </div>
     {decisions.map(d => <div key={d.id} className="space-y-2 border-t border-slate-200 py-2 text-sm dark:border-slate-700">
       <p><strong>{d.registration_id} · {d.name}</strong> · {outcomes[d.outcome]}{d.reserve_order ? " #" + d.reserve_order : ""} · {states[d.state]}</p>
@@ -86,6 +87,6 @@ export function PpdbSelectionDecisions({ rows, scope, actor, canRequest, canRevi
       </div>}
     </div>)}
     {nextCursor && <button type="button" className={control} disabled={busy || loading}
-      onClick={() => void reload(nextCursor).catch(e => setError(e.message))}>Muat berikutnya</button>}
+      onClick={() => void reload(nextCursor).catch(e => setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")))}>Muat berikutnya</button>}
   </section>;
 }

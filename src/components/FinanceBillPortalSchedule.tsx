@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 
 type Bill = { id: string; santriName: string; type: string; period: string; status: string; dueDate?: string | null };
@@ -16,7 +17,7 @@ export function FinanceBillPortalSchedule({ bills, timeZone, request }: {
   }, [request]);
   useEffect(() => { let active = true;
     void request("/api/finance/bill-portal").then(result => { if (active) setJobs(Array.isArray(result.jobs) ? result.jobs : []); })
-      .catch(error => { if (active) setMessage(error.message); });
+      .catch(error => { if (active) setMessage(toERPUserMessage(error, "Permintaan belum dapat diproses. Silakan coba kembali.")); });
     return () => { active = false; };
   }, [request]);
   async function act(payload: Record<string, unknown>) {
@@ -27,7 +28,7 @@ export function FinanceBillPortalSchedule({ bills, timeZone, request }: {
         ? result.scheduled ? `Terjadwal ${result.scheduled} notifikasi untuk akun Wali terkait.` : "Tidak ada penerima baru atau jadwal sudah tersedia."
         : `${result.cancelled || 0} notifikasi dibatalkan.`);
       await load();
-    } catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
+    } catch (error) { setMessage(toERPUserMessage(error, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setBusy(false); }
   }
   const field = "rounded-lg border border-slate-500/50 bg-transparent p-2 text-sm";
   const format = (date: string) => new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(date));
@@ -67,7 +68,7 @@ export function FinanceBillPortalSchedule({ bills, timeZone, request }: {
     {message && <p role="status" className="text-sm">{message}</p>}
     <div className="space-y-2">
       <div className="flex items-center justify-between"><h4 className="font-medium">Riwayat notifikasi</h4>
-        <button type="button" className={field} disabled={busy} onClick={() => { void load().catch(e => setMessage(e.message)); }}>Muat ulang</button></div>
+        <button type="button" className={field} disabled={busy} onClick={() => { void load().catch(e => setMessage(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali."))); }}>Muat ulang</button></div>
       {!jobs.length && <p className="text-sm text-slate-500">Belum ada jadwal.</p>}
       {jobs.map(j => <div key={j.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-500/30 py-2 text-sm">
         <span>{format(j.scheduled_at)} · Pengingat {j.occurrence + 1} · {labels[j.status] || j.status}</span>

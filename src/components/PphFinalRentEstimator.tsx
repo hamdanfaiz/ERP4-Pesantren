@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { estimateFinalRentTax } from "../lib/pphFinalRentEstimate";
 
 export function PphFinalRentEstimator({ onPrepare, prepareDisabled = false }: {
@@ -13,7 +14,7 @@ export function PphFinalRentEstimator({ onPrepare, prepareDisabled = false }: {
     event.preventDefault(); clear();
     if (!gross.trim()) return;
     try { setResult(estimateFinalRentTax(Number(gross), confirmed)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Simulasi belum dapat dihitung."); }
+    catch (e) { setError(toERPUserMessage(e, "Simulasi belum dapat dihitung.")); }
   };
   return <details className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Simulasi PPh final sewa tanah dan bangunan</summary>

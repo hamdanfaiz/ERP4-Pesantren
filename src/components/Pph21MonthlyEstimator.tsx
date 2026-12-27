@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { estimateAnnualPph21, estimateMonthlyPph21, PTKP_CATEGORIES, type PtkpStatus } from "../lib/pph21MonthlyEstimate";
 
 export function Pph21MonthlyEstimator() {
@@ -14,7 +15,7 @@ export function Pph21MonthlyEstimator() {
     clear();
     if (!ptkp || !period || !gross.trim()) return;
     try { setResult(estimateMonthlyPph21(Number(gross), ptkp, period)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Simulasi belum dapat dihitung."); }
+    catch (e) { setError(toERPUserMessage(e, "Simulasi belum dapat dihitung.")); }
   };
   return <details className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Simulasi PPh 21 bulanan</summary>
@@ -47,7 +48,7 @@ export function Pph21AnnualEstimator() {
     event.preventDefault(); clear();
     if (!ptkp || !net.trim() || !withheld.trim()) return;
     try { setResult(estimateAnnualPph21(Number(net), ptkp, Number(withheld), confirmed)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Simulasi belum dapat dihitung."); }
+    catch (e) { setError(toERPUserMessage(e, "Simulasi belum dapat dihitung.")); }
   };
   return <details className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Simulasi PPh 21 setahun</summary>

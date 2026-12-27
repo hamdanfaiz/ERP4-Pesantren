@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 
 type Preview = { fingerprint: string; total: number; existing: number; newCount: number; added: number };
 type Props = {
@@ -24,14 +25,14 @@ export function LmsClassEnrollment({ courses, classes, disabled, request, rule, 
       : "Nonaktifkan pendaftaran otomatis untuk kelas ini?")) return;
     setBusy(true); setError("");
     try { setRuleEnabled((await rule({ courseId, classId, enabled })).enabled); }
-    catch (cause) { setRuleEnabled(null); setError(cause instanceof Error ? cause.message : "Aturan belum dapat disimpan."); }
+    catch (cause) { setRuleEnabled(null); setError(toERPUserMessage(cause, "Aturan belum dapat disimpan.")); }
     finally { setBusy(false); }
   };
   const inspect = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true); setError(""); setPreview(null);
     try { setPreview(await request({ courseId, classId, apply: false })); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Pratinjau belum dapat dimuat."); }
+    catch (cause) { setError(toERPUserMessage(cause, "Pratinjau belum dapat dimuat.")); }
     finally { setBusy(false); }
   };
   const apply = async () => {
@@ -43,7 +44,7 @@ export function LmsClassEnrollment({ courses, classes, disabled, request, rule, 
       await onApplied(result.added);
     } catch (cause) {
       setPreview(null);
-      setError(cause instanceof Error ? cause.message : "Pendaftaran belum dapat disimpan.");
+      setError(toERPUserMessage(cause, "Pendaftaran belum dapat disimpan."));
     } finally { setBusy(false); }
   };
   return <form onSubmit={inspect} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { estimateMonthlyPph21, PTKP_CATEGORIES, type PtkpStatus } from "../lib/pph21MonthlyEstimate";
 
 export function PayrollPph21Assistant({ employees, selectedIds, onApply }: {
@@ -18,7 +19,7 @@ export function PayrollPph21Assistant({ employees, selectedIds, onApply }: {
     setResult(null); setError("");
     if (!employee || !selectedIds.includes(employee) || !ptkp || !period || !confirmed || !/^\d{1,14}$/.test(gross)) return;
     try { setResult(estimateMonthlyPph21(Number(gross), ptkp, period)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Estimasi belum dapat dihitung."); }
+    catch (e) { setError(toERPUserMessage(e, "Estimasi belum dapat dihitung.")); }
   }
   return <details className="rounded-lg border border-slate-300 p-3 dark:border-slate-700">
     <summary className="cursor-pointer font-semibold">Bantuan estimasi PPh 21</summary>
