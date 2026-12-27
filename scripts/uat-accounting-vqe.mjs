@@ -61,7 +61,8 @@ try {
       SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
       VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
       SUPABASE_FINANCE_RUNTIME_ENABLED: 'true', SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED: 'true',
-      SUPABASE_ACCOUNTING_RUNTIME_ENABLED: 'true', VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED: 'true' },
+      SUPABASE_ACCOUNTING_RUNTIME_ENABLED: 'true', VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED: 'true',
+      SUPABASE_DONATION_RUNTIME_ENABLED: 'true' },
   });
   const deadline = Date.now() + 90000;
   let ready = false;
@@ -81,6 +82,17 @@ try {
       headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}),
         ...(payload ? { 'Content-Type': 'application/json' } : {}) },
       ...(payload ? { body: JSON.stringify(payload) } : {}),
+    });
+    const body = await response.json().catch(() => ({}));
+    assert.equal(response.status, expected, path + ' HTTP ' + response.status + (body.error ? ': ' + body.error : ''));
+    return body;
+  }
+  async function donationApi(path, token, payload, expected = 200) {
+    const response = await fetch(origin + path, {
+      method: payload === undefined ? 'GET' : 'POST', redirect: 'error',
+      headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(payload === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
     });
     const body = await response.json().catch(() => ({}));
     assert.equal(response.status, expected, path + ' HTTP ' + response.status + (body.error ? ': ' + body.error : ''));
@@ -361,25 +373,33 @@ try {
   assert.ok(nextPeriod);
   const fund = (await mutate('mutations', maker, base({ action: 'create_fund', code: 'UAT-D', name: 'Dana uji',
     restriction: 'external', terms: 'Tujuan uji' }))).id;
-  const campaign = await admin.rpc('manage_donation_campaign', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
-    p_item: { action: 'create', title: 'Kampanye UAT Akuntansi', fundType: 'education', clientRequestId: randomUUID() } });
-  assert.ok(!campaign.error && campaign.data?.id, 'Kampanye uji gagal dibuat.');
-  const donation = await admin.rpc('record_donation', { p_tenant_id: t, p_actor_user_id: browserLogin.uid,
-    p_item: { campaignId: campaign.data.id, donorName: 'Donatur sintetis', amount: '125', paymentMethod: 'cash',
-      receivedAt: '2027-01-02T08:00:00+07:00', clientRequestId: randomUUID() } });
-  assert.ok(!donation.error && donation.data?.id, 'Donasi uji gagal dibuat.');
-  const rule = (await mutate('donation-mutations', maker, base({ action: 'create_rule', campaignId: campaign.data.id,
+  const campaign = await donationApi('/api/donation/campaigns', maker, { action: 'create',
+    title: 'Kampanye UAT Akuntansi', fundType: 'education', description: 'Data sintetis untuk UAT',
+    targetAmount: 0, endDate: null, status: 'active', clientRequestId: randomUUID() }, 201);
+  assert.ok(campaign.id, 'Kampanye uji gagal dibuat.');
+  const donor = await donationApi('/api/donation/donors', maker, { action: 'create',
+    fullName: 'Donatur sintetis UAT', donorType: 'community', status: 'active', clientRequestId: randomUUID() }, 201);
+  assert.ok(donor.id, 'Profil donatur uji gagal dibuat.');
+  const donationPayload = { donorId: donor.id, donorName: 'Donatur sintetis UAT', campaignId: campaign.id,
+    amount: 125, fundType: 'education', paymentMethod: 'cash', receivedAt: '2027-01-02T08:00:00+07:00',
+    clientRequestId: randomUUID() };
+  const donation = await donationApi('/api/donation/transactions', maker, donationPayload, 201);
+  assert.ok(donation.id, 'Donasi uji gagal dibuat.');
+  const donationReplay = await donationApi('/api/donation/transactions', maker, donationPayload, 201);
+  assert.equal(donationReplay.id, donation.id);
+  assert.equal(donationReplay.replayed, true);
+  const rule = (await mutate('donation-mutations', maker, base({ action: 'create_rule', campaignId: campaign.id,
     paymentMethod: 'cash', effectiveOn: '2027-01-01', debitAccountId: cash, creditAccountId: income,
     fundId: fund, rationale: 'Kebijakan uji sintetis' }))).id;
   await mutate('donation-mutations', maker, base({ action: 'approve_rule', id: rule }), 409);
   await mutate('donation-mutations', checker, base({ action: 'approve_rule', id: rule }));
   const donationJournal = (await mutate('donation-mutations', maker, base({ action: 'create_journal',
-    ruleId: rule, sourceId: donation.data.id }))).id;
-  await mutate('donation-mutations', maker, base({ action: 'create_journal', ruleId: rule, sourceId: donation.data.id }), 409);
+    ruleId: rule, sourceId: donation.id }))).id;
+  await mutate('donation-mutations', maker, base({ action: 'create_journal', ruleId: rule, sourceId: donation.id }), 409);
   await mutate('mutations', checker, base({ action: 'post_journal', id: donationJournal }));
   const donationPageQuery = 'donations?' + new URLSearchParams({ entity });
   const donationPage = await api(donationPageQuery, maker);
-  const postedReceipt = donationPage.receipts.find(receipt => receipt.id === donation.data.id);
+  const postedReceipt = donationPage.receipts.find(receipt => receipt.id === donation.id);
   assert.ok(postedReceipt, 'Penerimaan donasi tidak terbaca kembali dari API akuntansi.');
   assert.equal(Number(postedReceipt.amount), 125);
   assert.equal(postedReceipt.linked, true);
@@ -392,6 +412,42 @@ try {
   assert.equal(Number(donationReconciliation.groups[0].gross), 125);
   assert.equal(Number(donationReconciliation.groups[0].net), 125);
   assert.equal(donationReconciliation.rows[0].journalId, donationJournal);
+  const donationSnapshot = await donationApi('/api/donation/snapshot', maker);
+  const donorSummary = donationSnapshot.donors.find(item => item.id === donor.id);
+  const donationRecord = donationSnapshot.donations.find(item => item.id === donation.id);
+  assert.ok(donorSummary, 'Profil donatur tidak dibaca kembali melalui API modul.');
+  assert.equal(donorSummary.lifetime, 125);
+  assert.equal(donorSummary.count, 1);
+  assert.ok(donationRecord, 'Penerimaan donasi tidak dibaca kembali melalui API modul.');
+  assert.equal(donationRecord.amountExact, '125.00');
+  assert.equal(donationRecord.donorName, 'Donatur sintetis UAT');
+  const { buildDonationReceiptReport } = await tsImport('../src/lib/donationReceiptReport.ts', import.meta.url);
+  const donorReceiptReport = buildDonationReceiptReport(donationSnapshot.donations, '2027-01-01', '2027-01-31', 'Asia/Jakarta');
+  assert.equal(donorReceiptReport.count, 1);
+  assert.equal(donorReceiptReport.total, '125.00');
+  const foreignDonationSnapshot = await donationApi('/api/donation/snapshot', outsider);
+  assert.equal(foreignDonationSnapshot.donors.length, 0);
+  assert.equal(foreignDonationSnapshot.donations.length, 0);
+  assert.equal(foreignDonationSnapshot.summary.totalConfirmed, 0);
+  const limitedToken = await account(t);
+  const limitedId = userIds.at(-1);
+  const limitedProfile = await admin.from('profiles').update({ module_permissions: {
+    donation: true, 'donation.tab.overview': true, 'donation.tab.transactions': true,
+    'donation.tab.donors': false, 'donation.field.donor-identities': false,
+    'donation.field.donation-amounts': false, 'donation.field.receipt-identifiers': false,
+    'donation.field.transaction-notes': false, 'donation.field.campaign-financials': false,
+  } }).eq('tenant_id', t).eq('user_id', limitedId);
+  assert.ok(!limitedProfile.error, 'Pembatasan field uji gagal disimpan.');
+  const limitedSnapshot = await donationApi('/api/donation/snapshot', limitedToken);
+  assert.equal(limitedSnapshot.donors.length, 0);
+  const limitedDonation = limitedSnapshot.donations.find(item => item.id === donation.id);
+  assert.ok(limitedDonation, 'Baris penerimaan tanpa identitas masih harus tersedia untuk role terbatas.');
+  assert.equal(limitedDonation.donorName, 'Identitas dibatasi');
+  assert.equal(limitedDonation.amount, 0);
+  assert.equal(limitedDonation.receipt_number, '');
+  assert.equal(limitedSnapshot.summary.totalConfirmed, 0);
+  await donationApi('/api/donation/donors', limitedToken, { action: 'create', fullName: 'Tidak diizinkan',
+    donorType: 'community', status: 'active', clientRequestId: randomUUID() }, 403);
   const foreignDonationRead = await fetch(origin + '/api/erp/accounting/' + donationReconciliationQuery, {
     headers: { Authorization: 'Bearer ' + outsider }, redirect: 'error',
   });
