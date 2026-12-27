@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { formatTenantDateTime, normalizeTenantTimeZone, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 import { AlertCircle, CalendarDays, CheckCircle2, LifeBuoy, Loader2, Megaphone, MessageSquare, Paperclip, Plus, RefreshCw, Send, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
+import { pendingMutationIds } from "../utils/pendingMutationId";
 import { useAuth } from "../contexts/AuthContext";
 import { ERPFeatureStatus, ERPLoadingSkeleton } from "../components/ERPDesignSystem";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
@@ -175,7 +176,6 @@ export function SupabaseCommunicationHub() {
   const [migrationBusy, setMigrationBusy] = useState(false);
   const [ticketDraft, setTicketDraft] = useState({ subject: "", category: "Lainnya", description: "" });
   const ticketRequest = useRef<{ signature: string; id: string } | null>(null);
-  const ticketTransitionRequests = useRef(new Map<string, string>());
   const [online, setOnline] = useState(() => serviceIsOnline());
   const [messageDraft, setMessageDraft] = useState({ toUserId: "", body: "" });
   const [templateDraft, setTemplateDraft] = useState({ id: "", name: "", content: "" });
@@ -409,21 +409,21 @@ export function SupabaseCommunicationHub() {
 
   const transitionTicket = async (ticket: Ticket, status: string) => {
     if (!canTransitionTicket) { setError("Akun ini tidak memiliki izin mengubah status tiket."); return; }
-    const requestSignature = JSON.stringify([user?.tenantId || "", user?.uid || "", ticket.id, status]);
-    let clientRequestId = ticketTransitionRequests.current.get(requestSignature);
-    if (!clientRequestId) {
-      clientRequestId = crypto.randomUUID();
-      ticketTransitionRequests.current.set(requestSignature, clientRequestId);
-    }
     setBusy(true); setError(""); setNotice("");
     try {
+      const lease = await pendingMutationIds.acquire("communication:ticket-status", {
+        tenantId: user?.tenantId || "",
+        actorId: user?.uid || "",
+        ticketId: ticket.id,
+        status,
+      });
       await requestCommunication(`/api/communication/tickets/${encodeURIComponent(ticket.id)}/status`, {
         method: "POST",
-        body: JSON.stringify({ status, clientRequestId }),
+        body: JSON.stringify({ status, clientRequestId: lease.requestId }),
       });
-      setNotice(`Status tiket diperbarui: ${TICKET_STATUS_LABEL[status] || status}.`);
       await refreshOps();
-      ticketTransitionRequests.current.delete(requestSignature);
+      lease.clear();
+      setNotice(`Status tiket diperbarui: ${TICKET_STATUS_LABEL[status] || status}.`);
     } catch (cause: any) {
       setError(toERPUserMessage(cause, "Status tiket belum dapat diubah."));
     } finally { setBusy(false); }
