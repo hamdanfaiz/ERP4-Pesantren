@@ -149,11 +149,27 @@ try {
   assert.ok(course.id && courseReplay.id === course.id && courseReplay.alreadyApplied);
   await denied(await request('/api/lms/catalog/course', owner.token, 'POST',
     { item: { ...courseItem, title: 'Judul berbeda' } }), 'Changed course request rejected.', 409);
+  const otherTeacher = await makeAccount(owner, 'ustadz');
+  const otherInstructorCourse = await catalog('course', { ...courseItem, clientRequestId: randomUUID(),
+    title: 'Kursus Pengajar Lain', instructorUserId: otherTeacher.uid });
+  const draftCourse = await catalog('course', { ...courseItem, clientRequestId: randomUUID(),
+    title: 'Kursus Draf UAT', status: 'draft' });
   const module = await catalog('module', { clientRequestId: randomUUID(), courseId: course.id, title: 'Modul UAT' }, teacher.token);
   const material = await catalog('material', { clientRequestId: randomUUID(), courseId: course.id, moduleId: module.id,
     title: 'Materi UAT', type: 'text', body: 'Materi sintetis', durationSeconds: 120 }, teacher.token);
   const assignment = await catalog('assignment', { clientRequestId: randomUUID(), courseId: course.id, moduleId: module.id,
     title: 'Tugas UAT', instructions: 'Jawab secara sintetis', status: 'published', maxScore: 100 }, teacher.token);
+  const draftModule = await catalog('module', { clientRequestId: randomUUID(), courseId: draftCourse.id, title: 'Modul Draf UAT' }, teacher.token);
+  const draftMaterial = await catalog('material', { clientRequestId: randomUUID(), courseId: draftCourse.id, moduleId: draftModule.id,
+    title: 'Materi Draf UAT', type: 'text', body: 'Materi kursus yang belum terbit.' }, teacher.token);
+  const draftAssignment = await catalog('assignment', { clientRequestId: randomUUID(), courseId: draftCourse.id, moduleId: draftModule.id,
+    title: 'Tugas Kursus Draf', instructions: 'Tidak boleh diakses peserta.', status: 'published', maxScore: 100 }, teacher.token);
+  await catalog('enroll', { courseId: draftCourse.id, studentId }, owner.token);
+  const teacherScope = await json(await request('/api/lms/snapshot', teacher.token), 200, 'Instructor course scope.');
+  assert.ok(teacherScope.courses.some(row => row.id === course.id));
+  assert.ok(teacherScope.courses.some(row => row.id === draftCourse.id));
+  assert.ok(!teacherScope.courses.some(row => row.id === otherInstructorCourse.id));
+  assert.ok(teacherScope.courses.every(row => row.instructorUserId === teacher.uid));
   await denied(await request('/api/lms/catalog/enroll', teacher.token, 'POST',
     { item: { courseId: course.id, studentId } }), 'Teacher enrollment rejected.', 403);
   const classItem = { courseId: course.id, classId, apply: false };
@@ -220,6 +236,25 @@ try {
     { ...offlineSubmission, offlineScope: { tenantId: other.id, actorId: learner.uid } }), 'Wrong offline scope rejected.', 403);
   await denied(await request(`/api/lms/assignments/${assignment.id}/submissions`, learner.token, 'POST',
     { ...submission, responseText: 'Jawaban berubah' }), 'Changed submission rejected.', 409);
+  await denied(await request(`/api/lms/assignments/${draftAssignment.id}/submissions`, learner.token, 'POST',
+    { requestId: randomUUID(), responseText: 'Percobaan ke kursus draf', resourceUrl: '' }),
+    'Published assignment in an unpublished course is unavailable.', 403);
+  const expiredAssignment = await catalog('assignment', { clientRequestId: randomUUID(), courseId: course.id, moduleId: module.id,
+    title: 'Tugas Lewat Tenggat', instructions: 'Uji batas tenggat.', dueAt: '2000-01-01T00:00:00.000Z', allowLate: false,
+    status: 'published', maxScore: 100 }, teacher.token);
+  await denied(await request(`/api/lms/assignments/${expiredAssignment.id}/submissions`, learner.token, 'POST',
+    { requestId: randomUUID(), responseText: 'Percobaan setelah tenggat', resourceUrl: '' }),
+    'Expired assignment rejects late submission.', 409);
+  const lateAllowedAssignment = await catalog('assignment', { clientRequestId: randomUUID(), courseId: course.id, moduleId: module.id,
+    title: 'Tugas Lewat Tenggat dengan Izin', instructions: 'Uji kebijakan keterlambatan.', dueAt: '2000-01-01T00:00:00.000Z', allowLate: true,
+    status: 'published', maxScore: 100 }, teacher.token);
+  const lateAllowedSubmission = { requestId: randomUUID(), responseText: 'Pengumpulan terlambat diizinkan', resourceUrl: '' };
+  const lateAllowedResult = await json(await request(`/api/lms/assignments/${lateAllowedAssignment.id}/submissions`, learner.token,
+    'POST', lateAllowedSubmission), 201, 'Explicitly allowed late submission.');
+  const lateAllowedReplay = await json(await request(`/api/lms/assignments/${lateAllowedAssignment.id}/submissions`, learner.token,
+    'POST', lateAllowedSubmission), 201, 'Late submission replay.');
+  assert.equal(lateAllowedReplay.id, lateAllowedResult.id);
+  assert.equal(lateAllowedReplay.alreadyApplied, true);
   await denied(await request(`/api/lms/submissions/${submit.id}/grade`, learner.token, 'PATCH',
     { requestId: randomUUID(), score: 90, feedback: 'UAT' }), 'Student grading rejected.', 403);
   const grade = { requestId: randomUUID(), score: 90, feedback: 'Umpan balik UAT' };
@@ -230,13 +265,20 @@ try {
     { ...grade, requestId: randomUUID() }), 'Cross-tenant grading rejected.');
   const snapshot = await json(await request('/api/lms/snapshot', learner.token), 200, 'Student snapshot.');
   assert.ok(snapshot.courses.some((row) => row.id === course.id));
+  assert.ok(snapshot.courses.some((row) => row.id === automaticCourse.id));
+  assert.ok(!snapshot.courses.some((row) => row.id === otherInstructorCourse.id));
+  assert.ok(!snapshot.courses.some((row) => row.id === draftCourse.id));
+  assert.ok(!snapshot.courses.some((row) => row.modules?.some((courseModule) =>
+    courseModule.materials?.some((row) => row.id === draftMaterial.id))));
+  assert.ok(!snapshot.assignments.some((row) => row.id === draftAssignment.id));
   assert.ok(snapshot.notes.some((row) => row.id === savedNote.id));
   assert.equal(snapshot.progress.find((row) => row.materialId === material.id)?.positionSeconds, 80);
   assert.equal(snapshot.submissions.find((row) => row.id === submit.id)?.score, 90);
   const otherSnapshot = await json(await request('/api/lms/snapshot', other.token), 200, 'Other snapshot.');
   assert.equal(otherSnapshot.courses.length, 0);
-  console.log('VQE LMS UAT passed: catalog, enrollment, progress, notes, submissions, grading and isolation.');
+  console.log('VQE LMS UAT passed: catalog, instructor scope, published-course visibility, enrollment, progress, notes, deadline policy, submissions, grading and isolation.');
 } finally {
   server?.kill();
   await isolateSyntheticTenantFixture(admin, { tenantIds, userIds });
 }
+
