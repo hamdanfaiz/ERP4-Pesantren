@@ -120,6 +120,8 @@ try {
   const remaining = await call('/api/ga/assets-snapshot', token);
   assert.ok(remaining.inventory.some(item => item.id === equipment.id) && !remaining.inventory.some(item => item.id === ingredient.id),
     'Equipment remains in Facilities while the confirmed ingredient moves to Kitchen.');
+  assert.equal(remaining.movementCount, 1, 'Transferred Kitchen stock is removed from the Facilities movement count.');
+  assert.ok(remaining.movements.every(m => m.item_id === equipment.id), 'Facilities history only contains Facilities stock after transfer.');
   assert.ok((await call('/api/ga/kitchen', token)).inventory.some(item => item.id === ingredient.id && Number(item.quantity) === 5),
     'Transfer preserves the ingredient balance.');
   const recipe = await mutate({ action: 'recipe', name: 'Menu UAT', yield: 2, allergens: ['egg'], reviewed: true,
@@ -135,6 +137,12 @@ try {
   const snapshot = await call('/api/ga/kitchen', token);
   assert.equal(Number(snapshot.inventory.find(i => i.id === inventory.id).quantity), 4);
   assert.equal(snapshot.plans.find(p => p.id === plan.id).status, 'produced');
+  const facilitiesAfterProduction = await call('/api/ga/assets-snapshot', token);
+  assert.equal(facilitiesAfterProduction.movementCount, 1, 'Kitchen recipe production does not add Facilities movements.');
+  assert.ok(facilitiesAfterProduction.movements.every(m => m.item_id === equipment.id),
+    'Kitchen recipe production leaves the Facilities history on Facilities stock only.');
+  assert.equal(Number(facilitiesAfterProduction.inventory.find(item => item.id === equipment.id)?.quantity), 5,
+    'Kitchen recipe production does not change Facilities stock.');
   const actualPlan = await mutate({ action: 'plan', recipeId: recipe.id, date: '2026-12-22', meal: 'lunch', portions: 2 });
   const actual = { action: 'produce-actual', planId: actualPlan.id, actualPortions: 1,
     items: [{ itemId: inventory.id, quantity: 2 }], reason: 'Porsi aktual lebih sedikit' };
@@ -146,6 +154,12 @@ try {
   assert.equal(Number(actualSnapshot.inventory.find(i => i.id === inventory.id).quantity), 2);
   assert.equal(actualSnapshot.productions.find(p => p.planId === actualPlan.id).actualPortions, 1);
   assert.equal(actualSnapshot.productions.find(p => p.planId === actualPlan.id).reason, actual.reason);
+  const facilitiesAfterActualProduction = await call('/api/ga/assets-snapshot', token);
+  assert.equal(facilitiesAfterActualProduction.movementCount, 1, 'Actual Kitchen production does not add Facilities movements.');
+  assert.ok(facilitiesAfterActualProduction.movements.every(m => m.item_id === equipment.id),
+    'Actual Kitchen production leaves the Facilities history on Facilities stock only.');
+  assert.equal(Number(facilitiesAfterActualProduction.inventory.find(item => item.id === equipment.id)?.quantity), 5,
+    'Actual Kitchen production does not change Facilities stock.');
   assert.equal((await call('/api/ga/kitchen', outsider)).productions.length, 0);
   console.log('Dapur HTTP UAT passed: recipe, plan, stock, replay and tenant permissions.');
 } finally {
