@@ -96,3 +96,17 @@ Kombinasi tes mencakup perubahan visibilitas, urutan dan ukuran widget; simpan-b
 Pada head `acd01bb9e89eb4ead76fc9043ffa63fc60eda9a9`, [tes HTTP Document Center](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52128005698/job/161188178136) lulus untuk pembuatan/baca ulang surat, templat ber-field, hak pilih unit/penandatangan, proses review hingga disetujui, dan snapshot identitas/kop yang tetap sama setelah profil/unit asal berubah. [Tes browser laporan dan cetakan](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52128005698/job/161188178466) lulus untuk pratinjau surat dan PDF berkop yang mencantumkan identitas serta waktu persetujuan. Pemeriksaan RBAC browser terisolasi pada job database juga selesai sukses.
 
 Bukti itu menutup **gerbang pengembangan E-Office**. Hasil memakai tenant sintetis dan Supabase lokal CI; layout pada hosting, konfigurasi environment tujuan, dan penerimaan lembaga masih terbuka. Register kini mencatat **2/29 lulus pengembangan, 27/29 parsial, dan 0/29 diterima lembaga**. Workflow baru pada head dokumentasi `6e40f20` masih berjalan; hasil ini merujuk pada langkah-langkah yang sudah lulus di head `acd01bb`.
+
+## Verifikasi lanjutan CI dan preview Hostinger — head `a1eda86` (27 Desember 2026)
+
+Source pada head PR #623 `a1eda862fdc6916d5f3d7259a4f14ed4928fb465` menyertakan penguatan uji batas persediaan Kitchen dan alur jabatan pegawai HRIS. File tes di worktree Windows cocok persis dengan file pada head PR.
+
+- [Supabase database tests — run 52132283113](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52132283113) selesai sukses: build frontend/Firebase guard 147/147 langkah, database/migrasi/API auth/pgTAP 92/92, dan pemasangan NPM 7/7.
+- [PTSAS migration replay diagnostic — run 52132283065](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52132283065) selesai sukses pada Supabase lokal terisolasi, termasuk replay terhadap drift sintetis dan backup/restore sintetis.
+- Pemeriksaan Kitchen mencakup migrasi kategori dengan stok sintetis yang sudah ada, perencanaan menu, kebutuhan bahan, produksi terencana dan aktual, browser desktop/mobile, serta batas Kitchen/Facilities. Setelah transfer dan konsumsi bahan, jumlah, riwayat, serta mutasi persediaan Facilities harus tetap tidak berubah; alat/peralatan yang memang milik Facilities tetap dikelola di sana.
+- Pemeriksaan HRIS memastikan jabatan yang dibuat melalui API muncul pada snapshot formulir pegawai terbaru, tersimpan sebagai relasi pegawai, dan tidak dapat dibaca atau dipakai tenant lain. Uji ini dijalankan bersama rangkaian SDM dan isolasi tenant.
+- Rangkaian yang sama juga lulus pemeriksaan navigasi/tab semua modul, hierarki desktop/mobile, izin role/field/tab, dan pemulihan backup aplikasi pada data sintetis.
+
+Preview Hostinger PR #623 melayani commit `a1eda86`; halaman publik terbuka di browser. Ini membuktikan build preview dan halaman awal saja. Login serta simpan-baca tiap modul di preview belum diuji pada sesi ini.
+
+Semua tes CI di atas memakai Supabase lokal terisolasi dan data sintetis. VQE serta PTSAS Production tidak diubah. Pemeriksaan baca-saja sebelumnya tetap menunjukkan VQE belum mencatat migrasi Kitchen `20270815000000` dan `20270817000000`; karena itu tidak ada klaim bahwa skema live sudah siap atau sama dengan source. PR #623 masih draft dan belum merged. Register tetap **2/29 lulus pengembangan, 27/29 parsial, 0/29 diterima lembaga** karena kriteria penutupan lintas area dan penerimaan runtime/kelembagaan yang tertulis masih belum semuanya dibuktikan.
