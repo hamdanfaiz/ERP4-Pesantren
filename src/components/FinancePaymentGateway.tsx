@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { getAccessToken } from "../authSession";
 import { applySimulatedGatewayEvent, isVaBank, simulateVirtualAccount, VA_BANKS, type VaBank } from "../lib/paymentGateway";
+import { toERPUserMessage } from "../utils/userMessages";
 
 type Bill = { id: string; santriName: string; type: string; amount: number; paidAmount: number; status: string };
 type Payment = { id: string; billId: string; orderId: string; bank: VaBank; amount: number; state: string; virtualAccount: string | null; environment: string; lastCheckedAt?: string | null; checkFailures?: number };
@@ -12,7 +13,7 @@ async function api(path: string, body?: unknown) {
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}) });
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new Error(data?.error || "Layanan pembayaran belum dapat diproses.");
+  if (!response.ok || !data) throw new Error(toERPUserMessage(data?.error, "Layanan pembayaran belum dapat diproses."));
   return data;
 }
 export function FinancePaymentGateway({ bills, locked }: { bills: Bill[]; locked: boolean }) {
@@ -30,7 +31,7 @@ export function FinancePaymentGateway({ bills, locked }: { bills: Bill[]; locked
     void api("").then(async a => {
       const history = a.enabled ? await api("/payments") : [];
       if (active) { setAvailable(a); setPayments(history); }
-    }).catch(e => { if (active) setError(e.message); });
+    }).catch(e => { if (active) setError(toERPUserMessage(e, "Status pembayaran belum dapat dimuat.")); });
     return () => { active = false; };
   }, []);
   async function transact(path: string, body: unknown) {
@@ -38,7 +39,7 @@ export function FinancePaymentGateway({ bills, locked }: { bills: Bill[]; locked
     try {
       const payment: Payment = await api(path, body);
       setPayments(old => [payment, ...old.filter(p => p.id !== payment.id)]);
-    } catch (e) { setError(e instanceof Error ? e.message : "Pembayaran belum dapat diproses."); }
+    } catch (e) { setError(toERPUserMessage(e, "Pembayaran belum dapat diproses.")); }
     finally { setBusy(false); }
   }
   const eligible = bills.filter(b => b.status === "unpaid" && b.paidAmount === 0 && Number.isSafeInteger(b.amount) && b.amount > 0);
