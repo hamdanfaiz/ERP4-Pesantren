@@ -50,8 +50,17 @@ Seluruh 283 versi ledger VQE ditemukan dengan nama yang cocok di source. Tidak d
 
 ## Status penerimaan yang dihitung
 
-- Pengembangan: **3 dari 29 area (10,3%)** lulus gerbang pengembangan; 26/29 masih parsial.
+- Pengadaan dan Dapur kini juga memenuhi gerbang pengembangan pada CI source head yang lulus; source setelahnya pada commit `a9f1446` hanya mengubah dokumentasi.
+- Pengembangan: **5 dari 29 area (17,2%)** lulus gerbang pengembangan; 24/29 masih parsial.
 - Penerimaan lembaga: **0 dari 29 area (0%)** diterima.
 - Ini bukan persentase semua baris kode dan bukan persentase kesiapan deploy. Gerbang lintas area, environment tujuan, replay migrasi, dan UAT pemilik proses tetap perlu ditutup sebelum Goal V2 selesai.
+
+## Gerbang pengembangan Pengadaan dan Dapur
+
+Run [Supabase database tests](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52144924360) pada source head `4486b32` berstatus sukses. Commit `a9f1446` sesudahnya hanya berisi perubahan dokumentasi, sehingga source aplikasi yang diperiksa tidak berubah.
+
+- Pengadaan: CI menguji pemisahan requester/reviewer, izin, isolasi tenant, retry idempoten, persetujuan, penerbitan pesanan, penerimaan parsial dan akhir, pembaruan stok, serta PO diterima yang muncul sebagai rancangan utang Accounting tanpa posting otomatis.
+- Dapur: CI menguji referensi kategori Kitchen, stok Kitchen tidak tampil atau memengaruhi mutasi Facilities, transfer bahan dengan audit/idempotensi, peralatan tetap di Facilities, resep/menu, kebutuhan bahan, produksi terencana/aktual, penolakan lintas tenant/role, tinjauan alergen, serta cetak laporan pada lebar desktop dan mobile.
+- Kedua status hanya lulus pada gerbang pengembangan. Migrasi serta referensi Kitchen yang belum tercatat di VQE berarti runtime staging belum tervalidasi; tidak ada perubahan live dilakukan.
 
 Perubahan file register pada commit dokumentasi setelah source head tersebut belum tercakup dalam run CI di atas. Semua job setelah commit dokumentasi perlu dilihat ulang jika branch diperbarui.
