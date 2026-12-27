@@ -96,7 +96,7 @@ Pusat Komunikasi menyediakan pencatatan permintaan hak data dengan referensi int
 
 Perbandingan versi dan nama ledger VQE dengan nama berkas migrasi pada baseline `11558ea` menemukan 283 entri cocok dari 305 berkas. Ada 22 versi berkas yang belum tercatat, dari `20270731000000` hingga `20270821000000`. Tidak ditemukan versi ledger di luar daftar berkas pada perbandingan ini. Kecocokan nama belum membuktikan kesamaan DDL atau kelayakan penerapan berurutan.
 
-Pemeriksaan baca-saja terbaru membandingkan ledger proyek VQE `vqemuyzveuirlkvdggjd` dengan seluruh 333 file migrasi di branch PR saat ini. Ada 283 versi cocok, 50 versi source belum tercatat (rentang `20270731000000`–`20270917000000`), dan 0 versi ledger tambahan. Ini hanya pencocokan versi/nama, bukan perbandingan DDL atau bukti urutan penerapan aman. Tidak ada perubahan pada database.
+Pemeriksaan baca-saja pada 27 Desember 2026 membandingkan ledger VQE `vqemuyzveuirlkvdggjd` dengan 334 file migrasi pada head PR #623 `587a6d171a51ff52f577b2726cc9f1c9de2e49ff`. Ledger berisi 283 versi; 51 versi source belum tercatat, dari `20270731000000` hingga `20270918000000`. Tidak ditemukan versi ledger tambahan atau nama yang berbeda untuk versi bersama. Ini hanya pencocokan versi dan nama, bukan perbandingan DDL atau bukti urutan penerapan aman. Tidak ada perubahan pada database.
 
 Pemeriksaan katalog VQE `vqemuyzveuirlkvdggjd` secara baca-saja menemukan kolom `profiles.dashboard_layout` belum ada dan versi migrasi `20270821000000` belum tercatat. Pengaturan widget dari PR #562 belum siap diuji simpan–baca pada VQE saat pemeriksaan. Tidak ada perubahan database yang dilakukan.
 
