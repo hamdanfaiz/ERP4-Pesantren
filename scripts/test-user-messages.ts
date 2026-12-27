@@ -42,6 +42,12 @@ const guardedModuleFiles = [
   "src/contexts/AuthContext.tsx",
   "src/components/ImportPreviewModal.tsx",
   "src/components/PrintableCardsDialog.tsx",
+  "src/components/LetterPrintPreview.tsx",
+  "src/components/LetterTemplateManager.tsx",
+  "src/components/DocumentLetterDialog.tsx",
+  "src/components/FinancePaymentGateway.tsx",
+  "src/components/FinanceInstallmentForm.tsx",
+  "src/components/FinanceCashier.tsx",
 ];
 const rawServiceErrorSetter = /set[A-Za-z0-9_]+\(\s*[A-Za-z_$][\w$]*\s*(?:\?\.message|\.message|instanceof\s+Error)/;
 const rawServiceErrorToast = /show[A-Za-z0-9_]*Toast\([^)]*\b[A-Za-z_$][\w$]*(?:\?\.message|\.message)/;
