@@ -80,7 +80,7 @@ Nama berkas berikut merujuk lokasi di dalam arsip. Rute yang ditemukan membantu 
 | 24. Kesehatan | Ada · `src/server/supabaseHealthcare.ts`, `src/pages/SupabaseHealthcareManager.tsx` | Kunjungan dan data kesehatan tersedia. Periksa akses, retensi dan batas data medis sebelum integrasi. |
 | 25. Presensi & gate | Parsial · `src/server/supabaseBoardingAttendance.ts`, `src/server/supabaseAcademic.ts`, `src/server/supabaseHris.ts` | Kehadiran per domain tersedia. Integrasi perangkat dan log gerbang perlu uji perangkat serta alur izin. |
 | 26. Komunikasi & portal wali | Parsial · `src/server/communicationAnnouncements.ts`, `src/server/communicationEmail.ts`, `src/server/openWaGateway.ts` | Pengumuman, penjadwalan dan email tersedia. Kanal resmi, preferensi, status kirim dan penanganan gagal perlu verifikasi ujung ke ujung. |
-| 27. Integrasi | Parsial · `src/server/financePaymentGateway.ts`, `src/server/midtransVirtualAccount.ts`, `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md` | Adapter Midtrans VA tersedia dengan konfigurasi server. Penyedia tambahan, SSO dan integrasi pemerintah memerlukan kontrak serta uji sandbox. |
+| 27. Integrasi | Parsial · `src/server/financePaymentGateway.ts`, `src/server/midtransVirtualAccount.ts`, `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md` | Adapter dan simulator Midtrans VA tersedia di source. Pembayaran provider nyata dikeluarkan dari rilis awal dan harus tetap fail-closed. Aktivasi provider, SSO, serta integrasi pemerintah hanya dipertimbangkan pada tahap terpisah setelah ada kebutuhan, kontrak, dan uji sandbox yang disetujui. |
 | 28. Analitik & AI | Parsial · `src/utils/dashboardFinanceTrend.ts`, `src/pages/IntelligenceManager.tsx` | Tren dan proyeksi memiliki batas data. Verifikasi keluaran AI, sumber data dan akurasi sebelum mengaktifkan prediksi atau pencarian dokumen. |
 | 29. Helpdesk, audit & kepatuhan | Parsial · `src/server/communicationOps.ts`, `src/server/supabaseDocuments.ts`, `docs/active/00_PRODUCT/COMMERCIAL_READINESS.md` | Tiket dan audit perlu dipetakan ke retensi, permintaan hak subjek, review akses dan bukti kontrol. Sertifikasi memerlukan proses organisasi tersendiri. |
 
@@ -112,7 +112,7 @@ Nama berkas berikut merujuk lokasi di dalam arsip. Rute yang ditemukan membantu 
 ## 8. Keputusan yang memerlukan persetujuan
 
 1. Tentukan kanal komunikasi resmi, penyedia dan mekanisme persetujuan penerima. Lampiran mengutamakan WhatsApp Business API resmi, sementara source memiliki jalur OpenWA yang perlu ditinjau.
-2. Pilih integrasi pembayaran lanjutan setelah menilai adapter Midtrans yang ada, biaya, perjanjian merchant dan kebutuhan bank.
+2. Pembayaran melalui provider nyata dikeluarkan sementara dari rilis awal. Pertahankan adapter dan simulator tanpa kredensial aktif; pemilihan provider, biaya, perjanjian merchant, uji sandbox, webhook, rekonsiliasi, dan aktivasi memerlukan tahap serta persetujuan terpisah.
 3. Tentukan cakupan portal publik, model toko internal atau multi-penjual, dan prioritas reservasi serta dapur.
 4. Tetapkan kebutuhan on-premise, layanan LAN, target beban dan pemulihan. Bukti uji luring atau kapasitas tidak boleh disimpulkan dari daftar fitur.
 5. Setujui urutan tahap dan penanggung jawab sebelum implementasi. Perubahan skema, konfigurasi Production, dan peluncuran memerlukan proses persetujuan tersendiri.

@@ -2136,10 +2136,10 @@ const financeNavigation = buildFinanceNavigationSections({
 });
 assert.deepEqual(financeNavigation.map(({ id, group }) => [id, group]), [
   ["bills", "Tagihan"], ["waivers", "Tagihan"], ["reminders", "Tagihan"],
-  ["gateway", "Pembayaran"], ["cashier", "Pembayaran"], ["expenses", "Pengeluaran"],
+  ["cashier", "Pembayaran"], ["expenses", "Pengeluaran"],
   ["ledger", "Buku & Rekonsiliasi"], ["aging", "Laporan"], ["discounts", "Laporan"],
   ["student-statement", "Laporan"], ["collections", "Laporan"], ["references", "Pengaturan"],
-], "Finance navigation groups the real billing sections in product order");
+], "Finance hides the excluded payment gateway while grouping the real billing sections in product order");
 const limitedFinanceNavigation = buildFinanceNavigationSections({
   financeTabs: [{ id: "bills", label: "Tagihan" }], billSections: [{ id: "bills", label: "Daftar Tagihan" }],
   canShowCollections: false, isAdmin: false,

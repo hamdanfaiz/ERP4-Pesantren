@@ -58,8 +58,10 @@ Proyeksi memerlukan data historis yang cukup dan memiliki batas metode.
 2. Uji migrasi dengan transaksi sintetis dan dry-run di VQE sebelum penerapan
    yang disetujui. Pertahankan data dan jurnal lama.
 3. Tinjau kebijakan akuntansi, pajak, dan pemetaan sumber bersama pihak berwenang.
-4. Uji Midtrans dengan merchant sandbox yang sah. Jangan aktifkan pembayaran
-   produksi sebelum verifikasi dan persetujuan terpisah.
+4. Provider pembayaran nyata dikeluarkan dari rilis awal. Jangan jalankan atau
+   aktifkan koneksi merchant untuk rilis tersebut. Jika integrasi provider
+   disetujui pada tahap terpisah, uji sandbox yang sah, notifikasi, dan
+   rekonsiliasi sebelum aktivasi produksi.
 5. Tim pengelola Production meninjau rekonsiliasi migrasi, pemulihan cadangan,
    serta penerapan hosting. Penggabungan GitHub saja belum membuktikan langkah ini.
 

@@ -228,8 +228,8 @@ function Test() {
               throw Error("Finance mobile report categories");
             change(group, "Pembayaran");
             await pause();
-            if (optionLabels(section).join("|") !== "Gateway Pembayaran|Loket Pembayaran")
-              throw Error("Finance mobile payment categories");
+            if (optionLabels(section).join("|") !== "Loket Pembayaran")
+              throw Error("Finance manual payment categories stay available while the gateway is excluded");
             change(group, "Tagihan");
             await pause();
           }

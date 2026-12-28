@@ -13,7 +13,7 @@
 | Perbandingan fitur Akademu | `docs/active/00_PRODUCT/AKADEMU_CAPABILITY_AUDIT_2026-12-17.md` | Penelusuran mencakup halaman publik. Perilaku internal dan halaman yang tidak dapat diakses memerlukan demonstrasi. |
 | Ketahanan luring | `src/lib/offlineOutbox.ts`, `docs/active/05_ARCHITECTURE/OFFLINE_RESILIENCE.md` | Operasi yang didukung memakai antrean terikat akun dan pemeriksaan izin saat sinkronisasi. Posting keuangan tetap memerlukan koneksi. |
 | Analitik | `src/utils/dashboardFinanceTrend.ts`, `src/utils/dashboardDataQuality.ts`, `supabase/migrations/20270709000000_tahfidz_cohort_analytics.sql` | Proyeksi membutuhkan riwayat cukup dan mengikuti cakupan izin. |
-| Gateway Virtual Account | `src/server/midtransVirtualAccount.ts`, `src/components/FinancePaymentGateway.tsx`, `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md` | Simulator dan pengujian adaptor tersedia. Uji merchant sandbox sah dan persetujuan pembayaran produksi masih diperlukan. |
+| Gateway Virtual Account | `src/server/midtransVirtualAccount.ts`, `src/components/FinancePaymentGateway.tsx`, `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md` | Provider dan simulator dikeluarkan dari rilis awal; alur Finance manual tetap berlaku. Uji merchant sandbox hanya dilakukan bila integrasi provider disetujui sebagai tahap terpisah. |
 
 Panduan petugas tersedia di [Keuangan dan Akuntansi](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md).
 Ruang lingkup produk dicatat dalam [PRD](../02_PRODUCT/PRD.md).
@@ -31,5 +31,5 @@ Ruang lingkup produk dicatat dalam [PRD](../02_PRODUCT/PRD.md).
 
 1. Cocokkan ledger dan DDL Production dengan source, periksa cadangan serta hasil pemulihan, lalu tinjau rencana migrasi sebelum menjalankan perubahan.
 2. Tinjau kebijakan pelaporan, pajak, pemetaan akun, saldo awal dan transaksi sumber bersama akuntan serta petugas pajak.
-3. Uji notifikasi, rekonsiliasi dan kasus gagal dengan merchant Midtrans sandbox yang sah sebelum mengaktifkan pembayaran produksi.
+3. Jangan aktifkan provider pembayaran untuk rilis awal. Jika pemilik produk menyetujui tahap integrasi terpisah, uji notifikasi, rekonsiliasi dan kasus gagal dengan merchant sandbox yang sah sebelum aktivasi produksi.
 4. Verifikasi konfigurasi hosting, izin, pemulihan, dan alur pengguna pada lingkungan tujuan sebelum menyatakan siap digunakan untuk transaksi riil.

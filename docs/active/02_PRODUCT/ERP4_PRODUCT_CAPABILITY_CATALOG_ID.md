@@ -220,7 +220,7 @@ Sumber [panduan pengadaan](../10_MODULES/PROCUREMENT.md), [alur pengadaan](../10
 
 ### Integrasi pembayaran
 
-Pada instalasi yang dikonfigurasi, petugas dapat meninjau pembayaran Virtual Account dan mencocokkan hasilnya dengan tagihan. Simulator membantu demonstrasi tanpa menghubungi bank. Penyedia pembayaran memerlukan perjanjian, kredensial server dan verifikasi notifikasi.
+Adapter Midtrans dan simulator Virtual Account tersedia di source, tetapi provider nyata dan menu gateway dikeluarkan dari rilis awal. Pembayaran pada rilis awal memakai alur Finance manual. Integrasi provider memerlukan keputusan tahap, perjanjian, kredensial server, uji sandbox dan verifikasi notifikasi sebelum dapat ditawarkan.
 
 Sumber `src/server/financePaymentGateway.ts`, `src/server/midtransVirtualAccount.ts`, [panduan pembayaran](../10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md).
 
@@ -320,7 +320,7 @@ Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi p
 | Area | Dasar yang sudah ada | Pengembangan yang dapat direncanakan | Syarat sebelum ditawarkan |
 |---|---|---|---|
 | Pengingat lintas kanal | Pengingat tagihan, pengumuman, riwayat email dan jalur pesan tersedia. | Preferensi penerima per kanal, penjadwalan, status gagal dan pengiriman ulang lintas kanal. | Pilih kanal resmi, persetujuan penerima dan uji pengiriman tanpa duplikasi. |
-| Pembayaran tambahan | Adapter Virtual Account dan alur rekonsiliasi tersedia. | Tambah penyedia atau metode pembayaran sesuai kebutuhan lembaga. | Perjanjian penyedia, uji sandbox, verifikasi notifikasi dan rekonsiliasi. |
+| Pembayaran tambahan | Adapter Virtual Account ada di source, tetapi gateway provider dan simulator tidak ditawarkan pada rilis awal. Alur pembayaran manual Finance tetap tersedia. | Pertimbangkan integrasi provider pada tahap terpisah jika lembaga menetapkan kebutuhan dan penyedia. | Persetujuan cakupan, perjanjian penyedia, uji sandbox, verifikasi notifikasi, rekonsiliasi, dan keputusan aktivasi. |
 | Identitas dan LMS eksternal | Akun ERP4, LMS, kelas dan peserta tersedia. | SSO atau pertukaran data dengan Moodle dan penyedia identitas yang disetujui. | Sepakati pemetaan akun, peran, kelas, pencabutan akses dan penanganan konflik. |
 | Ekosistem pendidikan | Jadwal, kelas, penilaian dan alur publikasi rapor tersedia. | Perluasan sinkronisasi peserta dan perubahan jadwal lintas sistem. | Uji perubahan jadwal, penugasan pengajar dan konsistensi peserta. |
 | Ujian dan perangkat | Bank soal, penugasan serta penyimpanan jawaban CBT tersedia. | Dukungan perangkat atau jaringan lokal untuk kebutuhan ujian tertentu. | Tentukan perangkat, kapasitas, keamanan dan skenario putus sambung. |

@@ -12,7 +12,6 @@ const billSectionGroups: Record<string, string> = {
 };
 
 function financeTabGroup(id: string) {
-  if (id === "gateway") return "Pembayaran";
   if (id === "ledger") return "Buku & Rekonsiliasi";
   if (id === "expenses") return "Pengeluaran";
   return "Tagihan";
@@ -31,7 +30,7 @@ export function buildFinanceNavigationSections({
   isAdmin: boolean;
 }): Array<FinanceNavigationItem & { group: string }> {
   const sections = [
-    ...financeTabs.flatMap(item => item.id === "bills"
+    ...financeTabs.filter(item => item.id !== "gateway").flatMap(item => item.id === "bills"
       ? billSections.map(section => ({ ...section, group: billSectionGroups[section.id] || "Tagihan" }))
       : [{ ...item, group: financeTabGroup(item.id) }]),
     ...(canShowCollections ? [{ id: "collections", label: "Laporan Penerimaan", group: "Laporan" }] : []),
