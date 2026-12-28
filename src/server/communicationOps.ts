@@ -75,7 +75,19 @@ export async function listCommunicationPrivacyRequests(tenantId: string, actor: 
     .select("request_id,status,actor_user_id,created_at").eq("tenant_id", tenant)
     .in("request_id", rows.map(row => row.id)).order("created_at").order("id") : { data: [], error: null };
   if (events.error) mapRpcError(events.error);
-  return { requests: rows.map(row => ({ ...row, events: (events.data || []).filter(event => event.request_id === row.id) })),
+  const actorIds = [...new Set((events.data || []).map(event => event.actor_user_id))];
+  const actors = actorIds.length ? await client().from("profiles").select("user_id,display_name,role")
+    .eq("tenant_id", tenant).in("user_id", actorIds) : { data: [], error: null };
+  if (actors.error) mapRpcError(actors.error);
+  const actorById = new Map((actors.data || []).map(profile => [profile.user_id, profile]));
+  return { requests: rows.map(row => ({ ...row, events: (events.data || []).filter(event => event.request_id === row.id)
+    .map(event => {
+      const actorProfile = actorById.get(event.actor_user_id);
+      return { status: event.status, created_at: event.created_at,
+        actorDisplayName: String(actorProfile?.display_name || "").trim() || "Pengguna berizin",
+        actorRole: actorProfile?.role === "super_admin" ? "Super Admin"
+          : actorProfile?.role === "admin" ? "Admin" : "Pengguna berizin" };
+    }) })),
     hasMore: (result.data || []).length > 100 };
 }
 

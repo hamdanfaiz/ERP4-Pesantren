@@ -332,6 +332,10 @@ async function main() {
     assert.equal(verifiedReadback?.status, 'verified', 'Privacy status is persisted');
     assert.deepEqual(verifiedReadback?.events.map(row => row.status), ['received', 'verified'],
       'Privacy status history is returned in order');
+    assert.ok(verifiedReadback?.events.every(row => row.actorDisplayName === 'UAT admin' && row.actorRole === 'Admin'),
+      'Privacy history presents the authorized actor name and role');
+    assert.ok(verifiedReadback?.events.every(row => !Object.hasOwn(row, 'actor_user_id')),
+      'Privacy API does not expose raw actor UUIDs to the client');
     const privacyAudit = await admin.from('communication_privacy_request_events')
       .select('actor_user_id,status').eq('tenant_id', tenant).eq('request_id', privacyCreated.id).order('created_at').order('id');
     assert.equal(privacyAudit.error, null, 'Privacy request audit read');

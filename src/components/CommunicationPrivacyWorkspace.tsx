@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toERPUserMessage } from "../utils/userMessages";
 import { getAccessToken } from "../authSession";
 
-type Event = { status: string; actor_user_id: string; created_at: string };
+type Event = { status: string; actorDisplayName: string; actorRole: string; created_at: string };
 type Request = { id: string; case_reference: string; request_type: string; status: string; created_at: string; events: Event[] };
 const types: Record<string, string> = {
   access: "Akses", correction: "Koreksi", deletion: "Penghapusan", withdrawal: "Penarikan persetujuan", other: "Lainnya",
@@ -97,7 +97,7 @@ export function CommunicationPrivacyWorkspace() {
       </div>
       <details className="text-sm text-slate-600 dark:text-slate-300"><summary>Riwayat perubahan</summary>
         <ul className="mt-2 space-y-1">{row.events.map((event, i) => <li key={i}>
-          {statuses[event.status]} · {new Date(event.created_at).toLocaleString("id-ID")} · {event.actor_user_id}
+          {statuses[event.status]} · {new Date(event.created_at).toLocaleString("id-ID")} · {event.actorDisplayName} ({event.actorRole})
         </li>)}</ul>
       </details>
     </article>)}
