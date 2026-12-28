@@ -108,7 +108,7 @@ try {
   server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { cwd: process.cwd(), windowsHide: true,
     stdio: 'ignore', env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'development',
       SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
-      SUPABASE_LMS_RUNTIME_ENABLED: 'true' } });
+      SUPABASE_LMS_RUNTIME_ENABLED: 'true', SUPABASE_ACADEMIC_RUNTIME_ENABLED: 'true' } });
   const deadline = Date.now() + 60000;
   let ready = false;
   while (Date.now() < deadline && server.exitCode === null) {
@@ -153,6 +153,35 @@ try {
   const otherTeacher = await makeAccount(owner, 'ustadz');
   const otherInstructorCourse = await catalog('course', { ...courseItem, clientRequestId: randomUUID(),
     title: 'Kursus Pengajar Lain', instructorUserId: otherTeacher.uid });
+  const schedule = await admin.from('academic_records').insert({ tenant_id: owner.id, kind: 'schedule',
+    teacher_user_id: otherTeacher.uid, record_data: { subject: 'Jadwal Kursus UAT', className: 'VII',
+      day: 'Senin', time: '08:00 - 09:00', teacherName: 'UAT LMS Ustadz' },
+    created_by: owner.uid, updated_by: owner.uid }).select('id,updated_at').single();
+  assert.equal(schedule.error, null, 'Synthetic academic schedule creation.');
+  const scheduleOptions = await json(await request('/api/academic/records?kind=schedule', owner.token), 200,
+    'Academic schedule options for LMS.');
+  assert.ok(scheduleOptions.records.some(row => row.id === schedule.data.id),
+    'LMS integration can read the tenant-owned academic schedule.');
+  const scheduleLink = await catalog('instructor-link', { courseId: course.id, operation: 'enable',
+    scheduleId: schedule.data.id, expectedUpdatedAt: schedule.data.updated_at }, owner.token, 200);
+  assert.equal(scheduleLink.link?.state, 'active', 'Schedule-to-course link is persisted.');
+  const linkedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
+    'LMS snapshot after linking academic schedule.');
+  assert.equal(linkedSnapshot.courses.find(row => row.id === course.id)?.instructorUserId, otherTeacher.uid,
+    'Linked schedule instructor is projected into the LMS course.');
+  const scheduleTeacherUpdate = await admin.from('academic_records').update({ teacher_user_id: teacher.uid,
+    updated_by: owner.uid }).eq('tenant_id', owner.id).eq('id', schedule.data.id);
+  assert.equal(scheduleTeacherUpdate.error, null, 'Synthetic schedule teacher update.');
+  const synchronizedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
+    'LMS snapshot after schedule instructor change.');
+  assert.equal(synchronizedSnapshot.courses.find(row => row.id === course.id)?.instructorUserId, teacher.uid,
+    'Academic schedule instructor changes synchronize into the linked LMS course.');
+  const unlinked = await catalog('instructor-link', { courseId: course.id, operation: 'disable' }, owner.token, 200);
+  assert.equal(unlinked.link, null, 'Schedule link can be removed.');
+  const unlinkedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
+    'LMS snapshot after unlinking academic schedule.');
+  assert.equal(unlinkedSnapshot.courses.find(row => row.id === course.id)?.instructorUserId, teacher.uid,
+    'Unlinking preserves the current course instructor.');
   const draftCourse = await catalog('course', { ...courseItem, clientRequestId: randomUUID(),
     title: 'Kursus Draf UAT', status: 'draft' });
   const module = await catalog('module', { clientRequestId: randomUUID(), courseId: course.id, title: 'Modul UAT' }, teacher.token);
@@ -287,7 +316,7 @@ try {
   assert.equal(snapshot.submissions.find((row) => row.id === submit.id)?.score, 90);
   const otherSnapshot = await json(await request('/api/lms/snapshot', other.token), 200, 'Other snapshot.');
   assert.equal(otherSnapshot.courses.length, 0);
-  console.log('VQE LMS UAT passed: catalog, instructor scope, published-course visibility, enrollment, progress, notes, deadline policy, submissions, grading and isolation.');
+  console.log('VQE LMS UAT passed: catalog, schedule-to-instructor integration, per-account tab filtering, course scope, enrollment, progress, notes, deadline policy, submissions, grading and isolation.');
 } finally {
   server?.kill();
   await isolateSyntheticTenantFixture(admin, { tenantIds, userIds });
