@@ -77,7 +77,7 @@ async function makeStudent(tenant) {
 }
 
 
-async function makeAccount(tenant, role, linkedSantriId) {
+async function makeAccount(tenant, role, linkedSantriId, modulePermissions = {}) {
   const suffix = randomUUID().slice(0, 12);
   const email = `lms-${suffix}@example.test`;
   const password = `Uat-${randomUUID()}-Aa1!`;
@@ -86,7 +86,7 @@ async function makeAccount(tenant, role, linkedSantriId) {
   const uid = created.data.user.id;
   userIds.push(uid);
   const profile = await admin.from('profiles').insert({ user_id: uid, tenant_id: tenant.id, email,
-    display_name: `UAT LMS ${role}`, role, status: 'active', module_permissions: {},
+    display_name: `UAT LMS ${role}`, role, status: 'active', module_permissions: modulePermissions,
     ...(linkedSantriId ? { linked_santri_id: linkedSantriId } : {}) });
   if (profile.error) throw new Error('Synthetic profile creation failed.');
   const auth = createClient(url, anonKey, options);
@@ -101,6 +101,7 @@ try {
   const teacher = await makeAccount(owner, 'ustadz');
   const { studentId, gradeId, classId } = await makeStudent(owner);
   const learner = await makeAccount(owner, 'santri', studentId);
+  const restrictedTeacher = await makeAccount(owner, 'ustadz', undefined, { 'lms.tab.submissions': false });
   const other = await makeTenant();
   const port = await availablePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -264,6 +265,13 @@ try {
   await json(await request(`/api/lms/submissions/${submit.id}/grade`, teacher.token, 'PATCH', grade), 200, 'Grade saved.');
   const regrade = await json(await request(`/api/lms/submissions/${submit.id}/grade`, teacher.token, 'PATCH', grade), 200, 'Grade replay.');
   assert.equal(regrade.alreadyApplied, true);
+  const restrictedTeacherSnapshot = await json(await request('/api/lms/snapshot', restrictedTeacher.token), 200,
+    'Per-account submissions-tab override snapshot.');
+  assert.equal(restrictedTeacherSnapshot.submissions.length, 0,
+    'A per-account tab deny removes submission data from the server response.');
+  await denied(await request(`/api/lms/submissions/${submit.id}/grade`, restrictedTeacher.token, 'PATCH',
+    { requestId: randomUUID(), score: 91, feedback: 'Izin tab dinonaktifkan.' }),
+    'Per-account submissions-tab deny rejects grading.', 403);
   await denied(await request(`/api/lms/submissions/${submit.id}/grade`, other.token, 'PATCH',
     { ...grade, requestId: randomUUID() }), 'Cross-tenant grading rejected.');
   const snapshot = await json(await request('/api/lms/snapshot', learner.token), 200, 'Student snapshot.');
