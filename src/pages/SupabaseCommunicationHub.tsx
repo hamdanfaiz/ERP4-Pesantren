@@ -76,6 +76,17 @@ type Ticket = {
   requestedByName: string;
   resolvedAt: string | null;
   createdAt: string;
+  events: TicketEvent[];
+};
+
+type TicketEvent = {
+  id: string;
+  eventType: "created" | "status_changed";
+  fromStatus: string | null;
+  toStatus: string;
+  actorDisplayName: string;
+  actorRole: string;
+  createdAt: string;
 };
 
 type DirectMessage = {
@@ -565,7 +576,17 @@ export function SupabaseCommunicationHub() {
       {effectiveTab === "helpdesk" && <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
           {opsLoading ? <div className="p-4"><ERPLoadingSkeleton variant="list" label="Memuat tiket…" rows={4} /></div>
-            : tickets.length ? <div className="divide-y divide-slate-200 dark:divide-slate-800">{tickets.map((ticket) => <article key={ticket.id} className="p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white"><LifeBuoy className="h-4 w-4 text-indigo-600" />{ticket.subject}</div><p className="mt-1 text-xs text-slate-500">{ticket.requestedByName} · {ticket.category} · {new Date(ticket.createdAt).toLocaleString("id-ID")}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TICKET_STATUS_LABEL[ticket.status] || ticket.status}</span></div><p className="mt-3 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{ticket.description}</p>{canTransitionTicket && ticket.status !== "closed" && <div className="mt-3 flex flex-wrap gap-2">{ticket.status === "open" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "in_progress")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Proses</button>}{["open", "in_progress"].includes(ticket.status) && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "resolved")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Selesaikan</button>}{ticket.status === "resolved" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "closed")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Tutup</button>}</div>}</article>)}</div>
+            : tickets.length ? <div className="divide-y divide-slate-200 dark:divide-slate-800">{tickets.map((ticket) => <article key={ticket.id} className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white"><LifeBuoy className="h-4 w-4 text-indigo-600" />{ticket.subject}</div><p className="mt-1 text-xs text-slate-500">{ticket.requestedByName} · {ticket.category} · {new Date(ticket.createdAt).toLocaleString("id-ID")}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TICKET_STATUS_LABEL[ticket.status] || ticket.status}</span></div>
+              <p className="mt-3 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{ticket.description}</p>
+              {canTransitionTicket && ticket.status !== "closed" && <div className="mt-3 flex flex-wrap gap-2">{ticket.status === "open" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "in_progress")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Proses</button>}{["open", "in_progress"].includes(ticket.status) && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "resolved")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Selesaikan</button>}{ticket.status === "resolved" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "closed")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Tutup</button>}</div>}
+              {ticket.events.length > 0 && <details className="mt-3 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700"><summary className="cursor-pointer font-medium text-slate-700 dark:text-slate-200">Riwayat tiket ({ticket.events.length})</summary><ol className="mt-2 space-y-2 border-l border-slate-200 pl-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">{ticket.events.map((event) => {
+                const toLabel = TICKET_STATUS_LABEL[event.toStatus] || "Status tercatat";
+                const fromLabel = event.fromStatus ? TICKET_STATUS_LABEL[event.fromStatus] || "Status sebelumnya" : "";
+                const change = event.eventType === "created" ? `Tiket dibuat · ${toLabel}` : `${fromLabel} → ${toLabel}`;
+                return <li key={event.id}><span className="font-medium text-slate-800 dark:text-slate-100">{change}</span><span className="mt-0.5 block">{new Date(event.createdAt).toLocaleString("id-ID")} · {event.actorDisplayName} ({event.actorRole})</span></li>;
+              })}</ol></details>}
+            </article>)}</div>
             : <div className="p-10 text-center text-sm text-slate-500">Belum ada tiket bantuan.</div>}
         </div>
         {canCreateTicket && <form onSubmit={(event) => void submitTicket(event)} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

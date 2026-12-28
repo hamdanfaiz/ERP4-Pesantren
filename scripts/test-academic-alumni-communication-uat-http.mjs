@@ -266,6 +266,10 @@ async function main() {
     await call(santri, '/api/communication/ops', undefined, 403);
     const teacherOps = await call(teacher, '/api/communication/ops', undefined, 200);
     assert.deepEqual(teacherOps.tickets.map(row => row.id), [teacherTicket.id], 'Ustadz sees only own ticket');
+    assert.equal(teacherOps.tickets[0].events.length, 1, 'Requester sees the creation event for their own ticket');
+    assert.equal(teacherOps.tickets[0].events[0].actorDisplayName, 'UAT ustadz', 'Ticket history shows a tenant-scoped actor name');
+    assert.equal(teacherOps.tickets[0].events[0].actorRole, 'Ustadz', 'Ticket history shows a safe role label');
+    assert.equal(Object.hasOwn(teacherOps.tickets[0].events[0], 'actor_user_id'), false, 'Raw actor UUID is not returned to the client');
     const waliOps = await call(wali, '/api/communication/ops', undefined, 200);
     assert.deepEqual(waliOps.tickets.map(row => row.id), [waliTicket.id], 'Wali sees only own ticket');
     const ticketScope = { tenantId: tenant, actorId: manager.uid };
@@ -288,7 +292,13 @@ async function main() {
     await call(wali, transitionPath, { status: 'resolved', clientRequestId: randomUUID() }, 403);
     await call(foreign, transitionPath, { status: 'resolved', clientRequestId: randomUUID() }, 404);
     const ops = await call(manager, '/api/communication/ops', undefined, 200);
-    assert.ok(ops.tickets.some(row => row.id === ticketCreated.id && row.status === 'in_progress'), 'Ticket readback');
+    const managedTicket = ops.tickets.find(row => row.id === ticketCreated.id);
+    assert.ok(managedTicket && managedTicket.status === 'in_progress', 'Ticket readback');
+    assert.deepEqual(managedTicket.events.map(event => event.eventType), ['created', 'status_changed'], 'Admin reads the full status history for a visible ticket');
+    assert.deepEqual(managedTicket.events.map(event => event.toStatus), ['open', 'in_progress'], 'Ticket status history has stable from/to labels');
+    assert.equal(managedTicket.events[1].actorDisplayName, 'UAT admin', 'Ticket transition history identifies the operator');
+    assert.equal(managedTicket.events[1].actorRole, 'Admin', 'Ticket transition history labels the operator role');
+    assert.equal(Object.hasOwn(managedTicket.events[1], 'actor_user_id'), false, 'Raw actor UUID is not returned to the client');
     assert.ok(ops.tickets.some(row => row.id === teacherTicket.id) && ops.tickets.some(row => row.id === waliTicket.id),
       'Admin with roster access sees submitted tickets');
     const transitionAudit = await admin.from('communication_ticket_events')

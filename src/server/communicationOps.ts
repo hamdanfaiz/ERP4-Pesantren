@@ -61,6 +61,24 @@ function requirePrivacyAccess(actor: StoredUserProfile) {
   }
 }
 
+function communicationActorRoleLabel(value: unknown): string {
+  const role = String(value || "").trim().toLowerCase().replace(/[ -]+/g, "_");
+  const labels: Record<string, string> = {
+    admin: "Admin",
+    super_admin: "Super Admin",
+    superadmin: "Super Admin",
+    ustadz: "Ustadz",
+    teacher: "Ustadz",
+    santri: "Santri",
+    wali: "Wali Santri",
+    wali_santri: "Wali Santri",
+    walisantri: "Wali Santri",
+    pegawai: "Pegawai",
+    staff: "Pegawai",
+  };
+  return labels[role] || "Pengguna berizin";
+}
+
 export async function listCommunicationPrivacyRequests(tenantId: string, actor: StoredUserProfile, offset: number) {
   requirePrivacyAccess(actor);
   const tenant = await resolveTenantUuid(tenantId);
@@ -85,8 +103,7 @@ export async function listCommunicationPrivacyRequests(tenantId: string, actor: 
       const actorProfile = actorById.get(event.actor_user_id);
       return { status: event.status, created_at: event.created_at,
         actorDisplayName: String(actorProfile?.display_name || "").trim() || "Pengguna berizin",
-        actorRole: actorProfile?.role === "super_admin" ? "Super Admin"
-          : actorProfile?.role === "admin" ? "Admin" : "Pengguna berizin" };
+        actorRole: communicationActorRoleLabel(actorProfile?.role) };
     }) })),
     hasMore: (result.data || []).length > 100 };
 }
@@ -161,6 +178,37 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
   if (templatesResult.error || ticketsResult.error || messagesResult.error || profilesResult.error) {
     throw new CommunicationStoreError(503, "Data operasional komunikasi belum dapat dimuat.");
   }
+  const ticketRows = (ticketsResult.data || []) as Row[];
+  const ticketIds = ticketRows.map((item) => String(item.id));
+  const ticketEventsResult = ticketIds.length ? await client().from("communication_ticket_events")
+    .select("id,ticket_id,event_type,actor_user_id,details,created_at")
+    .eq("tenant_id", tenantUuid).in("ticket_id", ticketIds).order("created_at").order("id")
+    : { data: [], error: null };
+  if (ticketEventsResult.error) throw new CommunicationStoreError(503, "Riwayat tiket belum dapat dimuat.");
+  const ticketActorIds = [...new Set((ticketEventsResult.data || []).map((event) => event.actor_user_id))];
+  const ticketActorsResult = ticketActorIds.length ? await client().from("profiles")
+    .select("user_id,display_name,role").eq("tenant_id", tenantUuid).in("user_id", ticketActorIds)
+    : { data: [], error: null };
+  if (ticketActorsResult.error) throw new CommunicationStoreError(503, "Nama petugas pada riwayat tiket belum dapat dimuat.");
+  const ticketActorById = new Map((ticketActorsResult.data || []).map((profile) => [profile.user_id, profile]));
+  const ticketEventsByTicket = new Map<string, Row[]>();
+  for (const event of ticketEventsResult.data || []) {
+    const ticketId = String(event.ticket_id);
+    const details = event.details && typeof event.details === "object" && !Array.isArray(event.details) ? event.details : {};
+    const actorProfile = ticketActorById.get(event.actor_user_id);
+    const projected = {
+      id: String(event.id),
+      eventType: event.event_type === "created" ? "created" : "status_changed",
+      fromStatus: typeof details.from === "string" ? details.from : null,
+      toStatus: typeof details.to === "string" ? details.to : typeof details.status === "string" ? details.status : "",
+      actorDisplayName: String(actorProfile?.display_name || "").trim() || "Pengguna berizin",
+      actorRole: communicationActorRoleLabel(actorProfile?.role),
+      createdAt: String(event.created_at),
+    };
+    const current = ticketEventsByTicket.get(ticketId) || [];
+    current.push(projected);
+    ticketEventsByTicket.set(ticketId, current);
+  }
   const templates = canReadTemplates ? ((templatesResult.data || []) as Row[])
     .map((item) => ({
       id: String(item.id),
@@ -179,7 +227,7 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
     }));
   return {
     templates,
-    tickets: ((ticketsResult.data || []) as Row[]).map((item) => ({
+    tickets: ticketRows.map((item) => ({
       id: String(item.id),
       subject: String(item.subject),
       category: String(item.category),
@@ -189,6 +237,7 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
       requestedByName: String(item.requested_by_name),
       resolvedAt: item.resolved_at ? String(item.resolved_at) : null,
       createdAt: String(item.created_at),
+      events: ticketEventsByTicket.get(String(item.id)) || [],
       updatedAt: String(item.updated_at),
     })),
     messages: ((messagesResult.data || []) as Row[]).map((item) => ({
