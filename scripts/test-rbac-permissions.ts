@@ -1793,14 +1793,16 @@ const marketplaceDailyAnalytics = projectMarketplaceSnapshot({
   "marketplace.field.order-status": true,
   "marketplace.field.order-values": true,
 }), "analytics", "2026-12-28", "Asia/Jakarta");
-assert.equal(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.currentStart, "2026-12-22", "current seven-day window starts in the tenant calendar");
-assert.equal(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.previousStart, "2026-12-15", "previous seven-day window starts at the matching prior period");
-assert.deepEqual(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.current,
+const marketplaceDailyComparison = marketplaceDailyAnalytics.analytics?.dailyOrderDateComparison;
+assert.ok(marketplaceDailyComparison, "daily comparison is available when status and analytics permissions are granted");
+assert.equal(marketplaceDailyComparison.currentStart, "2026-12-22", "current seven-day window starts in the tenant calendar");
+assert.equal(marketplaceDailyComparison.previousStart, "2026-12-15", "previous seven-day window starts at the matching prior period");
+assert.deepEqual(marketplaceDailyComparison.current,
   { orderCount: 2, orderValue: 400 }, "tenant-local current window includes only delivered orders with known dates");
-assert.deepEqual(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.previous,
+assert.deepEqual(marketplaceDailyComparison.previous,
   { orderCount: 1, orderValue: 200 }, "previous window includes the delivered order just before the current window");
-assert.equal(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.currentDaily.length, 7, "daily comparison always returns seven calendar dates");
-assert.deepEqual(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.currentDaily.map((item) => item.orderCount), [1, 0, 0, 0, 0, 0, 1], "daily chart follows tenant-local calendar days");
+assert.equal(marketplaceDailyComparison.currentDaily.length, 7, "daily comparison always returns seven calendar dates");
+assert.deepEqual(marketplaceDailyComparison.currentDaily.map((item) => item.orderCount), [1, 0, 0, 0, 0, 0, 1], "daily chart follows tenant-local calendar days");
 const marketplaceDailyAnalyticsWithoutValues = projectMarketplaceSnapshot({
   products: [], productCategories: [], movements: [],
   orders: [{ status: "delivered", total: 700, date: "2026-12-27T18:00:00.000Z" }],
@@ -1810,7 +1812,9 @@ const marketplaceDailyAnalyticsWithoutValues = projectMarketplaceSnapshot({
   "marketplace.field.order-status": true,
   "marketplace.field.order-values": false,
 }), "analytics", "2026-12-28", "Asia/Jakarta");
-assert.deepEqual(marketplaceDailyAnalyticsWithoutValues.analytics.dailyOrderDateComparison.current,
+const marketplaceDailyComparisonWithoutValues = marketplaceDailyAnalyticsWithoutValues.analytics?.dailyOrderDateComparison;
+assert.ok(marketplaceDailyComparisonWithoutValues, "order counts are available without value permission");
+assert.deepEqual(marketplaceDailyComparisonWithoutValues.current,
   { orderCount: 1, orderValue: null }, "order counts stay available while amounts remain hidden without value permission");
 const marketplaceAnalyticsWithoutOrderItems = projectMarketplaceSnapshot({
   products: [], productCategories: [], movements: [],
