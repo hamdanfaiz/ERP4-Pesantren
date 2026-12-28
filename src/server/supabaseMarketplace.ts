@@ -57,7 +57,7 @@ export async function getSupabaseMarketplaceSnapshot(tenantIdentifier: string) {
   const [products, orders, items, movements, productCategories] = await Promise.all([
     rows("marketplace_products", tenantId, "id,sku,name,category,unit_price,stock_quantity,seller,image_label,status,created_at,updated_at", "status.asc,name.asc,id.asc", 3000),
     rows("marketplace_orders", tenantId, "id,customer_name,customer_type,status,item_count,total_amount,created_at,updated_at,source_system,legacy_date_known", "created_at.desc,id.desc", 5000),
-    rows("marketplace_order_items", tenantId, "id,order_id,product_id,product_sku_snapshot,product_name_snapshot,quantity,unit_price,line_total,created_at", "created_at.asc,id.asc", 20000),
+    rows("marketplace_order_items", tenantId, "id,order_id,product_id,product_sku_snapshot,product_name_snapshot,product_category_code_snapshot,product_category_name_snapshot,quantity,unit_price,line_total,created_at", "created_at.asc,id.asc", 20000),
     rows("marketplace_stock_movements", tenantId, "id,product_id,order_id,quantity_delta,balance_after,reason,created_at", "created_at.desc,id.desc", 1000),
     listSupabaseReferenceItems(tenantId, "marketplace_product_category"),
   ]);

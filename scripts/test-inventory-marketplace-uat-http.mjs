@@ -152,15 +152,46 @@ try {
   }
   await createDeliveredOrder(2, 'Pesanan selesai A');
   await createDeliveredOrder(1, 'Pesanan selesai B');
+  const orderSnapshot = await json(await request('/api/marketplace/snapshot?view=orders', owner.token), 200, 'Marketplace order snapshot.');
+  const deliveredLines = orderSnapshot.orders.filter((row) => row.status === 'delivered').flatMap((row) => row.lines);
+  assert.equal(deliveredLines.length, 2, 'Both delivered orders expose their saved line snapshots.');
+  assert.ok(deliveredLines.every((row) => row.product_category_code_snapshot === refs[2].code
+    && row.product_category_name_snapshot === refs[2].name), 'New order lines retain the selected tenant category snapshot.');
   const analytics = await json(await request('/api/marketplace/snapshot?view=analytics', owner.token), 200, 'Marketplace analytics snapshot.');
   assert.equal(analytics.analytics.completedOrders, 2, 'Only delivered orders contribute to completed order count.');
   assert.equal(analytics.analytics.completedOrderValue, 37500, 'Completed order value uses order totals from delivered orders.');
   assert.equal(analytics.analytics.averageCompletedOrderValue, 18750, 'Average order value is calculated from completed marketplace orders only.');
+  assert.deepEqual(analytics.analytics.salesByCategory, [{ categoryCode: refs[2].code, categoryName: refs[2].name,
+    units: 3, total: 37500, orderCount: 2 }], 'Category sales use purchase-time snapshots from delivered order items.');
+  const legacyOrderId = randomUUID();
+  const legacySourceId = randomUUID().replaceAll('-', '').repeat(2);
+  const legacyFingerprint = randomUUID().replaceAll('-', '').repeat(2);
+  const legacyProduct = await admin.from('marketplace_products').select('sku,name')
+    .eq('tenant_id', owner.id).eq('id', createdProduct.id).single();
+  assert.ok(!legacyProduct.error && legacyProduct.data, 'Marketplace product fixture is available for synthetic history.');
+  const legacyOrder = await admin.from('marketplace_orders').insert({ id: legacyOrderId, tenant_id: owner.id,
+    customer_name: 'Riwayat UAT', customer_type: 'Parent', status: 'delivered', item_count: 1,
+    total_amount: 12500, source_system: 'legacy_firestore', source_record_id: legacySourceId,
+    source_fingerprint: legacyFingerprint, legacy_date_known: true, client_request_id: randomUUID(),
+    created_by: owner.uid, updated_by: owner.uid }).select('id').single();
+  assert.ok(!legacyOrder.error && legacyOrder.data?.id === legacyOrderId, 'Synthetic imported order fixture is created.');
+  const legacyLine = await admin.from('marketplace_order_items').insert({ tenant_id: owner.id,
+    order_id: legacyOrderId, product_id: createdProduct.id, product_sku_snapshot: legacyProduct.data.sku,
+    product_name_snapshot: legacyProduct.data.name, quantity: 1, unit_price: 12500, line_total: 12500 })
+    .select('product_category_code_snapshot,product_category_name_snapshot').single();
+  assert.ok(!legacyLine.error && legacyLine.data, 'Synthetic imported order item is created.');
+  assert.equal(legacyLine.data.product_category_code_snapshot, null, 'Imported history does not receive a reconstructed category code.');
+  assert.equal(legacyLine.data.product_category_name_snapshot, null, 'Imported history does not receive a reconstructed category label.');
+  const afterLegacyAnalytics = await json(await request('/api/marketplace/snapshot?view=analytics', owner.token), 200, 'Marketplace analytics after imported history.');
+  assert.equal(afterLegacyAnalytics.analytics.completedOrders, 3, 'Imported completed orders remain included in the count.');
+  assert.deepEqual(afterLegacyAnalytics.analytics.salesByCategory, analytics.analytics.salesByCategory,
+    'Imported items without purchase-time category snapshots are not relabeled in category analytics.');
   const otherMarket = await json(await request('/api/marketplace/snapshot?view=analytics', other.token), 200, 'Other marketplace analytics snapshot.');
   assert.equal(otherMarket.analytics.completedOrders, 0, 'Analytics are tenant scoped.');
   assert.equal(otherMarket.analytics.averageCompletedOrderValue, null, 'No average is invented for a tenant without completed orders.');
+  assert.deepEqual(otherMarket.analytics.salesByCategory, [], 'Category analytics are tenant scoped.');
   assert.equal(otherMarket.products.length, 0, 'Products are tenant scoped.');
-  console.log('VQE inventory and Marketplace UAT passed: relations, replay, conflict, stock, analytics and tenant isolation.');
+  console.log('VQE inventory and Marketplace UAT passed: relations, replay, conflict, stock, category snapshots, analytics and tenant isolation.');
 } finally {
   server?.kill();
   try {

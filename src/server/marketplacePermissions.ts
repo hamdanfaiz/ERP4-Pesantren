@@ -62,6 +62,8 @@ export function projectMarketplaceSnapshot(snapshot: Record<string, any>, access
       id: line.id,
       product_sku_snapshot: line.product_sku_snapshot,
       product_name_snapshot: line.product_name_snapshot,
+      product_category_code_snapshot: line.product_category_code_snapshot,
+      product_category_name_snapshot: line.product_category_name_snapshot,
       quantity: line.quantity,
       unit_price: access.orderValues ? line.unit_price : null,
       line_total: access.orderValues ? line.line_total : null,
@@ -83,12 +85,36 @@ export function projectMarketplaceSnapshot(snapshot: Record<string, any>, access
   const canReadAnalytics = view === "analytics" && access.analytics && access.analyticsMetrics;
   const deliveredOrders = (snapshot.orders || []).filter((item: Record<string, any>) => item.status === "delivered");
   const deliveredOrderValue = deliveredOrders.reduce((sum: number, item: Record<string, any>) => sum + Number(item.total || 0), 0);
+  const salesByCategory = access.orderStatus && access.orderValues && access.orderItems ? (() => {
+    const totals = new Map<string, { categoryCode: string | null; categoryName: string; units: number; total: number; orderIds: Set<string> }>();
+    for (const order of deliveredOrders) {
+      const orderId = String(order.id || "");
+      for (const line of Array.isArray(order.lines) ? order.lines : []) {
+        const categoryCode = String(line.product_category_code_snapshot || "").trim() || null;
+        const categoryName = String(line.product_category_name_snapshot || "").trim();
+        if (!categoryName) continue;
+        const key = categoryCode ? "code:" + categoryCode : "name:" + categoryName.toLocaleLowerCase("id-ID");
+        const current = totals.get(key) || { categoryCode, categoryName, units: 0, total: 0, orderIds: new Set<string>() };
+        const units = Number(line.quantity);
+        const lineTotal = Number(line.line_total);
+        if (!Number.isFinite(units) || units <= 0 || !Number.isFinite(lineTotal) || lineTotal < 0) continue;
+        current.units += units;
+        current.total += lineTotal;
+        if (orderId) current.orderIds.add(orderId);
+        totals.set(key, current);
+      }
+    }
+    return Array.from(totals.values())
+      .map(({ orderIds, ...item }) => ({ ...item, orderCount: orderIds.size }))
+      .sort((left, right) => right.total - left.total || left.categoryName.localeCompare(right.categoryName, "id"));
+  })() : null;
   const analytics = canReadAnalytics ? {
     completedOrders: access.orderStatus ? deliveredOrders.length : null,
     completedOrderValue: access.orderStatus && access.orderValues ? deliveredOrderValue : null,
     averageCompletedOrderValue: access.orderStatus && access.orderValues && deliveredOrders.length > 0
       ? deliveredOrderValue / deliveredOrders.length
       : null,
+    salesByCategory,
     pendingOrders: access.orderStatus ? Number(snapshot.orders?.filter((item: Record<string, any>) => ["pending", "processing", "ready_to_ship"].includes(item.status)).length || 0) : null,
     activeStockValue: access.productPrices && access.stockBalances ? Number(snapshot.products?.reduce((sum: number, item: Record<string, any>) => sum + Number(item.stock || 0) * Number(item.price || 0), 0) || 0) : null,
   } : null;
