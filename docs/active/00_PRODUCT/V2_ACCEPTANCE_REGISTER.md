@@ -50,7 +50,9 @@ Snapshot bukti 28 Desember 2026: **20/29 area lulus pengembangan** dan 9/29 masi
 
 ### Bukti tambahan Helpdesk pada head `91853f5`
 
-Langkah **Verify local synthetic UAT Akademik, Alumni dan Komunikasi** pada [CI PR #623 run 52188012182](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52188012182) lulus. HTTP API permintaan hak subjek kini diuji dengan Admin, Ustadz, Wali, Santri, dan Admin tenant pembanding: create/replay, pembatasan role, daftar tenant, perubahan status, replay yang berubah, baca ulang riwayat, dan audit satu-kali. CI utama masih berjalan pada langkah berikutnya; diagnostic replay migrasi juga sedang diulang setelah 502 upstream. Hasil ini hanya bukti API sintetis pada Supabase lokal terisolasi, bukan UAT Hostinger atau penerimaan kepatuhan. Status area 29 tetap parsial dan hitungan gerbang pengembangan tetap 20/29.
+Langkah **Verify local synthetic UAT Akademik, Alumni dan Komunikasi** lulus di [CI run 52189741658](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52189741658), bersama semua tiga job CI utama. HTTP API permintaan hak subjek diuji dengan Admin, Ustadz, Wali, Santri, dan Admin tenant pembanding: create/replay, pembatasan role, daftar tenant, perubahan status, replay yang berubah, baca ulang riwayat, dan audit satu-kali.
+
+[Diagnostic replay run 52189741574](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52189741574) lulus replay sintetis ketat 237 langkah. Namun perbandingan terhadap snapshot katalog Production yang direkam tetap berstatus berbeda: tiga definisi fungsi dan dua posisi kolom `public.candidates` berbeda. Perbandingan setelah synthetic bridge juga mencatat 17 perbedaan posisi kolom nonblocking. Jadi hasilnya membuktikan replay pada fixture terisolasi, bukan DDL Production yang identik atau kondisi Production live. UAT Hostinger, tinjauan perbedaan katalog, kebijakan retensi, dan penerimaan kepatuhan tetap terbuka. Status area 29 tetap parsial dan hitungan gerbang pengembangan tetap 20/29.
 
 ## Gerbang lintas area
 
