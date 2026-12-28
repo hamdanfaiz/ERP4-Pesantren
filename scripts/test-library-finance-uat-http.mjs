@@ -25,7 +25,7 @@ async function main() {
   const options = { auth: { persistSession: false, autoRefreshToken: false } };
   const admin = createClient(url, serviceKey, options);
   const tenantIds = [], userIds = [];
-  let server, failure;
+  let server, failure, serverFailureDetail = '';
   try {
     async function createTenant() {
       const id = randomUUID();
@@ -61,7 +61,13 @@ async function main() {
         SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
         SUPABASE_MASTER_DATA_RUNTIME_ENABLED: 'true', SUPABASE_LMS_RUNTIME_ENABLED: 'true',
         SUPABASE_LIBRARY_RUNTIME_ENABLED: 'true', SUPABASE_FINANCE_RUNTIME_ENABLED: 'true' },
-      stdio: ['ignore', 'ignore', 'ignore'],
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    server.stderr?.on('data', chunk => {
+      for (const line of String(chunk).split(/\r?\n/)) {
+        const match = line.match(/Supabase library endpoint failed:\s*(.*)$/);
+        if (match) serverFailureDetail = match[1].slice(0, 240);
+      }
     });
     let ready = false;
     const deadline = Date.now() + 45000;
@@ -310,6 +316,14 @@ async function main() {
       try { await isolateSyntheticTenantFixture(admin, { tenantIds, userIds }); }
       catch (error) { failure ||= error; }
     }
+  }
+  if (failure && serverFailureDetail) {
+    const detail = serverFailureDetail
+      .replace(/sb_(?:secret|publishable)_[A-Za-z0-9_-]+/gi, '[redacted-key]')
+      .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '[redacted-id]');
+    failure = new Error((failure instanceof Error ? failure.message : 'UAT failed') + ' [server: ' + detail + ']');
   }
   if (failure) throw failure;
 }
