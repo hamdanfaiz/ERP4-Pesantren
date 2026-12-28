@@ -167,7 +167,7 @@ BEGIN
   SELECT * INTO v_policy FROM public.library_fine_policies WHERE tenant_id = p_tenant_id FOR UPDATE;
   IF FOUND THEN
     IF v_policy.version <> p_expected_version THEN
-      RAISE EXCEPTION 'Pengaturan denda berubah. Muat ulang sebelum menyimpan.' USING ERRCODE = 'PT409';
+      RAISE EXCEPTION 'Pengaturan denda berubah. Muat ulang sebelum menyimpan.' USING ERRCODE = '40001';
     END IF;
     UPDATE public.library_fine_policies SET enabled = p_enabled,
       fee_type_reference_id = CASE WHEN p_enabled THEN p_fee_type_reference_id ELSE NULL END, daily_rate = p_daily_rate,
@@ -176,7 +176,7 @@ BEGIN
     WHERE tenant_id = p_tenant_id RETURNING * INTO v_policy;
   ELSE
     IF p_expected_version <> 0 THEN
-      RAISE EXCEPTION 'Pengaturan denda belum tersedia. Muat ulang sebelum menyimpan.' USING ERRCODE = 'PT409';
+      RAISE EXCEPTION 'Pengaturan denda belum tersedia. Muat ulang sebelum menyimpan.' USING ERRCODE = '40001';
     END IF;
     INSERT INTO public.library_fine_policies (tenant_id, enabled, fee_type_reference_id, daily_rate,
       grace_days, maximum_amount, version, updated_by_user_id)

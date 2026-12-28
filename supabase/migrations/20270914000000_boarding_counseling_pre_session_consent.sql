@@ -362,7 +362,7 @@ BEGIN
     RAISE EXCEPTION 'Permintaan tidak lagi dapat diubah' USING ERRCODE = '42501';
   END IF;
   IF p_consent_text_version IS DISTINCT FROM v_request.consent_text_version THEN
-    RAISE EXCEPTION 'Versi teks persetujuan sudah berubah; muat ulang permintaan' USING ERRCODE = 'PT409';
+    RAISE EXCEPTION 'Versi teks persetujuan sudah berubah; muat ulang permintaan' USING ERRCODE = '40001';
   END IF;
 
   IF v_role = 'santri' THEN
