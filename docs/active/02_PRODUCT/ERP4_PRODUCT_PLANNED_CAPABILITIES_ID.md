@@ -1,7 +1,7 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
-- **Tanggal:** 27 Desember 2026
-- **Source kandidat:** PR #623, head implementasi `04e322bf157aa097910737057aeb8c5a08669ed9`; PR masih draft dan belum masuk `main`.
+- **Tanggal:** 28 Desember 2026
+- **Source kandidat:** PR #623, kode fungsional head `62b7cce3a20395069a95fc8f34954ce540bc80f7`; head PR terkini `a111362f9d908c9d67201a926bd429bb41c8721a` memperbarui dokumentasi. PR masih draft dan belum masuk `main`.
 - **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
 - **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
@@ -29,7 +29,7 @@ Pemisahan ini menjaga agar daftar roadmap tidak membuat menu rencana terlihat se
 | Operasi tanpa jaringan | Beberapa antrean dan mekanisme pemulihan koneksi tersedia untuk alur tertentu. | POS luring dan sinkronisasi lintas perangkat dengan penyelesaian konflik. | Batasi jenis transaksi, uji replay idempoten, keamanan perangkat, konflik, rekonsiliasi dan pemulihan. |
 | Dokumen dan tanda tangan | Pusat Dokumen, berkas privat, review, templat surat dan keluaran cetak tersedia. | OCR, pencarian isi dokumen, retensi otomatis dan integrasi tanda tangan elektronik tersertifikasi. | Tetapkan dasar kebijakan, privasi, masa simpan, akurasi OCR, pemilihan penyedia dan validasi dokumen. |
 | Marketplace | Katalog, stok dan pesanan memiliki dasar implementasi. | Multi-penjual dan komisi. | Pemilik produk menetapkan model bisnis, peran penjual, biaya, penyelesaian, retur dan pembatalan. |
-| Kepatuhan dan privasi | Audit dan pencatatan permintaan tertentu tersedia. | Otomasi jadwal retensi dan pemenuhan permintaan hak data secara end-to-end. | Setujui kebijakan lembaga, dasar hukum, verifikasi pemohon, penanggung jawab, bukti audit dan mekanisme pemulihan. |
+| Kepatuhan dan privasi | Tiket bantuan dengan riwayat status, audit dan pencatatan permintaan tertentu tersedia. | Otomasi jadwal retensi dan pemenuhan permintaan hak data secara end-to-end. | Setujui kebijakan lembaga, dasar hukum, verifikasi pemohon, penanggung jawab, bukti audit dan mekanisme pemulihan. |
 | Pemasangan mandiri | Source memuat konfigurasi deployment yang dikelola pelanggan. | Kesiapan operasional untuk instalasi lokal atau jaringan tertutup. | Buktikan backup/restore, pembaruan, observabilitas, keamanan, kapasitas dan dukungan pada profil deployment yang dipilih. |
 
 Daftar ini mengembangkan area kandidat yang dijelaskan lebih lengkap dalam [matriks gap PRD V2](PRD_V2_COMPETITIVE_GAP.md#4-matriks-kemampuan-dan-gap). Keberadaan fondasi yang berdekatan tidak berarti seluruh perluasan sudah selesai.

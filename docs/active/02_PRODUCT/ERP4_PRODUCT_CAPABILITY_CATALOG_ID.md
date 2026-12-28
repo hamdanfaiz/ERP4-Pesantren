@@ -1,6 +1,6 @@
 # ERP4 Pesantren — Katalog kemampuan produk
 
-Edisi 27 Desember 2026. Source kandidat: PR #623, head implementasi `04e322bf157aa097910737057aeb8c5a08669ed9`. Referensi penyusunan website, brosur, poster, dan konten media sosial. PR masih draft dan belum masuk `main`; fitur di bawah yang berasal dari PR hanya boleh dipakai untuk demo setelah build dan alurnya diverifikasi. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
+Edisi 28 Desember 2026. Source kandidat: PR #623, kode fungsional head `62b7cce3a20395069a95fc8f34954ce540bc80f7`, dengan head PR terkini `a111362f9d908c9d67201a926bd429bb41c8721a` untuk pembaruan bukti dokumentasi. Referensi penyusunan website, brosur, poster, dan konten media sosial. PR masih draft dan belum masuk `main`; fitur di bawah yang berasal dari PR hanya boleh dipakai untuk demo setelah build dan alurnya diverifikasi. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
 
 ## Status untuk materi publik
 
@@ -160,9 +160,9 @@ Sumber `src/server/supabaseCrm.ts`, `src/pages/SupabaseCrmManager.tsx`, [panduan
 
 ### Komunikasi
 
-Siapkan pengumuman, penerima dan jadwal penerbitan. Petugas dapat meninjau status yang tersedia pada kanal terkait. Pengiriman email atau pesan eksternal memerlukan penyedia aktif, persetujuan penerima dan penanganan kegagalan.
+Siapkan pengumuman, penerima dan jadwal penerbitan. Petugas dapat meninjau status yang tersedia pada kanal terkait. Modul juga menyediakan Bantuan & Helpdesk: pengguna mengirim tiket, petugas mengubah status, dan riwayat menampilkan urutan perubahan serta nama dan peran petugas dalam tenant sesuai izin. Pengiriman email atau pesan eksternal memerlukan penyedia aktif, persetujuan penerima dan penanganan kegagalan. UAT Helpdesk yang tercatat menggunakan data sintetis pada CI lokal; uji operasional lembaga di hosting masih diperlukan.
 
-Sumber `src/server/communicationAnnouncements.ts`, `src/server/communicationEmail.ts`, `src/server/openWaGateway.ts`.
+Sumber `src/server/communicationAnnouncements.ts`, `src/server/communicationEmail.ts`, `src/server/openWaGateway.ts`, `src/server/communicationOps.ts`, `src/pages/SupabaseCommunicationHub.tsx`.
 
 ### Dokumen digital dan surat
 
@@ -307,9 +307,9 @@ Gunakan tangkapan layar dari versi yang telah diuji dan data sintetis. Periksa u
 
 ## 7. Batas ketersediaan dan verifikasi
 
-Pembaruan 27 Desember 2026: PR #623 melanjutkan Accounting, dokumen/cetakan, operasi, navigasi dan RBAC, serta menambahkan alur konseling privat sesuai keputusan kebijakan lembaga. CI source head implementasi lulus untuk build, database/pgTAP, replay sintetis dan skenario otomatis yang dicatat pada [register penerimaan V2](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md). Ini bukan bukti UAT Hostinger/VQE atau penerimaan lembaga.
+Pembaruan 28 Desember 2026: PR #623 melanjutkan Accounting, dokumen/cetakan, operasi, navigasi dan RBAC, serta menambahkan alur konseling privat sesuai keputusan kebijakan lembaga dan riwayat Helpdesk. CI kode head `62b7cce` lulus untuk database/API/pgTAP, browser UAT, frontend build/Firebase guard dan NPM pada [run 52248442197](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52248442197); replay migrasi sintetis lulus pada [run 52248442181](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52248442181). Head PR terkini `a111362` hanya memperbarui bukti dokumentasi dan CI barunya sedang berjalan. UAT CI memakai database lokal terisolasi dan data sintetis; ini bukan bukti UAT Hostinger/VQE atau penerimaan lembaga.
 
-Katalog ini diselaraskan dengan source kandidat PR #623 pada head `04e322bf157aa097910737057aeb8c5a08669ed9` per 27 Desember 2026. Source head tersebut memiliki hasil CI sukses pada [workflow database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406977) dan [workflow replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52012406998). PR masih draft, belum di-merge, dan hasil CI memakai Supabase lokal terisolasi. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan UAT. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) serta [pembaruan bukti 27 Desember](../00_PRODUCT/V2_ACCEPTANCE_UPDATE_2026-12-27.md).
+Katalog ini diselaraskan dengan source kandidat PR #623 pada kode fungsional head `62b7cce3a20395069a95fc8f34954ce540bc80f7` per 28 Desember 2026; head PR terkini adalah `a111362f9d908c9d67201a926bd429bb41c8721a` dengan perubahan dokumentasi saja. PR masih draft dan belum di-merge. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan UAT. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) serta [pembaruan bukti 28 Desember](../00_PRODUCT/V2_ACCEPTANCE_UPDATE_2026-12-28.md).
 
 Penyedia pembayaran, email dan pesan eksternal memerlukan kredensial serta persetujuan masing-masing. Mode luring, perangkat gerbang, OCR, sertifikasi dan analitik prediktif perlu verifikasi ruang lingkup sebelum dijanjikan kepada pelanggan. Fitur yang masih menjadi kandidat tercatat dalam [PRD V2](PRD_V2_COMPETITIVE_GAP.md).
 
