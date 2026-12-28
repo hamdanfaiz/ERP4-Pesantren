@@ -92,6 +92,32 @@ const permissionEditorMarkup = renderToStaticMarkup(createElement(RoleFeaturePer
 }));
 assert.match(permissionEditorMarkup, /Cari modul, tab, tindakan, atau data/, "the permission editor exposes its search field with an accessible label");
 
+const lmsPermissionEditorMarkup = renderToStaticMarkup(createElement(RoleFeaturePermissionEditor, {
+  role: "Ustadz", modulePermissions: { lms: true }, overrides: {}, actorRole: "Admin",
+  actorPermissions: { lms: true }, onChange: () => undefined,
+}));
+assert.match(lmsPermissionEditorMarkup, /aria-label="Tab Pengumpulan tugas"/,
+  "the LMS submission permission renders inside its named tab section");
+assert.match(lmsPermissionEditorMarkup, /aria-label="Batasi tab Pengumpulan tugas"/,
+  "an Admin can customize the LMS submission tab for an Ustadz account");
+assert.match(lmsPermissionEditorMarkup, /aria-label="Batasi tindakan: Penilaian tugas"/,
+  "an LMS tab exposes its nested grading action control");
+assert.match(lmsPermissionEditorMarkup, /aria-label="Batasi data: Daftar pengumpulan tugas"/,
+  "an LMS tab exposes its nested submission roster field control");
+
+const inactiveLmsPermissionEditorMarkup = renderToStaticMarkup(createElement(RoleFeaturePermissionEditor, {
+  role: "Ustadz", modulePermissions: { lms: false }, overrides: {}, actorRole: "Admin",
+  actorPermissions: { lms: true }, onChange: () => undefined,
+}));
+assert.match(inactiveLmsPermissionEditorMarkup, /Modul utama nonaktif/,
+  "a disabled LMS parent module explains why child permissions cannot be used");
+const inactiveSubmissionTabControl = inactiveLmsPermissionEditorMarkup.match(
+  /<input[^>]*aria-label="Izinkan tab Pengumpulan tugas"[^>]*>/,
+)?.[0];
+assert.ok(inactiveSubmissionTabControl, "the disabled LMS tab remains visible for review");
+assert.match(inactiveSubmissionTabControl, /disabled=""/,
+  "the LMS tab cannot be customized while the parent module is disabled");
+
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visit"), true);
 assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.visits", { boarding: true }), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.process-visit"), false);
