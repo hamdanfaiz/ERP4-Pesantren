@@ -304,6 +304,21 @@ const postgrestPagedRows = await readPostgrestRowsInPages({
 assert.equal(postgrestPagedRows.length, 1005, "PostgREST row pages include data after the first 1,000 rows");
 assert.equal(postgrestPageCalls, 3, "pagination requests a final empty page before declaring completeness");
 
+const tenantKeyRows = await readPostgrestRowsInPages({
+  request: async (path) => {
+    const params = new URLSearchParams(path.slice(path.indexOf("?") + 1));
+    assert.deepEqual(params.get("select")?.split(",").sort(), ["enabled", "tenant_id"], "tenant-key paging selects the configured key without requiring id");
+    assert.ok(params.get("order")?.split(",").some((part) => part.split(".")[0] === "tenant_id"), "tenant-key paging orders by the configured key");
+    return Number(params.get("offset")) === 0 ? [{ tenant_id: "tenant-1", enabled: false }] : [];
+  },
+  path: "/rest/v1/library_fine_policies?select=enabled&tenant_id=eq.tenant-1&order=tenant_id.asc&limit=5001",
+  maxRows: 10,
+  pageSize: 10,
+  uniqueOrderColumn: "tenant_id",
+  onIncomplete: () => new Error("kebijakan denda tidak lengkap"),
+});
+assert.equal(tenantKeyRows.length, 1, "tables keyed by tenant_id can be scanned without an id column");
+
 const oversizedPostgrestDataset = cappedRows(1501);
 await assert.rejects(() => readPostgrestRowsInPages({
   request: async (path) => {

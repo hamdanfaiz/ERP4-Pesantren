@@ -105,12 +105,20 @@ async function resolveTenantId(identifier: string) {
   return (await resolveTenant(identifier)).id;
 }
 
-async function tenantRows(table: string, tenantId: string, select: string, order: string, extra: Record<string, string> = {}) {
+async function tenantRows(
+  table: string,
+  tenantId: string,
+  select: string,
+  order: string,
+  extra: Record<string, string> = {},
+  uniqueOrderColumn = "id",
+) {
   const params = new URLSearchParams({ select, tenant_id: "eq." + tenantId, order, limit: "5001", ...extra });
   return readPostgrestRowsInPages<Row>({
     request,
     path: `/rest/v1/${table}?${params.toString()}`,
     maxRows: 5000,
+    uniqueOrderColumn,
     onIncomplete: () => new SupabaseLibraryError(503, "Data perpustakaan melebihi batas aman tampilan atau hasil pemindaian tidak lengkap."),
   });
 }
@@ -266,7 +274,7 @@ export async function listSupabaseLibraryFineManagement(tenantIdentifier: string
   const tenantId = await resolveTenantId(tenantIdentifier);
   const [policyRows, assessments, feeTypes] = await Promise.all([
     tenantRows("library_fine_policies", tenantId,
-      "enabled,fee_type_reference_id,daily_rate,grace_days,maximum_amount,version,updated_at", "tenant_id.asc"),
+      "enabled,fee_type_reference_id,daily_rate,grace_days,maximum_amount,version,updated_at", "tenant_id.asc", {}, "tenant_id"),
     tenantRows("library_fine_assessments", tenantId,
       "id,circulation_id,student_id,fee_type_reference_id,fee_type_name,finance_period,policy_version,due_on,returned_on,days_late,grace_days,charged_days,daily_rate,maximum_amount,amount,status,finance_bill_id,assessed_at,decided_at,waiver_reason",
       "assessed_at.desc,id.desc"),
