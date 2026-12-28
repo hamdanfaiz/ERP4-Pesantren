@@ -169,3 +169,15 @@ Source head `3efe0d04743cb41097cd01240ad1c4db8a2fd3a6` mengubah runner integrasi
 - Karena penyimpanan, pembacaan, idempotensi, pencatatan ledger, rekonsiliasi, laporan, pembatasan data sensitif dan isolasi tenant kini mempunyai bukti integrasi lulus pada head tersebut, **Area 6 ZISWAF berubah menjadi Lulus pengembangan**. UAT VQE/Hostinger dan penerimaan petugas tetap terbuka.
 
 Snapshot pengembangan kini **19/29 area (65,5%) lulus gerbang pengembangan** dan **10/29 masih parsial**; penerimaan lembaga **0/29**. Angka ini bukan persentase baris kode atau kesiapan deploy. Tidak ada database VQE/PTSAS, feature flag atau deployment yang diubah.
+## Gerbang pengembangan LMS dan RBAC bertingkat — 28 Desember 2026
+
+Source aplikasi PR #623 pada commit `b37e074a4e9fed266b51dd7baf176a1b5d8e86a3` lulus seluruh job pada [Supabase database tests — run 52202860542](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52202860542). Job migrasi/API/pgTAP, frontend/build, dan instalasi NPM semuanya sukses. [Synthetic ledger replay diagnostic — run 52202860534](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52202860534) juga sukses pada commit yang sama. Replay ini hanya diagnostik database sintetis terisolasi; bukan bukti DDL Production identik atau kesiapan cutover.
+
+- HTTP UAT LMS membuktikan relasi katalog tenant, pendaftaran, progres/catatan/komentar Santri, pengumpulan dan penilaian tugas Ustadz, idempotensi, validasi payload, pembatasan peran, dan isolasi tenant.
+- Runner UAT LMS pada Supabase lokal terisolasi memeriksa integrasi jadwal–pengajar, filter tab tiap akun, cakupan kelas, pendaftaran, progres, catatan, batas tenggat, pengumpulan, penilaian, dan isolasi.
+- Tes `scripts/test-rbac-permissions.ts` kini merender editor izin Ustadz untuk LMS dan memastikan kontrol tab Pengumpulan tugas, tindakan Penilaian tugas, serta data Daftar pengumpulan tugas terlihat. Saat izin modul induk LMS nonaktif, editor menampilkan status modul nonaktif dan menonaktifkan kontrol tab. Langkah tes RBAC bertingkat pada frontend CI lulus.
+- Browser CI juga lulus pemeriksaan navigasi 28 modul dan 184 tab standar, bersama pengujian akses tab/field serta batas role. Hasil ini melengkapi tes API negatif; keduanya dijalankan pada data sintetis lokal, bukan akun atau runtime Hostinger.
+
+Dengan alur minimum LMS, simpan-baca, pembatasan peran/tenant, integrasi jadwal, serta kontrol izin bertingkat yang teruji pada source yang sama, **Area 9 LMS berubah menjadi Lulus pengembangan**. Snapshot menjadi **21/29 area (72,4%) lulus gerbang pengembangan**, **8/29 parsial**, dan **0/29 penerimaan lembaga**. UAT pada runtime VQE/Hostinger, konfigurasi environment tujuan, dan persetujuan operator tetap terbuka.
+
+Tidak ada database VQE/PTSAS, feature flag, data aplikasi, atau deployment yang diubah oleh verifikasi ini.
