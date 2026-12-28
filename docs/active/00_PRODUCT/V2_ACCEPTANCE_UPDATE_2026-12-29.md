@@ -2,7 +2,7 @@
 
 ## Cakupan dan sumber bukti
 
-Source head PR #623 adalah `d586503df0b66266c712fe09a6a56b0cc01a9960` pada branch `codex/v2-confidential-counseling-20261224`. Perubahan source dan migration di dalam run CI memakai Supabase lokal yang terisolasi dengan fixture sintetis. Tidak ada database VQE atau PTSAS, data aplikasi, feature flag, atau deployment yang diubah.
+Workflow CI yang dicatat pada snapshot sebelumnya berjalan pada head PR #623 `01dd6eda45e09c74c181d58795776fdc71cb59f8` di branch `codex/v2-confidential-counseling-20261224`. Perubahan source dan migration di dalam run CI memakai Supabase lokal yang terisolasi dengan fixture sintetis. Tidak ada database VQE atau PTSAS, data aplikasi, feature flag, atau deployment yang diubah.
 
 - [Supabase database tests — run 52235192319](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52235192319): semua job NPM, migrasi/API/pgTAP, dan frontend/build selesai sukses.
 - [Synthetic ledger replay diagnostic — run 52235192329](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52235192329): replay sumber, rehearsal katalog, urutan migrasi terpin, backup/restore sintetis, dan suite database setelah simulasi drift selesai sukses. Ini bukan pemeriksaan DDL atau pemulihan Production.
@@ -29,6 +29,6 @@ PR #623 masih terbuka sebagai draft. Tidak ada perubahan live database atau depl
 
 ## Area 21 — Ringkasan nilai pesanan Marketplace
 
-Ringkasan Marketplace menambahkan rata-rata nilai pesanan selesai yang dihitung dari total order berstatus `delivered`. Metrik hanya dikirim jika pengguna mempunyai izin membaca status serta nilai pesanan; tanpa transaksi selesai, rata-rata tidak dibuat. UI menyebutnya nilai pesanan, bukan pendapatan Accounting. Uji RBAC mencakup dua pesanan selesai, satu pesanan belum selesai, izin parsial, dan tenant kosong. UAT HTTP sintetis diperluas untuk menguji alur sampai `delivered`, total dan rata-rata dari API, serta nilai rata-rata kosong pada tenant pembanding.
+Ringkasan Marketplace menambahkan rata-rata nilai pesanan selesai yang dihitung dari total order berstatus `delivered`. Nilai total dan rata-rata transaksi selesai hanya dikirim jika pengguna mempunyai izin membaca status serta nilai pesanan; izin nilai tanpa izin status tidak mengungkap agregat berdasarkan status. Tanpa transaksi selesai, rata-rata tidak dibuat. UI menyebutnya nilai pesanan, bukan pendapatan Accounting. Uji RBAC mencakup dua pesanan selesai, satu pesanan belum selesai, izin parsial, dan tenant kosong. UAT HTTP sintetis diperluas untuk menguji alur sampai `delivered`, total dan rata-rata dari API, serta nilai rata-rata kosong pada tenant pembanding.
 
 `npm run test:rbac-permissions`, `npm run lint`, `npm run build`, `npm run test:ci-coverage`, `node --check scripts/test-inventory-marketplace-uat-http.mjs`, dan pemeriksaan diff lokal lulus. Build tetap melaporkan chunk PDF.js besar dan anotasi dependency Zod. UAT HTTP Marketplace pada Supabase lokal terisolasi menunggu CI head ini; Marketplace tetap parsial sampai gerbang lainnya serta UAT organisasi terbukti.

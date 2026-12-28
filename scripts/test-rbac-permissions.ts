@@ -1748,6 +1748,17 @@ const marketplaceAnalyticsWithoutOrderStatus = projectMarketplaceSnapshot({
 assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.completedOrders, null, "analytics does not disclose status-derived completed counts when status access is denied");
 assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.pendingOrders, null, "analytics does not disclose status-derived pending counts when status access is denied");
 assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.averageCompletedOrderValue, null, "average order value requires access to both order status and order values");
+const marketplaceAnalyticsWithoutStatusButWithValues = projectMarketplaceSnapshot({
+  products: [], productCategories: [], movements: [],
+  orders: [{ status: "delivered", total: 100 }, { status: "pending", total: 25 }],
+}, getMarketplaceReadAccess("Admin", {
+  "marketplace.tab.analytics": true,
+  "marketplace.field.analytics-metrics": true,
+  "marketplace.field.order-status": false,
+  "marketplace.field.order-values": true,
+}), "analytics");
+assert.equal(marketplaceAnalyticsWithoutStatusButWithValues.analytics.completedOrderValue, null, "completed order totals require permission to read order status as well as values");
+assert.equal(marketplaceAnalyticsWithoutStatusButWithValues.analytics.averageCompletedOrderValue, null, "average completed order value cannot infer completion status without permission");
 const marketplaceAnalytics = projectMarketplaceSnapshot({
   products: [], productCategories: [], movements: [],
   orders: [{ status: "delivered", total: 100 }, { status: "delivered", total: 300 }, { status: "pending", total: 25 }],

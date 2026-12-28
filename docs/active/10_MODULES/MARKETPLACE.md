@@ -18,7 +18,7 @@ Menyediakan portal e-commerce mutakhir yang menghubungkan entitas wali santri, j
    - Indikator status pesanan reaktif (*Pending*, *Processing*, *Ready to Ship*, *Delivered*) untuk menjamin pemenuhan standar (fulfilment).
 
 3. **Analytics & Performance Tracking**
-   - Ringkasan runtime menghitung jumlah dan nilai transaksi berstatus selesai, rata-rata nilai pesanan selesai, pesanan yang menunggu tindakan, dan nilai stok aktif sesuai hak akses. Angka pesanan adalah metrik operasional Marketplace, bukan pendapatan atau jurnal terposting Accounting.
+   - Ringkasan runtime menghitung jumlah, nilai, dan rata-rata transaksi selesai, pesanan yang menunggu tindakan, serta nilai stok aktif. Metrik transaksi selesai hanya tersedia jika izin status dan nilai pesanan sama-sama diberikan. Angka pesanan adalah metrik operasional Marketplace, bukan pendapatan atau jurnal terposting Accounting.
    - Perbandingan harian, rasio konversi, dan tren kategori mingguan memerlukan definisi kanal pengunjung, kalender tenant, serta snapshot kategori historis yang belum tersedia; jangan menampilkan angka hasil perkiraan sebagai metrik nyata.
 
 4. **Inventory dan pencatatan stok**

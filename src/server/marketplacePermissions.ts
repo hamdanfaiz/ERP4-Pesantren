@@ -85,7 +85,7 @@ export function projectMarketplaceSnapshot(snapshot: Record<string, any>, access
   const deliveredOrderValue = deliveredOrders.reduce((sum: number, item: Record<string, any>) => sum + Number(item.total || 0), 0);
   const analytics = canReadAnalytics ? {
     completedOrders: access.orderStatus ? deliveredOrders.length : null,
-    completedOrderValue: access.orderValues ? deliveredOrderValue : null,
+    completedOrderValue: access.orderStatus && access.orderValues ? deliveredOrderValue : null,
     averageCompletedOrderValue: access.orderStatus && access.orderValues && deliveredOrders.length > 0
       ? deliveredOrderValue / deliveredOrders.length
       : null,
