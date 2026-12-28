@@ -1,7 +1,7 @@
 # Peta status dan kapabilitas rencana ERP4 Pesantren V2
 
 - **Tanggal:** 28 Desember 2026
-- **Source kandidat:** PR #623, kode fungsional head `62b7cce3a20395069a95fc8f34954ce540bc80f7`; head PR terkini `a111362f9d908c9d67201a926bd429bb41c8721a` memperbarui dokumentasi. PR masih draft dan belum masuk `main`.
+- **Source kandidat:** PR #623, kode fungsional head `62b7cce3a20395069a95fc8f34954ce540bc80f7`. PR masih draft dan belum masuk `main`.
 - **Pendamping katalog:** [Katalog kemampuan produk](ERP4_PRODUCT_CAPABILITY_CATALOG_ID.md)
 - **Acuan:** [PRD V2](PRD_V2_COMPETITIVE_GAP.md), [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md), [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md)
 
