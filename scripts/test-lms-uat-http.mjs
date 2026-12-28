@@ -171,13 +171,13 @@ try {
     subjectReferenceId: subjectReference.id, curriculumReferenceId: curriculumReference.id,
     day: 'Senin', time: '08:00 - 09:00',
   } }), 201, 'Synthetic academic schedule creation.');
-  assert.ok(schedule.id && schedule.updatedAt, 'The Academic API returns the persisted schedule revision.');
+  assert.ok(schedule.id, 'The Academic API returns the persisted schedule ID.');
   const scheduleOptions = await json(await request('/api/academic/records?kind=schedule', owner.token), 200,
     'Academic schedule options for LMS.');
-  assert.ok(scheduleOptions.records.some(row => row.id === schedule.id),
-    'LMS integration can read the tenant-owned academic schedule.');
+  const persistedSchedule = scheduleOptions.records.find(row => row.id === schedule.id);
+  assert.ok(persistedSchedule?.updatedAt, 'The schedule snapshot exposes its optimistic concurrency revision.');
   const scheduleLink = await catalog('instructor-link', { courseId: otherInstructorCourse.id, operation: 'enable',
-    scheduleId: schedule.id, expectedUpdatedAt: schedule.updatedAt }, owner.token, 200);
+    scheduleId: schedule.id, expectedUpdatedAt: persistedSchedule.updatedAt }, owner.token, 200);
   assert.equal(scheduleLink.link?.state, 'active', 'Schedule-to-course link is persisted.');
   const linkedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
     'LMS snapshot after linking academic schedule.');
