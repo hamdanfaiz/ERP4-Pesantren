@@ -30,7 +30,7 @@ assert.deepEqual([...observedRevisions].sort(), [...approvedRevisions].sort());
 const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-26-r121.json', 'utf8'));
 const changedCurrentRevisions = new Set(['20270908000000', '20270914000000']);
 const observedCurrentRevisions = new Set();
-assert.equal(sequence.steps.length, priorRehearsal.steps.length + 4);
+assert.equal(sequence.steps.length, priorRehearsal.steps.length + 5);
 for (let index = 0; index < priorRehearsal.steps.length - 1; index += 1) {
   const now = sequence.steps[index];
   const then = priorRehearsal.steps[index];
@@ -44,12 +44,13 @@ for (let index = 0; index < priorRehearsal.steps.length - 1; index += 1) {
 }
 assert.deepEqual([...observedCurrentRevisions].sort(), [...changedCurrentRevisions].sort());
 assert.deepEqual(sequence.steps.slice(previousRelease.steps.length - 1, -1).map((step) => step.version), [
-  '20270913000000', '20270914000000', '20270915000000', '20270916000000', '20270917000000', '20270918000000', '20270919000000', '20270920000000',
+  '20270913000000', '20270914000000', '20270915000000', '20270916000000', '20270917000000', '20270918000000', '20270919000000', '20270920000000', '20270921000000',
 ]);
-assert.equal(sequence.steps.at(-5).version, '20270917000000');
-assert.equal(sequence.steps.at(-4).version, '20270918000000');
-assert.equal(sequence.steps.at(-3).version, '20270919000000');
-assert.equal(sequence.steps.at(-2).version, '20270920000000');
+assert.equal(sequence.steps.at(-6).version, '20270917000000');
+assert.equal(sequence.steps.at(-5).version, '20270918000000');
+assert.equal(sequence.steps.at(-4).version, '20270919000000');
+assert.equal(sequence.steps.at(-3).version, '20270920000000');
+assert.equal(sequence.steps.at(-2).version, '20270921000000');
 assert.equal(sequence.steps.at(-1).bridge, 'remaining');
 assert.equal(sequence.steps.filter((step) => step.kind === 'migration').length, manifest.pending_count);
 assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge').map((step) => step.bridge),
