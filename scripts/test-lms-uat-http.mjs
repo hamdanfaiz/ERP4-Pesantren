@@ -100,6 +100,19 @@ try {
   const owner = await makeTenant();
   const teacher = await makeAccount(owner, 'ustadz');
   const { studentId, gradeId, classId } = await makeStudent(owner);
+  const referenceSuffix = owner.id.slice(0, 8);
+  const academicReferences = await admin.from('tenant_reference_items').insert([
+    { tenant_id: owner.id, domain: 'academic_subject', code: `UAT-SUBJECT-${referenceSuffix}`,
+      name: 'Mata Pelajaran UAT', description: 'Referensi jadwal LMS sintetis.',
+      status: 'active', created_by_user_id: owner.uid, updated_by_user_id: owner.uid },
+    { tenant_id: owner.id, domain: 'academic_curriculum', code: `UAT-CURRICULUM-${referenceSuffix}`,
+      name: 'Kurikulum UAT', description: 'Referensi jadwal LMS sintetis.',
+      status: 'active', created_by_user_id: owner.uid, updated_by_user_id: owner.uid },
+  ]).select('id,domain,name');
+  assert.equal(academicReferences.error, null, 'Synthetic academic references creation.');
+  const subjectReference = academicReferences.data.find(row => row.domain === 'academic_subject');
+  const curriculumReference = academicReferences.data.find(row => row.domain === 'academic_curriculum');
+  assert.ok(subjectReference?.id && curriculumReference?.id, 'Synthetic schedule references are available.');
   const learner = await makeAccount(owner, 'santri', studentId);
   const restrictedTeacher = await makeAccount(owner, 'ustadz', undefined, { 'lms.tab.submissions': false });
   const other = await makeTenant();
@@ -153,24 +166,25 @@ try {
   const otherTeacher = await makeAccount(owner, 'ustadz');
   const otherInstructorCourse = await catalog('course', { ...courseItem, clientRequestId: randomUUID(),
     title: 'Kursus Pengajar Lain', instructorUserId: otherTeacher.uid });
-  const schedule = await admin.from('academic_records').insert({ tenant_id: owner.id, kind: 'schedule',
-    teacher_user_id: teacher.uid, record_data: { subject: 'Jadwal Kursus UAT', className: 'VII',
-      day: 'Senin', time: '08:00 - 09:00', teacherName: 'UAT LMS Ustadz' },
-    created_by: owner.uid, updated_by: owner.uid }).select('id,updated_at').single();
-  assert.equal(schedule.error, null, 'Synthetic academic schedule creation.');
+  const schedule = await json(await request('/api/academic/schedule', owner.token, 'POST', { record: {
+    clientRequestId: randomUUID(), teacherUserId: teacher.uid, classReferenceId: classId,
+    subjectReferenceId: subjectReference.id, curriculumReferenceId: curriculumReference.id,
+    day: 'Senin', time: '08:00 - 09:00',
+  } }), 201, 'Synthetic academic schedule creation.');
+  assert.ok(schedule.id && schedule.updatedAt, 'The Academic API returns the persisted schedule revision.');
   const scheduleOptions = await json(await request('/api/academic/records?kind=schedule', owner.token), 200,
     'Academic schedule options for LMS.');
-  assert.ok(scheduleOptions.records.some(row => row.id === schedule.data.id),
+  assert.ok(scheduleOptions.records.some(row => row.id === schedule.id),
     'LMS integration can read the tenant-owned academic schedule.');
   const scheduleLink = await catalog('instructor-link', { courseId: otherInstructorCourse.id, operation: 'enable',
-    scheduleId: schedule.data.id, expectedUpdatedAt: schedule.data.updated_at }, owner.token, 200);
+    scheduleId: schedule.id, expectedUpdatedAt: schedule.updatedAt }, owner.token, 200);
   assert.equal(scheduleLink.link?.state, 'active', 'Schedule-to-course link is persisted.');
   const linkedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
     'LMS snapshot after linking academic schedule.');
   assert.equal(linkedSnapshot.courses.find(row => row.id === otherInstructorCourse.id)?.instructorUserId, teacher.uid,
     'Linked schedule instructor is projected into the LMS course.');
   const scheduleTeacherUpdate = await admin.from('academic_records').update({ teacher_user_id: otherTeacher.uid,
-    updated_by: owner.uid }).eq('tenant_id', owner.id).eq('id', schedule.data.id);
+    updated_by: owner.uid }).eq('tenant_id', owner.id).eq('id', schedule.id);
   assert.equal(scheduleTeacherUpdate.error, null, 'Synthetic schedule teacher update.');
   const synchronizedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
     'LMS snapshot after schedule instructor change.');
