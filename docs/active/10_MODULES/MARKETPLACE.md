@@ -18,8 +18,8 @@ Menyediakan portal e-commerce mutakhir yang menghubungkan entitas wali santri, j
    - Indikator status pesanan reaktif (*Pending*, *Processing*, *Ready to Ship*, *Delivered*) untuk menjamin pemenuhan standar (fulfilment).
 
 3. **Analytics & Performance Tracking**
-   - Ringkasan runtime menghitung jumlah, nilai, dan rata-rata transaksi selesai, nilai/unit/jumlah pesanan selesai per kategori, pesanan yang menunggu tindakan, serta nilai stok aktif. Metrik pesanan selesai per kategori memerlukan izin membaca status, nilai, dan barang. Angka Marketplace adalah metrik pesanan operasional, bukan pendapatan atau jurnal terposting Accounting.
-   - Kategori produk disalin ke baris order ketika pesanan runtime dibuat. Riwayat impor lama tanpa salinan kategori tetap tidak diklasifikasi ulang. Conversion rate memerlukan sumber trafik; perbandingan harian memerlukan definisi periode serta kalender tenant. Jangan menampilkan angka hasil perkiraan sebagai metrik nyata.
+   - Ringkasan runtime menghitung jumlah, nilai, dan rata-rata transaksi selesai, nilai/unit/jumlah pesanan selesai per kategori, perbandingan tujuh hari terakhir dengan tujuh hari sebelumnya, pesanan yang menunggu tindakan, serta nilai stok aktif. Perbandingan memakai tanggal kalender tenant dan tanggal pesanan; order dengan tanggal impor yang tidak diketahui dikecualikan. Metrik mengikuti izin membaca status, nilai, dan barang. Angka Marketplace adalah metrik pesanan operasional, bukan pendapatan atau jurnal terposting Accounting.
+   - Kategori produk disalin ke baris order ketika pesanan runtime dibuat. Riwayat impor lama tanpa salinan kategori tetap tidak diklasifikasi ulang. Conversion rate masih memerlukan sumber trafik yang disepakati, sedangkan multi-penjual dan komisi memerlukan persetujuan model bisnis. Jangan menampilkan angka hasil perkiraan sebagai metrik nyata.
 
 4. **Inventory dan pencatatan stok**
    - Admin dengan izin Marketplace mendaftarkan produk dan mencatat penyesuaian stok. Setiap perubahan dicatat ke ledger stok tenant melalui transaksi server.
