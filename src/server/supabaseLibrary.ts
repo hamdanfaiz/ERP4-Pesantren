@@ -37,7 +37,7 @@ async function request(path: string, init: RequestInit = {}) {
   if (raw) { try { payload = JSON.parse(raw); } catch { payload = null; } }
   if (!response.ok) {
     const code = String(payload?.code || "");
-    if (["23505", "23503", "23514"].includes(code) || response.status === 409) {
+    if (["23505", "23503", "23514", "40001"].includes(code) || response.status === 409) {
       throw new SupabaseLibraryError(409, payload?.message || "Perubahan bertentangan dengan transaksi perpustakaan tenant.");
     }
     if (["22023", "22007", "22008", "22P02"].includes(code) || response.status === 400) throw new SupabaseLibraryError(400, payload?.message || "Data perpustakaan tidak valid.");
@@ -259,6 +259,127 @@ export async function returnSupabaseLibraryBook(tenantIdentifier: string, actorI
       p_actor_user_id: actorId, p_expected_role: role === "SuperAdmin" ? "super_admin" : role.toLowerCase(),
       p_client_request_id: requestId,
     }),
+  });
+}
+
+export async function listSupabaseLibraryFineManagement(tenantIdentifier: string) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const [policyRows, assessments, feeTypes] = await Promise.all([
+    tenantRows("library_fine_policies", tenantId,
+      "enabled,fee_type_reference_id,daily_rate,grace_days,maximum_amount,version,updated_at", "tenant_id.asc"),
+    tenantRows("library_fine_assessments", tenantId,
+      "id,circulation_id,student_id,fee_type_reference_id,fee_type_name,finance_period,policy_version,due_on,returned_on,days_late,grace_days,charged_days,daily_rate,maximum_amount,amount,status,finance_bill_id,assessed_at,decided_at,waiver_reason",
+      "assessed_at.desc,id.desc"),
+    listSupabaseReferenceItems(tenantId, "finance_fee_type", true),
+  ]);
+  const policyRow = policyRows[0];
+  const feeTypeById = new Map(feeTypes.map((fee) => [fee.id, fee]));
+  const policyFee = policyRow?.fee_type_reference_id ? feeTypeById.get(String(policyRow.fee_type_reference_id)) : undefined;
+  const ids = (rows: Row[], key: string) => [...new Set(rows.map((row) => String(row[key] || "")).filter(Boolean))];
+  const studentIds = ids(assessments, "student_id");
+  const circulationIds = ids(assessments, "circulation_id");
+  const inFilter = (values: string[]) => values.length ? "in.(" + values.join(",") + ")" : "in.(00000000-0000-4000-8000-000000000000)";
+  const [students, circulations] = await Promise.all([
+    studentIds.length ? tenantRows("students", tenantId, "id,name,nis", "id.asc", { id: inFilter(studentIds) }) : Promise.resolve([]),
+    circulationIds.length ? tenantRows("library_circulations", tenantId, "id,book_id", "id.asc", { id: inFilter(circulationIds) }) : Promise.resolve([]),
+  ]);
+  const bookIds = ids(circulations, "book_id");
+  const books = bookIds.length ? await tenantRows("library_books", tenantId, "id,title", "id.asc", { id: inFilter(bookIds) }) : [];
+  const studentsById = new Map(students.map((row) => [String(row.id), row]));
+  const circulationsById = new Map(circulations.map((row) => [String(row.id), row]));
+  const booksById = new Map(books.map((row) => [String(row.id), row]));
+  return {
+    policy: policyRow ? {
+      enabled: policyRow.enabled === true,
+      feeTypeReferenceId: policyRow.fee_type_reference_id == null ? "" : String(policyRow.fee_type_reference_id),
+      feeTypeName: String(policyFee?.name || ""),
+      dailyRate: Number(policyRow.daily_rate || 0),
+      graceDays: Number(policyRow.grace_days || 0),
+      maximumAmount: policyRow.maximum_amount == null ? null : Number(policyRow.maximum_amount),
+      version: Number(policyRow.version || 0),
+      updatedAt: String(policyRow.updated_at || ""),
+    } : { enabled: false, feeTypeReferenceId: "", feeTypeName: "", dailyRate: 0, graceDays: 0, maximumAmount: null, version: 0, updatedAt: "" },
+    feeTypes: feeTypes.map((fee) => ({ id: fee.id, name: fee.name, status: fee.status, organizationUnitId: fee.organizationUnitId }))
+      .filter((fee) => fee.organizationUnitId == null),
+    assessments: assessments.map((row) => {
+      const circulation = circulationsById.get(String(row.circulation_id));
+      const student = studentsById.get(String(row.student_id));
+      const book = circulation ? booksById.get(String(circulation.book_id)) : undefined;
+      return {
+        id: String(row.id), circulationId: String(row.circulation_id), studentId: String(row.student_id),
+        student: String(student?.name || "Santri tidak aktif"), nis: String(student?.nis || ""),
+        bookTitle: String(book?.title || "Buku tidak aktif"), feeTypeName: String(row.fee_type_name),
+        financePeriod: String(row.finance_period), policyVersion: Number(row.policy_version),
+        dueOn: String(row.due_on), returnedOn: String(row.returned_on), daysLate: Number(row.days_late),
+        graceDays: Number(row.grace_days), chargedDays: Number(row.charged_days), dailyRate: Number(row.daily_rate),
+        maximumAmount: row.maximum_amount == null ? null : Number(row.maximum_amount), amount: Number(row.amount),
+        status: String(row.status) as "assessed" | "issued" | "waived",
+        financeBillId: row.finance_bill_id == null ? null : String(row.finance_bill_id),
+        assessedAt: String(row.assessed_at), decidedAt: row.decided_at == null ? null : String(row.decided_at),
+        waiverReason: row.waiver_reason == null ? null : String(row.waiver_reason),
+      };
+    }),
+  };
+}
+
+export async function saveSupabaseLibraryFinePolicy(tenantIdentifier: string, actorId: string, role: string, value: unknown) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const expectedRole = role === "SuperAdmin" ? "super_admin" : role.toLowerCase();
+  const input = value && typeof value === "object" && !Array.isArray(value) ? value as Row : {};
+  const enabled = input.enabled;
+  const feeTypeReferenceId = String(input.feeTypeReferenceId || "").trim() || null;
+  const dailyRate = Number(input.dailyRate);
+  const graceDays = Number(input.graceDays);
+  const maximumAmount = input.maximumAmount == null || input.maximumAmount === "" ? null : Number(input.maximumAmount);
+  const expectedVersion = Number(input.expectedVersion);
+  if (!isUuid(actorId) || !["admin", "super_admin"].includes(expectedRole)
+    || typeof enabled !== "boolean" || (feeTypeReferenceId && !isUuid(feeTypeReferenceId))
+    || !Number.isSafeInteger(dailyRate) || dailyRate < 0 || dailyRate > 1000000000
+    || !Number.isSafeInteger(graceDays) || graceDays < 0 || graceDays > 90
+    || (maximumAmount !== null && (!Number.isSafeInteger(maximumAmount) || maximumAmount <= 0 || maximumAmount > 999999999999))
+    || !Number.isSafeInteger(expectedVersion) || expectedVersion < 0
+    || (enabled && (!feeTypeReferenceId || dailyRate <= 0))) {
+    throw new SupabaseLibraryError(400, "Pengaturan denda perlu jenis tagihan aktif, tarif bilangan bulat positif, toleransi 0–90 hari, dan versi yang masih berlaku.");
+  }
+  return request("/rest/v1/rpc/save_tenant_library_fine_policy", {
+    method: "POST",
+    body: JSON.stringify({
+      p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: expectedRole,
+      p_enabled: enabled, p_fee_type_reference_id: feeTypeReferenceId, p_daily_rate: dailyRate,
+      p_grace_days: graceDays, p_maximum_amount: maximumAmount, p_expected_version: expectedVersion,
+    }),
+  });
+}
+
+export async function issueSupabaseLibraryFine(tenantIdentifier: string, actorId: string, role: string, assessmentIdValue: unknown, requestIdValue: unknown) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const assessmentId = String(assessmentIdValue || "").trim();
+  const requestId = String(requestIdValue || "").trim();
+  const expectedRole = role === "SuperAdmin" ? "super_admin" : role.toLowerCase();
+  if (!isUuid(actorId) || !["admin", "super_admin"].includes(expectedRole) || !isUuid(assessmentId) || !isUuid(requestId)) {
+    throw new SupabaseLibraryError(400, "Penilaian atau kunci penerbitan denda tidak valid.");
+  }
+  return request("/rest/v1/rpc/issue_tenant_library_fine", {
+    method: "POST",
+    body: JSON.stringify({ p_tenant_id: tenantId, p_assessment_id: assessmentId,
+      p_actor_user_id: actorId, p_expected_role: expectedRole, p_client_request_id: requestId }),
+  });
+}
+
+export async function waiveSupabaseLibraryFine(tenantIdentifier: string, actorId: string, role: string, assessmentIdValue: unknown, reasonValue: unknown, requestIdValue: unknown) {
+  const tenantId = await resolveTenantId(tenantIdentifier);
+  const assessmentId = String(assessmentIdValue || "").trim();
+  const requestId = String(requestIdValue || "").trim();
+  const reason = typeof reasonValue === "string" ? reasonValue.trim() : "";
+  const expectedRole = role === "SuperAdmin" ? "super_admin" : role.toLowerCase();
+  if (!isUuid(actorId) || !["admin", "super_admin"].includes(expectedRole) || !isUuid(assessmentId) || !isUuid(requestId)
+    || reason.length < 10 || reason.length > 500) {
+    throw new SupabaseLibraryError(400, "Alasan pembebasan harus 10–500 karakter dan kunci permintaan harus valid.");
+  }
+  return request("/rest/v1/rpc/waive_tenant_library_fine", {
+    method: "POST",
+    body: JSON.stringify({ p_tenant_id: tenantId, p_assessment_id: assessmentId,
+      p_actor_user_id: actorId, p_expected_role: expectedRole, p_reason: reason, p_client_request_id: requestId }),
   });
 }
 

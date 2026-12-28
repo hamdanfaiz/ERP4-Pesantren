@@ -167,10 +167,14 @@ import {
 } from "./src/server/supabaseAlumni";
 import {
   checkoutSupabaseLibraryBook,
+  issueSupabaseLibraryFine,
+  listSupabaseLibraryFineManagement,
   listSupabaseLibrarySnapshot,
   returnSupabaseLibraryBook,
+  saveSupabaseLibraryFinePolicy,
   SupabaseLibraryError,
   upsertSupabaseLibraryBook,
+  waiveSupabaseLibraryFine,
 } from "./src/server/supabaseLibrary";
 import {
   createSupabaseLibraryDigitalAssetDownloadUrl,
@@ -3680,6 +3684,77 @@ async function startServer() {
         return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
       }
       const result = await returnSupabaseLibraryBook(actor.tenantId, actor.uid, actor.role, req.body?.return);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "library.field.fine-assessments", actor.modulePermissions)) {
+        const { fineAssessmentId: _fineAssessmentId, fineAmount: _fineAmount, ...circulationResult } = result || {};
+        return res.status(result?.alreadyApplied ? 200 : 201).json(circulationResult);
+      }
+      return res.status(result?.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return libraryRouteError(res, error); }
+  });
+
+  app.get("/api/library/fines", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!libraryRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.field.fine-assessments");
+      return res.json(await listSupabaseLibraryFineManagement(actor.tenantId));
+    } catch (error) { return libraryRouteError(res, error); }
+  });
+
+  app.put("/api/library/fines/policy", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!libraryRuntimeEnabled || !financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.action.manage-fines");
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      requireFinanceRolePermission(actor, "finance.action.issue-bill");
+      const result = await saveSupabaseLibraryFinePolicy(actor.tenantId, actor.uid, actor.role, req.body?.policy);
+      return res.json(result);
+    } catch (error) { return libraryRouteError(res, error); }
+  });
+
+  app.post("/api/library/fines/:assessmentId/issue", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!libraryRuntimeEnabled || !financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.field.fine-assessments");
+      requireLibraryRolePermission(actor, "library.action.issue-fine");
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      requireFinanceRolePermission(actor, "finance.action.issue-bill");
+      const result = await issueSupabaseLibraryFine(actor.tenantId, actor.uid, actor.role,
+        req.params.assessmentId, req.body?.clientRequestId);
+      return res.status(result?.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return libraryRouteError(res, error); }
+  });
+
+  app.post("/api/library/fines/:assessmentId/waive", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!libraryRuntimeEnabled || !financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.field.fine-assessments");
+      requireLibraryRolePermission(actor, "library.action.manage-fines");
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      const result = await waiveSupabaseLibraryFine(actor.tenantId, actor.uid, actor.role,
+        req.params.assessmentId, req.body?.reason, req.body?.clientRequestId);
       return res.status(result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return libraryRouteError(res, error); }
   });

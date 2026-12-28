@@ -47,6 +47,10 @@ assert.equal(isRolePermissionAllowed("Admin", "finance.action.schedule-bill-port
 assert.equal(isRolePermissionAllowed("Admin", "finance.action.schedule-bill-portal", { "finance.action.schedule-bill-portal": false }), false);
 assert.equal(isRolePermissionAllowed("Admin", "finance.action.schedule-bill-portal", { "finance.field.student-billing": false }), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "finance.action.schedule-bill-portal", { "finance.action.schedule-bill-portal": true }), false);
+assert.equal(isRolePermissionAllowed("Admin", "library.action.manage-fines"), true, "Admin can configure tenant library fines by default");
+assert.equal(isRolePermissionAllowed("Ustadz", "library.action.manage-fines", { "library.action.manage-fines": true }), false, "library fine policy cannot be granted to Ustadz");
+assert.equal(isRolePermissionAllowed("Admin", "library.field.fine-assessments", { "library.action.manage-fines": false }), false, "fine amounts remain hidden when fine administration is denied");
+assert.equal(isRolePermissionAllowed("Admin", "library.action.issue-fine", { "finance.action.issue-bill": false }), false, "fine issuance requires the existing Finance bill permission");
 const modulePermissionLabelSection = permissionEditorSource.match(
   /function humanizeModulePermissionName[\s\S]*?\r?\nfunction actorCanManageModule/,
 )?.[0];
@@ -1014,6 +1018,8 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "loadEnterpriseUnitsMasterDataActor", "projectEnterpriseUnmappedMasterData",
       "loadEnterpriseUnitsFinanceActor", "projectEnterpriseUnmappedFinance", "projectEnterpriseFinanceSnapshot",
       "assignSupabaseMasterDataUnit", "assignSupabaseLegacyFinanceExpenseUnit",
+      "listSupabaseLibraryFineManagement", "saveSupabaseLibraryFinePolicy",
+      "issueSupabaseLibraryFine", "waiveSupabaseLibraryFine",
       "generalAffairsRuntimeEnabled",
     ].includes(permission)
       ? permission
@@ -1064,6 +1070,10 @@ assertRoutePermissions('app.get("/api/finance/payment-proofs/:billingId"', ["fin
 assertRoutePermissions('app.post("/api/library/books"', ["library.tab.catalog", "library.action.manage-catalog"]);
 assertRoutePermissions('app.post("/api/library/checkout"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
 assertRoutePermissions('app.post("/api/library/returns"', ["library.tab.circulation", "library.field.circulation-roster", "library.action.manage-circulation"]);
+assertRoutePermissions('app.get("/api/library/fines"', ["library.tab.circulation", "library.field.fine-assessments", "listSupabaseLibraryFineManagement"]);
+assertRoutePermissions('app.put("/api/library/fines/policy"', ["library.action.manage-fines", "finance.action.issue-bill", "saveSupabaseLibraryFinePolicy"]);
+assertRoutePermissions('app.post("/api/library/fines/:assessmentId/issue"', ["library.action.issue-fine", "finance.action.issue-bill", "issueSupabaseLibraryFine"]);
+assertRoutePermissions('app.post("/api/library/fines/:assessmentId/waive"', ["library.action.manage-fines", "finance.field.student-billing", "waiveSupabaseLibraryFine"]);
 assertRoutePermissions('app.get("/api/tahfidz/achievements"', ["tahfidz.tab.badges"]);
 assertRoutePermissions('app.get("/api/cbt/admin/questions"', ["cbt.tab.questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
 assertRoutePermissions('app.post("/api/cbt/questions"', ["cbt.tab.questions", "cbt.action.manage-questions", "cbt.field.answer-key", "cbt.field.question-explanation"]);
