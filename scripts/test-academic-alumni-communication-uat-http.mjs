@@ -294,6 +294,7 @@ async function main() {
     const ops = await call(manager, '/api/communication/ops', undefined, 200);
     const managedTicket = ops.tickets.find(row => row.id === ticketCreated.id);
     assert.ok(managedTicket && managedTicket.status === 'in_progress', 'Ticket readback');
+    assert.equal(Object.hasOwn(managedTicket, 'requestedByUserId'), false, 'Requester UUID is not returned to the client');
     assert.deepEqual(managedTicket.events.map(event => event.eventType), ['created', 'status_changed'], 'Admin reads the full status history for a visible ticket');
     assert.deepEqual(managedTicket.events.map(event => event.toStatus), ['open', 'in_progress'], 'Ticket status history has stable from/to labels');
     assert.equal(managedTicket.events[1].actorDisplayName, 'UAT admin', 'Ticket transition history identifies the operator');

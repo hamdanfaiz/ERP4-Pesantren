@@ -233,7 +233,6 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
       category: String(item.category),
       description: String(item.description),
       status: String(item.status),
-      requestedByUserId: String(item.requested_by_user_id),
       requestedByName: String(item.requested_by_name),
       resolvedAt: item.resolved_at ? String(item.resolved_at) : null,
       createdAt: String(item.created_at),

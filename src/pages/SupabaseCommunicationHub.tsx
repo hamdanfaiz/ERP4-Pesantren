@@ -72,7 +72,6 @@ type Ticket = {
   category: string;
   description: string;
   status: string;
-  requestedByUserId: string;
   requestedByName: string;
   resolvedAt: string | null;
   createdAt: string;
