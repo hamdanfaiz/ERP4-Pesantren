@@ -49,10 +49,20 @@ async function main() {
       return { uid, token: signed.data.session.access_token };
     }
     async function seedDashboardSnapshot(tenantId, actorUserId, stages, incomeAmount) {
+      const gradeReference = await admin.rpc('ensure_tenant_reference_item', {
+        p_tenant_id: tenantId,
+        p_domain: 'academic_grade_level',
+        p_name: 'Jenjang UAT',
+        p_actor_user_id: actorUserId,
+      });
+      if (gradeReference.error || !gradeReference.data) {
+        throw new Error('Fixture academic grade reference failed (' + safeCode(gradeReference.error) + ').');
+      }
       await insert(admin, 'candidates', stages.map(stage => ({
         tenant_id: tenantId,
         registration_id: 'DASH-' + randomUUID(),
         name: 'Uji ringkasan sintetis',
+        grade: 'Jenjang UAT',
         stage,
       })));
       await insert(admin, 'finance_ledger', {
