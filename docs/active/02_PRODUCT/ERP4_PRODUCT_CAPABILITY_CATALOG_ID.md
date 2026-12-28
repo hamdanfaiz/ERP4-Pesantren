@@ -82,9 +82,9 @@ Sumber `src/server/supabaseBoardingPermits.ts`, `src/server/supabaseBoardingAtte
 
 ### Perpustakaan
 
-Kelola katalog, eksemplar, pinjaman, pengembalian dan koleksi digital. Petugas mencatat sirkulasi dengan identitas anggota dan aset koleksi. Akses berkas digital mengikuti izin.
+Kelola katalog, eksemplar, pinjaman, pengembalian dan koleksi digital. Petugas mencatat sirkulasi dengan identitas anggota dan aset koleksi. Akses berkas digital mengikuti izin. Jika lembaga mengaktifkannya, sistem menghitung denda dari tarif harian, masa toleransi, batas maksimum, dan jenis tagihan Keuangan yang dipilih. Nilai denda dicatat saat buku dikembalikan; Admin menerbitkan tagihannya secara terpisah, lalu pembayaran memakai alur Keuangan yang sudah ada. Penilaian tidak otomatis membuat pembayaran atau jurnal.
 
-Sumber `src/server/supabaseLibrary.ts`, `src/server/supabaseLibraryAssets.ts`, `src/pages/SupabaseLibraryManager.tsx`.
+Sumber `src/server/supabaseLibrary.ts`, `src/server/supabaseLibraryAssets.ts`, `src/pages/SupabaseLibraryManager.tsx`, dan `supabase/migrations/20270919000000_library_fine_assessment_and_finance_link.sql`.
 
 ### Finance
 
