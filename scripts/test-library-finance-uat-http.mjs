@@ -65,7 +65,7 @@ async function main() {
     });
     server.stderr?.on('data', chunk => {
       for (const line of String(chunk).split(/\r?\n/)) {
-        const match = line.match(/(?:Supabase library endpoint failed:|ERP4 Supabase identity store unavailable)\s*(.*)$/);
+        const match = line.match(/(?:Supabase library endpoint failed:|Supabase library request failed:|ERP4 Supabase identity store unavailable)\s*(.*)$/);
         if (match) serverFailureDetail = match[1].slice(0, 240);
       }
     });
