@@ -94,6 +94,15 @@ assert.doesNotMatch(landingSource, /Video Profil/);
 const lmsSource = fs.readFileSync(path.join(root, "src/pages/SupabaseLMSManager.tsx"), "utf8");
 assert.doesNotMatch(lmsSource, /LMS pesantren aktif/,
   "The LMS page must not show an internal activation banner to users.");
+const documentManagerSource = fs.readFileSync(path.join(root, "src/pages/SupabaseDocumentManager.tsx"), "utf8");
+const moduleIndexSource = fs.readFileSync(path.join(root, "docs/active/10_MODULES/INDEX.md"), "utf8");
+assert.match(documentManagerSource, /ocr: "Berkas PDF"/,
+  "The document tab must describe the PDF review that exists instead of implying OCR is available.");
+assert.match(documentManagerSource, /Bagian ini menampilkan PDF yang dilampirkan pada dokumen/);
+assert.doesNotMatch(moduleIndexSource, /AI-powered OCR|local React State|Firestore Blueprint/,
+  "The active module index must not describe obsolete mock-data or OCR behavior.");
+assert.match(moduleIndexSource, /ekstraksi OCR otomatis belum tersedia/,
+  "The active module index must disclose that automatic OCR is not implemented.");
 console.log("Customer-facing UI copy check passed.");
 
 const referenceCatalogSource = fs.readFileSync(path.join(root, "src/components/SupabaseReferenceCatalogManager.tsx"), "utf8");
