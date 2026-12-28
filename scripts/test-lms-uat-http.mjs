@@ -162,25 +162,25 @@ try {
     'Academic schedule options for LMS.');
   assert.ok(scheduleOptions.records.some(row => row.id === schedule.data.id),
     'LMS integration can read the tenant-owned academic schedule.');
-  const scheduleLink = await catalog('instructor-link', { courseId: course.id, operation: 'enable',
+  const scheduleLink = await catalog('instructor-link', { courseId: otherInstructorCourse.id, operation: 'enable',
     scheduleId: schedule.data.id, expectedUpdatedAt: schedule.data.updated_at }, owner.token, 200);
   assert.equal(scheduleLink.link?.state, 'active', 'Schedule-to-course link is persisted.');
   const linkedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
     'LMS snapshot after linking academic schedule.');
-  assert.equal(linkedSnapshot.courses.find(row => row.id === course.id)?.instructorUserId, otherTeacher.uid,
+  assert.equal(linkedSnapshot.courses.find(row => row.id === otherInstructorCourse.id)?.instructorUserId, otherTeacher.uid,
     'Linked schedule instructor is projected into the LMS course.');
   const scheduleTeacherUpdate = await admin.from('academic_records').update({ teacher_user_id: teacher.uid,
     updated_by: owner.uid }).eq('tenant_id', owner.id).eq('id', schedule.data.id);
   assert.equal(scheduleTeacherUpdate.error, null, 'Synthetic schedule teacher update.');
   const synchronizedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
     'LMS snapshot after schedule instructor change.');
-  assert.equal(synchronizedSnapshot.courses.find(row => row.id === course.id)?.instructorUserId, teacher.uid,
+  assert.equal(synchronizedSnapshot.courses.find(row => row.id === otherInstructorCourse.id)?.instructorUserId, teacher.uid,
     'Academic schedule instructor changes synchronize into the linked LMS course.');
-  const unlinked = await catalog('instructor-link', { courseId: course.id, operation: 'disable' }, owner.token, 200);
+  const unlinked = await catalog('instructor-link', { courseId: otherInstructorCourse.id, operation: 'disable' }, owner.token, 200);
   assert.equal(unlinked.link, null, 'Schedule link can be removed.');
   const unlinkedSnapshot = await json(await request('/api/lms/snapshot', owner.token), 200,
     'LMS snapshot after unlinking academic schedule.');
-  assert.equal(unlinkedSnapshot.courses.find(row => row.id === course.id)?.instructorUserId, teacher.uid,
+  assert.equal(unlinkedSnapshot.courses.find(row => row.id === otherInstructorCourse.id)?.instructorUserId, teacher.uid,
     'Unlinking preserves the current course instructor.');
   const draftCourse = await catalog('course', { ...courseItem, clientRequestId: randomUUID(),
     title: 'Kursus Draf UAT', status: 'draft' });
