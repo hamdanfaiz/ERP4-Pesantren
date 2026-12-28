@@ -346,6 +346,31 @@ try {
         return current === name || (name === "Akuntansi" && current === "Bagan Akun");
       }, "Section did not activate: " + label + " / " + name);
       await assertRendered(label + " / " + name);
+      if (label === 'Communications' && name === 'Bantuan & Helpdesk') {
+        const ticketSubject = `UAT Helpdesk ${tenantId}`;
+        await evaluate(`document.querySelector('main form input[maxlength="180"]')?.focus()`);
+        await command('Input.insertText', { text: ticketSubject });
+        await evaluate(`document.querySelector('main form textarea[maxlength="4000"]')?.focus()`);
+        await command('Input.insertText', { text: 'Uji tampilan riwayat tiket sintetis.' });
+        await click('Kirim tiket');
+        await waitFor(() => evaluate(`document.querySelector('main')?.innerText.includes(${JSON.stringify(ticketSubject)})`),
+          'Synthetic Helpdesk ticket did not appear in the list.');
+        await waitFor(() => evaluate('Array.from(document.querySelectorAll("main summary")).some(summary => summary.textContent.includes("Riwayat tiket (1)"))'),
+          'Helpdesk creation history did not appear.');
+        await evaluate('(() => { const summary = Array.from(document.querySelectorAll("main summary")).find(item => item.textContent.includes("Riwayat tiket")); const details = summary?.closest("details"); if (details && !details.open) summary.click(); })()');
+        await waitFor(() => evaluate(`document.querySelector("main")?.innerText.includes("Tiket dibuat · Terbuka")
+          && document.querySelector("main")?.innerText.includes("Admin Navigasi UAT (Admin)")`),
+          'Helpdesk creation history or authorized actor label did not render.');
+        await click('Proses');
+        await waitFor(() => evaluate('Array.from(document.querySelectorAll("main summary")).some(summary => summary.textContent.includes("Riwayat tiket (2)"))'),
+          'Helpdesk status transition history did not refresh.');
+        await evaluate('(() => { const summary = Array.from(document.querySelectorAll("main summary")).find(item => item.textContent.includes("Riwayat tiket")); const details = summary?.closest("details"); if (details && !details.open) summary.click(); })()');
+        await waitFor(() => evaluate('document.querySelector("main")?.innerText.includes("Terbuka → Diproses")'),
+          'Helpdesk status transition was not visible in the timeline.');
+        const ticketHistoryText = await evaluate('document.querySelector("main")?.innerText || ""');
+        assert.ok(ticketHistoryText.includes('Admin Navigasi UAT (Admin)'), 'Helpdesk history displays the tenant-scoped operator name and role.');
+        await assertRendered('Communications / Helpdesk ticket history');
+      }
       checkedSections.add(name); tabsChecked++;
       if (name === 'Akuntansi') for (const next of await sectionControls()) if (!sectionQueue.includes(next)) sectionQueue.push(next);
     }
