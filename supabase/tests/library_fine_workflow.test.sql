@@ -219,7 +219,7 @@ SELECT throws_ok($$SELECT public.save_tenant_library_fine_policy(
   true, (SELECT id FROM public.tenant_reference_items
     WHERE tenant_id = 'e6200000-0000-4000-8000-000000000001' AND domain = 'finance_fee_type'
       AND code = 'PGTAP_BIAYA_PENDAFTARAN'), 5000, 1, 12000, 0)$$,
-  '40001', 'Pengaturan denda berubah. Muat ulang sebelum menyimpan.', 'stale policy versions are rejected');
+  'PT409', 'Pengaturan denda berubah. Muat ulang sebelum menyimpan.', 'stale policy versions return a non-retryable HTTP conflict');
 SELECT is(public.save_tenant_library_fine_policy(
   'e6200000-0000-4000-8000-000000000001', 'e6200000-0000-4000-8000-000000000011', 'admin',
   false, NULL, 5000, 1, 12000, 1)->'policy'->>'version', '2', 'Admin can disable the fine policy');

@@ -209,6 +209,12 @@ SELECT is((SELECT consent_text_version FROM public.list_boarding_counseling_cons
   'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000018','santri')
   WHERE session_client_request_id='e9100000-0000-4000-8000-000000000401'),'v2',
   'the Santri can verify the version of the informed consent text');
+SELECT throws_ok($$SELECT public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'requestId')::UUID FROM counseling_consent_created),
+  'e9100000-0000-4000-8000-000000000018','santri','approved','v1',
+  'e9100000-0000-4000-8000-000000000599')$$,
+  'PT409','Versi teks persetujuan sudah berubah; muat ulang permintaan',
+  'stale consent text versions return a non-retryable HTTP conflict');
 SELECT is((SELECT count(*)::integer FROM public.boarding_counseling_sessions
   WHERE tenant_id='e9100000-0000-4000-8000-000000000001'),0,
   'creating a consent request does not create a counseling session');

@@ -37,7 +37,7 @@ async function request(path: string, init: RequestInit = {}) {
   if (raw) { try { payload = JSON.parse(raw); } catch { payload = null; } }
   if (!response.ok) {
     const code = String(payload?.code || "");
-    if (["23505", "23503", "23514", "40001"].includes(code) || response.status === 409) {
+    if (["23505", "23503", "23514", "40001", "PT409"].includes(code) || response.status === 409) {
       throw new SupabaseLibraryError(409, payload?.message || "Perubahan bertentangan dengan transaksi perpustakaan tenant.");
     }
     if (["22023", "22007", "22008", "22P02"].includes(code) || response.status === 400) throw new SupabaseLibraryError(400, payload?.message || "Data perpustakaan tidak valid.");
