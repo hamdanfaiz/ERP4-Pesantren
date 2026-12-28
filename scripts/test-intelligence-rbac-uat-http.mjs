@@ -48,6 +48,24 @@ async function main() {
       if (signed.error || !signed.data.session?.access_token) throw new Error('Fixture sign-in failed.');
       return { uid, token: signed.data.session.access_token };
     }
+    async function seedDashboardSnapshot(tenantId, actorUserId, stages, incomeAmount) {
+      await insert(admin, 'candidates', stages.map(stage => ({
+        tenant_id: tenantId,
+        registration_id: 'DASH-' + randomUUID(),
+        name: 'Uji ringkasan sintetis',
+        stage,
+      })));
+      await insert(admin, 'finance_ledger', {
+        tenant_id: tenantId,
+        entry_type: 'income',
+        source_type: 'bill',
+        source_id: randomUUID(),
+        description: 'Penerimaan sintetis untuk uji ringkasan',
+        amount: incomeAmount,
+        actor_user_id: actorUserId,
+        posted_at: new Date().toISOString(),
+      });
+    }
     const tenant = await createTenant();
     const otherTenant = await createTenant();
     const allowed = await createActor(tenant, 'admin');
@@ -60,6 +78,8 @@ async function main() {
     const noTab = await createActor(tenant, 'admin', { 'intelligence.tab.tahfidz-ai': false });
     const teacher = await createActor(tenant, 'ustadz');
     const otherTenantAdmin = await createActor(otherTenant, 'admin');
+    await seedDashboardSnapshot(tenant, allowed.uid, ['Registered', 'Accepted'], 125000);
+    await seedDashboardSnapshot(otherTenant, otherTenantAdmin.uid, ['Registered'], 70000);
     const port = await portNumber();
     const origin = 'http://127.0.0.1:' + port;
     server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
@@ -143,6 +163,17 @@ async function main() {
     assert.deepEqual((await request(otherTenantAdmin, '/api/dashboard/layout', 200, 'PUT', { userId: otherTenantAdmin.uid, layout: otherTenantLayout })).layout, otherTenantLayout);
     assert.deepEqual((await request(otherTenantAdmin, '/api/dashboard/layout', 200)).layout, otherTenantLayout);
     assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200)).layout, layout, 'A second tenant cannot replace the first tenant user layout');
+    const tenantSnapshot = await request(allowed, '/api/dashboard/snapshot?period=year', 200);
+    assert.equal(tenantSnapshot.ppdb.total, 2, 'PPDB summary counts only records from the active tenant');
+    assert.equal(tenantSnapshot.ppdb.accepted, 1, 'PPDB summary classifies the accepted candidate');
+    assert.deepEqual(tenantSnapshot.ppdb.stages, [
+      { stage: 'Accepted', count: 1 },
+      { stage: 'Registered', count: 1 },
+    ], 'PPDB stage chart uses aggregate counts without candidate identities');
+    assert.equal(tenantSnapshot.finance.periodIncome, 125000, 'finance summary includes only active-tenant posted income');
+    const otherTenantSnapshot = await request(otherTenantAdmin, '/api/dashboard/snapshot?period=year', 200);
+    assert.equal(otherTenantSnapshot.ppdb.total, 1, 'a second tenant receives its own candidate count');
+    assert.equal(otherTenantSnapshot.finance.periodIncome, 70000, 'a second tenant receives only its own ledger total');
     for (const view of ['executive', 'predictive', 'tahfidz-ai', 'warehouse', 'knowledge']) {
       const snapshot = await request(allowed, '/api/dashboard/snapshot?surface=intelligence&view=' + view, 200);
       assert.ok(snapshot.ppdb && snapshot.finance && Array.isArray(snapshot.operationalSignals));
