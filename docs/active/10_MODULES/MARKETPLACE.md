@@ -18,8 +18,8 @@ Menyediakan portal e-commerce mutakhir yang menghubungkan entitas wali santri, j
    - Indikator status pesanan reaktif (*Pending*, *Processing*, *Ready to Ship*, *Delivered*) untuk menjamin pemenuhan standar (fulfilment).
 
 3. **Analytics & Performance Tracking**
-   - Rangkuman `Total Revenue`, performansi komparasi harian (*Orders Today*), dan kalkulasi `Avg. Order Value / Conversion Rate`.
-   - Modul ini mengunggah grafik visual **Area Chart** ber-ekstensi **Recharts** untuk memetakan Weekly Sales Category Trend dengan format bertumpuk (*stacked areas*) membedakan kontribusi omzet antara buku, seragam, dan kewirausahaan santri.
+   - Ringkasan runtime menghitung jumlah dan nilai transaksi berstatus selesai, rata-rata nilai pesanan selesai, pesanan yang menunggu tindakan, dan nilai stok aktif sesuai hak akses. Angka pesanan adalah metrik operasional Marketplace, bukan pendapatan atau jurnal terposting Accounting.
+   - Perbandingan harian, rasio konversi, dan tren kategori mingguan memerlukan definisi kanal pengunjung, kalender tenant, serta snapshot kategori historis yang belum tersedia; jangan menampilkan angka hasil perkiraan sebagai metrik nyata.
 
 4. **Inventory dan pencatatan stok**
    - Admin dengan izin Marketplace mendaftarkan produk dan mencatat penyesuaian stok. Setiap perubahan dicatat ke ledger stok tenant melalui transaksi server.

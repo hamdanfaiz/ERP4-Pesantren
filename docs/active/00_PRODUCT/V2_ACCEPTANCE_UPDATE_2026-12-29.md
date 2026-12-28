@@ -26,3 +26,9 @@ Area tetap parsial karena bukti tersebut tidak menilai akurasi dan asal setiap i
 Pengembangan Goal V2 berstatus **22/29 area lulus gerbang pengembangan (75,9%)**, dengan **7/29 area masih parsial**. Penerimaan lembaga tetap **0/29**. Persentase ini menghitung gerbang per area, bukan baris kode, kesiapan deployment, atau seluruh sisa pekerjaan. Gerbang lintas area dan UAT pada environment tujuan tetap terbuka.
 
 PR #623 masih terbuka sebagai draft. Tidak ada perubahan live database atau deployment dalam verifikasi ini.
+
+## Area 21 — Ringkasan nilai pesanan Marketplace
+
+Ringkasan Marketplace menambahkan rata-rata nilai pesanan selesai yang dihitung dari total order berstatus `delivered`. Metrik hanya dikirim jika pengguna mempunyai izin membaca status serta nilai pesanan; tanpa transaksi selesai, rata-rata tidak dibuat. UI menyebutnya nilai pesanan, bukan pendapatan Accounting. Uji RBAC mencakup dua pesanan selesai, satu pesanan belum selesai, izin parsial, dan tenant kosong. UAT HTTP sintetis diperluas untuk menguji alur sampai `delivered`, total dan rata-rata dari API, serta nilai rata-rata kosong pada tenant pembanding.
+
+`npm run test:rbac-permissions`, `npm run lint`, `npm run build`, `npm run test:ci-coverage`, `node --check scripts/test-inventory-marketplace-uat-http.mjs`, dan pemeriksaan diff lokal lulus. Build tetap melaporkan chunk PDF.js besar dan anotasi dependency Zod. UAT HTTP Marketplace pada Supabase lokal terisolasi menunggu CI head ini; Marketplace tetap parsial sampai gerbang lainnya serta UAT organisasi terbukti.

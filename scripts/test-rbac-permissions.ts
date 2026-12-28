@@ -1738,7 +1738,7 @@ assert.equal(projectedMarketplace.orders[0].status, "pending", "order status rem
 assert.deepEqual(projectedMarketplace.products, [], "non-view product data is omitted from order snapshots");
 const marketplaceAnalyticsWithoutOrderStatus = projectMarketplaceSnapshot({
   products: [], productCategories: [], movements: [],
-  orders: [{ status: "delivered", total: 100 }, { status: "pending", total: 25 }],
+  orders: [{ status: "delivered", total: 100 }, { status: "delivered", total: 300 }, { status: "pending", total: 25 }],
 }, getMarketplaceReadAccess("Admin", {
   "marketplace.tab.analytics": true,
   "marketplace.field.analytics-metrics": true,
@@ -1747,6 +1747,26 @@ const marketplaceAnalyticsWithoutOrderStatus = projectMarketplaceSnapshot({
 }), "analytics");
 assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.completedOrders, null, "analytics does not disclose status-derived completed counts when status access is denied");
 assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.pendingOrders, null, "analytics does not disclose status-derived pending counts when status access is denied");
+assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.averageCompletedOrderValue, null, "average order value requires access to both order status and order values");
+const marketplaceAnalytics = projectMarketplaceSnapshot({
+  products: [], productCategories: [], movements: [],
+  orders: [{ status: "delivered", total: 100 }, { status: "delivered", total: 300 }, { status: "pending", total: 25 }],
+}, getMarketplaceReadAccess("Admin", {
+  "marketplace.tab.analytics": true,
+  "marketplace.field.analytics-metrics": true,
+  "marketplace.field.order-status": true,
+  "marketplace.field.order-values": true,
+}), "analytics");
+assert.equal(marketplaceAnalytics.analytics.completedOrders, 2, "analytics counts completed marketplace orders");
+assert.equal(marketplaceAnalytics.analytics.completedOrderValue, 400, "analytics sums only completed marketplace order values");
+assert.equal(marketplaceAnalytics.analytics.averageCompletedOrderValue, 200, "analytics calculates average value only from completed orders");
+const marketplaceAnalyticsEmpty = projectMarketplaceSnapshot({ products: [], productCategories: [], movements: [], orders: [] }, getMarketplaceReadAccess("Admin", {
+  "marketplace.tab.analytics": true,
+  "marketplace.field.analytics-metrics": true,
+  "marketplace.field.order-status": true,
+  "marketplace.field.order-values": true,
+}), "analytics");
+assert.equal(marketplaceAnalyticsEmpty.analytics.averageCompletedOrderValue, null, "analytics does not invent an average before completed orders exist");
 const marketplaceWithoutCatalog = projectMarketplaceSnapshot({ products: [], productCategories: [{ id: "secret-category" }] }, {
   ...marketplaceLimitedAccess,
   orders: false,

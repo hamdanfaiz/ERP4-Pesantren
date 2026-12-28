@@ -81,9 +81,14 @@ export function projectMarketplaceSnapshot(snapshot: Record<string, any>, access
     id: item.id, code: item.code, name: item.name, description: item.description,
   })) : [];
   const canReadAnalytics = view === "analytics" && access.analytics && access.analyticsMetrics;
+  const deliveredOrders = (snapshot.orders || []).filter((item: Record<string, any>) => item.status === "delivered");
+  const deliveredOrderValue = deliveredOrders.reduce((sum: number, item: Record<string, any>) => sum + Number(item.total || 0), 0);
   const analytics = canReadAnalytics ? {
-    completedOrders: access.orderStatus ? Number(snapshot.orders?.filter((item: Record<string, any>) => item.status === "delivered").length || 0) : null,
-    completedOrderValue: access.orderValues ? Number(snapshot.orders?.filter((item: Record<string, any>) => item.status === "delivered").reduce((sum: number, item: Record<string, any>) => sum + Number(item.total || 0), 0) || 0) : null,
+    completedOrders: access.orderStatus ? deliveredOrders.length : null,
+    completedOrderValue: access.orderValues ? deliveredOrderValue : null,
+    averageCompletedOrderValue: access.orderStatus && access.orderValues && deliveredOrders.length > 0
+      ? deliveredOrderValue / deliveredOrders.length
+      : null,
     pendingOrders: access.orderStatus ? Number(snapshot.orders?.filter((item: Record<string, any>) => ["pending", "processing", "ready_to_ship"].includes(item.status)).length || 0) : null,
     activeStockValue: access.productPrices && access.stockBalances ? Number(snapshot.products?.reduce((sum: number, item: Record<string, any>) => sum + Number(item.stock || 0) * Number(item.price || 0), 0) || 0) : null,
   } : null;

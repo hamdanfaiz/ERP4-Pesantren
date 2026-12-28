@@ -138,9 +138,29 @@ try {
   const restored = await json(await request('/api/marketplace/snapshot?view=inventory', owner.token), 200, 'Restored inventory.');
   assert.equal(restored.products.find((row) => row.id === createdProduct.id)?.stock, 8);
   assert.ok(restored.movements.some((row) => row.product_id === createdProduct.id && row.quantity_delta === 2));
-  const otherMarket = await json(await request('/api/marketplace/snapshot?view=storefront', other.token), 200, 'Other marketplace snapshot.');
+  async function createDeliveredOrder(quantity, label) {
+    const orderDraft = { customerName: `Pelanggan ${label}`, customerType: 'Parent',
+      items: [{ productId: createdProduct.id, quantity }], clientRequestId: randomUUID() };
+    const orderRecord = await json(await request('/api/marketplace/orders', owner.token, 'POST', orderDraft), 201, `${label} order created.`);
+    for (const status of ['processing', 'ready_to_ship', 'delivered']) {
+      const response = await request(`/api/marketplace/orders/${orderRecord.id}/status`, owner.token, 'PATCH',
+        { status, clientRequestId: randomUUID() });
+      assert.equal(response.status, 200, `${label} order transitioned to ${status}.`);
+      await response.body?.cancel();
+    }
+    return orderRecord;
+  }
+  await createDeliveredOrder(2, 'Pesanan selesai A');
+  await createDeliveredOrder(1, 'Pesanan selesai B');
+  const analytics = await json(await request('/api/marketplace/snapshot?view=analytics', owner.token), 200, 'Marketplace analytics snapshot.');
+  assert.equal(analytics.analytics.completedOrders, 2, 'Only delivered orders contribute to completed order count.');
+  assert.equal(analytics.analytics.completedOrderValue, 37500, 'Completed order value uses order totals from delivered orders.');
+  assert.equal(analytics.analytics.averageCompletedOrderValue, 18750, 'Average order value is calculated from completed marketplace orders only.');
+  const otherMarket = await json(await request('/api/marketplace/snapshot?view=analytics', other.token), 200, 'Other marketplace analytics snapshot.');
+  assert.equal(otherMarket.analytics.completedOrders, 0, 'Analytics are tenant scoped.');
+  assert.equal(otherMarket.analytics.averageCompletedOrderValue, null, 'No average is invented for a tenant without completed orders.');
   assert.equal(otherMarket.products.length, 0, 'Products are tenant scoped.');
-  console.log('VQE inventory and Marketplace UAT passed: relations, replay, conflict, stock and tenant isolation.');
+  console.log('VQE inventory and Marketplace UAT passed: relations, replay, conflict, stock, analytics and tenant isolation.');
 } finally {
   server?.kill();
   try {
