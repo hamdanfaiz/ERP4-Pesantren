@@ -161,6 +161,9 @@ try {
   assert.equal(analytics.analytics.completedOrders, 2, 'Only delivered orders contribute to completed order count.');
   assert.equal(analytics.analytics.completedOrderValue, 37500, 'Completed order value uses order totals from delivered orders.');
   assert.equal(analytics.analytics.averageCompletedOrderValue, 18750, 'Average order value is calculated from completed marketplace orders only.');
+  assert.equal(analytics.analytics.dailyOrderDateComparison.current.orderCount, 2, 'The current tenant-local daily window includes both delivered runtime orders.');
+  assert.equal(analytics.analytics.dailyOrderDateComparison.current.orderValue, 37500, 'The current daily window sums delivered runtime order values.');
+  assert.equal(analytics.analytics.dailyOrderDateComparison.currentDaily.length, 7, 'The current comparison window includes seven tenant-local calendar dates.');
   assert.deepEqual(analytics.analytics.salesByCategory, [{ categoryCode: refs[2].code, categoryName: refs[2].name,
     units: 3, total: 37500, orderCount: 2 }], 'Category sales use purchase-time snapshots from delivered order items.');
   const legacyOrderId = randomUUID();
@@ -184,6 +187,8 @@ try {
   assert.equal(legacyLine.data.product_category_name_snapshot, null, 'Imported history does not receive a reconstructed category label.');
   const afterLegacyAnalytics = await json(await request('/api/marketplace/snapshot?view=analytics', owner.token), 200, 'Marketplace analytics after imported history.');
   assert.equal(afterLegacyAnalytics.analytics.completedOrders, 3, 'Imported completed orders remain included in the count.');
+  assert.equal(afterLegacyAnalytics.analytics.dailyOrderDateComparison.current.orderCount, 3, 'Known-date imported orders participate in the daily comparison.');
+  assert.equal(afterLegacyAnalytics.analytics.dailyOrderDateComparison.current.orderValue, 50000, 'Known-date imported order values participate in the daily comparison.');
   assert.deepEqual(afterLegacyAnalytics.analytics.salesByCategory, analytics.analytics.salesByCategory,
     'Imported items without purchase-time category snapshots are not relabeled in category analytics.');
   const otherMarket = await json(await request('/api/marketplace/snapshot?view=analytics', other.token), 200, 'Other marketplace analytics snapshot.');

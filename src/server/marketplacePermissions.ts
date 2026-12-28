@@ -1,4 +1,5 @@
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
+import { normalizeTenantTimeZone, tenantDate } from "../lib/tenantTimeZone";
 
 export type MarketplaceReadAccess = {
   storefront: boolean;
@@ -15,6 +16,26 @@ export type MarketplaceReadAccess = {
   inventoryMovements: boolean;
   analyticsMetrics: boolean;
 };
+
+type MarketplaceDailyOrderDateComparison = {
+  businessDate: string;
+  currentStart: string;
+  currentEnd: string;
+  previousStart: string;
+  previousEnd: string;
+  current: { orderCount: number; orderValue: number | null };
+  previous: { orderCount: number; orderValue: number | null };
+  currentDaily: Array<{ date: string; orderCount: number; orderValue: number | null }>;
+};
+
+function shiftMarketplaceDate(value: string, days: number): string {
+  if (!Number.isInteger(days)) return "";
+  const instant = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== value) return "";
+  instant.setUTCDate(instant.getUTCDate() + days);
+  const shifted = instant.toISOString().slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(shifted) ? shifted : "";
+}
 
 export function getMarketplaceReadAccess(role: UserRole, modulePermissions?: Record<string, boolean> | null): MarketplaceReadAccess {
   const can = (id: string) => isRolePermissionAllowed(role, id, modulePermissions);
@@ -35,7 +56,11 @@ export function getMarketplaceReadAccess(role: UserRole, modulePermissions?: Rec
   };
 }
 
-export function projectMarketplaceSnapshot(snapshot: Record<string, any>, access: MarketplaceReadAccess, view: string) {
+export function projectMarketplaceSnapshot(
+  snapshot: Record<string, any>, access: MarketplaceReadAccess, view: string,
+  businessDateInput?: string, tenantTimeZoneInput?: string,
+) {
+  const tenantTimeZone = normalizeTenantTimeZone(tenantTimeZoneInput);
   const canReadProducts = (view === "storefront" && access.storefront) || (view === "inventory" && access.inventory);
   const products = canReadProducts && access.productCatalog ? (snapshot.products || []).map((item: Record<string, any>) => ({
     id: item.id,
@@ -108,6 +133,42 @@ export function projectMarketplaceSnapshot(snapshot: Record<string, any>, access
       .map(({ orderIds, ...item }) => ({ ...item, orderCount: orderIds.size }))
       .sort((left, right) => right.total - left.total || left.categoryName.localeCompare(right.categoryName, "id"));
   })() : null;
+  const requestedBusinessDate = String(businessDateInput || "");
+  const businessDate = /^\d{4}-\d{2}-\d{2}$/.test(requestedBusinessDate)
+    && shiftMarketplaceDate(requestedBusinessDate, 0) === requestedBusinessDate
+    ? requestedBusinessDate
+    : tenantDate(new Date(), tenantTimeZone);
+  const dailyOrderDateComparison: MarketplaceDailyOrderDateComparison | null = canReadAnalytics && access.orderStatus
+    ? (() => {
+      const currentStart = shiftMarketplaceDate(businessDate, -6);
+      const previousStart = shiftMarketplaceDate(businessDate, -13);
+      const previousEnd = shiftMarketplaceDate(businessDate, -7);
+      const dates = Array.from({ length: 7 }, (_, index) => shiftMarketplaceDate(currentStart, index));
+      if (!currentStart || !previousStart || !previousEnd || dates.some(date => !date)) return null;
+      const datedCompletedOrders = deliveredOrders.flatMap((order: Record<string, any>) => {
+        if (order.legacy_date_known === false) return [];
+        const date = tenantDate(String(order.date || ""), tenantTimeZone);
+        if (!date || date < previousStart || date > businessDate) return [];
+        return [{ date, total: Number(order.total || 0) }];
+      });
+      const currentOrders = datedCompletedOrders.filter(order => order.date >= currentStart && order.date <= businessDate);
+      const previousOrders = datedCompletedOrders.filter(order => order.date >= previousStart && order.date <= previousEnd);
+      const total = (orders: typeof datedCompletedOrders) => orders.reduce((sum, order) => sum + order.total, 0);
+      return {
+        businessDate,
+        currentStart,
+        currentEnd: businessDate,
+        previousStart,
+        previousEnd,
+        current: { orderCount: currentOrders.length, orderValue: access.orderValues ? total(currentOrders) : null },
+        previous: { orderCount: previousOrders.length, orderValue: access.orderValues ? total(previousOrders) : null },
+        currentDaily: dates.map(date => {
+          const orders = currentOrders.filter(order => order.date === date);
+          return { date, orderCount: orders.length, orderValue: access.orderValues ? total(orders) : null };
+        }),
+      };
+    })()
+    : null;
   const analytics = canReadAnalytics ? {
     completedOrders: access.orderStatus ? deliveredOrders.length : null,
     completedOrderValue: access.orderStatus && access.orderValues ? deliveredOrderValue : null,
@@ -115,6 +176,7 @@ export function projectMarketplaceSnapshot(snapshot: Record<string, any>, access
       ? deliveredOrderValue / deliveredOrders.length
       : null,
     salesByCategory,
+    dailyOrderDateComparison,
     pendingOrders: access.orderStatus ? Number(snapshot.orders?.filter((item: Record<string, any>) => ["pending", "processing", "ready_to_ship"].includes(item.status)).length || 0) : null,
     activeStockValue: access.productPrices && access.stockBalances ? Number(snapshot.products?.reduce((sum: number, item: Record<string, any>) => sum + Number(item.stock || 0) * Number(item.price || 0), 0) || 0) : null,
   } : null;

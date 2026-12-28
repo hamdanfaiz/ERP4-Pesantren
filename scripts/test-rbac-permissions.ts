@@ -1748,6 +1748,7 @@ const marketplaceAnalyticsWithoutOrderStatus = projectMarketplaceSnapshot({
 assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.completedOrders, null, "analytics does not disclose status-derived completed counts when status access is denied");
 assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.pendingOrders, null, "analytics does not disclose status-derived pending counts when status access is denied");
 assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.averageCompletedOrderValue, null, "average order value requires access to both order status and order values");
+assert.equal(marketplaceAnalyticsWithoutOrderStatus.analytics.dailyOrderDateComparison, null, "daily order comparison is hidden without order-status permission");
 const marketplaceAnalyticsWithoutStatusButWithValues = projectMarketplaceSnapshot({
   products: [], productCategories: [], movements: [],
   orders: [{ status: "delivered", total: 100 }, { status: "pending", total: 25 }],
@@ -1777,6 +1778,40 @@ assert.equal(marketplaceAnalytics.analytics.completedOrders, 2, "analytics count
 assert.equal(marketplaceAnalytics.analytics.completedOrderValue, 400, "analytics sums only completed marketplace order values");
 assert.equal(marketplaceAnalytics.analytics.averageCompletedOrderValue, 200, "analytics calculates average value only from completed orders");
 assert.deepEqual(marketplaceAnalytics.analytics.salesByCategory, [{ categoryCode: "SERAGAM", categoryName: "Seragam", units: 5, total: 400, orderCount: 2 }], "category sales use delivered order item snapshots only");
+const marketplaceDailyAnalytics = projectMarketplaceSnapshot({
+  products: [], productCategories: [], movements: [],
+  orders: [
+    { id: "current-start", status: "delivered", total: 100, date: "2026-12-21T17:00:00.000Z" },
+    { id: "current-end", status: "delivered", total: 300, date: "2026-12-27T18:00:00.000Z" },
+    { id: "previous-end", status: "delivered", total: 200, date: "2026-12-21T16:59:00.000Z" },
+    { id: "unknown-import-date", status: "delivered", total: 999999, date: "2026-12-25T12:00:00.000Z", legacy_date_known: false },
+    { id: "not-complete", status: "pending", total: 500, date: "2026-12-26T12:00:00.000Z" },
+  ],
+}, getMarketplaceReadAccess("Admin", {
+  "marketplace.tab.analytics": true,
+  "marketplace.field.analytics-metrics": true,
+  "marketplace.field.order-status": true,
+  "marketplace.field.order-values": true,
+}), "analytics", "2026-12-28", "Asia/Jakarta");
+assert.equal(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.currentStart, "2026-12-22", "current seven-day window starts in the tenant calendar");
+assert.equal(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.previousStart, "2026-12-15", "previous seven-day window starts at the matching prior period");
+assert.deepEqual(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.current,
+  { orderCount: 2, orderValue: 400 }, "tenant-local current window includes only delivered orders with known dates");
+assert.deepEqual(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.previous,
+  { orderCount: 1, orderValue: 200 }, "previous window includes the delivered order just before the current window");
+assert.equal(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.currentDaily.length, 7, "daily comparison always returns seven calendar dates");
+assert.deepEqual(marketplaceDailyAnalytics.analytics.dailyOrderDateComparison.currentDaily.map((item) => item.orderCount), [1, 0, 0, 0, 0, 0, 1], "daily chart follows tenant-local calendar days");
+const marketplaceDailyAnalyticsWithoutValues = projectMarketplaceSnapshot({
+  products: [], productCategories: [], movements: [],
+  orders: [{ status: "delivered", total: 700, date: "2026-12-27T18:00:00.000Z" }],
+}, getMarketplaceReadAccess("Admin", {
+  "marketplace.tab.analytics": true,
+  "marketplace.field.analytics-metrics": true,
+  "marketplace.field.order-status": true,
+  "marketplace.field.order-values": false,
+}), "analytics", "2026-12-28", "Asia/Jakarta");
+assert.deepEqual(marketplaceDailyAnalyticsWithoutValues.analytics.dailyOrderDateComparison.current,
+  { orderCount: 1, orderValue: null }, "order counts stay available while amounts remain hidden without value permission");
 const marketplaceAnalyticsWithoutOrderItems = projectMarketplaceSnapshot({
   products: [], productCategories: [], movements: [],
   orders: [{ id: "delivered-a", status: "delivered", total: 100, lines: [{ product_category_code_snapshot: "SERAGAM", product_category_name_snapshot: "Seragam", quantity: 2, line_total: 100 }] }],

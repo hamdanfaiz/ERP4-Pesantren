@@ -3052,7 +3052,8 @@ async function startServer() {
       if (!["storefront", "orders", "inventory", "analytics"].includes(view)) throw new SupabaseMarketplaceError(400, "Bagian Marketplace tidak valid.");
       requireMarketplacePermission(actor, `marketplace.tab.${view}` as RolePermissionId);
       const access = getMarketplaceReadAccess(actor.role as UserRole, actor.modulePermissions);
-      return res.json(projectMarketplaceSnapshot(await getSupabaseMarketplaceSnapshot(actor.tenantId), access, view));
+      return res.json(projectMarketplaceSnapshot(await getSupabaseMarketplaceSnapshot(actor.tenantId), access, view,
+        undefined, actor.tenantTimeZone));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
   app.post("/api/marketplace/products", requireAuth, async (req, res) => {
