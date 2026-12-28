@@ -3381,7 +3381,7 @@ async function startServer() {
     return { ...profile, uid, tenantId };
   };
   const libraryRouteError = (res: express.Response, error: unknown) => {
-    if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (error instanceof IdentityUnavailableError) return res.status(503).json({ code: "SUPABASE_IDENTITY_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     if (error instanceof SupabaseLibraryError) return res.status(error.status).json({ error: error.message });
     if (error instanceof SupabaseLibraryAssetError) return res.status(error.status).json({ error: error.message });
     console.error("Supabase library endpoint failed:", error instanceof Error ? error.message : "unknown error");
