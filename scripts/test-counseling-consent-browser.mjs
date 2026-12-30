@@ -129,6 +129,7 @@ try {
     assert.fail(message);
   };
   await command("Page.navigate", { url: `http://127.0.0.1:${server.address().port}/` });
+  await waitFor("typeof window.renderCounselingFixture === 'function'", "Bundle komponen persetujuan konseling tidak siap.");
   const request = (overrides = {}) => ({
     id: "consent-uji",
     studentId: "student-uji",
