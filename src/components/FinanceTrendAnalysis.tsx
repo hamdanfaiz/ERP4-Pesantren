@@ -12,9 +12,12 @@ export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: 
   const forecast = useMemo(() => forecastDashboardCashflow(points, new Date(), timeZone), [points, timeZone]);
   const backtest = useMemo(() => backtestDashboardCashflowForecast(points), [points]);
   async function exportFile(format: "pdf" | "xlsx") {
+    const backtestNote = backtest
+      ? `Uji historis bergulir tiga bulan: ${backtest.originCount} titik awal, ${backtest.scoredMonths} bulan aktual, MAE ${money(backtest.meanAbsoluteError)} per bulan; baseline rata-rata tiga bulan ${money(backtest.trailingAverageBaselineError)}. ${backtest.horizons.map(item => `Horizon ${item.monthsAhead} bulan: MAE ${money(item.meanAbsoluteError)}, baseline ${money(item.trailingAverageBaselineError)}.`).join(" ")}`
+      : "Uji historis proyeksi tiga bulan belum dihitung karena histori belum memenuhi syarat.";
     const table: ExportTable = {
       title: "Analisis Tren Arus Kas", subtitle: "Bulan yang sudah berakhir",
-      notes: "Sumber: jurnal Keuangan yang sudah terposting. Arus kas bersih = pendapatan + titipan masuk − pengeluaran; bukan saldo bank. Bulan berjalan tidak disertakan. Perlu ditinjau jika arus kas negatif atau selisih terhadap rata-rata tiga bulan sebelumnya mencapai 20%.",
+      notes: `Sumber: jurnal Keuangan yang sudah terposting. Arus kas bersih = pendapatan + titipan masuk − pengeluaran; bukan saldo bank. Bulan berjalan tidak disertakan. Perlu ditinjau jika arus kas negatif atau selisih terhadap rata-rata tiga bulan sebelumnya mencapai 20%. ${backtestNote} MAE adalah galat historis, bukan jaminan atau tingkat keyakinan.`,
       headers: ["Bulan", "Pendapatan", "Titipan masuk", "Pengeluaran", "Arus kas bersih", "Rata-rata 3 bulan", "Selisih (%)", "Tinjauan"],
       rows: rows.map(r => [{ text: r.month }, ...[r.income, r.walletDeposits, r.expense, r.netCashflow].map(n => ({ text: String(n), numeric: true })),
         { text: r.priorThreeMonthAverage === null ? "—" : String(Math.round(r.priorThreeMonthAverage)), numeric: r.priorThreeMonthAverage !== null },
