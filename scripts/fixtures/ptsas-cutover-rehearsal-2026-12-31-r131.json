@@ -1485,11 +1485,11 @@
     },
     {
       "file": "scripts/lib/ptsas-strict-rehearsal.mjs",
-      "sha256": "31057e552a2b1054ed4dbdac07d8b42a5cd9f52764b438680ca47790ec984897"
+      "sha256": "c4777468beb28963a5da3fae9c7049cbc2f3dab364c87e9bd0329480d6e54a88"
     },
     {
       "file": "scripts/test-ptsas-strict-rehearsal-sequence.mjs",
-      "sha256": "e4ba59aa399792c37e67f91327bdf1102f7f9b40451039cd4084b8662d382c53"
+      "sha256": "a9821f8b36ea8e84029191f9348cfb7e2544322e747d58815aabb28c189eaa3a"
     },
     {
       "file": "scripts/preflight-supabase-migrations.mjs",
