@@ -3670,7 +3670,7 @@
     {
       "version": "20270412000000",
       "file": "20270412000000_align_superadmin_operational_module_guards.sql",
-      "sha256": "7b9b5d4811a6545fc7f3c0ec4e7c7def930ac771d82149dda74d418da2321b10",
+      "sha256": "ce94a3981ba2652d7245cc958112d241aa1d86dc9c0a26df115808d00c5e7872",
       "findings": [
         {
           "line": 6,
@@ -3681,7 +3681,7 @@
           "category": "dynamic-block"
         },
         {
-          "line": 174,
+          "line": 250,
           "category": "other-ddl-or-setting"
         }
       ]

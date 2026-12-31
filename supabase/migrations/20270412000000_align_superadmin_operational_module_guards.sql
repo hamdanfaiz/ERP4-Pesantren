@@ -14,6 +14,16 @@ DECLARE
   new_match_count INTEGER;
   old_pattern TEXT;
   new_pattern TEXT;
+  module_position INTEGER;
+  and_reverse_position INTEGER;
+  guard_start INTEGER;
+  guard_open INTEGER;
+  guard_end INTEGER;
+  scan_position INTEGER;
+  guard_depth INTEGER;
+  guard_fragment TEXT;
+  guard_char TEXT;
+  in_single_quote BOOLEAN;
 BEGIN
   FOR patch IN
     SELECT function_signature, old_fragment, new_fragment
@@ -118,28 +128,94 @@ BEGIN
 
     function_definition := pg_get_functiondef(function_oid);
     IF patch.function_signature = 'public.manage_ga_inventory_item(uuid,uuid,jsonb)' THEN
-      -- pg_get_functiondef can normalize line breaks and indentation. Keep this
-      -- specific wrapper patch whitespace-tolerant while still requiring one
-      -- exact logical guard and verifying the resulting SuperAdmin bypass.
-      old_pattern := $pattern$AND\s+\(\s*NOT\s+COALESCE\(module_permissions\s*\?\s*'ga'(::text)?\s*,\s*false\)\s+OR\s+COALESCE\(module_permissions\s*->>\s*'ga'(::text)?\s*,\s*'false'(::text)?\)\s*=\s*'true'(::text)?\s*\)$pattern$;
-      new_pattern := $pattern$AND\s+\(\s*role\s*=\s*'super_admin'(::text)?\s+OR\s+NOT\s+COALESCE\(module_permissions\s*\?\s*'ga'(::text)?\s*,\s*false\)\s+OR\s+COALESCE\(module_permissions\s*->>\s*'ga'(::text)?\s*,\s*'false'(::text)?\)\s*=\s*'true'(::text)?\s*\)$pattern$;
-      SELECT count(*)::INTEGER INTO match_count FROM regexp_matches(function_definition, old_pattern, 'g');
-      SELECT count(*)::INTEGER INTO new_match_count FROM regexp_matches(function_definition, new_pattern, 'g');
-
-      IF match_count = 0 AND new_match_count = 1 THEN
-        CONTINUE;
-      ELSIF match_count <> 1 THEN
-        RAISE EXCEPTION 'Expected exactly one RBAC guard fragment in %, found %',
-          patch.function_signature, match_count USING ERRCODE = '55000';
+      -- PostgreSQL's deparser adds casts and grouping parentheses around JSONB
+      -- operators. Locate only the last AND before this guard's first column
+      -- reference, then replace that balanced boolean expression.
+      module_position := strpos(function_definition, 'module_permissions');
+      IF module_position = 0 THEN
+        RAISE EXCEPTION 'Expected General Affairs module guard is missing in %',
+          patch.function_signature USING ERRCODE = '55000';
+      END IF;
+      and_reverse_position := strpos(
+        reverse(lower(substring(function_definition FROM 1 FOR module_position - 1))),
+        reverse('and ')
+      );
+      IF and_reverse_position = 0 THEN
+        RAISE EXCEPTION 'Expected General Affairs guard conjunction is missing in %',
+          patch.function_signature USING ERRCODE = '55000';
+      END IF;
+      guard_start := module_position - and_reverse_position - 3;
+      guard_open := strpos(substring(function_definition FROM guard_start), '(') + guard_start - 1;
+      IF guard_open < guard_start THEN
+        RAISE EXCEPTION 'Expected General Affairs guard expression is missing in %',
+          patch.function_signature USING ERRCODE = '55000';
       END IF;
 
-      function_definition := regexp_replace(function_definition, old_pattern, patch.new_fragment, 'g');
+      guard_depth := 0;
+      guard_end := 0;
+      scan_position := guard_open;
+      in_single_quote := FALSE;
+      WHILE scan_position <= length(function_definition) LOOP
+        guard_char := substring(function_definition FROM scan_position FOR 1);
+        IF in_single_quote THEN
+          IF guard_char = '''' THEN
+            IF substring(function_definition FROM scan_position + 1 FOR 1) = '''' THEN
+              scan_position := scan_position + 2;
+              CONTINUE;
+            END IF;
+            in_single_quote := FALSE;
+          END IF;
+        ELSIF guard_char = '''' THEN
+          in_single_quote := TRUE;
+        ELSIF guard_char = '(' THEN
+          guard_depth := guard_depth + 1;
+        ELSIF guard_char = ')' THEN
+          guard_depth := guard_depth - 1;
+          IF guard_depth = 0 THEN
+            guard_end := scan_position;
+            EXIT;
+          END IF;
+        ELSIF guard_char = ';' THEN
+          EXIT;
+        END IF;
+        scan_position := scan_position + 1;
+      END LOOP;
+      IF guard_end = 0 THEN
+        RAISE EXCEPTION 'General Affairs module guard is unbalanced in %',
+          patch.function_signature USING ERRCODE = '55000';
+      END IF;
+
+      guard_fragment := substring(function_definition FROM guard_start FOR guard_end - guard_start + 1);
+      match_count := (length(guard_fragment) - length(replace(guard_fragment, 'module_permissions', ''))) / length('module_permissions');
+      IF match_count <> 2 OR position('''ga''' IN guard_fragment) = 0
+        OR position('COALESCE' IN upper(guard_fragment)) = 0
+        OR position('->>' IN guard_fragment) = 0 OR position('?' IN guard_fragment) = 0 THEN
+        RAISE EXCEPTION 'Unexpected General Affairs module guard in %',
+          patch.function_signature USING ERRCODE = '55000';
+      END IF;
+      new_match_count := (length(guard_fragment) - length(replace(guard_fragment, 'role = ''super_admin''', ''))) / length('role = ''super_admin''');
+      IF new_match_count = 1 THEN
+        CONTINUE;
+      ELSIF new_match_count <> 0 THEN
+        RAISE EXCEPTION 'Multiple SuperAdmin clauses found in %',
+          patch.function_signature USING ERRCODE = '55000';
+      END IF;
+      IF position('NOT' IN upper(guard_fragment)) = 0 OR position('''true''' IN guard_fragment) = 0 THEN
+        RAISE EXCEPTION 'Expected original General Affairs module guard is missing in %',
+          patch.function_signature USING ERRCODE = '55000';
+      END IF;
+
+      function_definition :=
+        substring(function_definition FROM 1 FOR guard_start - 1)
+        || patch.new_fragment
+        || substring(function_definition FROM guard_end + 1);
       EXECUTE function_definition;
       function_definition := pg_get_functiondef(function_oid);
-      SELECT count(*)::INTEGER INTO new_match_count FROM regexp_matches(function_definition, new_pattern, 'g');
+      guard_fragment := substring(function_definition FROM guard_start FOR length(patch.new_fragment) + 80);
+      new_match_count := (length(guard_fragment) - length(replace(guard_fragment, 'role = ''super_admin''', ''))) / length('role = ''super_admin''');
       IF new_match_count <> 1 THEN
-        RAISE EXCEPTION 'Expected exactly one updated RBAC guard fragment in %, found %',
-          patch.function_signature, new_match_count USING ERRCODE = '55000';
+        RAISE EXCEPTION 'Expected exactly one updated SuperAdmin guard in %',
+          patch.function_signature USING ERRCODE = '55000';
       END IF;
       CONTINUE;
     END IF;
