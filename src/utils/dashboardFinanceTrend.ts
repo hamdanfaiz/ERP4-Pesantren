@@ -150,3 +150,63 @@ export function forecastDashboardCashflow(points: DashboardFinanceTrendPoint[], 
   };
 }
 
+export type DashboardCashflowBacktest = {
+  originCount: number;
+  scoredMonths: number;
+  meanAbsoluteError: number;
+  trailingAverageBaselineError: number;
+  horizons: Array<{ monthsAhead: number; meanAbsoluteError: number; trailingAverageBaselineError: number }>;
+};
+
+/**
+ * Replays three-month forecasts from earlier cutoffs and scores them against
+ * the observed tenant history that followed each cutoff. Each forecast receives
+ * only the rows available at its origin; later outcomes are used only for scoring.
+ */
+export function backtestDashboardCashflowForecast(points: DashboardFinanceTrendPoint[]): DashboardCashflowBacktest | null {
+  if (!Array.isArray(points) || points.length < 9) return null;
+  const sorted = [...points].sort((a, b) => a.month.localeCompare(b.month));
+  if (sorted.some((point, index) => !/^\d{4}-(0[1-9]|1[0-2])$/.test(point.month)
+    || !Number.isFinite(point.netCashflow)
+    || (index > 0 && monthIndex(point.month) - monthIndex(sorted[index - 1].month) !== 1))) return null;
+
+  const modelErrors = [0, 0, 0];
+  const baselineErrors = [0, 0, 0];
+  let originCount = 0;
+  for (let origin = 5; origin <= sorted.length - 4; origin++) {
+    const training = sorted.slice(0, origin + 1);
+    const nextMonth = monthIndex(training[training.length - 1].month) + 1;
+    const year = Math.floor(nextMonth / 12);
+    const month = nextMonth % 12 + 1;
+    // Mid-month UTC keeps the simulated cutoff unambiguously inside its month.
+    const cutoffNow = new Date(Date.UTC(year, month - 1, 15, 12));
+    const forecast = forecastDashboardCashflow(training, cutoffNow, "UTC");
+    if (!forecast) continue;
+    const firstActivity = training.findIndex(point => point.income !== 0 || point.expense !== 0
+      || point.walletDeposits !== 0 || point.walletRedemptions !== 0);
+    if (firstActivity < 0) continue;
+    const effectiveHistory = training.slice(firstActivity).slice(-9);
+    if (effectiveHistory.length < 6) continue;
+    const baseline = effectiveHistory.slice(-3).reduce((sum, point) => sum + point.netCashflow, 0) / 3;
+    for (let horizon = 0; horizon < 3; horizon++) {
+      const actual = sorted[origin + horizon + 1].netCashflow;
+      modelErrors[horizon] += Math.abs(forecast.forecasts[horizon].netCashflow - actual);
+      baselineErrors[horizon] += Math.abs(baseline - actual);
+    }
+    originCount += 1;
+  }
+  if (originCount === 0) return null;
+  const horizons = modelErrors.map((error, index) => ({
+    monthsAhead: index + 1,
+    meanAbsoluteError: error / originCount,
+    trailingAverageBaselineError: baselineErrors[index] / originCount,
+  }));
+  return {
+    originCount,
+    scoredMonths: originCount * 3,
+    meanAbsoluteError: modelErrors.reduce((sum, error) => sum + error, 0) / (originCount * 3),
+    trailingAverageBaselineError: baselineErrors.reduce((sum, error) => sum + error, 0) / (originCount * 3),
+    horizons,
+  };
+}
+

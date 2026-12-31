@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { analyzeDashboardFinanceTrend, forecastDashboardCashflow, type DashboardFinanceTrendPoint } from "../utils/dashboardFinanceTrend";
+import { analyzeDashboardFinanceTrend, backtestDashboardCashflowForecast, forecastDashboardCashflow, type DashboardFinanceTrendPoint } from "../utils/dashboardFinanceTrend";
 import { downloadAccountingPdf, downloadAccountingWorkbook, type ExportTable } from "../utils/accountingReportExport";
 
 const money = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
@@ -10,6 +10,7 @@ export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: 
     ? analyzeDashboardFinanceTrend(points) : [], [points]);
   const [error, setError] = useState("");
   const forecast = useMemo(() => forecastDashboardCashflow(points, new Date(), timeZone), [points, timeZone]);
+  const backtest = useMemo(() => backtestDashboardCashflowForecast(points), [points]);
   async function exportFile(format: "pdf" | "xlsx") {
     const table: ExportTable = {
       title: "Analisis Tren Arus Kas", subtitle: "Bulan yang sudah berakhir",
@@ -40,6 +41,19 @@ export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: 
         <p className="text-xs text-slate-500">Perkiraan berdasarkan riwayat arus kas. Perubahan kebijakan dan musim dapat memengaruhi hasil.</p>
         <p className="text-xs text-slate-500">MAE adalah rerata galat pada periode historis yang divalidasi, bukan persentase keyakinan atau jaminan hasil mendatang. Tinjau proyeksi bersama konteks lembaga sebelum mengambil keputusan.</p>
       </> : <p className="text-sm text-slate-500">Proyeksi memerlukan sedikitnya enam bulan lengkap berturut-turut dan data hingga bulan terakhir yang telah berakhir.</p>}
+    </div>
+    <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+      <h3 className="font-semibold">Uji historis proyeksi tiga bulan</h3>
+      {backtest ? <>
+        <p className="text-sm text-slate-500">Proyeksi diputar ulang dari {backtest.originCount} titik awal historis dan dibandingkan dengan {backtest.scoredMonths} hasil bulan berikutnya pada tenant ini. MAE proyeksi {money(backtest.meanAbsoluteError)} per bulan; baseline rata-rata tiga bulan {money(backtest.trailingAverageBaselineError)}. Angka ini mengukur galat historis, bukan jaminan atau tingkat keyakinan.</p>
+        <div className="grid gap-2 sm:grid-cols-3" aria-label="Galat historis per jarak proyeksi">
+          {backtest.horizons.map(item => <div key={item.monthsAhead} className="rounded-lg bg-slate-100 p-3 text-sm dark:bg-slate-800">
+            <p className="text-xs text-slate-500">{item.monthsAhead} bulan ke depan</p>
+            <p className="mt-1 font-semibold">{money(item.meanAbsoluteError)}</p>
+            <p className="mt-1 text-xs text-slate-500">Baseline: {money(item.trailingAverageBaselineError)}</p>
+          </div>)}
+        </div>
+      </> : <p className="text-sm text-slate-500">Uji historis memerlukan sedikitnya sembilan bulan lengkap berturut-turut agar proyeksi dapat dibandingkan dengan tiga bulan hasil sesudahnya.</p>}
     </div>
     {latest ? <>
       <div className="rounded-lg bg-slate-100 p-3 text-sm dark:bg-slate-800">

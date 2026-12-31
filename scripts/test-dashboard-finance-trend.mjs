@@ -12,7 +12,7 @@ const compiled = ts.transpileModule(source, {
   fileName: sourcePath,
 }).outputText;
 const moduleUrl = `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`;
-const { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity, analyzeDashboardFinanceTrend, forecastDashboardCashflow, consecutiveDashboardMonths } = await import(moduleUrl);
+const { getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity, analyzeDashboardFinanceTrend, forecastDashboardCashflow, backtestDashboardCashflowForecast, consecutiveDashboardMonths } = await import(moduleUrl);
 const now = new Date("2026-11-15T01:00:00.000Z");
 
 assert.deepEqual(
@@ -87,12 +87,30 @@ assert.equal(flat.method, "average", "prefer baseline on equal error");
 assert.equal(flat.validationCount, 3);
 assert.equal(flat.meanAbsoluteError, 0, "walk-forward strategy reports its own sequential score");
 
+const longHistory = Array.from({ length: 12 }, (_, i) => {
+  const monthIndex = 2026 * 12 + i;
+  const month = `${Math.floor(monthIndex / 12)}-${String(monthIndex % 12 + 1).padStart(2, "0")}`;
+  const netCashflow = 100 + i * 10;
+  return { month, income: netCashflow, expense: 0, walletDeposits: 0, walletRedemptions: 0, netCashflow };
+});
+const backtest = backtestDashboardCashflowForecast(longHistory);
+assert.equal(backtest.originCount, 4, "the trailing three actual months remain held out at every forecast origin");
+assert.equal(backtest.scoredMonths, 12);
+assert.equal(backtest.meanAbsoluteError, 0, "rolling-origin forecasts are compared with later actual outcomes");
+assert.ok(backtest.trailingAverageBaselineError > backtest.meanAbsoluteError, "the trend beats the simple trailing-average baseline on this synthetic trend");
+assert.deepEqual(backtest.horizons.map(item => item.monthsAhead), [1, 2, 3]);
+assert.equal(backtestDashboardCashflowForecast(longHistory.slice(0, 8)), null, "at least nine closed months are needed for a 3-month holdout");
+assert.equal(backtestDashboardCashflowForecast(longHistory.filter((_, i) => i !== 3)), null, "gaps invalidate rolling-origin scores");
+assert.equal(backtestDashboardCashflowForecast([...longHistory, longHistory[0]]), null, "duplicate months invalidate rolling-origin scores");
+
 const dashboardPage = fs.readFileSync(path.join(root, "src", "pages", "SupabaseDashboardOverview.tsx"), "utf8");
 const financeTrendComponent = fs.readFileSync(path.join(root, "src", "components", "FinanceTrendAnalysis.tsx"), "utf8");
 assert.match(financeTrendComponent, /Sumber data: jurnal Keuangan yang sudah terposting/);
 assert.match(financeTrendComponent, /validationStartMonth}–\{forecast\.validationEndMonth/);
 assert.match(financeTrendComponent, /bukan saldo bank/);
 assert.ok(financeTrendComponent.includes("MAE adalah rerata galat pada periode historis yang divalidasi, bukan persentase keyakinan atau jaminan hasil mendatang."), "forecast MAE is explained as historical error, not confidence");
+assert.match(financeTrendComponent, /Uji historis proyeksi tiga bulan/);
+assert.match(financeTrendComponent, /dibandingkan dengan \{backtest\.scoredMonths\} hasil bulan berikutnya pada tenant ini/);
 assert.doesNotMatch(dashboardPage, /from\s+["']recharts["']/, "dashboard overview does not eagerly import the charting library");
 assert.match(dashboardPage, /React\.lazy\(\(\)\s*=>\s*import\(["']\.\.\/components\/SupabaseDashboardBarChart["']\)/, "dashboard charts are split into an on-demand component");
 assert.equal((dashboardPage.match(/<SupabaseDashboardBarChart\b/g) || []).length, 3, "all three dashboard charts use the deferred chart component");
