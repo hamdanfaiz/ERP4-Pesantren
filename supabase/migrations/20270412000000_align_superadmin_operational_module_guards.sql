@@ -12,6 +12,8 @@ DECLARE
   function_definition TEXT;
   match_count INTEGER;
   new_match_count INTEGER;
+  old_pattern TEXT;
+  new_pattern TEXT;
 BEGIN
   FOR patch IN
     SELECT function_signature, old_fragment, new_fragment
@@ -117,6 +119,33 @@ BEGIN
     END IF;
 
     function_definition := pg_get_functiondef(function_oid);
+    IF patch.function_signature = 'public.manage_ga_inventory_item(uuid,uuid,jsonb)' THEN
+      -- pg_get_functiondef can normalize line breaks and indentation. Keep this
+      -- specific wrapper patch whitespace-tolerant while still requiring one
+      -- exact logical guard and verifying the resulting SuperAdmin bypass.
+      old_pattern := $pattern$OR\s+NOT\s+\(\s*NOT\s+COALESCE\(v_permissions\s*\?\s*'ga',\s*false\)\s+OR\s+COALESCE\(v_permissions->>'ga',\s*'false'\)\s*=\s*'true'\s*\)$pattern$;
+      new_pattern := $pattern$OR\s+\(v_role\s*<>\s*'super_admin'\s+AND\s+NOT\s+\(\s*NOT\s+COALESCE\(v_permissions\s*\?\s*'ga',\s*false\)\s+OR\s+COALESCE\(v_permissions->>'ga',\s*'false'\)\s*=\s*'true'\s*\)\s*\)$pattern$;
+      SELECT count(*)::INTEGER INTO match_count FROM regexp_matches(function_definition, old_pattern, 'g');
+      SELECT count(*)::INTEGER INTO new_match_count FROM regexp_matches(function_definition, new_pattern, 'g');
+
+      IF match_count = 0 AND new_match_count = 1 THEN
+        CONTINUE;
+      ELSIF match_count <> 1 THEN
+        RAISE EXCEPTION 'Expected exactly one RBAC guard fragment in %, found %',
+          patch.function_signature, match_count USING ERRCODE = '55000';
+      END IF;
+
+      function_definition := regexp_replace(function_definition, old_pattern, patch.new_fragment, 'g');
+      EXECUTE function_definition;
+      function_definition := pg_get_functiondef(function_oid);
+      SELECT count(*)::INTEGER INTO new_match_count FROM regexp_matches(function_definition, new_pattern, 'g');
+      IF new_match_count <> 1 THEN
+        RAISE EXCEPTION 'Expected exactly one updated RBAC guard fragment in %, found %',
+          patch.function_signature, new_match_count USING ERRCODE = '55000';
+      END IF;
+      CONTINUE;
+    END IF;
+
     match_count := (
       length(function_definition)
       - length(replace(function_definition, patch.old_fragment, ''))
@@ -145,3 +174,4 @@ END
 $erp4_superadmin_guard_patch$;
 
 COMMIT;
+

@@ -17,6 +17,14 @@ INSERT INTO auth.users (
 INSERT INTO public.profiles (user_id, tenant_id, email, display_name, role, status, module_permissions)
 VALUES ('d9300000-0000-4000-8000-000000000021', 'd9300000-0000-4000-8000-000000000019',
   'marketplace-public-admin@test.invalid', 'Marketplace Public Admin', 'admin', 'active', '{"marketplace":true}');
+INSERT INTO public.tenant_reference_items (
+  id, tenant_id, domain, code, name, description, status, created_by_user_id, updated_by_user_id
+)
+VALUES (
+  'd9300000-0000-4000-8000-000000000022', 'd9300000-0000-4000-8000-000000000019',
+  'marketplace_product_category', 'PGTAP_BOOKS', 'Buku', 'Kategori produk sintetis untuk pengujian Marketplace.',
+  'active', 'd9300000-0000-4000-8000-000000000021', 'd9300000-0000-4000-8000-000000000021'
+);
 
 SELECT ok(
   has_function_privilege('service_role', 'public.record_marketplace_public_store_visit(uuid,uuid)', 'EXECUTE')
@@ -141,3 +149,4 @@ SELECT is((SELECT stock_quantity FROM public.marketplace_products
 RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;
+

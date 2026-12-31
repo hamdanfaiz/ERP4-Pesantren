@@ -166,6 +166,7 @@ const superAdminModuleGuardSql = superAdminModuleGuardMigration.statements.join(
 assert.match(superAdminModuleGuardSql, /to_regprocedure\(patch\.function_signature\)/);
 assert.match(superAdminModuleGuardSql, /match_count <> 1[\s\S]*USING ERRCODE = '55000'/);
 assert.match(superAdminModuleGuardSql, /pg_get_functiondef\(function_oid\)[\s\S]*new_match_count <> 1[\s\S]*USING ERRCODE = '55000'/);
+assert.match(superAdminModuleGuardSql, /manage_ga_inventory_item\(uuid,uuid,jsonb\)[\s\S]*regexp_matches\(function_definition, old_pattern, 'g'\)[\s\S]*regexp_replace\(function_definition, old_pattern, patch\.new_fragment, 'g'\)/);
 const superAdminGuardFunctions = [
   'manage_healthcare_record(uuid,uuid,jsonb)',
   'create_healthcare_visit(uuid,uuid,jsonb)',
@@ -853,6 +854,7 @@ assert.match(counselingPgtap, /a case output request cannot cross the tenant bou
 assert.match(counselingPgtap, /output audit metadata contains neither note ciphertext nor note fingerprint values/);
 
 console.log('Supabase migration preflight logic passed: version/name/SQL lineage comparison, safe SQL parsing, duplicate/unknown versions, TLS enforcement, and read-only SQL.');
+
 
 
 

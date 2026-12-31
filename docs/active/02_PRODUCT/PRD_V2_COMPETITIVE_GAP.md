@@ -50,6 +50,21 @@ Nama berkas berikut merujuk lokasi di dalam arsip. Rute yang ditemukan membantu 
 | Kepatuhan | `api/dist/routes/kepatuhan.js` memuat tiket, persetujuan privasi, permintaan subjek data dan retensi. ERP4 memiliki tiket di `src/server/communicationOps.ts` dan audit dokumen di `src/server/supabaseDocuments.ts`. | Verifikasi kebijakan retensi dan proses permintaan hak subjek. Rancang tambahan setelah dasar hukum, penanggung jawab dan batas akses disetujui. |
 | Kehadiran dan luring | `api/dist/routes/presensi.js`, `api/dist/sinkron/idempoten.js` dan `api/dist/sinkron/konflik.js` menunjukkan rute gerbang serta utilitas sinkronisasi. ERP4 memiliki presensi domain dan antrean `src/lib/offlineOutbox.ts`. | Periksa kebutuhan perangkat gerbang dan konflik lintas perangkat. Pertahankan antrean yang ada serta uji pemulihan koneksi dan pencegahan duplikasi. |
 
+### 3.2 Penempatan menu operasional dan kepemilikan persediaan — 31 Desember 2026
+
+Halaman publik vendor berikut ditinjau untuk memeriksa pola pengelompokan fungsi. Rincian di bawah merupakan klaim pemasaran/dokumentasi vendor; bukan bukti kualitas runtime atau kesesuaian untuk setiap pesantren.
+
+| Sumber pembanding | Pola yang ditampilkan | Keputusan untuk ERP4 |
+|---|---|---|
+| [Starfield — software pesantren](https://starfield.id/software-pesantren.html) | Menyebut koperasi, laundry, dan dapur sebagai unit usaha dengan laporan operasional masing-masing; inventaris dan aset dijelaskan sebagai cakupan tersendiri. | Tampilkan Kitchen sejajar dengan operasi harian, sementara barang inventaris dan peralatan tetap memakai kepemilikan domain yang eksplisit. |
+| [Klasstra — Transport & GPS Fleet](https://www.klasstra.com/product/features/transport-management) | Menyajikan transportasi/armada sebagai area kerja tersendiri, meliputi rute, kendaraan, pengemudi, perawatan dan alokasi siswa. | Jadikan Fleet & Logistics menu sejajar di Operations. Pertahankan register aset yang sama sebagai sumber data kendaraan; menu terpisah tidak berarti tabel aset paralel. |
+| [MERP School Management](https://ierp.com.my/MERP/scms-details.php) | Menjelaskan tagihan melalui Accounts Receivable/General Ledger, pembelian melalui Purchasing/Accounts Payable, toko dan dapur melalui Inventory, serta peralatan melalui Fixed Assets/Maintenance. | Pertahankan integrasi ke buku Finance/Accounting, tetapi jangan campur saldo bahan dapur dengan aset/peralatan Facilities. |
+| [Odoo — Fast Food](https://www.odoo.com/documentation/20.0/industries/food/fast_food.html) dan [Food Distribution](https://www.odoo.com/documentation/20.0/industries/manufacturing/food_distribution.html) | Dapur menghubungkan POS, kitchen display, perencanaan staf, pembelian dan stok. Operasi Fleet tetap memiliki fungsi kendaraan/pengemudi/perawatan yang terhubung dengan stok, pembelian dan invoicing. | Hubungkan proses lintas fungsi melalui referensi yang ada. Jangan memindahkan kepemilikan transaksi atau membangun ulang inventory/asset ledger. |
+
+**Rekomendasi navigasi yang diterapkan:** Finance, Accounting, Kitchen, dan Fleet & Logistics menjadi pilihan sejajar dalam kelompok Operations. Facilities tetap berada di Resource Management. Pada layar besar, navigasi Finance dan Accounting memakai kategori dan daftar fungsi bertingkat; pada layar sempit, kategori dan fungsi dipilih lewat kontrol ringkas. Ini mengurangi deretan tab sekaligus mempertahankan fungsi dan izin yang ada.
+
+**Batas inventaris yang diterapkan:** bahan makanan dan consumable dikelola pada scope stok Kitchen; housekeeping tetap pada Facilities; peralatan dapur tetap aset Facilities. Transfer barang hanya terjadi setelah petugas mengklasifikasikan dan mengonfirmasi item, tidak berdasarkan pencocokan nama otomatis. Data dan mutasi historis dipertahankan.
+
 ## 4. Matriks kemampuan dan gap
 
 | Area | Status ERP4 dan bukti sumber | Gap atau tindakan yang diusulkan |
@@ -126,4 +141,5 @@ Dokumen ini adalah rencana pengembangan. Tidak ada perubahan kode aplikasi, migr
 - E-Document dan Helpdesk: tidak ada penghapusan otomatis sebelum lembaga menetapkan masa retensi. Fitur permintaan penghapusan destruktif tetap di luar implementasi sampai kebijakan dan pemilik persetujuan ditetapkan.
 - Marketplace: etalase publik dan metrik sesi-ke-permintaan disetujui. Rilis awal memakai permintaan yang belum mengikat, tanpa payment gateway; Admin memeriksa harga/stok sebelum membuat pesanan resmi. Detail source, privasi sesi, dan hasil verifikasi ada di `docs/active/10_MODULES/MARKETPLACE.md`.
 - Presensi gerbang: belum ada perangkat fisik yang dipilih. Pertahankan impor CSV dan tunda integrasi protokol perangkat sampai model/format perangkat diketahui.
+
 
