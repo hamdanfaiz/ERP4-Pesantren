@@ -94,6 +94,27 @@ export function projectMarketplaceSnapshot(
       line_total: access.orderValues ? line.line_total : null,
     })) : [],
   })) : [];
+  const publicOrderRequests = view === "orders" && access.orders && access.orderIdentities
+    ? (snapshot.publicOrderRequests || []).map((item: Record<string, any>) => ({
+      id: item.id,
+      customer: item.customer,
+      phone: item.phone,
+      consentAt: item.consentAt,
+      consentVersion: item.consentVersion,
+      status: item.status,
+      date: item.date,
+      acceptedOrderId: item.accepted_order_id || null,
+      total: access.orderValues ? item.total : null,
+      items: access.orderItems ? item.items : null,
+      lines: access.orderItems ? (item.lines || []).map((line: Record<string, any>) => ({
+        id: line.id,
+        product_sku_snapshot: line.product_sku_snapshot,
+        product_name_snapshot: line.product_name_snapshot,
+        quantity: line.quantity,
+        unit_price: access.orderValues ? line.unit_price : null,
+        line_total: access.orderValues ? line.line_total : null,
+      })) : [],
+    })) : [];
   const movements = view === "inventory" && access.inventory && access.inventoryMovements
     ? (snapshot.movements || []).map((item: Record<string, any>) => ({
       id: item.id,
@@ -179,6 +200,13 @@ export function projectMarketplaceSnapshot(
     dailyOrderDateComparison,
     pendingOrders: access.orderStatus ? Number(snapshot.orders?.filter((item: Record<string, any>) => ["pending", "processing", "ready_to_ship"].includes(item.status)).length || 0) : null,
     activeStockValue: access.productPrices && access.stockBalances ? Number(snapshot.products?.reduce((sum: number, item: Record<string, any>) => sum + Number(item.stock || 0) * Number(item.price || 0), 0) || 0) : null,
+    publicStore: {
+      sessions: Number(snapshot.publicStoreMetrics?.sessions || 0),
+      convertedSessions: Number(snapshot.publicStoreMetrics?.convertedSessions || 0),
+      conversionRate: Number(snapshot.publicStoreMetrics?.conversionRate || 0),
+      startDate: String(snapshot.publicStoreMetrics?.startDate || ""),
+      endDate: String(snapshot.publicStoreMetrics?.endDate || ""),
+    },
   } : null;
-  return { products, productCategories: categories, orders, movements, analytics };
+  return { products, productCategories: categories, orders, publicOrderRequests, movements, analytics };
 }

@@ -1,4 +1,4 @@
-export const PUBLIC_PROGRAMS = ["academic", "tahfidz", "ppdb", "donation"] as const;
+export const PUBLIC_PROGRAMS = ["academic", "tahfidz", "ppdb", "donation", "marketplace"] as const;
 export type PublicProgramId = typeof PUBLIC_PROGRAMS[number];
 export type PublicPortalContent = {
   published: boolean; heroTitle: string; heroAccent: string; introduction: string; showContact: boolean;
@@ -13,6 +13,7 @@ export const DEFAULT_PUBLIC_PORTAL: PublicPortalContent = {
     tahfidz: { visible: true, title: "Tahfidz", description: "Pendampingan hafalan dan pemantauan capaian santri." },
     ppdb: { visible: true, title: "Penerimaan Santri", description: "Pendaftaran calon santri melalui formulir daring." },
     donation: { visible: true, title: "Donasi & Wakaf", description: "Mengenal dukungan bagi program pendidikan pesantren." },
+    marketplace: { visible: false, title: "Toko Pesantren", description: "Lihat kebutuhan dan produk pesantren yang tersedia." },
   },
 };
 const object = (v: unknown): Record<string, unknown> => {

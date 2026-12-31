@@ -7,13 +7,21 @@ import "../../src/index.css";
 
 const output = document.createElement("output"); output.id = "test-result"; output.textContent = "pending"; document.body.append(output);
 let available = true;
+let submittedRequest: Record<string, unknown> | null = null;
 const originalFetch = window.fetch.bind(window);
 window.fetch = async (input, init) => {
-  if (String(input) !== "/api/public/portal") return originalFetch(input, init);
+  const url = String(input);
+  if (url === "/api/public/marketplace/catalog") return Response.json({ products: [{ id: "public-product-1", name: "Buku Panduan", category: "Buku", price: 25000, image: "📘", available: true }] });
+  if (url === "/api/public/marketplace/visits") return Response.json({ counted: true });
+  if (url === "/api/public/marketplace/order-requests") {
+    submittedRequest = JSON.parse(String(init?.body || "{}"));
+    return Response.json({ requestId: "public-request-1", replayed: false }, { status: 201 });
+  }
+  if (url !== "/api/public/portal") return originalFetch(input, init);
   if (!available) return Response.json({ content: null });
   return Response.json(projectPublicPortal({ orgInfo: { schoolName: "Pesantren Uji", email: "public@example.invalid" },
     publicPortal: { published: true, heroTitle: "Judul Uji", heroAccent: "Portal", showContact: true,
-      programs: { academic: { visible: false }, tahfidz: { title: "Tahfidz Uji" } } } }));
+      programs: { academic: { visible: false }, tahfidz: { title: "Tahfidz Uji" }, marketplace: { visible: true } } } }));
 };
 function Editor() {
   const [value, setValue] = useState<PublicPortalContent>(() => parsePublicPortal(null));
@@ -33,6 +41,25 @@ const wait = async (fn: () => boolean) => {
       || document.querySelector(".erp-public-program-grid")?.textContent?.includes("Informasi pembelajaran")) throw Error("Published content mismatch");
     const ppdb = [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(b => b.textContent === "PPDB")!;
     ppdb.click(); await wait(() => document.body.textContent?.includes("Pendaftaran Peserta Didik Baru") === true);
+    render("marketplace");
+    await wait(() => [...document.querySelectorAll<HTMLButtonElement>("nav button")].some(button => button.textContent === "Toko"));
+    [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(button => button.textContent === "Toko")!.click();
+    await wait(() => document.body.textContent?.includes("Buku Panduan") === true);
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Tambah ke permintaan"))!.click();
+    const fill = (selector: string, value: string) => {
+      const input = document.querySelector<HTMLInputElement>(selector)!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    fill('input[autocomplete="name"]', "Wali Uji"); fill('input[autocomplete="tel"]', "081234567890");
+    const consent = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].at(-1)!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(consent, true);
+    consent.dispatchEvent(new Event("change", { bubbles: true }));
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Kirim permintaan"))!.click();
+    await wait(() => document.body.textContent?.includes("Permintaan Anda sudah diterima") === true);
+    if (!submittedRequest || (submittedRequest.items as Array<{ productId: string; quantity: number }>)[0]?.productId !== "public-product-1")
+      throw Error("Public Marketplace order request payload mismatch");
+    if (submittedRequest.privacyConsent !== true) throw Error("Public Marketplace consent was not captured");
     available = false; render("fallback");
     await wait(() => document.body.textContent?.includes("Membangun Generasi Rabbani") === true);
     if (document.body.textContent?.includes("public@example.invalid")) throw Error("Unpublished contact leaked");

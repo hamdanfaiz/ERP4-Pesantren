@@ -93,6 +93,28 @@ function routeBlock(routeDeclaration) {
   return source.slice(start, end);
 }
 
+for (const declaration of [
+  'app.get("/api/public/marketplace/catalog"',
+  'app.post("/api/public/marketplace/visits"',
+  'app.post("/api/public/marketplace/order-requests"',
+]) {
+  const route = routeBlock(declaration);
+  assert.match(route, /marketplaceRuntimeEnabled/, `${declaration} fails closed when Marketplace is disabled`);
+  assert.match(route, /getPublishedPublicMarketplaceTenant/, `${declaration} requires a tenant-published public Marketplace`);
+}
+for (const declaration of [
+  'app.post("/api/public/marketplace/visits"',
+  'app.post("/api/public/marketplace/order-requests"',
+]) assert.match(routeBlock(declaration), /consumePublicMarketplaceRateLimit/, `${declaration} is rate-limited`);
+assert.match(await readFile(new URL('../src/server/supabaseMarketplace.ts', import.meta.url), 'utf8'),
+  /order\?\.privacyConsent !== true/, 'public Marketplace requests require contact consent in the server service');
+const acceptPublicMarketplaceRequest = routeBlock('app.post("/api/marketplace/public-order-requests/:requestId/accept"');
+for (const permission of ['marketplace.action.create-order', 'marketplace.field.order-identities', 'marketplace.field.order-items'])
+  assert.ok(acceptPublicMarketplaceRequest.includes(`requireMarketplacePermission(actor, "${permission}")`), `public request acceptance requires ${permission}`);
+const declinePublicMarketplaceRequest = routeBlock('app.post("/api/marketplace/public-order-requests/:requestId/decline"');
+for (const permission of ['marketplace.action.transition-order', 'marketplace.field.order-identities'])
+  assert.ok(declinePublicMarketplaceRequest.includes(`requireMarketplacePermission(actor, "${permission}")`), `public request decline requires ${permission}`);
+
 const counselingSummaryReadRoute = routeBlock('app.get("/api/boarding/counseling/shared-summaries"');
 assert.match(counselingSummaryReadRoute, /requireAuth/, 'shared summaries require authentication');
 assert.match(counselingSummaryReadRoute, /boarding\.tab\.counseling-consent/,

@@ -3,7 +3,7 @@ import { PUBLIC_PROGRAMS, type PublicPortalContent } from "../lib/publicPortalCo
 
 export function PublicPortalEditor({ value, onChange }: { value: PublicPortalContent; onChange: (value: PublicPortalContent) => void }) {
   const field = "w-full rounded-lg border border-slate-500/40 bg-transparent px-3 py-2 text-sm";
-  const labels = { academic: "Akademik", tahfidz: "Tahfidz", ppdb: "Penerimaan", donation: "Donasi" };
+  const labels = { academic: "Akademik", tahfidz: "Tahfidz", ppdb: "Penerimaan", donation: "Donasi", marketplace: "Toko Pesantren" };
   return <section className="space-y-4 rounded-xl border border-slate-500/40 p-4">
     <h3 className="font-semibold">Konten halaman publik</h3>
     <p className="text-sm text-slate-500">Atur teks dan program yang ditampilkan pada beranda publik. Perubahan berlaku setelah pengaturan disimpan dan publikasi diaktifkan.</p>

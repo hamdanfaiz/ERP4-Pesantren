@@ -397,10 +397,15 @@ import { getLaundryVisibleTabIds, hasLaundryPermission, projectLaundrySnapshotFo
 import { getAlumniVisibleTabIds, hasAlumniPermission, projectAlumniCommunityEventsForPermissions, projectAlumniSnapshotForPermissions, projectAlumniTracerSnapshotForPermissions } from "./src/server/alumniPermissions";
 import { hasUserManagementPermission, projectUserManagementProfile } from "./src/server/userManagementPermissions";
 import {
+  acceptSupabasePublicMarketplaceOrderRequest,
   adjustSupabaseMarketplaceStock,
+  createSupabasePublicMarketplaceOrderRequest,
   createSupabaseMarketplaceOrder,
+  declineSupabasePublicMarketplaceOrderRequest,
+  getSupabasePublicMarketplaceCatalog,
   getSupabaseMarketplaceSnapshot,
   manageSupabaseMarketplaceProduct,
+  recordSupabasePublicMarketplaceVisit,
   SupabaseMarketplaceError,
   transitionSupabaseMarketplaceOrder,
 } from "./src/server/supabaseMarketplace";
@@ -606,6 +611,30 @@ function requireUserManagementPermission(permissionId: RolePermissionId) {
 }
 
 const publicPpdbRateBuckets = new Map<string, { startedAt: number; count: number }>();
+const publicMarketplaceRateBuckets = new Map<string, { startedAt: number; count: number }>();
+function consumePublicMarketplaceRateLimit(ip: string, action: "visit" | "request"): boolean {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const limit = action === "visit" ? 60 : 5;
+  const key = action + ":" + (ip || "unknown");
+  const bucket = publicMarketplaceRateBuckets.get(key);
+  if (!bucket || now - bucket.startedAt >= windowMs) {
+    if (!bucket && publicMarketplaceRateBuckets.size >= 5000) {
+      for (const [existingKey, existingBucket] of publicMarketplaceRateBuckets) {
+        if (now - existingBucket.startedAt >= windowMs) publicMarketplaceRateBuckets.delete(existingKey);
+      }
+      if (publicMarketplaceRateBuckets.size >= 5000) {
+        const oldestKey = publicMarketplaceRateBuckets.keys().next().value;
+        if (oldestKey) publicMarketplaceRateBuckets.delete(oldestKey);
+      }
+    }
+    publicMarketplaceRateBuckets.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  if (bucket.count >= limit) return false;
+  bucket.count += 1;
+  return true;
+}
 function consumePublicPpdbRateLimit(ip: string): boolean {
   const now = Date.now();
   const windowMs = 15 * 60 * 1000;
@@ -1113,6 +1142,13 @@ async function startServer() {
   const healthcareRuntimeEnabled = String(process.env.SUPABASE_HEALTHCARE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const generalAffairsRuntimeEnabled = String(process.env.SUPABASE_GA_ASSETS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const marketplaceRuntimeEnabled = String(process.env.SUPABASE_MARKETPLACE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
+  const getPublishedPublicMarketplaceTenant = async () => {
+    const tenant = String(process.env.PUBLIC_PORTAL_TENANT_ID || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenant)) return "";
+    const saved = await getTenantSystemSettings(tenant);
+    const portal = projectPublicPortal(saved?.settings || null);
+    return portal?.content.programs.marketplace.visible ? tenant : "";
+  };
   const donationRuntimeEnabled = String(process.env.SUPABASE_DONATION_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const facilityBookingsRuntimeEnabled = String(process.env.SUPABASE_FACILITY_BOOKINGS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const masterDataRouteError = (res: express.Response, error: unknown) => {
@@ -3048,6 +3084,44 @@ async function startServer() {
     } catch (error) { return cooperativeRouteError(res, error); }
   });
 
+  app.get("/api/public/marketplace/catalog", limitExpensiveRead, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const tenantId = await getPublishedPublicMarketplaceTenant();
+      if (!tenantId) return res.status(404).json({ error: "Etalase publik belum tersedia." });
+      return res.json({ products: await getSupabasePublicMarketplaceCatalog(tenantId) });
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+  app.post("/api/public/marketplace/visits", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    const clientKey = String(req.ip || req.socket.remoteAddress || "unknown");
+    if (!consumePublicMarketplaceRateLimit(clientKey, "visit")) {
+      res.setHeader("Retry-After", "900");
+      return res.status(429).json({ error: "Permintaan etalase terlalu sering. Coba kembali nanti." });
+    }
+    try {
+      const tenantId = await getPublishedPublicMarketplaceTenant();
+      if (!tenantId) return res.status(404).json({ error: "Etalase publik belum tersedia." });
+      return res.json(await recordSupabasePublicMarketplaceVisit(tenantId, String(req.body?.sessionId || "")));
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+  app.post("/api/public/marketplace/order-requests", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    const clientKey = String(req.ip || req.socket.remoteAddress || "unknown");
+    if (!consumePublicMarketplaceRateLimit(clientKey, "request")) {
+      res.setHeader("Retry-After", "900");
+      return res.status(429).json({ error: "Batas permintaan sementara tercapai. Coba kembali 15 menit lagi." });
+    }
+    try {
+      const tenantId = await getPublishedPublicMarketplaceTenant();
+      if (!tenantId) return res.status(404).json({ error: "Etalase publik belum tersedia." });
+      return res.status(201).json(await createSupabasePublicMarketplaceOrderRequest(tenantId, req.body || {}));
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+
   app.get("/api/marketplace/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -3059,7 +3133,7 @@ async function startServer() {
       if (!["storefront", "orders", "inventory", "analytics"].includes(view)) throw new SupabaseMarketplaceError(400, "Bagian Marketplace tidak valid.");
       requireMarketplacePermission(actor, `marketplace.tab.${view}` as RolePermissionId);
       const access = getMarketplaceReadAccess(actor.role as UserRole, actor.modulePermissions);
-      return res.json(projectMarketplaceSnapshot(await getSupabaseMarketplaceSnapshot(actor.tenantId), access, view,
+      return res.json(projectMarketplaceSnapshot(await getSupabaseMarketplaceSnapshot(actor.tenantId, view), access, view,
         undefined, actor.tenantTimeZone));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
@@ -3094,6 +3168,31 @@ async function startServer() {
       const actor = await loadMarketplaceActor(uid);
       requireMarketplacePermission(actor, "marketplace.action.create-order");
       return res.status(201).json(await createSupabaseMarketplaceOrder(actor.tenantId, actor.uid, req.body));
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+  app.post("/api/marketplace/public-order-requests/:requestId/accept", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMarketplaceActor(uid);
+      requireMarketplacePermission(actor, "marketplace.action.create-order");
+      requireMarketplacePermission(actor, "marketplace.field.order-identities");
+      requireMarketplacePermission(actor, "marketplace.field.order-items");
+      return res.json(await acceptSupabasePublicMarketplaceOrderRequest(actor.tenantId, actor.uid, req.params.requestId, String(req.body?.clientRequestId || "")));
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+  app.post("/api/marketplace/public-order-requests/:requestId/decline", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMarketplaceActor(uid);
+      requireMarketplacePermission(actor, "marketplace.action.transition-order");
+      requireMarketplacePermission(actor, "marketplace.field.order-identities");
+      return res.json(await declineSupabasePublicMarketplaceOrderRequest(actor.tenantId, actor.uid, req.params.requestId));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
   app.patch("/api/marketplace/orders/:orderId/status", requireAuth, async (req, res) => {
