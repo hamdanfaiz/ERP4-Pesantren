@@ -8,7 +8,7 @@ const currentPlan = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehe
 const actual = buildInventory();
 assert.deepEqual(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-migration-risk-2026-12-15.json', 'utf8'));
-const approvedHashChanges = new Set(['20270412000000']);
+const approvedHashChanges = new Set();
 const observedHashChanges = new Set();
 assert.equal(actual.migrations.slice(0, previous.migrations.length).length, previous.migrations.length);
 for (let index = 0; index < previous.migrations.length; index += 1) {
