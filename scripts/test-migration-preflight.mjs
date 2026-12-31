@@ -166,7 +166,11 @@ const superAdminModuleGuardSql = superAdminModuleGuardMigration.statements.join(
 assert.match(superAdminModuleGuardSql, /to_regprocedure\(patch\.function_signature\)/);
 assert.match(superAdminModuleGuardSql, /match_count <> 1[\s\S]*USING ERRCODE = '55000'/);
 assert.match(superAdminModuleGuardSql, /pg_get_functiondef\(function_oid\)[\s\S]*new_match_count <> 1[\s\S]*USING ERRCODE = '55000'/);
-assert.match(superAdminModuleGuardSql, /manage_ga_inventory_item\(uuid,uuid,jsonb\)[\s\S]*regexp_matches\(function_definition, old_pattern, 'g'\)[\s\S]*regexp_replace\(function_definition, old_pattern, patch\.new_fragment, 'g'\)/);
+assert.match(superAdminModuleGuardSql, /manage_ga_inventory_item\(uuid,uuid,jsonb\)[\s\S]*module_position := strpos\(function_definition, 'module_permissions'\)/);
+assert.match(superAdminModuleGuardSql, /and_reverse_position := strpos\([\s\S]*reverse\(' and'\)/);
+assert.match(superAdminModuleGuardSql, /guard_depth := 0;[\s\S]*guard_end := 0;[\s\S]*WHILE scan_position <= length\(function_definition\) LOOP/);
+assert.match(superAdminModuleGuardSql, /guard_fragment := substring\(function_definition FROM guard_start FOR guard_end - guard_start \+ 1\)/);
+assert.match(superAdminModuleGuardSql, /function_definition :=[\s\S]*patch\.new_fragment[\s\S]*EXECUTE function_definition/);
 const superAdminGuardFunctions = [
   'manage_healthcare_record(uuid,uuid,jsonb)',
   'create_healthcare_visit(uuid,uuid,jsonb)',
