@@ -17,6 +17,7 @@ import {
 import { ALL_MODULE_LIST } from '../services/systemSettingsService';
 import { ModuleId } from '../types';
 import { RoleFeaturePermissionEditor } from '../components/RoleFeaturePermissionEditor';
+import { UserAccessMonthlyReview } from '../components/UserAccessMonthlyReview';
 import { 
   Users, 
   UserPlus, 
@@ -748,6 +749,7 @@ export function UserManagementView() {
       </div>
 
       {/* Success Notification */}
+      <UserAccessMonthlyReview enabled={canManageUserAccess} />
       {actionSuccessMessage && (
         <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-sm flex items-center gap-3 animate-fadeIn">
           <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-500" />

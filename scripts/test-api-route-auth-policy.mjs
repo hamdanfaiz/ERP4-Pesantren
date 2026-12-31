@@ -92,6 +92,22 @@ function routeBlock(routeDeclaration) {
   assert.ok(start >= 0 && end > start, `Expected route declaration: ${routeDeclaration}`);
   return source.slice(start, end);
 }
+for (const declaration of [
+  'app.get("/api/users/access-reviews/monthly"',
+  'app.post("/api/users/access-reviews/monthly"',
+]) {
+  const route = routeBlock(declaration);
+  assert.match(route, /requireAuth/, `${declaration} requires authentication`);
+  assert.match(route, /requireTenantAdmin/, `${declaration} is scoped to an active tenant Admin`);
+  assert.match(route, /requireUserManagementPermission\("users\.action\.manage-access"\)/,
+    `${declaration} requires the existing access-management RBAC action`);
+  assert.match(route, /actor\.tenantId/, `${declaration} derives tenant scope from the authenticated profile`);
+  assert.doesNotMatch(route, /req\.query\.tenantId|req\.body\?\.tenantId/,
+    `${declaration} does not accept tenant scope from the browser`);
+}
+const accessReviewWriteRoute = routeBlock('app.post("/api/users/access-reviews/monthly"');
+assert.match(accessReviewWriteRoute, /req\.body\?\.snapshotSha256/,
+  'access attestation binds to the reviewed snapshot sent by the authorized client');
 
 for (const declaration of [
   'app.get("/api/public/marketplace/catalog"',
