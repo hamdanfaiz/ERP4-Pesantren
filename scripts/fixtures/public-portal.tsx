@@ -42,13 +42,14 @@ const openPublicNavigation = async () => {
   const menu = document.querySelector<HTMLButtonElement>(".erp-public-menu");
   if (menu && getComputedStyle(menu).display !== "none" && menu.getAttribute("aria-expanded") !== "true") {
     menu.click();
-    await wait(() => document.querySelector<HTMLButtonElement>(".erp-public-menu")?.getAttribute("aria-expanded") === "true", "mobile navigation open");
+    await wait(() => document.querySelector<HTMLButtonElement>(".erp-public-menu")?.getAttribute("aria-expanded") === "true"
+      && document.querySelector("nav.erp-public-nav")?.classList.contains("is-open") === true, "mobile navigation open");
   }
 };
 (async () => {
   try {
     render("published");
-    await wait(() => document.body.textContent?.includes("Judul Uji Portal") === true);
+    await wait(() => document.body.textContent?.includes("Judul Uji Portal") === true, "published portal content");
     if (!document.body.textContent?.includes("Tahfidz Uji") || !document.body.textContent?.includes("public@example.invalid")
       || document.querySelector(".erp-public-program-grid")?.textContent?.includes("Informasi pembelajaran")) throw Error("Published content mismatch");
     await openPublicNavigation();
@@ -59,7 +60,8 @@ const openPublicNavigation = async () => {
     await wait(() => [...document.querySelectorAll<HTMLButtonElement>("nav button")].some(button => button.textContent?.trim() === "Toko"), "Marketplace navigation available");
     await openPublicNavigation();
     [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(button => button.textContent?.trim() === "Toko")!.click();
-    await wait(() => document.body.textContent?.includes("Buku Panduan") === true);
+    await wait(() => document.querySelector<HTMLButtonElement>('nav button[aria-current="page"]')?.textContent?.trim() === "Toko", "Marketplace route switch");
+    await wait(() => document.body.textContent?.includes("Buku Panduan") === true, "Marketplace catalog render");
     [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Tambah ke permintaan"))!.click();
     const fill = (selector: string, value: string) => {
       const input = document.querySelector<HTMLInputElement>(selector)!;
@@ -71,19 +73,19 @@ const openPublicNavigation = async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(consent, true);
     consent.dispatchEvent(new Event("change", { bubbles: true }));
     [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Kirim permintaan"))!.click();
-    await wait(() => document.body.textContent?.includes("Permintaan Anda sudah diterima") === true);
+    await wait(() => document.body.textContent?.includes("Permintaan Anda sudah diterima") === true, "Marketplace request confirmation");
     if (!submittedRequest || (submittedRequest.items as Array<{ productId: string; quantity: number }>)[0]?.productId !== "public-product-1")
       throw Error("Public Marketplace order request payload mismatch");
     if (submittedRequest.privacyConsent !== true) throw Error("Public Marketplace consent was not captured");
     available = false; render("fallback");
-    await wait(() => document.body.textContent?.includes("Membangun Generasi Rabbani") === true);
+    await wait(() => document.body.textContent?.includes("Membangun Generasi Rabbani") === true, "unpublished portal fallback");
     if (document.body.textContent?.includes("public@example.invalid")) throw Error("Unpublished contact leaked");
     root.render(<Editor />);
-    await wait(() => !!document.querySelector("#editor-title"));
+    await wait(() => !!document.querySelector("#editor-title"), "public portal editor mount");
     const title = [...document.querySelectorAll("label")].find(l => l.textContent?.startsWith("Judul utama"))!.querySelector("input")!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(title, "Judul Baru");
     title.dispatchEvent(new Event("input", { bubbles: true }));
-    await wait(() => document.querySelector("#editor-title")?.textContent === "Judul Baru");
+    await wait(() => document.querySelector("#editor-title")?.textContent === "Judul Baru", "public portal editor update");
     output.textContent = "passed";
   } catch (error) { output.textContent = String(error); }
 })();
