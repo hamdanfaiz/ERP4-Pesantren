@@ -13,7 +13,7 @@ Indeks ini mengikuti susunan sidebar aktif di `src/components/Sidebar.tsx`. Nama
 | Academic & Boarding | PPDB | Pendaftaran, seleksi, dokumen, jadwal wawancara dan onboarding. Detail: [PPDB](PPDB.md). |
 | Academic & Boarding | CBT | Bank soal, penugasan ujian, attempt, jawaban dan hasil. |
 | Academic & Boarding | Tahfidz | Halaqah, setoran, target, penilaian, jadwal, portal wali dan leaderboard sesuai data serta izin. |
-| Academic & Boarding | Boarding | Penempatan, izin, kedisiplinan, presensi dan fasilitas asrama. |
+| Academic & Boarding | Boarding | Penempatan, izin, kedisiplinan, presensi dan fasilitas asrama. Detail: [Log gerbang](BOARDING_GATE_EVENTS.md). Log pindai CSV tetap terpisah dari status Kehadiran Malam. |
 | Academic & Boarding | Academic | Kalender, kelas, kurikulum, penilaian dan rapor. |
 | Academic & Boarding | LMS | Kelas, materi dan penugasan pembelajaran. |
 | Academic & Boarding | Library | Katalog, peminjaman, pengembalian, denda dan integrasi tagihan sesuai kebijakan. |
