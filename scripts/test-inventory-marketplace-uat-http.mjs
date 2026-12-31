@@ -51,6 +51,9 @@ async function makeTenant() {
 try {
   const owner = await makeTenant();
   const other = await makeTenant();
+  const portalSettings = await admin.from('tenant_settings').upsert({ tenant_id: owner.id,
+    settings: { publicPortal: { published: true, programs: { marketplace: { visible: true } } } } });
+  assert.ok(!portalSettings.error, 'Synthetic tenant publishes its Marketplace storefront.');
   const refs = [
     ['ga_inventory_category', 'Kategori Inventaris UAT'],
     ['ga_inventory_unit', 'Satuan Inventaris UAT'],
@@ -70,7 +73,8 @@ try {
   server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { cwd: process.cwd(), windowsHide: true,
     stdio: 'ignore', env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'development',
       SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
-      SUPABASE_GA_ASSETS_RUNTIME_ENABLED: 'true', SUPABASE_MARKETPLACE_RUNTIME_ENABLED: 'true' } });
+      SUPABASE_GA_ASSETS_RUNTIME_ENABLED: 'true', SUPABASE_MARKETPLACE_RUNTIME_ENABLED: 'true',
+      PUBLIC_PORTAL_TENANT_ID: owner.id } });
   const deadline = Date.now() + 60000;
   let ready = false;
   while (Date.now() < deadline && server.exitCode === null) {
@@ -87,6 +91,11 @@ try {
   async function request(route, token, method = 'GET', body) {
     return fetch(origin + route, { method, redirect: 'error', headers: {
       Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}),
+    }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  }
+  async function publicRequest(route, method = 'GET', body) {
+    return fetch(origin + route, { method, redirect: 'error', headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
     }, ...(body ? { body: JSON.stringify(body) } : {}) });
   }
   async function json(response, status, label) {
@@ -196,6 +205,56 @@ try {
   assert.equal(otherMarket.analytics.averageCompletedOrderValue, null, 'No average is invented for a tenant without completed orders.');
   assert.deepEqual(otherMarket.analytics.salesByCategory, [], 'Category analytics are tenant scoped.');
   assert.equal(otherMarket.products.length, 0, 'Products are tenant scoped.');
+
+  const publicCatalog = await json(await publicRequest('/api/public/marketplace/catalog'), 200, 'Public Marketplace catalog.');
+  assert.equal(publicCatalog.products.length, 1, 'The public catalog includes only active, available products from the published tenant.');
+  const publicProduct = publicCatalog.products[0];
+  assert.equal(publicProduct.id, createdProduct.id);
+  assert.deepEqual(Object.keys(publicProduct).sort(), ['available', 'category', 'id', 'image', 'name', 'price'].sort(),
+    'The public product projection excludes seller, SKU and exact stock values.');
+
+  const publicSessionId = randomUUID();
+  const firstVisit = await json(await publicRequest('/api/public/marketplace/visits', 'POST', { sessionId: publicSessionId }), 200, 'Anonymous visit recorded.');
+  const repeatedVisit = await json(await publicRequest('/api/public/marketplace/visits', 'POST', { sessionId: publicSessionId }), 200, 'Anonymous visit replay.');
+  assert.equal(firstVisit.counted, true);
+  assert.equal(repeatedVisit.counted, false, 'The browser session is counted once despite reloads.');
+
+  const publicOrder = { sessionId: publicSessionId, clientRequestId: randomUUID(), customerName: 'Pemesan Publik UAT',
+    customerPhone: '0812 3456 7890', privacyConsent: true, items: [{ productId: createdProduct.id, quantity: 1 }] };
+  await denied(await publicRequest('/api/public/marketplace/order-requests', 'POST', { ...publicOrder, privacyConsent: false }),
+    'Public contact details are rejected without explicit consent.', 400);
+  const beforePublicAcceptance = await json(await request('/api/marketplace/snapshot?view=inventory', owner.token), 200, 'Stock before public request acceptance.');
+  const availableBeforeAcceptance = beforePublicAcceptance.products.find((row) => row.id === createdProduct.id)?.stock;
+  const submittedPublicRequest = await json(await publicRequest('/api/public/marketplace/order-requests', 'POST', publicOrder), 201, 'Public request submitted.');
+  const replayedPublicRequest = await json(await publicRequest('/api/public/marketplace/order-requests', 'POST', publicOrder), 201, 'Public request replay.');
+  assert.equal(submittedPublicRequest.replayed, false);
+  assert.equal(replayedPublicRequest.requestId, submittedPublicRequest.requestId);
+  assert.equal(replayedPublicRequest.replayed, true, 'A retry returns the same non-binding request.');
+  const pendingPublicRequest = await admin.from('marketplace_public_order_requests')
+    .select('customer_name,customer_phone,consent_at,consent_version,status')
+    .eq('tenant_id', owner.id).eq('id', submittedPublicRequest.requestId).single();
+  assert.ok(!pendingPublicRequest.error && pendingPublicRequest.data, 'Public request contact and consent are retained for staff follow-up.');
+  assert.equal(pendingPublicRequest.data.consent_version, 'marketplace-public-v1');
+  assert.equal(pendingPublicRequest.data.status, 'pending');
+  const afterPublicSubmission = await json(await request('/api/marketplace/snapshot?view=inventory', owner.token), 200, 'Stock after public request submission.');
+  assert.equal(afterPublicSubmission.products.find((row) => row.id === createdProduct.id)?.stock, availableBeforeAcceptance,
+    'A public request does not reserve stock before staff acceptance.');
+
+  const acceptanceRequestId = randomUUID();
+  const acceptedPublicRequest = await json(await request(`/api/marketplace/public-order-requests/${submittedPublicRequest.requestId}/accept`,
+    owner.token, 'POST', { clientRequestId: acceptanceRequestId }), 200, 'Admin accepts public request.');
+  assert.equal(acceptedPublicRequest.replayed, false);
+  const acceptedPublicRetry = await json(await request(`/api/marketplace/public-order-requests/${submittedPublicRequest.requestId}/accept`,
+    owner.token, 'POST', { clientRequestId: randomUUID() }), 200, 'Admin acceptance replay.');
+  assert.equal(acceptedPublicRetry.orderId, acceptedPublicRequest.orderId);
+  assert.equal(acceptedPublicRetry.replayed, true, 'Accept retries preserve one official Marketplace order.');
+  const afterPublicAcceptance = await json(await request('/api/marketplace/snapshot?view=inventory', owner.token), 200, 'Stock after public request acceptance.');
+  assert.equal(afterPublicAcceptance.products.find((row) => row.id === createdProduct.id)?.stock, availableBeforeAcceptance - 1,
+    'Staff acceptance creates one order and reserves stock once.');
+  const acceptedRecord = await admin.from('marketplace_public_order_requests').select('status,accepted_order_id')
+    .eq('tenant_id', owner.id).eq('id', submittedPublicRequest.requestId).single();
+  assert.ok(!acceptedRecord.error && acceptedRecord.data?.status === 'accepted'
+    && acceptedRecord.data.accepted_order_id === acceptedPublicRequest.orderId, 'Accepted request links to the official order.');
   console.log('VQE inventory and Marketplace UAT passed: relations, replay, conflict, stock, category snapshots, analytics and tenant isolation.');
 } finally {
   server?.kill();
