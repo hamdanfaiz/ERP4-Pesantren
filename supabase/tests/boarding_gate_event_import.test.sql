@@ -96,10 +96,11 @@ SELECT throws_ok($q$SELECT public.import_tenant_boarding_gate_events(
     'eventId','INACTIVE-SCAN','studentId','e2900000-0000-4000-8000-000000000301',
     'direction','entry','occurredAt','2027-01-10T10:15:00+07:00')))$q$,
   '42501','Perangkat gerbang tidak aktif pada tenant ini','inactive device rejects new imports');
+-- Run as the owning test role so the append-only trigger is reached; service_role
+-- is separately verified above to have no direct UPDATE privilege.
+RESET ROLE;
 SELECT throws_ok($q$UPDATE public.boarding_gate_events SET imported_at=now()
   WHERE tenant_id='e2900000-0000-4000-8000-000000000009'$q$,
   '42501','Log gerbang dan riwayat impor bersifat append-only','gate events cannot be edited');
-
-RESET ROLE;
 SELECT * FROM finish();
 ROLLBACK;

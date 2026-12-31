@@ -159,9 +159,61 @@ async function main() {
     const attendance = await call(manager, '/api/boarding/attendance', { clientRequestId: randomUUID(), studentId,
       attendanceDate: '2026-12-15', status: 'Hadir' }, 200);
     assert.ok(attendance.recordId);
+    const attendanceBeforeGate = await call(manager, '/api/boarding/attendance?date=2026-12-15', undefined, 200);
+    const studentAttendanceBeforeGate = attendanceBeforeGate.records.find(row => row.studentId === studentId);
+    assert.equal(studentAttendanceBeforeGate?.status, 'Hadir');
+
+    const gateDeviceInput = { clientRequestId: randomUUID(), name: 'Gerbang UAT', location: 'Pintu utama UAT', timeZone: 'Asia/Jakarta' };
+    const gateDevice = await call(manager, '/api/boarding/gate-devices', gateDeviceInput, 201);
+    const gateDeviceReplay = await call(manager, '/api/boarding/gate-devices', gateDeviceInput, 200);
+    assert.equal(gateDeviceReplay.deviceId, gateDevice.deviceId);
+    assert.equal(gateDeviceReplay.alreadyApplied, true);
+    await call(learner, '/api/boarding/gate-devices', undefined, 403);
+    const foreignGateDevices = await call(foreign, '/api/boarding/gate-devices', undefined, 200);
+    assert.ok(!foreignGateDevices.devices.some(row => row.id === gateDevice.deviceId), 'gate devices stay inside their tenant');
+    await call(foreign, '/api/boarding/gate-devices/status', { deviceId: gateDevice.deviceId,
+      clientRequestId: randomUUID(), status: 'inactive' }, 404);
+
+    const gateRows = [{ eventId: 'UAT-SCAN-' + randomUUID(), studentCode: student.record.nis,
+      direction: 'entry', occurredAt: '2026-12-15T08:15:00+07:00' }];
+    const gatePreview = await call(manager, '/api/boarding/gate-events/import', {
+      deviceId: gateDevice.deviceId, rows: gateRows, apply: false,
+    }, 200);
+    assert.equal(gatePreview.canApply, true);
+    assert.equal(gatePreview.ready, 1);
+    assert.equal(gatePreview.dryRun, true);
+    await call(manager, '/api/boarding/gate-events/import', {
+      deviceId: gateDevice.deviceId, rows: gateRows, apply: true,
+    }, 409);
+    const gateImport = await call(manager, '/api/boarding/gate-events/import', {
+      deviceId: gateDevice.deviceId, rows: gateRows, expectedFingerprint: gatePreview.fingerprint, apply: true,
+    }, 200);
+    assert.equal(gateImport.imported, 1);
+    assert.equal(gateImport.alreadyApplied, false);
+    const gateImportReplay = await call(manager, '/api/boarding/gate-events/import', {
+      deviceId: gateDevice.deviceId, rows: gateRows, expectedFingerprint: gatePreview.fingerprint, apply: true,
+    }, 200);
+    assert.equal(gateImportReplay.alreadyApplied, true);
+    const gateEvents = await call(manager, '/api/boarding/gate-events?from=2026-12-15&to=2026-12-15', undefined, 200);
+    assert.ok(gateEvents.events.some(row => row.eventId === gateRows[0].eventId
+      && row.studentName === student.record.name && row.nis === student.record.nis));
+    const foreignGateEvents = await call(foreign, '/api/boarding/gate-events?from=2026-12-15&to=2026-12-15', undefined, 200);
+    assert.ok(!foreignGateEvents.events.some(row => row.eventId === gateRows[0].eventId), 'gate events stay inside their tenant');
+    const changedGatePreview = await call(manager, '/api/boarding/gate-events/import', {
+      deviceId: gateDevice.deviceId, rows: [{ ...gateRows[0], direction: 'exit' }], apply: false,
+    }, 200);
+    assert.equal(changedGatePreview.canApply, false, 'an existing device event cannot be changed on replay');
+    assert.equal(changedGatePreview.issues.length, 1);
+
+    const attendanceAfterGate = await call(manager, '/api/boarding/attendance?date=2026-12-15', undefined, 200);
+    const studentAttendanceAfterGate = attendanceAfterGate.records.find(row => row.studentId === studentId);
+    assert.equal(studentAttendanceAfterGate?.status, studentAttendanceBeforeGate.status,
+      'gate import does not write attendance status');
+    assert.equal(studentAttendanceAfterGate?.markedAt, studentAttendanceBeforeGate.markedAt,
+      'gate import does not rewrite attendance history');
     const permits = await call(learner, '/api/boarding/permits', undefined, 200);
     assert.ok(JSON.stringify(permits).includes(permit.permitId));
-    console.log('LMS, healthcare and boarding relational UAT passed.');
+    console.log('LMS, healthcare and boarding relational UAT passed, including gate import and tenant isolation.');
   } catch (error) { failure = error; }
   finally {
     if (server && server.exitCode === null) {
