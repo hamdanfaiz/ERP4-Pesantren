@@ -85,6 +85,11 @@ assert.ok(!ticketCsv.includes("Nama calon") && !ticketCsv.includes("Isi tiket") 
 const evidencePackage = buildCommunicationAuditEvidencePackage({
   startedAt: "2026-12-31T04:00:00.000Z",
   completedAt: "2026-12-31T04:00:05.000Z",
+  sourceReadWindows: {
+    tickets: { startedAt: "2026-12-31T04:00:00.100Z", completedAt: "2026-12-31T04:00:00.500Z" },
+    privacyRequests: { startedAt: "2026-12-31T04:00:00.600Z", completedAt: "2026-12-31T04:00:04.000Z" },
+    accessReviewHistory: { startedAt: "2026-12-31T04:00:04.100Z", completedAt: "2026-12-31T04:00:04.500Z" },
+  },
   ticketCount: 1,
   privacyRequestCount: 2,
   ticketRows,
@@ -108,6 +113,14 @@ const evidencePackage = buildCommunicationAuditEvidencePackage({
 });
 assert.equal(evidencePackage.schema, "erp4.communication-audit-evidence");
 assert.equal(evidencePackage.readWindow.consistentDatabaseSnapshot, false);
+assert.deepEqual(evidencePackage.sourceReadWindows.privacyRequests, {
+  startedAt: "2026-12-31T04:00:00.600Z",
+  completedAt: "2026-12-31T04:00:04.000Z",
+}, "each audit source records its own read interval");
+assert.deepEqual(evidencePackage.sourceReadWindows.tickets, {
+  startedAt: "2026-12-31T04:00:00.100Z",
+  completedAt: "2026-12-31T04:00:00.500Z",
+}, "helpdesk metadata is freshly read for the exported package");
 assert.equal(evidencePackage.coverage.privacyRequests.maximumSourceRecords, 10000);
 assert.equal(evidencePackage.coverage.accessReviewHistory.maximumSourceRecords, 12);
 const evidenceJson = JSON.stringify(evidencePackage);
@@ -126,6 +139,8 @@ assert.match(hub, /users\.action\.manage-access/);
 assert.match(hub, /\/api\/users\/access-reviews\/monthly/);
 assert.match(hub, /page < 100/);
 assert.match(hub, /Unduh paket bukti audit/);
+assert.match(hub, /const ticketPayload = await requestCommunication\("\/api\/communication\/ops"\)/, "audit package refreshes ticket metadata rather than using a stale screen snapshot");
+assert.match(hub, /sourceReadWindows:/, "audit package records per-source read windows");
 
 console.log("Communication privacy and helpdesk audit CSV exports passed.");
 
