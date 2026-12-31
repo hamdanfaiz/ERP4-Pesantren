@@ -192,8 +192,8 @@ BEGIN
         OR position('coalesce' IN lower(guard_fragment)) = 0
         OR position('not' IN lower(guard_fragment)) = 0
         OR position('true' IN lower(guard_fragment)) = 0 THEN
-        RAISE EXCEPTION 'Unexpected General Affairs module guard in %',
-          patch.function_signature USING ERRCODE = '55000';
+        RAISE EXCEPTION 'Unexpected General Affairs module guard in %: count %, fragment %',
+          patch.function_signature, match_count, guard_fragment USING ERRCODE = '55000';
       END IF;
       new_match_count := (length(guard_fragment) - length(replace(guard_fragment, 'role = ''super_admin''', ''))) / length('role = ''super_admin''');
       IF new_match_count = 1 THEN
