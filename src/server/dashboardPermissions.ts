@@ -1,4 +1,5 @@
 import { calculateDashboardNetCashflow } from "../utils/dashboardCashflow";
+import type { DashboardOperationalSignalKind } from "../utils/dashboardOperationalSignalExplanation";
 import { isRolePermissionAllowed, type UserRole } from "../rbac";
 
 export type DashboardSurface = "dashboard" | "intelligence";
@@ -53,7 +54,7 @@ export function projectDashboardSnapshot(snapshot: Record<string, any>, access: 
   const ppdb = snapshot.ppdb || {};
   const masterData = snapshot.masterData || {};
   const finance = snapshot.finance || {};
-  const operationalSignals: Array<"pending-admissions" | "payment-verification" | "open-bills" | "negative-cashflow"> = [];
+  const operationalSignals: DashboardOperationalSignalKind[] = [];
   if (access.operationalSignals) {
     if (ppdb.enabled === true && Number(ppdb.pending || 0) > 0) operationalSignals.push("pending-admissions");
     if (finance.enabled === true) {
