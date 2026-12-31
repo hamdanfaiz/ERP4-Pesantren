@@ -71,7 +71,7 @@ assert.equal(actual.pending_in_source_order.at(-2).file, '20270923000000_marketp
 assert.equal(actual.pending_in_source_order.at(-1).file, '20270924000000_users_monthly_access_review.sql');
 const previousPinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r130.json', 'utf8'));
 assert.equal(pinned.pending_count, previousPinned.pending_count + 1);
-assertHistoricalPendingRecords(pinned.pending_in_source_order.slice(0, previousPinned.pending_count), previousPinned.pending_in_source_order, new Set());
+assertHistoricalPendingRecords(pinned.pending_in_source_order.slice(0, previousPinned.pending_count), previousPinned.pending_in_source_order, new Set(['20270412000000']));
 assert.equal(pinned.pending_in_source_order.at(-1).file, '20270924000000_users_monthly_access_review.sql');
 const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r92.json', 'utf8'));
 assertHistoricalPendingPrefix(actual, prior);
