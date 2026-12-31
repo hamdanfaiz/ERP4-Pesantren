@@ -457,6 +457,13 @@ import {
   setSupabaseBoardingAttendance,
 } from "./src/server/supabaseBoardingAttendance";
 import {
+  createSupabaseBoardingGateDevice,
+  importSupabaseBoardingGateEvents,
+  listSupabaseBoardingGateDevices,
+  listSupabaseBoardingGateEvents,
+  setSupabaseBoardingGateDeviceStatus,
+} from "./src/server/supabaseBoardingGateEvents";
+import {
   assignSupabaseBoardingLocationUnit,
   listSupabaseBoardingStaffAssignments,
   setSupabaseBoardingStaffAssignment,
@@ -6389,6 +6396,76 @@ async function startServer() {
       code: "LEGACY_ARCHIVE_IMPORT_REMOVED",
       error: "Impor arsip lama telah dihentikan. Buat data awal langsung melalui modul ERP.",
     });
+  });
+
+  app.get("/api/boarding/gate-devices", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      return res.json({ devices: await listSupabaseBoardingGateDevices(actor) });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/gate-devices", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      requireActorRolePermission(actor, "boarding.action.manage-gate-devices");
+      const result = await createSupabaseBoardingGateDevice(actor, req.body);
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/gate-devices/status", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      requireActorRolePermission(actor, "boarding.action.manage-gate-devices");
+      return res.json(await setSupabaseBoardingGateDeviceStatus(actor, req.body));
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/gate-events", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      requireActorRolePermission(actor, "boarding.field.student-identifiers");
+      const events = await listSupabaseBoardingGateEvents(actor, req.query.from, req.query.to, req.query.deviceId);
+      return res.json({ events });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/gate-events/import", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      requireActorRolePermission(actor, "boarding.action.import-gate-events");
+      if (req.body?.apply !== undefined && typeof req.body.apply !== "boolean") {
+        return res.status(400).json({ error: "Status penerapan impor tidak valid." });
+      }
+      const result = await importSupabaseBoardingGateEvents(actor, req.body, req.body?.apply === true);
+      return res.json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
   });
 
   app.get("/api/boarding/staff-assignments", requireAuth, async (req, res) => {

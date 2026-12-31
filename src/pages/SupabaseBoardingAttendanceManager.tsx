@@ -1,6 +1,5 @@
 import { serviceIsOnline } from "../lib/serviceConnection";
 import { publicRuntimeConfigValue } from "../runtimeConfig";
-import { legacyArchiveImportEnabled } from "../runtimeBackend";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle, RotateCcw, Users } from "lucide-react";
 import { boardingAttendanceReport } from "../lib/boardingAttendanceReport";
@@ -14,13 +13,10 @@ import { enqueueOffline, offlineDeviceEnabled, readOfflineReference, writeOfflin
 import {
   BoardingAttendanceHttpError,
   listSupabaseBoardingAttendance,
-  migrateSupabaseBoardingAttendance,
   setSupabaseBoardingAttendanceStatus,
-  type BoardingAttendanceImportReport,
   type BoardingAttendanceSnapshot,
 } from "../services/boardingAttendanceApi";
 
-const IMPORT_ENABLED = legacyArchiveImportEnabled;
 const attendanceReference = (date: string): `boarding-attendance:${string}` => `boarding-attendance:${date}`;
 function unavailable(error: unknown) {
   return error instanceof TypeError || (error instanceof DOMException && error.name === "TimeoutError")
@@ -39,12 +35,10 @@ export function SupabaseBoardingAttendanceManager() {
   const [snapshot, setSnapshot] = useState<BoardingAttendanceSnapshot>({ attendanceDate: localDate(), records: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState("");
-  const [importBusy, setImportBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [listError, setListError] = useState("");
   const [notice, setNotice] = useState("");
-  const [report, setReport] = useState<BoardingAttendanceImportReport | null>(null);
   const [cached, setCached] = useState(false);
   const [queued, setQueued] = useState<Record<string, { status: "Hadir" | "Ghaib"; blocked: boolean }>>({});
   const [preferenceVersion, setPreferenceVersion] = useState(0);
@@ -93,7 +87,7 @@ export function SupabaseBoardingAttendanceManager() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true); setError(""); setListError(""); setReport(null); setCached(false);
+    setLoading(true); setError(""); setListError(""); setCached(false);
     listSupabaseBoardingAttendance(date).then((result) => {
       if (!active) return;
       setSnapshot(result);
@@ -166,17 +160,6 @@ export function SupabaseBoardingAttendanceManager() {
     finally { setSaving(""); }
   };
 
-  const runImport = async (apply = false) => {
-    setImportBusy(true); setError(""); setNotice("");
-    try {
-      const nextReport = await migrateSupabaseBoardingAttendance(date, apply, report?.previewFingerprint);
-      setReport(nextReport);
-      if (apply) { await refresh(date); setNotice(`Impor data kehadiran tanggal ${date}: ${nextReport.imported} data baru, ${nextReport.unchanged} data sudah sama.`); }
-    } catch (e: any) { setError(toERPUserMessage(e, "Pratinjau impor kehadiran belum dapat diproses.")); }
-    finally { setImportBusy(false); }
-  };
-  const canImport = IMPORT_ENABLED && ["Admin", "SuperAdmin"].includes(role);
-
   return <section className="space-y-6">
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div>
       <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300"><Users className="h-4 w-4" />Asrama · Kehadiran</div>
@@ -197,15 +180,6 @@ export function SupabaseBoardingAttendanceManager() {
     {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-400/20 dark:text-emerald-200"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{notice}</div>}
     {cached && <p role="status" className="rounded-lg border border-amber-500/40 p-3 text-sm">Daftar terakhir yang tersimpan di perangkat digunakan. Perubahan diperiksa kembali saat tersambung.</p>}
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:bg-rose-950/30 dark:border-rose-400/20 dark:text-rose-200"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span>{error}</span></div>}
-
-    {canImport && <section className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-400/20 dark:bg-indigo-950/30"><div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div><h2 className="font-semibold text-indigo-950">Impor catatan kehadiran lama</h2><p className="mt-1 text-sm text-indigo-800 dark:text-indigo-200">Pilih tanggal resmi untuk catatan lama. Pratinjau akan menandai data santri yang belum cocok atau memiliki konflik.</p></div>
-      <button type="button" onClick={() => void runImport(false)} disabled={importBusy} className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50 dark:bg-slate-900 dark:text-indigo-200">{importBusy ? "Memproses…" : "Buat pratinjau impor"}</button></div>
-      {report && <div className="mt-4 space-y-2 border-t border-indigo-200 pt-3 text-sm text-indigo-950 dark:border-indigo-400/20"><div>Tanggal {report.attendanceDate} · {report.sourceCount} sumber · {report.planned} siap · {report.alreadyImported} sudah sama · {report.issues.length} perlu ditinjau</div>
-        {report.canApply && report.dryRun && <button type="button" onClick={() => void runImport(true)} disabled={importBusy} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50">{importBusy ? "Mengimpor…" : "Terapkan data ini"}</button>}
-        {report.issues.length > 0 && <ul className="max-h-40 list-disc space-y-1 overflow-auto pl-5 text-xs text-rose-800 dark:text-rose-200">{report.issues.map((item, index) => <li key={`${item.sourceId}-${index}`}><span className="font-mono">{item.sourceId}:</span> {toERPUserMessage(item.reason, "Periksa data kehadiran pada baris ini sebelum melanjutkan.")}</li>)}</ul>}
-        {report.warnings.length > 0 && <ul className="max-h-32 list-disc space-y-1 overflow-auto pl-5 text-xs text-amber-800 dark:text-amber-200">{report.warnings.map((item, index) => <li key={`${item.sourceId}-${index}`}><span className="font-mono">{item.sourceId}:</span> {toERPUserMessage(item.reason, "Tinjau catatan pada data ini sebelum melanjutkan.")}</li>)}</ul>}</div>}
-    </section>}
 
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900"><div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
       <div><h2 className="font-semibold text-slate-900 dark:text-slate-100">Daftar kehadiran · {date}</h2><p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Klik status untuk menyimpan. Perubahan akan dicoba kembali jika koneksi terputus.</p></div>

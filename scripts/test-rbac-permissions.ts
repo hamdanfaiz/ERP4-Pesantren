@@ -130,6 +130,13 @@ assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-visit-spa
 assert.equal(isRolePermissionAllowed("Admin", "boarding.action.manage-visit-spaces", { "boarding.field.visit-contacts": false }), false);
 assert.equal(isRolePermissionAllowed("Admin", "boarding.action.process-visit", { "boarding.field.visit-contacts": false }), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visit", { "boarding.tab.visits": false }), false);
+assert.equal(isRolePermissionAllowed("Admin", "boarding.tab.gate-events"), true, "Admin can review tenant gate scan logs");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.tab.gate-events", { "boarding.tab.gate-events": true }), false, "gate scan logs are not assignable to Ustadz");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.import-gate-events"), true, "Admin can import gate logs by default");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.import-gate-events", { "boarding.field.student-identifiers": false }), false,
+  "gate log import requires student identifier access");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.action.manage-gate-devices", { "boarding.tab.gate-events": false }), false,
+  "device management requires the gate log tab");
 
 const retiredModule = "ecosystem" as ModuleId;
 
@@ -986,6 +993,8 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "loadGeneralAffairsActor", "loadAccountingActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot",
       "hasAcademicWorkspaceAccess", "projectAcademicSnapshotForPermissions", "canReadAcademicStudentRoster",
       "hasLmsWorkspaceAccess", "projectLmsSnapshotForPermissions", "listSupabaseBoardingSnapshot",
+      "listSupabaseBoardingGateDevices", "createSupabaseBoardingGateDevice", "setSupabaseBoardingGateDeviceStatus",
+      "listSupabaseBoardingGateEvents", "importSupabaseBoardingGateEvents",
       "getSupabaseBoardingAttendance", "listSupabaseBoardingDiscipline", "listSupabaseBoardingPermits",
       "requirePpdbCandidatePatchPermissions", "projectPpdbCandidatePage", "loadPpdbOnboardingActor",
       "getAlumniVisibleTabIds", "projectAlumniSnapshotForPermissions",
@@ -1089,6 +1098,11 @@ assertRoutePermissions('app.post("/api/academic/classes/unit-assignment"', ["aca
 assertRoutePermissions('app.post("/api/academic/:kind"', ["academic.tab.schedule", "academic.tab.journal", "academic.tab.assessment", "canReadAcademicStudentRoster"]);
 assertRoutePermissions('app.get("/api/boarding/snapshot"', ["boarding.tab.rooms", "listSupabaseBoardingSnapshot"]);
 assertRoutePermissions('app.get("/api/boarding/attendance"', ["boarding.tab.attendance", "getSupabaseBoardingAttendance"]);
+assertRoutePermissions('app.get("/api/boarding/gate-devices"', ["boarding.tab.gate-events", "listSupabaseBoardingGateDevices"]);
+assertRoutePermissions('app.post("/api/boarding/gate-devices"', ["boarding.tab.gate-events", "boarding.action.manage-gate-devices", "createSupabaseBoardingGateDevice"]);
+assertRoutePermissions('app.post("/api/boarding/gate-devices/status"', ["boarding.tab.gate-events", "boarding.action.manage-gate-devices", "setSupabaseBoardingGateDeviceStatus"]);
+assertRoutePermissions('app.get("/api/boarding/gate-events"', ["boarding.tab.gate-events", "boarding.field.student-identifiers", "listSupabaseBoardingGateEvents"]);
+assertRoutePermissions('app.post("/api/boarding/gate-events/import"', ["boarding.tab.gate-events", "boarding.action.import-gate-events", "importSupabaseBoardingGateEvents"]);
 assertRoutePermissions('app.get("/api/boarding/discipline"', ["boarding.tab.discipline", "listSupabaseBoardingDiscipline"]);
 assertRoutePermissions('app.get("/api/boarding/counseling"', ["boarding.tab.counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounseling"]);
 assertRoutePermissions('app.get("/api/boarding/counseling/guardians"', ["boarding.tab.counseling", "boarding.action.record-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselingGuardians"]);

@@ -105,6 +105,7 @@
     "test:boarding-delay-report": "tsx scripts/test-boarding-delay-report.ts",
     "test:boarding-occupancy-report": "tsx scripts/test-boarding-occupancy-report.ts",
     "test:boarding-return-timing": "tsx scripts/test-boarding-return-timing.ts",
+    "test:boarding-gate-csv": "tsx scripts/test-boarding-gate-csv.ts",
     "test:hris-shift-scheduling": "tsx scripts/test-supabase-hris-shifts.ts",
     "test:hris-job-title-catalog": "tsx scripts/test-supabase-hris-job-title.ts",
     "test:hris-employee-account-scope": "tsx scripts/test-supabase-hris-employee-account-scope.ts",

@@ -775,6 +775,9 @@ jobs:
       - name: Verify boarding return timing and timezone
         run: npm run test:boarding-return-timing
 
+      - name: Verify boarding gate device CSV normalization
+        run: npm run test:boarding-gate-csv
+
       - name: Verify HRIS employee account links and self-service scope
         run: npm run test:hris-employee-account-scope
 
