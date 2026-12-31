@@ -5,6 +5,21 @@ import { buildStrictSequence, assertStrictSequence, verifyStrictSequence } from 
 
 const manifest = buildRehearsalManifest();
 const sequence = verifyStrictSequence();
+const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-29-r127.json', 'utf8'));
+assert.equal(sequence.steps.length, previousCurrent.steps.length);
+let observedLatestRevision = false;
+for (let index = 0; index < sequence.steps.length; index += 1) {
+  const now = sequence.steps[index];
+  const prior = previousCurrent.steps[index];
+  if (now.kind === 'migration' && now.version === '20270922000000') {
+    assert.equal(now.version, prior.version);
+    assert.notEqual(now.sha256, prior.sha256, 'gate import migration revision must remain visible');
+    observedLatestRevision = true;
+  } else {
+    assert.deepEqual(now, prior);
+  }
+}
+assert.equal(observedLatestRevision, true);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-16.json', 'utf8'));
 const oldVersions = new Set(previous.steps.filter((step) => step.kind === 'migration').map((step) => step.version));
 assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge' || oldVersions.has(step.version)), previous.steps);

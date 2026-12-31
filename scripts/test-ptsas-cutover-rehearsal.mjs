@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-29-r127.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-29-r128.json', 'utf8'));
 const actual = buildRehearsalManifest();
 const mismatchedKeys = Object.keys(actual).filter(key => JSON.stringify(actual[key]) !== JSON.stringify(pinned[key]));
 if (mismatchedKeys.length > 0) {
@@ -25,7 +25,7 @@ if (mismatchedKeys.length > 0) {
 }
 assertManifestMatches(actual, pinned);
 const approvedPendingSourceRevisions = new Set([
-  '20270815000000', '20270817000000', '20270908000000', '20270914000000',
+  '20270815000000', '20270817000000', '20270908000000', '20270914000000', '20270922000000',
 ]);
 const observedPendingSourceRevisions = new Set();
 function assertHistoricalPendingRecords(prefix, historicalRecords, approvedRevisions = approvedPendingSourceRevisions) {
@@ -60,6 +60,13 @@ assertHistoricalPendingRecords(
 assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256);
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);
 assert.equal(actual.baseline_count, 100);
+const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-29-r127.json', 'utf8'));
+assert.equal(actual.pending_count, previousCurrent.pending_count);
+assertHistoricalPendingRecords(
+  actual.pending_in_source_order.slice(0, previousCurrent.pending_count),
+  previousCurrent.pending_in_source_order,
+  new Set(['20270922000000']),
+);
 const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r92.json', 'utf8'));
 assertHistoricalPendingPrefix(actual, prior);
 const walletRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r97.json', 'utf8'));

@@ -241,7 +241,7 @@ BEGIN
   WHERE tenant_id = p_tenant_id AND client_request_id = p_client_request_id;
   IF FOUND THEN
     IF v_existing.device_id IS DISTINCT FROM p_device_id OR v_existing.actor_user_id IS DISTINCT FROM p_actor_user_id
-      OR v_existing.event_type IS DISTINCT FROM CASE WHEN p_status = 'active' THEN 'activated' ELSE 'deactivated' END THEN
+      OR v_existing.event_type IS DISTINCT FROM (CASE WHEN p_status = 'active' THEN 'activated' ELSE 'deactivated' END) THEN
       RAISE EXCEPTION 'ID permintaan status perangkat dipakai untuk perubahan berbeda' USING ERRCODE = '23505';
     END IF;
     RETURN jsonb_build_object('success', true, 'status', p_status, 'alreadyApplied', true);

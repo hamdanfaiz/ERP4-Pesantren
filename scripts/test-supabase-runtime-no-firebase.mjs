@@ -575,7 +575,7 @@ const archiveImportScreens = [
   'src/pages/MasterDataManager.tsx', 'src/pages/SettingsManager.tsx', 'src/pages/TahfidzManager.tsx',
   'src/components/SupabaseFacilityBooking.tsx', 'src/pages/CommunicationHubLegacy.tsx',
   'src/pages/SupabaseAcademicManager.tsx',
-  'src/pages/SupabaseBoardingAttendanceManager.tsx', 'src/pages/SupabaseBoardingDisciplineManager.tsx',
+  'src/pages/SupabaseBoardingDisciplineManager.tsx',
   'src/pages/SupabaseBoardingFacilityOpsManager.tsx', 'src/pages/SupabaseBoardingPermitsManager.tsx',
   'src/pages/SupabaseCommunicationHub.tsx', 'src/pages/SupabaseHealthcareManager.tsx',
   'src/pages/SupabaseLMSManager.tsx', 'src/pages/SupabaseGeneralAffairsAssets.tsx',
@@ -586,6 +586,9 @@ for (const relativePath of archiveImportScreens) {
   const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
   assert.match(source, /legacyArchiveImportEnabled/, `${relativePath} must respect the global no-copy policy.`);
 }
+const boardingAttendanceSource = fs.readFileSync(path.join(root, 'src/pages/SupabaseBoardingAttendanceManager.tsx'), 'utf8');
+assert.doesNotMatch(boardingAttendanceSource, /legacyArchiveImportEnabled/,
+  'Boarding attendance must not expose a retired legacy import control.');
 const importGateScreens = [
   { path: 'src/pages/SettingsManager.tsx', constant: 'SUPABASE_SYSTEM_SETTINGS_IMPORT' },
   { path: 'src/pages/TahfidzManager.tsx', constant: 'SUPABASE_TAHFIDZ_IMPORT' },
