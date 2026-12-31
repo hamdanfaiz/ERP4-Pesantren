@@ -158,6 +158,11 @@ export type CommunicationAuditAccessReview = {
 export type CommunicationAuditEvidencePackageInput = {
   startedAt: string;
   completedAt: string;
+  sourceReadWindows: {
+    tickets: { startedAt: string; completedAt: string };
+    privacyRequests: { startedAt: string; completedAt: string };
+    accessReviewHistory: { startedAt: string; completedAt: string };
+  };
   ticketCount: number;
   privacyRequestCount: number;
   ticketRows: ReturnType<typeof buildCommunicationTicketAuditRows>;
@@ -178,6 +183,20 @@ export function buildCommunicationAuditEvidencePackage(input: CommunicationAudit
       startedAt: input.startedAt,
       completedAt: input.completedAt,
       consistentDatabaseSnapshot: false,
+    },
+    sourceReadWindows: {
+      tickets: {
+        startedAt: input.sourceReadWindows.tickets.startedAt,
+        completedAt: input.sourceReadWindows.tickets.completedAt,
+      },
+      privacyRequests: {
+        startedAt: input.sourceReadWindows.privacyRequests.startedAt,
+        completedAt: input.sourceReadWindows.privacyRequests.completedAt,
+      },
+      accessReviewHistory: {
+        startedAt: input.sourceReadWindows.accessReviewHistory.startedAt,
+        completedAt: input.sourceReadWindows.accessReviewHistory.completedAt,
+      },
     },
     coverage: {
       tickets: { sourceRecords: input.ticketCount, maximumSourceRecords: 500 },
