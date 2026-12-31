@@ -75,7 +75,7 @@ SELECT is(public.transition_communication_ticket(
 SELECT is(public.assign_communication_ticket(
  'f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000011',
  (SELECT id FROM assignment_ticket),NULL,'f3200000-0000-4000-8000-000000000028')->>'assignedToUserId',
- 'null','admin can unassign ticket while preserving history');
+  NULL::text,'admin can unassign ticket while preserving history');
 SELECT is(public.transition_communication_ticket(
  'f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000011',
  (SELECT id FROM assignment_ticket),'closed','f3200000-0000-4000-8000-000000000029')->>'status',
