@@ -121,8 +121,8 @@ BEGIN
       -- pg_get_functiondef can normalize line breaks and indentation. Keep this
       -- specific wrapper patch whitespace-tolerant while still requiring one
       -- exact logical guard and verifying the resulting SuperAdmin bypass.
-      old_pattern := $pattern$AND\s+\(\s*NOT\s+COALESCE\(module_permissions\s*\?\s*'ga',\s*false\)\s+OR\s+COALESCE\(module_permissions->>'ga',\s*'false'\)\s*=\s*'true'\s*\)$pattern$;
-      new_pattern := $pattern$AND\s+\(\s*role\s*=\s*'super_admin'\s+OR\s+NOT\s+COALESCE\(module_permissions\s*\?\s*'ga',\s*false\)\s+OR\s+COALESCE\(module_permissions->>'ga',\s*'false'\)\s*=\s*'true'\s*\)$pattern$;
+      old_pattern := $pattern$AND\s+\(\s*NOT\s+COALESCE\(module_permissions\s*\?\s*'ga'(::text)?\s*,\s*false\)\s+OR\s+COALESCE\(module_permissions\s*->>\s*'ga'(::text)?\s*,\s*'false'(::text)?\)\s*=\s*'true'(::text)?\s*\)$pattern$;
+      new_pattern := $pattern$AND\s+\(\s*role\s*=\s*'super_admin'(::text)?\s+OR\s+NOT\s+COALESCE\(module_permissions\s*\?\s*'ga'(::text)?\s*,\s*false\)\s+OR\s+COALESCE\(module_permissions\s*->>\s*'ga'(::text)?\s*,\s*'false'(::text)?\)\s*=\s*'true'(::text)?\s*\)$pattern$;
       SELECT count(*)::INTEGER INTO match_count FROM regexp_matches(function_definition, old_pattern, 'g');
       SELECT count(*)::INTEGER INTO new_match_count FROM regexp_matches(function_definition, new_pattern, 'g');
 
