@@ -25,7 +25,7 @@ if (mismatchedKeys.length > 0) {
 }
 assertManifestMatches(actual, pinned);
 const approvedPendingSourceRevisions = new Set([
-  '20270412000000', '20270815000000', '20270817000000', '20270908000000', '20270914000000', '20270922000000',
+  '20270815000000', '20270817000000', '20270908000000', '20270914000000', '20270922000000',
 ]);
 const observedPendingSourceRevisions = new Set();
 function assertHistoricalPendingRecords(prefix, historicalRecords, approvedRevisions = approvedPendingSourceRevisions) {
@@ -55,7 +55,7 @@ const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-r
 assertHistoricalPendingRecords(
   actual.pending_in_source_order.slice(0, priorRehearsal.pending_count),
   priorRehearsal.pending_in_source_order,
-  new Set(['20270412000000', '20270908000000', '20270914000000']),
+  new Set(['20270908000000', '20270914000000']),
 );
 assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256);
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);
@@ -65,11 +65,12 @@ assert.equal(actual.pending_count, previousCurrent.pending_count + 2);
 assertHistoricalPendingRecords(
   actual.pending_in_source_order.slice(0, previousCurrent.pending_count),
   previousCurrent.pending_in_source_order,
-  new Set(['20270412000000', '20270922000000']),
+  new Set(['20270922000000']),
 );
 assert.equal(actual.pending_in_source_order.at(-2).file, '20270923000000_marketplace_public_storefront.sql');
 assert.equal(actual.pending_in_source_order.at(-1).file, '20270924000000_users_monthly_access_review.sql');
 const previousPinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r130.json', 'utf8'));
+// r130 captured an intermediate guard scanner; r131 restores the exact source guard from the earlier baseline.
 assert.equal(pinned.pending_count, previousPinned.pending_count + 1);
 assertHistoricalPendingRecords(pinned.pending_in_source_order.slice(0, previousPinned.pending_count), previousPinned.pending_in_source_order, new Set(['20270412000000']));
 assert.equal(pinned.pending_in_source_order.at(-1).file, '20270924000000_users_monthly_access_review.sql');
@@ -230,7 +231,7 @@ assert.equal(pinned.pending_count, priorManifest.pending_count + 7);
 assertHistoricalPendingRecords(
   pinned.pending_in_source_order.slice(0, priorManifest.pending_count),
   priorManifest.pending_in_source_order,
-  new Set(['20270412000000']),
+  new Set(),
 );
 assert.deepEqual(pinned.pending_in_source_order.slice(-7).map(item => item.file), [
   '20270918000000_communication_ticket_transition_replay.sql',
