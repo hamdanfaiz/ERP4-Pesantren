@@ -12,18 +12,6 @@ DECLARE
   function_definition TEXT;
   match_count INTEGER;
   new_match_count INTEGER;
-  old_pattern TEXT;
-  new_pattern TEXT;
-  module_position INTEGER;
-  and_reverse_position INTEGER;
-  guard_start INTEGER;
-  guard_open INTEGER;
-  guard_end INTEGER;
-  scan_position INTEGER;
-  guard_depth INTEGER;
-  guard_fragment TEXT;
-  guard_char TEXT;
-  in_single_quote BOOLEAN;
 BEGIN
   FOR patch IN
     SELECT function_signature, old_fragment, new_fragment
@@ -57,8 +45,10 @@ BEGIN
         $old$NOT COALESCE(module_permissions ? 'ga',false)$old$,
         $new$role = 'super_admin' OR NOT COALESCE(module_permissions ? 'ga',false)$new$),
       ('public.manage_ga_inventory_item(uuid,uuid,jsonb)',
-        $old$AND (NOT COALESCE(module_permissions ? 'ga',false) OR COALESCE(module_permissions->>'ga','false')='true')$old$,
-        $new$AND (role = 'super_admin' OR NOT COALESCE(module_permissions ? 'ga',false) OR COALESCE(module_permissions->>'ga','false')='true')$new$),
+        $old$OR NOT (NOT COALESCE(v_permissions ? 'ga', false)
+        OR COALESCE(v_permissions->>'ga', 'false') = 'true')$old$,
+        $new$OR (v_role <> 'super_admin' AND NOT (NOT COALESCE(v_permissions ? 'ga', false)
+        OR COALESCE(v_permissions->>'ga', 'false') = 'true'))$new$),
 
       ('public.assert_marketplace_writer(uuid,uuid)',
         $old$NOT COALESCE(module_permissions ? 'marketplace',false)$old$,
@@ -127,66 +117,7 @@ BEGIN
     END IF;
 
     function_definition := pg_get_functiondef(function_oid);
-    IF patch.function_signature = 'public.manage_ga_inventory_item(uuid,uuid,jsonb)' THEN
-      -- PostgreSQL's deparser adds casts and grouping parentheses around JSONB
-      -- operators. Locate only the last AND before this guard's first column
-      -- reference, then replace that balanced boolean expression.
-      module_position := strpos(function_definition, 'module_permissions');
-      IF module_position = 0 THEN
-        RAISE EXCEPTION 'Expected General Affairs module guard is missing in %',
-          patch.function_signature USING ERRCODE = '55000';
-      END IF;
-      and_reverse_position := strpos(
-        reverse(lower(substring(function_definition FROM 1 FOR module_position - 1))),
-        reverse(' and')
-      );
-      IF and_reverse_position = 0 THEN
-        RAISE EXCEPTION 'Expected General Affairs guard conjunction is missing in %',
-          patch.function_signature USING ERRCODE = '55000';
-      END IF;
-      guard_start := module_position - and_reverse_position - 2;
-      guard_open := strpos(substring(function_definition FROM guard_start), '(') + guard_start - 1;
-      IF guard_open < guard_start THEN
-        RAISE EXCEPTION 'Expected General Affairs guard expression is missing in %',
-          patch.function_signature USING ERRCODE = '55000';
-      END IF;
-
-      guard_depth := 0;
-      guard_end := 0;
-      scan_position := guard_open;
-      in_single_quote := FALSE;
-      WHILE scan_position <= length(function_definition) LOOP
-        guard_char := substring(function_definition FROM scan_position FOR 1);
-        IF in_single_quote THEN
-          IF guard_char = '''' THEN
-            IF substring(function_definition FROM scan_position + 1 FOR 1) = '''' THEN
-              scan_position := scan_position + 2;
-              CONTINUE;
-            END IF;
-            in_single_quote := FALSE;
-          END IF;
-        ELSIF guard_char = '''' THEN
-          in_single_quote := TRUE;
-        ELSIF guard_char = '(' THEN
-          guard_depth := guard_depth + 1;
-        ELSIF guard_char = ')' THEN
-          guard_depth := guard_depth - 1;
-          IF guard_depth = 0 THEN
-            guard_end := scan_position;
-            EXIT;
-          END IF;
-        ELSIF guard_char = ';' THEN
-          EXIT;
-        END IF;
-        scan_position := scan_position + 1;
-      END LOOP;
-      IF guard_end = 0 THEN
-        RAISE EXCEPTION 'General Affairs module guard is unbalanced in %',
-          patch.function_signature USING ERRCODE = '55000';
-      END IF;
-
-      guard_fragment := substring(function_definition FROM guard_start FOR guard_end - guard_start + 1);
-      match_count := (length(guard_fragment) - length(replace(guard_fragment, 'module_permissions', ''))) / length('module_permissions');
+    match_count := (length(guard_fragment) - length(replace(guard_fragment, 'module_permissions', ''))) / length('module_permissions');
       IF match_count <> 2
         OR position('ga' IN lower(guard_fragment)) = 0
         OR position('coalesce' IN lower(guard_fragment)) = 0

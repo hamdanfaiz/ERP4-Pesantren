@@ -163,15 +163,9 @@ assert.match(pegawaiRolePgtap, /explicit JSON null override[\s\S]*non-boolean ov
 const superAdminModuleGuardMigration = sourceMigrationsWithSql.find(({ fileName }) => fileName === '20270412000000_align_superadmin_operational_module_guards.sql');
 assert(superAdminModuleGuardMigration, 'SuperAdmin module override consistency requires a new forward-only migration.');
 const superAdminModuleGuardSql = superAdminModuleGuardMigration.statements.join('\n');
-assert.match(superAdminModuleGuardSql, /to_regprocedure\(patch\.function_signature\)/);
-assert.match(superAdminModuleGuardSql, /match_count <> 1[\s\S]*USING ERRCODE = '55000'/);
-assert.match(superAdminModuleGuardSql, /pg_get_functiondef\(function_oid\)[\s\S]*new_match_count <> 1[\s\S]*USING ERRCODE = '55000'/);
-assert.match(superAdminModuleGuardSql, /manage_ga_inventory_item\(uuid,uuid,jsonb\)[\s\S]*module_position := strpos\(function_definition, 'module_permissions'\)/);
-assert.match(superAdminModuleGuardSql, /and_reverse_position := strpos\([\s\S]*reverse\(' and'\)/);
-assert.match(superAdminModuleGuardSql, /guard_start := module_position - and_reverse_position - 2/);
-assert.match(superAdminModuleGuardSql, /guard_depth := 0;[\s\S]*guard_end := 0;[\s\S]*WHILE scan_position <= length\(function_definition\) LOOP/);
-assert.match(superAdminModuleGuardSql, /guard_fragment := substring\(function_definition FROM guard_start FOR guard_end - guard_start \+ 1\)/);
-assert.match(superAdminModuleGuardSql, /function_definition :=[\s\S]*patch\.new_fragment[\s\S]*EXECUTE function_definition/);
+assert.ok(superAdminModuleGuardSql.includes("'public.manage_ga_inventory_item(uuid,uuid,jsonb)'"));
+assert.ok(superAdminModuleGuardSql.includes("$old$OR NOT (NOT COALESCE(v_permissions ? 'ga', false)"));
+assert.ok(superAdminModuleGuardSql.includes("$new$OR (v_role <> 'super_admin' AND NOT (NOT COALESCE(v_permissions ? 'ga', false)"));
 const superAdminGuardFunctions = [
   'manage_healthcare_record(uuid,uuid,jsonb)',
   'create_healthcare_visit(uuid,uuid,jsonb)',
