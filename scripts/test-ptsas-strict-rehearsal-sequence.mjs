@@ -25,7 +25,7 @@ const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-r
 assert.equal(sequence.steps.length, previousCurrent.steps.length + 2);
 assertReviewedSequenceRevision(
   sequence.steps.slice(0, previousCurrent.steps.length - 1), previousCurrent.steps.slice(0, -1),
-  new Set(['20270412000000']),
+  new Set([]),
 );
 assert.equal(sequence.steps.at(-3).kind, 'migration');
 assert.equal(sequence.steps.at(-3).version, '20270923000000');
@@ -37,11 +37,11 @@ const oldVersions = new Set(previous.steps.filter((step) => step.kind === 'migra
 assertReviewedSequenceRevision(
   sequence.steps.filter((step) => step.kind === 'bridge' || oldVersions.has(step.version)),
   previous.steps,
-  new Set(['20270412000000']),
+  new Set([]),
 );
 const previousRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-25-r120.json', 'utf8'));
 const approvedRevisions = new Set([
-  '20270412000000', '20270815000000', '20270817000000', '20270908000000',
+  '20270815000000', '20270817000000', '20270908000000',
 ]);
 const observedRevisions = new Set();
 const strictPrefix = sequence.steps.slice(0, previousRelease.steps.length - 1);
@@ -59,7 +59,7 @@ for (let index = 0; index < strictPrefix.length; index += 1) {
 }
 assert.deepEqual([...observedRevisions].sort(), [...approvedRevisions].sort());
 const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-26-r121.json', 'utf8'));
-const changedCurrentRevisions = new Set(['20270412000000', '20270908000000', '20270914000000']);
+const changedCurrentRevisions = new Set(['20270908000000', '20270914000000']);
 const observedCurrentRevisions = new Set();
 assert.equal(sequence.steps.length, priorRehearsal.steps.length + 8);
 for (let index = 0; index < priorRehearsal.steps.length - 1; index += 1) {
