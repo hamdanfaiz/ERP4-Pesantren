@@ -103,4 +103,3 @@ const invalid = structuredClone(manifest);
 invalid.pending_in_source_order.reverse();
 assert.throws(() => buildStrictSequence(invalid), /source order/);
 console.log('Pinned PTSAS strict rehearsal sequence and tamper checks passed.');
-

@@ -174,4 +174,3 @@ END
 $erp4_superadmin_guard_patch$;
 
 COMMIT;
-
