@@ -1,14 +1,14 @@
 # Goal Pengembangan ERP4 Pesantren V2
 
-**Status** Pelaksanaan aktif berdasarkan persetujuan prinsip PRD V2; penerimaan teknis dan UAT tetap berjalan bertahap.
+**Status** Pengembangan source V2 telah digabung ke `main` melalui PR #623. Seluruh 29 gerbang pengembangan lulus pada Supabase lokal terisolasi dan CI pasca-merge. Penerimaan lembaga, UAT hosting, serta validasi keluaran cetak pada peralatan tujuan belum dilakukan; goal tetap terbuka sampai seluruh gerbang lintas area selesai.
 
 **Tanggal** 21 Desember 2026
 
 **Acuan** [PRD V2 dan analisis gap](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md)
 
-**Bukti terkini** [Register penerimaan V2](V2_ACCEPTANCE_REGISTER.md), [tinjauan bukti CI/UAT](V2_ACCEPTANCE_CI_REVIEW_2026-12-24.md), dan [rekonsiliasi ledger staging VQE](../06_DATABASE/VQE_STAGING_RECONCILIATION_2026-12-26.md) mencatat hasil pengembangan serta gerbang yang masih terbuka.
+**Bukti terkini** [Register penerimaan V2](V2_ACCEPTANCE_REGISTER.md) memisahkan gerbang pengembangan dari penerimaan lembaga. PR #623 digabung pada commit `afb73d1a516a7c0e86393af515cf7d565e1ab21a`; seluruh workflow pasca-merge selesai sukses pada [CI run 53050723937](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/53050723937).
 
-**Baseline penilaian** `f9571785568b11ec97d9ad249841cf435986f3f5`. Periksa ulang `main` dan worktree sebelum setiap tahap.
+**Baseline historis** `f9571785568b11ec97d9ad249841cf435986f3f5`. Head `main` yang memuat hasil Goal V2 adalah `afb73d1a516a7c0e86393af515cf7d565e1ab21a` (31 Desember 2026).
 
 ## 1. Hasil akhir
 
