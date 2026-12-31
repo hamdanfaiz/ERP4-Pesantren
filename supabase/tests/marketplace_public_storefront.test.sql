@@ -78,6 +78,14 @@ SELECT set_config('erp4.public_marketplace_request', public.create_marketplace_p
 SELECT is(current_setting('erp4.public_marketplace_request')::jsonb->>'replayed', 'false', 'a valid public request is recorded once');
 SELECT is((SELECT count(*)::int FROM public.marketplace_public_order_requests
   WHERE tenant_id = 'd9300000-0000-4000-8000-000000000019'), 1, 'one public request row stores the minimal contact fields');
+SELECT is((SELECT visits::int FROM public.marketplace_public_store_daily_metrics
+  WHERE tenant_id = 'd9300000-0000-4000-8000-000000000019'
+    AND business_date = (now() AT TIME ZONE 'Asia/Jakarta')::date), 1,
+  'a converted request keeps the daily visit total at least one');
+SELECT is((SELECT converted_sessions::int FROM public.marketplace_public_store_daily_metrics
+  WHERE tenant_id = 'd9300000-0000-4000-8000-000000000019'
+    AND business_date = (now() AT TIME ZONE 'Asia/Jakarta')::date), 1,
+  'a first public request converts one daily session');
 SELECT is((SELECT customer_phone FROM public.marketplace_public_order_requests
   WHERE id = (current_setting('erp4.public_marketplace_request')::jsonb->>'requestId')::uuid), '+6281234567890', 'phone formatting is normalized before storage');
 SELECT ok((SELECT consent_at IS NOT NULL AND consent_version = 'marketplace-public-v1' FROM public.marketplace_public_order_requests

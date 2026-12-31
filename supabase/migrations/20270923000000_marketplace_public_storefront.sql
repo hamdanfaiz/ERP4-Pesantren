@@ -211,10 +211,16 @@ BEGIN
   WHERE tenant_id = p_tenant_id AND session_id = p_session_id AND converted_at IS NULL
   RETURNING business_date INTO v_day;
   IF FOUND THEN
-    INSERT INTO public.marketplace_public_store_daily_metrics(tenant_id, business_date, converted_sessions)
-    VALUES (p_tenant_id, v_day, 1)
+    INSERT INTO public.marketplace_public_store_daily_metrics(
+      tenant_id, business_date, visits, converted_sessions
+    ) VALUES (p_tenant_id, v_day, 1, 1)
     ON CONFLICT (tenant_id, business_date) DO UPDATE
-      SET converted_sessions = public.marketplace_public_store_daily_metrics.converted_sessions + 1, updated_at = now();
+      SET visits = GREATEST(
+            public.marketplace_public_store_daily_metrics.visits,
+            public.marketplace_public_store_daily_metrics.converted_sessions + 1
+          ),
+          converted_sessions = public.marketplace_public_store_daily_metrics.converted_sessions + 1,
+          updated_at = now();
   END IF;
   RETURN jsonb_build_object('requestId', v_request.id, 'replayed', false);
 END;
