@@ -383,7 +383,7 @@
     {
       "kind": "migration",
       "version": "20270412000000",
-      "sha256": "ce94a3981ba2652d7245cc958112d241aa1d86dc9c0a26df115808d00c5e7872"
+      "sha256": "c1609aac5812c6ad5d7490ec9bab845c24c963705d3115ead5495e62288e1341"
     },
     {
       "kind": "migration",

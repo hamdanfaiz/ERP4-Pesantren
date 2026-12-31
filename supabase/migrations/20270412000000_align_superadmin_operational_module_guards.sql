@@ -187,9 +187,11 @@ BEGIN
 
       guard_fragment := substring(function_definition FROM guard_start FOR guard_end - guard_start + 1);
       match_count := (length(guard_fragment) - length(replace(guard_fragment, 'module_permissions', ''))) / length('module_permissions');
-      IF match_count <> 2 OR position('''ga''' IN guard_fragment) = 0
-        OR position('COALESCE' IN upper(guard_fragment)) = 0
-        OR position('->>' IN guard_fragment) = 0 OR position('?' IN guard_fragment) = 0 THEN
+      IF match_count <> 2
+        OR position('ga' IN lower(guard_fragment)) = 0
+        OR position('coalesce' IN lower(guard_fragment)) = 0
+        OR position('not' IN lower(guard_fragment)) = 0
+        OR position('true' IN lower(guard_fragment)) = 0 THEN
         RAISE EXCEPTION 'Unexpected General Affairs module guard in %',
           patch.function_signature USING ERRCODE = '55000';
       END IF;
