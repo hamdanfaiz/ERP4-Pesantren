@@ -189,3 +189,12 @@ A fresh read-only check of staging project `vqemuyzveuirlkvdggjd` confirmed 283 
 The browser-visible `/runtime-config.json` confirms that the client bundle points to VQE. It does not expose server-side flags, and hPanel was at its login screen during this check; the value of `SUPABASE_GA_ASSETS_RUNTIME_ENABLED` therefore remains unverified. Because the table is missing, the successful route cannot serve trips yet even if the server flag is enabled. The Hostinger PR preview comment last reported commit `53e05de` at 07:08 UTC while the PR head was `7366a12` at 10:24 UTC, so that preview is also behind the current branch. A browser check at 10:29 UTC returned `ERR_HTTP2_PROTOCOL_ERROR`, so the currently served PR build could not be inspected.
 
 This is an observation only: no migration, database object, flag, fixture, or deployment was changed. Do not interpret the UI error as proof that the source implementation itself failed. Before staging UAT, the owner must approve a reviewed migration plan and deploy the matching application commit; then verify the migration ledger, table and tenant-scoped trip save/read flow. The current V2 acceptance count remains unchanged.
+
+
+### Pembaruan pemeriksaan CI dependensi — 31 Desember 2026
+
+Pada head PR #623 `edae67d375311713a15352d75bcec0ab41503921`, pembaruan hanya mengganti versi lockfile `es-toolkit` ke `1.54.0` dan `ws` ke `8.23.4`. Pemeriksaan lokal `npm ci`, `npm audit --audit-level=low` (0 kerentanan), lint dan build lulus.
+
+Semua job [workflow migrasi, API auth, pgTAP, NPM, dan frontend/build](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52953668772) serta [synthetic ledger replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52953668902) selesai sukses. Workflow memakai Supabase lokal terisolasi dan fixture sintetis. Ini bukan UAT Hostinger/VQE atau Production, dan tidak mengubah database live, feature flag, maupun deployment.
+
+Snapshot pengembangan tetap **25/29 area lulus (86,2%)**, empat area parsial, dan **0/29 penerimaan lembaga**. Pilihan Presensi/gate tetap impor CSV karena belum ada perangkat.
