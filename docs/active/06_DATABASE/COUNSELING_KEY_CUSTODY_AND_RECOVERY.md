@@ -42,6 +42,6 @@ Database backup dan file Storage berisi ciphertext tetap membutuhkan kedua nilai
 
 ## Bukti dan hal yang masih terbuka
 
-Tes source `scripts/test-counseling-attachment-crypto.ts` membuktikan restore fixture kunci dalam proses lokal dan telah lulus CI. Tes itu tidak membuktikan pengambilan salinan dari vault lembaga, pemulihan akun hosting, restart, atau dekripsi setelah pemulihan backup environment. Prosedur ini belum dijalankan pada VQE/Hostinger. Retensi data konseling tetap tanpa penghapusan otomatis sampai lembaga menetapkan kebijakan.
+Tes source `scripts/test-counseling-attachment-crypto.ts` membuktikan round-trip fixture kunci dalam proses lokal. `scripts/test-counseling-key-recovery.mjs` menambah pemeriksaan arsip terenkripsi: kunci arsip yang salah ditolak tanpa mengeluarkan plaintext parsial, dan kunci hasil restore membuka ciphertext catatan sintetis lama serta menghasilkan fingerprint lampiran yang sama. Kedua tes lulus pada CI PR #623; tes arsip lulus pada [run 52883516949](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52883516949). Bukti ini tidak membuktikan pengambilan salinan dari vault lembaga, pemulihan akun hosting, restart, atau dekripsi setelah backup environment dipulihkan. Prosedur belum dijalankan pada VQE/Hostinger. Retensi data konseling tetap tanpa penghapusan otomatis sampai lembaga menetapkan kebijakan.
 
 Rujukan implementasi: `src/server/supabaseBoardingCounseling.ts`, `scripts/test-counseling-attachment-crypto.ts`, dan `docs/active/06_DATABASE/BOARDING_COUNSELING_PRIVACY_GATE.md`.
