@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildCommunicationPrivacyAuditRows, COMMUNICATION_PRIVACY_AUDIT_HEADERS } from "../src/utils/communicationPrivacyExport";
+import { buildCommunicationPrivacyAuditRows, COMMUNICATION_PRIVACY_AUDIT_HEADERS, buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS } from "../src/utils/communicationPrivacyExport";
 import { encodeTransferCsv } from "../src/utils/dataTransferCsv";
 
 const rows = buildCommunicationPrivacyAuditRows([
@@ -40,5 +40,51 @@ const component = readFileSync(new URL("../src/components/CommunicationPrivacyWo
 assert.match(component, /Ekspor halaman CSV/);
 assert.match(component, /maksimal 100 permintaan/);
 
-console.log("Communication privacy audit CSV export passed.");
+
+const ticketRows = buildCommunicationTicketAuditRows([
+  {
+    id: "=2+2",
+    category: "Teknis",
+    status: "in_progress",
+    createdAt: "2026-12-31T01:00:00.000Z",
+    resolvedAt: null,
+    subject: "Nama calon yang bersifat pribadi",
+    description: "Isi tiket yang tidak boleh diekspor",
+    requestedByName: "Nama pemohon",
+    events: [
+      {
+        eventType: "created",
+        fromStatus: null,
+        toStatus: "open",
+        actorRole: "Admin",
+        actorDisplayName: "Nama petugas",
+        createdAt: "2026-12-31T01:00:00.000Z",
+      },
+      {
+        eventType: "status_changed",
+        fromStatus: "open",
+        toStatus: "in_progress",
+        actorRole: "Super Admin",
+        actorDisplayName: "Nama petugas lain",
+        createdAt: "2026-12-31T02:00:00.000Z",
+      },
+    ],
+  },
+]);
+assert.equal(ticketRows.length, 2, "ticket history produces one metadata row per event");
+assert.equal(ticketRows[0]["Kategori"], "Teknis");
+assert.equal(ticketRows[1]["Status sebelumnya"], "Terbuka");
+assert.equal(ticketRows[1]["Status tercatat"], "Diproses");
+assert.equal(ticketRows[1]["Peran petugas"], "Super Admin");
+assert.ok(!Object.keys(ticketRows[0]).some((key) => /nama|subjek|uraian|isi/i.test(key)), "ticket export has no personal or free-text columns");
+const ticketCsv = encodeTransferCsv(COMMUNICATION_TICKET_AUDIT_HEADERS, ticketRows);
+assert.match(ticketCsv, /"'=2\+2"/, "ticket identifiers are safe against spreadsheet formulas");
+assert.ok(!ticketCsv.includes("Nama calon") && !ticketCsv.includes("Isi tiket") && !ticketCsv.includes("Nama petugas"), "ticket CSV excludes names and contents");
+
+const hub = readFileSync(new URL("../src/pages/SupabaseCommunicationHub.tsx", import.meta.url), "utf8");
+assert.match(hub, /Ekspor audit tiket/);
+assert.match(hub, /canExportTicketAudit/);
+assert.match(hub, /Nama dan isi tiket tidak disertakan/);
+
+console.log("Communication privacy and helpdesk audit CSV exports passed.");
 
