@@ -15,7 +15,7 @@ import { canQueueCommunicationTicket, queueCommunicationTicket, TICKET_CATEGORIE
 import { offlineDeviceEnabled } from "../lib/offlineOutbox";
 import { CommunicationPrivacyWorkspace } from "../components/CommunicationPrivacyWorkspace";
 import { downloadTransferCsv } from "../utils/dataTransferCsv";
-import { buildCommunicationAuditEvidencePackage, buildCommunicationPrivacyAuditRows, buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS, type CommunicationAuditAccessReview, type CommunicationPrivacyAuditRequest } from "../utils/communicationPrivacyExport";
+import { buildCommunicationAuditEvidencePackage, buildCommunicationPrivacyAuditRows, buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS, type CommunicationAuditAccessReview, type CommunicationPrivacyAuditRequest, type CommunicationTicketAuditRecord } from "../utils/communicationPrivacyExport";
 
 type CommunicationTab = "announcements" | "helpdesk" | "messages" | "permits" | "templates" | "privacy-requests";
 const COMMUNICATION_TABS: Array<{ id: CommunicationTab; label: string }> = [
@@ -235,6 +235,13 @@ export function SupabaseCommunicationHub() {
     setAuditPackageError("");
     const startedAt = new Date().toISOString();
     try {
+      const ticketReadStartedAt = new Date().toISOString();
+      const ticketPayload = await requestCommunication("/api/communication/ops");
+      const ticketReadCompletedAt = new Date().toISOString();
+      const auditTickets = Array.isArray(ticketPayload.tickets) ? ticketPayload.tickets as CommunicationTicketAuditRecord[] : [];
+      if (auditTickets.length > 500) throw new Error("Jumlah tiket melebihi batas ekspor 500. Persempit cakupan lalu coba lagi.");
+
+      const privacyReadStartedAt = new Date().toISOString();
       const privacyRequests: CommunicationPrivacyAuditRequest[] = [];
       let offset = 0;
       for (let page = 0; page < 100; page += 1) {
@@ -248,14 +255,23 @@ export function SupabaseCommunicationHub() {
         }
         offset += pageRequests.length;
       }
+      const privacyReadCompletedAt = new Date().toISOString();
+
+      const accessReviewReadStartedAt = new Date().toISOString();
       const accessReview = await requestCommunication("/api/users/access-reviews/monthly") as CommunicationAuditAccessReview;
+      const accessReviewReadCompletedAt = new Date().toISOString();
       const completedAt = new Date().toISOString();
       const evidence = buildCommunicationAuditEvidencePackage({
         startedAt,
         completedAt,
-        ticketCount: tickets.length,
+        sourceReadWindows: {
+          tickets: { startedAt: ticketReadStartedAt, completedAt: ticketReadCompletedAt },
+          privacyRequests: { startedAt: privacyReadStartedAt, completedAt: privacyReadCompletedAt },
+          accessReviewHistory: { startedAt: accessReviewReadStartedAt, completedAt: accessReviewReadCompletedAt },
+        },
+        ticketCount: auditTickets.length,
         privacyRequestCount: privacyRequests.length,
-        ticketRows: buildCommunicationTicketAuditRows(tickets),
+        ticketRows: buildCommunicationTicketAuditRows(auditTickets),
         privacyRows: buildCommunicationPrivacyAuditRows(privacyRequests),
         accessReview,
       });
