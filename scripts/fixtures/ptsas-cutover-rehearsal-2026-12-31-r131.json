@@ -4,7 +4,7 @@
   "evidence": "2026-12-15 metadata snapshot; refresh before any promotion",
   "execution": "none; review and isolated rehearsal only",
   "source_count": 340,
-  "source_inventory_sha256": "a2fcbd86fc65f5ee42358d30a6a26ec7d42e4660970cf5938ae76d96c09561b7",
+  "source_inventory_sha256": "da47722f583719e88b125d0cf1ff919ef6daa5e33e28cd86bd57aa0e8fa7f5f6",
   "baseline_count": 100,
   "baseline_versions_sha256": "2964726a3bf2598bbd089496aeb650c31c5555ed772f4be4677c2babd425991d",
   "high_water": "20270316000000",
@@ -470,7 +470,7 @@
     {
       "version": "20270412000000",
       "file": "20270412000000_align_superadmin_operational_module_guards.sql",
-      "sha256": "5161c3ddbd26427a843d15c85ff10dedad5b59ea0f2f8bc299698ffeb21811ff",
+      "sha256": "604980ab0673d934133232e17282409514f41909267f42a8fe76a78603c3d80c",
       "at_or_before_high_water": false
     },
     {
