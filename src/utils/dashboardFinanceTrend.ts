@@ -152,7 +152,7 @@ export function forecastDashboardCashflow(points: DashboardFinanceTrendPoint[], 
 
 export type DashboardCashflowBacktest = {
   originCount: number;
-  scoredMonths: number;
+  scoredComparisons: number;
   meanAbsoluteError: number;
   trailingAverageBaselineError: number;
   horizons: Array<{ monthsAhead: number; meanAbsoluteError: number; trailingAverageBaselineError: number }>;
@@ -203,7 +203,7 @@ export function backtestDashboardCashflowForecast(points: DashboardFinanceTrendP
   }));
   return {
     originCount,
-    scoredMonths: originCount * 3,
+    scoredComparisons: originCount * 3,
     meanAbsoluteError: modelErrors.reduce((sum, error) => sum + error, 0) / (originCount * 3),
     trailingAverageBaselineError: baselineErrors.reduce((sum, error) => sum + error, 0) / (originCount * 3),
     horizons,

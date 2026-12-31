@@ -95,7 +95,7 @@ const longHistory = Array.from({ length: 12 }, (_, i) => {
 });
 const backtest = backtestDashboardCashflowForecast(longHistory);
 assert.equal(backtest.originCount, 4, "the trailing three actual months remain held out at every forecast origin");
-assert.equal(backtest.scoredMonths, 12);
+assert.equal(backtest.scoredComparisons, 12, "overlapping forecast origins count each monthly forecast-to-outcome comparison");
 assert.equal(backtest.meanAbsoluteError, 0, "rolling-origin forecasts are compared with later actual outcomes");
 assert.ok(backtest.trailingAverageBaselineError > backtest.meanAbsoluteError, "the trend beats the simple trailing-average baseline on this synthetic trend");
 assert.deepEqual(backtest.horizons.map(item => item.monthsAhead), [1, 2, 3]);
@@ -110,7 +110,7 @@ assert.match(financeTrendComponent, /validationStartMonth}–\{forecast\.validat
 assert.match(financeTrendComponent, /bukan saldo bank/);
 assert.ok(financeTrendComponent.includes("MAE adalah rerata galat pada periode historis yang divalidasi, bukan persentase keyakinan atau jaminan hasil mendatang."), "forecast MAE is explained as historical error, not confidence");
 assert.match(financeTrendComponent, /Uji historis proyeksi tiga bulan/);
-assert.match(financeTrendComponent, /dibandingkan dengan \{backtest\.scoredMonths\} hasil bulan berikutnya pada tenant ini/);
+assert.match(financeTrendComponent, /menghasilkan \{backtest\.scoredComparisons\} perbandingan prediksi dengan realisasi bulanan tenant ini/);
 assert.match(financeTrendComponent, /Uji historis bergulir tiga bulan/);
 assert.match(financeTrendComponent, /horizons\.map\(item => `Horizon/);
 assert.doesNotMatch(dashboardPage, /from\s+["']recharts["']/, "dashboard overview does not eagerly import the charting library");

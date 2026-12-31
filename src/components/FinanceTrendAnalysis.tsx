@@ -13,7 +13,7 @@ export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: 
   const backtest = useMemo(() => backtestDashboardCashflowForecast(points), [points]);
   async function exportFile(format: "pdf" | "xlsx") {
     const backtestNote = backtest
-      ? `Uji historis bergulir tiga bulan: ${backtest.originCount} titik awal, ${backtest.scoredMonths} bulan aktual, MAE ${money(backtest.meanAbsoluteError)} per bulan; baseline rata-rata tiga bulan ${money(backtest.trailingAverageBaselineError)}. ${backtest.horizons.map(item => `Horizon ${item.monthsAhead} bulan: MAE ${money(item.meanAbsoluteError)}, baseline ${money(item.trailingAverageBaselineError)}.`).join(" ")}`
+      ? `Uji historis bergulir tiga bulan: ${backtest.originCount} titik awal, ${backtest.scoredComparisons} perbandingan prediksi-hasil bulanan, MAE ${money(backtest.meanAbsoluteError)} per bulan; baseline rata-rata tiga bulan ${money(backtest.trailingAverageBaselineError)}. ${backtest.horizons.map(item => `Horizon ${item.monthsAhead} bulan: MAE ${money(item.meanAbsoluteError)}, baseline ${money(item.trailingAverageBaselineError)}.`).join(" ")}`
       : "Uji historis proyeksi tiga bulan belum dihitung karena histori belum memenuhi syarat.";
     const table: ExportTable = {
       title: "Analisis Tren Arus Kas", subtitle: "Bulan yang sudah berakhir",
@@ -48,7 +48,7 @@ export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: 
     <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <h3 className="font-semibold">Uji historis proyeksi tiga bulan</h3>
       {backtest ? <>
-        <p className="text-sm text-slate-500">Proyeksi diputar ulang dari {backtest.originCount} titik awal historis dan dibandingkan dengan {backtest.scoredMonths} hasil bulan berikutnya pada tenant ini. MAE proyeksi {money(backtest.meanAbsoluteError)} per bulan; baseline rata-rata tiga bulan {money(backtest.trailingAverageBaselineError)}. Angka ini mengukur galat historis, bukan jaminan atau tingkat keyakinan.</p>
+        <p className="text-sm text-slate-500">Proyeksi diputar ulang dari {backtest.originCount} titik awal historis dan menghasilkan {backtest.scoredComparisons} perbandingan prediksi dengan realisasi bulanan tenant ini. Jendela pengujian dapat saling tumpang tindih. MAE proyeksi {money(backtest.meanAbsoluteError)} per bulan; baseline rata-rata tiga bulan {money(backtest.trailingAverageBaselineError)}. Angka ini mengukur galat historis, bukan jaminan atau tingkat keyakinan.</p>
         <div className="grid gap-2 sm:grid-cols-3" aria-label="Galat historis per jarak proyeksi">
           {backtest.horizons.map(item => <div key={item.monthsAhead} className="rounded-lg bg-slate-100 p-3 text-sm dark:bg-slate-800">
             <p className="text-xs text-slate-500">{item.monthsAhead} bulan ke depan</p>
