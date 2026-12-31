@@ -30,7 +30,7 @@ assert.deepEqual(
     { source: "Penerimaan Santri", trigger: "Ada calon santri yang masih berada dalam proses seleksi." },
     { source: "Finance", trigger: "Ada pembayaran yang menunggu pemeriksaan petugas." },
     { source: "Finance", trigger: "Ada tagihan yang belum berstatus lunas; jumlah mengikuti sisa tagihan tercatat." },
-    { source: "Accounting", trigger: "Pendapatan dan titipan masuk dikurangi pengeluaran tercatat bernilai negatif pada rentang yang dipilih. Nilai ini bukan saldo bank." },
+    { source: "Accounting", trigger: "Pendapatan + titipan masuk − pengeluaran tercatat bernilai negatif pada rentang yang dipilih. Belanja dari saldo titipan tidak dihitung lagi sebagai arus keluar kas; ini bukan saldo bank." },
   ],
 );
 

@@ -24,7 +24,7 @@ const explanations: Record<DashboardOperationalSignalKind, DashboardOperationalS
   },
   "negative-cashflow": {
     source: "Accounting",
-    trigger: "Pendapatan dan titipan masuk dikurangi pengeluaran tercatat bernilai negatif pada rentang yang dipilih. Nilai ini bukan saldo bank.",
+    trigger: "Pendapatan + titipan masuk − pengeluaran tercatat bernilai negatif pada rentang yang dipilih. Belanja dari saldo titipan tidak dihitung lagi sebagai arus keluar kas; ini bukan saldo bank.",
   },
 };
 
