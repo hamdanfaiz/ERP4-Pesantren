@@ -78,8 +78,8 @@ SELECT throws_ok($$SELECT public.get_user_access_monthly_review_state(
 SELECT throws_ok($$SELECT public.get_user_access_monthly_review_state(
   'e9300000-0000-4000-8000-000000000001','e9300000-0000-4000-8000-000000000014','admin')$$,
   '42501','User access review permission denied','explicitly denied access-management permission is honored');
-SELECT throws_ok($SELECT public.get_user_access_monthly_review_state(
-  'e9300000-0000-4000-8000-000000000001','e9300000-0000-4000-8000-000000000013','pegawai')$,
+SELECT throws_ok($q$SELECT public.get_user_access_monthly_review_state(
+  'e9300000-0000-4000-8000-000000000001','e9300000-0000-4000-8000-000000000013','pegawai')$q$,
   '42501','User access review permission denied','inactive reviewers cannot create or inspect access reviews');
 
 RESET ROLE;
