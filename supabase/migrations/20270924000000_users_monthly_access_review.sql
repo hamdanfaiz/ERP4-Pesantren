@@ -66,16 +66,18 @@ BEGIN
 
   IF v_role IS NULL OR v_role <> lower(btrim(p_expected_role)) OR v_role NOT IN ('admin', 'super_admin')
     OR lower(COALESCE(v_tenant_status, '')) <> 'active'
-    OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users'
-      AND (v_permissions -> 'users') IS DISTINCT FROM 'true'::JSONB)
-    OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users.tab.directory'
-      AND (v_permissions -> 'users.tab.directory') IS DISTINCT FROM 'true'::JSONB)
-    OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users.action.manage-access'
-      AND (v_permissions -> 'users.action.manage-access') IS DISTINCT FROM 'true'::JSONB)
-    OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users.field.account-role'
-      AND (v_permissions -> 'users.field.account-role') IS DISTINCT FROM 'true'::JSONB)
-    OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users.field.module-access'
-      AND (v_permissions -> 'users.field.module-access') IS DISTINCT FROM 'true'::JSONB) THEN
+    OR (v_role = 'admin' AND (
+      (COALESCE(v_permissions, '{}'::JSONB) ? 'users'
+        AND (v_permissions -> 'users') IS DISTINCT FROM 'true'::JSONB)
+      OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users.tab.directory'
+        AND (v_permissions -> 'users.tab.directory') IS DISTINCT FROM 'true'::JSONB)
+      OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users.action.manage-access'
+        AND (v_permissions -> 'users.action.manage-access') IS DISTINCT FROM 'true'::JSONB)
+      OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users.field.account-role'
+        AND (v_permissions -> 'users.field.account-role') IS DISTINCT FROM 'true'::JSONB)
+      OR (COALESCE(v_permissions, '{}'::JSONB) ? 'users.field.module-access'
+        AND (v_permissions -> 'users.field.module-access') IS DISTINCT FROM 'true'::JSONB)
+    )) THEN
     RAISE EXCEPTION 'User access review permission denied' USING ERRCODE = '42501';
   END IF;
 END;
