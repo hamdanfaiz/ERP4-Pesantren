@@ -38,18 +38,27 @@ const wait = async (fn: () => boolean, phase = "condition") => {
   const active = document.querySelector<HTMLButtonElement>('nav button[aria-current="page"]')?.textContent?.trim() || "none";
   throw Error(`Timeout at ${phase} (active navigation: ${active}; browser error: ${browserError || "none"}): ${document.body.textContent?.slice(0, 300)}`);
 };
+const openPublicNavigation = async () => {
+  const menu = document.querySelector<HTMLButtonElement>(".erp-public-menu");
+  if (menu && getComputedStyle(menu).display !== "none" && menu.getAttribute("aria-expanded") !== "true") {
+    menu.click();
+    await wait(() => document.querySelector<HTMLButtonElement>(".erp-public-menu")?.getAttribute("aria-expanded") === "true", "mobile navigation open");
+  }
+};
 (async () => {
   try {
     render("published");
     await wait(() => document.body.textContent?.includes("Judul Uji Portal") === true);
     if (!document.body.textContent?.includes("Tahfidz Uji") || !document.body.textContent?.includes("public@example.invalid")
       || document.querySelector(".erp-public-program-grid")?.textContent?.includes("Informasi pembelajaran")) throw Error("Published content mismatch");
+    await openPublicNavigation();
     const ppdb = [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(b => b.textContent?.trim() === "PPDB");
     if (!ppdb) throw Error("PPDB navigation button not found");
     ppdb.click(); await wait(() => document.body.textContent?.includes("Pendaftaran Peserta Didik Baru") === true, "PPDB navigation");
     render("marketplace");
-    await wait(() => [...document.querySelectorAll<HTMLButtonElement>("nav button")].some(button => button.textContent === "Toko"));
-    [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(button => button.textContent === "Toko")!.click();
+    await wait(() => [...document.querySelectorAll<HTMLButtonElement>("nav button")].some(button => button.textContent?.trim() === "Toko"), "Marketplace navigation available");
+    await openPublicNavigation();
+    [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(button => button.textContent?.trim() === "Toko")!.click();
     await wait(() => document.body.textContent?.includes("Buku Panduan") === true);
     [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Tambah ke permintaan"))!.click();
     const fill = (selector: string, value: string) => {
