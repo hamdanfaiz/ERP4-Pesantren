@@ -57,7 +57,8 @@ const openPublicNavigation = async () => {
     if (!ppdb) throw Error("PPDB navigation button not found");
     ppdb.click(); await wait(() => document.body.textContent?.includes("Pendaftaran Peserta Didik Baru") === true, "PPDB navigation");
     render("marketplace");
-    await wait(() => [...document.querySelectorAll<HTMLButtonElement>("nav button")].some(button => button.textContent?.trim() === "Toko"), "Marketplace navigation available");
+    await wait(() => document.querySelector<HTMLButtonElement>('nav button[aria-current="page"]')?.textContent?.trim() === "Beranda"
+      && !document.body.textContent?.includes("Pendaftaran Peserta Didik Baru"), "Marketplace home route mounted");
     await openPublicNavigation();
     [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(button => button.textContent?.trim() === "Toko")!.click();
     await wait(() => document.querySelector<HTMLButtonElement>('nav button[aria-current="page"]')?.textContent?.trim() === "Toko", "Marketplace route switch");
