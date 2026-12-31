@@ -65,7 +65,8 @@ assert.equal(forecast.historyEndMonth, "2026-09");
 assert.equal(forecast.historyMonths, 6);
 assert.equal(forecast.validationStartMonth, "2026-07");
 assert.equal(forecast.validationEndMonth, "2026-09");
-assert.equal(forecast.meanAbsoluteError, 0);
+assert.equal(forecast.meanAbsoluteError, 20 / 3, "walk-forward score includes the first baseline-only validation month instead of evaluating the final model on its selection window");
+assert.equal(forecast.baselineError, 20);
 assert.deepEqual(forecast.forecasts, [
   { month: "2026-10", netCashflow: 160 }, { month: "2026-11", netCashflow: 170 }, { month: "2026-12", netCashflow: 180 },
 ]);
@@ -84,6 +85,7 @@ assert.equal(forecastDashboardCashflow(history, new Date("2026-09-30T17:30:00Z")
 const flat = forecastAt(history.map(p => ({ ...p, income: 100, netCashflow: 100 })));
 assert.equal(flat.method, "average", "prefer baseline on equal error");
 assert.equal(flat.validationCount, 3);
+assert.equal(flat.meanAbsoluteError, 0, "walk-forward strategy reports its own sequential score");
 
 const dashboardPage = fs.readFileSync(path.join(root, "src", "pages", "SupabaseDashboardOverview.tsx"), "utf8");
 const financeTrendComponent = fs.readFileSync(path.join(root, "src", "components", "FinanceTrendAnalysis.tsx"), "utf8");
