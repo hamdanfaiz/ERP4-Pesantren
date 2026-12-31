@@ -6,6 +6,10 @@ import { parsePublicPortal, projectPublicPortal, type PublicPortalContent } from
 import "../../src/index.css";
 
 const output = document.createElement("output"); output.id = "test-result"; output.textContent = "pending"; document.body.append(output);
+let browserError = "";
+window.addEventListener("error", event => { browserError = event.message; });
+// Navigation assertions do not depend on scroll position; keep headless-browser scroll behavior out of this check.
+window.scrollTo = (() => {}) as typeof window.scrollTo;
 let available = true;
 let submittedRequest: Record<string, unknown> | null = null;
 const originalFetch = window.fetch.bind(window);
@@ -29,9 +33,10 @@ function Editor() {
 }
 const root = createRoot(document.getElementById("root")!);
 const render = (key: string) => root.render(<FrontendOverview key={key} branding={{ schoolName: "Bawaan", logoUrl: "" }} onLoginClick={() => {}} />);
-const wait = async (fn: () => boolean) => {
+const wait = async (fn: () => boolean, phase = "condition") => {
   for (let n = 0; n < 100; n++) { if (fn()) return; await new Promise(r => setTimeout(r, 50)); }
-  throw Error("Timeout: " + document.body.textContent?.slice(0, 300));
+  const active = document.querySelector<HTMLButtonElement>('nav button[aria-current="page"]')?.textContent?.trim() || "none";
+  throw Error(`Timeout at ${phase} (active navigation: ${active}; browser error: ${browserError || "none"}): ${document.body.textContent?.slice(0, 300)}`);
 };
 (async () => {
   try {
@@ -39,8 +44,9 @@ const wait = async (fn: () => boolean) => {
     await wait(() => document.body.textContent?.includes("Judul Uji Portal") === true);
     if (!document.body.textContent?.includes("Tahfidz Uji") || !document.body.textContent?.includes("public@example.invalid")
       || document.querySelector(".erp-public-program-grid")?.textContent?.includes("Informasi pembelajaran")) throw Error("Published content mismatch");
-    const ppdb = [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(b => b.textContent === "PPDB")!;
-    ppdb.click(); await wait(() => document.body.textContent?.includes("Pendaftaran Peserta Didik Baru") === true);
+    const ppdb = [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(b => b.textContent?.trim() === "PPDB");
+    if (!ppdb) throw Error("PPDB navigation button not found");
+    ppdb.click(); await wait(() => document.body.textContent?.includes("Pendaftaran Peserta Didik Baru") === true, "PPDB navigation");
     render("marketplace");
     await wait(() => [...document.querySelectorAll<HTMLButtonElement>("nav button")].some(button => button.textContent === "Toko"));
     [...document.querySelectorAll<HTMLButtonElement>("nav button")].find(button => button.textContent === "Toko")!.click();
