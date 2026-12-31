@@ -161,7 +161,7 @@ Akuntansi menampilkan penghasilan, beban dan selisih menurut dana dari jurnal te
 
 ### Gateway pembayaran Virtual Account
 
-Admin berizin dapat menjalankan simulator dan, setelah konfigurasi server, membuat serta memeriksa Virtual Account Midtrans. Notifikasi diverifikasi melalui status penyedia dan pelunasan produksi memakai alur keuangan yang sudah ada. Sandbox tidak memposting transaksi. Konfigurasi dan batas pengujian tercatat di docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md.
+Provider pembayaran nyata dan menu Gateway Pembayaran dikeluarkan dari rilis awal. Pembayaran tetap dicatat melalui alur manual Finance yang tersedia. Adapter Midtrans dan simulator berada di source untuk tahap terpisah, tetapi tidak ditawarkan atau diaktifkan pada rilis awal; konfigurasi provider memerlukan keputusan serta persetujuan tersendiri. Batas dan prosedur teknisnya tercatat di [panduan gateway](../10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md).
 ### Rekap penggajian tahunan
 
 Pengguna dengan izin ekspor penggajian dapat mengunduh rekap PDF dan Excel menurut badan hukum, unit dan tahun. Rekap menggabungkan penggajian yang disetujui per pegawai, termasuk bulan tercatat, komponen gaji, pajak dipotong, potongan lain dan nilai bersih. Rekap mendukung pemeriksaan internal dan tidak menerbitkan bukti potong resmi.

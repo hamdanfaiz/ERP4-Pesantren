@@ -7,17 +7,19 @@ type DashboardPermissions = { ppdb: boolean; "master-data": boolean; finance: bo
 
 export class SupabaseDashboardError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "SupabaseDashboardError";
     this.status = status;
+    this.code = code;
   }
 }
 
 function config() {
   const baseUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
   const key = String(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-  if (!baseUrl || !key) throw new SupabaseDashboardError(503, "Layanan ini belum tersedia saat ini. Silakan hubungi administrator pesantren.");
+  if (!baseUrl || !key) throw new SupabaseDashboardError(503, "Layanan ini belum tersedia saat ini. Silakan hubungi administrator pesantren.", "DASHBOARD_CONFIG_MISSING");
   return { baseUrl, key };
 }
 
@@ -34,10 +36,15 @@ async function request(path: string, init: RequestInit = {}) {
   let payload: any = null;
   if (raw) { try { payload = JSON.parse(raw); } catch { payload = null; } }
   if (!response.ok) {
-    const code = String(payload?.code || "");
-    if (code === "22023") throw new SupabaseDashboardError(400, payload?.message || "Periode dashboard tidak valid.");
-    if (code === "42501" || response.status === 403) throw new SupabaseDashboardError(403, "Akses dashboard ditolak oleh kebijakan tenant.");
-    throw new SupabaseDashboardError(503, "Ringkasan Supabase belum dapat dimuat.");
+    const code = String(payload?.code || `HTTP_${response.status}`);
+    if (response.status >= 500) {
+      const resource = path.split("?", 1)[0].replace(/[^A-Za-z0-9_./-]/g, "").slice(0, 96);
+      const safeCode = /^[A-Za-z0-9_.-]{1,32}$/.test(code) ? code : "unknown";
+      console.error("ERP4 dashboard upstream unavailable", JSON.stringify({ resource, status: response.status, code: safeCode }));
+    }
+    if (code === "22023") throw new SupabaseDashboardError(400, payload?.message || "Periode dashboard tidak valid.", code);
+    if (code === "42501" || response.status === 403) throw new SupabaseDashboardError(403, "Akses dashboard ditolak oleh kebijakan tenant.", code);
+    throw new SupabaseDashboardError(503, "Ringkasan Supabase belum dapat dimuat.", code);
   }
   return payload;
 }
@@ -48,12 +55,36 @@ function isUuid(value: string) {
 
 export async function getDashboardLayout(tenantIdentifier: string, actorUserId: string) {
   if (!isUuid(actorUserId)) throw new SupabaseDashboardError(403, "Akun dashboard tidak valid.");
-  const tenant = await resolveTenantId(tenantIdentifier);
+  let tenant: { id: string; timeZone: string };
+  try {
+    tenant = await resolveTenantId(tenantIdentifier);
+  } catch (error) {
+    if (error instanceof SupabaseDashboardError && error.status >= 500) {
+      const code = typeof error.code === "string" && /^[A-Za-z0-9_.-]{1,32}$/.test(error.code) ? error.code : undefined;
+      console.error("ERP4 dashboard tenant resolution unavailable", JSON.stringify({ status: error.status, ...(code ? { code } : {}) }));
+    }
+    throw error;
+  }
   const query = new URLSearchParams({ select: "dashboard_layout", tenant_id: `eq.${tenant.id}`,
     user_id: `eq.${actorUserId}`, status: "eq.active", limit: "2" });
-  const rows = await request("/rest/v1/profiles?" + query.toString());
-  if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseDashboardError(403, "Profil dashboard tidak ditemukan.");
-  return rows[0].dashboard_layout == null ? null : normalizeDashboardLayout(rows[0].dashboard_layout);
+  try {
+    const rows = await request("/rest/v1/profiles?" + query.toString());
+    if (!Array.isArray(rows) || rows.length !== 1) throw new SupabaseDashboardError(403, "Profil dashboard tidak ditemukan.");
+    return { layout: rows[0].dashboard_layout == null ? null : normalizeDashboardLayout(rows[0].dashboard_layout), customizable: true };
+  } catch (error) {
+    // A pending optional preference migration must not prevent the default dashboard from rendering.
+    // Keep all other database, permission, profile, and network failures visible to the caller.
+    const errorCode = error && typeof error === "object" && "code" in error
+      ? String((error as { code?: unknown }).code || "")
+      : "";
+    if (["42703", "PGRST204"].includes(errorCode)) {
+      if (process.env.ERP4_DASHBOARD_UAT_DIAGNOSTICS === "true") {
+        console.error("ERP4 dashboard layout optional-column fallback", errorCode);
+      }
+      return { layout: null, customizable: false };
+    }
+    throw error;
+  }
 }
 
 export async function saveDashboardLayout(tenantIdentifier: string, actorUserId: string, layout: unknown): Promise<DashboardLayoutItem[]> {

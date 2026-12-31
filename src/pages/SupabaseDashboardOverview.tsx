@@ -8,9 +8,11 @@ import { isRolePermissionAllowed, type UserRole } from "../rbac";
 import { calculateDashboardNetCashflow } from "../utils/dashboardCashflow";
 import { consecutiveDashboardMonths, getCompletedDashboardFinanceTrend, hasDashboardFinanceActivity } from "../utils/dashboardFinanceTrend";
 import { dashboardDataQuality } from "../utils/dashboardDataQuality";
+import { dashboardOperationalSignalExplanation, type DashboardOperationalSignalKind } from "../utils/dashboardOperationalSignalExplanation";
 import { FinanceTrendAnalysis } from "../components/FinanceTrendAnalysis";
 import { TahfidzCohortAnalysis } from "../components/TahfidzCohortAnalysis";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
+import { INTELLIGENCE_TAB_GROUPS, INTELLIGENCE_TABS, type IntelligenceTab } from "../lib/intelligenceNavigation";
 import { ReportDownloads } from "../components/ReportDownloads";
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { dashboardAdmissionStageLabel, dashboardReportTable, dashboardLayoutReportTable, type DashboardReportSource } from "../utils/dashboardReportExport";
@@ -21,18 +23,10 @@ import { DASHBOARD_WIDGETS, availableDashboardLayout, defaultDashboardLayout, is
 const SupabaseDashboardBarChart = React.lazy(() => import("../components/SupabaseDashboardBarChart").then((module) => ({ default: module.SupabaseDashboardBarChart })));
 
 type DashboardPeriod = "today" | "week" | "month" | "year";
-type IntelligenceTab = "executive" | "predictive" | "tahfidz-ai" | "warehouse" | "knowledge";
-const INTELLIGENCE_TABS: Array<{ id: IntelligenceTab; label: string }> = [
-  { id: "executive", label: "Ringkasan Eksekutif" },
-  { id: "predictive", label: "Tren Keuangan" },
-  { id: "tahfidz-ai", label: "Capaian Tahfidz" },
-  { id: "warehouse", label: "Kualitas Data" },
-  { id: "knowledge", label: "Pencarian Dokumen" },
-];
 type DashboardSnapshot = DashboardReportSource & {
   ppdb: { enabled: boolean; total?: number; accepted?: number; pending?: number; stages?: Array<{ stage: string; count: number }> };
   masterData: { enabled: boolean; activeStudents?: number; maleStudents?: number; femaleStudents?: number };
-  operationalSignals?: Array<"pending-admissions" | "payment-verification" | "open-bills" | "negative-cashflow">;
+  operationalSignals?: DashboardOperationalSignalKind[];
   finance: { enabled: boolean; openBillCount?: number; outstandingAmount?: number; unpaidCount?: number; partialCount?: number; verificationCount?: number; periodIncome?: number; periodExpense?: number; periodWalletDeposits?: number; periodWalletRedemptions?: number; walletLiability?: number; monthlyTrend?: Array<{ month: string; income: number; expense: number; walletDeposits?: number; walletRedemptions?: number }> };
 };
 type DocumentSearchResult = {
@@ -260,23 +254,27 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
   })), [snapshot.ppdb.stages]);
   const operationalSignals = useMemo(() => {
     const kinds = new Set(snapshot.operationalSignals || []);
-    const signals: Array<{ title: string; detail: string; tone: "amber" | "rose" | "blue" }> = [];
+    const signals: Array<ReturnType<typeof dashboardOperationalSignalExplanation> & { title: string; detail: string; tone: "amber" | "rose" | "blue" }> = [];
     if (kinds.has("pending-admissions")) signals.push({
+      ...dashboardOperationalSignalExplanation("pending-admissions"),
       title: "Tindak lanjut pendaftar",
       detail: snapshot.ppdb.enabled ? `${Number(snapshot.ppdb.pending || 0)} calon santri masih berada dalam proses seleksi.` : "Ada calon santri yang masih berada dalam proses seleksi.",
       tone: "blue",
     });
     if (kinds.has("payment-verification")) signals.push({
+      ...dashboardOperationalSignalExplanation("payment-verification"),
       title: "Verifikasi pembayaran",
       detail: finance.enabled ? `${Number(finance.verificationCount || 0)} pembayaran menunggu pemeriksaan petugas.` : "Ada pembayaran yang menunggu pemeriksaan petugas.",
       tone: "amber",
     });
     if (kinds.has("open-bills")) signals.push({
+      ...dashboardOperationalSignalExplanation("open-bills"),
       title: "Tagihan belum berstatus lunas",
       detail: finance.enabled ? `${Number(finance.openBillCount || 0)} tagihan masih terbuka dengan sisa tercatat ${rupiah(finance.outstandingAmount || 0)}.` : "Ada tagihan yang masih terbuka.",
       tone: "amber",
     });
     if (kinds.has("negative-cashflow")) signals.push({
+      ...dashboardOperationalSignalExplanation("negative-cashflow"),
       title: "Arus kas bersih negatif",
       detail: finance.enabled ? `Arus kas bersih tercatat negatif sebesar ${rupiah(Math.abs(netCashflow))} pada rentang yang dipilih.` : "Arus kas bersih tercatat negatif pada rentang yang dipilih.",
       tone: "rose",
@@ -406,7 +404,7 @@ export function SupabaseDashboardOverview({ surface = "dashboard" }: { surface?:
 
     {isIntelligence && (effectiveIntelligenceTab === "executive" || effectiveIntelligenceTab === "warehouse") && canReadSignals && <section aria-labelledby="operational-signals-heading" className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex items-start justify-between gap-3"><div><h2 id="operational-signals-heading" className="font-semibold text-slate-900 dark:text-white">Hal yang perlu diperhatikan</h2><p className="mt-1 text-xs text-slate-500">Antrian dan tagihan menunjukkan kondisi saat ini; arus kas mengikuti rentang yang dipilih.</p></div><Activity className="h-5 w-5 text-emerald-600 dark:text-emerald-300" /></div>
-      {loading ? <p className="mt-5 text-sm text-slate-500">Menghitung indikator…</p> : operationalSignals.length > 0 ? <ul className="mt-4 grid gap-3 md:grid-cols-2">{operationalSignals.map((signal) => <li key={signal.title} className={`rounded-lg border p-4 ${signal.tone === "rose" ? "border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/20" : signal.tone === "amber" ? "border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/20" : "border-blue-200 bg-blue-50 dark:border-blue-900/60 dark:bg-blue-950/20"}`}><p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{signal.title}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{signal.detail}</p></li>)}</ul> : <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">Belum ada hal yang memerlukan tindak lanjut pada data dan modul yang dapat Anda lihat.</p>}
+      {loading ? <p className="mt-5 text-sm text-slate-500">Menghitung indikator…</p> : operationalSignals.length > 0 ? <ul className="mt-4 grid gap-3 md:grid-cols-2">{operationalSignals.map((signal) => <li key={signal.title} className={`rounded-lg border p-4 ${signal.tone === "rose" ? "border-rose-200 bg-rose-50 dark:border-rose-900/60 dark:bg-rose-950/20" : signal.tone === "amber" ? "border-amber-200 bg-amber-50 dark:border-amber-900/60 dark:bg-amber-950/20" : "border-blue-200 bg-blue-50 dark:border-blue-900/60 dark:bg-blue-950/20"}`}><p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{signal.title}</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{signal.detail}</p><p className="mt-3 text-xs font-semibold text-slate-500 dark:text-slate-400">Sumber: {signal.source}</p><p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Pemicu: {signal.trigger}</p></li>)}</ul> : <p className="mt-5 text-sm text-slate-600 dark:text-slate-300">Belum ada hal yang memerlukan tindak lanjut pada data dan modul yang dapat Anda lihat.</p>}
     </section>}
 
     {isIntelligence && effectiveIntelligenceTab === "predictive" && canReadFinance && finance.enabled && !loading && !error &&
@@ -428,7 +426,6 @@ function IntelligenceSections({ enabled, items, value, onChange, children }: {
 }) {
   if (!enabled) return <>{children}</>;
   return <ERPSectionNavigation label="Bagian pusat data analitik" value={value} onChange={onChange}
-    items={groupERPSections(items, { "Ringkasan": ["executive"], "Analisis": ["predictive", "tahfidz-ai"],
-      "Data & Dokumen": ["warehouse", "knowledge"] })}>{children}</ERPSectionNavigation>;
+    items={groupERPSections(items, INTELLIGENCE_TAB_GROUPS)}>{children}</ERPSectionNavigation>;
 }
 

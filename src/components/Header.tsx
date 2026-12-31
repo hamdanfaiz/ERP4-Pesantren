@@ -34,6 +34,7 @@ interface HeaderProps {
   onOpenNavigation: () => void;
   navigationOpen: boolean;
   onOpenCommunication: () => void;
+  onOpenCounselingConsent: () => void;
   currentTenant: Tenant;
   branding?: {
     logoUrl?: string;
@@ -41,7 +42,7 @@ interface HeaderProps {
   };
 }
 
-export function Header({ currentTenant, branding, onOpenCommunication, onOpenNavigation, navigationOpen }: HeaderProps) {
+export function Header({ currentTenant, branding, onOpenCommunication, onOpenCounselingConsent, onOpenNavigation, navigationOpen }: HeaderProps) {
   const { user, role } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -342,7 +343,7 @@ export function Header({ currentTenant, branding, onOpenCommunication, onOpenNav
 
           <ConnectionIndicator />
           <HeaderNotifications key={JSON.stringify([user?.uid, user?.tenantId, role, user?.modulePermissions])}
-            onOpenCommunication={onOpenCommunication} />
+            onOpenCommunication={onOpenCommunication} onOpenCounselingConsent={onOpenCounselingConsent} />
 
           <div className="h-8 w-px bg-slate-200 dark:bg-white/10 mx-2"></div>
 

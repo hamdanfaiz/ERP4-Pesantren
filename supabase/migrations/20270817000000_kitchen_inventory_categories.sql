@@ -150,8 +150,10 @@ BEGIN
   UPDATE public.ga_inventory_items SET inventory_scope='kitchen',category=category_row.name,category_reference_id=category_row.id,
     updated_by=a,updated_at=now() WHERE tenant_id=t AND id=i;
   INSERT INTO public.ga_inventory_item_events(tenant_id,item_id,before_data,after_data,client_request_id,created_by)
-    VALUES(t,i,jsonb_build_object('inventory_scope','general','category_reference_id',item.category_reference_id),
-      jsonb_build_object('inventory_scope','kitchen','category_reference_id',category_id),req,a);
+    VALUES(t,i,jsonb_build_object('inventory_scope','general','category_reference_domain','ga_inventory_category',
+        'category_reference_id',item.category_reference_id,'category',item.category),
+      jsonb_build_object('inventory_scope','kitchen','category_reference_domain','kitchen_inventory_category',
+        'category_reference_id',category_id,'category',category_row.name),req,a);
   RETURN jsonb_build_object('id',i,'replayed',false);
 END $$;
 REVOKE ALL ON FUNCTION public.transfer_ga_inventory_to_kitchen(uuid,uuid,uuid,uuid,uuid) FROM PUBLIC,anon,authenticated;

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { dashboardDataQuality } from "../src/utils/dashboardDataQuality";
+import { dashboardOperationalSignalExplanation } from "../src/utils/dashboardOperationalSignalExplanation";
 import { dashboardReportTable, dashboardLayoutReportTable } from "../src/utils/dashboardReportExport";
 import { availableDashboardLayout, defaultDashboardLayout, isDashboardLayout, moveDashboardWidget, normalizeDashboardLayout, type DashboardWidgetId } from "../src/lib/dashboardLayout";
 
@@ -22,6 +23,16 @@ assert.deepEqual(adjusted.filter(item => permitted.has(item.id) && item.visible)
 assert.equal(saved.find(item => item.id === "students")?.visible, false);
 assert.equal(availableDashboardLayout(saved, new Set()), saved);
 assert.equal(availableDashboardLayout(saved, new Set(["admissions"])), saved);
+
+assert.deepEqual(
+  (["pending-admissions", "payment-verification", "open-bills", "negative-cashflow"] as const).map(dashboardOperationalSignalExplanation),
+  [
+    { source: "Penerimaan Santri", trigger: "Ada calon santri yang masih berada dalam proses seleksi." },
+    { source: "Finance", trigger: "Ada pembayaran yang menunggu pemeriksaan petugas." },
+    { source: "Finance", trigger: "Ada tagihan yang belum berstatus lunas; jumlah mengikuti sisa tagihan tercatat." },
+    { source: "Accounting", trigger: "Pendapatan + titipan masuk − pengeluaran tercatat bernilai negatif pada rentang yang dipilih. Belanja dari saldo titipan tidak dihitung lagi sebagai arus keluar kas; ini bukan saldo bank." },
+  ],
+);
 
 const source = {
   masterData: { enabled: true, activeStudents: 10, maleStudents: 4, femaleStudents: 5 },

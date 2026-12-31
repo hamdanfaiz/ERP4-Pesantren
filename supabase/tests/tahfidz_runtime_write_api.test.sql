@@ -4,7 +4,7 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 SET LOCAL search_path = public, extensions;
 SET LOCAL TIME ZONE 'UTC';
-SELECT plan(95);
+SELECT plan(98);
 
 INSERT INTO public.tenants (id, slug, name, status, time_zone)
 VALUES
@@ -300,6 +300,19 @@ SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.tahfidz_membe
 SELECT ok((SELECT relforcerowsecurity FROM pg_class WHERE oid = 'public.tahfidz_membership_write_requests'::regclass), 'membership request ledger forces RLS');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.tahfidz_target_write_requests'::regclass), 'target request ledger has RLS enabled');
 SELECT ok((SELECT relforcerowsecurity FROM pg_class WHERE oid = 'public.tahfidz_target_write_requests'::regclass), 'target request ledger forces RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid = 'public.tahfidz_student_ayah_progress'::regclass), 'ayah progress projection has RLS enabled');
+SELECT ok((SELECT relforcerowsecurity FROM pg_class WHERE oid = 'public.tahfidz_student_ayah_progress'::regclass), 'ayah progress projection forces RLS');
+SELECT ok(EXISTS (
+  SELECT 1
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'tahfidz_student_ayah_progress'
+    AND policyname = 'tahfidz_student_ayah_progress_owner_all'
+    AND position('select' IN lower(qual)) > 0
+    AND position('current_setting' IN lower(qual)) > position('select' IN lower(qual))
+    AND position('select' IN lower(with_check)) > 0
+    AND position('current_setting' IN lower(with_check)) > position('select' IN lower(with_check))
+), 'ayah progress policy evaluates tenant context in statement-level subqueries');
 SELECT ok(NOT has_function_privilege('anon', to_regprocedure('public.record_tahfidz_setoran(uuid,uuid,uuid,text,text,integer,integer,text,text,text,timestamptz,uuid,text,text,uuid)'), 'EXECUTE'), 'anon cannot execute setoran RPC');
 SELECT ok(NOT has_function_privilege('authenticated', to_regprocedure('public.record_tahfidz_setoran(uuid,uuid,uuid,text,text,integer,integer,text,text,text,timestamptz,uuid,text,text,uuid)'), 'EXECUTE'), 'authenticated cannot execute setoran RPC');
 SELECT ok(has_function_privilege('service_role', to_regprocedure('public.record_tahfidz_setoran(uuid,uuid,uuid,text,text,integer,integer,text,text,text,timestamptz,uuid,text,text,uuid)'), 'EXECUTE'), 'service_role can execute setoran RPC');

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { estimateZakatMal, type ZakatMalCategory } from "../lib/zakatMalEstimate";
 
 const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
@@ -16,7 +17,7 @@ export function ZakatMalEstimator({ onPrepare }: { onPrepare?: (amount: string) 
     <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
       e.preventDefault(); clear();
       try { setResult(estimateZakatMal({ category, eligibleValue, goldPricePerGram, haulConfirmed })); }
-      catch (err: any) { setError(err.message); }
+      catch (err: any) { setError(toERPUserMessage(err, "Permintaan belum dapat diproses. Silakan coba kembali.")); }
     }}>
       <label className="grid gap-1 text-sm">Jenis harta<select className={field} value={category} onChange={e => { clear(); setHaul(false); setCategory(e.target.value as ZakatMalCategory); }}>
         <option value="gold">Emas</option><option value="savings">Tabungan</option><option value="trade">Perdagangan</option>

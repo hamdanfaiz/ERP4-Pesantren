@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { estimateZakatFitrah } from "../lib/zakatFitrahEstimate";
 
 const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
@@ -13,7 +14,7 @@ export function ZakatFitrahEstimator({ onPrepare }: { onPrepare?: (amount: strin
     <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
       event.preventDefault(); clear();
       try { setTotal(estimateZakatFitrah(people, rate, confirmed)); }
-      catch (e) { setError(e instanceof Error ? e.message : "Simulasi belum dapat dihitung."); }
+      catch (e) { setError(toERPUserMessage(e, "Simulasi belum dapat dihitung.")); }
     }}>
       <label className="grid gap-1 text-sm">Jumlah jiwa<input className={field} inputMode="numeric" required pattern="[0-9]{1,7}" value={people} onChange={e => { clear(); setPeople(e.target.value); }} /></label>
       <label className="grid gap-1 text-sm">Nilai per jiwa (Rp)<input className={field} inputMode="numeric" required pattern="[0-9]{1,14}" value={rate} onChange={e => { clear(); setRate(e.target.value); }} /></label>

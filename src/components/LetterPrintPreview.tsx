@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { letterheadDetails, type ReportLetterhead } from "../utils/reportLetterhead";
 import { prepareReportLogo } from "../utils/reportLogo";
+import { toERPUserMessage } from "../utils/userMessages";
 
 type Props = {
   letterhead?: ReportLetterhead;
@@ -24,7 +25,7 @@ export function LetterPrintPreview({ letterhead, title, number, date, recipient,
     setLogo(null); setLogoError("");
     if (source) void prepareReportLogo(source).then(result => {
       if (active) setLogo({ source, data: result.data });
-    }).catch(error => { if (active) setLogoError(error.message); });
+    }).catch(error => { if (active) setLogoError(toERPUserMessage(error, "Logo lembaga belum dapat dimuat.")); });
     return () => { active = false; };
   }, [source]);
   return <article aria-label="Pratinjau surat" className="rounded-md border border-slate-300 bg-white p-4 text-slate-900 shadow-sm sm:p-7">

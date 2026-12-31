@@ -25,7 +25,7 @@ async function main() {
   const options = { auth: { persistSession: false, autoRefreshToken: false } };
   const admin = createClient(url, serviceKey, options);
   const tenantIds = [], userIds = [];
-  let server, failure;
+  let server, failure, serverFailureDetail = '';
   try {
     async function createTenant() {
       const id = randomUUID();
@@ -52,6 +52,7 @@ async function main() {
     const manager = await createActor(tenant, 'admin');
     const requester = await createActor(tenant, 'admin');
     const foreign = await createActor(foreignTenant, 'admin');
+    const ustadz = await createActor(tenant, 'ustadz');
     const port = await portNumber();
     const origin = 'http://127.0.0.1:' + port;
     server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
@@ -60,7 +61,13 @@ async function main() {
         SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
         SUPABASE_MASTER_DATA_RUNTIME_ENABLED: 'true', SUPABASE_LMS_RUNTIME_ENABLED: 'true',
         SUPABASE_LIBRARY_RUNTIME_ENABLED: 'true', SUPABASE_FINANCE_RUNTIME_ENABLED: 'true' },
-      stdio: ['ignore', 'ignore', 'ignore'],
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    server.stderr?.on('data', chunk => {
+      for (const line of String(chunk).split(/\r?\n/)) {
+        const match = line.match(/(?:Supabase library endpoint failed:|Supabase library request failed:|ERP4 Supabase identity store unavailable)\s*(.*)$/);
+        if (match) serverFailureDetail = match[1].slice(0, 240);
+      }
     });
     let ready = false;
     const deadline = Date.now() + 45000;
@@ -127,6 +134,93 @@ async function main() {
 
     const fee = await ref('finance_fee_type', 'UAT-FEE', 'Biaya Uji');
     const category = await ref('finance_expense_category', 'UAT-EXP', 'Pengeluaran Uji');
+    const fineSettings = await call(manager, '/api/library/fines', undefined, 200);
+    assert.equal(fineSettings.policy.enabled, false, 'Library fine assessment is disabled by default');
+    assert.equal(fineSettings.assessments.length, 0, 'A new tenant starts without fine assessments');
+    await call(ustadz, '/api/library/fines', undefined, 403);
+    await call(learner, '/api/library/fines', undefined, 403);
+    await call(ustadz, '/api/library/fines/policy', { policy: { enabled: true,
+      feeTypeReferenceId: fee.id, dailyRate: 1250, graceDays: 1, maximumAmount: 5000,
+      expectedVersion: fineSettings.policy.version } }, 403, 'PUT');
+    const finePolicyInput = { policy: { enabled: true, feeTypeReferenceId: fee.id,
+      dailyRate: 1250, graceDays: 1, maximumAmount: 5000, expectedVersion: fineSettings.policy.version } };
+    const savedFinePolicy = await call(manager, '/api/library/fines/policy', finePolicyInput, 200, 'PUT');
+    assert.equal(savedFinePolicy.policy.enabled, true, 'Fine policy is persisted');
+    assert.equal(savedFinePolicy.policy.version, fineSettings.policy.version + 1, 'Fine policy version advances');
+    await call(manager, '/api/library/fines/policy', { policy: { ...finePolicyInput.policy,
+      expectedVersion: fineSettings.policy.version } }, 409, 'PUT');
+    const lateLoanInput = { clientRequestId: randomUUID(), bookId: book.bookId,
+      studentId: second.record.supabaseId, borrowedOn: '2026-12-17', dueOn: '2026-12-22' };
+    const lateLoan = await call(manager, '/api/library/checkout', { checkout: lateLoanInput }, 201);
+    const lateReturnInput = { clientRequestId: randomUUID(), circulationId: lateLoan.circulationId,
+      returnedOn: '2026-12-28' };
+    const ustadzReturn = await call(ustadz, '/api/library/returns', { return: lateReturnInput }, 201);
+    assert.equal(ustadzReturn.circulationId, lateLoan.circulationId, 'Ustadz can return an assigned library circulation');
+    assert.equal(Object.hasOwn(ustadzReturn, 'fineAmount'), false, 'Ustadz return response hides the fine amount');
+    assert.equal(Object.hasOwn(ustadzReturn, 'fineAssessmentId'), false, 'Ustadz return response hides the fine assessment id');
+    const ustadzReturnReplay = await call(ustadz, '/api/library/returns', { return: lateReturnInput }, 200);
+    assert.equal(Object.hasOwn(ustadzReturnReplay, 'fineAmount'), false, 'Return replay also hides the fine amount');
+    await call(ustadz, '/api/library/fines', undefined, 403);
+    const assessedFineSnapshot = await call(manager, '/api/library/fines', undefined, 200);
+    const assessedFine = assessedFineSnapshot.assessments.find(row => row.circulationId === lateLoan.circulationId);
+    assert.ok(assessedFine, 'Late return creates a fine assessment for Admin');
+    assert.equal(assessedFine.daysLate, 6, 'Fine assessment records days late');
+    assert.equal(assessedFine.chargedDays, 5, 'Grace days are subtracted from charged days');
+    assert.equal(assessedFine.amount, 5000, 'Configured maximum caps the calculated fine');
+    const foreignFines = await call(foreign, '/api/library/fines', undefined, 200);
+    assert.equal(foreignFines.assessments.length, 0, 'Fine assessments are tenant-scoped');
+    const issueRequestId = randomUUID();
+    const issuedFine = await call(manager, `/api/library/fines/${encodeURIComponent(assessedFine.id)}/issue`,
+      { clientRequestId: issueRequestId }, 201);
+    assert.equal(issuedFine.amount, assessedFine.amount, 'Issued amount matches the frozen assessment');
+    const issuedFineReplay = await call(manager, `/api/library/fines/${encodeURIComponent(assessedFine.id)}/issue`,
+      { clientRequestId: issueRequestId }, 201);
+    assert.equal(issuedFineReplay.financeBillId, issuedFine.financeBillId, 'Fine issuance retry links the same Finance bill');
+    let fineFinance = await call(manager, '/api/finance/snapshot', undefined, 200);
+    const fineBill = fineFinance.bills.find(row => row.id === issuedFine.financeBillId);
+    assert.ok(fineBill, 'Fine issuance creates a standard Finance bill');
+    assert.equal(fineBill.status, 'unpaid', 'Issuing a fine does not record payment');
+    assert.equal(fineFinance.ledger.some(row => row.sourceId === fineBill.id), false,
+      'Fine issuance does not post a finance_ledger receipt');
+    const fineSettlement = { clientRequestId: randomUUID(), billId: fineBill.id,
+      action: 'settle', methodOrReason: 'Tunai Uji Denda' };
+    await call(manager, '/api/finance/bills/review', { review: fineSettlement }, 200);
+    await call(manager, '/api/finance/bills/review', { review: fineSettlement }, 200);
+    fineFinance = await call(manager, '/api/finance/snapshot', undefined, 200);
+    assert.equal(fineFinance.bills.find(row => row.id === fineBill.id)?.status, 'paid',
+      'Fine bill is settled by the existing Finance workflow');
+    assert.equal(fineFinance.ledger.filter(row => row.sourceId === fineBill.id).length, 1,
+      'Finance settlement posts exactly one ledger entry');
+    const waiverLoanInput = { clientRequestId: randomUUID(), bookId: book.bookId,
+      studentId, borrowedOn: '2026-12-17', dueOn: '2026-12-22' };
+    const waiverLoan = await call(manager, '/api/library/checkout', { checkout: waiverLoanInput }, 201);
+    const waiverReturnInput = { clientRequestId: randomUUID(), circulationId: waiverLoan.circulationId,
+      returnedOn: '2026-12-24' };
+    await call(ustadz, '/api/library/returns', { return: waiverReturnInput }, 201);
+    const waiverAssessment = (await call(manager, '/api/library/fines', undefined, 200)).assessments
+      .find(row => row.circulationId === waiverLoan.circulationId);
+    assert.ok(waiverAssessment, 'Second late return creates a fine that can be waived before issuance');
+    assert.equal(waiverAssessment.amount, 1250, 'Fine uses the tenant daily rate for the charged days');
+    const waiverFineRequest = { clientRequestId: randomUUID(), reason: 'Pengecualian uji integrasi' };
+    const waivedFine = await call(manager, `/api/library/fines/${encodeURIComponent(waiverAssessment.id)}/waive`,
+      waiverFineRequest, 201);
+    assert.equal(waivedFine.status, 'waived', 'Fine waiver is persisted');
+    const waivedFineReplay = await call(manager, `/api/library/fines/${encodeURIComponent(waiverAssessment.id)}/waive`,
+      waiverFineRequest, 201);
+    assert.deepEqual(waivedFineReplay, waivedFine, 'Fine waiver retry returns its recorded result');
+    fineFinance = await call(manager, '/api/finance/snapshot', undefined, 200);
+    assert.equal(fineFinance.bills.some(row => row.period === waiverAssessment.financePeriod), false,
+      'Waiving an assessed fine does not create a Finance bill');
+    const finalFineSnapshot = await call(manager, '/api/library/fines', undefined, 200);
+    assert.equal(finalFineSnapshot.assessments.find(row => row.id === waiverAssessment.id)?.status, 'waived');
+    assert.equal(finalFineSnapshot.assessments.find(row => row.id === waiverAssessment.id)?.waiverReason,
+      waiverFineRequest.reason, 'Waiver reason is recorded for review');
+    const finalFinePolicy = await call(manager, '/api/library/fines/policy', { policy: {
+      ...savedFinePolicy.policy, enabled: false, feeTypeReferenceId: '', dailyRate: 0,
+      graceDays: 0, maximumAmount: null, expectedVersion: savedFinePolicy.policy.version,
+    } }, 200, 'PUT');
+    assert.equal(finalFinePolicy.policy.enabled, false, 'Admin can disable future fine assessment');
+    assert.equal(finalFinePolicy.policy.feeTypeReferenceId, null, 'Disabled policy clears the fee reference');
     const unitId = randomUUID();
     await insert(admin, 'organization_units', { id: unitId, tenant_id: tenant, code: 'UAT-UNIT',
       name: 'Unit Uji Keuangan', unit_type: 'lainnya', status: 'active',
@@ -159,6 +253,50 @@ async function main() {
     assert.equal(settled.ledger.filter(row => row.sourceId === issuedBill.id).length, 1, 'Settlement posts once');
     assert.equal(finance.expenses.find(row => row.id === submitted.expenseId)?.status, 'approved');
     assert.equal(finance.ledger.filter(row => row.sourceId === submitted.expenseId).length, 1);
+
+    const waiverBatch = { clientRequestId: randomUUID(), items: [{ studentId, feeTypeReferenceId: fee.id,
+      period: 'Periode Uji Pembebasan', amount: 75000 }] };
+    await call(manager, '/api/finance/bills', { batch: waiverBatch }, 201);
+    const waiverBill = (await call(manager, '/api/finance/snapshot', undefined, 200)).bills
+      .find(row => row.period === waiverBatch.items[0].period);
+    assert.ok(waiverBill, 'Unpaid bill is available for waiver review');
+    const policyCode = 'UAT-WVR-' + randomUUID().slice(0, 8);
+    const policy = await call(manager, '/api/finance/waivers', { requestId: randomUUID(), payload: {
+      action: 'create_policy', code: policyCode, name: 'Beasiswa Uji Integrasi',
+      feeTypeId: fee.id, startsOn: '2000-01-01', endsOn: '2099-12-31',
+    } }, 200);
+    assert.equal(policy.action, 'create_policy', 'Waiver policy is created through the authenticated API');
+    const waiverRequest = await call(requester, '/api/finance/waivers', { requestId: randomUUID(), payload: {
+      action: 'request', billId: waiverBill.id, policyId: policy.id, reason: 'Beasiswa sintetis untuk uji',
+    } }, 200);
+    assert.equal(waiverRequest.action, 'request', 'Waiver request is submitted by a separate actor');
+    const pendingWaiver = await call(manager, '/api/finance/waivers', undefined, 200);
+    assert.ok(pendingWaiver.policies.some(row => row.id === policy.id && row.code === policyCode),
+      'Waiver policy is read back through the authenticated API');
+    assert.equal(pendingWaiver.requests.find(row => row.id === waiverRequest.id)?.status, 'pending');
+    await call(learner, '/api/finance/waivers', { requestId: randomUUID(), payload: {
+      action: 'approve', id: waiverRequest.id, reason: 'Tidak berwenang',
+    } }, 403);
+    const approvalPayload = { action: 'approve', id: waiverRequest.id, reason: 'Dokumen sintetis diperiksa' };
+    const approvalRequestId = randomUUID();
+    const approvedWaiver = await call(manager, '/api/finance/waivers', {
+      requestId: approvalRequestId, payload: approvalPayload,
+    }, 200);
+    assert.equal(approvedWaiver.action, 'approve', 'A different authorized actor approves the waiver');
+    assert.deepEqual(await call(manager, '/api/finance/waivers', {
+      requestId: approvalRequestId, payload: approvalPayload,
+    }, 200), approvedWaiver, 'Waiver approval retry returns the same result');
+    const afterWaiver = await call(manager, '/api/finance/snapshot', undefined, 200);
+    assert.equal(afterWaiver.bills.find(row => row.id === waiverBill.id)?.status, 'waived', 'Approved bill is waived');
+    assert.equal(afterWaiver.ledger.filter(row => row.sourceId === waiverBill.id).length, 0,
+      'A full waiver does not create a cash receipt or payment ledger entry');
+    const approvedWaivers = await call(manager, '/api/finance/waivers', undefined, 200);
+    assert.equal(approvedWaivers.requests.find(row => row.id === waiverRequest.id)?.status, 'approved',
+      'Approval status is persisted and read back');
+    const foreignWaivers = await call(foreign, '/api/finance/waivers', undefined, 200);
+    assert.equal(foreignWaivers.policies.length, 0, 'Waiver policies are tenant-scoped');
+    assert.equal(foreignWaivers.requests.length, 0, 'Waiver requests are tenant-scoped');
+
     const lock = { clientRequestId: randomUUID(), locked: true };
     await call(manager, '/api/finance/lock', { lock }, 200);
     await call(requester, '/api/finance/expenses', { expense: { ...expense, clientRequestId: randomUUID() } }, 423);
@@ -178,6 +316,14 @@ async function main() {
       try { await isolateSyntheticTenantFixture(admin, { tenantIds, userIds }); }
       catch (error) { failure ||= error; }
     }
+  }
+  if (failure && serverFailureDetail) {
+    const detail = serverFailureDetail
+      .replace(/sb_(?:secret|publishable)_[A-Za-z0-9_-]+/gi, '[redacted-key]')
+      .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '[redacted-id]');
+    failure = new Error((failure instanceof Error ? failure.message : 'UAT failed') + ' [server: ' + detail + ']');
   }
   if (failure) throw failure;
 }

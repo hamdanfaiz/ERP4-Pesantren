@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { DEFAULT_EXAM_GRADES, DEFAULT_EXAM_WEIGHTS, EXAM_COMPONENTS, validExamRubric, type ExamGrades, type ExamRubric, type ExamScores, type ExamType } from "../lib/tahfidzExamRubric";
 
 const field = "mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm dark:border-white/10 dark:bg-slate-950";
@@ -33,7 +34,7 @@ export function TahfidzExamRubrics({ rubrics, onSave }: {
     try {
       await onSave({ examType: type, weights: w, grades: g, clientRequestId: pending.current.id });
       pending.current = null; setMessage("Versi rubrik berhasil disimpan.");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Rubrik belum dapat disimpan."); }
+    } catch (error) { setMessage(toERPUserMessage(error, "Rubrik belum dapat disimpan.")); }
     finally { setBusy(false); }
   };
   return <details className="rounded-xl border border-slate-200 p-4 dark:border-white/10">

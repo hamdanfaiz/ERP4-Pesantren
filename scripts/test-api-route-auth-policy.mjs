@@ -86,6 +86,111 @@ assert.throws(
   'The stage permission check detects a missing action guard',
 );
 
+function routeBlock(routeDeclaration) {
+  const start = source.indexOf(routeDeclaration);
+  const end = source.indexOf('\n  app.', start + routeDeclaration.length);
+  assert.ok(start >= 0 && end > start, `Expected route declaration: ${routeDeclaration}`);
+  return source.slice(start, end);
+}
+for (const declaration of [
+  'app.get("/api/users/access-reviews/monthly"',
+  'app.post("/api/users/access-reviews/monthly"',
+]) {
+  const route = routeBlock(declaration);
+  assert.match(route, /requireAuth/, `${declaration} requires authentication`);
+  assert.match(route, /requireTenantAdmin/, `${declaration} is scoped to an active tenant Admin`);
+  assert.match(route, /requireUserManagementPermission\("users\.action\.manage-access"\)/,
+    `${declaration} requires the existing access-management RBAC action`);
+  assert.match(route, /actor\.tenantId/, `${declaration} derives tenant scope from the authenticated profile`);
+  assert.doesNotMatch(route, /req\.query\.tenantId|req\.body\?\.tenantId/,
+    `${declaration} does not accept tenant scope from the browser`);
+}
+const accessReviewWriteRoute = routeBlock('app.post("/api/users/access-reviews/monthly"');
+assert.match(accessReviewWriteRoute, /req\.body\?\.snapshotSha256/,
+  'access attestation binds to the reviewed snapshot sent by the authorized client');
+
+for (const declaration of [
+  'app.get("/api/public/marketplace/catalog"',
+  'app.post("/api/public/marketplace/visits"',
+  'app.post("/api/public/marketplace/order-requests"',
+]) {
+  const route = routeBlock(declaration);
+  assert.match(route, /marketplaceRuntimeEnabled/, `${declaration} fails closed when Marketplace is disabled`);
+  assert.match(route, /getPublishedPublicMarketplaceTenant/, `${declaration} requires a tenant-published public Marketplace`);
+}
+for (const declaration of [
+  'app.post("/api/public/marketplace/visits"',
+  'app.post("/api/public/marketplace/order-requests"',
+]) assert.match(routeBlock(declaration), /consumePublicMarketplaceRateLimit/, `${declaration} is rate-limited`);
+assert.match(await readFile(new URL('../src/server/supabaseMarketplace.ts', import.meta.url), 'utf8'),
+  /order\?\.privacyConsent !== true/, 'public Marketplace requests require contact consent in the server service');
+const acceptPublicMarketplaceRequest = routeBlock('app.post("/api/marketplace/public-order-requests/:requestId/accept"');
+for (const permission of ['marketplace.action.create-order', 'marketplace.field.order-identities', 'marketplace.field.order-items'])
+  assert.ok(acceptPublicMarketplaceRequest.includes(`requireMarketplacePermission(actor, "${permission}")`), `public request acceptance requires ${permission}`);
+const declinePublicMarketplaceRequest = routeBlock('app.post("/api/marketplace/public-order-requests/:requestId/decline"');
+for (const permission of ['marketplace.action.transition-order', 'marketplace.field.order-identities'])
+  assert.ok(declinePublicMarketplaceRequest.includes(`requireMarketplacePermission(actor, "${permission}")`), `public request decline requires ${permission}`);
+
+const counselingSummaryReadRoute = routeBlock('app.get("/api/boarding/counseling/shared-summaries"');
+assert.match(counselingSummaryReadRoute, /requireAuth/, 'shared summaries require authentication');
+assert.match(counselingSummaryReadRoute, /boarding\.tab\.counseling-consent/,
+  'shared summaries require the Santri/Wali counseling portal tab');
+assert.match(counselingSummaryReadRoute, /boarding\.action\.read-counseling-summary/,
+  'shared summaries require a separate recipient read permission');
+
+const counselingSummaryWriteRoute = routeBlock('app.put("/api/boarding/counseling/:sessionId/shared-summary"');
+assert.match(counselingSummaryWriteRoute, /requireAuth/, 'summary publication requires authentication');
+for (const permission of [
+  'boarding.tab.counseling',
+  'boarding.action.publish-counseling-summary',
+  'boarding.field.counseling-student-identifiers',
+  'boarding.field.counseling-notes',
+]) assert.ok(counselingSummaryWriteRoute.includes('requireActorRolePermission(actor, "' + permission + '")'),
+  'summary publication requires ' + permission);
+
+const cardActorStart = source.indexOf('const printableCardActor = async');
+const cardActorEnd = source.indexOf('const printableCardRouteError', cardActorStart);
+assert.ok(cardActorStart >= 0 && cardActorEnd > cardActorStart, 'Printable-card actor gate exists');
+const cardActor = source.slice(cardActorStart, cardActorEnd);
+for (const required of [
+  'requireMasterDataAdmin(actor)',
+  '"master-data.tab.students"',
+  '"master-data.action.print-student-card"',
+  'requireAlumniPermission(actor, "alumni.action.print-card")',
+  'requireCooperativePermission(actor, "cooperative.action.print-wallet-card")',
+]) assert.ok(cardActor.includes(required), `Card reads and print requests require ${required}`);
+
+const cardReadAndPrintRoutes = [
+  'app.get("/api/printable-cards/:kind/designs"',
+  'app.get("/api/printable-cards/:kind/designs/:id/artwork"',
+  'app.get("/api/printable-cards/:kind/history"',
+  'app.post("/api/printable-cards/:kind/requests"',
+  'app.post("/api/printable-cards/:kind/reprints"',
+];
+for (const declaration of cardReadAndPrintRoutes) {
+  const route = routeBlock(declaration);
+  assert.match(route, /requireAuth/, `${declaration} requires authentication`);
+  assert.match(route, /printableCardActor\(/, `${declaration} requires card-kind and tenant authorization`);
+}
+
+const saveCardDesignRoute = routeBlock('app.post("/api/printable-cards/:kind/designs"');
+for (const permission of [
+  'master-data.action.manage-student-card-designs',
+  'alumni.action.manage-card-designs',
+  'cooperative.action.manage-wallet-card-designs',
+]) assert.ok(saveCardDesignRoute.includes(permission), `Design writes require ${permission}`);
+assert.throws(
+  () => assert.match(saveCardDesignRoute.replace('master-data.action.manage-student-card-designs', ''),
+    /master-data\.action\.manage-student-card-designs/),
+  'The card-design policy check detects a missing student-design manager guard',
+);
+
+const printableDesignSource = await readFile(new URL('../src/server/printableCardDesigns.ts', import.meta.url), 'utf8');
+assert.match(printableDesignSource, /\.eq\("tenant_id", tenant\)/, 'Saved card designs are tenant-scoped');
+assert.match(printableDesignSource, /\.eq\("kind", kind\)/, 'Saved card designs are kind-scoped');
+assert.match(printableDesignSource, /storage\.from\(bucket\)\.download\(path\(tenant, kind, design\.artwork_hash, design\.content_type\)\)/,
+  'Card artwork is read from its tenant and kind scoped private-storage path');
+
 // Mutation check proves the guard catches a private route that accidentally loses requireAuth.
 const profileRoute = 'app.get("/api/auth/profile", requireAuth,';
 assert.ok(source.includes(profileRoute), 'Expected profile route declaration was not found for mutation check.');

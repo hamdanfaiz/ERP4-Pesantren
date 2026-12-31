@@ -37,7 +37,7 @@ const REFERENCE_GROUPS = {
   "Keuangan & Usaha": ["finance_fee_type", "finance_expense_category", "marketplace_product_category", "cooperative_product_category", "cooperative_supplier_category"],
   "Sumber Daya Manusia": ["hris_job_title"],
   "Kesehatan": ["healthcare_medicine_category", "healthcare_medicine_unit"],
-  "Sarana & Prasarana": ["facility_resource", "ga_asset_category", "ga_inventory_category", "ga_inventory_unit"],
+  "Facilities": ["facility_resource", "ga_asset_category", "ga_inventory_category", "ga_inventory_unit"],
   "Kitchen": ["kitchen_inventory_category"],
 };
 const FIELD = "mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-slate-950 dark:text-slate-100";

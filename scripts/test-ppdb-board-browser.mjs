@@ -84,11 +84,12 @@ let browserError = '';
 browser.stderr.on('data', (chunk) => { browserError = (browserError + chunk.toString()).slice(-3000); });
 browser.on('error', (error) => { browserError = error.message; });
 let socket;
+let testError;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 try {
   const activePort = path.join(profile, 'DevToolsActivePort');
   for (let i = 0; i < 600 && !existsSync(activePort); i++) {
-    if (browser.exitCode !== null || browserError.includes('spawn ')) throw new Error(`Chrome exited before the test started (${browser.exitCode}): ${browserError}`);
+    if ((browser.exitCode !== null && browser.exitCode !== 0) || browserError.includes('spawn ')) throw new Error(`Chrome exited before the test started (${browser.exitCode}): ${browserError}`);
     await delay(100);
   }
   assert.ok(existsSync(activePort), `Chrome debugging endpoint did not start within 60s. ${browserError.trim() || "No Chrome diagnostics available."}`);
@@ -165,13 +166,33 @@ try {
   await evaluate('document.querySelector(\'dialog[open] button[aria-label="Tutup detail calon santri"]\').click()');
   assert.equal(await evaluate('Boolean(document.querySelector("dialog[open]"))'),false);
   console.log('PPDB browser component test passed with synthetic candidates.');
+} catch (error) {
+  testError = error;
 } finally {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    const socketClosed = new Promise((resolve) => {
+      if (socket.readyState === WebSocket.CLOSED) resolve();
+      else socket.addEventListener('close', resolve, { once: true });
+    });
+    try { socket.send(JSON.stringify({ id: 999999, method: 'Browser.close' })); } catch {}
+    await Promise.race([socketClosed, delay(3000)]);
+  }
   if (socket) socket.close();
-  browser.kill();
+  if (browser.exitCode === null && browser.signalCode === null) browser.kill();
+  await Promise.race([new Promise((resolve) => {
+    if (browser.exitCode !== null || browser.signalCode !== null) resolve();
+    else browser.once('exit', resolve);
+  }), delay(5000)]);
   await new Promise((resolve) => server.close(resolve));
   await delay(500);
   const resolved = path.resolve(profile);
   assert.equal(path.dirname(resolved), path.resolve(tmpdir()));
   assert.ok(path.basename(resolved).startsWith('erp4-ppdb-browser-'));
-  rmSync(resolved, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  try {
+    rmSync(resolved, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch (error) {
+    if (testError) console.warn(`Temporary browser profile cleanup also failed: ${error.message}`);
+    else throw error;
+  }
+  if (testError) throw testError;
 }

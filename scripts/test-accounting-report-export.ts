@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { jsPDF } from "jspdf";
 import { strFromU8, unzipSync } from "fflate";
-import { accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, withAccountingComparisonPresentation, withAccountingReportPresentation, withMonthlyAccountingActivity } from "../src/utils/accountingReportExport";
+import { accountingReportCsv, accountingWorkbook, cashFlowSection, comparativeReportTable, financialStatementSections, financialReportIdentity, withAccountingComparisonPresentation, withAccountingReportPresentation, withMonthlyAccountingActivity } from "../src/utils/accountingReportExport";
 import { accountingVisualSeries, cashFlowVisualSeries, financialVisualSource, monthlyAccountingActivity, monthlyActivityChart } from "../src/utils/accountingReportVisuals";
 import { entityReportLetterhead, letterheadDetails, reportLetterhead } from "../src/utils/reportLetterhead";
 import { documentLetterTable, initialLetterheadUnit, LETTER_TEMPLATES, type DocumentLetter } from "../src/lib/documentLetter";
@@ -473,6 +473,18 @@ assert.equal(scopedSingle.visuals, undefined);
 assert.equal(scopedSingle.sections, undefined);
 const scopedFull = withAccountingReportPresentation(scopedTable, monthly, { ...scopedOptions, fullReport: true });
 assert.ok(scopedFull.sections?.some(section => section.title.includes("bulanan")));
+const reportCsv = accountingReportCsv({ ...scopedFull, title: "Laporan keuangan", summary: ["Saldo akhir Rp 125000"],
+  notes: "Catatan, dengan pemisah", headers: ["Akun", "Saldo"], rows: [
+    [{ text: "=HYPERLINK(\"https://example.invalid\")" }, { text: "9007199254740993", numeric: true }],
+  ], visuals: [{ title: "Posisi keuangan", series: { zero: 0, points: [
+    { label: "Aset", amount: "125000", left: 0, width: 100 },
+  ] } }] });
+assert.ok(reportCsv.startsWith("\uFEFF"));
+for (const value of ["Kop Uji", "Yayasan Uji", "2026-01-01", "Saldo akhir Rp 125000", "Catatan, dengan pemisah",
+  "Posisi keuangan", "Aset", "125000", "'=HYPERLINK(" , "'9007199254740993"])
+  assert.ok(reportCsv.includes(value), value);
+assert.match(reportCsv, /"Catatan, dengan pemisah"/);
+assert.match(accountingReportCsv({ title: "Uji", subtitle: "", headers: ["Catatan"], rows: [[{ text: "-1+2" }]] }), /"'-1\+2"/);
 const scopedWorkbook = unzipSync(accountingWorkbook(scopedFull));
 for (const sheet of Object.entries(scopedWorkbook).filter(([name]) => /^xl\/worksheets\/sheet\d+\.xml$/.test(name))) {
   const xml = strFromU8(sheet[1]);
@@ -521,7 +533,7 @@ const statementSheet = strFromU8(unzipSync(statementWorkbook)["xl/worksheets/she
 assert.match(statementSheet, /R-1/);
 assert.match(statementSheet, /Saldo akhir/);
 assert.match(statementSheet, /<v>100<\/v>/);
-console.log("Ekspor buku kerja akuntansi lulus.");
+console.log("Ekspor laporan akuntansi lulus.");
 
 async function testDraftBatch() {
   const attempted: string[] = [];

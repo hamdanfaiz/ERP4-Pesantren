@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { formatTenantDateTime, normalizeTenantTimeZone, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 import { AlertCircle, CalendarDays, CheckCircle2, LifeBuoy, Loader2, Megaphone, MessageSquare, Paperclip, Plus, RefreshCw, Send, X } from "lucide-react";
 import { getAccessToken } from "../authSession";
+import { pendingMutationIds } from "../utils/pendingMutationId";
 import { useAuth } from "../contexts/AuthContext";
 import { ERPFeatureStatus, ERPLoadingSkeleton } from "../components/ERPDesignSystem";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
@@ -13,6 +14,8 @@ import { isRolePermissionAllowed } from "../rbac";
 import { canQueueCommunicationTicket, queueCommunicationTicket, TICKET_CATEGORIES } from "../lib/offlineCommunicationTickets";
 import { offlineDeviceEnabled } from "../lib/offlineOutbox";
 import { CommunicationPrivacyWorkspace } from "../components/CommunicationPrivacyWorkspace";
+import { downloadTransferCsv } from "../utils/dataTransferCsv";
+import { buildCommunicationAuditEvidencePackage, buildCommunicationPrivacyAuditRows, buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS, type CommunicationAuditAccessReview, type CommunicationPrivacyAuditRequest, type CommunicationTicketAuditRecord } from "../utils/communicationPrivacyExport";
 
 type CommunicationTab = "announcements" | "helpdesk" | "messages" | "permits" | "templates" | "privacy-requests";
 const COMMUNICATION_TABS: Array<{ id: CommunicationTab; label: string }> = [
@@ -71,9 +74,23 @@ type Ticket = {
   category: string;
   description: string;
   status: string;
-  requestedByUserId: string;
   requestedByName: string;
+  assignedToUserId: string | null;
+  assignedToName: string | null;
   resolvedAt: string | null;
+  createdAt: string;
+  events: TicketEvent[];
+};
+
+type TicketEvent = {
+  id: string;
+  eventType: "created" | "status_changed" | "assigned";
+  fromStatus: string | null;
+  toStatus: string;
+  previousAssigneeName?: string | null;
+  assigneeName?: string | null;
+  actorDisplayName: string;
+  actorRole: string;
   createdAt: string;
 };
 
@@ -144,6 +161,8 @@ export function SupabaseCommunicationHub() {
   const [tab, setTab] = useState<CommunicationTab>("announcements");
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [ticketAssignees, setTicketAssignees] = useState<DirectoryUser[]>([]);
+  const [ticketAssigneeDrafts, setTicketAssigneeDrafts] = useState<Record<string, string>>({});
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
@@ -153,6 +172,8 @@ export function SupabaseCommunicationHub() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [auditPackageBusy, setAuditPackageBusy] = useState(false);
+  const [auditPackageError, setAuditPackageError] = useState("");
   const [expandedId, setExpandedId] = useState("");
   const [composeOpen, setComposeOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -184,6 +205,17 @@ export function SupabaseCommunicationHub() {
   const canViewAudienceMetrics = isRolePermissionAllowed(role, "communication.field.audience-metrics", user?.modulePermissions);
   const canCreateTicket = isRolePermissionAllowed(role, "communication.action.create-ticket", user?.modulePermissions);
   const canTransitionTicket = isRolePermissionAllowed(role, "communication.action.transition-ticket", user?.modulePermissions);
+  const canAssignTicket = isRolePermissionAllowed(role, "communication.field.ticket-roster", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "communication.action.assign-ticket", user?.modulePermissions);
+  const canExportTicketAudit = ["Admin", "SuperAdmin"].includes(role)
+    && isRolePermissionAllowed(role, "communication.field.ticket-roster", user?.modulePermissions)
+    && canTransitionTicket;
+  const canExportPrivacyAudit = ["Admin", "SuperAdmin"].includes(role)
+    && isRolePermissionAllowed(role, "communication.tab.privacy-requests", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "communication.action.manage-privacy-requests", user?.modulePermissions);
+  const canExportAccessReview = ["Admin", "SuperAdmin"].includes(role)
+    && isRolePermissionAllowed(role, "users.action.manage-access", user?.modulePermissions);
+  const canExportAuditEvidence = canExportTicketAudit && canExportPrivacyAudit && canExportAccessReview;
   const canSendMessage = isRolePermissionAllowed(role, "communication.action.send-message", user?.modulePermissions);
   const canUpdateMessage = isRolePermissionAllowed(role, "communication.action.update-message-status", user?.modulePermissions);
   const canAcknowledgeAnnouncement = isRolePermissionAllowed(role, "communication.action.acknowledge-announcement", user?.modulePermissions);
@@ -195,6 +227,76 @@ export function SupabaseCommunicationHub() {
   ));
   const effectiveTab = visibleCommunicationTabs.some((item) => item.id === tab) ? tab : (visibleCommunicationTabs[0]?.id || null);
   const activeTabLabel = COMMUNICATION_TABS.find((item) => item.id === effectiveTab)?.label || "Pengumuman";
+
+  function exportTicketAudit() {
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTransferCsv(
+      `audit-tiket-helpdesk-${date}.csv`,
+      COMMUNICATION_TICKET_AUDIT_HEADERS,
+      buildCommunicationTicketAuditRows(tickets),
+    );
+  }
+
+  async function exportAuditEvidencePackage() {
+    if (!canExportAuditEvidence || auditPackageBusy) return;
+    setAuditPackageBusy(true);
+    setAuditPackageError("");
+    const startedAt = new Date().toISOString();
+    try {
+      const ticketReadStartedAt = new Date().toISOString();
+      const ticketPayload = await requestCommunication("/api/communication/ops");
+      const ticketReadCompletedAt = new Date().toISOString();
+      const auditTickets = Array.isArray(ticketPayload.tickets) ? ticketPayload.tickets as CommunicationTicketAuditRecord[] : [];
+      if (auditTickets.length > 500) throw new Error("Jumlah tiket melebihi batas ekspor 500. Persempit cakupan lalu coba lagi.");
+
+      const privacyReadStartedAt = new Date().toISOString();
+      const privacyRequests: CommunicationPrivacyAuditRequest[] = [];
+      let offset = 0;
+      for (let page = 0; page < 100; page += 1) {
+        const payload = await requestCommunication(`/api/communication/privacy-requests?offset=${offset}`);
+        const pageRequests = Array.isArray(payload.requests) ? payload.requests as CommunicationPrivacyAuditRequest[] : [];
+        if (pageRequests.length > 100) throw new Error("Ukuran halaman permintaan hak data tidak sesuai batas.");
+        privacyRequests.push(...pageRequests);
+        if (!payload.hasMore) break;
+        if (pageRequests.length === 0 || page === 99) {
+          throw new Error("Jumlah permintaan melebihi batas ekspor 10.000. Persempit cakupan lalu coba lagi.");
+        }
+        offset += pageRequests.length;
+      }
+      const privacyReadCompletedAt = new Date().toISOString();
+
+      const accessReviewReadStartedAt = new Date().toISOString();
+      const accessReview = await requestCommunication("/api/users/access-reviews/monthly") as CommunicationAuditAccessReview;
+      const accessReviewReadCompletedAt = new Date().toISOString();
+      const completedAt = new Date().toISOString();
+      const evidence = buildCommunicationAuditEvidencePackage({
+        startedAt,
+        completedAt,
+        sourceReadWindows: {
+          tickets: { startedAt: ticketReadStartedAt, completedAt: ticketReadCompletedAt },
+          privacyRequests: { startedAt: privacyReadStartedAt, completedAt: privacyReadCompletedAt },
+          accessReviewHistory: { startedAt: accessReviewReadStartedAt, completedAt: accessReviewReadCompletedAt },
+        },
+        ticketCount: auditTickets.length,
+        privacyRequestCount: privacyRequests.length,
+        ticketRows: buildCommunicationTicketAuditRows(auditTickets),
+        privacyRows: buildCommunicationPrivacyAuditRows(privacyRequests),
+        accessReview,
+      });
+      const blob = new Blob([JSON.stringify(evidence, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `paket-bukti-audit-komunikasi-${completedAt.slice(0, 10)}.json`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setNotice("Paket bukti metadata berhasil diunduh. Sumbernya dibaca pada waktu berbeda; paket ini bukan sertifikasi.");
+    } catch (cause) {
+      setAuditPackageError(toERPUserMessage(cause, "Paket bukti audit belum dapat dibuat."));
+    } finally {
+      setAuditPackageBusy(false);
+    }
+  }
 
   useEffect(() => {
     const update = () => setOnline(serviceIsOnline());
@@ -238,7 +340,10 @@ export function SupabaseCommunicationHub() {
 
   const refreshOps = useCallback(async () => {
     const payload = await requestCommunication("/api/communication/ops");
-    setTickets(Array.isArray(payload.tickets) ? payload.tickets : []);
+    const nextTickets = Array.isArray(payload.tickets) ? payload.tickets : [];
+    setTickets(nextTickets);
+    setTicketAssignees(Array.isArray(payload.ticketAssignees) ? payload.ticketAssignees : []);
+    setTicketAssigneeDrafts(Object.fromEntries(nextTickets.map((ticket: Ticket) => [ticket.id, ticket.assignedToUserId || ""])));
     setMessages(Array.isArray(payload.messages) ? payload.messages : []);
     setTemplates(Array.isArray(payload.templates) ? payload.templates : []);
     setDirectory(Array.isArray(payload.directory) ? payload.directory : []);
@@ -410,14 +515,44 @@ export function SupabaseCommunicationHub() {
     if (!canTransitionTicket) { setError("Akun ini tidak memiliki izin mengubah status tiket."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
+      const lease = await pendingMutationIds.acquire("communication:ticket-status", {
+        tenantId: user?.tenantId || "",
+        actorId: user?.uid || "",
+        ticketId: ticket.id,
+        status,
+      });
       await requestCommunication(`/api/communication/tickets/${encodeURIComponent(ticket.id)}/status`, {
         method: "POST",
-        body: JSON.stringify({ status, clientRequestId: crypto.randomUUID() }),
+        body: JSON.stringify({ status, clientRequestId: lease.requestId }),
       });
-      setNotice(`Status tiket diperbarui: ${TICKET_STATUS_LABEL[status] || status}.`);
       await refreshOps();
+      lease.clear();
+      setNotice(`Status tiket diperbarui: ${TICKET_STATUS_LABEL[status] || status}.`);
     } catch (cause: any) {
       setError(toERPUserMessage(cause, "Status tiket belum dapat diubah."));
+    } finally { setBusy(false); }
+  };
+
+  const assignTicket = async (ticket: Ticket) => {
+    if (!canAssignTicket) { setError("Akun ini tidak memiliki izin menetapkan penanggung jawab tiket."); return; }
+    const assigneeUserId = ticketAssigneeDrafts[ticket.id] || null;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const lease = await pendingMutationIds.acquire("communication:ticket-assignee", {
+        tenantId: user?.tenantId || "",
+        actorId: user?.uid || "",
+        ticketId: ticket.id,
+        assigneeUserId,
+      });
+      await requestCommunication(`/api/communication/tickets/${encodeURIComponent(ticket.id)}/assignee`, {
+        method: "POST",
+        body: JSON.stringify({ assigneeUserId, clientRequestId: lease.requestId }),
+      });
+      await refreshOps();
+      lease.clear();
+      setNotice(assigneeUserId ? "Penanggung jawab tiket diperbarui." : "Penanggung jawab tiket dihapus.");
+    } catch (cause: any) {
+      setError(toERPUserMessage(cause, "Penanggung jawab tiket belum dapat diperbarui."));
     } finally { setBusy(false); }
   };
 
@@ -556,8 +691,36 @@ export function SupabaseCommunicationHub() {
       {effectiveTab === "privacy-requests" && <CommunicationPrivacyWorkspace />}
       {effectiveTab === "helpdesk" && <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 dark:border-slate-800">
+            <div>
+              <h2 className="font-semibold text-slate-900 dark:text-white">Tiket bantuan</h2>
+              <p className="mt-1 text-xs text-slate-500">Ekspor mencakup metadata dari tiket yang dimuat, maksimal 500 tiket. Nama dan isi tiket tidak disertakan.</p>
+            </div>
+            {canExportTicketAudit && <button type="button" disabled={opsLoading || tickets.length === 0} onClick={exportTicketAudit}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">
+              Ekspor audit tiket
+            </button>}
+            {canExportAuditEvidence && <button type="button" disabled={opsLoading || auditPackageBusy} onClick={() => void exportAuditEvidencePackage()}
+              className="rounded-lg border border-emerald-300 px-3 py-2 text-sm font-medium text-emerald-800 disabled:opacity-50 dark:border-emerald-800 dark:text-emerald-200">
+              {auditPackageBusy ? "Menyiapkan paket…" : "Unduh paket bukti audit"}
+            </button>}
+          </div>
+          {auditPackageError && <p role="alert" className="border-b border-rose-200 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/50 dark:text-rose-300">{auditPackageError}</p>}
           {opsLoading ? <div className="p-4"><ERPLoadingSkeleton variant="list" label="Memuat tiket…" rows={4} /></div>
-            : tickets.length ? <div className="divide-y divide-slate-200 dark:divide-slate-800">{tickets.map((ticket) => <article key={ticket.id} className="p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white"><LifeBuoy className="h-4 w-4 text-indigo-600" />{ticket.subject}</div><p className="mt-1 text-xs text-slate-500">{ticket.requestedByName} · {ticket.category} · {new Date(ticket.createdAt).toLocaleString("id-ID")}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TICKET_STATUS_LABEL[ticket.status] || ticket.status}</span></div><p className="mt-3 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{ticket.description}</p>{canTransitionTicket && ticket.status !== "closed" && <div className="mt-3 flex flex-wrap gap-2">{ticket.status === "open" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "in_progress")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Proses</button>}{["open", "in_progress"].includes(ticket.status) && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "resolved")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Selesaikan</button>}{ticket.status === "resolved" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "closed")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Tutup</button>}</div>}</article>)}</div>
+            : tickets.length ? <div className="divide-y divide-slate-200 dark:divide-slate-800">{tickets.map((ticket) => <article key={ticket.id} className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white"><LifeBuoy className="h-4 w-4 text-indigo-600" />{ticket.subject}</div><p className="mt-1 text-xs text-slate-500">{ticket.requestedByName} · {ticket.category} · {new Date(ticket.createdAt).toLocaleString("id-ID")}</p><p className="mt-1 text-xs text-slate-500">Penanggung jawab: <span className="font-medium text-slate-700 dark:text-slate-300">{ticket.assignedToName || "Belum ditugaskan"}</span></p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TICKET_STATUS_LABEL[ticket.status] || ticket.status}</span></div>
+              <p className="mt-3 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{ticket.description}</p>
+              {canAssignTicket && ticket.status !== "closed" && <div className="mt-3 flex flex-wrap items-end gap-2"><label className="min-w-52 text-xs font-medium text-slate-600 dark:text-slate-300">Penanggung jawab<select aria-label={`Penanggung jawab ${ticket.subject}`} value={ticketAssigneeDrafts[ticket.id] ?? ticket.assignedToUserId ?? ""} onChange={(event) => setTicketAssigneeDrafts((current) => ({ ...current, [ticket.id]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="">Belum ditugaskan</option>{ticketAssignees.map((assignee) => <option key={assignee.userId} value={assignee.userId}>{assignee.name} · {assignee.role}</option>)}</select></label><button type="button" disabled={busy || (ticketAssigneeDrafts[ticket.id] ?? ticket.assignedToUserId ?? "") === (ticket.assignedToUserId || "")} onClick={() => void assignTicket(ticket)} className="rounded-lg border border-indigo-300 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">Simpan penanggung jawab</button></div>}
+              {canTransitionTicket && ticket.status !== "closed" && (["Admin", "SuperAdmin"].includes(role) || ticket.assignedToUserId === user?.uid) && <div className="mt-3 flex flex-wrap gap-2">{ticket.status === "open" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "in_progress")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Proses</button>}{["open", "in_progress"].includes(ticket.status) && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "resolved")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Selesaikan</button>}{ticket.status === "resolved" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "closed")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Tutup</button>}</div>}
+              {ticket.events.length > 0 && <details className="mt-3 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700"><summary className="cursor-pointer font-medium text-slate-700 dark:text-slate-200">Riwayat tiket ({ticket.events.length})</summary><ol className="mt-2 space-y-2 border-l border-slate-200 pl-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">{ticket.events.map((event) => {
+                const toLabel = TICKET_STATUS_LABEL[event.toStatus] || "Status tercatat";
+                const fromLabel = event.fromStatus ? TICKET_STATUS_LABEL[event.fromStatus] || "Status sebelumnya" : "";
+                const change = event.eventType === "created" ? `Tiket dibuat · ${toLabel}`
+                  : event.eventType === "assigned" ? `Penanggung jawab: ${event.previousAssigneeName || "Belum ditugaskan"} → ${event.assigneeName || "Belum ditugaskan"}`
+                    : `${fromLabel} → ${toLabel}`;
+                return <li key={event.id}><span className="font-medium text-slate-800 dark:text-slate-100">{change}</span><span className="mt-0.5 block">{new Date(event.createdAt).toLocaleString("id-ID")} · {event.actorDisplayName} ({event.actorRole})</span></li>;
+              })}</ol></details>}
+            </article>)}</div>
             : <div className="p-10 text-center text-sm text-slate-500">Belum ada tiket bantuan.</div>}
         </div>
         {canCreateTicket && <form onSubmit={(event) => void submitTicket(event)} className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">

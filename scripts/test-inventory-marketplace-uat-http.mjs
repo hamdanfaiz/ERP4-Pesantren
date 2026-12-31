@@ -51,6 +51,9 @@ async function makeTenant() {
 try {
   const owner = await makeTenant();
   const other = await makeTenant();
+  const portalSettings = await admin.from('tenant_settings').upsert({ tenant_id: owner.id,
+    settings: { publicPortal: { published: true, programs: { marketplace: { visible: true } } } } });
+  assert.ok(!portalSettings.error, 'Synthetic tenant publishes its Marketplace storefront.');
   const refs = [
     ['ga_inventory_category', 'Kategori Inventaris UAT'],
     ['ga_inventory_unit', 'Satuan Inventaris UAT'],
@@ -70,7 +73,8 @@ try {
   server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], { cwd: process.cwd(), windowsHide: true,
     stdio: 'ignore', env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'development',
       SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
-      SUPABASE_GA_ASSETS_RUNTIME_ENABLED: 'true', SUPABASE_MARKETPLACE_RUNTIME_ENABLED: 'true' } });
+      SUPABASE_GA_ASSETS_RUNTIME_ENABLED: 'true', SUPABASE_MARKETPLACE_RUNTIME_ENABLED: 'true',
+      PUBLIC_PORTAL_TENANT_ID: owner.id } });
   const deadline = Date.now() + 60000;
   let ready = false;
   while (Date.now() < deadline && server.exitCode === null) {
@@ -87,6 +91,11 @@ try {
   async function request(route, token, method = 'GET', body) {
     return fetch(origin + route, { method, redirect: 'error', headers: {
       Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}),
+    }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  }
+  async function publicRequest(route, method = 'GET', body) {
+    return fetch(origin + route, { method, redirect: 'error', headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
     }, ...(body ? { body: JSON.stringify(body) } : {}) });
   }
   async function json(response, status, label) {
@@ -138,9 +147,115 @@ try {
   const restored = await json(await request('/api/marketplace/snapshot?view=inventory', owner.token), 200, 'Restored inventory.');
   assert.equal(restored.products.find((row) => row.id === createdProduct.id)?.stock, 8);
   assert.ok(restored.movements.some((row) => row.product_id === createdProduct.id && row.quantity_delta === 2));
-  const otherMarket = await json(await request('/api/marketplace/snapshot?view=storefront', other.token), 200, 'Other marketplace snapshot.');
+  async function createDeliveredOrder(quantity, label) {
+    const orderDraft = { customerName: `Pelanggan ${label}`, customerType: 'Parent',
+      items: [{ productId: createdProduct.id, quantity }], clientRequestId: randomUUID() };
+    const orderRecord = await json(await request('/api/marketplace/orders', owner.token, 'POST', orderDraft), 201, `${label} order created.`);
+    for (const status of ['processing', 'ready_to_ship', 'delivered']) {
+      const response = await request(`/api/marketplace/orders/${orderRecord.id}/status`, owner.token, 'PATCH',
+        { status, clientRequestId: randomUUID() });
+      assert.equal(response.status, 200, `${label} order transitioned to ${status}.`);
+      await response.body?.cancel();
+    }
+    return orderRecord;
+  }
+  await createDeliveredOrder(2, 'Pesanan selesai A');
+  await createDeliveredOrder(1, 'Pesanan selesai B');
+  const orderSnapshot = await json(await request('/api/marketplace/snapshot?view=orders', owner.token), 200, 'Marketplace order snapshot.');
+  const deliveredLines = orderSnapshot.orders.filter((row) => row.status === 'delivered').flatMap((row) => row.lines);
+  assert.equal(deliveredLines.length, 2, 'Both delivered orders expose their saved line snapshots.');
+  assert.ok(deliveredLines.every((row) => row.product_category_code_snapshot === refs[2].code
+    && row.product_category_name_snapshot === refs[2].name), 'New order lines retain the selected tenant category snapshot.');
+  const analytics = await json(await request('/api/marketplace/snapshot?view=analytics', owner.token), 200, 'Marketplace analytics snapshot.');
+  assert.equal(analytics.analytics.completedOrders, 2, 'Only delivered orders contribute to completed order count.');
+  assert.equal(analytics.analytics.completedOrderValue, 37500, 'Completed order value uses order totals from delivered orders.');
+  assert.equal(analytics.analytics.averageCompletedOrderValue, 18750, 'Average order value is calculated from completed marketplace orders only.');
+  assert.equal(analytics.analytics.dailyOrderDateComparison.current.orderCount, 2, 'The current tenant-local daily window includes both delivered runtime orders.');
+  assert.equal(analytics.analytics.dailyOrderDateComparison.current.orderValue, 37500, 'The current daily window sums delivered runtime order values.');
+  assert.equal(analytics.analytics.dailyOrderDateComparison.currentDaily.length, 7, 'The current comparison window includes seven tenant-local calendar dates.');
+  assert.deepEqual(analytics.analytics.salesByCategory, [{ categoryCode: refs[2].code, categoryName: refs[2].name,
+    units: 3, total: 37500, orderCount: 2 }], 'Category sales use purchase-time snapshots from delivered order items.');
+  const legacyOrderId = randomUUID();
+  const legacySourceId = randomUUID().replaceAll('-', '').repeat(2);
+  const legacyFingerprint = randomUUID().replaceAll('-', '').repeat(2);
+  const legacyProduct = await admin.from('marketplace_products').select('sku,name')
+    .eq('tenant_id', owner.id).eq('id', createdProduct.id).single();
+  assert.ok(!legacyProduct.error && legacyProduct.data, 'Marketplace product fixture is available for synthetic history.');
+  const legacyOrder = await admin.from('marketplace_orders').insert({ id: legacyOrderId, tenant_id: owner.id,
+    customer_name: 'Riwayat UAT', customer_type: 'Parent', status: 'delivered', item_count: 1,
+    total_amount: 12500, source_system: 'legacy_firestore', source_record_id: legacySourceId,
+    source_fingerprint: legacyFingerprint, legacy_date_known: true, client_request_id: randomUUID(),
+    created_by: owner.uid, updated_by: owner.uid }).select('id').single();
+  assert.ok(!legacyOrder.error && legacyOrder.data?.id === legacyOrderId, 'Synthetic imported order fixture is created.');
+  const legacyLine = await admin.from('marketplace_order_items').insert({ tenant_id: owner.id,
+    order_id: legacyOrderId, product_id: createdProduct.id, product_sku_snapshot: legacyProduct.data.sku,
+    product_name_snapshot: legacyProduct.data.name, quantity: 1, unit_price: 12500, line_total: 12500 })
+    .select('product_category_code_snapshot,product_category_name_snapshot').single();
+  assert.ok(!legacyLine.error && legacyLine.data, 'Synthetic imported order item is created.');
+  assert.equal(legacyLine.data.product_category_code_snapshot, null, 'Imported history does not receive a reconstructed category code.');
+  assert.equal(legacyLine.data.product_category_name_snapshot, null, 'Imported history does not receive a reconstructed category label.');
+  const afterLegacyAnalytics = await json(await request('/api/marketplace/snapshot?view=analytics', owner.token), 200, 'Marketplace analytics after imported history.');
+  assert.equal(afterLegacyAnalytics.analytics.completedOrders, 3, 'Imported completed orders remain included in the count.');
+  assert.equal(afterLegacyAnalytics.analytics.dailyOrderDateComparison.current.orderCount, 3, 'Known-date imported orders participate in the daily comparison.');
+  assert.equal(afterLegacyAnalytics.analytics.dailyOrderDateComparison.current.orderValue, 50000, 'Known-date imported order values participate in the daily comparison.');
+  assert.deepEqual(afterLegacyAnalytics.analytics.salesByCategory, analytics.analytics.salesByCategory,
+    'Imported items without purchase-time category snapshots are not relabeled in category analytics.');
+  const otherMarket = await json(await request('/api/marketplace/snapshot?view=analytics', other.token), 200, 'Other marketplace analytics snapshot.');
+  assert.equal(otherMarket.analytics.completedOrders, 0, 'Analytics are tenant scoped.');
+  assert.equal(otherMarket.analytics.averageCompletedOrderValue, null, 'No average is invented for a tenant without completed orders.');
+  assert.deepEqual(otherMarket.analytics.salesByCategory, [], 'Category analytics are tenant scoped.');
   assert.equal(otherMarket.products.length, 0, 'Products are tenant scoped.');
-  console.log('VQE inventory and Marketplace UAT passed: relations, replay, conflict, stock and tenant isolation.');
+
+  const publicCatalog = await json(await publicRequest('/api/public/marketplace/catalog'), 200, 'Public Marketplace catalog.');
+  assert.equal(publicCatalog.products.length, 1, 'The public catalog includes only active, available products from the published tenant.');
+  const publicProduct = publicCatalog.products[0];
+  assert.equal(publicProduct.id, createdProduct.id);
+  assert.deepEqual(Object.keys(publicProduct).sort(), ['available', 'category', 'id', 'image', 'name', 'price'].sort(),
+    'The public product projection excludes seller, SKU and exact stock values.');
+
+  const publicSessionId = randomUUID();
+  const firstVisit = await json(await publicRequest('/api/public/marketplace/visits', 'POST', { sessionId: publicSessionId }), 200, 'Anonymous visit recorded.');
+  const repeatedVisit = await json(await publicRequest('/api/public/marketplace/visits', 'POST', { sessionId: publicSessionId }), 200, 'Anonymous visit replay.');
+  assert.equal(firstVisit.counted, true);
+  assert.equal(repeatedVisit.counted, false, 'The browser session is counted once despite reloads.');
+
+  const publicOrder = { sessionId: publicSessionId, clientRequestId: randomUUID(), customerName: 'Pemesan Publik UAT',
+    customerPhone: '0812 3456 7890', privacyConsent: true, items: [{ productId: createdProduct.id, quantity: 1 }] };
+  await denied(await publicRequest('/api/public/marketplace/order-requests', 'POST', { ...publicOrder, privacyConsent: false }),
+    'Public contact details are rejected without explicit consent.', 400);
+  const beforePublicAcceptance = await json(await request('/api/marketplace/snapshot?view=inventory', owner.token), 200, 'Stock before public request acceptance.');
+  const availableBeforeAcceptance = beforePublicAcceptance.products.find((row) => row.id === createdProduct.id)?.stock;
+  const submittedPublicRequest = await json(await publicRequest('/api/public/marketplace/order-requests', 'POST', publicOrder), 201, 'Public request submitted.');
+  const replayedPublicRequest = await json(await publicRequest('/api/public/marketplace/order-requests', 'POST', publicOrder), 201, 'Public request replay.');
+  assert.equal(submittedPublicRequest.replayed, false);
+  assert.equal(replayedPublicRequest.requestId, submittedPublicRequest.requestId);
+  assert.equal(replayedPublicRequest.replayed, true, 'A retry returns the same non-binding request.');
+  const pendingPublicRequest = await admin.from('marketplace_public_order_requests')
+    .select('customer_name,customer_phone,consent_at,consent_version,status')
+    .eq('tenant_id', owner.id).eq('id', submittedPublicRequest.requestId).single();
+  assert.ok(!pendingPublicRequest.error && pendingPublicRequest.data, 'Public request contact and consent are retained for staff follow-up.');
+  assert.equal(pendingPublicRequest.data.consent_version, 'marketplace-public-v1');
+  assert.equal(pendingPublicRequest.data.status, 'pending');
+  const afterPublicSubmission = await json(await request('/api/marketplace/snapshot?view=inventory', owner.token), 200, 'Stock after public request submission.');
+  assert.equal(afterPublicSubmission.products.find((row) => row.id === createdProduct.id)?.stock, availableBeforeAcceptance,
+    'A public request does not reserve stock before staff acceptance.');
+
+  const acceptanceRequestId = randomUUID();
+  const acceptedPublicRequest = await json(await request(`/api/marketplace/public-order-requests/${submittedPublicRequest.requestId}/accept`,
+    owner.token, 'POST', { clientRequestId: acceptanceRequestId }), 200, 'Admin accepts public request.');
+  assert.equal(acceptedPublicRequest.replayed, false);
+  const acceptedPublicRetry = await json(await request(`/api/marketplace/public-order-requests/${submittedPublicRequest.requestId}/accept`,
+    owner.token, 'POST', { clientRequestId: randomUUID() }), 200, 'Admin acceptance replay.');
+  assert.equal(acceptedPublicRetry.orderId, acceptedPublicRequest.orderId);
+  assert.equal(acceptedPublicRetry.replayed, true, 'Accept retries preserve one official Marketplace order.');
+  const afterPublicAcceptance = await json(await request('/api/marketplace/snapshot?view=inventory', owner.token), 200, 'Stock after public request acceptance.');
+  assert.equal(afterPublicAcceptance.products.find((row) => row.id === createdProduct.id)?.stock, availableBeforeAcceptance - 1,
+    'Staff acceptance creates one order and reserves stock once.');
+  const acceptedRecord = await admin.from('marketplace_public_order_requests').select('status,accepted_order_id')
+    .eq('tenant_id', owner.id).eq('id', submittedPublicRequest.requestId).single();
+  assert.ok(!acceptedRecord.error && acceptedRecord.data?.status === 'accepted'
+    && acceptedRecord.data.accepted_order_id === acceptedPublicRequest.orderId, 'Accepted request links to the official order.');
+  console.log('VQE inventory and Marketplace UAT passed: relations, replay, conflict, stock, category snapshots, analytics and tenant isolation.');
 } finally {
   server?.kill();
   try {

@@ -10,6 +10,11 @@ DO $$ BEGIN
     ON r.tenant_id=p.tenant_id AND r.id=p.request_id WHERE r.status IN ('pending','approved','issued','partial')) THEN
     RAISE EXCEPTION 'Bahan dapur juga dipakai pada pengadaan sarana. Rekonsiliasi kepemilikan stok sebelum migrasi.';
   END IF;
+  IF EXISTS (SELECT 1 FROM public.ga_kitchen_ingredients k
+    JOIN public.ga_inventory_movements m ON m.tenant_id=k.tenant_id AND m.item_id=k.item_id
+    JOIN public.accounting_inventory_links l ON l.tenant_id=m.tenant_id AND l.movement_id=m.id) THEN
+    RAISE EXCEPTION 'Bahan dapur memiliki mutasi yang sudah tertaut ke jurnal Accounting. Rekonsiliasi referensi jurnal sebelum migrasi.';
+  END IF;
 END $$;
 UPDATE public.ga_inventory_items i SET inventory_scope='kitchen'
 WHERE EXISTS (SELECT 1 FROM public.ga_kitchen_ingredients k WHERE k.tenant_id=i.tenant_id AND k.item_id=i.id);

@@ -58,6 +58,17 @@ export function tenantLocalDateTime(daysAhead: number, timeZone: string): string
   });
 }
 
+/** Format an instant as the tenant-local value expected by an input[type=datetime-local]. */
+export function tenantDateTimeInputValue(value: Date | string | number, timeZone: string): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return dateTimeValue(partsAt(date, normalizeTenantTimeZone(timeZone)));
+}
+
+export function tenantCurrentDateTimeInput(timeZone: string): string {
+  return tenantDateTimeInputValue(new Date(), timeZone);
+}
+
 /** Convert a datetime-local value interpreted in the tenant's timezone to an ISO instant. */
 export function tenantLocalDateTimeToIso(value: string, timeZone: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);

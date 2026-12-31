@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
+import { downloadTransferCsv } from "../utils/dataTransferCsv";
+import { buildCommunicationPrivacyAuditRows, COMMUNICATION_PRIVACY_AUDIT_HEADERS } from "../utils/communicationPrivacyExport";
 import { getAccessToken } from "../authSession";
 
-type Event = { status: string; actor_user_id: string; created_at: string };
+type Event = { status: string; actorDisplayName: string; actorRole: string; created_at: string };
 type Request = { id: string; case_reference: string; request_type: string; status: string; created_at: string; events: Event[] };
 const types: Record<string, string> = {
   access: "Akses", correction: "Koreksi", deletion: "Penghapusan", withdrawal: "Penarikan persetujuan", other: "Lainnya",
@@ -45,7 +48,7 @@ export function CommunicationPrivacyWorkspace() {
     let active = true;
     privacyApi("?offset=0").then(data => {
       if (active) { setRows(data.requests || []); setMore(Boolean(data.hasMore)); }
-    }).catch(e => { if (active) setError(e.message); });
+    }).catch(e => { if (active) setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); });
     return () => { active = false; };
   }, []);
   async function save(payload: object) {
@@ -57,17 +60,28 @@ export function CommunicationPrivacyWorkspace() {
       retry.current = null;
       if (!("id" in payload)) setReference("");
       await load(0);
-    } catch (e) { setError(e instanceof Error ? e.message : "Permintaan belum dapat diproses."); }
+    } catch (e) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses.")); }
     finally { setBusy(false); }
   }
   async function page(start: number) {
     setBusy(true); setError("");
-    try { await load(start); } catch (e) { setError(e instanceof Error ? e.message : "Data belum dapat dimuat."); }
+    try { await load(start); } catch (e) { setError(toERPUserMessage(e, "Data belum dapat dimuat.")); }
     finally { setBusy(false); }
   }
+  function exportCurrentPage() {
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTransferCsv(
+      `audit-permintaan-hak-data-${date}.csv`,
+      COMMUNICATION_PRIVACY_AUDIT_HEADERS,
+      buildCommunicationPrivacyAuditRows(rows),
+    );
+  }
   return <section className="space-y-4 rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-    <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Permintaan hak data</h2>
-    <p className="text-sm text-slate-600 dark:text-slate-300">Catat nomor referensi internal. Verifikasi identitas dan tindak lanjut dilakukan sesuai kebijakan lembaga.</p>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Permintaan hak data</h2>
+      <button type="button" className={button} disabled={busy || !rows.length} onClick={exportCurrentPage}>Ekspor halaman CSV</button>
+    </div>
+    <p className="text-sm text-slate-600 dark:text-slate-300">Catat nomor referensi internal. Verifikasi identitas dan tindak lanjut dilakukan sesuai kebijakan lembaga. Ekspor hanya memuat halaman yang sedang tampil (maksimal 100 permintaan), tanpa nama orang atau isi permintaan.</p>
     <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
       e.preventDefault(); void save({ caseReference: reference.trim().toUpperCase(), requestType: type });
     }}>
@@ -96,7 +110,7 @@ export function CommunicationPrivacyWorkspace() {
       </div>
       <details className="text-sm text-slate-600 dark:text-slate-300"><summary>Riwayat perubahan</summary>
         <ul className="mt-2 space-y-1">{row.events.map((event, i) => <li key={i}>
-          {statuses[event.status]} · {new Date(event.created_at).toLocaleString("id-ID")} · {event.actor_user_id}
+          {statuses[event.status]} · {new Date(event.created_at).toLocaleString("id-ID")} · {event.actorDisplayName} ({event.actorRole})
         </li>)}</ul>
       </details>
     </article>)}
@@ -106,3 +120,4 @@ export function CommunicationPrivacyWorkspace() {
     </div>
   </section>;
 }
+

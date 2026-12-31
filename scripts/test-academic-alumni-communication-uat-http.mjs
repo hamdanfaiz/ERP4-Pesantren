@@ -258,6 +258,20 @@ async function main() {
     const ticketCreated = await call(manager, '/api/communication/tickets', ticket, 201);
     const ticketReplay = await call(manager, '/api/communication/tickets', ticket, 200);
     assert.equal(ticketCreated.id, ticketReplay.id, 'Ticket replay');
+    const teacherTicket = await call(teacher, '/api/communication/tickets', { ...ticket,
+      clientRequestId: randomUUID(), subject: 'Tiket Ustadz Uji' }, 201);
+    const waliTicket = await call(wali, '/api/communication/tickets', { ...ticket,
+      clientRequestId: randomUUID(), subject: 'Tiket Wali Uji' }, 201);
+    await call(santri, '/api/communication/tickets', { ...ticket, clientRequestId: randomUUID() }, 403);
+    await call(santri, '/api/communication/ops', undefined, 403);
+    const teacherOps = await call(teacher, '/api/communication/ops', undefined, 200);
+    assert.deepEqual(teacherOps.tickets.map(row => row.id), [teacherTicket.id], 'Ustadz sees only own ticket');
+    assert.equal(teacherOps.tickets[0].events.length, 1, 'Requester sees the creation event for their own ticket');
+    assert.equal(teacherOps.tickets[0].events[0].actorDisplayName, 'UAT ustadz', 'Ticket history shows a tenant-scoped actor name');
+    assert.equal(teacherOps.tickets[0].events[0].actorRole, 'Ustadz', 'Ticket history shows a safe role label');
+    assert.equal(Object.hasOwn(teacherOps.tickets[0].events[0], 'actor_user_id'), false, 'Raw actor UUID is not returned to the client');
+    const waliOps = await call(wali, '/api/communication/ops', undefined, 200);
+    assert.deepEqual(waliOps.tickets.map(row => row.id), [waliTicket.id], 'Wali sees only own ticket');
     const ticketScope = { tenantId: tenant, actorId: manager.uid };
     const offlineTicket = { ...ticket, clientRequestId: randomUUID(), offlineScope: ticketScope };
     await call(manager, '/api/communication/tickets', { ...offlineTicket, offlineScope: { ...ticketScope, actorId: teacher.uid } }, 403);
@@ -265,10 +279,80 @@ async function main() {
     const offlineReplayed = await call(manager, '/api/communication/tickets', offlineTicket, 200);
     assert.equal(offlineCreated.id, offlineReplayed.id, 'Offline ticket replay');
     await call(manager, '/api/communication/tickets', { ...offlineTicket, description: 'Uraian berubah' }, 409);
-    await call(manager, '/api/communication/tickets/' + ticketCreated.id + '/status',
-      { status: 'in_progress', clientRequestId: randomUUID() }, 200);
+    const transitionRequestId = randomUUID();
+    const transitionPath = '/api/communication/tickets/' + ticketCreated.id + '/status';
+    const transition = { status: 'in_progress', clientRequestId: transitionRequestId };
+    const transitioned = await call(manager, transitionPath, transition, 200);
+    assert.equal(transitioned.status, 'in_progress');
+    assert.equal(transitioned.alreadyApplied, false, 'First ticket transition is applied');
+    const transitionReplay = await call(manager, transitionPath, transition, 200);
+    assert.equal(transitionReplay.alreadyApplied, true, 'Ticket transition replay is idempotent');
+    await call(manager, transitionPath, { status: 'resolved', clientRequestId: transitionRequestId }, 409);
+    await call(teacher, transitionPath, { status: 'resolved', clientRequestId: randomUUID() }, 403);
+    await call(wali, transitionPath, { status: 'resolved', clientRequestId: randomUUID() }, 403);
+    await call(foreign, transitionPath, { status: 'resolved', clientRequestId: randomUUID() }, 404);
     const ops = await call(manager, '/api/communication/ops', undefined, 200);
-    assert.ok(ops.tickets.some(row => row.id === ticketCreated.id && row.status === 'in_progress'), 'Ticket readback');
+    const managedTicket = ops.tickets.find(row => row.id === ticketCreated.id);
+    assert.ok(managedTicket && managedTicket.status === 'in_progress', 'Ticket readback');
+    assert.equal(Object.hasOwn(managedTicket, 'requestedByUserId'), false, 'Requester UUID is not returned to the client');
+    assert.deepEqual(managedTicket.events.map(event => event.eventType), ['created', 'status_changed'], 'Admin reads the full status history for a visible ticket');
+    assert.deepEqual(managedTicket.events.map(event => event.toStatus), ['open', 'in_progress'], 'Ticket status history has stable from/to labels');
+    assert.equal(managedTicket.events[1].actorDisplayName, 'UAT admin', 'Ticket transition history identifies the operator');
+    assert.equal(managedTicket.events[1].actorRole, 'Admin', 'Ticket transition history labels the operator role');
+    assert.equal(Object.hasOwn(managedTicket.events[1], 'actor_user_id'), false, 'Raw actor UUID is not returned to the client');
+    assert.ok(ops.tickets.some(row => row.id === teacherTicket.id) && ops.tickets.some(row => row.id === waliTicket.id),
+      'Admin with roster access sees submitted tickets');
+    const transitionAudit = await admin.from('communication_ticket_events')
+      .select('actor_user_id,details').eq('tenant_id', tenant).eq('ticket_id', ticketCreated.id).eq('event_type', 'status_changed');
+    assert.equal(transitionAudit.error, null, 'Ticket transition audit read');
+    assert.equal(transitionAudit.data.length, 1, 'Denied and replayed requests do not duplicate status audit events');
+    assert.equal(transitionAudit.data[0].actor_user_id, manager.uid, 'Ticket audit records the authorized operator');
+    assert.equal(transitionAudit.data[0].details?.to, 'in_progress', 'Ticket audit records the transition target');
+
+    const privacyPath = '/api/communication/privacy-requests';
+    const privacyRequest = { requestKey: randomUUID(),
+      caseReference: 'UAT-' + randomUUID().slice(0, 10).toUpperCase(), requestType: 'access' };
+    const privacyCreated = await call(manager, privacyPath, privacyRequest, 201);
+    const privacyReplay = await call(manager, privacyPath, privacyRequest, 200);
+    assert.equal(privacyReplay.id, privacyCreated.id, 'Privacy request replay preserves the request');
+    assert.equal(privacyReplay.alreadyApplied, true, 'Privacy request replay is idempotent');
+    await call(teacher, privacyPath, undefined, 403);
+    await call(wali, privacyPath, undefined, 403);
+    await call(santri, privacyPath, undefined, 403);
+    await call(teacher, privacyPath, { ...privacyRequest, requestKey: randomUUID() }, 403);
+    await call(wali, privacyPath, { ...privacyRequest, requestKey: randomUUID() }, 403);
+    await call(santri, privacyPath, { ...privacyRequest, requestKey: randomUUID() }, 403);
+
+    const foreignPrivacy = await call(foreign, privacyPath, { requestKey: randomUUID(),
+      caseReference: 'UAT-' + randomUUID().slice(0, 10).toUpperCase(), requestType: 'correction' }, 201);
+    const privacyList = await call(manager, privacyPath, undefined, 200);
+    const listedPrivacy = privacyList.requests.find(row => row.id === privacyCreated.id);
+    assert.ok(listedPrivacy && listedPrivacy.status === 'received', 'Admin reads own tenant privacy request');
+    assert.ok(!privacyList.requests.some(row => row.id === foreignPrivacy.id), 'Privacy request list is tenant-scoped');
+    const privacyTransitionKey = randomUUID();
+    const privacyTransition = { requestKey: privacyTransitionKey, id: privacyCreated.id, status: 'verified' };
+    const verifiedPrivacy = await call(manager, privacyPath, privacyTransition, 201);
+    assert.equal(verifiedPrivacy.id, privacyCreated.id);
+    assert.equal(verifiedPrivacy.alreadyApplied, false, 'First privacy status transition is applied');
+    const verifiedReplay = await call(manager, privacyPath, privacyTransition, 200);
+    assert.equal(verifiedReplay.alreadyApplied, true, 'Privacy status transition replay is idempotent');
+    await call(manager, privacyPath, { ...privacyTransition, status: 'in_review' }, 409);
+    await call(manager, privacyPath, { requestKey: randomUUID(), id: foreignPrivacy.id, status: 'verified' }, 404);
+    const privacyReadback = await call(manager, privacyPath, undefined, 200);
+    const verifiedReadback = privacyReadback.requests.find(row => row.id === privacyCreated.id);
+    assert.equal(verifiedReadback?.status, 'verified', 'Privacy status is persisted');
+    assert.deepEqual(verifiedReadback?.events.map(row => row.status), ['received', 'verified'],
+      'Privacy status history is returned in order');
+    assert.ok(verifiedReadback?.events.every(row => row.actorDisplayName === 'UAT admin' && row.actorRole === 'Admin'),
+      'Privacy history presents the authorized actor name and role');
+    assert.ok(verifiedReadback?.events.every(row => !Object.hasOwn(row, 'actor_user_id')),
+      'Privacy API does not expose raw actor UUIDs to the client');
+    const privacyAudit = await admin.from('communication_privacy_request_events')
+      .select('actor_user_id,status').eq('tenant_id', tenant).eq('request_id', privacyCreated.id).order('created_at').order('id');
+    assert.equal(privacyAudit.error, null, 'Privacy request audit read');
+    assert.deepEqual(privacyAudit.data.map(row => row.status), ['received', 'verified'],
+      'Denied and replayed privacy operations do not duplicate audit events');
+    assert.ok(privacyAudit.data.every(row => row.actor_user_id === manager.uid), 'Privacy audit records the authorized operator');
     console.log('Academic, Alumni and Communication UAT passed with isolated synthetic tenants.');
   } catch (error) { failure = error; }
   finally {
@@ -289,3 +373,4 @@ main().catch(error => {
     .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]').slice(0, 240));
   process.exitCode = 1;
 });
+

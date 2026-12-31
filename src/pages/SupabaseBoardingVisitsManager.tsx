@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { ERPEmptyState, ERPErrorState, ERPLoadingState } from "../components/ERPDesignSystem";
 import { useAuth } from "../contexts/AuthContext";
 import { normalizeTenantTimeZone, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
@@ -25,7 +26,7 @@ export function SupabaseBoardingVisitsManager() {
   const pending = useRef<{ fingerprint: string; id: string } | null>(null);
   const reload = useCallback(async () => { setData(await listGuardianVisits()); }, []);
   useEffect(() => { let active = true;
-    listGuardianVisits().then(d => { if (active) setData(d); }).catch(e => { if (active) setError(e.message); });
+    listGuardianVisits().then(d => { if (active) setData(d); }).catch(e => { if (active) setError(toERPUserMessage(e, "Daftar kunjungan belum dapat dimuat.")); });
     return () => { active = false; };
   }, []);
   async function mutate(payload: object, visitId?: string) {
@@ -38,7 +39,7 @@ export function SupabaseBoardingVisitsManager() {
       pending.current = null; setRejectId(""); setReason("");
       if (!visitId) { setNames([""]); setStart(""); setEnd(""); setStudent(""); setSpaceId(""); }
       await reload();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(toERPUserMessage(e, "Permintaan kunjungan belum dapat disimpan.")); } finally { setBusy(false); }
   }
   async function saveSpace() {
     const payload = { id: spaceDraft.id || null, name: spaceDraft.name.trim(), capacity: Number(spaceDraft.capacity), active: spaceDraft.active };
@@ -48,13 +49,13 @@ export function SupabaseBoardingVisitsManager() {
     try {
       await saveVisitSpace({ ...payload, clientRequestId: spaceRequest.current.id });
       spaceRequest.current = null; setSpaceDraft({ name: "", capacity: "", active: true }); await reload();
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setError(toERPUserMessage(e, "Ruang kunjungan belum dapat disimpan.")); } finally { setBusy(false); }
   }
   const format = (date: string) => new Intl.DateTimeFormat("id-ID", { timeZone: zone, dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
   return <section className="space-y-5">
     <header><h2 className="text-xl font-semibold">Kunjungan Wali</h2>
       <p className="text-sm text-slate-500">Jadwal kunjungan santri dan persetujuan petugas.</p></header>
-    {error && <ERPErrorState description={error} action={<button className={field} onClick={() => { setError(""); void reload().catch(e => setError(e.message)); }}>Muat ulang</button>} />}
+    {error && <ERPErrorState description={error} action={<button className={field} onClick={() => { setError(""); void reload().catch(e => setError(toERPUserMessage(e, "Daftar kunjungan belum dapat dimuat."))); }}>Muat ulang</button>} />}
     {!data && !error && <ERPLoadingState label="Memuat kunjungan…" />}
     {data && canRequest && <form className="space-y-3 rounded-xl border border-slate-500/40 p-4" onSubmit={e => {
       e.preventDefault();

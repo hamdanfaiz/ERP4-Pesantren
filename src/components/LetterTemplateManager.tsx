@@ -3,6 +3,7 @@ import { listLetterTemplates, listLetterTemplateHistory, saveLetterTemplate, typ
 import { useReportLetterhead } from "../hooks/useReportLetterhead";
 import { LetterPrintPreview } from "./LetterPrintPreview";
 import { LETTER_TEMPLATE_FIELDS, invalidLetterTemplateFields } from "../lib/documentLetterTemplateFields";
+import { toERPUserMessage } from "../utils/userMessages";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
 const button = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-700 disabled:opacity-50";
@@ -33,7 +34,7 @@ export function LetterTemplateManager() {
   useEffect(() => {
     let active = true;
     listLetterTemplates().then(rows => { if (active) setTemplates(rows); })
-      .catch(cause => { if (active) setError(cause.message); }).finally(() => { if (active) setBusy(false); });
+      .catch(cause => { if (active) setError(toERPUserMessage(cause, "Daftar templat belum dapat dimuat.")); }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, []);
   useEffect(() => {
@@ -62,7 +63,7 @@ export function LetterTemplateManager() {
       setDraft({ ...draft, version: result.version }); pending.current = undefined;
       setNotice("Versi templat berhasil disimpan.");
       try { await refresh(); } catch { setError("Templat tersimpan, tetapi daftar belum dapat dimuat ulang."); }
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Templat belum dapat disimpan."); }
+    } catch (cause) { setError(toERPUserMessage(cause, "Templat belum dapat disimpan.")); }
     finally { setBusy(false); }
   }
   return <details className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">

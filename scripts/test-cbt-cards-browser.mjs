@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -30,6 +30,7 @@ if (process.platform === "linux" && process.env.CI) args.unshift("--no-sandbox")
 const browser = spawn(chrome, args, { windowsHide: true, stdio: "ignore" });
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 let socket;
+let testError;
 try {
   const active = path.join(profile, "DevToolsActivePort");
   for (let i = 0; i < 150 && !existsSync(active); i++) await delay(200);
@@ -62,9 +63,32 @@ try {
   await delay(100);
   assert.equal(await evaluate("!!document.querySelector('#cbt-participant-cards-print')"), false);
   console.log("Uji cetak kartu peserta CBT pada browser lulus.");
+} catch (error) {
+  testError = error;
 } finally {
-  socket?.close(); browser.kill(); await new Promise(resolve => server.close(resolve)); await delay(700);
+  socket?.close();
+  const browserExit = new Promise(resolve => {
+    if (browser.exitCode !== null || browser.signalCode !== null) resolve();
+    else browser.once("exit", resolve);
+  });
+  if (process.platform === "win32" && browser.pid) {
+    // Chromium browsers spawn child processes that can keep the temporary
+    // profile locked after killing only the initial process.
+    const stopped = spawnSync("taskkill.exe", ["/PID", String(browser.pid), "/T", "/F"], { windowsHide: true, encoding: "utf8" });
+    if (stopped.error) console.warn(`Could not stop browser process tree: ${stopped.error.message}`);
+    await Promise.race([browserExit, delay(5000)]);
+  } else {
+    browser.kill();
+    await Promise.race([browserExit, delay(5000)]);
+  }
+  await new Promise(resolve => server.close(resolve)); await delay(700);
   assert.equal(path.dirname(path.resolve(profile)), path.resolve(tmpdir()));
   assert.ok(path.basename(profile).startsWith("erp4-cards-browser-"));
-  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch (error) {
+    if (testError) console.warn(`Temporary browser profile cleanup also failed: ${error.message}`);
+    else throw error;
+  }
+  if (testError) throw testError;
 }

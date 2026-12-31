@@ -3,11 +3,11 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
 import { createClient } from "@supabase/supabase-js";
-import { getSupabaseTestEnvironment } from "./supabase-test-environment.mjs";
+import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from "./supabase-test-environment.mjs";
 import { isolateSyntheticTenantFixture } from "./synthetic-tenant-fixture.mjs";
 
 const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({ allowStagingWrites: true });
-assert.equal(target, "staging");
+assertSyntheticUatTarget(target, url);
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, serviceKey, options);
 const tenantIds = [], userIds = [];
@@ -99,7 +99,7 @@ try {
   const reverse = await mutate("payroll-mutations", maker, { action: "reverse", runId: run, journalId: first.id, date: "2027-02-02" });
   await mutate("mutations", reviewer, { action: "post_journal", id: reverse.id });
   assert.equal((await snap(maker)).components.find(c => c.component === "net").settled, "0");
-  console.log("UAT VQE pelunasan penggajian, akses tenant, idempotensi, batas dan pembalikan lulus.");
+  console.log("UAT sintetis pelunasan penggajian, akses tenant, idempotensi, batas dan pembalikan lulus.");
 } finally {
   server?.kill();
   await isolateSyntheticTenantFixture(admin, { tenantIds, userIds });

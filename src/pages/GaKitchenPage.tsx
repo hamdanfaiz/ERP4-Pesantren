@@ -6,7 +6,7 @@ const Kitchen = lazy(() => import("../components/GaKitchenWorkspace").then(modul
 
 export function GaKitchenPage() {
   const { role, user } = useAuth();
-  if (!canOpenKitchen(role, user?.modulePermissions)) return <p role="alert">Akses Dapur & Katering dibatasi.</p>;
+  if (!canOpenKitchen(role, user?.modulePermissions)) return <p role="alert">Akses modul Kitchen dibatasi.</p>;
   return <section className="mx-auto max-w-7xl space-y-6">
     <header className="border-b border-slate-200 pb-5 dark:border-slate-800">
       <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Kitchen</h1>

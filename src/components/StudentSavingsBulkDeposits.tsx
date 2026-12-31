@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { useAuth } from "../contexts/AuthContext";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 
@@ -31,7 +32,7 @@ export function StudentSavingsBulkDeposits({ entity, programs, call, onSaved }: 
     setLoading(true); setStudents([]); setAmounts({}); setError("");
     call("/class-options", { entity, classId: classId || null }).then(result => {
       if (active) { setClasses(result.classes || []); setStudents(result.students || []); }
-    }).catch(e => { if (active) setError(e.message); })
+    }).catch(e => { if (active) setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [entity, classId, call]);
@@ -51,7 +52,7 @@ export function StudentSavingsBulkDeposits({ entity, programs, call, onSaved }: 
       await call("/bulk-deposits", { requestId: lease.requestId, payload });
       lease.clear(); setAmounts({}); setReference(""); setNotice("Setoran berhasil diajukan untuk persetujuan.");
       try { await onSaved(); } catch { setError("Setoran tersimpan. Muat ulang daftar untuk melihat perubahan."); }
-    } catch (e: any) { setError(e.message); } finally { setSaving(false); }
+    } catch (e: any) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setSaving(false); }
   }
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
     <h4 className="font-semibold">Setoran sekaligus per kelas</h4>

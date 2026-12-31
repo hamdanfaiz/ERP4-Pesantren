@@ -3,15 +3,19 @@ import { Bell } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { getAccessToken } from "../authSession";
 import { isRolePermissionAllowed } from "../rbac";
-import { projectHeaderNotifications, type HeaderNotification } from "../lib/headerNotifications";
+import { hasPendingCounselingConsent, projectHeaderNotifications, type HeaderNotification } from "../lib/headerNotifications";
 
-export function HeaderNotifications({ onOpenCommunication }: { onOpenCommunication: () => void }) {
+export function HeaderNotifications({ onOpenCommunication, onOpenCounselingConsent }: {
+  onOpenCommunication: () => void;
+  onOpenCounselingConsent: () => void;
+}) {
   const { user, role } = useAuth();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [items, setItems] = useState<HeaderNotification[]>([]);
   const [billReminders, setBillReminders] = useState<{ id: string; scheduled_at: string; read_at: string | null }[]>([]);
+  const [counselingConsentPending, setCounselingConsentPending] = useState(false);
   const [reading, setReading] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const canAnnouncements = isRolePermissionAllowed(role, "communication.tab.announcements", user?.modulePermissions);
@@ -21,6 +25,8 @@ export function HeaderNotifications({ onOpenCommunication }: { onOpenCommunicati
   const canBills = role === "Walisantri"
     && isRolePermissionAllowed(role, "finance.tab.bills", user?.modulePermissions)
     && isRolePermissionAllowed(role, "finance.field.student-billing", user?.modulePermissions);
+  const canCounselingConsent = isRolePermissionAllowed(role, "boarding.tab.counseling-consent", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "boarding.action.respond-counseling-consent", user?.modulePermissions);
 
   useEffect(() => {
     if (!open) return;
@@ -37,12 +43,13 @@ export function HeaderNotifications({ onOpenCommunication }: { onOpenCommunicati
   }, [open]);
 
   useEffect(() => {
-    if (!open || !user?.uid || (!canAnnouncements && !canMessages && !canBills)) return;
+    if (!open || !user?.uid || (!canAnnouncements && !canMessages && !canBills && !canCounselingConsent)) return;
     const controller = new AbortController();
     setLoading(true);
     setFailed(false);
     setItems([]);
     setBillReminders([]);
+    setCounselingConsentPending(false);
     const load = async () => {
       const token = await getAccessToken();
       if (!token) throw new Error("Sesi berakhir");
@@ -58,24 +65,28 @@ export function HeaderNotifications({ onOpenCommunication }: { onOpenCommunicati
         const data = await response.json();
         return Array.isArray(data[field]) ? data[field] : [];
       };
-      const [announcements, messages, reminders] = await Promise.allSettled([
+      const [announcements, messages, reminders, counselingRequests] = await Promise.allSettled([
         canAnnouncements ? read("/api/communication/announcements", "announcements") : Promise.resolve([]),
         canMessages ? read("/api/communication/ops", "messages") : Promise.resolve([]),
         canBills ? read("/api/finance/my-bill-reminders", "reminders", true) : Promise.resolve([]),
+        canCounselingConsent ? read("/api/boarding/counseling/consent-requests", "requests", true) : Promise.resolve([]),
       ]);
       if (controller.signal.aborted) return;
-      setFailed(announcements.status === "rejected" || messages.status === "rejected" || reminders.status === "rejected");
+      setFailed(announcements.status === "rejected" || messages.status === "rejected"
+        || reminders.status === "rejected" || counselingRequests.status === "rejected");
       if (reminders.status === "fulfilled") setBillReminders(reminders.value.filter((value): value is { id: string; scheduled_at: string; read_at: string | null } =>
         !!value && typeof value === "object" && typeof (value as any).id === "string" && typeof (value as any).scheduled_at === "string"));
       setItems(projectHeaderNotifications(
         announcements.status === "fulfilled" ? announcements.value : [],
         messages.status === "fulfilled" ? messages.value : [], user.uid, canAcknowledge,
       ));
+      setCounselingConsentPending(counselingRequests.status === "fulfilled"
+        && hasPendingCounselingConsent(counselingRequests.value, role));
     };
     void load().catch(() => { if (!controller.signal.aborted) setFailed(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [open, user?.uid, user?.tenantId, canAnnouncements, canMessages, canAcknowledge, canBills]);
+  }, [open, user?.uid, user?.tenantId, canAnnouncements, canMessages, canAcknowledge, canBills, canCounselingConsent, role]);
 
   async function markBillRead(id: string) {
     setReading(id);
@@ -88,7 +99,7 @@ export function HeaderNotifications({ onOpenCommunication }: { onOpenCommunicati
       setBillReminders(old => old.map(item => item.id === id ? { ...item, read_at: new Date().toISOString() } : item));
     } catch { setFailed(true); } finally { setReading(null); }
   }
-  if (!user || (!canAnnouncements && !canMessages && !canBills)) return null;
+  if (!user || (!canAnnouncements && !canMessages && !canBills && !canCounselingConsent)) return null;
   return <div ref={container} className="relative">
     <button type="button" aria-label="Notifikasi" aria-expanded={open} aria-controls="header-notifications"
       title="Notifikasi" onClick={() => setOpen(value => !value)}
@@ -100,7 +111,8 @@ export function HeaderNotifications({ onOpenCommunication }: { onOpenCommunicati
       <div className="max-h-80 overflow-y-auto" aria-live="polite">
         {loading ? <p className="p-4 text-sm text-slate-500">Memuat notifikasi…</p> : <>
           {failed && <p className="p-4 text-sm text-amber-600 dark:text-amber-400">Sebagian notifikasi belum dapat dimuat.</p>}
-          {!failed && items.length === 0 && billReminders.length === 0 && <p className="p-4 text-sm text-slate-500">Belum ada notifikasi.</p>}
+          {!failed && items.length === 0 && billReminders.length === 0 && !counselingConsentPending
+            && <p className="p-4 text-sm text-slate-500">Belum ada notifikasi.</p>}
           {billReminders.map(item => <div key={item.id} className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
             <div className="flex items-center gap-2 text-xs text-slate-500">Tagihan
               {!item.read_at && <span className="h-2 w-2 rounded-full bg-emerald-500" aria-label="Belum dibaca" />}</div>
@@ -109,6 +121,12 @@ export function HeaderNotifications({ onOpenCommunication }: { onOpenCommunicati
             {!item.read_at && <button type="button" disabled={reading !== null} onClick={() => { void markBillRead(item.id); }}
               className="mt-2 text-sm font-semibold text-emerald-600 hover:underline dark:text-emerald-400">Tandai dibaca</button>}
           </div>)}
+          {counselingConsentPending && <div className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+            <div className="text-xs text-slate-500">Persetujuan Konseling · perlu ditanggapi</div>
+            <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">Ada permintaan sesi konseling yang menunggu tanggapan Anda.</p>
+            <button type="button" onClick={() => { setOpen(false); onOpenCounselingConsent(); }}
+              className="mt-2 text-sm font-semibold text-emerald-600 hover:underline dark:text-emerald-400">Tinjau persetujuan</button>
+          </div>}
           {items.map(item => <div key={item.key} className="border-b border-slate-100 px-4 py-3 last:border-b-0 dark:border-slate-800">
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <span>{item.kind === "announcement" ? "Pengumuman" : "Pesan langsung"}</span>

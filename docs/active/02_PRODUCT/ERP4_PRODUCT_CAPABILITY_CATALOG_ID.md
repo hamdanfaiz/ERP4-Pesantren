@@ -1,6 +1,6 @@
 # ERP4 Pesantren — Katalog kemampuan produk
 
-Edisi 25 Desember 2026. Baseline source `main`: `aaed8be5f4ecc242a76fa5e719b62e3e4178857e`. Referensi penyusunan website, brosur, poster, dan konten media sosial. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
+Edisi 28 Desember 2026. Source kandidat PR #623; kode fungsional yang dijelaskan berada pada head `62b7cce3a20395069a95fc8f34954ce540bc80f7`. Referensi penyusunan website, brosur, poster, dan konten media sosial. PR masih draft dan belum masuk `main`; fitur di bawah yang berasal dari PR hanya boleh dipakai untuk demo setelah build dan alurnya diverifikasi. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
 
 ## Status untuk materi publik
 
@@ -82,9 +82,9 @@ Sumber `src/server/supabaseBoardingPermits.ts`, `src/server/supabaseBoardingAtte
 
 ### Perpustakaan
 
-Kelola katalog, eksemplar, pinjaman, pengembalian dan koleksi digital. Petugas mencatat sirkulasi dengan identitas anggota dan aset koleksi. Akses berkas digital mengikuti izin.
+Kelola katalog, eksemplar, pinjaman, pengembalian dan koleksi digital. Petugas mencatat sirkulasi dengan identitas anggota dan aset koleksi. Akses berkas digital mengikuti izin. Jika lembaga mengaktifkannya, sistem menghitung denda dari tarif harian, masa toleransi, batas maksimum, dan jenis tagihan Keuangan yang dipilih. Nilai denda dicatat saat buku dikembalikan; Admin menerbitkan tagihannya secara terpisah, lalu pembayaran memakai alur Keuangan yang sudah ada. Penilaian tidak otomatis membuat pembayaran atau jurnal.
 
-Sumber `src/server/supabaseLibrary.ts`, `src/server/supabaseLibraryAssets.ts`, `src/pages/SupabaseLibraryManager.tsx`.
+Sumber `src/server/supabaseLibrary.ts`, `src/server/supabaseLibraryAssets.ts`, `src/pages/SupabaseLibraryManager.tsx`, dan `supabase/migrations/20270919000000_library_fine_assessment_and_finance_link.sql`.
 
 ### Finance
 
@@ -118,7 +118,7 @@ Sumber `src/server/supabaseGeneralAffairs.ts`, `src/pages/SupabaseGeneralAffairs
 
 ### Kitchen
 
-Kelola bahan makanan, resep, rencana menu, kebutuhan bahan dan produksi. Laporan kebutuhan membandingkan rencana dengan stok dan menunjukkan kekurangan. Produksi yang dicatat memengaruhi stok sesuai alurnya. Pemindahan bahan dari Facilities memerlukan klasifikasi dan izin kedua ruang kerja.
+Kelola bahan makanan, resep, rencana menu, kebutuhan bahan dan produksi. Laporan kebutuhan membandingkan rencana dengan stok dan menunjukkan kekurangan. Produksi yang dicatat memengaruhi stok sesuai alurnya. Resep dapat mencatat alergen yang diketahui dan status peninjauan manual. Sistem tidak mencocokkan resep dengan kebutuhan diet per santri atau memverifikasi kandungan maupun kontaminasi silang. Pemindahan bahan dari Facilities memerlukan klasifikasi dan izin kedua ruang kerja.
 
 Sumber `src/pages/GaKitchenPage.tsx`, [panduan Kitchen](../10_MODULES/KITCHEN_STOCK_AND_CARD_ARTWORK.md), [perencanaan dapur](../10_MODULES/GA_KITCHEN_PLANNING.md).
 
@@ -160,9 +160,9 @@ Sumber `src/server/supabaseCrm.ts`, `src/pages/SupabaseCrmManager.tsx`, [panduan
 
 ### Komunikasi
 
-Siapkan pengumuman, penerima dan jadwal penerbitan. Petugas dapat meninjau status yang tersedia pada kanal terkait. Pengiriman email atau pesan eksternal memerlukan penyedia aktif, persetujuan penerima dan penanganan kegagalan.
+Siapkan pengumuman, penerima dan jadwal penerbitan. Petugas dapat meninjau status yang tersedia pada kanal terkait. Modul juga menyediakan Bantuan & Helpdesk: pengguna mengirim tiket, petugas mengubah status, dan riwayat menampilkan urutan perubahan serta nama dan peran petugas dalam tenant sesuai izin. Pengiriman email atau pesan eksternal memerlukan penyedia aktif, persetujuan penerima dan penanganan kegagalan. UAT Helpdesk yang tercatat menggunakan data sintetis pada CI lokal; uji operasional lembaga di hosting masih diperlukan.
 
-Sumber `src/server/communicationAnnouncements.ts`, `src/server/communicationEmail.ts`, `src/server/openWaGateway.ts`.
+Sumber `src/server/communicationAnnouncements.ts`, `src/server/communicationEmail.ts`, `src/server/openWaGateway.ts`, `src/server/communicationOps.ts`, `src/pages/SupabaseCommunicationHub.tsx`.
 
 ### Dokumen digital dan surat
 
@@ -220,7 +220,7 @@ Sumber [panduan pengadaan](../10_MODULES/PROCUREMENT.md), [alur pengadaan](../10
 
 ### Integrasi pembayaran
 
-Pada instalasi yang dikonfigurasi, petugas dapat meninjau pembayaran Virtual Account dan mencocokkan hasilnya dengan tagihan. Simulator membantu demonstrasi tanpa menghubungi bank. Penyedia pembayaran memerlukan perjanjian, kredensial server dan verifikasi notifikasi.
+Adapter Midtrans dan simulator Virtual Account tersedia di source, tetapi provider nyata dan menu gateway dikeluarkan dari rilis awal. Pembayaran pada rilis awal memakai alur Finance manual. Integrasi provider memerlukan keputusan tahap, perjanjian, kredensial server, uji sandbox dan verifikasi notifikasi sebelum dapat ditawarkan.
 
 Sumber `src/server/financePaymentGateway.ts`, `src/server/midtransVirtualAccount.ts`, [panduan pembayaran](../10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md).
 
@@ -307,9 +307,9 @@ Gunakan tangkapan layar dari versi yang telah diuji dan data sintetis. Periksa u
 
 ## 7. Batas ketersediaan dan verifikasi
 
-Pembaruan 24 Desember 2026: PR #628 menghubungkan PO yang diterima dengan rancangan utang pemasok Accounting. CI untuk build, database/pgTAP/UAT sintetis dan replay migrasi sintetis lulus pada [run database](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51682056358) dan [run replay](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/51682056385). Ini bukan bukti penerimaan akuntan, UAT lembaga, maupun penerapan ke staging atau Production.
+Pembaruan 28 Desember 2026: PR #623 melanjutkan Accounting, dokumen/cetakan, operasi, navigasi dan RBAC, serta menambahkan alur konseling privat sesuai keputusan kebijakan lembaga dan riwayat Helpdesk. CI kode fungsional head `62b7cce` lulus untuk database/API/pgTAP, browser UAT, frontend build/Firebase guard dan NPM pada [run 52248442197](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52248442197); replay migrasi sintetis lulus pada [run 52248442181](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52248442181). Head dokumentasi `4a78fd6` juga lulus CI penuh pada [run 52255510699](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52255510699) dan replay pada [run 52255510733](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/52255510733). UAT CI memakai database lokal terisolasi dan data sintetis; ini bukan bukti UAT Hostinger/VQE atau penerimaan lembaga.
 
-Katalog ini diselaraskan dengan source dan dokumentasi pada `main` commit `a35b04b3a6743f0c9fdda54b2e9db61e0e8082cf` per 24 Desember 2026. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan uji penerimaan. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) dan [bukti V2](../00_PRODUCT/V2_ACCEPTANCE_EVIDENCE_2026-12-22.md).
+Katalog ini diselaraskan dengan kode fungsional PR #623 pada head `62b7cce3a20395069a95fc8f34954ce540bc80f7` per 28 Desember 2026. PR masih draft dan belum di-merge. Bukti source menunjukkan jalur implementasi, bukan kesiapan setiap instalasi. Ketersediaan bergantung pada konfigurasi, migrasi, izin, data prasyarat dan UAT. Lihat [register penerimaan](../00_PRODUCT/V2_ACCEPTANCE_REGISTER.md) serta [pembaruan bukti 28 Desember](../00_PRODUCT/V2_ACCEPTANCE_UPDATE_2026-12-28.md).
 
 Penyedia pembayaran, email dan pesan eksternal memerlukan kredensial serta persetujuan masing-masing. Mode luring, perangkat gerbang, OCR, sertifikasi dan analitik prediktif perlu verifikasi ruang lingkup sebelum dijanjikan kepada pelanggan. Fitur yang masih menjadi kandidat tercatat dalam [PRD V2](PRD_V2_COMPETITIVE_GAP.md).
 
@@ -320,7 +320,7 @@ Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi p
 | Area | Dasar yang sudah ada | Pengembangan yang dapat direncanakan | Syarat sebelum ditawarkan |
 |---|---|---|---|
 | Pengingat lintas kanal | Pengingat tagihan, pengumuman, riwayat email dan jalur pesan tersedia. | Preferensi penerima per kanal, penjadwalan, status gagal dan pengiriman ulang lintas kanal. | Pilih kanal resmi, persetujuan penerima dan uji pengiriman tanpa duplikasi. |
-| Pembayaran tambahan | Adapter Virtual Account dan alur rekonsiliasi tersedia. | Tambah penyedia atau metode pembayaran sesuai kebutuhan lembaga. | Perjanjian penyedia, uji sandbox, verifikasi notifikasi dan rekonsiliasi. |
+| Pembayaran tambahan | Adapter Virtual Account ada di source, tetapi gateway provider dan simulator tidak ditawarkan pada rilis awal. Alur pembayaran manual Finance tetap tersedia. | Pertimbangkan integrasi provider pada tahap terpisah jika lembaga menetapkan kebutuhan dan penyedia. | Persetujuan cakupan, perjanjian penyedia, uji sandbox, verifikasi notifikasi, rekonsiliasi, dan keputusan aktivasi. |
 | Identitas dan LMS eksternal | Akun ERP4, LMS, kelas dan peserta tersedia. | SSO atau pertukaran data dengan Moodle dan penyedia identitas yang disetujui. | Sepakati pemetaan akun, peran, kelas, pencabutan akses dan penanganan konflik. |
 | Ekosistem pendidikan | Jadwal, kelas, penilaian dan alur publikasi rapor tersedia. | Perluasan sinkronisasi peserta dan perubahan jadwal lintas sistem. | Uji perubahan jadwal, penugasan pengajar dan konsistensi peserta. |
 | Ujian dan perangkat | Bank soal, penugasan serta penyimpanan jawaban CBT tersedia. | Dukungan perangkat atau jaringan lokal untuk kebutuhan ujian tertentu. | Tentukan perangkat, kapasitas, keamanan dan skenario putus sambung. |
@@ -346,3 +346,4 @@ Bagian ini dapat digunakan untuk halaman **Arah pengembangan** atau presentasi p
 “ERP4 Pesantren dikembangkan bertahap mengikuti kebutuhan lembaga. Peta jalan V2 mencakup penyempurnaan pengadaan, konseling dengan perlindungan akses, pelaporan terjadwal, integrasi sistem dan perangkat, serta operasi tanpa jaringan yang aman. Setiap kemampuan akan melalui penetapan kebijakan dan pengujian sebelum dinyatakan tersedia. Hubungi pengelola untuk melihat demo fitur yang sudah siap dan membahas kebutuhan berikutnya.”
 
 Rujukan ruang lingkup dan keputusan terdapat pada [PRD V2](PRD_V2_COMPETITIVE_GAP.md) serta [Goal V2](../00_PRODUCT/GOAL_V2_COMPETITIVE_ADVANCEMENT.md). Gunakan status kandidat pada materi promosi sampai fitur bersangkutan memiliki bukti implementasi dan penerimaan.
+

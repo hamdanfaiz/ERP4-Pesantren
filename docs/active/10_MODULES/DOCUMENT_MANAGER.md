@@ -35,7 +35,7 @@ UAT tersebut membuktikan satu alur dokumen sintetis pada tenant staging. UAT ini
 
 ## Batas fitur dan tindak lanjut
 
-- Tab **Pemindai OCR** saat ini hanya menampilkan lampiran PDF untuk ditelaah dan diunduh secara manual. Ekstraksi teks atau metadata otomatis belum tersedia. Tidak ada layanan Gemini atau endpoint OCR aktif yang dibuktikan oleh implementasi ini.
+- Bagian **Berkas PDF** hanya menampilkan lampiran PDF untuk ditelaah dan diunduh sesuai hak akses. Ekstraksi teks atau metadata otomatis belum tersedia. Tidak ada layanan OCR aktif yang dibuktikan oleh implementasi ini.
 - Alur persetujuan saat ini mencatat status workflow. Tanda tangan digital kriptografis dan stempel QR belum dibuktikan tersedia; status “Disetujui” tidak boleh dipasarkan sebagai tanda tangan digital.
 - Jika OCR otomatis akan dibuat, tim backend perlu menyepakati layanan pemrosesan, metadata hasil, persetujuan koreksi oleh operator, perlindungan berkas berisi identitas, serta retensi dan penghapusan hasil.
 - Jika tanda tangan digital/QR diperlukan, itu perlu menjadi fungsi tersendiri dengan identitas penanda tangan, bukti persetujuan, waktu, validasi, serta audit yang dapat diverifikasi.

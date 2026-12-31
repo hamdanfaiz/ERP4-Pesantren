@@ -1,17 +1,38 @@
-# Demo Data Injection (Smart Inject)
+# Data Uji Sintetis dan Demo Data
 
-## Overview
-Fungsionalitas "Inject Demo Data" telah direplikasi dan ditambahkan khusus pada dua modul krusial di jalur penerimaan, yaitu PPDB Digital (`PPDBManager.tsx`) dan CBT Seleksi Masuk (`CBTManager.tsx`).
-Tombol ini memungkinkan pengujian alur data dengan meng-generate data-data dummy (Mock Data) secara seketika dan menuliskannya menggunakan `writeBatch` ke Firestore di collection `candidates`.
+## Status
 
-## Implementation Details
-1. **Mock Data Source:** Keduanya mengacu pada utility file sentral `src/data/mockDataFactory.ts` dengan function `generateMockData()`. Data untuk seleksi ini menggunakan key `.candidates`.
-2. **PPDB Manager Integration:** 
-   - Button "Inject Demo" diletakkan berdampingan dengan fungsi "Smart Allocate" dan "Add Candidate".
-   - Metode `handleInjectDemoData` memanggil `writeBatch` dan mengiterasi semua mock candidate dengan chunk size limit Firestore (maksimum 500 per batch).
-3. **CBT Manager Integration:**
-   - Button "Inject Demo" diletakkan di sebelah tombol "New Session".
-   - Secara fungsional setara dengan PPDB Manager untuk memastikan konsistensi pengujian. Hal ini memastikan UI Calendar dan Session assignment otomatis terisi oleh pendaftar yang memiliki parameter stage `Entry Exam`.
+Petunjuk lama tentang tombol **Inject Demo** di PPDB/CBT dan penulisan `writeBatch` ke Firestore sudah usang. Petunjuk tersebut tidak menggambarkan aplikasi aktif dan jangan digunakan untuk mengisi tenant.
 
-## User Experience Highlight
-Tombol menampilkan state `isInjecting` ketika sedang mengirimkan network request untuk mencegah duplikasi (double-click) dan menampilkan alert notifikasi native ketika dataset berhasil masuk atau gagal di-inject.
+- `src/pages/PPDBManager.tsx` meneruskan layar PPDB ke `SupabasePpdbManager`.
+- `src/pages/CBTManager.tsx` meneruskan layar CBT ke `SupabaseCBTManager`.
+- `src/firebaseFirestoreDisabled.ts` menolak seluruh operasi database Firestore, termasuk `writeBatch`.
+- `src/data/mockDataFactory.ts` adalah generator lama yang tidak dipakai oleh layar PPDB/CBT aktif. Jangan menghubungkannya ke database aktif.
+
+Saat ini belum ada tombol produk untuk mengisi demo data lintas modul secara massal. Uji otomatis menyiapkan data sintetisnya sendiri pada Supabase lokal yang terisolasi; data tersebut tidak otomatis muncul di preview Hostinger atau tenant lain.
+
+## Uji otomatis lokal
+
+Runner integrasi pada `.github/workflows/supabase-db-tests.yml` menjalankan migrasi dan skenario HTTP terhadap Supabase lokal. Runner membuat tenant dan pengguna sintetis, memeriksa simpan-baca, izin, isolasi tenant, serta alur modul yang dicakup. `scripts/synthetic-tenant-fixture.mjs` mengisolasi fixture pengguna/tenant setelah pengujian bila jejak audit append-only membuat penghapusan fisik tidak aman.
+
+Daftar cakupan dan batas bukti terbaru ada di [Register penerimaan Goal V2](active/00_PRODUCT/V2_ACCEPTANCE_REGISTER.md). CI hijau membuktikan hanya skenario yang dijalankan pada database lokal; CI bukan seed untuk penggunaan manual dan tidak membuktikan UAT pada Hostinger.
+
+## Data untuk UAT manual
+
+Untuk membuat data terlihat pada preview, gunakan formulir dan alur modul yang sudah tersedia setelah versi aplikasi serta migrasi database cocok. Data harus sintetis, memakai identitas `example.invalid`, berada di tenant UAT yang ditetapkan, dan tidak mengandung data pribadi sungguhan. Jangan menjalankan skrip fixture otomatis dengan URL staging atau Production.
+
+Dataset lintas modul untuk UAT manual belum tersedia sebagai satu paket yang teruji. Sebelum paket tersebut dibuat, tiap relasi harus dibuat melalui alur resmi modul agar foreign key, nomor otomatis, audit, dan izin tetap berlaku. Catat siapa yang membuat fixture, skenario yang dicakup, dan cara menonaktifkannya. Jangan menghapus fixture dengan SQL langsung jika ada relasi atau jejak audit.
+
+## Syarat paket demo lintas modul
+
+Paket demo baru hanya boleh ditambahkan setelah cakupan tenant, peran pembuat, modul yang diisi, relasi, idempotensi, dan pembersihan/isolasi ditentukan. Pelaksanaannya harus:
+
+1. menolak target selain Supabase lokal atau tenant UAT yang secara eksplisit diizinkan;
+2. memakai API tenant-scoped dan aturan validasi aplikasi, bukan menulis tabel sembarang;
+3. memakai namespace serta identitas sintetis yang mudah dikenali dan tidak bertabrakan dengan data lain;
+4. dapat diulang tanpa menggandakan record atau saldo;
+5. memverifikasi relasi, akses lintas tenant, dan efek transaksi sebelum menyatakan berhasil; dan
+6. menonaktifkan fixture dengan aman bila penghapusan akan merusak audit atau referensi.
+
+Sampai seluruh syarat tersebut diuji, tidak ada injeksi demo massal ke VQE maupun Production.
+

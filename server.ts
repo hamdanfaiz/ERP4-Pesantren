@@ -69,6 +69,7 @@ import {
   listCommunicationOps,
   transitionCommunicationDirectMessage,
   transitionCommunicationTicket,
+  assignCommunicationTicket,
   upsertCommunicationTemplate,
   listCommunicationPrivacyRequests,
   recordCommunicationPrivacyRequest,
@@ -167,10 +168,14 @@ import {
 } from "./src/server/supabaseAlumni";
 import {
   checkoutSupabaseLibraryBook,
+  issueSupabaseLibraryFine,
+  listSupabaseLibraryFineManagement,
   listSupabaseLibrarySnapshot,
   returnSupabaseLibraryBook,
+  saveSupabaseLibraryFinePolicy,
   SupabaseLibraryError,
   upsertSupabaseLibraryBook,
+  waiveSupabaseLibraryFine,
 } from "./src/server/supabaseLibrary";
 import {
   createSupabaseLibraryDigitalAssetDownloadUrl,
@@ -392,11 +397,17 @@ import { ERP_BUDGET_VIEWS, getFinanceBudgetReadAccess, projectFinanceBudgetFinan
 import { getLaundryVisibleTabIds, hasLaundryPermission, projectLaundrySnapshotForPermissions } from "./src/server/laundryPermissions";
 import { getAlumniVisibleTabIds, hasAlumniPermission, projectAlumniCommunityEventsForPermissions, projectAlumniSnapshotForPermissions, projectAlumniTracerSnapshotForPermissions } from "./src/server/alumniPermissions";
 import { hasUserManagementPermission, projectUserManagementProfile } from "./src/server/userManagementPermissions";
+import { getUserAccessMonthlyReviewState, recordUserAccessMonthlyReview, UserAccessReviewError } from "./src/server/supabaseUserAccessReview";
 import {
+  acceptSupabasePublicMarketplaceOrderRequest,
   adjustSupabaseMarketplaceStock,
+  createSupabasePublicMarketplaceOrderRequest,
   createSupabaseMarketplaceOrder,
+  declineSupabasePublicMarketplaceOrderRequest,
+  getSupabasePublicMarketplaceCatalog,
   getSupabaseMarketplaceSnapshot,
   manageSupabaseMarketplaceProduct,
+  recordSupabasePublicMarketplaceVisit,
   SupabaseMarketplaceError,
   transitionSupabaseMarketplaceOrder,
 } from "./src/server/supabaseMarketplace";
@@ -425,9 +436,40 @@ import {
   resolveSupabaseBoardingDiscipline,
 } from "./src/server/supabaseBoardingDiscipline";
 import {
+  auditSupabaseBoardingCounselingOutputRequest,
+  appendSupabaseBoardingCounselingCorrection,
+  createSupabaseBoardingCounselingConsentRequest,
+  createSupabaseBoardingCounseling,
+  listSupabaseBoardingCounselingAccessReviews,
+  listSupabaseBoardingCounselingAccessEvents,
+  listSupabaseBoardingCounselingCorrections,
+  listSupabaseBoardingCounselingConsentRequests,
+  listSupabaseBoardingCounselingSharedSummaries,
+  listSupabaseBoardingCounselingGuardians,
+  listSupabaseBoardingCounselorCandidates,
+  listSupabaseBoardingCounseling,
+  listSupabaseBoardingCounselingAttachments,
+  listSupabaseBoardingCounselingStudents,
+  respondSupabaseBoardingCounselingConsentRequest,
+  readSupabaseBoardingCounselingAttachment,
+  recordSupabaseBoardingCounselingAccessReview,
+  setSupabaseBoardingCaseCounselors,
+  setSupabaseBoardingCounselingCaseOutputPolicy,
+  setSupabaseBoardingCounselingSharedSummary,
+  setSupabaseBoardingCounselingAttachmentsEnabled,
+  uploadSupabaseBoardingCounselingAttachment,
+} from "./src/server/supabaseBoardingCounseling";
+import {
   getSupabaseBoardingAttendance,
   setSupabaseBoardingAttendance,
 } from "./src/server/supabaseBoardingAttendance";
+import {
+  createSupabaseBoardingGateDevice,
+  importSupabaseBoardingGateEvents,
+  listSupabaseBoardingGateDevices,
+  listSupabaseBoardingGateEvents,
+  setSupabaseBoardingGateDeviceStatus,
+} from "./src/server/supabaseBoardingGateEvents";
 import {
   assignSupabaseBoardingLocationUnit,
   listSupabaseBoardingStaffAssignments,
@@ -571,6 +613,30 @@ function requireUserManagementPermission(permissionId: RolePermissionId) {
 }
 
 const publicPpdbRateBuckets = new Map<string, { startedAt: number; count: number }>();
+const publicMarketplaceRateBuckets = new Map<string, { startedAt: number; count: number }>();
+function consumePublicMarketplaceRateLimit(ip: string, action: "visit" | "request"): boolean {
+  const now = Date.now();
+  const windowMs = 15 * 60 * 1000;
+  const limit = action === "visit" ? 60 : 5;
+  const key = action + ":" + (ip || "unknown");
+  const bucket = publicMarketplaceRateBuckets.get(key);
+  if (!bucket || now - bucket.startedAt >= windowMs) {
+    if (!bucket && publicMarketplaceRateBuckets.size >= 5000) {
+      for (const [existingKey, existingBucket] of publicMarketplaceRateBuckets) {
+        if (now - existingBucket.startedAt >= windowMs) publicMarketplaceRateBuckets.delete(existingKey);
+      }
+      if (publicMarketplaceRateBuckets.size >= 5000) {
+        const oldestKey = publicMarketplaceRateBuckets.keys().next().value;
+        if (oldestKey) publicMarketplaceRateBuckets.delete(oldestKey);
+      }
+    }
+    publicMarketplaceRateBuckets.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  if (bucket.count >= limit) return false;
+  bucket.count += 1;
+  return true;
+}
 function consumePublicPpdbRateLimit(ip: string): boolean {
   const now = Date.now();
   const windowMs = 15 * 60 * 1000;
@@ -672,6 +738,16 @@ async function startServer() {
   app.set("trust proxy", resolveTrustedProxyHops(process.env));
   app.use((_req, res, next) => {
     res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
+  let dashboardLayoutDiagnosticSequence = 0;
+  app.use((req, res, next) => {
+    if (process.env.ERP4_DASHBOARD_UAT_DIAGNOSTICS === "true" && req.path === "/api/dashboard/layout") {
+      const trace = ++dashboardLayoutDiagnosticSequence;
+      (req as any).dashboardLayoutDiagnosticTrace = trace;
+      console.error("ERP4 dashboard layout request begin", trace);
+      res.once("finish", () => console.error("ERP4 dashboard layout request finished", JSON.stringify({ trace, status: res.statusCode })));
+    }
     next();
   });
   app.use((_req, res, next) => {
@@ -1049,6 +1125,7 @@ async function startServer() {
   const boardingRuntimeEnabled = String(process.env.SUPABASE_BOARDING_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingPermitsRuntimeEnabled = String(process.env.SUPABASE_BOARDING_PERMITS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingDisciplineRuntimeEnabled = String(process.env.SUPABASE_BOARDING_DISCIPLINE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
+  const boardingCounselingRuntimeEnabled = String(process.env.SUPABASE_BOARDING_COUNSELING_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingAttendanceRuntimeEnabled = String(process.env.SUPABASE_BOARDING_ATTENDANCE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingAssignmentsRuntimeEnabled = String(process.env.SUPABASE_BOARDING_ASSIGNMENTS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const boardingFacilityOpsRuntimeEnabled = String(process.env.SUPABASE_BOARDING_FACILITY_OPS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
@@ -1067,6 +1144,13 @@ async function startServer() {
   const healthcareRuntimeEnabled = String(process.env.SUPABASE_HEALTHCARE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const generalAffairsRuntimeEnabled = String(process.env.SUPABASE_GA_ASSETS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const marketplaceRuntimeEnabled = String(process.env.SUPABASE_MARKETPLACE_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
+  const getPublishedPublicMarketplaceTenant = async () => {
+    const tenant = String(process.env.PUBLIC_PORTAL_TENANT_ID || "").trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenant)) return "";
+    const saved = await getTenantSystemSettings(tenant);
+    const portal = projectPublicPortal(saved?.settings || null);
+    return portal?.content.programs.marketplace.visible ? tenant : "";
+  };
   const donationRuntimeEnabled = String(process.env.SUPABASE_DONATION_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const facilityBookingsRuntimeEnabled = String(process.env.SUPABASE_FACILITY_BOOKINGS_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
   const masterDataRouteError = (res: express.Response, error: unknown) => {
@@ -3002,6 +3086,44 @@ async function startServer() {
     } catch (error) { return cooperativeRouteError(res, error); }
   });
 
+  app.get("/api/public/marketplace/catalog", limitExpensiveRead, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const tenantId = await getPublishedPublicMarketplaceTenant();
+      if (!tenantId) return res.status(404).json({ error: "Etalase publik belum tersedia." });
+      return res.json({ products: await getSupabasePublicMarketplaceCatalog(tenantId) });
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+  app.post("/api/public/marketplace/visits", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    const clientKey = String(req.ip || req.socket.remoteAddress || "unknown");
+    if (!consumePublicMarketplaceRateLimit(clientKey, "visit")) {
+      res.setHeader("Retry-After", "900");
+      return res.status(429).json({ error: "Permintaan etalase terlalu sering. Coba kembali nanti." });
+    }
+    try {
+      const tenantId = await getPublishedPublicMarketplaceTenant();
+      if (!tenantId) return res.status(404).json({ error: "Etalase publik belum tersedia." });
+      return res.json(await recordSupabasePublicMarketplaceVisit(tenantId, String(req.body?.sessionId || "")));
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+  app.post("/api/public/marketplace/order-requests", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    const clientKey = String(req.ip || req.socket.remoteAddress || "unknown");
+    if (!consumePublicMarketplaceRateLimit(clientKey, "request")) {
+      res.setHeader("Retry-After", "900");
+      return res.status(429).json({ error: "Batas permintaan sementara tercapai. Coba kembali 15 menit lagi." });
+    }
+    try {
+      const tenantId = await getPublishedPublicMarketplaceTenant();
+      if (!tenantId) return res.status(404).json({ error: "Etalase publik belum tersedia." });
+      return res.status(201).json(await createSupabasePublicMarketplaceOrderRequest(tenantId, req.body || {}));
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+
   app.get("/api/marketplace/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -3013,7 +3135,8 @@ async function startServer() {
       if (!["storefront", "orders", "inventory", "analytics"].includes(view)) throw new SupabaseMarketplaceError(400, "Bagian Marketplace tidak valid.");
       requireMarketplacePermission(actor, `marketplace.tab.${view}` as RolePermissionId);
       const access = getMarketplaceReadAccess(actor.role as UserRole, actor.modulePermissions);
-      return res.json(projectMarketplaceSnapshot(await getSupabaseMarketplaceSnapshot(actor.tenantId), access, view));
+      return res.json(projectMarketplaceSnapshot(await getSupabaseMarketplaceSnapshot(actor.tenantId, view), access, view,
+        undefined, actor.tenantTimeZone));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
   app.post("/api/marketplace/products", requireAuth, async (req, res) => {
@@ -3047,6 +3170,31 @@ async function startServer() {
       const actor = await loadMarketplaceActor(uid);
       requireMarketplacePermission(actor, "marketplace.action.create-order");
       return res.status(201).json(await createSupabaseMarketplaceOrder(actor.tenantId, actor.uid, req.body));
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+  app.post("/api/marketplace/public-order-requests/:requestId/accept", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMarketplaceActor(uid);
+      requireMarketplacePermission(actor, "marketplace.action.create-order");
+      requireMarketplacePermission(actor, "marketplace.field.order-identities");
+      requireMarketplacePermission(actor, "marketplace.field.order-items");
+      return res.json(await acceptSupabasePublicMarketplaceOrderRequest(actor.tenantId, actor.uid, req.params.requestId, String(req.body?.clientRequestId || "")));
+    } catch (error) { return marketplaceRouteError(res, error); }
+  });
+  app.post("/api/marketplace/public-order-requests/:requestId/decline", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!marketplaceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMarketplaceActor(uid);
+      requireMarketplacePermission(actor, "marketplace.action.transition-order");
+      requireMarketplacePermission(actor, "marketplace.field.order-identities");
+      return res.json(await declineSupabasePublicMarketplaceOrderRequest(actor.tenantId, actor.uid, req.params.requestId));
     } catch (error) { return marketplaceRouteError(res, error); }
   });
   app.patch("/api/marketplace/orders/:orderId/status", requireAuth, async (req, res) => {
@@ -3342,7 +3490,7 @@ async function startServer() {
     return { ...profile, uid, tenantId };
   };
   const libraryRouteError = (res: express.Response, error: unknown) => {
-    if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (error instanceof IdentityUnavailableError) return res.status(503).json({ code: "SUPABASE_IDENTITY_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     if (error instanceof SupabaseLibraryError) return res.status(error.status).json({ error: error.message });
     if (error instanceof SupabaseLibraryAssetError) return res.status(error.status).json({ error: error.message });
     console.error("Supabase library endpoint failed:", error instanceof Error ? error.message : "unknown error");
@@ -3380,10 +3528,20 @@ async function startServer() {
     }
   };
   const dashboardRuntimeEnabled = String(process.env.SUPABASE_DASHBOARD_RUNTIME_ENABLED || "").trim().toLowerCase() === "true";
-  const dashboardRouteError = (res: express.Response, error: unknown) => {
-    if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
-    if (error instanceof SupabaseDashboardError) return res.status(error.status).json({ error: error.message });
-    console.error("Supabase dashboard endpoint failed:", error instanceof Error ? error.message : "unknown error");
+  const dashboardRouteError = (res: express.Response, error: unknown, route: string) => {
+    const safeRoute = route.replace(/[^A-Za-z0-9_./-]/g, "").slice(0, 96);
+    if (error instanceof IdentityUnavailableError) {
+      console.error("ERP4 dashboard identity unavailable", safeRoute);
+      return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    }
+    if (error instanceof SupabaseDashboardError) {
+      if (error.status >= 500) {
+        const code = typeof error.code === "string" && /^[A-Za-z0-9_.-]{1,32}$/.test(error.code) ? error.code : undefined;
+        console.error("ERP4 dashboard data unavailable", JSON.stringify({ route: safeRoute, status: error.status, ...(code ? { code } : {}) }));
+      }
+      return res.status(error.status).json({ error: error.message });
+    }
+    console.error("ERP4 dashboard unexpected error", safeRoute, error instanceof Error ? error.name : "unknown");
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
   const loadDashboardActor = async (uid: string, surface: "dashboard" | "intelligence", view: IntelligenceView = "executive") => {
@@ -3425,8 +3583,19 @@ async function startServer() {
     if (!dashboardRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await loadDashboardActor(String((req as any).user?.uid || ""), "dashboard");
-      return res.json({ layout: await getDashboardLayout(actor.tenantId, actor.uid) });
-    } catch (error) { return dashboardRouteError(res, error); }
+      const layout = await getDashboardLayout(actor.tenantId, actor.uid);
+      if (process.env.ERP4_DASHBOARD_UAT_DIAGNOSTICS === "true") {
+        console.error("ERP4 dashboard layout route ready", JSON.stringify({ trace: (req as any).dashboardLayoutDiagnosticTrace || 0,
+          customizable: layout.customizable, status: res.statusCode }));
+      }
+      return res.json(layout);
+    } catch (error) {
+      if (process.env.ERP4_DASHBOARD_UAT_DIAGNOSTICS === "true") {
+        const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code || "") : "";
+        console.error("ERP4 dashboard layout route caught", JSON.stringify({ type: error instanceof Error ? error.name : "unknown", code: /^[A-Za-z0-9_.-]{1,32}$/.test(code) ? code : "none" }));
+      }
+      return dashboardRouteError(res, error, req.path);
+    }
   });
 
   app.put("/api/dashboard/layout", requireAuth, async (req, res) => {
@@ -3437,7 +3606,7 @@ async function startServer() {
       if (req.body?.userId !== uid) return res.status(403).json({ error: "Akun dashboard telah berubah." });
       const actor = await loadDashboardActor(uid, "dashboard");
       return res.json({ layout: await saveDashboardLayout(actor.tenantId, actor.uid, req.body?.layout) });
-    } catch (error) { return dashboardRouteError(res, error); }
+    } catch (error) { return dashboardRouteError(res, error, req.path); }
   });
 
   app.get("/api/dashboard/snapshot", limitExpensiveRead, requireAuth, async (req, res) => {
@@ -3462,7 +3631,7 @@ async function startServer() {
       }
       const snapshot = await getSupabaseDashboardSnapshot(actor.tenantId, actor.uid, actor.permissions, req.query.period);
       return res.json(projectDashboardSnapshot(snapshot, actor.access));
-    } catch (error) { return dashboardRouteError(res, error); }
+    } catch (error) { return dashboardRouteError(res, error, req.path); }
   });
 
   const loadFinanceActor = async (uid: string) => {
@@ -3624,6 +3793,77 @@ async function startServer() {
         return res.status(403).json({ error: "Akun atau pesantren antrean tidak sesuai." });
       }
       const result = await returnSupabaseLibraryBook(actor.tenantId, actor.uid, actor.role, req.body?.return);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "library.field.fine-assessments", actor.modulePermissions)) {
+        const { fineAssessmentId: _fineAssessmentId, fineAmount: _fineAmount, ...circulationResult } = result || {};
+        return res.status(result?.alreadyApplied ? 200 : 201).json(circulationResult);
+      }
+      return res.status(result?.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return libraryRouteError(res, error); }
+  });
+
+  app.get("/api/library/fines", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!libraryRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.field.fine-assessments");
+      return res.json(await listSupabaseLibraryFineManagement(actor.tenantId));
+    } catch (error) { return libraryRouteError(res, error); }
+  });
+
+  app.put("/api/library/fines/policy", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!libraryRuntimeEnabled || !financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.action.manage-fines");
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      requireFinanceRolePermission(actor, "finance.action.issue-bill");
+      const result = await saveSupabaseLibraryFinePolicy(actor.tenantId, actor.uid, actor.role, req.body?.policy);
+      return res.json(result);
+    } catch (error) { return libraryRouteError(res, error); }
+  });
+
+  app.post("/api/library/fines/:assessmentId/issue", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!libraryRuntimeEnabled || !financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.field.fine-assessments");
+      requireLibraryRolePermission(actor, "library.action.issue-fine");
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      requireFinanceRolePermission(actor, "finance.action.issue-bill");
+      const result = await issueSupabaseLibraryFine(actor.tenantId, actor.uid, actor.role,
+        req.params.assessmentId, req.body?.clientRequestId);
+      return res.status(result?.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return libraryRouteError(res, error); }
+  });
+
+  app.post("/api/library/fines/:assessmentId/waive", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!libraryRuntimeEnabled || !financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadLibraryActor(uid);
+      requireLibraryRolePermission(actor, "library.tab.circulation");
+      requireLibraryRolePermission(actor, "library.field.fine-assessments");
+      requireLibraryRolePermission(actor, "library.action.manage-fines");
+      requireFinanceRolePermission(actor, "finance.tab.bills");
+      requireFinanceRolePermission(actor, "finance.field.student-billing");
+      const result = await waiveSupabaseLibraryFine(actor.tenantId, actor.uid, actor.role,
+        req.params.assessmentId, req.body?.reason, req.body?.clientRequestId);
       return res.status(result?.alreadyApplied ? 200 : 201).json(result);
     } catch (error) { return libraryRouteError(res, error); }
   });
@@ -5851,6 +6091,379 @@ async function startServer() {
     });
   });
 
+  app.get("/api/boarding/counseling", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      return res.json(await listSupabaseBoardingCounseling(actor));
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/counselors", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.manage-counseling-assignees");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const counselors = await listSupabaseBoardingCounselorCandidates(actor, req.query.studentId, req.query.sessionId);
+      return res.json({ counselors });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/students", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.record-counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const students = await listSupabaseBoardingCounselingStudents(actor);
+      return res.json({ students });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/guardians", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.record-counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const guardians = await listSupabaseBoardingCounselingGuardians(actor, req.query.studentId);
+      return res.json({ guardians });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/consent-requests", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      if (actor.role === "Santri" || actor.role === "Walisantri") {
+        requireActorRolePermission(actor, "boarding.tab.counseling-consent");
+      } else {
+        requireActorRolePermission(actor, "boarding.tab.counseling");
+        requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      }
+      const requests = await listSupabaseBoardingCounselingConsentRequests(actor);
+      return res.json({ requests });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/shared-summaries", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling-consent");
+      requireActorRolePermission(actor, "boarding.action.read-counseling-summary");
+      const summaries = await listSupabaseBoardingCounselingSharedSummaries(actor);
+      return res.json({ summaries });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/counseling/consent-requests", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.record-counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      if (req.body?.caseVisibility === "assigned_counselors") {
+        requireActorRolePermission(actor, "boarding.action.manage-counseling-assignees");
+      }
+      const result = await createSupabaseBoardingCounselingConsentRequest(actor, req.body);
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/counseling/consent-requests/:requestId/decision", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling-consent");
+      requireActorRolePermission(actor, "boarding.action.respond-counseling-consent");
+      const result = await respondSupabaseBoardingCounselingConsentRequest(actor, req.params.requestId, req.body);
+      return res.json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/counseling", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.record-counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      if (req.body?.caseVisibility === "assigned_counselors") {
+        requireActorRolePermission(actor, "boarding.action.manage-counseling-assignees");
+      }
+      const result = await createSupabaseBoardingCounseling(actor, req.body);
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.put("/api/boarding/counseling/:sessionId/shared-summary", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.publish-counseling-summary");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const result = await setSupabaseBoardingCounselingSharedSummary(actor, req.params.sessionId, req.body);
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/access-reviews", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.review-counseling-access");
+      const reviews = await listSupabaseBoardingCounselingAccessReviews(actor);
+      return res.json({ reviews });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/counseling/access-reviews", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.review-counseling-access");
+      const review = await recordSupabaseBoardingCounselingAccessReview(actor, req.body?.reviewMonth);
+      return res.status(review.alreadyApplied ? 200 : 201).json(review);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/access-events", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.review-counseling-access");
+      const page = await listSupabaseBoardingCounselingAccessEvents(
+        actor, req.query.reviewMonth, req.query.offset, req.query.limit,
+      );
+      return res.json(page);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/:sessionId/corrections", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const corrections = await listSupabaseBoardingCounselingCorrections(actor, req.params.sessionId);
+      return res.json({ corrections });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/counseling/:sessionId/corrections", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.correct-counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const correction = await appendSupabaseBoardingCounselingCorrection(actor, req.params.sessionId, req.body);
+      return res.status(correction.alreadyApplied ? 200 : 201).json(correction);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.put("/api/boarding/counseling/:sessionId/counselors", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.manage-counseling-assignees");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const result = await setSupabaseBoardingCaseCounselors(
+        actor, req.params.sessionId, req.body?.counselorUserIds, req.body?.clientRequestId,
+      );
+      return res.json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.put("/api/boarding/counseling/:sessionId/output-policy", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.manage-counseling-output");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const result = await setSupabaseBoardingCounselingCaseOutputPolicy(
+        actor, req.params.sessionId, req.body?.printEnabled, req.body?.exportEnabled, req.body?.clientRequestId,
+      );
+      return res.json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/counseling/:sessionId/output-requests", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      if (req.body?.outputType === "print") requireActorRolePermission(actor, "boarding.action.print-counseling");
+      else if (req.body?.outputType === "export") requireActorRolePermission(actor, "boarding.action.export-counseling");
+      else return res.status(400).json({ error: "Jenis keluaran kasus tidak valid." });
+      const result = await auditSupabaseBoardingCounselingOutputRequest(
+        actor, req.params.sessionId, req.body.outputType, req.body?.clientRequestId,
+      );
+      return res.json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.put("/api/boarding/counseling/:sessionId/attachment-policy", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireActorRolePermission(actor, "boarding.action.manage-counseling-attachments");
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const result = await setSupabaseBoardingCounselingAttachmentsEnabled(
+        actor, req.params.sessionId, req.body?.enabled, req.body?.clientRequestId,
+      );
+      return res.json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/:sessionId/attachments", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store, private");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireAnyActorRolePermission(actor, [
+        "boarding.action.read-counseling-attachments", "boarding.action.manage-counseling-attachments",
+      ]);
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      return res.json({ attachments: await listSupabaseBoardingCounselingAttachments(actor, req.params.sessionId) });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/counseling/:sessionId/attachments", requireAuth,
+    express.raw({ type: ["application/pdf", "image/png", "image/jpeg"], limit: "10mb" }), async (req, res) => {
+      res.setHeader("Cache-Control", "no-store, private");
+      if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+      try {
+        const uid = String((req as any).user?.uid || "");
+        if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+        const actor = await loadMasterDataActor(uid, "boarding");
+        requireActorRolePermission(actor, "boarding.tab.counseling");
+        requireActorRolePermission(actor, "boarding.action.manage-counseling-attachments");
+        requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+        requireActorRolePermission(actor, "boarding.field.counseling-notes");
+        const result = await uploadSupabaseBoardingCounselingAttachment(
+          actor, req.params.sessionId, req.get("X-Counseling-Request-Id"), req.body, req.get("Content-Type"),
+        );
+        return res.status(result.alreadyApplied ? 200 : 201).json(result);
+      } catch (error) { return masterDataRouteError(res, error); }
+    });
+
+  app.get("/api/boarding/counseling/:sessionId/attachments/:attachmentId", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store, private");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "sandbox");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling");
+      requireAnyActorRolePermission(actor, [
+        "boarding.action.read-counseling-attachments", "boarding.action.manage-counseling-attachments",
+      ]);
+      requireActorRolePermission(actor, "boarding.field.counseling-student-identifiers");
+      requireActorRolePermission(actor, "boarding.field.counseling-notes");
+      const result = await readSupabaseBoardingCounselingAttachment(
+        actor, req.params.sessionId, req.params.attachmentId,
+      );
+      const extension = result.contentType === "application/pdf" ? "pdf" : result.contentType === "image/png" ? "png" : "jpg";
+      res.setHeader("Content-Type", result.contentType);
+      res.setHeader("Content-Length", String(result.fileSize));
+      res.setHeader("Content-Disposition", `attachment; filename="lampiran-konseling-${req.params.sessionId.slice(0, 8)}.${extension}"`);
+      return res.status(200).send(result.bytes);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
   app.get("/api/boarding/attendance", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -5884,6 +6497,76 @@ async function startServer() {
       code: "LEGACY_ARCHIVE_IMPORT_REMOVED",
       error: "Impor arsip lama telah dihentikan. Buat data awal langsung melalui modul ERP.",
     });
+  });
+
+  app.get("/api/boarding/gate-devices", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      return res.json({ devices: await listSupabaseBoardingGateDevices(actor) });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/gate-devices", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      requireActorRolePermission(actor, "boarding.action.manage-gate-devices");
+      const result = await createSupabaseBoardingGateDevice(actor, req.body);
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/gate-devices/status", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      requireActorRolePermission(actor, "boarding.action.manage-gate-devices");
+      return res.json(await setSupabaseBoardingGateDeviceStatus(actor, req.body));
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/gate-events", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      requireActorRolePermission(actor, "boarding.field.student-identifiers");
+      const events = await listSupabaseBoardingGateEvents(actor, req.query.from, req.query.to, req.query.deviceId);
+      return res.json({ events });
+    } catch (error) { return masterDataRouteError(res, error); }
+  });
+
+  app.post("/api/boarding/gate-events/import", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingAttendanceRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.gate-events");
+      requireActorRolePermission(actor, "boarding.action.import-gate-events");
+      if (req.body?.apply !== undefined && typeof req.body.apply !== "boolean") {
+        return res.status(400).json({ error: "Status penerapan impor tidak valid." });
+      }
+      const result = await importSupabaseBoardingGateEvents(actor, req.body, req.body?.apply === true);
+      return res.json(result);
+    } catch (error) { return masterDataRouteError(res, error); }
   });
 
   app.get("/api/boarding/staff-assignments", requireAuth, async (req, res) => {
@@ -6075,7 +6758,7 @@ async function startServer() {
       requireTahfidzRolePermission(actor, "tahfidz.tab.dashboard");
       return res.json(await analyzeSupabaseTahfidzHalaqahs(actor.tenantId, actor.uid, actor.role));
     } catch (error) {
-      if (error instanceof SupabaseDashboardError) return dashboardRouteError(res, error);
+      if (error instanceof SupabaseDashboardError) return dashboardRouteError(res, error, req.path);
       return tahfidzRouteError(res, error);
     }
   });
@@ -6108,7 +6791,7 @@ async function startServer() {
         actor.tenantId, actor.uid, actor.role, limitValue,
       ));
     } catch (error) {
-      if (error instanceof SupabaseDashboardError) return dashboardRouteError(res, error);
+      if (error instanceof SupabaseDashboardError) return dashboardRouteError(res, error, req.path);
       return tahfidzRouteError(res, error);
     }
   });
@@ -6549,6 +7232,25 @@ async function startServer() {
         return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk mengubah status tiket bantuan." });
       }
       const result = await transitionCommunicationTicket(actor.tenantId, actor, String(req.params.ticketId || ""), req.body || {});
+      return res.json(result);
+    } catch (error) {
+      return communicationRouteError(res, error);
+    }
+  });
+
+  app.post("/api/communication/tickets/:ticketId/assignee", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.helpdesk", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.field.ticket-roster", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.assign-ticket", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki izin menetapkan penanggung jawab tiket." });
+      }
+      const result = await assignCommunicationTicket(actor.tenantId, actor, String(req.params.ticketId || ""), req.body || {});
       return res.json(result);
     } catch (error) {
       return communicationRouteError(res, error);
@@ -7372,6 +8074,35 @@ async function startServer() {
     }
   });
 
+  app.get("/api/users/access-reviews/monthly", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.manage-access"), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = (req as any).actor;
+      return res.json(await getUserAccessMonthlyReviewState({ uid: actor.uid, tenantId: actor.tenantId, role: actor.role }));
+    } catch (error) {
+      if (error instanceof UserAccessReviewError) return res.status(error.statusCode).json({ code: "USER_ACCESS_REVIEW_FAILED", error: error.message });
+      const unavailable = identityFailure(res, error);
+      if (unavailable) return unavailable;
+      return res.status(503).json({ code: "USER_ACCESS_REVIEW_UNAVAILABLE", error: "Ringkasan tinjauan akses belum dapat dimuat." });
+    }
+  });
+
+  app.post("/api/users/access-reviews/monthly", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.manage-access"), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = (req as any).actor;
+      const result = await recordUserAccessMonthlyReview(
+        { uid: actor.uid, tenantId: actor.tenantId, role: actor.role },
+        req.body?.snapshotSha256,
+      );
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) {
+      if (error instanceof UserAccessReviewError) return res.status(error.statusCode).json({ code: "USER_ACCESS_REVIEW_FAILED", error: error.message });
+      const unavailable = identityFailure(res, error);
+      if (unavailable) return unavailable;
+      return res.status(503).json({ code: "USER_ACCESS_REVIEW_UNAVAILABLE", error: "Tinjauan akses belum dapat dicatat." });
+    }
+  });
   // 2. Create User (Staff / Student / Guardian)
   app.post("/api/users", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.create-account"), async (req, res) => {
     const actor = (req as any).actor;

@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, LayoutGrid, LogIn, Search, ShieldCheck, Users, Wallet } from "lucide-react";
+import { Activity, ArrowRight, Bell, BookOpen, CalendarDays, GraduationCap, HeartHandshake, LayoutDashboard, LayoutGrid, LogIn, Search, ShieldCheck, ShoppingBag, Users, Wallet } from "lucide-react";
 import { DEFAULT_PUBLIC_PORTAL, parsePublicPortal, PUBLIC_PROGRAMS, type PublicPortalContent } from "../lib/publicPortalContent";
 
 const PublicRegistrationForm = React.lazy(() => import("../components/PublicRegistrationForm").then(module => ({ default: module.PublicRegistrationForm })));
+const PublicMarketplaceStorefront = React.lazy(() => import("../components/PublicMarketplaceStorefront").then(module => ({ default: module.PublicMarketplaceStorefront })));
 interface FrontendProps {
   onLoginClick: () => void;
   branding: { logoUrl: string; schoolName: string };
 }
 
-const programIcons = { academic: GraduationCap, tahfidz: BookOpen, ppdb: Users, donation: HeartHandshake };
+const programIcons = { academic: GraduationCap, tahfidz: BookOpen, ppdb: Users, donation: HeartHandshake, marketplace: ShoppingBag };
 
 type PreviewKind = "dashboard" | "tahfidz" | "academic";
 
@@ -60,7 +61,7 @@ function DashboardPreview() {
 }
 
 export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
-  const [activeView, setActiveView] = useState<"home" | "ppdb">("home");
+  const [activeView, setActiveView] = useState<"home" | "ppdb" | "marketplace">("home");
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [portal, setPortal] = useState<{ content: PublicPortalContent; branding: FrontendProps["branding"];
@@ -94,6 +95,7 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
     }, 0);
   };
   const register = () => { setActiveView("ppdb"); setMenuOpen(false); window.scrollTo({ top: 0 }); };
+  const openMarketplace = () => { setActiveView("marketplace"); setMenuOpen(false); window.scrollTo({ top: 0 }); };
   return <div className={"erp-public-landing erp-public-v2 " + (activeView === "home" ? "is-home" : "is-registration")}>
     <header className={scrolled ? "erp-public-header is-scrolled" : "erp-public-header"}>
       <div className="erp-public-header-inner">
@@ -107,6 +109,7 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
           <button onClick={() => showHomeSection("program")}>Program</button>
           <button onClick={register} aria-current={activeView === "ppdb" ? "page" : undefined}>PPDB</button>
           {content.programs.donation.visible && <button onClick={() => showHomeSection("donasi")}>Donasi</button>}
+          {content.programs.marketplace.visible && <button onClick={openMarketplace} aria-current={activeView === "marketplace" ? "page" : undefined}>Toko</button>}
         </nav>
         <button type="button" className="erp-public-login" onClick={onLoginClick}><LogIn size={17} /> Masuk ke Sistem</button>
       </div>
@@ -135,15 +138,22 @@ export function FrontendOverview({ onLoginClick, branding }: FrontendProps) {
             return <article id={id === "donation" ? "donasi" : undefined} key={id}>
               <span className="erp-public-program-icon"><Icon size={23} /></span><h3>{program.title}</h3><p>{program.description}</p>
               {id === "ppdb" && <button type="button" onClick={register}>Buka pendaftaran <ArrowRight size={15} /></button>}
+              {id === "marketplace" && <button type="button" onClick={openMarketplace}>Lihat produk <ArrowRight size={15} /></button>}
             </article>;
           })}
         </div>
       </section>
-    </main> : <main className="erp-public-registration">
+    </main> : activeView === "ppdb" ? <main className="erp-public-registration">
       <div className="erp-public-section-heading"><h1>Pendaftaran Peserta Didik Baru</h1><p>Lengkapi formulir pendaftaran dengan data yang valid.</p>
         <button type="button" className="erp-public-secondary" onClick={() => showHomeSection()}>Kembali ke Beranda</button></div>
       <React.Suspense fallback={<p role="status">Memuat formulir pendaftaran...</p>}>
         <PublicRegistrationForm onClose={() => showHomeSection()} />
+      </React.Suspense>
+    </main> : <main className="erp-public-registration">
+      <div className="erp-public-section-heading"><h1>{content.programs.marketplace.title}</h1><p>{content.programs.marketplace.description}</p>
+        <button type="button" className="erp-public-secondary" onClick={() => showHomeSection()}>Kembali ke Beranda</button></div>
+      <React.Suspense fallback={<p role="status">Memuat etalase...</p>}>
+        <PublicMarketplaceStorefront />
       </React.Suspense>
     </main>}
     <footer className="erp-public-footer">© {new Date().getFullYear()} {publicBrand.schoolName}

@@ -29,6 +29,66 @@ SELECT throws_ok($q$INSERT INTO ga_inventory_items(tenant_id,item_code,name,cate
 SELECT throws_ok($q$SELECT public.adjust_ga_inventory_stock('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000101',1,'uji',gen_random_uuid())$q$,'P0002',NULL,'Facilities cannot adjust kitchen stock');
 SELECT throws_ok($q$SELECT public.adjust_kitchen_inventory_stock('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','e8460000-0000-4000-8000-000000000103',1,'uji',gen_random_uuid())$q$,'P0002',NULL,'Kitchen cannot adjust Facilities stock');
 SELECT throws_ok($q$SELECT public.ga_kitchen_mutate('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','admin',gen_random_uuid(),'{"action":"recipe","name":"Sarana","yield":1,"allergens":[],"reviewed":true,"ingredients":[{"itemId":"e8460000-0000-4000-8000-000000000103","quantity":1}]}')$q$,'23514',NULL,'recipe cannot reference Facilities stock');
+CREATE TEMP TABLE inventory_scope_test(kitchen_item uuid, facilities_item uuid, transferred_item uuid, transfer_category uuid);
+INSERT INTO inventory_scope_test(transfer_category)
+SELECT id FROM tenant_reference_items WHERE tenant_id='e8460000-0000-4000-8000-000000000001'
+  AND domain='kitchen_inventory_category' AND code='BAHAN_PANGAN' AND status='active';
+SELECT ok((SELECT transfer_category IS NOT NULL FROM inventory_scope_test),'admin profile seeds an active Kitchen category');
+UPDATE inventory_scope_test SET kitchen_item=(public.manage_kitchen_inventory_item(
+ 'e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
+ '{"action":"create","itemCode":"K-WRITER","name":"Minyak Uji","category":"Bahan Pangan Lain","initialQuantity":4,"minimumQuantity":1,"unit":"Pcs","unitCost":2,"location":"Dapur","clientRequestId":"e8460000-0000-4000-8000-000000000301"}'::jsonb)->>'id')::uuid;
+UPDATE inventory_scope_test SET facilities_item=(public.manage_ga_inventory_item(
+ 'e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
+ '{"action":"create","itemCode":"F-WRITER","name":"Sabun Uji","category":"Konsumsi","initialQuantity":3,"minimumQuantity":1,"unit":"Pcs","unitCost":2,"location":"Asrama","clientRequestId":"e8460000-0000-4000-8000-000000000302"}'::jsonb)->>'id')::uuid;
+SELECT is((SELECT inventory_scope FROM ga_inventory_items WHERE id=(SELECT kitchen_item FROM inventory_scope_test)),'kitchen','Kitchen writer creates Kitchen-scoped stock');
+SELECT is((SELECT category_reference_domain FROM ga_inventory_items WHERE id=(SELECT kitchen_item FROM inventory_scope_test)),
+  'kitchen_inventory_category','Kitchen writer resolves the Kitchen category domain');
+SELECT is((SELECT inventory_scope FROM ga_inventory_items WHERE id=(SELECT facilities_item FROM inventory_scope_test)),'general','Facilities writer creates general stock');
+SELECT is((SELECT category_reference_domain FROM ga_inventory_items WHERE id=(SELECT facilities_item FROM inventory_scope_test)),
+  'ga_inventory_category','Facilities writer keeps the Facilities category domain');
+SELECT throws_ok($q$SELECT public.manage_ga_inventory_item('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
+ jsonb_build_object('action','update','id',(SELECT kitchen_item FROM inventory_scope_test),
+ 'itemCode',(SELECT item_code FROM ga_inventory_items WHERE id=(SELECT kitchen_item FROM inventory_scope_test)),
+ 'name','Minyak Uji','category','Bahan Pangan Lain','minimumQuantity',1,'unit','Pcs','unitCost',2,'location','Dapur','clientRequestId','e8460000-0000-4000-8000-000000000303'))$q$,
+ '42501',NULL,'Facilities writer cannot update Kitchen stock');
+SELECT throws_ok($q$SELECT public.manage_kitchen_inventory_item('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
+ jsonb_build_object('action','update','id',(SELECT facilities_item FROM inventory_scope_test),
+ 'itemCode',(SELECT item_code FROM ga_inventory_items WHERE id=(SELECT facilities_item FROM inventory_scope_test)),
+ 'name','Sabun Uji','category','Konsumsi','minimumQuantity',1,'unit','Pcs','unitCost',2,'location','Asrama','clientRequestId','e8460000-0000-4000-8000-000000000304'))$q$,
+ '42501',NULL,'Kitchen writer cannot update Facilities stock');
+UPDATE inventory_scope_test SET transferred_item='e8460000-0000-4000-8000-000000000103';
+SELECT is((public.transfer_ga_inventory_to_kitchen('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
+ (SELECT transferred_item FROM inventory_scope_test),'e8460000-0000-4000-8000-000000000305',(SELECT transfer_category FROM inventory_scope_test))->>'replayed')::boolean,
+ false,'explicit transfer moves a Facilities item once');
+SELECT is((SELECT inventory_scope FROM ga_inventory_items WHERE id=(SELECT transferred_item FROM inventory_scope_test)),'kitchen','transferred item is Kitchen-scoped');
+SELECT is((SELECT category_reference_domain FROM ga_inventory_items WHERE id=(SELECT transferred_item FROM inventory_scope_test)),
+ 'kitchen_inventory_category','transfer replaces the category with a Kitchen reference');
+SELECT is((SELECT quantity FROM ga_inventory_items WHERE id=(SELECT transferred_item FROM inventory_scope_test)),5,'transfer preserves stock balance');
+SELECT is((SELECT before_data->>'category_reference_domain' FROM ga_inventory_item_events
+ WHERE tenant_id='e8460000-0000-4000-8000-000000000001' AND client_request_id='e8460000-0000-4000-8000-000000000305'),
+ 'ga_inventory_category','transfer audit retains the original category domain');
+SELECT is((SELECT before_data->>'category_reference_id' FROM ga_inventory_item_events
+ WHERE tenant_id='e8460000-0000-4000-8000-000000000001' AND client_request_id='e8460000-0000-4000-8000-000000000305'),
+ (SELECT id::text FROM tenant_reference_items WHERE tenant_id='e8460000-0000-4000-8000-000000000001'
+   AND domain='ga_inventory_category' AND name='Konsumsi' AND status='active' LIMIT 1),
+ 'transfer audit retains the original category reference ID');
+SELECT is((SELECT before_data->>'category' FROM ga_inventory_item_events
+ WHERE tenant_id='e8460000-0000-4000-8000-000000000001' AND client_request_id='e8460000-0000-4000-8000-000000000305'),
+ 'Konsumsi','transfer audit retains the original category label');
+SELECT is((SELECT after_data->>'category_reference_domain' FROM ga_inventory_item_events
+ WHERE tenant_id='e8460000-0000-4000-8000-000000000001' AND client_request_id='e8460000-0000-4000-8000-000000000305'),
+ 'kitchen_inventory_category','transfer audit records the Kitchen category domain');
+SELECT is((SELECT after_data->>'category_reference_id' FROM ga_inventory_item_events
+ WHERE tenant_id='e8460000-0000-4000-8000-000000000001' AND client_request_id='e8460000-0000-4000-8000-000000000305'),
+ (SELECT transfer_category::text FROM inventory_scope_test),'transfer audit records the Kitchen category reference ID');
+SELECT is((SELECT after_data->>'category' FROM ga_inventory_item_events
+ WHERE tenant_id='e8460000-0000-4000-8000-000000000001' AND client_request_id='e8460000-0000-4000-8000-000000000305'),
+ 'Bahan Pangan Lain','transfer audit records the Kitchen category label');
+SELECT is((public.transfer_ga_inventory_to_kitchen('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
+ (SELECT transferred_item FROM inventory_scope_test),'e8460000-0000-4000-8000-000000000305',(SELECT transfer_category FROM inventory_scope_test))->>'replayed')::boolean,
+ true,'transfer replay is idempotent');
+SELECT throws_ok($q$SELECT public.adjust_ga_inventory_stock('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011',
+ (SELECT transferred_item FROM inventory_scope_test),1,'uji',gen_random_uuid())$q$,'P0002',NULL,'Facilities stock adjustment stays isolated after transfer');
 CREATE FUNCTION pg_temp.kitchen(req uuid,p jsonb) RETURNS jsonb LANGUAGE sql AS $$
  SELECT public.ga_kitchen_mutate('e8460000-0000-4000-8000-000000000001','e8460000-0000-4000-8000-000000000011','admin',req,p)
 $$;

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { calculateDiniyahScore, DINIYAH_FAMILIES, type DiniyahComponents } from "../lib/diniyahScoring";
 
 export type DiniyahRule = { id: string; subjectId: string; curriculumId: string; subjectName: string; curriculumName: string;
@@ -28,7 +29,7 @@ export function DiniyahRuleSettings({ subjects, curricula, rules, canManage, err
       setBusy(true);
       await onSave({ subjectId, curriculumId, family, threshold: limit, weights: numbers });
       setMessage("Versi aturan baru berhasil disimpan.");
-    } catch (problem) { setMessage(problem instanceof Error ? problem.message : "Aturan belum dapat disimpan."); }
+    } catch (problem) { setMessage(toERPUserMessage(problem, "Aturan belum dapat disimpan.")); }
     finally { setBusy(false); }
   };
   return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">

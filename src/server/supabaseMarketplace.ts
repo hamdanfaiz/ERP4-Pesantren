@@ -25,7 +25,7 @@ async function request(path: string, init: RequestInit = {}) {
   if (raw) { try { body = JSON.parse(raw); } catch { body = null; } }
   if (!response.ok) {
     const code = String(body?.code || "");
-    if (["23505", "23503", "23514"].includes(code) || response.status === 409) throw new SupabaseMarketplaceError(409, body?.message || "Pesanan atau stok marketplace berubah. Segarkan data sebelum mencoba lagi.");
+    if (["23505", "23503", "23514", "P0001"].includes(code) || response.status === 409) throw new SupabaseMarketplaceError(409, body?.message || "Pesanan atau stok marketplace berubah. Segarkan data sebelum mencoba lagi.");
     if (["22023", "22P02"].includes(code) || response.status === 400) throw new SupabaseMarketplaceError(400, body?.message || "Data marketplace tidak valid.");
     if (code === "P0002" || response.status === 404) throw new SupabaseMarketplaceError(404, body?.message || "Record marketplace tidak ditemukan di tenant ini.");
     if (code === "42501" || response.status === 403) throw new SupabaseMarketplaceError(403, "Akses marketplace ditolak oleh role atau tenant.");
@@ -52,15 +52,22 @@ async function rows(table: string, tenantId: string, select: string, order: stri
   }
   return result;
 }
-export async function getSupabaseMarketplaceSnapshot(tenantIdentifier: string) {
+export async function getSupabaseMarketplaceSnapshot(tenantIdentifier: string, view = "storefront") {
   const tenantId = await tenantIdFrom(tenantIdentifier);
-  const [products, orders, items, movements, productCategories] = await Promise.all([
+  const [products, orders, items, movements, productCategories, publicRequests, publicMetrics] = await Promise.all([
     rows("marketplace_products", tenantId, "id,sku,name,category,unit_price,stock_quantity,seller,image_label,status,created_at,updated_at", "status.asc,name.asc,id.asc", 3000),
     rows("marketplace_orders", tenantId, "id,customer_name,customer_type,status,item_count,total_amount,created_at,updated_at,source_system,legacy_date_known", "created_at.desc,id.desc", 5000),
-    rows("marketplace_order_items", tenantId, "id,order_id,product_id,product_sku_snapshot,product_name_snapshot,quantity,unit_price,line_total,created_at", "created_at.asc,id.asc", 20000),
+    rows("marketplace_order_items", tenantId, "id,order_id,product_id,product_sku_snapshot,product_name_snapshot,product_category_code_snapshot,product_category_name_snapshot,quantity,unit_price,line_total,created_at", "created_at.asc,id.asc", 20000),
     rows("marketplace_stock_movements", tenantId, "id,product_id,order_id,quantity_delta,balance_after,reason,created_at", "created_at.desc,id.desc", 1000),
     listSupabaseReferenceItems(tenantId, "marketplace_product_category"),
+    view === "orders" ? rows("marketplace_public_order_requests", tenantId, "id,customer_name,customer_phone,consent_at,consent_version,status,accepted_order_id,created_at", "created_at.desc,id.desc", 1000) : Promise.resolve([]),
+    view === "analytics" ? request("/rest/v1/rpc/marketplace_public_store_metrics", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId }) }) : Promise.resolve(null),
   ]);
+  const publicRequestItems = view === "orders" && publicRequests.length
+    ? await rows("marketplace_public_order_request_items", tenantId, "id,request_id,product_id,product_sku_snapshot,product_name_snapshot,quantity,unit_price_snapshot,line_total_snapshot,created_at", "created_at.asc,id.asc", 20000)
+    : [];
+  const publicItemsByRequest = new Map<string, Row[]>();
+  for (const item of publicRequestItems) publicItemsByRequest.set(String(item.request_id), [...(publicItemsByRequest.get(String(item.request_id)) || []), item]);
   const productsById = new Map<string, Row>(products.map((row): [string, Row] => [String(row.id), row]));
   const itemsByOrder = new Map<string, Row[]>();
   for (const item of items) itemsByOrder.set(String(item.order_id), [...(itemsByOrder.get(String(item.order_id)) || []), item]);
@@ -69,7 +76,71 @@ export async function getSupabaseMarketplaceSnapshot(tenantIdentifier: string) {
     productCategories: productCategories.filter((item) => item.status === "active").map(({ id, code, name, description }) => ({ id, code, name, description })),
     orders: orders.map((row) => ({ ...row, customer: row.customer_name, type: row.customer_type, total: Number(row.total_amount), items: Number(row.item_count), date: String(row.created_at || ""), lines: itemsByOrder.get(String(row.id)) || [] })),
     movements: movements.map((row) => ({ ...row, productName: productsById.get(String(row.product_id))?.name || "Produk diarsipkan" })),
+    publicOrderRequests: publicRequests.map((row) => {
+      const lines = publicItemsByRequest.get(String(row.id)) || [];
+      return { ...row, customer: row.customer_name, phone: row.customer_phone, consentAt: row.consent_at, consentVersion: row.consent_version, date: String(row.created_at || ""),
+        total: lines.reduce((sum, line) => sum + Number(line.line_total_snapshot || 0), 0), items: lines.length,
+        lines: lines.map((line) => ({ ...line, unit_price: Number(line.unit_price_snapshot), line_total: Number(line.line_total_snapshot) })) };
+    }),
+    publicStoreMetrics: publicMetrics && typeof publicMetrics === "object" ? publicMetrics : null,
   };
+}
+
+export async function getSupabasePublicMarketplaceCatalog(tenantIdentifier: string) {
+  const tenantId = await tenantIdFrom(tenantIdentifier);
+  const products = await request("/rest/v1/marketplace_products?" + new URLSearchParams({
+    select: "id,name,category,unit_price,stock_quantity,image_label,status",
+    tenant_id: "eq." + tenantId, status: "eq.active", stock_quantity: "gt.0",
+    order: "category.asc,name.asc,id.asc", limit: "3000",
+  }).toString());
+  if (!Array.isArray(products)) throw new SupabaseMarketplaceError(503, "Etalase belum dapat dimuat.");
+  return products.map((row: Row) => ({
+    id: String(row.id), name: String(row.name || ""), category: String(row.category || ""),
+    price: Number(row.unit_price), image: String(row.image_label || "📦"), available: Number(row.stock_quantity) > 0,
+  })).filter((row: Row) => row.id && row.name && Number.isFinite(row.price) && row.price >= 0 && row.available);
+}
+
+export async function recordSupabasePublicMarketplaceVisit(tenantIdentifier: string, sessionId: string) {
+  const tenantId = await tenantIdFrom(tenantIdentifier);
+  if (!uuid(sessionId)) throw new SupabaseMarketplaceError(400, "Sesi etalase tidak valid.");
+  return request("/rest/v1/rpc/record_marketplace_public_store_visit", {
+    method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_session_id: sessionId }),
+  });
+}
+
+export async function createSupabasePublicMarketplaceOrderRequest(tenantIdentifier: string, order: Row) {
+  const tenantId = await tenantIdFrom(tenantIdentifier);
+  if (!uuid(order?.sessionId) || !uuid(order?.clientRequestId) || typeof order?.customerName !== "string"
+      || order.customerName.trim().length < 1 || order.customerName.trim().length > 160
+      || typeof order?.customerPhone !== "string" || !/^\+?[0-9 ()-]{8,30}$/.test(order.customerPhone.trim())
+      || order?.privacyConsent !== true || !Array.isArray(order?.items) || order.items.length < 1 || order.items.length > 20
+      || order.items.some((item: Row) => !uuid(item?.productId) || !Number.isInteger(item?.quantity) || item.quantity < 1 || item.quantity > 100)) {
+    throw new SupabaseMarketplaceError(400, "Periksa nama, nomor kontak, dan barang yang dipilih.");
+  }
+  return request("/rest/v1/rpc/create_marketplace_public_order_request", {
+    method: "POST",
+    body: JSON.stringify({
+      p_tenant_id: tenantId,
+      p_session_id: order.sessionId,
+      p_order: {
+        customerName: order.customerName.trim(),
+        customerPhone: order.customerPhone.trim(),
+        privacyConsent: true,
+        clientRequestId: order.clientRequestId,
+        items: order.items.map((item: Row) => ({ product_id: item.productId, quantity: item.quantity })),
+      },
+    }),
+  });
+}
+
+export async function acceptSupabasePublicMarketplaceOrderRequest(tenantId: string, actorId: string, requestId: string, clientRequestId: string) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(requestId) || !uuid(clientRequestId)) throw new SupabaseMarketplaceError(400, "Identitas permintaan marketplace tidak valid.");
+  return request("/rest/v1/rpc/accept_marketplace_public_order_request", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_request_id: requestId, p_client_request_id: clientRequestId }) });
+}
+
+export async function declineSupabasePublicMarketplaceOrderRequest(tenantId: string, actorId: string, requestId: string) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(requestId)) throw new SupabaseMarketplaceError(400, "Identitas permintaan marketplace tidak valid.");
+  return request("/rest/v1/rpc/decline_marketplace_public_order_request", { method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_request_id: requestId }) });
 }
 export async function manageSupabaseMarketplaceProduct(tenantId: string, actorId: string, item: Row) {
   if (!uuid(tenantId) || !uuid(actorId) || !uuid(item?.clientRequestId)) throw new SupabaseMarketplaceError(400, "Data produk marketplace tidak valid.");

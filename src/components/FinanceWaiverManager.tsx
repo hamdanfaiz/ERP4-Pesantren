@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { pendingMutationIds } from "../utils/pendingMutationId";
 
 type Row = Record<string, any>;
@@ -16,7 +17,7 @@ export function FinanceWaiverManager({ bills, fees, actor, manage, submit, revie
     const r = await request("/api/finance/waivers");
     setData({ policies: r.policies || [], requests: r.requests || [] });
   }, [request]);
-  useEffect(() => { void load().catch(e => setMessage(e.message)); }, [load]);
+  useEffect(() => { void load().catch(e => setMessage(toERPUserMessage(e, "Pembebasan tagihan belum dapat dimuat."))); }, [load]);
   async function mutate(payload: Row) {
     setBusy(true); setMessage("");
     try {
@@ -24,7 +25,7 @@ export function FinanceWaiverManager({ bills, fees, actor, manage, submit, revie
       await request("/api/finance/waivers", { method: "POST", body: JSON.stringify({ requestId: lease.requestId, payload }) });
       lease.clear(); setReason(""); setBillId(""); setPolicyId("");
       await load(); await onChanged(); setMessage("Pembebasan diperbarui.");
-    } catch (e) { setMessage((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { setMessage(toERPUserMessage(e, "Perubahan pembebasan belum dapat disimpan.")); } finally { setBusy(false); }
   }
   const eligible = bills.filter(b => b.status === "unpaid" && b.paidAmount === 0 &&
     !data.requests.some(w => w.bill_id === b.id && w.status !== "rejected"));

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import type { PpdbSelectionTrack } from "./PpdbSelectionTracks";
 import { ppdbSelectionReport, validSelectionPolicy, type SelectionPolicy, type SelectionReportRow } from "../lib/ppdbSelectionPreview";
 import { downloadAccountingPdf, downloadAccountingWorkbook } from "../utils/accountingReportExport";
@@ -48,7 +49,7 @@ export function PpdbSelectionPreview({ grades, religious, request, trackVersion,
       setScope({ grade: result.gradeName, track: String(result.trackName || ""), policy: reportPolicy,
         decision: { gradeId, trackId, trackRevision: result.trackRevision ?? null, policy: reportPolicy } });
       setRows(result.rows);
-    } catch (e: any) { setError(e.message || "Pratinjau belum dapat dimuat."); } finally { setBusy(false); }
+    } catch (e: any) { setError(toERPUserMessage(e, "Pratinjau belum dapat dimuat.")); } finally { setBusy(false); }
   }
   async function exportReport(format: "pdf" | "xlsx") {
     if (!canExport || !rows?.length || !scope || exporting) return;

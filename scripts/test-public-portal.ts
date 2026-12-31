@@ -3,6 +3,7 @@ import { DEFAULT_PUBLIC_PORTAL, parsePublicPortal, projectPublicPortal } from ".
 
 const initial = parsePublicPortal(null);
 assert.equal(initial.published, false);
+assert.equal(initial.programs.marketplace.visible, false, "new public storefront must be explicitly enabled by the tenant");
 initial.programs.academic.title = "Berubah";
 assert.equal(DEFAULT_PUBLIC_PORTAL.programs.academic.title, "Akademik");
 for (const bad of [[], "text", { published: "true" }, { heroTitle: "" }, { heroAccent: "x".repeat(61) },
@@ -14,6 +15,7 @@ const settings = { publicPortal: { published: true, heroTitle: "Judul Uji", show
 const publicData = projectPublicPortal(settings)!;
 assert.equal(publicData.branding.logoUrl, "");
 assert.equal(publicData.content.programs.academic.visible, false);
+assert.equal(publicData.content.programs.marketplace.visible, false, "older portal settings keep the Marketplace hidden");
 assert.equal(publicData.contact, null);
 assert.ok(!JSON.stringify(publicData).includes("private@example.invalid"));
 assert.ok(!JSON.stringify(publicData).includes("secret-user"));

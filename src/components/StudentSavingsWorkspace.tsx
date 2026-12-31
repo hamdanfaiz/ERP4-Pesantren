@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { getAccessToken } from "../authSession";
 import { useAuth } from "../contexts/AuthContext";
 import { pendingMutationIds } from "../utils/pendingMutationId";
@@ -43,7 +44,7 @@ export function StudentSavingsWorkspace({ entity, accounts }: { entity: string; 
   useEffect(() => {
     let active = true;
     setData({}); setError(""); setNotice(""); setStudents([]); setSelected("");
-    reload().catch(e => { if (active) setError(e.message); });
+    reload().catch(e => { if (active) setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); });
     return () => { active = false; };
   }, [reload]);
   async function mutate(payload: Row) {
@@ -56,12 +57,12 @@ export function StudentSavingsWorkspace({ entity, accounts }: { entity: string; 
       if (p.action === "create_program") setProgram({ code: "", name: "", cash: "", liability: "", minimum: "0", months: [] });
       if (p.action === "request") { setMovement({ program: "", kind: "deposit", amount: "", reference: "" }); setSelected(""); setStudents([]); setSearch(""); }
       await reload();
-    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+    } catch (e: any) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setBusy(false); }
   }
   async function findStudents() {
     setBusy(true); setError(""); setSelected(""); setStudents([]);
     try { const result = await call("/search", { entity, search }); setStudents(result.students || []); }
-    catch (e: any) { setError(e.message); } finally { setBusy(false); }
+    catch (e: any) { setError(toERPUserMessage(e, "Permintaan belum dapat diproses. Silakan coba kembali.")); } finally { setBusy(false); }
   }
   const programs: Row[] = data.programs || [], movements: Row[] = data.movements || [], balances: Row[] = data.balances || [];
   const programName = (id: string) => programs.find(p => p.id === id)?.name || "Program";

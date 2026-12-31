@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 import { estimateAnnualPph21, PTKP_CATEGORIES, type PtkpStatus } from "../lib/pph21MonthlyEstimate";
 
 export function PayrollPph21FinalAssistant({ employees, selectedIds, month, onApply }: {
@@ -21,7 +22,7 @@ export function PayrollPph21FinalAssistant({ employees, selectedIds, month, onAp
     setResult(null); setError("");
     if (!valid || !ptkp) return;
     try { setResult(estimateAnnualPph21(Number(net), ptkp, Number(withheld), confirmed)); }
-    catch (e) { setError(e instanceof Error ? e.message : "Estimasi belum dapat dihitung."); }
+    catch (e) { setError(toERPUserMessage(e, "Estimasi belum dapat dihitung.")); }
   }
   if (!/^\d{4}-12$/.test(month)) return null;
   return <details className="rounded-lg border border-slate-300 p-3 dark:border-slate-700">

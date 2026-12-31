@@ -101,6 +101,7 @@ export default function App() {
   const [printError, setPrintError] = useState("");
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [gaSurface, setGaSurface] = useState<'ga-kitchen' | 'ga-fleet' | null>(null);
+  const [boardingConsentNavigationKey, setBoardingConsentNavigationKey] = useState(0);
   const navigate = (target: SidebarTarget) => {
     const surface = target === 'ga-kitchen' || target === 'ga-fleet' ? target : null;
     setGaSurface(surface);
@@ -213,7 +214,7 @@ export default function App() {
         if (role === 'Santri') return <SupabaseCBTStudentDashboard />;
         return <SupabaseCBTManager />;
       case 'boarding':
-        return <SupabaseBoardingManager />;
+        return <SupabaseBoardingManager counselingConsentNavigationKey={boardingConsentNavigationKey} />;
       case 'finance':
         return <SupabaseFinanceManager />;
       case 'communication':
@@ -310,7 +311,9 @@ export default function App() {
       <Sidebar activeModule={activeModule === 'ga' && gaSurface ? gaSurface : activeModule} onNavigate={navigate} branding={branding} mobileOpen={mobileNavigation} onCloseMobile={() => setMobileNavigation(false)} />
       
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative bg-transparent print:h-auto print:overflow-visible print:bg-white print:text-black">
-        <Header onOpenNavigation={() => setMobileNavigation(true)} navigationOpen={mobileNavigation} currentTenant={currentTenant} branding={branding} onOpenCommunication={() => setActiveModule("communication")} />
+        <Header onOpenNavigation={() => setMobileNavigation(true)} navigationOpen={mobileNavigation} currentTenant={currentTenant} branding={branding}
+          onOpenCommunication={() => setActiveModule("communication")}
+          onOpenCounselingConsent={() => { setBoardingConsentNavigationKey((current) => current + 1); setActiveModule("boarding"); }} />
         
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:p-0 print:overflow-visible">
           {printError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 print:hidden">

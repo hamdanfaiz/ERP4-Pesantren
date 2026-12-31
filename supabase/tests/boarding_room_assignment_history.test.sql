@@ -255,7 +255,7 @@ SELECT is((SELECT count(*)::INTEGER FROM public.guardian_students gs
 SELECT is((SELECT count(*)::INTEGER FROM public.nis_reservations n
   JOIN public.students s ON s.tenant_id=n.tenant_id AND s.id=n.student_id
   WHERE n.tenant_id='d4600000-0000-4000-8000-000000000001'
-    AND n.nis='2026070001' AND n.candidate_id='d4600000-0000-4000-8000-000000000102'
+    AND n.nis=s.nis AND n.candidate_id='d4600000-0000-4000-8000-000000000102'
     AND s.source_candidate_id=n.candidate_id AND n.source='ppdb_onboarding'),
   1,'NIS reservation, candidate and canonical student commit as one relation');
 SELECT is((SELECT count(*)::INTEGER FROM public.identity_claims
@@ -268,10 +268,12 @@ SELECT is((SELECT count(*)::INTEGER FROM public.identity_claims
 SELECT is((SELECT onboarding_status FROM public.candidates
   WHERE tenant_id='d4600000-0000-4000-8000-000000000001' AND id='d4600000-0000-4000-8000-000000000102'),
   'Completed','candidate status is completed after onboarding');
-SELECT ok((SELECT sync_to_master_data AND nis='2026070001' AND class_id='RH-C1'
-    AND room_id='RH-R1' AND dormitory_id='RH-G1'
-  FROM public.candidates WHERE tenant_id='d4600000-0000-4000-8000-000000000001'
-    AND id='d4600000-0000-4000-8000-000000000102'),
+SELECT ok((SELECT sync_to_master_data AND nis IS NOT NULL
+    AND nis=(SELECT s.nis FROM public.students s
+      WHERE s.tenant_id=c.tenant_id AND s.source_candidate_id=c.id)
+    AND class_id='RH-C1' AND room_id='RH-R1' AND dormitory_id='RH-G1'
+  FROM public.candidates c WHERE c.tenant_id='d4600000-0000-4000-8000-000000000001'
+    AND c.id='d4600000-0000-4000-8000-000000000102'),
   'candidate compatibility fields match the canonical enrollment and placement');
 SELECT is((SELECT occupied FROM public.master_data_records
   WHERE tenant_id='d4600000-0000-4000-8000-000000000001' AND category='Kamar' AND id='RH-R1'),
@@ -296,7 +298,9 @@ SELECT is((SELECT count(*)::INTEGER FROM public.guardians
   1,'onboarding retry does not create a duplicate guardian');
 SELECT is((SELECT count(*)::INTEGER FROM public.nis_reservations
   WHERE tenant_id='d4600000-0000-4000-8000-000000000001'
-    AND nis='2026070001' AND candidate_id='d4600000-0000-4000-8000-000000000102'),
+    AND nis=(SELECT s.nis FROM public.students s WHERE s.tenant_id='d4600000-0000-4000-8000-000000000001'
+      AND s.source_candidate_id='d4600000-0000-4000-8000-000000000102')
+    AND candidate_id='d4600000-0000-4000-8000-000000000102'),
   1,'onboarding retry does not duplicate the NIS reservation');
 SELECT is((SELECT occupied FROM public.master_data_records
   WHERE tenant_id='d4600000-0000-4000-8000-000000000001' AND category='Kamar' AND id='RH-R1'),

@@ -42,6 +42,47 @@ export function withAccountingReportPresentation(table: ExportTable, report: Fin
     visualNotice: financialVisualNotice(report) }, report);
 }
 
+/** Keep CSV exports aligned with the report snapshot, scope, summaries and detail sections. */
+export function accountingReportCsv(table: ExportTable): string {
+  const records: string[][] = [];
+  const record = (cells: (string | ExportCell)[]) => records.push(cells.map(value => {
+    const cell = typeof value === "string" ? { text: value } : value;
+    let text = String(cell.text ?? "");
+    if (cell.numeric && /^-?\d+(?:\.\d+)?$/.test(text)) {
+      const significantDigits = text.replace(/[-.]/g, "").replace(/^0+/, "").length;
+      if (significantDigits > 15) text = "'" + text;
+    } else if (/^\s*[=+@-]/.test(text) || /^[\t\r]/.test(text)) {
+      text = "'" + text;
+    }
+    return '"' + text.replace(/"/g, '""') + '"';
+  }));
+  if (table.letterhead?.name) record([table.letterhead.name]);
+  for (const detail of [table.letterhead?.address, table.letterhead?.phone, table.letterhead?.email])
+    if (detail) record([detail]);
+  record([table.title]);
+  if (table.subtitle) record([table.subtitle]);
+  for (const item of table.identity || []) record([item.label, item.value]);
+  for (const item of table.summary || []) record([item]);
+  if (table.visualNotice) record([table.visualNotice]);
+  if (table.notes) record(["Catatan", table.notes]);
+  if (table.headers.length) {
+    record(table.headers);
+    for (const row of table.rows) record(row);
+  }
+  const sections = [...(table.sections || []), ...(table.visuals || []).map(visual => ({
+    title: visual.title,
+    headers: ["Indikator", "Nilai"],
+    rows: visual.series.points.map(point => [{ text: point.label }, { text: point.amount, numeric: true }]),
+  }))];
+  for (const section of sections) {
+    records.push([]);
+    record([section.title]);
+    record(section.headers);
+    for (const row of section.rows) record(row);
+  }
+  return "\uFEFF" + records.map(row => row.join(",")).join("\r\n");
+}
+
 export function withAccountingComparisonPresentation(table: ExportTable, options: {
   entity: string; unit: string; fund: string; current: { startsOn: string; endsOn: string; templateVersion: number };
   previous: { startsOn: string; endsOn: string; templateVersion: number }; letterhead?: ReportLetterhead;

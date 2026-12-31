@@ -1,11 +1,9 @@
 # Completed Documentation
 
-This folder serves as an archive for documentation, specifications, and notes of features that have been **successfully implemented and deployed**.
-
-Reviewing these documents can provide historical context and decisions made during past development cycles.
+This folder is a historical archive of documentation, specifications, and implementation notes. A document being stored here does not prove that its feature is deployed or active in the current environment. Check the current source, runtime matrix, migration state, and acceptance evidence before making that claim.
 
 ## Active Update Logs
-- [HRIS Updates Progress (June 2026)](./HRIS_UPDATES.md) - Contains the feature completion list for the HRIS module, including Geolocation check-ins, Leave systems, Scorecards, Shift Planners, and AI OCR logic.
+- [HRIS Updates Progress (June 2026)](./HRIS_UPDATES.md) - Historical HRIS notes. Its document-manager note records that automatic OCR extraction was not available at that time; confirm present behavior in the active module documentation.
 
 For a broader overview of continuous development and project progression, please refer to:
 - **[Changelog & Migration Summary](../../CHANGELOG.md)**

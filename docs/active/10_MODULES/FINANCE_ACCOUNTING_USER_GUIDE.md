@@ -22,15 +22,11 @@ berlatih dan ikuti kebijakan persetujuan lembaga sebelum mencatat transaksi riil
 
 ## Pembayaran Virtual Account
 
-1. Buka Gateway Pembayaran dan pilih simulator untuk mencoba bank dan nominal
-   sintetis. Simulasi tidak menerbitkan tagihan atau menghubungi bank.
-2. Jika integrasi merchant sudah disiapkan, pilih tagihan belum dibayar,
-   bank, lalu buat pembayaran. Gunakan nomor VA yang tampil setelah status
-   terverifikasi. Periksa status sebelum mencoba kembali.
-3. Pembayaran yang ditandai perlu ditinjau harus diperiksa terhadap catatan
-   bank dan buku kas. Jangan mencatat pelunasan kedua sebelum selisih selesai.
-   Lihat [panduan konfigurasi gateway](PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md)
-   untuk persyaratan pengelola sistem.
+Gateway pembayaran dan simulator tidak termasuk rilis awal, sehingga bagian ini
+tidak memiliki langkah operasional untuk petugas. Catat pembayaran melalui
+unggah bukti, pemeriksaan loket, dan alur Finance manual yang tersedia. Adapter
+provider tetap fail-closed; tahap integrasi memerlukan keputusan dan persetujuan
+terpisah. Rincian teknis masa depan ada di [panduan gateway](PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md).
 
 ## Buku besar dan persetujuan
 

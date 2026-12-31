@@ -575,7 +575,7 @@ const archiveImportScreens = [
   'src/pages/MasterDataManager.tsx', 'src/pages/SettingsManager.tsx', 'src/pages/TahfidzManager.tsx',
   'src/components/SupabaseFacilityBooking.tsx', 'src/pages/CommunicationHubLegacy.tsx',
   'src/pages/SupabaseAcademicManager.tsx',
-  'src/pages/SupabaseBoardingAttendanceManager.tsx', 'src/pages/SupabaseBoardingDisciplineManager.tsx',
+  'src/pages/SupabaseBoardingDisciplineManager.tsx',
   'src/pages/SupabaseBoardingFacilityOpsManager.tsx', 'src/pages/SupabaseBoardingPermitsManager.tsx',
   'src/pages/SupabaseCommunicationHub.tsx', 'src/pages/SupabaseHealthcareManager.tsx',
   'src/pages/SupabaseLMSManager.tsx', 'src/pages/SupabaseGeneralAffairsAssets.tsx',
@@ -586,6 +586,9 @@ for (const relativePath of archiveImportScreens) {
   const source = fs.readFileSync(path.join(root, relativePath), 'utf8');
   assert.match(source, /legacyArchiveImportEnabled/, `${relativePath} must respect the global no-copy policy.`);
 }
+const boardingAttendanceSource = fs.readFileSync(path.join(root, 'src/pages/SupabaseBoardingAttendanceManager.tsx'), 'utf8');
+assert.doesNotMatch(boardingAttendanceSource, /legacyArchiveImportEnabled/,
+  'Boarding attendance must not expose a retired legacy import control.');
 const importGateScreens = [
   { path: 'src/pages/SettingsManager.tsx', constant: 'SUPABASE_SYSTEM_SETTINGS_IMPORT' },
   { path: 'src/pages/TahfidzManager.tsx', constant: 'SUPABASE_TAHFIDZ_IMPORT' },
@@ -615,6 +618,7 @@ const sessionStorageAllowlist = new Set([
   'src/utils/supabase.ts',
   'src/lib/offlineProfile.ts', // Session-scoped account pointer only, never profile payloads.
   'src/lib/offlineCbtDraft.ts', // Random tab identifier only, never answers.
+  'src/components/PublicMarketplaceStorefront.tsx', // Random anonymous visit key only, never customer or order data.
 ]);
 function isBrowserStorageObject(node, storageName) {
   return (ts.isIdentifier(node) && node.text === storageName)
@@ -702,6 +706,13 @@ assert.match(cbtDraftSource, /const tabKey = "erp4\.cbt-draft-tab"/);
 assert.match(cbtDraftSource, /const candidates = \[\.\.\.\(previous && uuid\.test\(previous\) \? \[previous\] : \[\]\), crypto\.randomUUID\(\)\]/);
 assert.doesNotMatch(cbtDraftSource.replace(/sessionStorage\.(?:getItem\(tabKey\)|setItem\(tabKey, id\))/g, ''), /\bsessionStorage\b/,
   'CBT sessionStorage may contain only the random tab pointer, never answers.');
+const publicMarketplaceSource = fs.readFileSync(path.join(root, 'src/components/PublicMarketplaceStorefront.tsx'), 'utf8');
+assert.match(publicMarketplaceSource, /function uuid\(\)[\s\S]*globalThis\.crypto\.randomUUID\(\)/,
+  'The public Marketplace visit key must be generated randomly in the browser.');
+assert.match(publicMarketplaceSource, /sessionStorage\.getItem\("erp4\.public-marketplace-session"\)/);
+assert.match(publicMarketplaceSource, /sessionStorage\.setItem\("erp4\.public-marketplace-session", created\)/);
+assert.doesNotMatch(publicMarketplaceSource.replace(/sessionStorage\.(?:getItem\("erp4\.public-marketplace-session"\)|setItem\("erp4\.public-marketplace-session", created\))/g, ''), /\bsessionStorage\b/,
+  'Marketplace session storage may contain only a random anonymous visit key, never customer or order data.');
 const structureRegistrationSource = fs.readFileSync(path.join(root, 'src/components/StructureRegistrationForm.tsx'), 'utf8');
 assert.doesNotMatch(structureRegistrationSource, /Runtime Supabase Master Data|berhasil disimpan ke Supabase|Diterbitkan backend saat disimpan/,
   'Customer-facing structure forms must not expose provider or implementation details.');

@@ -6,17 +6,30 @@ import { createClient } from '@supabase/supabase-js';
 import { assertSyntheticUatTarget, getSupabaseTestEnvironment } from './supabase-test-environment.mjs';
 import { isolateSyntheticTenantFixture } from './synthetic-tenant-fixture.mjs';
 
-const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment();
+const { url, anonKey, serviceKey, target } = getSupabaseTestEnvironment({
+  allowStagingWrites: process.env.ERP4_ALLOW_STAGING_MUTATIONS === 'true',
+});
 assertSyntheticUatTarget(target, url);
 const options = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(url, serviceKey, options);
 const tenants = [], users = [], profiles = [];
 let server;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const safeFailureCode = error => {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  const name = typeof error?.name === 'string' ? error.name : '';
+  const status = Number(error?.status || error?.statusCode);
+  const message = typeof error?.message === 'string' ? error.message : '';
+  return code.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 48)
+    || (Number.isSafeInteger(status) && status > 0 ? `HTTP_${status}` : '')
+    || (name ? `ERR_${name.replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40)}` : '')
+    || (/fetch|network|timeout|ECONN|ENOTFOUND/i.test(message) ? 'NETWORK' : '')
+    || (/permission|not authorized|row.level security/i.test(message) ? 'AUTHORIZATION' : 'unknown');
+};
 async function tenant() {
   const id = randomUUID();
   const result = await admin.from('tenants').insert({ id, slug: 'kitchen-' + id.slice(0, 12), name: 'Dapur UAT Sintetis', status: 'active' });
-  assert.ok(!result.error, 'Synthetic tenant creation failed.');
+  if (result.error) throw new Error(`Synthetic tenant creation failed (${safeFailureCode(result.error)}).`);
   tenants.push(id);
   return id;
 }
@@ -70,7 +83,12 @@ try {
   const category = refs.data.find(r => r.domain === 'ga_inventory_category' && r.code === 'ATK');
   const kitchenCategory = refs.data.find(r => r.domain === 'kitchen_inventory_category' && r.code === 'BAHAN_PANGAN');
   const unit = refs.data.find(r => r.domain === 'ga_inventory_unit' && r.code === 'PCS');
-  assert.ok(category && kitchenCategory && unit);
+  const missingReferences = [
+    !category && 'ga_inventory_category:ATK',
+    !kitchenCategory && 'kitchen_inventory_category:BAHAN_PANGAN',
+    !unit && 'ga_inventory_unit:PCS',
+  ].filter(Boolean);
+  assert.deepEqual(missingReferences, [], 'Synthetic tenant is missing seeded references: ' + missingReferences.join(', '));
   const inventory = await mutate({ action: 'stock-create', item: { action: 'create',
     categoryReferenceId: kitchenCategory.id, unitReferenceId: unit.id, name: 'Bahan UAT', initialQuantity: 10, minimumQuantity: 0, unitCost: 0, location: 'Dapur UAT' } });
   await mutate({ action: 'stock-create', item: { action: 'create', categoryReferenceId: category.id, unitReferenceId: unit.id,
@@ -102,6 +120,8 @@ try {
   const remaining = await call('/api/ga/assets-snapshot', token);
   assert.ok(remaining.inventory.some(item => item.id === equipment.id) && !remaining.inventory.some(item => item.id === ingredient.id),
     'Equipment remains in Facilities while the confirmed ingredient moves to Kitchen.');
+  assert.equal(remaining.movementCount, 1, 'Transferred Kitchen stock is removed from the Facilities movement count.');
+  assert.ok(remaining.movements.every(m => m.item_id === equipment.id), 'Facilities history only contains Facilities stock after transfer.');
   assert.ok((await call('/api/ga/kitchen', token)).inventory.some(item => item.id === ingredient.id && Number(item.quantity) === 5),
     'Transfer preserves the ingredient balance.');
   const recipe = await mutate({ action: 'recipe', name: 'Menu UAT', yield: 2, allergens: ['egg'], reviewed: true,
@@ -117,6 +137,12 @@ try {
   const snapshot = await call('/api/ga/kitchen', token);
   assert.equal(Number(snapshot.inventory.find(i => i.id === inventory.id).quantity), 4);
   assert.equal(snapshot.plans.find(p => p.id === plan.id).status, 'produced');
+  const facilitiesAfterProduction = await call('/api/ga/assets-snapshot', token);
+  assert.equal(facilitiesAfterProduction.movementCount, 1, 'Kitchen recipe production does not add Facilities movements.');
+  assert.ok(facilitiesAfterProduction.movements.every(m => m.item_id === equipment.id),
+    'Kitchen recipe production leaves the Facilities history on Facilities stock only.');
+  assert.equal(Number(facilitiesAfterProduction.inventory.find(item => item.id === equipment.id)?.quantity), 5,
+    'Kitchen recipe production does not change Facilities stock.');
   const actualPlan = await mutate({ action: 'plan', recipeId: recipe.id, date: '2026-12-22', meal: 'lunch', portions: 2 });
   const actual = { action: 'produce-actual', planId: actualPlan.id, actualPortions: 1,
     items: [{ itemId: inventory.id, quantity: 2 }], reason: 'Porsi aktual lebih sedikit' };
@@ -128,6 +154,12 @@ try {
   assert.equal(Number(actualSnapshot.inventory.find(i => i.id === inventory.id).quantity), 2);
   assert.equal(actualSnapshot.productions.find(p => p.planId === actualPlan.id).actualPortions, 1);
   assert.equal(actualSnapshot.productions.find(p => p.planId === actualPlan.id).reason, actual.reason);
+  const facilitiesAfterActualProduction = await call('/api/ga/assets-snapshot', token);
+  assert.equal(facilitiesAfterActualProduction.movementCount, 1, 'Actual Kitchen production does not add Facilities movements.');
+  assert.ok(facilitiesAfterActualProduction.movements.every(m => m.item_id === equipment.id),
+    'Actual Kitchen production leaves the Facilities history on Facilities stock only.');
+  assert.equal(Number(facilitiesAfterActualProduction.inventory.find(item => item.id === equipment.id)?.quantity), 5,
+    'Actual Kitchen production does not change Facilities stock.');
   assert.equal((await call('/api/ga/kitchen', outsider)).productions.length, 0);
   console.log('Dapur HTTP UAT passed: recipe, plan, stock, replay and tenant permissions.');
 } finally {

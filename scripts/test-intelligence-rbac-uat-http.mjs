@@ -26,6 +26,7 @@ async function main() {
   const admin = createClient(url, serviceKey, options);
   const tenantIds = [], userIds = [];
   let server, failure;
+  const serverDiagnostics = new Set();
   try {
     async function createTenant() {
       const id = randomUUID();
@@ -47,7 +48,38 @@ async function main() {
       if (signed.error || !signed.data.session?.access_token) throw new Error('Fixture sign-in failed.');
       return { uid, token: signed.data.session.access_token };
     }
+    async function seedDashboardSnapshot(tenantId, actorUserId, stages, incomeAmount) {
+      await insert(admin, 'tenant_reference_items', {
+        tenant_id: tenantId,
+        domain: 'academic_grade_level',
+        code: 'UAT_GRADE_99',
+        name: 'Jenjang UAT',
+        description: 'Jenjang sintetis khusus pengujian dashboard.',
+        status: 'active',
+        nis_grade_code: '99',
+        created_by_user_id: actorUserId,
+        updated_by_user_id: actorUserId,
+      });
+      await insert(admin, 'candidates', stages.map(stage => ({
+        tenant_id: tenantId,
+        registration_id: 'DASH-' + randomUUID(),
+        name: 'Uji ringkasan sintetis',
+        grade: 'Jenjang UAT',
+        stage,
+      })));
+      await insert(admin, 'finance_ledger', {
+        tenant_id: tenantId,
+        entry_type: 'income',
+        source_type: 'bill',
+        source_id: randomUUID(),
+        description: 'Penerimaan sintetis untuk uji ringkasan',
+        amount: incomeAmount,
+        actor_user_id: actorUserId,
+        posted_at: new Date().toISOString(),
+      });
+    }
     const tenant = await createTenant();
+    const otherTenant = await createTenant();
     const allowed = await createActor(tenant, 'admin');
     const noField = await createActor(tenant, 'admin', { 'intelligence.field.tahfidz-leaderboard': false, 'dashboard.field.operational-signals': false });
     const noExport = await createActor(tenant, 'admin', { 'dashboard.action.export-summary': false });
@@ -57,6 +89,9 @@ async function main() {
     });
     const noTab = await createActor(tenant, 'admin', { 'intelligence.tab.tahfidz-ai': false });
     const teacher = await createActor(tenant, 'ustadz');
+    const otherTenantAdmin = await createActor(otherTenant, 'admin');
+    await seedDashboardSnapshot(tenant, allowed.uid, ['Registered', 'Accepted'], 125000);
+    await seedDashboardSnapshot(otherTenant, otherTenantAdmin.uid, ['Registered'], 70000);
     const port = await portNumber();
     const origin = 'http://127.0.0.1:' + port;
     server = spawn(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'server.ts'], {
@@ -64,8 +99,30 @@ async function main() {
       env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'production',
         SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
         SUPABASE_TAHFIDZ_RUNTIME_ENABLED: 'true', SUPABASE_DASHBOARD_RUNTIME_ENABLED: 'true',
-        SUPABASE_SYSTEM_SETTINGS_RUNTIME_ENABLED: 'true' },
-      stdio: ['ignore', 'ignore', 'ignore'],
+        SUPABASE_SYSTEM_SETTINGS_RUNTIME_ENABLED: 'true', ERP4_DASHBOARD_UAT_DIAGNOSTICS: 'true' },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    let serverDiagnosticBuffer = '';
+    server.stderr?.on('data', chunk => {
+      serverDiagnosticBuffer += String(chunk);
+      for (const marker of ['ERP4 dashboard identity unavailable', 'ERP4 dashboard unexpected error', 'ERP4 dashboard layout optional-column fallback']) {
+        if (serverDiagnosticBuffer.includes(marker)) serverDiagnostics.add(marker);
+      }
+      const layoutReady = serverDiagnosticBuffer.match(/ERP4 dashboard layout route ready\s+{"trace":(\d+),"customizable":(true|false),"status":(\d+)\}/);
+      if (layoutReady) serverDiagnostics.add('ERP4 dashboard layout route ready trace=' + layoutReady[1] + ' customizable=' + layoutReady[2] + ' status=' + layoutReady[3]);
+      const layoutCaught = serverDiagnosticBuffer.match(/ERP4 dashboard layout route caught\s+{"type":"([A-Za-z0-9_.-]{1,64})","code":"([A-Za-z0-9_.-]{1,32})"\}/);
+      if (layoutCaught) serverDiagnostics.add('ERP4 dashboard layout route caught type=' + layoutCaught[1] + ' code=' + layoutCaught[2]);
+      const layoutFinish = serverDiagnosticBuffer.match(/ERP4 dashboard layout request finished\s+{"trace":(\d+),"status":(\d+)\}/);
+      if (layoutFinish) serverDiagnostics.add('ERP4 dashboard layout finished trace=' + layoutFinish[1] + ' status=' + layoutFinish[2]);
+      const tenantError = serverDiagnosticBuffer.match(/ERP4 dashboard tenant resolution unavailable\s+\{"status":\d+(?:,"code":"([A-Za-z0-9_.-]{1,32})")?\}/);
+      if (tenantError) serverDiagnostics.add('ERP4 dashboard tenant resolution unavailable code=' + (tenantError[1] || 'none'));
+      const upstreamError = serverDiagnosticBuffer.match(/ERP4 dashboard upstream unavailable\s+\{"resource":"([^"\r\n]{1,96})","status":\d+,"code":"([A-Za-z0-9_.-]{1,32})"\}/);
+      if (upstreamError) serverDiagnostics.add('ERP4 dashboard upstream unavailable resource=' + upstreamError[1] + ' code=' + upstreamError[2]);
+      const dashboardDataError = serverDiagnosticBuffer.match(/ERP4 dashboard data unavailable\s+\{"route":"([^"\r\n]{1,96})","status":\d+(?:,"code":"([A-Za-z0-9_.-]{1,32})")?\}/);
+      if (dashboardDataError) {
+        serverDiagnostics.add('ERP4 dashboard data unavailable route=' + dashboardDataError[1] + ' code=' + (dashboardDataError[2] || 'none'));
+        serverDiagnosticBuffer = '';
+      }
     });
     let ready = false;
     const deadline = Date.now() + 45000;
@@ -100,11 +157,11 @@ async function main() {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const data = await response.json().catch(() => ({}));
       if (response.status !== status) throw new Error(path.split('?')[0] + ' expected ' + status + ' got ' + response.status
-        + ' (' + String(data.error || '').replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 90) + ').');
+        + ' (code=' + safeCode(data.code) + '; ' + String(data.error || '').replace(/[^A-Za-z0-9 _.-]/g, '').slice(0, 90) + ').');
       return data;
     }
     const widgetIds = ['admissions','students','outstanding','wallet','cashflow','admission-chart','cashflow-chart','cashflow-trend','payment-status'];
-    const layout = widgetIds.map(id => ({ id, visible: id !== 'admissions', width: 1 }));
+    const layout = [...widgetIds].reverse().map((id, index) => ({ id, visible: id !== 'admissions', width: index % 3 === 0 ? 4 : index % 2 === 0 ? 2 : 1 }));
     assert.equal((await request(allowed, '/api/dashboard/layout', 200)).layout, null);
     await request(teacher, '/api/dashboard/layout', 403);
     await request(allowed, '/api/dashboard/layout', 403, 'PUT', { userId: noExport.uid, layout });
@@ -112,6 +169,23 @@ async function main() {
     assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200, 'PUT', { userId: allowed.uid, layout })).layout, layout);
     assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200)).layout, layout);
     assert.equal((await request(noExport, '/api/dashboard/layout', 200)).layout, null);
+    const otherTenantLayout = widgetIds.map((id, index) => ({ id, visible: index % 2 === 0, width: index % 3 === 0 ? 2 : 1 }));
+    assert.equal((await request(otherTenantAdmin, '/api/dashboard/layout', 200)).layout, null);
+    await request(allowed, '/api/dashboard/layout', 403, 'PUT', { userId: otherTenantAdmin.uid, layout: otherTenantLayout });
+    assert.deepEqual((await request(otherTenantAdmin, '/api/dashboard/layout', 200, 'PUT', { userId: otherTenantAdmin.uid, layout: otherTenantLayout })).layout, otherTenantLayout);
+    assert.deepEqual((await request(otherTenantAdmin, '/api/dashboard/layout', 200)).layout, otherTenantLayout);
+    assert.deepEqual((await request(allowed, '/api/dashboard/layout', 200)).layout, layout, 'A second tenant cannot replace the first tenant user layout');
+    const tenantSnapshot = await request(allowed, '/api/dashboard/snapshot?period=year', 200);
+    assert.equal(tenantSnapshot.ppdb.total, 2, 'PPDB summary counts only records from the active tenant');
+    assert.equal(tenantSnapshot.ppdb.accepted, 1, 'PPDB summary classifies the accepted candidate');
+    assert.deepEqual(tenantSnapshot.ppdb.stages, [
+      { stage: 'Accepted', count: 1 },
+      { stage: 'Registered', count: 1 },
+    ], 'PPDB stage chart uses aggregate counts without candidate identities');
+    assert.equal(tenantSnapshot.finance.periodIncome, 125000, 'finance summary includes only active-tenant posted income');
+    const otherTenantSnapshot = await request(otherTenantAdmin, '/api/dashboard/snapshot?period=year', 200);
+    assert.equal(otherTenantSnapshot.ppdb.total, 1, 'a second tenant receives its own candidate count');
+    assert.equal(otherTenantSnapshot.finance.periodIncome, 70000, 'a second tenant receives only its own ledger total');
     for (const view of ['executive', 'predictive', 'tahfidz-ai', 'warehouse', 'knowledge']) {
       const snapshot = await request(allowed, '/api/dashboard/snapshot?surface=intelligence&view=' + view, 200);
       assert.ok(snapshot.ppdb && snapshot.finance && Array.isArray(snapshot.operationalSignals));
@@ -149,10 +223,13 @@ async function main() {
       catch (error) { failure ||= error; }
     }
   }
-  if (failure) throw failure;
+  if (failure) {
+    const diagnostic = serverDiagnostics.size ? ' [' + [...serverDiagnostics].join(', ') + ']' : '';
+    throw new Error(String(failure?.message || 'unknown failure') + diagnostic);
+  }
 }
 main().catch(error => {
   console.error('Intelligence UAT failed: ' + String(error?.message || 'unknown').replace(/sb_(?:secret|publishable)_[A-Za-z0-9_-]+/gi, '[redacted-key]')
-    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]').slice(0, 240));
+    .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]').slice(0, 600));
   process.exitCode = 1;
 });

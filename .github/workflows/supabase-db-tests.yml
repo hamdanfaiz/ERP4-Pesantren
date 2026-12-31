@@ -163,6 +163,18 @@ jobs:
       - name: Verify private announcement attachments
         run: npm run test:communication-attachment
 
+      - name: Verify privacy request audit CSV export
+        run: npm run test:communication-privacy-export
+
+      - name: Verify counseling attachment encryption and retry safety
+        run: npm run test:counseling-attachment-crypto
+
+      - name: Verify synthetic counseling key archive and recovery round trip
+        run: npm run test:counseling-key-recovery
+
+      - name: Verify counseling consent and privacy behavior in headless Chrome
+        run: npm run test:counseling-consent-browser
+
       - name: Verify Wali santri selection stays within linked children
         run: npm run test:guardian-student-selection
 
@@ -691,6 +703,11 @@ jobs:
 
       - name: Run database tests
         run: npm run test:db
+      - name: Verify Accounting posting, reports, approvals, and exports on isolated local Supabase
+        env:
+          ERP4_SUPABASE_TEST_TARGET: local
+          ERP4_ACCOUNTING_BROWSER_UAT: "true"
+        run: npm run test:accounting:integration
       - name: Verify data-dependent PTSAS migrations on synthetic records
         shell: bash
         run: |
@@ -761,6 +778,9 @@ jobs:
       - name: Verify boarding return timing and timezone
         run: npm run test:boarding-return-timing
 
+      - name: Verify boarding gate device CSV normalization
+        run: npm run test:boarding-gate-csv
+
       - name: Verify HRIS employee account links and self-service scope
         run: npm run test:hris-employee-account-scope
 
@@ -791,11 +811,17 @@ jobs:
       - name: Verify Finance proof and PPDB document Storage HTTP flows
         run: npm run test:api:finance-storage
 
+      - name: Verify local synthetic UAT public PPDB, private documents, and onboarding
+        run: ERP4_SUPABASE_TEST_TARGET=local npm run test:api:ppdb-uat
+
       - name: Verify private digital library Storage HTTP flows
         run: npm run test:api:library-storage
 
       - name: Verify Document Center API, tenant relationships, and private Storage
         run: npm run test:api:document-center
+
+      - name: Verify printable card design HTTP, versioning, and private Storage
+        run: ERP4_SUPABASE_TEST_TARGET=local npm run test:api:printable-card-designs
 
       - name: Verify synthetic UAT target restrictions
         run: node scripts/test-supabase-uat-target.mjs
@@ -818,8 +844,14 @@ jobs:
       - name: Verify local synthetic UAT pendidikan, UKS dan Asrama
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-education-health-boarding-uat-http.mjs
 
+      - name: Verify local synthetic UAT CBT attempt, autosave and tenant isolation
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-cbt-uat-http.mjs
+
       - name: Verify local synthetic UAT alur SDM dan Asrama
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-hris-boarding-workflows-uat-http.mjs
+
+      - name: Verify local synthetic UAT register and settlement penggajian
+        run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-payroll-settlement-uat-http.mjs
 
       - name: Verify local synthetic UAT sirkulasi dan transaksi Keuangan
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-library-finance-uat-http.mjs
@@ -840,7 +872,7 @@ jobs:
         run: ERP4_SUPABASE_TEST_TARGET=local node scripts/test-ga-kitchen-uat-http.mjs
 
       - name: Verify kitchen material requirements
-        run: npx tsx scripts/test-kitchen-material-requirements.ts
+        run: npm run test:kitchen-material-requirements
 
       - name: Verify kitchen requirements in isolated Chrome
         run: node scripts/test-kitchen-requirements-browser.mjs
@@ -881,5 +913,7 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+
+
 
 

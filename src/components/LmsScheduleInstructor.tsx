@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toERPUserMessage } from "../utils/userMessages";
 
 type Schedule = { id: string; updatedAt: string; teacherName?: string; subject?: string; className?: string; day?: string; time?: string };
 type Link = { schedule_id: string; state: "active" | "review" };
@@ -27,7 +28,7 @@ export function LmsScheduleInstructor({ courseId, disabled, schedules, manage, o
       const [page, current] = await Promise.all([schedules(next), manage({ courseId, operation: "inspect" })]);
       setRecords(old => next ? [...old, ...page.records.filter(r => !old.some(p => p.id === r.id))] : page.records);
       setCursor(page.nextCursor); setLink(current.link); setLoaded(true);
-    } catch (e) { setError(e instanceof Error ? e.message : "Jadwal belum dapat dimuat."); }
+    } catch (e) { setError(toERPUserMessage(e, "Jadwal belum dapat dimuat.")); }
     finally { setBusy(false); }
   }
   async function change(operation: "enable" | "disable") {
@@ -41,7 +42,7 @@ export function LmsScheduleInstructor({ courseId, disabled, schedules, manage, o
       const result = await manage({ courseId, operation, scheduleId: record?.id, expectedUpdatedAt: record?.updatedAt });
       setLink(result.link); setMessage(operation === "enable" ? "Hubungan pengajar disimpan." : "Hubungan jadwal dilepas.");
       await onChange();
-    } catch (e) { setError(e instanceof Error ? e.message : "Hubungan pengajar belum dapat disimpan."); }
+    } catch (e) { setError(toERPUserMessage(e, "Hubungan pengajar belum dapat disimpan.")); }
     finally { setBusy(false); }
   }
   return <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
