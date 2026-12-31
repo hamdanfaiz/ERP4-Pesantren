@@ -90,6 +90,7 @@ const financeTrendComponent = fs.readFileSync(path.join(root, "src", "components
 assert.match(financeTrendComponent, /Sumber data: jurnal Keuangan yang sudah terposting/);
 assert.match(financeTrendComponent, /validationStartMonth}–\{forecast\.validationEndMonth/);
 assert.match(financeTrendComponent, /bukan saldo bank/);
+assert.ok(financeTrendComponent.includes("MAE adalah rerata galat pada periode historis yang divalidasi, bukan persentase keyakinan atau jaminan hasil mendatang."), "forecast MAE is explained as historical error, not confidence");
 assert.doesNotMatch(dashboardPage, /from\s+["']recharts["']/, "dashboard overview does not eagerly import the charting library");
 assert.match(dashboardPage, /React\.lazy\(\(\)\s*=>\s*import\(["']\.\.\/components\/SupabaseDashboardBarChart["']\)/, "dashboard charts are split into an on-demand component");
 assert.equal((dashboardPage.match(/<SupabaseDashboardBarChart\b/g) || []).length, 3, "all three dashboard charts use the deferred chart component");
