@@ -110,9 +110,9 @@ assert.match(financeTrendComponent, /validationStartMonth}–\{forecast\.validat
 assert.match(financeTrendComponent, /bukan saldo bank/);
 assert.ok(financeTrendComponent.includes("MAE adalah rerata galat pada periode historis yang divalidasi, bukan persentase keyakinan atau jaminan hasil mendatang."), "forecast MAE is explained as historical error, not confidence");
 assert.match(financeTrendComponent, /Uji historis proyeksi tiga bulan/);
-assert.match(financeTrendComponent, /menghasilkan \{backtest\.scoredComparisons\} perbandingan prediksi dengan realisasi bulanan tenant ini/);
-assert.match(financeTrendComponent, /Uji historis bergulir tiga bulan/);
-assert.match(financeTrendComponent, /horizons\.map\(item => `Horizon/);
+assert.match(financeTrendComponent, /menghasilkan \{backtest\.scoredComparisons\} perbandingan prediksi dengan realisasi bulanan lembaga ini/);
+assert.match(financeTrendComponent, /Uji historis proyeksi tiga bulan/);
+assert.match(financeTrendComponent, /horizons\.map\(item => `Jarak/);
 assert.doesNotMatch(dashboardPage, /from\s+["']recharts["']/, "dashboard overview does not eagerly import the charting library");
 assert.match(dashboardPage, /React\.lazy\(\(\)\s*=>\s*import\(["']\.\.\/components\/SupabaseDashboardBarChart["']\)/, "dashboard charts are split into an on-demand component");
 assert.equal((dashboardPage.match(/<SupabaseDashboardBarChart\b/g) || []).length, 3, "all three dashboard charts use the deferred chart component");
