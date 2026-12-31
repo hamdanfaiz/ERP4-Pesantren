@@ -117,42 +117,6 @@ BEGIN
     END IF;
 
     function_definition := pg_get_functiondef(function_oid);
-    match_count := (length(guard_fragment) - length(replace(guard_fragment, 'module_permissions', ''))) / length('module_permissions');
-      IF match_count <> 2
-        OR position('ga' IN lower(guard_fragment)) = 0
-        OR position('coalesce' IN lower(guard_fragment)) = 0
-        OR position('not' IN lower(guard_fragment)) = 0
-        OR position('true' IN lower(guard_fragment)) = 0 THEN
-        RAISE EXCEPTION 'Unexpected General Affairs module guard in %: count %, fragment %',
-          patch.function_signature, match_count, guard_fragment USING ERRCODE = '55000';
-      END IF;
-      new_match_count := (length(guard_fragment) - length(replace(guard_fragment, 'role = ''super_admin''', ''))) / length('role = ''super_admin''');
-      IF new_match_count = 1 THEN
-        CONTINUE;
-      ELSIF new_match_count <> 0 THEN
-        RAISE EXCEPTION 'Multiple SuperAdmin clauses found in %',
-          patch.function_signature USING ERRCODE = '55000';
-      END IF;
-      IF position('NOT' IN upper(guard_fragment)) = 0 OR position('''true''' IN guard_fragment) = 0 THEN
-        RAISE EXCEPTION 'Expected original General Affairs module guard is missing in %',
-          patch.function_signature USING ERRCODE = '55000';
-      END IF;
-
-      function_definition :=
-        substring(function_definition FROM 1 FOR guard_start - 1)
-        || patch.new_fragment
-        || substring(function_definition FROM guard_end + 1);
-      EXECUTE function_definition;
-      function_definition := pg_get_functiondef(function_oid);
-      guard_fragment := substring(function_definition FROM guard_start FOR length(patch.new_fragment) + 80);
-      new_match_count := (length(guard_fragment) - length(replace(guard_fragment, 'role = ''super_admin''', ''))) / length('role = ''super_admin''');
-      IF new_match_count <> 1 THEN
-        RAISE EXCEPTION 'Expected exactly one updated SuperAdmin guard in %',
-          patch.function_signature USING ERRCODE = '55000';
-      END IF;
-      CONTINUE;
-    END IF;
-
     match_count := (
       length(function_definition)
       - length(replace(function_definition, patch.old_fragment, ''))
