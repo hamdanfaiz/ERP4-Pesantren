@@ -115,12 +115,18 @@ export function forecastDashboardCashflow(points: DashboardFinanceTrendPoint[], 
       / sample.reduce((sum, _, x) => sum + (x - xMean) ** 2, 0);
     return yMean + slope * (n - 1 + step - xMean);
   };
-  let averageError = 0, linearError = 0;
+  let averageError = 0, linearError = 0, walkForwardError = 0;
   const validationCount = Math.min(3, values.length - 3);
-  for (let i = values.length - validationCount; i < values.length; i++) {
+  const validationStart = values.length - validationCount;
+  for (let i = validationStart; i < values.length; i++) {
     const prior = values.slice(0, i);
-    averageError += Math.abs(average(prior) - values[i]);
-    linearError += Math.abs(linear(prior, 1) - values[i]);
+    const averagePrediction = average(prior);
+    const linearPrediction = linear(prior, 1);
+    // Each validation month chooses only from forecast errors observed before that month.
+    const walkForwardMethod = i === validationStart || linearError >= averageError ? "average" : "linear";
+    walkForwardError += Math.abs((walkForwardMethod === "linear" ? linearPrediction : averagePrediction) - values[i]);
+    averageError += Math.abs(averagePrediction - values[i]);
+    linearError += Math.abs(linearPrediction - values[i]);
   }
   const method = linearError < averageError ? "linear" as const : "average" as const;
   const last = history[history.length - 1].month;
@@ -137,7 +143,8 @@ export function forecastDashboardCashflow(points: DashboardFinanceTrendPoint[], 
     validationStartMonth: history[values.length - validationCount].month,
     validationEndMonth: last,
     validationCount,
-    meanAbsoluteError: (method === "linear" ? linearError : averageError) / validationCount,
+    // This is the error of the sequential selection rule, not the in-sample error of the final selected method.
+    meanAbsoluteError: walkForwardError / validationCount,
     baselineError: averageError / validationCount,
     forecasts,
   };
