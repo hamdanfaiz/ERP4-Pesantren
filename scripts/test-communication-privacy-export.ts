@@ -41,7 +41,7 @@ assert.match(component, /Ekspor halaman CSV/);
 assert.match(component, /maksimal 100 permintaan/);
 
 
-const ticketRows = buildCommunicationTicketAuditRows([
+const ticketAuditInput = [
   {
     id: "=2+2",
     category: "Teknis",
@@ -70,7 +70,8 @@ const ticketRows = buildCommunicationTicketAuditRows([
       },
     ],
   },
-]);
+];
+const ticketRows = buildCommunicationTicketAuditRows(ticketAuditInput);
 assert.equal(ticketRows.length, 2, "ticket history produces one metadata row per event");
 assert.equal(ticketRows[0]["Kategori"], "Teknis");
 assert.equal(ticketRows[1]["Status sebelumnya"], "Terbuka");
