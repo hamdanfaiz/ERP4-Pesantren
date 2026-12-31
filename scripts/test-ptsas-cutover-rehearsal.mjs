@@ -197,6 +197,7 @@ assert.deepEqual(pinned.pending_in_source_order.slice(-13).map(item => item.file
   '20270921000000_marketplace_order_category_snapshot.sql',
   '20270922000000_boarding_gate_event_import.sql',
   '20270923000000_marketplace_public_storefront.sql',
+  '20270924000000_users_monthly_access_review.sql',
 ]);
 assert.equal(pinned.pending_in_source_order.at(-3).file, '20270922000000_boarding_gate_event_import.sql');
 assert.equal(pinned.pending_in_source_order.at(-2).file, '20270923000000_marketplace_public_storefront.sql');
