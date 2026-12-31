@@ -83,11 +83,19 @@ SELECT throws_ok($SELECT public.get_user_access_monthly_review_state(
   '42501','User access review permission denied','inactive reviewers cannot create or inspect access reviews');
 
 RESET ROLE;
-UPDATE public.profiles SET module_permissions = '{"users":null}'::JSONB
+UPDATE public.profiles SET role = 'super_admin', module_permissions = '{"users":false}'::JSONB
 WHERE user_id = 'e9300000-0000-4000-8000-000000000014';
 SET LOCAL ROLE service_role;
-SELECT throws_ok($SELECT public.get_user_access_monthly_review_state(
-  'e9300000-0000-4000-8000-000000000001','e9300000-0000-4000-8000-000000000014','admin')$,
+SELECT ok((public.get_user_access_monthly_review_state(
+  'e9300000-0000-4000-8000-000000000001','e9300000-0000-4000-8000-000000000014','super_admin')->>'profileCount')::INTEGER = 5,
+  'SuperAdmin baseline cannot be reduced by stale module overrides');
+
+RESET ROLE;
+UPDATE public.profiles SET role = 'admin', module_permissions = '{"users":null}'::JSONB
+WHERE user_id = 'e9300000-0000-4000-8000-000000000014';
+SET LOCAL ROLE service_role;
+SELECT throws_ok($q$SELECT public.get_user_access_monthly_review_state(
+  'e9300000-0000-4000-8000-000000000001','e9300000-0000-4000-8000-000000000014','admin')$q$,
   '42501','User access review permission denied','explicitly null module permission fails closed');
 
 RESET ROLE;
