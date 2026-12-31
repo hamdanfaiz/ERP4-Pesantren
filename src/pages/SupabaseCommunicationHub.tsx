@@ -14,6 +14,8 @@ import { isRolePermissionAllowed } from "../rbac";
 import { canQueueCommunicationTicket, queueCommunicationTicket, TICKET_CATEGORIES } from "../lib/offlineCommunicationTickets";
 import { offlineDeviceEnabled } from "../lib/offlineOutbox";
 import { CommunicationPrivacyWorkspace } from "../components/CommunicationPrivacyWorkspace";
+import { downloadTransferCsv } from "../utils/dataTransferCsv";
+import { buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS } from "../utils/communicationPrivacyExport";
 
 type CommunicationTab = "announcements" | "helpdesk" | "messages" | "permits" | "templates" | "privacy-requests";
 const COMMUNICATION_TABS: Array<{ id: CommunicationTab; label: string }> = [
@@ -195,6 +197,9 @@ export function SupabaseCommunicationHub() {
   const canViewAudienceMetrics = isRolePermissionAllowed(role, "communication.field.audience-metrics", user?.modulePermissions);
   const canCreateTicket = isRolePermissionAllowed(role, "communication.action.create-ticket", user?.modulePermissions);
   const canTransitionTicket = isRolePermissionAllowed(role, "communication.action.transition-ticket", user?.modulePermissions);
+  const canExportTicketAudit = ["Admin", "SuperAdmin"].includes(role)
+    && isRolePermissionAllowed(role, "communication.field.ticket-roster", user?.modulePermissions)
+    && canTransitionTicket;
   const canSendMessage = isRolePermissionAllowed(role, "communication.action.send-message", user?.modulePermissions);
   const canUpdateMessage = isRolePermissionAllowed(role, "communication.action.update-message-status", user?.modulePermissions);
   const canAcknowledgeAnnouncement = isRolePermissionAllowed(role, "communication.action.acknowledge-announcement", user?.modulePermissions);
@@ -206,6 +211,15 @@ export function SupabaseCommunicationHub() {
   ));
   const effectiveTab = visibleCommunicationTabs.some((item) => item.id === tab) ? tab : (visibleCommunicationTabs[0]?.id || null);
   const activeTabLabel = COMMUNICATION_TABS.find((item) => item.id === effectiveTab)?.label || "Pengumuman";
+
+  function exportTicketAudit() {
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTransferCsv(
+      `audit-tiket-helpdesk-${date}.csv`,
+      COMMUNICATION_TICKET_AUDIT_HEADERS,
+      buildCommunicationTicketAuditRows(tickets),
+    );
+  }
 
   useEffect(() => {
     const update = () => setOnline(serviceIsOnline());
@@ -574,6 +588,16 @@ export function SupabaseCommunicationHub() {
       {effectiveTab === "privacy-requests" && <CommunicationPrivacyWorkspace />}
       {effectiveTab === "helpdesk" && <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 dark:border-slate-800">
+            <div>
+              <h2 className="font-semibold text-slate-900 dark:text-white">Tiket bantuan</h2>
+              <p className="mt-1 text-xs text-slate-500">Ekspor mencakup metadata dari tiket yang dimuat, maksimal 500 tiket. Nama dan isi tiket tidak disertakan.</p>
+            </div>
+            {canExportTicketAudit && <button type="button" disabled={opsLoading || tickets.length === 0} onClick={exportTicketAudit}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">
+              Ekspor audit tiket
+            </button>}
+          </div>
           {opsLoading ? <div className="p-4"><ERPLoadingSkeleton variant="list" label="Memuat tiket…" rows={4} /></div>
             : tickets.length ? <div className="divide-y divide-slate-200 dark:divide-slate-800">{tickets.map((ticket) => <article key={ticket.id} className="p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white"><LifeBuoy className="h-4 w-4 text-indigo-600" />{ticket.subject}</div><p className="mt-1 text-xs text-slate-500">{ticket.requestedByName} · {ticket.category} · {new Date(ticket.createdAt).toLocaleString("id-ID")}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TICKET_STATUS_LABEL[ticket.status] || ticket.status}</span></div>
