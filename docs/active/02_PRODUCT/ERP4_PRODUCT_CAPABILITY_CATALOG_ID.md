@@ -1,6 +1,6 @@
 # ERP4 Pesantren — Katalog kemampuan produk
 
-Edisi 28 Desember 2026. Source kandidat PR #623; kode fungsional yang dijelaskan berada pada head `62b7cce3a20395069a95fc8f34954ce540bc80f7`. Referensi penyusunan website, brosur, poster, dan konten media sosial. PR masih draft dan belum masuk `main`; fitur di bawah yang berasal dari PR hanya boleh dipakai untuk demo setelah build dan alurnya diverifikasi. Katalog menjelaskan kemampuan yang ditemukan dalam source ERP4, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
+Edisi 31 Desember 2026. Source `main` pada commit `afb73d1a516a7c0e86393af515cf7d565e1ab21a`, hasil merge PR #623. Referensi penyusunan website, brosur, poster, dan konten media sosial. Katalog menjelaskan kemampuan yang tersedia pada source `main`, cara kerjanya, serta batas yang perlu diperiksa sebelum membuat klaim publik. Ketersediaan pada setiap instalasi tetap bergantung pada konfigurasi runtime, migrasi, izin, data prasyarat dan integrasi; UAT hosting dan penerimaan organisasi tetap dicatat terpisah. Rencana perluasan yang belum menjadi kemampuan umum dipisahkan dalam [Peta status dan kapabilitas rencana V2](ERP4_PRODUCT_PLANNED_CAPABILITIES_ID.md).
 
 ## Status untuk materi publik
 
