@@ -68,7 +68,7 @@ export function UserAccessMonthlyReview({ enabled }: { enabled: boolean }) {
     setSuccess(null);
     try {
       const result = await requestReview<{ alreadyApplied: boolean }>("POST", { snapshotSha256: state.snapshotSha256 });
-      setSuccess(result.alreadyApplied ? "Snapshot akses ini sudah pernah ditinjau pada bulan ini." : "Tinjauan akses bulan ini berhasil dicatat.");
+      setSuccess(result.alreadyApplied ? "Daftar akses sudah ditinjau bulan ini." : "Tinjauan akses bulan ini berhasil dicatat.");
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Tinjauan akses belum dapat dicatat.");
@@ -85,7 +85,7 @@ export function UserAccessMonthlyReview({ enabled }: { enabled: boolean }) {
         <div>
           <h2 id="user-access-review-title" className="font-semibold text-slate-900 dark:text-slate-100">Tinjauan akses bulanan</h2>
           <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-400">
-            Periksa status, peran, unit, dan izin tersimpan pada daftar akun tenant ini. Catatan hanya menyimpan jumlah akun, waktu, peran peninjau, dan fingerprint snapshot; nama, email, serta isi izin tidak disalin.
+            Tinjau status, peran, unit, dan hak akses setiap akun secara berkala. Riwayat hanya mencatat waktu pemeriksaan dan jumlah akun; data pribadi dan rincian hak akses tidak disalin.
           </p>
         </div>
       </div>
@@ -106,10 +106,10 @@ export function UserAccessMonthlyReview({ enabled }: { enabled: boolean }) {
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.03]"><p className="text-xs text-slate-500 dark:text-slate-400">Akun nonaktif</p><p className="mt-1 font-semibold text-slate-900 dark:text-slate-100">{state.inactiveProfileCount}</p></div>
       </div>
       <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4 dark:border-white/10">
-        {alreadyReviewed ? <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">Snapshot saat ini sudah ditinjau bulan ini. Perubahan akses baru akan membuat snapshot berikutnya berbeda.</p> : <>
+        {alreadyReviewed ? <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">Pemeriksaan bulan ini sudah tercatat. Pemeriksaan berikutnya tersedia bulan depan.</p> : <>
           <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
             <input type="checkbox" className="mt-0.5 accent-emerald-600" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={saving} />
-            <span>Saya telah memeriksa daftar pengguna dan meninjau status, peran, unit, serta izin tersimpan pada tenant ini.</span>
+            <span>Saya telah meninjau status, peran, unit, dan hak akses pada daftar akun.</span>
           </label>
           <button type="button" onClick={() => void recordReview()} disabled={!confirmed || saving || loading}
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-fit">
