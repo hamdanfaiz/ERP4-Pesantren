@@ -70,10 +70,16 @@ const openPublicNavigation = async () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     };
     fill('input[autocomplete="name"]', "Wali Uji"); fill('input[autocomplete="tel"]', "081234567890");
-    const consent = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].at(-1)!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")!.set!.call(consent, true);
-    consent.dispatchEvent(new Event("change", { bubbles: true }));
-    [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Kirim permintaan"))!.click();
+    const consent = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].at(-1);
+    if (!consent) throw Error("Marketplace privacy consent checkbox not found");
+    consent.click();
+    await wait(() => {
+      const submit = [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Kirim permintaan"));
+      return !!submit && !submit.disabled;
+    }, "Marketplace request form enabled");
+    const submit = [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Kirim permintaan"));
+    if (!submit) throw Error("Marketplace submit button not found");
+    submit.click();
     await wait(() => document.body.textContent?.includes("Permintaan Anda sudah diterima") === true, "Marketplace request confirmation");
     if (!submittedRequest || (submittedRequest.items as Array<{ productId: string; quantity: number }>)[0]?.productId !== "public-product-1")
       throw Error("Public Marketplace order request payload mismatch");
