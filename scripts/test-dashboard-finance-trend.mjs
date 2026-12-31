@@ -60,6 +60,11 @@ const history = getCompletedDashboardFinanceTrend(Array.from({ length: 6 }, (_, 
 const forecastAt = points => forecastDashboardCashflow(points, new Date("2026-10-15T00:00:00Z"), "Asia/Jakarta");
 const forecast = forecastAt(history);
 assert.equal(forecast.method, "linear");
+assert.equal(forecast.historyStartMonth, "2026-04");
+assert.equal(forecast.historyEndMonth, "2026-09");
+assert.equal(forecast.historyMonths, 6);
+assert.equal(forecast.validationStartMonth, "2026-07");
+assert.equal(forecast.validationEndMonth, "2026-09");
 assert.equal(forecast.meanAbsoluteError, 0);
 assert.deepEqual(forecast.forecasts, [
   { month: "2026-10", netCashflow: 160 }, { month: "2026-11", netCashflow: 170 }, { month: "2026-12", netCashflow: 180 },
@@ -81,6 +86,10 @@ assert.equal(flat.method, "average", "prefer baseline on equal error");
 assert.equal(flat.validationCount, 3);
 
 const dashboardPage = fs.readFileSync(path.join(root, "src", "pages", "SupabaseDashboardOverview.tsx"), "utf8");
+const financeTrendComponent = fs.readFileSync(path.join(root, "src", "components", "FinanceTrendAnalysis.tsx"), "utf8");
+assert.match(financeTrendComponent, /Sumber data: jurnal Keuangan yang sudah terposting/);
+assert.match(financeTrendComponent, /validationStartMonth}–\{forecast\.validationEndMonth/);
+assert.match(financeTrendComponent, /bukan saldo bank/);
 assert.doesNotMatch(dashboardPage, /from\s+["']recharts["']/, "dashboard overview does not eagerly import the charting library");
 assert.match(dashboardPage, /React\.lazy\(\(\)\s*=>\s*import\(["']\.\.\/components\/SupabaseDashboardBarChart["']\)/, "dashboard charts are split into an on-demand component");
 assert.equal((dashboardPage.match(/<SupabaseDashboardBarChart\b/g) || []).length, 3, "all three dashboard charts use the deferred chart component");

@@ -129,7 +129,17 @@ export function forecastDashboardCashflow(points: DashboardFinanceTrendPoint[], 
     const month = `${Math.floor(index / 12)}-${String(index % 12 + 1).padStart(2, "0")}`;
     return { month, netCashflow: Math.round(method === "linear" ? linear(values, i + 1) : average(values)) };
   });
-  return { method, validationCount, meanAbsoluteError: (method === "linear" ? linearError : averageError) / validationCount,
-    baselineError: averageError / validationCount, forecasts };
+  return {
+    method,
+    historyStartMonth: history[0].month,
+    historyEndMonth: last,
+    historyMonths: history.length,
+    validationStartMonth: history[values.length - validationCount].month,
+    validationEndMonth: last,
+    validationCount,
+    meanAbsoluteError: (method === "linear" ? linearError : averageError) / validationCount,
+    baselineError: averageError / validationCount,
+    forecasts,
+  };
 }
 

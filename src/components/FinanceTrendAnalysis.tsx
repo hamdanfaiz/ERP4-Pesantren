@@ -13,7 +13,7 @@ export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: 
   async function exportFile(format: "pdf" | "xlsx") {
     const table: ExportTable = {
       title: "Analisis Tren Arus Kas", subtitle: "Bulan yang sudah berakhir",
-      notes: "Perlu ditinjau jika arus kas negatif atau selisih terhadap rata-rata tiga bulan sebelumnya mencapai 20%.",
+      notes: "Sumber: jurnal Keuangan yang sudah terposting. Arus kas bersih = pendapatan + titipan masuk − pengeluaran; bukan saldo bank. Bulan berjalan tidak disertakan. Perlu ditinjau jika arus kas negatif atau selisih terhadap rata-rata tiga bulan sebelumnya mencapai 20%.",
       headers: ["Bulan", "Pendapatan", "Titipan masuk", "Pengeluaran", "Arus kas bersih", "Rata-rata 3 bulan", "Selisih (%)", "Tinjauan"],
       rows: rows.map(r => [{ text: r.month }, ...[r.income, r.walletDeposits, r.expense, r.netCashflow].map(n => ({ text: String(n), numeric: true })),
         { text: r.priorThreeMonthAverage === null ? "—" : String(Math.round(r.priorThreeMonthAverage)), numeric: r.priorThreeMonthAverage !== null },
@@ -29,10 +29,13 @@ export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: 
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
     <h2 className="font-semibold text-slate-900 dark:text-white">Analisis perubahan arus kas</h2>
     <p className="text-sm text-slate-500">Membandingkan bulan yang sudah berakhir dengan bulan sebelumnya dan rata-rata tiga bulan sebelumnya. Tinjau perubahan 20% atau arus kas negatif.</p>
+    {latest && <p className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+      Sumber data: jurnal Keuangan yang sudah terposting. Cakupan aktual: {rows[0]?.month}–{latest.month} ({rows.length} bulan); bulan berjalan tidak dihitung. Arus kas bersih dihitung dari pendapatan + titipan masuk − pengeluaran, sehingga bukan saldo bank.
+    </p>}
     <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
       <h3 className="font-semibold">Proyeksi arus kas tiga bulan</h3>
       {forecast ? <>
-        <p className="text-sm text-slate-500">Metode {forecast.method === "linear" ? "tren linear" : "rata-rata tiga bulan"} dipilih melalui uji historis {forecast.validationCount} bulan. Rata-rata kesalahan absolut {money(forecast.meanAbsoluteError)} per bulan, dibanding {money(forecast.baselineError)} untuk rata-rata tiga bulan.</p>
+        <p className="text-sm text-slate-500">Metode {forecast.method === "linear" ? "tren linear" : "rata-rata tiga bulan"} dipilih melalui validasi berjalan pada {forecast.validationCount} bulan ({forecast.validationStartMonth}–{forecast.validationEndMonth}). Model memakai {forecast.historyMonths} bulan data ({forecast.historyStartMonth}–{forecast.historyEndMonth}). Rata-rata kesalahan absolut {money(forecast.meanAbsoluteError)} per bulan, dibanding {money(forecast.baselineError)} untuk rata-rata tiga bulan.</p>
         <div className="grid gap-2 sm:grid-cols-3">{forecast.forecasts.map(p => <div key={p.month} className="rounded-lg bg-slate-100 p-3 dark:bg-slate-800"><p className="text-xs text-slate-500">{p.month}</p><p className="font-semibold">{money(p.netCashflow)}</p></div>)}</div>
         <p className="text-xs text-slate-500">Perkiraan berdasarkan riwayat arus kas. Perubahan kebijakan dan musim dapat memengaruhi hasil.</p>
       </> : <p className="text-sm text-slate-500">Proyeksi memerlukan sedikitnya enam bulan lengkap berturut-turut dan data hingga bulan terakhir yang telah berakhir.</p>}
