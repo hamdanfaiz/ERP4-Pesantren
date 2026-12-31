@@ -12417,7 +12417,7 @@
     {
       "version": "20270923000000",
       "file": "20270923000000_marketplace_public_storefront.sql",
-      "sha256": "cdf68d13fc2498e57c6fc999d422a3e2576bb9f8b9386275132cb95903f167a3",
+      "sha256": "e6ab3233d0206828e012cb0ed03017a2e4f003b085f4ac05928e1dc013e3eb0b",
       "findings": [
         {
           "line": 4,
@@ -12464,40 +12464,16 @@
           "category": "function-code"
         },
         {
-          "line": 223,
+          "line": 229,
           "category": "function-code"
         },
         {
-          "line": 284,
+          "line": 290,
           "category": "function-code"
         },
         {
-          "line": 315,
+          "line": 321,
           "category": "function-code"
-        },
-        {
-          "line": 334,
-          "category": "access-control"
-        },
-        {
-          "line": 335,
-          "category": "access-control"
-        },
-        {
-          "line": 336,
-          "category": "access-control"
-        },
-        {
-          "line": 337,
-          "category": "access-control"
-        },
-        {
-          "line": 338,
-          "category": "access-control"
-        },
-        {
-          "line": 339,
-          "category": "access-control"
         },
         {
           "line": 340,
@@ -12516,16 +12492,28 @@
           "category": "access-control"
         },
         {
+          "line": 344,
+          "category": "access-control"
+        },
+        {
           "line": 345,
-          "category": "other-ddl-or-setting"
+          "category": "access-control"
+        },
+        {
+          "line": 346,
+          "category": "access-control"
         },
         {
           "line": 347,
-          "category": "other-ddl-or-setting"
+          "category": "access-control"
+        },
+        {
+          "line": 348,
+          "category": "access-control"
         },
         {
           "line": 349,
-          "category": "other-ddl-or-setting"
+          "category": "access-control"
         },
         {
           "line": 351,
@@ -12536,7 +12524,19 @@
           "category": "other-ddl-or-setting"
         },
         {
-          "line": 356,
+          "line": 355,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 357,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 359,
+          "category": "other-ddl-or-setting"
+        },
+        {
+          "line": 362,
           "category": "other-ddl-or-setting"
         }
       ]
