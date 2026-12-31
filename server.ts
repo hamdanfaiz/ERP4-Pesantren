@@ -7954,35 +7954,6 @@ async function startServer() {
 
   // 1. List / Search Users for acting admin's tenant
   app.get("/api/users", requireAuth, requireTenantAdmin, async (req, res) => {
-  app.get("/api/users/access-reviews/monthly", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.manage-access"), async (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    try {
-      const actor = (req as any).actor;
-      return res.json(await getUserAccessMonthlyReviewState({ uid: actor.uid, tenantId: actor.tenantId, role: actor.role }));
-    } catch (error) {
-      if (error instanceof UserAccessReviewError) return res.status(error.statusCode).json({ code: "USER_ACCESS_REVIEW_FAILED", error: error.message });
-      const unavailable = identityFailure(res, error);
-      if (unavailable) return unavailable;
-      return res.status(503).json({ code: "USER_ACCESS_REVIEW_UNAVAILABLE", error: "Ringkasan tinjauan akses belum dapat dimuat." });
-    }
-  });
-
-  app.post("/api/users/access-reviews/monthly", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.manage-access"), async (req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    try {
-      const actor = (req as any).actor;
-      const result = await recordUserAccessMonthlyReview(
-        { uid: actor.uid, tenantId: actor.tenantId, role: actor.role },
-        req.body?.snapshotSha256,
-      );
-      return res.status(result.alreadyApplied ? 200 : 201).json(result);
-    } catch (error) {
-      if (error instanceof UserAccessReviewError) return res.status(error.statusCode).json({ code: "USER_ACCESS_REVIEW_FAILED", error: error.message });
-      const unavailable = identityFailure(res, error);
-      if (unavailable) return unavailable;
-      return res.status(503).json({ code: "USER_ACCESS_REVIEW_UNAVAILABLE", error: "Tinjauan akses belum dapat dicatat." });
-    }
-  });
     res.setHeader("Cache-Control", "no-store");
     const actor = (req as any).actor;
 
@@ -8083,6 +8054,35 @@ async function startServer() {
     }
   });
 
+  app.get("/api/users/access-reviews/monthly", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.manage-access"), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = (req as any).actor;
+      return res.json(await getUserAccessMonthlyReviewState({ uid: actor.uid, tenantId: actor.tenantId, role: actor.role }));
+    } catch (error) {
+      if (error instanceof UserAccessReviewError) return res.status(error.statusCode).json({ code: "USER_ACCESS_REVIEW_FAILED", error: error.message });
+      const unavailable = identityFailure(res, error);
+      if (unavailable) return unavailable;
+      return res.status(503).json({ code: "USER_ACCESS_REVIEW_UNAVAILABLE", error: "Ringkasan tinjauan akses belum dapat dimuat." });
+    }
+  });
+
+  app.post("/api/users/access-reviews/monthly", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.manage-access"), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const actor = (req as any).actor;
+      const result = await recordUserAccessMonthlyReview(
+        { uid: actor.uid, tenantId: actor.tenantId, role: actor.role },
+        req.body?.snapshotSha256,
+      );
+      return res.status(result.alreadyApplied ? 200 : 201).json(result);
+    } catch (error) {
+      if (error instanceof UserAccessReviewError) return res.status(error.statusCode).json({ code: "USER_ACCESS_REVIEW_FAILED", error: error.message });
+      const unavailable = identityFailure(res, error);
+      if (unavailable) return unavailable;
+      return res.status(503).json({ code: "USER_ACCESS_REVIEW_UNAVAILABLE", error: "Tinjauan akses belum dapat dicatat." });
+    }
+  });
   // 2. Create User (Staff / Student / Guardian)
   app.post("/api/users", requireAuth, requireTenantAdmin, requireUserManagementPermission("users.action.create-account"), async (req, res) => {
     const actor = (req as any).actor;
