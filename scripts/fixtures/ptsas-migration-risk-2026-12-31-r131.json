@@ -3670,7 +3670,7 @@
     {
       "version": "20270412000000",
       "file": "20270412000000_align_superadmin_operational_module_guards.sql",
-      "sha256": "cfe1208e6e6f6c1ad8d8a9f0f91286331a776432a616cda28b7131141dfb80cd",
+      "sha256": "6edcc0bc1e2d8bc64eef17f8183a136af6cb3f48a2968a52b2c7cfdfefe92352",
       "findings": [
         {
           "line": 6,

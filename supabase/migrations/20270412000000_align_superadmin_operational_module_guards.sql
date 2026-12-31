@@ -138,7 +138,7 @@ BEGIN
       END IF;
       and_reverse_position := strpos(
         reverse(lower(substring(function_definition FROM 1 FOR module_position - 1))),
-        reverse('and ')
+        reverse(' and')
       );
       IF and_reverse_position = 0 THEN
         RAISE EXCEPTION 'Expected General Affairs guard conjunction is missing in %',
