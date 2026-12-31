@@ -144,7 +144,7 @@ BEGIN
         RAISE EXCEPTION 'Expected General Affairs guard conjunction is missing in %',
           patch.function_signature USING ERRCODE = '55000';
       END IF;
-      guard_start := module_position - and_reverse_position - 3;
+      guard_start := module_position - and_reverse_position - 2;
       guard_open := strpos(substring(function_definition FROM guard_start), '(') + guard_start - 1;
       IF guard_open < guard_start THEN
         RAISE EXCEPTION 'Expected General Affairs guard expression is missing in %',
