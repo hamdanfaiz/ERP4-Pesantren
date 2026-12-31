@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import { canonicalizeSqlStatement, splitSqlStatements } from './preflight-supabase-migrations.mjs';
 import { buildInventory, inventorySql, classifyStatement } from './inventory-ptsas-migration-risk.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-migration-risk-2026-12-31-r130.json', 'utf8'));
-const currentPlan = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r130.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-migration-risk-2026-12-31-r131.json', 'utf8'));
+const currentPlan = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r131.json', 'utf8'));
 const actual = buildInventory();
 assert.deepEqual(actual, pinned);
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-migration-risk-2026-12-15.json', 'utf8'));
