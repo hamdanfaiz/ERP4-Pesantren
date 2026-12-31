@@ -5,18 +5,41 @@ import { buildStrictSequence, assertStrictSequence, verifyStrictSequence } from 
 
 const manifest = buildRehearsalManifest();
 const sequence = verifyStrictSequence();
+function assertReviewedSequenceRevision(actual, expected, reviewedVersions) {
+  assert.equal(actual.length, expected.length);
+  const observed = new Set();
+  for (let index = 0; index < actual.length; index += 1) {
+    const now = actual[index];
+    const then = expected[index];
+    if (now.kind === 'migration' && reviewedVersions.has(now.version)) {
+      assert.equal(now.version, then.version);
+      assert.notEqual(now.sha256, then.sha256, `reviewed migration revision ${now.version} must remain visible`);
+      observed.add(now.version);
+    } else {
+      assert.deepEqual(now, then);
+    }
+  }
+  assert.deepEqual([...observed].sort(), [...reviewedVersions].sort());
+}
 const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-29-r128.json', 'utf8'));
 assert.equal(sequence.steps.length, previousCurrent.steps.length + 1);
-assert.deepEqual(sequence.steps.slice(0, previousCurrent.steps.length - 1), previousCurrent.steps.slice(0, -1));
+assertReviewedSequenceRevision(
+  sequence.steps.slice(0, previousCurrent.steps.length - 1), previousCurrent.steps.slice(0, -1),
+  new Set(['20270412000000']),
+);
 assert.equal(sequence.steps.at(-2).kind, 'migration');
 assert.equal(sequence.steps.at(-2).version, '20270923000000');
 assert.deepEqual(sequence.steps.at(-1), previousCurrent.steps.at(-1));
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-16.json', 'utf8'));
 const oldVersions = new Set(previous.steps.filter((step) => step.kind === 'migration').map((step) => step.version));
-assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge' || oldVersions.has(step.version)), previous.steps);
+assertReviewedSequenceRevision(
+  sequence.steps.filter((step) => step.kind === 'bridge' || oldVersions.has(step.version)),
+  previous.steps,
+  new Set(['20270412000000']),
+);
 const previousRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-25-r120.json', 'utf8'));
 const approvedRevisions = new Set([
-  '20270815000000', '20270817000000', '20270908000000',
+  '20270412000000', '20270815000000', '20270817000000', '20270908000000',
 ]);
 const observedRevisions = new Set();
 const strictPrefix = sequence.steps.slice(0, previousRelease.steps.length - 1);
@@ -34,7 +57,7 @@ for (let index = 0; index < strictPrefix.length; index += 1) {
 }
 assert.deepEqual([...observedRevisions].sort(), [...approvedRevisions].sort());
 const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-26-r121.json', 'utf8'));
-const changedCurrentRevisions = new Set(['20270908000000', '20270914000000']);
+const changedCurrentRevisions = new Set(['20270412000000', '20270908000000', '20270914000000']);
 const observedCurrentRevisions = new Set();
 assert.equal(sequence.steps.length, priorRehearsal.steps.length + 7);
 for (let index = 0; index < priorRehearsal.steps.length - 1; index += 1) {
@@ -80,3 +103,4 @@ const invalid = structuredClone(manifest);
 invalid.pending_in_source_order.reverse();
 assert.throws(() => buildStrictSequence(invalid), /source order/);
 console.log('Pinned PTSAS strict rehearsal sequence and tamper checks passed.');
+
