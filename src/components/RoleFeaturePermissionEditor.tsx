@@ -418,6 +418,8 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   templates: "Templat pesan",
   "tenant-recipient-directory": "Daftar penerima pesantren",
   "ticket-roster": "Daftar tiket pesantren",
+  "assigned-tickets": "Tiket yang ditugaskan kepada pengguna ini",
+  "assign-ticket": "Menetapkan penanggung jawab tiket",
   "track-progress": "Pemantauan kemajuan belajar",
   "transition-ticket": "Perubahan status tiket",
   "manage-privacy-requests": "Kelola permintaan hak data",

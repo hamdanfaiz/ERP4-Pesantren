@@ -75,6 +75,8 @@ type Ticket = {
   description: string;
   status: string;
   requestedByName: string;
+  assignedToUserId: string | null;
+  assignedToName: string | null;
   resolvedAt: string | null;
   createdAt: string;
   events: TicketEvent[];
@@ -82,9 +84,11 @@ type Ticket = {
 
 type TicketEvent = {
   id: string;
-  eventType: "created" | "status_changed";
+  eventType: "created" | "status_changed" | "assigned";
   fromStatus: string | null;
   toStatus: string;
+  previousAssigneeName?: string | null;
+  assigneeName?: string | null;
   actorDisplayName: string;
   actorRole: string;
   createdAt: string;
@@ -157,6 +161,8 @@ export function SupabaseCommunicationHub() {
   const [tab, setTab] = useState<CommunicationTab>("announcements");
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [ticketAssignees, setTicketAssignees] = useState<DirectoryUser[]>([]);
+  const [ticketAssigneeDrafts, setTicketAssigneeDrafts] = useState<Record<string, string>>({});
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [directory, setDirectory] = useState<DirectoryUser[]>([]);
@@ -199,6 +205,8 @@ export function SupabaseCommunicationHub() {
   const canViewAudienceMetrics = isRolePermissionAllowed(role, "communication.field.audience-metrics", user?.modulePermissions);
   const canCreateTicket = isRolePermissionAllowed(role, "communication.action.create-ticket", user?.modulePermissions);
   const canTransitionTicket = isRolePermissionAllowed(role, "communication.action.transition-ticket", user?.modulePermissions);
+  const canAssignTicket = isRolePermissionAllowed(role, "communication.field.ticket-roster", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "communication.action.assign-ticket", user?.modulePermissions);
   const canExportTicketAudit = ["Admin", "SuperAdmin"].includes(role)
     && isRolePermissionAllowed(role, "communication.field.ticket-roster", user?.modulePermissions)
     && canTransitionTicket;
@@ -332,7 +340,10 @@ export function SupabaseCommunicationHub() {
 
   const refreshOps = useCallback(async () => {
     const payload = await requestCommunication("/api/communication/ops");
-    setTickets(Array.isArray(payload.tickets) ? payload.tickets : []);
+    const nextTickets = Array.isArray(payload.tickets) ? payload.tickets : [];
+    setTickets(nextTickets);
+    setTicketAssignees(Array.isArray(payload.ticketAssignees) ? payload.ticketAssignees : []);
+    setTicketAssigneeDrafts(Object.fromEntries(nextTickets.map((ticket: Ticket) => [ticket.id, ticket.assignedToUserId || ""])));
     setMessages(Array.isArray(payload.messages) ? payload.messages : []);
     setTemplates(Array.isArray(payload.templates) ? payload.templates : []);
     setDirectory(Array.isArray(payload.directory) ? payload.directory : []);
@@ -522,6 +533,29 @@ export function SupabaseCommunicationHub() {
     } finally { setBusy(false); }
   };
 
+  const assignTicket = async (ticket: Ticket) => {
+    if (!canAssignTicket) { setError("Akun ini tidak memiliki izin menetapkan penanggung jawab tiket."); return; }
+    const assigneeUserId = ticketAssigneeDrafts[ticket.id] || null;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const lease = await pendingMutationIds.acquire("communication:ticket-assignee", {
+        tenantId: user?.tenantId || "",
+        actorId: user?.uid || "",
+        ticketId: ticket.id,
+        assigneeUserId,
+      });
+      await requestCommunication(`/api/communication/tickets/${encodeURIComponent(ticket.id)}/assignee`, {
+        method: "POST",
+        body: JSON.stringify({ assigneeUserId, clientRequestId: lease.requestId }),
+      });
+      await refreshOps();
+      lease.clear();
+      setNotice(assigneeUserId ? "Penanggung jawab tiket diperbarui." : "Penanggung jawab tiket dihapus.");
+    } catch (cause: any) {
+      setError(toERPUserMessage(cause, "Penanggung jawab tiket belum dapat diperbarui."));
+    } finally { setBusy(false); }
+  };
+
   const submitMessage = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!canSendMessage) { setError("Akun ini tidak memiliki izin mengirim pesan."); return; }
@@ -674,13 +708,16 @@ export function SupabaseCommunicationHub() {
           {auditPackageError && <p role="alert" className="border-b border-rose-200 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/50 dark:text-rose-300">{auditPackageError}</p>}
           {opsLoading ? <div className="p-4"><ERPLoadingSkeleton variant="list" label="Memuat tiket…" rows={4} /></div>
             : tickets.length ? <div className="divide-y divide-slate-200 dark:divide-slate-800">{tickets.map((ticket) => <article key={ticket.id} className="p-4 sm:p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white"><LifeBuoy className="h-4 w-4 text-indigo-600" />{ticket.subject}</div><p className="mt-1 text-xs text-slate-500">{ticket.requestedByName} · {ticket.category} · {new Date(ticket.createdAt).toLocaleString("id-ID")}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TICKET_STATUS_LABEL[ticket.status] || ticket.status}</span></div>
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white"><LifeBuoy className="h-4 w-4 text-indigo-600" />{ticket.subject}</div><p className="mt-1 text-xs text-slate-500">{ticket.requestedByName} · {ticket.category} · {new Date(ticket.createdAt).toLocaleString("id-ID")}</p><p className="mt-1 text-xs text-slate-500">Penanggung jawab: <span className="font-medium text-slate-700 dark:text-slate-300">{ticket.assignedToName || "Belum ditugaskan"}</span></p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TICKET_STATUS_LABEL[ticket.status] || ticket.status}</span></div>
               <p className="mt-3 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">{ticket.description}</p>
-              {canTransitionTicket && ticket.status !== "closed" && <div className="mt-3 flex flex-wrap gap-2">{ticket.status === "open" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "in_progress")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Proses</button>}{["open", "in_progress"].includes(ticket.status) && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "resolved")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Selesaikan</button>}{ticket.status === "resolved" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "closed")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Tutup</button>}</div>}
+              {canAssignTicket && ticket.status !== "closed" && <div className="mt-3 flex flex-wrap items-end gap-2"><label className="min-w-52 text-xs font-medium text-slate-600 dark:text-slate-300">Penanggung jawab<select aria-label={`Penanggung jawab ${ticket.subject}`} value={ticketAssigneeDrafts[ticket.id] ?? ticket.assignedToUserId ?? ""} onChange={(event) => setTicketAssigneeDrafts((current) => ({ ...current, [ticket.id]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"><option value="">Belum ditugaskan</option>{ticketAssignees.map((assignee) => <option key={assignee.userId} value={assignee.userId}>{assignee.name} · {assignee.role}</option>)}</select></label><button type="button" disabled={busy || (ticketAssigneeDrafts[ticket.id] ?? ticket.assignedToUserId ?? "") === (ticket.assignedToUserId || "")} onClick={() => void assignTicket(ticket)} className="rounded-lg border border-indigo-300 px-3 py-2 text-xs font-semibold text-indigo-700 disabled:opacity-50 dark:border-indigo-800 dark:text-indigo-300">Simpan penanggung jawab</button></div>}
+              {canTransitionTicket && ticket.status !== "closed" && (["Admin", "SuperAdmin"].includes(role) || ticket.assignedToUserId === user?.uid) && <div className="mt-3 flex flex-wrap gap-2">{ticket.status === "open" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "in_progress")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Proses</button>}{["open", "in_progress"].includes(ticket.status) && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "resolved")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Selesaikan</button>}{ticket.status === "resolved" && <button type="button" disabled={busy} onClick={() => void transitionTicket(ticket, "closed")} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold dark:border-slate-700">Tutup</button>}</div>}
               {ticket.events.length > 0 && <details className="mt-3 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-700"><summary className="cursor-pointer font-medium text-slate-700 dark:text-slate-200">Riwayat tiket ({ticket.events.length})</summary><ol className="mt-2 space-y-2 border-l border-slate-200 pl-3 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">{ticket.events.map((event) => {
                 const toLabel = TICKET_STATUS_LABEL[event.toStatus] || "Status tercatat";
                 const fromLabel = event.fromStatus ? TICKET_STATUS_LABEL[event.fromStatus] || "Status sebelumnya" : "";
-                const change = event.eventType === "created" ? `Tiket dibuat · ${toLabel}` : `${fromLabel} → ${toLabel}`;
+                const change = event.eventType === "created" ? `Tiket dibuat · ${toLabel}`
+                  : event.eventType === "assigned" ? `Penanggung jawab: ${event.previousAssigneeName || "Belum ditugaskan"} → ${event.assigneeName || "Belum ditugaskan"}`
+                    : `${fromLabel} → ${toLabel}`;
                 return <li key={event.id}><span className="font-medium text-slate-800 dark:text-slate-100">{change}</span><span className="mt-0.5 block">{new Date(event.createdAt).toLocaleString("id-ID")} · {event.actorDisplayName} ({event.actorRole})</span></li>;
               })}</ol></details>}
             </article>)}</div>

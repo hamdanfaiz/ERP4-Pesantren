@@ -138,15 +138,23 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
   const canReadTemplates = can(actor, "communication.tab.templates");
   const canReadTicketRoster = canReadHelpdesk && can(actor, "communication.field.ticket-roster");
   const canReadOwnTickets = canReadHelpdesk && can(actor, "communication.field.own-ticket");
+  const canReadAssignedTickets = canReadHelpdesk && can(actor, "communication.field.assigned-tickets");
+  const canAssignTickets = canReadTicketRoster && can(actor, "communication.action.assign-ticket");
   const canReadMessages = canReadMessagesTab && can(actor, "communication.field.direct-messages");
   const canReadTenantDirectory = canReadMessagesTab && can(actor, "communication.field.tenant-recipient-directory");
   const canReadAdminDirectory = canReadMessagesTab && can(actor, "communication.field.admin-recipient-directory");
   let ticketsQuery: any = null;
   if (canReadTicketRoster || canReadOwnTickets) {
     ticketsQuery = client().from("communication_tickets")
-      .select("id,subject,category,description,status,requested_by_user_id,requested_by_name,resolved_at,created_at,updated_at")
+      .select("id,subject,category,description,status,requested_by_user_id,requested_by_name,assigned_to_user_id,resolved_at,created_at,updated_at")
       .eq("tenant_id", tenantUuid);
-    if (!canReadTicketRoster) ticketsQuery = ticketsQuery.eq("requested_by_user_id", actor.uid);
+    if (!canReadTicketRoster) {
+      if (canReadOwnTickets && canReadAssignedTickets) {
+        ticketsQuery = ticketsQuery.or(`requested_by_user_id.eq.${actor.uid},assigned_to_user_id.eq.${actor.uid}`);
+      } else if (canReadAssignedTickets) ticketsQuery = ticketsQuery.eq("assigned_to_user_id", actor.uid);
+      else if (canReadOwnTickets) ticketsQuery = ticketsQuery.eq("requested_by_user_id", actor.uid);
+      else ticketsQuery = null;
+    }
     ticketsQuery = ticketsQuery.order("created_at", { ascending: false }).limit(500);
   }
   let profilesQuery: any = null;
@@ -160,7 +168,7 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
       .limit(500);
     if (!canReadTenantDirectory) profilesQuery = profilesQuery.in("role", ["Admin", "SuperAdmin", "super_admin"]);
   }
-  const [templatesResult, ticketsResult, messagesResult, profilesResult] = await Promise.all([
+  const [templatesResult, ticketsResult, messagesResult, profilesResult, assigneesResult] = await Promise.all([
     canReadTemplates ? client().from("communication_templates")
       .select("id,name,content,status,created_at,updated_at")
       .eq("tenant_id", tenantUuid)
@@ -174,8 +182,15 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
       .order("created_at", { ascending: false })
       .limit(500) : Promise.resolve({ data: [], error: null }),
     profilesQuery || Promise.resolve({ data: [], error: null }),
+    canAssignTickets ? client().from("profiles")
+      .select("user_id,display_name,role")
+      .eq("tenant_id", tenantUuid)
+      .eq("status", "active")
+      .in("role", ["Admin", "admin", "SuperAdmin", "super_admin", "Ustadz", "ustadz", "Pegawai", "pegawai"])
+      .order("display_name", { ascending: true })
+      .limit(500) : Promise.resolve({ data: [], error: null }),
   ]);
-  if (templatesResult.error || ticketsResult.error || messagesResult.error || profilesResult.error) {
+  if (templatesResult.error || ticketsResult.error || messagesResult.error || profilesResult.error || assigneesResult.error) {
     throw new CommunicationStoreError(503, "Data operasional komunikasi belum dapat dimuat.");
   }
   const ticketRows = (ticketsResult.data || []) as Row[];
@@ -185,7 +200,14 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
     .eq("tenant_id", tenantUuid).in("ticket_id", ticketIds).order("created_at").order("id")
     : { data: [], error: null };
   if (ticketEventsResult.error) throw new CommunicationStoreError(503, "Riwayat tiket belum dapat dimuat.");
-  const ticketActorIds = [...new Set((ticketEventsResult.data || []).map((event) => event.actor_user_id))];
+  const ticketActorIds = [...new Set([
+    ...(ticketEventsResult.data || []).map((event) => String(event.actor_user_id)),
+    ...ticketRows.map((ticket) => String(ticket.assigned_to_user_id || "")),
+    ...(ticketEventsResult.data || []).flatMap((event) => {
+      const details = event.details && typeof event.details === "object" && !Array.isArray(event.details) ? event.details : {};
+      return [String(details.fromUserId || ""), String(details.toUserId || "")];
+    }),
+  ].filter((id) => isUuid(id)))];
   const ticketActorsResult = ticketActorIds.length ? await client().from("profiles")
     .select("user_id,display_name,role").eq("tenant_id", tenantUuid).in("user_id", ticketActorIds)
     : { data: [], error: null };
@@ -198,9 +220,11 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
     const actorProfile = ticketActorById.get(event.actor_user_id);
     const projected = {
       id: String(event.id),
-      eventType: event.event_type === "created" ? "created" : "status_changed",
+      eventType: event.event_type === "created" ? "created" : event.event_type === "assigned" ? "assigned" : "status_changed",
       fromStatus: typeof details.from === "string" ? details.from : null,
       toStatus: typeof details.to === "string" ? details.to : typeof details.status === "string" ? details.status : "",
+      previousAssigneeName: details.fromUserId ? String(ticketActorById.get(String(details.fromUserId))?.display_name || "Pengguna tidak aktif") : null,
+      assigneeName: details.toUserId ? String(ticketActorById.get(String(details.toUserId))?.display_name || "Pengguna tidak aktif") : null,
       actorDisplayName: String(actorProfile?.display_name || "").trim() || "Pengguna berizin",
       actorRole: communicationActorRoleLabel(actorProfile?.role),
       createdAt: String(event.created_at),
@@ -234,6 +258,8 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
       description: String(item.description),
       status: String(item.status),
       requestedByName: String(item.requested_by_name),
+      assignedToUserId: item.assigned_to_user_id ? String(item.assigned_to_user_id) : null,
+      assignedToName: item.assigned_to_user_id ? String(ticketActorById.get(String(item.assigned_to_user_id))?.display_name || "Pengguna tidak aktif") : null,
       resolvedAt: item.resolved_at ? String(item.resolved_at) : null,
       createdAt: String(item.created_at),
       events: ticketEventsByTicket.get(String(item.id)) || [],
@@ -251,6 +277,11 @@ export async function listCommunicationOps(tenantId: string, actor: StoredUserPr
       updatedAt: String(item.updated_at),
     })),
     directory,
+    ticketAssignees: canAssignTickets ? ((assigneesResult.data || []) as Row[]).map((profile) => ({
+      userId: String(profile.user_id),
+      name: String(profile.display_name || profile.user_id),
+      role: String(profile.role || ""),
+    })) : [],
   };
 }
 
@@ -289,7 +320,7 @@ export async function transitionCommunicationTicket(
   ticketId: string,
   input: { status?: unknown; clientRequestId?: unknown },
 ) {
-  if (!can(actor, "communication.tab.helpdesk") || !can(actor, "communication.action.transition-ticket")) throw new CommunicationStoreError(403, "Hanya Admin yang dapat mengubah status tiket.");
+  if (!can(actor, "communication.tab.helpdesk") || !can(actor, "communication.action.transition-ticket")) throw new CommunicationStoreError(403, "Akun ini tidak memiliki izin mengubah status tiket.");
   const tenantUuid = await resolveTenantUuid(tenantId);
   const status = String(input.status || "").trim();
   const clientRequestId = String(input.clientRequestId || "").trim();
@@ -301,6 +332,31 @@ export async function transitionCommunicationTicket(
     p_actor_user_id: actor.uid,
     p_ticket_id: ticketId,
     p_next_status: status,
+    p_client_request_id: clientRequestId,
+  });
+  if (error) mapRpcError(error);
+  return data as Row;
+}
+
+export async function assignCommunicationTicket(
+  tenantId: string,
+  actor: StoredUserProfile,
+  ticketId: string,
+  input: { assigneeUserId?: unknown; clientRequestId?: unknown },
+) {
+  if (!can(actor, "communication.tab.helpdesk") || !can(actor, "communication.field.ticket-roster")
+    || !can(actor, "communication.action.assign-ticket")) throw new CommunicationStoreError(403, "Akun ini tidak memiliki izin menetapkan penanggung jawab tiket.");
+  const tenantUuid = await resolveTenantUuid(tenantId);
+  const assigneeUserId = input.assigneeUserId == null || input.assigneeUserId === "" ? null : String(input.assigneeUserId).trim();
+  const clientRequestId = String(input.clientRequestId || "").trim();
+  if (!isUuid(ticketId) || (assigneeUserId !== null && !isUuid(assigneeUserId)) || !isUuid(clientRequestId)) {
+    throw new CommunicationStoreError(400, "Penanggung jawab atau permintaan penugasan tidak valid.");
+  }
+  const { data, error } = await client().rpc("assign_communication_ticket", {
+    p_tenant_id: tenantUuid,
+    p_actor_user_id: actor.uid,
+    p_ticket_id: ticketId,
+    p_assigned_to_user_id: assigneeUserId,
     p_client_request_id: clientRequestId,
   });
   if (error) mapRpcError(error);

@@ -191,7 +191,7 @@ assert.deepEqual(ROLE_MODULES.Pegawai, [], "Pegawai receives no module access by
 const userManagementSource = readFileSync(new URL("../src/pages/UserManagementView.tsx", import.meta.url), "utf8");
 assert.match(userManagementSource, /Admin pesantren dapat membuat akun Ustadz, Pegawai, Santri, dan Wali Santri\./, "the user form accurately names every role a pesantren Admin may create");
 assert.match(userManagementSource, /Hanya SuperAdmin yang dapat mengangkat Admin atau SuperAdmin\./, "the user form explains platform-role escalation accurately");
-for (const moduleId of ["hris", "cooperative", "laundry", "donation", "finance"] as const) {
+for (const moduleId of ["hris", "cooperative", "laundry", "donation", "finance", "communication"] as const) {
   assert.equal(isModuleAssignableToRole("Pegawai", moduleId), true, `${moduleId} is in the operational staff ceiling`);
   assert.equal(isModuleAccessible("Pegawai", moduleId), false, `${moduleId} stays off until explicitly assigned`);
   assert.equal(isModuleAccessible("Pegawai", moduleId, { [moduleId]: true }), true, `${moduleId} can be granted per account`);
@@ -201,6 +201,12 @@ for (const moduleId of ["settings", "users", "master-data", "tahfidz"] as const)
   assert.equal(isModuleAccessible("Pegawai", moduleId, { [moduleId]: true }), false, `${moduleId} cannot be elevated with a stale or crafted grant`);
 }
 assert.equal(isRolePermissionAssignable("Pegawai", "hris.tab.attendance"), true);
+assert.equal(isRolePermissionAssignable("Pegawai", "communication.tab.helpdesk"), true, "Admin can grant Helpdesk to an explicitly selected operational staff account");
+assert.equal(isRolePermissionAssignable("Pegawai", "communication.field.assigned-tickets"), true, "assigned-ticket scope can be granted per staff account");
+assert.equal(isRolePermissionAssignable("Pegawai", "communication.action.transition-ticket"), true, "a permitted responder can transition only assigned tickets");
+assert.equal(isRolePermissionAssignable("Pegawai", "communication.action.assign-ticket"), false, "operational staff cannot assign tickets to other accounts");
+assert.equal(isRolePermissionAllowed("Pegawai", "communication.field.assigned-tickets", { communication: true, "communication.tab.helpdesk": true, "communication.field.assigned-tickets": true }), true);
+assert.equal(isRolePermissionAllowed("Pegawai", "communication.field.assigned-tickets", { communication: true, "communication.tab.helpdesk": true }), false, "assigned ticket details remain denied until explicitly enabled");
 assert.equal(isRolePermissionAssignable("Pegawai", "hris.tab.employees"), true, "the read-only employee roster is an explicit dependency for attendance entry");
 assert.equal(isRolePermissionAssignable("Pegawai", "hris.field.employee-contact"), false, "employee personal contacts remain outside the staff role ceiling");
 assert.equal(isRolePermissionAssignable("Pegawai", "hris.action.manage-employees"), false, "employee administration remains Admin-only");
@@ -1448,6 +1454,14 @@ assertRoutePermissions('app.post("/api/communication/announcements/:announcement
 assertRoutePermissions('app.get("/api/communication/ops"', ["communication.tab.announcements", "communication.tab.helpdesk", "communication.tab.messages", "communication.tab.templates"]);
 assertRoutePermissions('app.post("/api/communication/tickets"', ["communication.tab.helpdesk", "communication.action.create-ticket"]);
 assertRoutePermissions('app.post("/api/communication/tickets/:ticketId/status"', ["communication.tab.helpdesk", "communication.action.transition-ticket"]);
+assertRoutePermissions('app.post("/api/communication/tickets/:ticketId/assignee"', ["communication.tab.helpdesk", "communication.action.assign-ticket"]);
+const communicationOpsSource = readFileSync(new URL("../src/server/communicationOps.ts", import.meta.url), "utf8");
+assert.match(communicationOpsSource, /canReadAssignedTickets[\s\S]*assigned_to_user_id/, "the server scopes responder tickets to the current assignee");
+assert.match(communicationOpsSource, /can\(actor, "communication\.action\.assign-ticket"\)/, "assignment writes require the dedicated server permission");
+assert.match(communicationOpsSource, /can\(actor, "communication\.field\.ticket-roster"\)/, "assignment writes require the authorized ticket roster field");
+const communicationHubSource = readFileSync(new URL("../src/pages/SupabaseCommunicationHub.tsx", import.meta.url), "utf8");
+assert.match(communicationHubSource, /Simpan penanggung jawab/, "Helpdesk provides a visible ticket assignment control");
+assert.match(communicationHubSource, /ticket\.assignedToUserId === user\?\.uid/, "non-admin responders only see status actions for tickets assigned to them");
 assertRoutePermissions('app.post("/api/communication/messages"', ["communication.tab.messages", "communication.action.send-message"]);
 assertRoutePermissions('app.post("/api/communication/messages/:messageId/status"', ["communication.tab.messages", "communication.action.update-message-status"]);
 assertRoutePermissions('app.post("/api/communication/templates"', ["communication.tab.templates", "communication.action.manage-templates"]);
@@ -2065,7 +2079,7 @@ for (const [appRole, databaseRole] of [
 }
 
 // Finance is API-only for employees. Direct database module access stays closed.
-const pegawaiRbacMigration = readFileSync("supabase/migrations/20270410000000_pegawai_operational_rbac.sql", "utf8");
+const pegawaiRbacMigration = readFileSync("supabase/migrations/20270925000000_communication_ticket_assignment.sql", "utf8");
 const pegawaiRoleBlock = pegawaiRbacMigration.match(
   /WHEN 'pegawai' THEN\s+v_role_modules := ARRAY\[([\s\S]*?)\]::TEXT\[\];/,
 );

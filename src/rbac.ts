@@ -40,7 +40,7 @@ export const ROLE_MODULES: Record<UserRole, ModuleId[]> = {
 /** Modules that can be explicitly assigned to Pegawai accounts. This is a
  * ceiling only; it does not grant default access. */
 export const ROLE_MODULE_ASSIGNMENT_CEILINGS: Partial<Record<UserRole, readonly ModuleId[]>> = {
-  Pegawai: ['hris', 'cooperative', 'laundry', 'donation', 'finance'],
+  Pegawai: ['hris', 'cooperative', 'laundry', 'donation', 'finance', 'communication'],
 };
 
 export function isModuleAssignableToRole(role: UserRole, moduleId: ModuleId): boolean {
@@ -256,7 +256,7 @@ export const ROLE_PERMISSION_POLICIES = {
 
   // Communication screens and audience analytics have different audiences.
   "communication.tab.announcements": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
-  "communication.tab.helpdesk": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
+  "communication.tab.helpdesk": ["Admin", "SuperAdmin", "Ustadz", "Pegawai", "Walisantri"],
   "communication.tab.privacy-requests": ["Admin", "SuperAdmin"],
   "communication.action.manage-privacy-requests": ["Admin", "SuperAdmin"],
   "communication.tab.messages": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
@@ -267,12 +267,14 @@ export const ROLE_PERMISSION_POLICIES = {
   "communication.action.manage-templates": ["Admin", "SuperAdmin"],
   "communication.action.acknowledge-announcement": ["Walisantri"],
   "communication.action.create-ticket": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
-  "communication.action.transition-ticket": ["Admin", "SuperAdmin"],
+  "communication.action.assign-ticket": ["Admin", "SuperAdmin"],
+  "communication.action.transition-ticket": ["Admin", "SuperAdmin", "Ustadz", "Pegawai"],
   "communication.action.send-message": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
   "communication.action.update-message-status": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
   "communication.field.audience-metrics": ["Admin", "SuperAdmin"],
   "communication.field.ticket-roster": ["Admin", "SuperAdmin"],
   "communication.field.own-ticket": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
+  "communication.field.assigned-tickets": ["Admin", "SuperAdmin", "Ustadz", "Pegawai"],
   "communication.field.direct-messages": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
   "communication.field.tenant-recipient-directory": ["Admin", "SuperAdmin"],
   "communication.field.admin-recipient-directory": ["Ustadz", "Walisantri"],
@@ -815,6 +817,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "communication.action.manage-templates": ["communication.tab.templates"],
   "communication.action.acknowledge-announcement": ["communication.tab.announcements"],
   "communication.action.create-ticket": ["communication.tab.helpdesk"],
+  "communication.action.assign-ticket": ["communication.tab.helpdesk"],
   "communication.action.manage-privacy-requests": ["communication.tab.privacy-requests"],
   "communication.action.transition-ticket": ["communication.tab.helpdesk"],
   "communication.action.send-message": ["communication.tab.messages"],
@@ -822,6 +825,7 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "communication.field.audience-metrics": ["communication.tab.announcements"],
   "communication.field.ticket-roster": ["communication.tab.helpdesk"],
   "communication.field.own-ticket": ["communication.tab.helpdesk"],
+  "communication.field.assigned-tickets": ["communication.tab.helpdesk"],
   "communication.field.direct-messages": ["communication.tab.messages"],
   "communication.field.tenant-recipient-directory": ["communication.tab.messages"],
   "communication.field.admin-recipient-directory": ["communication.tab.messages", "communication.tab.helpdesk"],
@@ -1393,6 +1397,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "communication.action.manage-templates",
   "communication.action.acknowledge-announcement",
   "communication.action.create-ticket",
+  "communication.action.assign-ticket",
   "communication.action.manage-privacy-requests",
   "communication.action.transition-ticket",
   "communication.action.send-message",
@@ -1405,6 +1410,7 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "communication.field.audience-metrics",
   "communication.field.ticket-roster",
   "communication.field.own-ticket",
+  "communication.field.assigned-tickets",
   "communication.field.direct-messages",
   "communication.field.tenant-recipient-directory",
   "communication.field.admin-recipient-directory",

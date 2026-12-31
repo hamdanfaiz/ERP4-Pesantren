@@ -69,6 +69,7 @@ import {
   listCommunicationOps,
   transitionCommunicationDirectMessage,
   transitionCommunicationTicket,
+  assignCommunicationTicket,
   upsertCommunicationTemplate,
   listCommunicationPrivacyRequests,
   recordCommunicationPrivacyRequest,
@@ -7231,6 +7232,25 @@ async function startServer() {
         return res.status(403).json({ error: "Akun ini tidak memiliki akses untuk mengubah status tiket bantuan." });
       }
       const result = await transitionCommunicationTicket(actor.tenantId, actor, String(req.params.ticketId || ""), req.body || {});
+      return res.json(result);
+    } catch (error) {
+      return communicationRouteError(res, error);
+    }
+  });
+
+  app.post("/api/communication/tickets/:ticketId/assignee", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!communicationRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadCommunicationActor(uid);
+      if (!isRolePermissionAllowed(actor.role as UserRole, "communication.tab.helpdesk", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.field.ticket-roster", actor.modulePermissions)
+        || !isRolePermissionAllowed(actor.role as UserRole, "communication.action.assign-ticket", actor.modulePermissions)) {
+        return res.status(403).json({ error: "Akun ini tidak memiliki izin menetapkan penanggung jawab tiket." });
+      }
+      const result = await assignCommunicationTicket(actor.tenantId, actor, String(req.params.ticketId || ""), req.body || {});
       return res.json(result);
     } catch (error) {
       return communicationRouteError(res, error);

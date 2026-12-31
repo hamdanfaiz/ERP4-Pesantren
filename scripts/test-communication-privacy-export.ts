@@ -68,15 +68,27 @@ const ticketAuditInput = [
         actorDisplayName: "Nama petugas lain",
         createdAt: "2026-12-31T02:00:00.000Z",
       },
+      {
+        eventType: "assigned",
+        fromStatus: null,
+        toStatus: "",
+        actorRole: "Admin",
+        actorDisplayName: "Nama petugas",
+        previousAssigneeName: "Petugas lama",
+        assigneeName: "Petugas baru",
+        createdAt: "2026-12-31T02:30:00.000Z",
+      },
     ],
   },
 ];
 const ticketRows = buildCommunicationTicketAuditRows(ticketAuditInput);
-assert.equal(ticketRows.length, 2, "ticket history produces one metadata row per event");
+assert.equal(ticketRows.length, 3, "ticket history produces one metadata row per event");
 assert.equal(ticketRows[0]["Kategori"], "Teknis");
 assert.equal(ticketRows[1]["Status sebelumnya"], "Terbuka");
 assert.equal(ticketRows[1]["Status tercatat"], "Diproses");
 assert.equal(ticketRows[1]["Peran petugas"], "Super Admin");
+assert.equal(ticketRows[2]["Jenis perubahan"], "Penanggung jawab diubah");
+assert.equal(ticketRows[2]["Status tercatat"], "", "assignment history does not appear as a status change");
 assert.ok(!Object.keys(ticketRows[0]).some((key) => /nama|subjek|uraian|isi/i.test(key)), "ticket export has no personal or free-text columns");
 const ticketCsv = encodeTransferCsv(COMMUNICATION_TICKET_AUDIT_HEADERS, ticketRows);
 assert.match(ticketCsv, /"'=2\+2"/, "ticket identifiers are safe against spreadsheet formulas");

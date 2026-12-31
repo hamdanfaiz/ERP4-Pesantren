@@ -106,6 +106,7 @@ const ticketStatuses: Record<string, string> = {
 const ticketEventTypes: Record<string, string> = {
   created: "Tiket dibuat",
   status_changed: "Status diubah",
+  assigned: "Penanggung jawab diubah",
 };
 
 const ticketAuditRoles = new Set([
@@ -130,7 +131,7 @@ export function buildCommunicationTicketAuditRows(tickets: CommunicationTicketAu
       "Selesai pada (UTC)": ticket.resolvedAt || "",
       "Jenis perubahan": event ? ticketEventTypes[event.eventType] || "Perubahan tercatat" : "",
       "Status sebelumnya": event?.fromStatus ? ticketStatuses[event.fromStatus] || "Status sebelumnya" : "",
-      "Status tercatat": event ? ticketStatuses[event.toStatus] || "Status tercatat" : "",
+      "Status tercatat": event?.eventType === "status_changed" ? ticketStatuses[event.toStatus] || "Status tercatat" : "",
       "Waktu perubahan (UTC)": event?.createdAt || "",
       "Peran petugas": event ? (ticketAuditRoles.has(event.actorRole) ? event.actorRole : "Pengguna berizin") : "",
     }));
