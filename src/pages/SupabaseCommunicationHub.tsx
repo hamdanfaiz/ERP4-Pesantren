@@ -266,7 +266,7 @@ export function SupabaseCommunicationHub() {
       anchor.download = `paket-bukti-audit-komunikasi-${completedAt.slice(0, 10)}.json`;
       anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 0);
-      setNotice("Paket bukti metadata berhasil diunduh. Paket bukan snapshot konsisten atau sertifikasi.");
+      setNotice("Paket bukti metadata berhasil diunduh. Sumbernya dibaca pada waktu berbeda; paket ini bukan sertifikasi.");
     } catch (cause) {
       setAuditPackageError(toERPUserMessage(cause, "Paket bukti audit belum dapat dibuat."));
     } finally {
