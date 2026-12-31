@@ -38,6 +38,7 @@ export function FinanceTrendAnalysis({ points, canExport, timeZone }: { points: 
         <p className="text-sm text-slate-500">Metode {forecast.method === "linear" ? "tren linear" : "rata-rata tiga bulan"} dipilih melalui validasi berjalan pada {forecast.validationCount} bulan ({forecast.validationStartMonth}–{forecast.validationEndMonth}). Model memakai {forecast.historyMonths} bulan data ({forecast.historyStartMonth}–{forecast.historyEndMonth}). Rata-rata kesalahan absolut {money(forecast.meanAbsoluteError)} per bulan, dibanding {money(forecast.baselineError)} untuk rata-rata tiga bulan.</p>
         <div className="grid gap-2 sm:grid-cols-3">{forecast.forecasts.map(p => <div key={p.month} className="rounded-lg bg-slate-100 p-3 dark:bg-slate-800"><p className="text-xs text-slate-500">{p.month}</p><p className="font-semibold">{money(p.netCashflow)}</p></div>)}</div>
         <p className="text-xs text-slate-500">Perkiraan berdasarkan riwayat arus kas. Perubahan kebijakan dan musim dapat memengaruhi hasil.</p>
+        <p className="text-xs text-slate-500">MAE adalah rerata galat pada periode historis yang divalidasi, bukan persentase keyakinan atau jaminan hasil mendatang. Tinjau proyeksi bersama konteks lembaga sebelum mengambil keputusan.</p>
       </> : <p className="text-sm text-slate-500">Proyeksi memerlukan sedikitnya enam bulan lengkap berturut-turut dan data hingga bulan terakhir yang telah berakhir.</p>}
     </div>
     {latest ? <>
