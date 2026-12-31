@@ -33,10 +33,11 @@ DO $$ DECLARE t uuid:='e8400000-0000-4000-8000-000000000001'; a uuid:='e8400000-
   other uuid:='e8400000-0000-4000-8000-000000000302'; u uuid:='e8400000-0000-4000-8000-000000000021';
   linked uuid:='e8400000-0000-4000-8000-000000000303'; fee uuid; pol uuid; w uuid; ent uuid; asset uuid; income uuid;
   rule_id uuid; req uuid:=gen_random_uuid(); p jsonb; outp jsonb;
+  v_business_date date := (now() AT TIME ZONE 'Asia/Jakarta')::date;
 BEGIN
   SELECT id INTO fee FROM public.tenant_reference_items WHERE tenant_id=t AND domain='finance_fee_type' AND name='SPP';
   p:=jsonb_build_object('action','create_policy','code','UJI','name','Beasiswa Uji','feeTypeId',fee,
-    'startsOn',current_date-1,'endsOn',current_date+1);
+    'startsOn',v_business_date-1,'endsOn',v_business_date+1);
   pol:=(public.finance_waiver_mutate(t,a,'admin',req,p)->>'id')::uuid;
   IF (public.finance_waiver_mutate(t,a,'admin',req,p)->>'id')::uuid<>pol THEN RAISE EXCEPTION 'Retry'; END IF;
   PERFORM pg_temp.expect_error('23505',format('SELECT public.finance_waiver_mutate(%L,%L,%L,%L,%L::jsonb)',t,a,'admin',req,p||'{"name":"Berbeda"}'));
@@ -60,13 +61,13 @@ BEGIN
   outp:=public.accounting_spp_reconciliation(t,a,'admin',ent,(now() AT TIME ZONE 'Asia/Jakarta')::date,0);
   IF (outp->>'operational')::numeric<>100 THEN RAISE EXCEPTION 'Reconciliation waiver balance: %',outp; END IF;
   PERFORM public.accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_period','entityId',ent,
-    'name','Uji','startsOn',make_date(extract(year FROM current_date)::int,1,1),'endsOn',make_date(extract(year FROM current_date)::int,12,31)));
+    'name','Uji','startsOn',make_date(extract(year FROM v_business_date)::int,1,1),'endsOn',make_date(extract(year FROM v_business_date)::int,12,31)));
   asset:=(public.accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_account','entityId',ent,
     'code','101','name','Piutang','kind','asset','normalSide','debit','postingAllowed',true))->>'id')::uuid;
   income:=(public.accounting_mutate(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_account','entityId',ent,
     'code','401','name','Pendapatan','kind','income','normalSide','credit','postingAllowed',true))->>'id')::uuid;
   rule_id:=(public.accounting_spp_mutate_guarded(t,a,'admin',gen_random_uuid(),jsonb_build_object('action','create_rule',
-    'entityId',ent,'event','accrual','effectiveOn',current_date,'debitAccountId',asset,'creditAccountId',income,'rationale','Uji kebijakan'))->>'id')::uuid;
+    'entityId',ent,'event','accrual','effectiveOn',v_business_date,'debitAccountId',asset,'creditAccountId',income,'rationale','Uji kebijakan'))->>'id')::uuid;
   PERFORM public.accounting_spp_mutate_guarded(t,c,'admin',gen_random_uuid(),jsonb_build_object('action','approve_rule','entityId',ent,'id',rule_id));
   p:=jsonb_build_object('action','recognize_accrual','entityId',ent,'ruleId',rule_id,'sourceId',bill,
     'date',(now() AT TIME ZONE 'Asia/Jakarta')::date,'evidence','Uji sumber');
