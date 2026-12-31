@@ -122,10 +122,15 @@ SELECT set_config('erp4.public_marketplace_second_request', public.create_market
     'items',jsonb_build_array(jsonb_build_object('product_id',current_setting('erp4.public_marketplace_product')::jsonb->>'id','quantity',1)))
 )::text, true);
 SELECT is((public.marketplace_public_store_metrics('d9300000-0000-4000-8000-000000000019')->>'sessions')::int, 2, 'daily metrics count distinct anonymous session IDs, not page reloads');
-SELECT public.decline_marketplace_public_order_request(
+SELECT set_config('erp4.public_marketplace_decline', public.decline_marketplace_public_order_request(
   'd9300000-0000-4000-8000-000000000019', 'd9300000-0000-4000-8000-000000000021',
   (current_setting('erp4.public_marketplace_second_request')::jsonb->>'requestId')::uuid
-);
+ )::text, true);
+SELECT is(current_setting('erp4.public_marketplace_decline')::jsonb->>'replayed', 'false', 'first decline applies once');
+SELECT is((public.decline_marketplace_public_order_request(
+  'd9300000-0000-4000-8000-000000000019', 'd9300000-0000-4000-8000-000000000021',
+  (current_setting('erp4.public_marketplace_second_request')::jsonb->>'requestId')::uuid
+)->>'replayed'), 'true', 'a repeated decline is idempotent');
 SELECT is((SELECT status FROM public.marketplace_public_order_requests
   WHERE id = (current_setting('erp4.public_marketplace_second_request')::jsonb->>'requestId')::uuid), 'declined', 'staff can close a request without creating an order');
 SELECT is((SELECT count(*)::int FROM public.marketplace_orders

@@ -14,7 +14,7 @@ CREATE TABLE public.marketplace_public_store_sessions (
   CHECK (converted_at IS NULL OR converted_at >= first_seen_at)
 );
 CREATE INDEX marketplace_public_store_sessions_last_seen_idx
-  ON public.marketplace_public_store_sessions(last_seen_at);
+  ON public.marketplace_public_store_sessions(tenant_id, last_seen_at);
 
 CREATE TABLE public.marketplace_public_store_daily_metrics (
   tenant_id UUID NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
@@ -138,6 +138,7 @@ DECLARE
   v_item RECORD;
   v_product public.marketplace_products%ROWTYPE;
   v_request public.marketplace_public_order_requests%ROWTYPE;
+  v_day DATE;
 BEGIN
   IF p_tenant_id IS NULL OR p_session_id IS NULL OR jsonb_typeof(p_order) IS DISTINCT FROM 'object'
      OR p_order->>'privacyConsent' IS DISTINCT FROM 'true'
@@ -284,7 +285,7 @@ CREATE OR REPLACE FUNCTION public.decline_marketplace_public_order_request(
   p_tenant_id UUID, p_actor_user_id UUID, p_request_id UUID
 )
 RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v_role TEXT; v_status TEXT;
+DECLARE v_role TEXT; v_status TEXT; v_replayed BOOLEAN := false;
 BEGIN
   IF p_tenant_id IS NULL OR p_actor_user_id IS NULL OR p_request_id IS NULL THEN
     RAISE EXCEPTION 'Invalid Marketplace request decision' USING ERRCODE = '22023';
@@ -305,8 +306,9 @@ BEGIN
     SELECT status INTO v_status FROM public.marketplace_public_order_requests WHERE tenant_id = p_tenant_id AND id = p_request_id;
     IF v_status IS NULL THEN RAISE EXCEPTION 'Marketplace public request not found' USING ERRCODE = 'P0002'; END IF;
     IF v_status <> 'declined' THEN RAISE EXCEPTION 'Marketplace public request is no longer pending' USING ERRCODE = '23514'; END IF;
+    v_replayed := true;
   END IF;
-  RETURN jsonb_build_object('requestId', p_request_id, 'status', v_status, 'replayed', true);
+  RETURN jsonb_build_object('requestId', p_request_id, 'status', v_status, 'replayed', v_replayed);
 END;
 $$;
 

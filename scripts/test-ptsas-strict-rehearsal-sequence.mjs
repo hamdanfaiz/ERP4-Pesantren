@@ -5,21 +5,12 @@ import { buildStrictSequence, assertStrictSequence, verifyStrictSequence } from 
 
 const manifest = buildRehearsalManifest();
 const sequence = verifyStrictSequence();
-const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-29-r127.json', 'utf8'));
-assert.equal(sequence.steps.length, previousCurrent.steps.length);
-let observedLatestRevision = false;
-for (let index = 0; index < sequence.steps.length; index += 1) {
-  const now = sequence.steps[index];
-  const prior = previousCurrent.steps[index];
-  if (now.kind === 'migration' && now.version === '20270922000000') {
-    assert.equal(now.version, prior.version);
-    assert.notEqual(now.sha256, prior.sha256, 'gate import migration revision must remain visible');
-    observedLatestRevision = true;
-  } else {
-    assert.deepEqual(now, prior);
-  }
-}
-assert.equal(observedLatestRevision, true);
+const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-29-r128.json', 'utf8'));
+assert.equal(sequence.steps.length, previousCurrent.steps.length + 1);
+assert.deepEqual(sequence.steps.slice(0, previousCurrent.steps.length - 1), previousCurrent.steps.slice(0, -1));
+assert.equal(sequence.steps.at(-2).kind, 'migration');
+assert.equal(sequence.steps.at(-2).version, '20270923000000');
+assert.deepEqual(sequence.steps.at(-1), previousCurrent.steps.at(-1));
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-16.json', 'utf8'));
 const oldVersions = new Set(previous.steps.filter((step) => step.kind === 'migration').map((step) => step.version));
 assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge' || oldVersions.has(step.version)), previous.steps);
@@ -45,7 +36,7 @@ assert.deepEqual([...observedRevisions].sort(), [...approvedRevisions].sort());
 const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-26-r121.json', 'utf8'));
 const changedCurrentRevisions = new Set(['20270908000000', '20270914000000']);
 const observedCurrentRevisions = new Set();
-assert.equal(sequence.steps.length, priorRehearsal.steps.length + 6);
+assert.equal(sequence.steps.length, priorRehearsal.steps.length + 7);
 for (let index = 0; index < priorRehearsal.steps.length - 1; index += 1) {
   const now = sequence.steps[index];
   const then = priorRehearsal.steps[index];
@@ -59,14 +50,15 @@ for (let index = 0; index < priorRehearsal.steps.length - 1; index += 1) {
 }
 assert.deepEqual([...observedCurrentRevisions].sort(), [...changedCurrentRevisions].sort());
 assert.deepEqual(sequence.steps.slice(previousRelease.steps.length - 1, -1).map((step) => step.version), [
-  '20270913000000', '20270914000000', '20270915000000', '20270916000000', '20270917000000', '20270918000000', '20270919000000', '20270920000000', '20270921000000', '20270922000000',
+  '20270913000000', '20270914000000', '20270915000000', '20270916000000', '20270917000000', '20270918000000', '20270919000000', '20270920000000', '20270921000000', '20270922000000', '20270923000000',
 ]);
-assert.equal(sequence.steps.at(-7).version, '20270917000000');
-assert.equal(sequence.steps.at(-6).version, '20270918000000');
-assert.equal(sequence.steps.at(-5).version, '20270919000000');
-assert.equal(sequence.steps.at(-4).version, '20270920000000');
-assert.equal(sequence.steps.at(-3).version, '20270921000000');
-assert.equal(sequence.steps.at(-2).version, '20270922000000');
+assert.equal(sequence.steps.at(-8).version, '20270917000000');
+assert.equal(sequence.steps.at(-7).version, '20270918000000');
+assert.equal(sequence.steps.at(-6).version, '20270919000000');
+assert.equal(sequence.steps.at(-5).version, '20270920000000');
+assert.equal(sequence.steps.at(-4).version, '20270921000000');
+assert.equal(sequence.steps.at(-3).version, '20270922000000');
+assert.equal(sequence.steps.at(-2).version, '20270923000000');
 assert.equal(sequence.steps.at(-1).bridge, 'remaining');
 assert.equal(sequence.steps.filter((step) => step.kind === 'migration').length, manifest.pending_count);
 assert.deepEqual(sequence.steps.filter((step) => step.kind === 'bridge').map((step) => step.bridge),
