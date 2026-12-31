@@ -97,7 +97,7 @@ Halaman publik vendor berikut ditinjau untuk memeriksa pola pengelompokan fungsi
 | 26. Komunikasi & portal wali | Parsial · `src/server/communicationAnnouncements.ts`, `src/server/communicationEmail.ts`, `src/server/openWaGateway.ts` | Pengumuman, penjadwalan dan email tersedia. Kanal resmi, preferensi, status kirim dan penanganan gagal perlu verifikasi ujung ke ujung. |
 | 27. Integrasi | Parsial · `src/server/financePaymentGateway.ts`, `src/server/midtransVirtualAccount.ts`, `docs/active/10_MODULES/PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md` | Adapter dan simulator Midtrans VA tersedia di source. Pembayaran provider nyata dikeluarkan dari rilis awal dan harus tetap fail-closed. Aktivasi provider, SSO, serta integrasi pemerintah hanya dipertimbangkan pada tahap terpisah setelah ada kebutuhan, kontrak, dan uji sandbox yang disetujui. |
 | 28. Analitik & AI | Parsial · `src/utils/dashboardFinanceTrend.ts`, `src/pages/IntelligenceManager.tsx` | Tren dan proyeksi memiliki batas data. Verifikasi keluaran AI, sumber data dan akurasi sebelum mengaktifkan prediksi atau pencarian dokumen. |
-| 29. Helpdesk, audit & kepatuhan | Parsial · `src/server/communicationOps.ts`, `src/server/supabaseDocuments.ts`, `docs/active/00_PRODUCT/COMMERCIAL_READINESS.md` | Tiket dan audit perlu dipetakan ke retensi, permintaan hak subjek, review akses dan bukti kontrol. Pemilik produk memilih agar tidak ada penghapusan otomatis sebelum lembaga menetapkan masa retensi; review akses dan paket bukti tetap memerlukan penerimaan organisasi. Sertifikasi memerlukan proses organisasi tersendiri. |
+| 29. Helpdesk, audit & kepatuhan | Parsial · `src/server/communicationOps.ts`, `src/components/CommunicationPrivacyWorkspace.tsx`, `src/utils/communicationPrivacyExport.ts`, `src/server/supabaseDocuments.ts`, `docs/active/00_PRODUCT/COMMERCIAL_READINESS.md` | Permintaan hak data kini dapat diekspor per halaman, dibatasi pada metadata dan tanpa nama personal/isi permintaan. Tiket dan audit perlu dipetakan lebih lanjut ke retensi, review akses berkala, dan paket bukti lintas domain. Pemilik produk memilih agar tidak ada penghapusan otomatis sebelum lembaga menetapkan masa retensi. Sertifikasi memerlukan proses organisasi tersendiri. |
 
 ## 5. Prinsip perubahan dan batas arsitektur
 
@@ -141,5 +141,6 @@ Dokumen ini adalah rencana pengembangan. Tidak ada perubahan kode aplikasi, migr
 - E-Document dan Helpdesk: tidak ada penghapusan otomatis sebelum lembaga menetapkan masa retensi. Fitur permintaan penghapusan destruktif tetap di luar implementasi sampai kebijakan dan pemilik persetujuan ditetapkan.
 - Marketplace: etalase publik dan metrik sesi-ke-permintaan disetujui. Rilis awal memakai permintaan yang belum mengikat, tanpa payment gateway; Admin memeriksa harga/stok sebelum membuat pesanan resmi. Detail source, privasi sesi, dan hasil verifikasi ada di `docs/active/10_MODULES/MARKETPLACE.md`.
 - Presensi gerbang: belum ada perangkat fisik yang dipilih. Pertahankan impor CSV dan tunda integrasi protokol perangkat sampai model/format perangkat diketahui.
+
 
 

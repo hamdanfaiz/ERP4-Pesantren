@@ -163,6 +163,9 @@ jobs:
       - name: Verify private announcement attachments
         run: npm run test:communication-attachment
 
+      - name: Verify privacy request audit CSV export
+        run: npm run test:communication-privacy-export
+
       - name: Verify counseling attachment encryption and retry safety
         run: npm run test:counseling-attachment-crypto
 
@@ -910,6 +913,7 @@ jobs:
       - name: Stop local Supabase
         if: always()
         run: supabase stop --no-backup
+
 
 
 

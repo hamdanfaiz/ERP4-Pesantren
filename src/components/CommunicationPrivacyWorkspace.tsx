@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { toERPUserMessage } from "../utils/userMessages";
+import { downloadTransferCsv } from "../utils/dataTransferCsv";
+import { buildCommunicationPrivacyAuditRows, COMMUNICATION_PRIVACY_AUDIT_HEADERS } from "../utils/communicationPrivacyExport";
 import { getAccessToken } from "../authSession";
 
 type Event = { status: string; actorDisplayName: string; actorRole: string; created_at: string };
@@ -66,9 +68,20 @@ export function CommunicationPrivacyWorkspace() {
     try { await load(start); } catch (e) { setError(toERPUserMessage(e, "Data belum dapat dimuat.")); }
     finally { setBusy(false); }
   }
+  function exportCurrentPage() {
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTransferCsv(
+      `audit-permintaan-hak-data-${date}.csv`,
+      COMMUNICATION_PRIVACY_AUDIT_HEADERS,
+      buildCommunicationPrivacyAuditRows(rows),
+    );
+  }
   return <section className="space-y-4 rounded-xl border border-slate-300 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
-    <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Permintaan hak data</h2>
-    <p className="text-sm text-slate-600 dark:text-slate-300">Catat nomor referensi internal. Verifikasi identitas dan tindak lanjut dilakukan sesuai kebijakan lembaga.</p>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Permintaan hak data</h2>
+      <button type="button" className={button} disabled={busy || !rows.length} onClick={exportCurrentPage}>Ekspor halaman CSV</button>
+    </div>
+    <p className="text-sm text-slate-600 dark:text-slate-300">Catat nomor referensi internal. Verifikasi identitas dan tindak lanjut dilakukan sesuai kebijakan lembaga. Ekspor hanya memuat halaman yang sedang tampil (maksimal 100 permintaan), tanpa nama orang atau isi permintaan.</p>
     <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
       e.preventDefault(); void save({ caseReference: reference.trim().toUpperCase(), requestType: type });
     }}>
@@ -107,3 +120,4 @@ export function CommunicationPrivacyWorkspace() {
     </div>
   </section>;
 }
+
