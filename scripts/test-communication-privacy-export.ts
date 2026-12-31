@@ -84,7 +84,9 @@ assert.ok(!ticketCsv.includes("Nama calon") && !ticketCsv.includes("Isi tiket") 
 
 const hub = readFileSync(new URL("../src/pages/SupabaseCommunicationHub.tsx", import.meta.url), "utf8");
 assert.match(hub, /Ekspor audit tiket/);
-assert.match(hub, /canExportTicketAudit/);
+assert.match(hub, /const canExportTicketAudit = \["Admin", "SuperAdmin"\]\.includes\(role\)/);
+assert.match(hub, /canExportTicketAudit =[\s\S]{0,400}communication\.field\.ticket-roster/);
+assert.match(hub, /canExportTicketAudit =[\s\S]{0,400}&& canTransitionTicket;/, "export requires the existing ticket-management permission");
 assert.match(hub, /Nama dan isi tiket tidak disertakan/);
 
 console.log("Communication privacy and helpdesk audit CSV exports passed.");
