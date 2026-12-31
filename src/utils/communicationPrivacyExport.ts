@@ -136,3 +136,78 @@ export function buildCommunicationTicketAuditRows(tickets: CommunicationTicketAu
     }));
   });
 }
+
+
+export type CommunicationAuditAccessReview = {
+  reviewMonth: string;
+  profileCount: number;
+  activeProfileCount: number;
+  inactiveProfileCount: number;
+  snapshotSha256: string;
+  history: Array<{
+    reviewMonth: string;
+    reviewerRole: "admin" | "super_admin";
+    profileCount: number;
+    activeProfileCount: number;
+    inactiveProfileCount: number;
+    snapshotSha256: string;
+    reviewedAt: string;
+  }>;
+};
+
+export type CommunicationAuditEvidencePackageInput = {
+  startedAt: string;
+  completedAt: string;
+  ticketCount: number;
+  privacyRequestCount: number;
+  ticketRows: ReturnType<typeof buildCommunicationTicketAuditRows>;
+  privacyRows: ReturnType<typeof buildCommunicationPrivacyAuditRows>;
+  accessReview: CommunicationAuditAccessReview;
+};
+
+/**
+ * Combines existing, already-authorized metadata exports. It intentionally makes no claim
+ * that the separately-read sources form an atomic database snapshot or a certification.
+ */
+export function buildCommunicationAuditEvidencePackage(input: CommunicationAuditEvidencePackageInput) {
+  return {
+    schema: "erp4.communication-audit-evidence",
+    schemaVersion: 1,
+    generatedAt: input.completedAt,
+    readWindow: {
+      startedAt: input.startedAt,
+      completedAt: input.completedAt,
+      consistentDatabaseSnapshot: false,
+    },
+    coverage: {
+      tickets: { sourceRecords: input.ticketCount, maximumSourceRecords: 500 },
+      privacyRequests: { sourceRecords: input.privacyRequestCount, maximumSourceRecords: 10000 },
+      accessReviewHistory: { sourceRecords: Math.min(input.accessReview.history.length, 12), maximumSourceRecords: 12 },
+    },
+    data: {
+      tickets: input.ticketRows,
+      privacyRequests: input.privacyRows,
+      accessReview: {
+        reviewMonth: input.accessReview.reviewMonth,
+        profileCount: input.accessReview.profileCount,
+        activeProfileCount: input.accessReview.activeProfileCount,
+        inactiveProfileCount: input.accessReview.inactiveProfileCount,
+        snapshotSha256: input.accessReview.snapshotSha256,
+        history: input.accessReview.history.slice(0, 12).map((entry) => ({
+          reviewMonth: entry.reviewMonth,
+          reviewerRole: entry.reviewerRole,
+          profileCount: entry.profileCount,
+          activeProfileCount: entry.activeProfileCount,
+          inactiveProfileCount: entry.inactiveProfileCount,
+          snapshotSha256: entry.snapshotSha256,
+          reviewedAt: entry.reviewedAt,
+        })),
+      },
+    },
+    limitations: [
+      "Sumber dibaca berurutan dan bukan snapshot database yang konsisten.",
+      "Paket memuat metadata tiket dan permintaan hak data; nama personal serta isi bebas tidak disertakan.",
+      "Paket bukan sertifikasi, penilaian kepatuhan, atau pengganti pemeriksaan kebijakan retensi lembaga.",
+    ],
+  };
+}

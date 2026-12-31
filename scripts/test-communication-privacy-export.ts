@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildCommunicationPrivacyAuditRows, COMMUNICATION_PRIVACY_AUDIT_HEADERS, buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS } from "../src/utils/communicationPrivacyExport";
+import { buildCommunicationAuditEvidencePackage, buildCommunicationPrivacyAuditRows, COMMUNICATION_PRIVACY_AUDIT_HEADERS, buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS } from "../src/utils/communicationPrivacyExport";
 import { encodeTransferCsv } from "../src/utils/dataTransferCsv";
 
 const rows = buildCommunicationPrivacyAuditRows([
@@ -82,12 +82,50 @@ const ticketCsv = encodeTransferCsv(COMMUNICATION_TICKET_AUDIT_HEADERS, ticketRo
 assert.match(ticketCsv, /"'=2\+2"/, "ticket identifiers are safe against spreadsheet formulas");
 assert.ok(!ticketCsv.includes("Nama calon") && !ticketCsv.includes("Isi tiket") && !ticketCsv.includes("Nama petugas"), "ticket CSV excludes names and contents");
 
+const evidencePackage = buildCommunicationAuditEvidencePackage({
+  startedAt: "2026-12-31T04:00:00.000Z",
+  completedAt: "2026-12-31T04:00:05.000Z",
+  ticketCount: 1,
+  privacyRequestCount: 2,
+  ticketRows,
+  privacyRows: rows,
+  accessReview: {
+    reviewMonth: "2026-12-01",
+    profileCount: 4,
+    activeProfileCount: 3,
+    inactiveProfileCount: 1,
+    snapshotSha256: "a".repeat(64),
+    history: [{
+      reviewMonth: "2026-12-01",
+      reviewerRole: "admin",
+      profileCount: 4,
+      activeProfileCount: 3,
+      inactiveProfileCount: 1,
+      snapshotSha256: "a".repeat(64),
+      reviewedAt: "2026-12-31T03:59:00.000Z",
+    }],
+  },
+});
+assert.equal(evidencePackage.schema, "erp4.communication-audit-evidence");
+assert.equal(evidencePackage.readWindow.consistentDatabaseSnapshot, false);
+assert.equal(evidencePackage.coverage.privacyRequests.maximumSourceRecords, 10000);
+assert.equal(evidencePackage.coverage.accessReviewHistory.maximumSourceRecords, 12);
+const evidenceJson = JSON.stringify(evidencePackage);
+assert.ok(!evidenceJson.includes("Nama calon") && !evidenceJson.includes("Isi tiket") && !evidenceJson.includes("Nama petugas"), "combined package excludes personal names and free-text contents");
+assert.ok(evidencePackage.limitations.some((item) => item.includes("bukan sertifikasi")));
+
 const hub = readFileSync(new URL("../src/pages/SupabaseCommunicationHub.tsx", import.meta.url), "utf8");
 assert.match(hub, /Ekspor audit tiket/);
 assert.match(hub, /const canExportTicketAudit = \["Admin", "SuperAdmin"\]\.includes\(role\)/);
 assert.match(hub, /canExportTicketAudit =[\s\S]{0,400}communication\.field\.ticket-roster/);
 assert.match(hub, /canExportTicketAudit =[\s\S]{0,400}&& canTransitionTicket;/, "export requires the existing ticket-management permission");
 assert.match(hub, /Nama dan isi tiket tidak disertakan/);
+assert.match(hub, /communication\.tab\.privacy-requests/);
+assert.match(hub, /communication\.action\.manage-privacy-requests/);
+assert.match(hub, /users\.action\.manage-access/);
+assert.match(hub, /\/api\/users\/access-reviews\/monthly/);
+assert.match(hub, /page < 100/);
+assert.match(hub, /Unduh paket bukti audit/);
 
 console.log("Communication privacy and helpdesk audit CSV exports passed.");
 

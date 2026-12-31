@@ -15,7 +15,7 @@ import { canQueueCommunicationTicket, queueCommunicationTicket, TICKET_CATEGORIE
 import { offlineDeviceEnabled } from "../lib/offlineOutbox";
 import { CommunicationPrivacyWorkspace } from "../components/CommunicationPrivacyWorkspace";
 import { downloadTransferCsv } from "../utils/dataTransferCsv";
-import { buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS } from "../utils/communicationPrivacyExport";
+import { buildCommunicationAuditEvidencePackage, buildCommunicationPrivacyAuditRows, buildCommunicationTicketAuditRows, COMMUNICATION_TICKET_AUDIT_HEADERS, type CommunicationAuditAccessReview, type CommunicationPrivacyAuditRequest } from "../utils/communicationPrivacyExport";
 
 type CommunicationTab = "announcements" | "helpdesk" | "messages" | "permits" | "templates" | "privacy-requests";
 const COMMUNICATION_TABS: Array<{ id: CommunicationTab; label: string }> = [
@@ -166,6 +166,8 @@ export function SupabaseCommunicationHub() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [auditPackageBusy, setAuditPackageBusy] = useState(false);
+  const [auditPackageError, setAuditPackageError] = useState("");
   const [expandedId, setExpandedId] = useState("");
   const [composeOpen, setComposeOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -200,6 +202,12 @@ export function SupabaseCommunicationHub() {
   const canExportTicketAudit = ["Admin", "SuperAdmin"].includes(role)
     && isRolePermissionAllowed(role, "communication.field.ticket-roster", user?.modulePermissions)
     && canTransitionTicket;
+  const canExportPrivacyAudit = ["Admin", "SuperAdmin"].includes(role)
+    && isRolePermissionAllowed(role, "communication.tab.privacy-requests", user?.modulePermissions)
+    && isRolePermissionAllowed(role, "communication.action.manage-privacy-requests", user?.modulePermissions);
+  const canExportAccessReview = ["Admin", "SuperAdmin"].includes(role)
+    && isRolePermissionAllowed(role, "users.action.manage-access", user?.modulePermissions);
+  const canExportAuditEvidence = canExportTicketAudit && canExportPrivacyAudit && canExportAccessReview;
   const canSendMessage = isRolePermissionAllowed(role, "communication.action.send-message", user?.modulePermissions);
   const canUpdateMessage = isRolePermissionAllowed(role, "communication.action.update-message-status", user?.modulePermissions);
   const canAcknowledgeAnnouncement = isRolePermissionAllowed(role, "communication.action.acknowledge-announcement", user?.modulePermissions);
@@ -219,6 +227,51 @@ export function SupabaseCommunicationHub() {
       COMMUNICATION_TICKET_AUDIT_HEADERS,
       buildCommunicationTicketAuditRows(tickets),
     );
+  }
+
+  async function exportAuditEvidencePackage() {
+    if (!canExportAuditEvidence || auditPackageBusy) return;
+    setAuditPackageBusy(true);
+    setAuditPackageError("");
+    const startedAt = new Date().toISOString();
+    try {
+      const privacyRequests: CommunicationPrivacyAuditRequest[] = [];
+      let offset = 0;
+      for (let page = 0; page < 100; page += 1) {
+        const payload = await requestCommunication(`/api/communication/privacy-requests?offset=${offset}`);
+        const pageRequests = Array.isArray(payload.requests) ? payload.requests as CommunicationPrivacyAuditRequest[] : [];
+        if (pageRequests.length > 100) throw new Error("Ukuran halaman permintaan hak data tidak sesuai batas.");
+        privacyRequests.push(...pageRequests);
+        if (!payload.hasMore) break;
+        if (pageRequests.length === 0 || page === 99) {
+          throw new Error("Jumlah permintaan melebihi batas ekspor 10.000. Persempit cakupan lalu coba lagi.");
+        }
+        offset += pageRequests.length;
+      }
+      const accessReview = await requestCommunication("/api/users/access-reviews/monthly") as CommunicationAuditAccessReview;
+      const completedAt = new Date().toISOString();
+      const evidence = buildCommunicationAuditEvidencePackage({
+        startedAt,
+        completedAt,
+        ticketCount: tickets.length,
+        privacyRequestCount: privacyRequests.length,
+        ticketRows: buildCommunicationTicketAuditRows(tickets),
+        privacyRows: buildCommunicationPrivacyAuditRows(privacyRequests),
+        accessReview,
+      });
+      const blob = new Blob([JSON.stringify(evidence, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `paket-bukti-audit-komunikasi-${completedAt.slice(0, 10)}.json`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setNotice("Paket bukti metadata berhasil diunduh. Paket bukan snapshot konsisten atau sertifikasi.");
+    } catch (cause) {
+      setAuditPackageError(toERPUserMessage(cause, "Paket bukti audit belum dapat dibuat."));
+    } finally {
+      setAuditPackageBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -597,7 +650,12 @@ export function SupabaseCommunicationHub() {
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200">
               Ekspor audit tiket
             </button>}
+            {canExportAuditEvidence && <button type="button" disabled={opsLoading || auditPackageBusy} onClick={() => void exportAuditEvidencePackage()}
+              className="rounded-lg border border-emerald-300 px-3 py-2 text-sm font-medium text-emerald-800 disabled:opacity-50 dark:border-emerald-800 dark:text-emerald-200">
+              {auditPackageBusy ? "Menyiapkan paket…" : "Unduh paket bukti audit"}
+            </button>}
           </div>
+          {auditPackageError && <p role="alert" className="border-b border-rose-200 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/50 dark:text-rose-300">{auditPackageError}</p>}
           {opsLoading ? <div className="p-4"><ERPLoadingSkeleton variant="list" label="Memuat tiket…" rows={4} /></div>
             : tickets.length ? <div className="divide-y divide-slate-200 dark:divide-slate-800">{tickets.map((ticket) => <article key={ticket.id} className="p-4 sm:p-5">
               <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2 font-medium text-slate-900 dark:text-white"><LifeBuoy className="h-4 w-4 text-indigo-600" />{ticket.subject}</div><p className="mt-1 text-xs text-slate-500">{ticket.requestedByName} · {ticket.category} · {new Date(ticket.createdAt).toLocaleString("id-ID")}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{TICKET_STATUS_LABEL[ticket.status] || ticket.status}</span></div>
