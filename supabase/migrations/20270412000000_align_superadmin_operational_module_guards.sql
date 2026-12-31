@@ -47,9 +47,8 @@ BEGIN
         $old$NOT COALESCE(module_permissions ? 'ga',false)$old$,
         $new$role = 'super_admin' OR NOT COALESCE(module_permissions ? 'ga',false)$new$),
       ('public.manage_ga_inventory_item(uuid,uuid,jsonb)',
-        $old$OR NOT (NOT COALESCE(v_permissions ? 'ga', false)
-        OR COALESCE(v_permissions->>'ga', 'false') = 'true')$old$,
-        $new$OR (v_role <> 'super_admin' AND NOT (NOT COALESCE(v_permissions ? 'ga', false)
+        $old$AND (NOT COALESCE(module_permissions ? 'ga',false) OR COALESCE(module_permissions->>'ga','false')='true')$old$,
+        $new$AND (role = 'super_admin' OR NOT COALESCE(module_permissions ? 'ga',false) OR COALESCE(module_permissions->>'ga','false')='true')$new$),
         OR COALESCE(v_permissions->>'ga', 'false') = 'true'))$new$),
 
       ('public.assert_marketplace_writer(uuid,uuid)',
@@ -123,8 +122,8 @@ BEGIN
       -- pg_get_functiondef can normalize line breaks and indentation. Keep this
       -- specific wrapper patch whitespace-tolerant while still requiring one
       -- exact logical guard and verifying the resulting SuperAdmin bypass.
-      old_pattern := $pattern$OR\s+NOT\s+\(\s*NOT\s+COALESCE\(v_permissions\s*\?\s*'ga',\s*false\)\s+OR\s+COALESCE\(v_permissions->>'ga',\s*'false'\)\s*=\s*'true'\s*\)$pattern$;
-      new_pattern := $pattern$OR\s+\(v_role\s*<>\s*'super_admin'\s+AND\s+NOT\s+\(\s*NOT\s+COALESCE\(v_permissions\s*\?\s*'ga',\s*false\)\s+OR\s+COALESCE\(v_permissions->>'ga',\s*'false'\)\s*=\s*'true'\s*\)\s*\)$pattern$;
+      old_pattern := $pattern$AND\s+\(\s*NOT\s+COALESCE\(module_permissions\s*\?\s*'ga',\s*false\)\s+OR\s+COALESCE\(module_permissions->>'ga',\s*'false'\)\s*=\s*'true'\s*\)$pattern$;
+      new_pattern := $pattern$AND\s+\(\s*role\s*=\s*'super_admin'\s+OR\s+NOT\s+COALESCE\(module_permissions\s*\?\s*'ga',\s*false\)\s+OR\s+COALESCE\(module_permissions->>'ga',\s*'false'\)\s*=\s*'true'\s*\)$pattern$;
       SELECT count(*)::INTEGER INTO match_count FROM regexp_matches(function_definition, old_pattern, 'g');
       SELECT count(*)::INTEGER INTO new_match_count FROM regexp_matches(function_definition, new_pattern, 'g');
 

@@ -252,7 +252,7 @@ SELECT ok((public.upsert_master_data_student_auto_nis_with_actor(
   '{"name":"Santri Penomoran","gender":"L","grade":"SMP","status":"Active","details":{}}'::JSONB,
   NULL,NULL,NULL,NULL,'c9100000-0000-4000-8000-000000000011')->>'studentId') IS NOT NULL,
   'santri baru melalui Data Induk memperoleh ID teknis dari backend');
-SELECT is((SELECT nis FROM public.students WHERE tenant_id='c9100000-0000-4000-8000-000000000001'
+SELECT is((SELECT nis::TEXT FROM public.students WHERE tenant_id='c9100000-0000-4000-8000-000000000001'
   AND source_record_id='naming-direct-student-01'),
   to_char((now() AT TIME ZONE 'Asia/Jakarta')::date, 'YYYY') || '020001','santri baru langsung mendapat NIS seri tenant yang unik');
 SELECT is((public.upsert_master_data_student_auto_nis_with_actor(
@@ -262,7 +262,7 @@ SELECT is((public.upsert_master_data_student_auto_nis_with_actor(
   (SELECT id::TEXT FROM public.students WHERE tenant_id='c9100000-0000-4000-8000-000000000001'
     AND source_record_id='naming-direct-student-01'),
   'percobaan ulang dengan ID sumber yang sama mempertahankan UUID teknis santri');
-SELECT is((SELECT nis FROM public.students WHERE tenant_id='c9100000-0000-4000-8000-000000000001'
+SELECT is((SELECT nis::TEXT FROM public.students WHERE tenant_id='c9100000-0000-4000-8000-000000000001'
   AND source_record_id='naming-direct-student-01'),
   to_char((now() AT TIME ZONE 'Asia/Jakarta')::date, 'YYYY') || '020001','percobaan ulang tidak mengganti NIS yang sudah diterbitkan');
 SELECT is((SELECT last_value FROM public.tenant_naming_series_counters
@@ -282,7 +282,7 @@ SELECT ok((public.upsert_master_data_student_auto_nis_with_actor(
   '{"name":"Santri Penomoran","gender":"L","grade":"SMP","nis":"2026999999","status":"Active","details":{}}'::JSONB,
   NULL,NULL,NULL,NULL,'c9100000-0000-4000-8000-000000000011')->>'studentId') IS NOT NULL,
   'pembaruan santri menggunakan identitas teknis yang sama');
-SELECT is((SELECT nis FROM public.students WHERE tenant_id='c9100000-0000-4000-8000-000000000001'
+SELECT is((SELECT nis::TEXT FROM public.students WHERE tenant_id='c9100000-0000-4000-8000-000000000001'
   AND source_record_id='naming-direct-student-01'),
   to_char((now() AT TIME ZONE 'Asia/Jakarta')::date, 'YYYY') || '020001','NIS santri yang sudah terbit tidak berubah saat record diperbarui');
 SELECT is(public.save_tenant_naming_series(
