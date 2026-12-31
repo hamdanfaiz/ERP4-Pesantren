@@ -49,7 +49,6 @@ BEGIN
       ('public.manage_ga_inventory_item(uuid,uuid,jsonb)',
         $old$AND (NOT COALESCE(module_permissions ? 'ga',false) OR COALESCE(module_permissions->>'ga','false')='true')$old$,
         $new$AND (role = 'super_admin' OR NOT COALESCE(module_permissions ? 'ga',false) OR COALESCE(module_permissions->>'ga','false')='true')$new$),
-        OR COALESCE(v_permissions->>'ga', 'false') = 'true'))$new$),
 
       ('public.assert_marketplace_writer(uuid,uuid)',
         $old$NOT COALESCE(module_permissions ? 'marketplace',false)$old$,
