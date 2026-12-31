@@ -28,7 +28,7 @@ const approvedPendingSourceRevisions = new Set([
   '20270815000000', '20270817000000', '20270908000000', '20270914000000', '20270922000000',
 ]);
 const observedPendingSourceRevisions = new Set();
-function assertHistoricalPendingRecords(prefix, historicalRecords, approvedRevisions = approvedPendingSourceRevisions) {
+function assertHistoricalPendingRecords(prefix, historicalRecords, approvedRevisions = approvedPendingSourceRevisions, trackedRevisions = approvedRevisions) {
   assert.equal(prefix.length, historicalRecords.length);
   for (let index = 0; index < prefix.length; index += 1) {
     const now = prefix[index];
@@ -37,7 +37,7 @@ function assertHistoricalPendingRecords(prefix, historicalRecords, approvedRevis
       assert.equal(now.version, then.version);
       assert.equal(now.file, then.file);
       assert.notEqual(now.sha256, then.sha256, `approved migration revision ${now.version} must remain visible`);
-      observedPendingSourceRevisions.add(now.version);
+      if (trackedRevisions.has(now.version)) observedPendingSourceRevisions.add(now.version);
     } else {
       assert.deepEqual(now, then);
     }
@@ -72,7 +72,7 @@ assert.equal(actual.pending_in_source_order.at(-1).file, '20270924000000_users_m
 const previousPinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r130.json', 'utf8'));
 // r130 captured an intermediate guard scanner; r131 restores the exact source guard from the earlier baseline.
 assert.equal(pinned.pending_count, previousPinned.pending_count + 1);
-assertHistoricalPendingRecords(pinned.pending_in_source_order.slice(0, previousPinned.pending_count), previousPinned.pending_in_source_order, new Set(['20270412000000']));
+assertHistoricalPendingRecords(pinned.pending_in_source_order.slice(0, previousPinned.pending_count), previousPinned.pending_in_source_order, new Set(['20270412000000']), new Set());
 assert.equal(pinned.pending_in_source_order.at(-1).file, '20270924000000_users_monthly_access_review.sql');
 const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r92.json', 'utf8'));
 assertHistoricalPendingPrefix(actual, prior);
