@@ -42,7 +42,10 @@ export async function runAccountingBrowser(origin, { email, password }, { report
       if (msg.method === 'Runtime.exceptionThrown') {
         const details = msg.params?.exceptionDetails || {};
         const message = String(details.exception?.description || details.text || 'Kesalahan JavaScript').split('\n')[0].slice(0, 180);
-        failures.push(`JavaScript: ${message}`);
+        const source = String(details.url || details.stackTrace?.callFrames?.[0]?.url || '');
+        const viteHmrSocketShutdown = message === 'Error: WebSocket closed without opened.'
+          && source.startsWith(origin + '/@vite/client');
+        if (!viteHmrSocketShutdown) failures.push(`JavaScript: ${message}${source ? ` (${source})` : ''}`);
       }
       if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400) {
         const url = new URL(msg.params.response.url);

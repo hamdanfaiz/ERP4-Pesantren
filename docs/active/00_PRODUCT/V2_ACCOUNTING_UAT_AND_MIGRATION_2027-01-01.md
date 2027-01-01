@@ -11,13 +11,13 @@
 
 Runner `scripts/uat-accounting-vqe.mjs` membuat tenant terpisah dan pengguna pembuat, pemeriksa, serta pengguna tenant lain. Skenario memeriksa penolakan akses, posting dan pembalikan jurnal, dimensi, pajak, dana terbatas, pengeluaran, persediaan sarana, koperasi, sumber transaksi, dan laporan. Browser menjalankan ruang kerja Accounting serta perbandingan laporan dan mengunduh PDF/Excel sintetis untuk memastikan format berkas terbentuk.
 
-Pengujian browser dijalankan dua kali terhadap aplikasi: server lokal dengan `NODE_ENV=production`, lalu Hostinger `lightgreen-jay-425688.hostingersite.com`. Runner memvalidasi URL dan flag Accounting VQE, fingerprint source/aplikasi/migrasi/konfigurasi, serta tab Accounting. Sidik lockfile Hostinger berbeda dari checkout lokal; runner mencatatnya sebagai peringatan karena Hostinger dapat menulis ulang metadata instalasi. Kesesuaian instalasi Hostinger terhadap lockfile tetap belum dibuktikan.
+Pengujian browser dijalankan dua kali terhadap aplikasi: middleware Vite lokal dengan HMR dinonaktifkan, lalu Hostinger `lightgreen-jay-425688.hostingersite.com`. Runner memvalidasi URL dan flag Accounting VQE, fingerprint source/aplikasi/migrasi/konfigurasi, serta tab Accounting. Sidik lockfile Hostinger berbeda dari checkout lokal; runner mencatatnya sebagai peringatan karena Hostinger dapat menulis ulang metadata instalasi. Kesesuaian instalasi Hostinger terhadap lockfile tetap belum dibuktikan.
 
 Setelah skenario selesai, blok `finally` mematikan server lokal dan mengisolasi tenant sintetis serta akun uji: tenant/profil ditangguhkan dan pengguna Auth diblokir. Data uji tidak dicampur ke tenant operasional VQE. PTSAS tidak menerima data UAT ini dan tidak ada transaksi aplikasi Production yang dijalankan.
 
 ## Perbaikan runner
 
-Runner sebelumnya meluncurkan Vite dalam mode development. Chrome kemudian mencatat penutupan WebSocket HMR sebagai exception, walaupun alur API sudah lulus. Runner kini memakai mode production yang sesuai dengan build yang diuji. Pemeriksaan exception browser juga mencantumkan pesan singkat pertama agar kegagalan berikutnya dapat ditelusuri.
+Runner sebelumnya meluncurkan Vite dalam mode development dengan HMR aktif; Chrome mencatat penutupan WebSocket HMR sebagai exception, walaupun alur API sudah lulus. Runner kini mempertahankan middleware development agar CI lokal tetap menyajikan halaman sistem, tetapi menetapkan `DISABLE_HMR=true` sesuai konfigurasi Vite repository. Jika exception penutupan tetap dikeluarkan saat teardown, hanya pesan persis `Error: WebSocket closed without opened.` dari script Vite lokal `/@vite/client` yang diabaikan. Exception lain, sumber lain, dan respons API gagal tetap menggagalkan tes; pesan singkat serta URL sumber dicatat untuk diagnosis.
 
 ## Batas hasil
 
