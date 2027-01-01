@@ -1,0 +1,44 @@
+# Audit navigasi dan operasi V2 — 1 Januari 2027
+
+Audit terhadap source `main` `7cd65581ce344727e98a707e19130b2199aa81a9` untuk permintaan penamaan sidebar, hierarki bagian, persediaan Kitchen, kartu, dan posisi Fleet.
+
+## Hasil audit
+
+| Permintaan | Status source | Bukti |
+|---|---|---|
+| Finance & Budget ditampilkan sebagai Accounting | Sudah sesuai | `src/components/Sidebar.tsx` memakai label Accounting untuk `erp`; `src/App.tsx` juga menampilkan label modul Accounting. |
+| Finance & Billing ditampilkan sebagai Finance | Sudah sesuai | `src/components/Sidebar.tsx` memakai label Finance untuk `finance`. |
+| Accounting berada di Operations tepat di bawah Finance | Sudah sesuai | Urutan `MENU_GROUPS` di `src/components/Sidebar.tsx`: Finance, Accounting, Communications, Clinic, Canteen, Laundry, Kitchen, Fleet & Logistics. |
+| Kitchen sejajar dengan Laundry, Canteen, dan Clinic | Sudah sesuai | Semua berada di grup Operations pada `src/components/Sidebar.tsx`. |
+| Facilities tetap terpisah dari operasi konsumsi dapur | Sudah sesuai | Facilities berada di grup Resource Management. |
+| Finance tidak menampilkan daftar bagian tagihan yang panjang sebagai satu deret tab | Sudah sesuai | `src/lib/financeNavigation.ts` mengelompokkan Tagihan, Pembayaran, Pengeluaran, Buku & Rekonsiliasi, Laporan, dan Pengaturan. `src/pages/SupabaseFinanceManager.tsx` memakai `ERPSectionNavigation`. |
+| Accounting memakai navigasi bertingkat yang responsif | Sudah sesuai | `src/components/AccountingWorkspace.tsx` menggunakan `ERPSectionNavigation`; `src/components/ERPHierarchicalNavigation.tsx` menyediakan kategori samping di layar lebar serta pemilih bagian/kategori pada layar sempit. |
+| Persediaan bahan makanan dan bahan habis pakai Kitchen tidak bercampur dengan persediaan Facilities | Sudah sesuai di source dan migrasi | `src/components/GaKitchenWorkspace.tsx`, `src/server/supabaseGeneralAffairs.ts`, migration `20270815000000_separate_kitchen_consumables.sql`, dan `20270817000000_kitchen_inventory_categories.sql`. Peralatan dapur tetap berada pada Facilities; transfer stok memakai referensi barang yang sama dan proses terkontrol. |
+| Kartu memakai desain yang disiapkan di luar sistem | Sudah tersedia | `src/components/PrintableCardsDialog.tsx` menerima dan menyimpan artwork, mengatur posisi field identitas, memilih desain tersimpan, lalu mencetaknya. Penyimpanan desain didukung migrations `20270816000000_printable_card_custom_artwork.sql`, `20270819000000_printable_card_design_library.sql`, dan `20270820000000_wallet_card_designs.sql`. |
+| Fleet & Logistics dan Kitchen menjadi pintu masuk kerja yang terpisah | Sudah sesuai | Sidebar menempatkan keduanya di Operations; `src/pages/GaFleetPage.tsx` dan `src/pages/GaKitchenPage.tsx` membuka workspace masing-masing. Fasilitas dan peralatan tetap menggunakan sumber aset existing. |
+
+Navigasi bertingkat yang sama juga digunakan pada akademik, asrama, CBT, Tahfidz, SDM, perpustakaan, PPDB, komunikasi, koperasi, alumni, donasi, pengadaan, dan pengaturan. Komponen mempertahankan filter izin saat membentuk opsi yang dapat dipilih.
+
+## Pemeriksaan kompetitor dan keputusan posisi menu
+
+- ePesantren menampilkan eAsset, eLaundry, eToko dan laporan keuangan sebagai kapabilitas tersendiri. Ini mendukung pemisahan area kerja yang jelas tanpa menggandakan sumber inventaris.
+- Klasstra menawarkan transportasi/armada sebagai area kerja dengan rute, kendaraan, pengemudi, dan perawatan, serta menghubungkannya ke Inventory & Asset Management.
+- Scool360 juga menampilkan Transportation dan Inventory sebagai kemampuan operasional terpisah.
+
+Rekomendasi yang sudah tercermin dalam source: Finance, Accounting, Kitchen, dan Fleet & Logistics menjadi pintu masuk di Operations; Facilities tetap menjadi tempat aset fisik dan pemeliharaan. Stok bahan dapur tetap menjadi lingkup Kitchen dan tidak dipindah ke Facilities. Pembanding ini dipakai untuk keputusan navigasi dan pemisahan tugas, bukan untuk menyalin arsitektur kompetitor.
+
+Referensi: [ePesantren — semua keunggulan](https://epesantren.co.id/semua-keunggulan/), [Klasstra — Transport & GPS Fleet Management](https://www.klasstra.com/product/features/transport-management), [Scool360 — Features](https://scool360.com/features).
+
+## Pemeriksaan runtime staging dan lokal
+
+Pemeriksaan baca-saja pada 1 Januari 2027 memastikan Hostinger staging `lightgreen-jay-425688.hostingersite.com` menunjuk ke proyek VQE melalui `runtime-config.json` dan halaman publiknya dapat dimuat. Namun sidik aplikasi yang disajikan `/build-info.json` tidak cocok dengan `main` yang diaudit di atas: sidik sumber staging `e62915e10fddc5f34ad36c663b9ad6b84bb9732b24b7b8091e904cdadbc74979`; sidik bagian aplikasi staging `ff5260bb51e1785a3eaa4a8af5a8b3c7a628c333b6888449bdc0881d4a108676`, sedangkan checkout `main` `fa0ea51d5e6875e03c6cb3002ba37b9d048cfded2790b2e3f6ff7574cf5a6602`. Bagian migrasi (`3ae78229…`) dan konfigurasi (`cced40f5…`) cocok, tetapi bagian lockfile berbeda. Karena itu, halaman staging berjalan tetapi belum membuktikan build aplikasi `main`.
+
+Setelah ruang disk tersedia, `npm ci --ignore-scripts --no-audit --no-fund` berhasil memasang 662 paket. Build production lokal berhasil, dan `node scripts/build-source-fingerprint.mjs --check` memastikan sidik build cocok dengan source checkout. Preview lokal `127.0.0.1:3004` lalu berhasil dimuat di Chrome dan menampilkan halaman publik. Proses lokal memakai konfigurasi VQE dari `.env` yang sudah ada, hanya di memori proses; file atau nilainya tidak dimasukkan ke source. Build lokal belum melalui login Admin/UAT.
+
+Validasi di checkout ini lulus: build Vite/esbuild, TypeScript (`npm run lint`), pemeriksaan sidik build, coverage daftar tes CI, inventaris migrasi, migration preflight, skema API privat, laporan/perbandingan/ekspor Accounting, akrual, filter unit dan potongan Finance, tren arus kas dashboard, desain kartu cetak, field templat surat, tampilan laporan, kebutuhan bahan Kitchen, impor CSV Master Data, RBAC, konfigurasi runtime, serta pemeriksaan teks UI. Build mengeluarkan peringatan nonfatal Rollup tentang anotasi komentar dependency dan satu chunk PDF sekitar 1,46 MB; build tetap sukses.
+
+Temuan runtime yang masih terbuka adalah sinkronisasi build aplikasi Hostinger dengan `main`. Pemeriksaan ini tidak mengubah deployment atau database.
+
+## Batas verifikasi
+
+Ini audit source dan migrations, bukan klaim bahwa setiap akun/tenant sudah melalui UAT manual. CI untuk navigasi dan area-area tersebut tercatat dalam [register penerimaan V2](V2_ACCEPTANCE_REGISTER.md); hasil pada perangkat nyata dan pengalaman pengguna tetap perlu dinilai bila ada umpan balik baru. Uji operasional database terhadap VQE/PTSAS setelah seluruh migrations tercatat ada pada [postflight migrasi](../06_DATABASE/VQE_PTSAS_MIGRATION_POSTFLIGHT_2027-01-01.md).
