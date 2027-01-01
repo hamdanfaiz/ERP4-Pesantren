@@ -503,6 +503,12 @@ import {
   transitionSupabaseCounselingReferral,
 } from "./src/server/supabaseCounselingCases";
 import {
+  getSupabaseCounselingEarlyWarningReport,
+  getSupabaseCounselingStudentRecord,
+  listSupabaseCounselingStudentDirectory,
+  SupabaseCounselingStudentRecordError,
+} from "./src/server/supabaseCounselingStudentRecord";
+import {
   getSupabaseBoardingAttendance,
   setSupabaseBoardingAttendance,
 } from "./src/server/supabaseBoardingAttendance";
@@ -6509,6 +6515,83 @@ async function startServer() {
     return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
   };
 
+  const counselingStudentRecordRouteError = (res: express.Response, error: unknown) => {
+    if (error instanceof IdentityUnavailableError) return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (error instanceof SupabaseCounselingStudentRecordError) return res.status(error.status).json({ error: error.message });
+    console.error("Supabase counseling student record endpoint failed:", error instanceof Error ? error.message : "unknown error");
+    return res.status(503).json({ error: FEATURE_UNAVAILABLE_MESSAGE });
+  };
+
+  app.get("/api/boarding/counseling/student-record/students", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling-student-record");
+      requireActorRolePermission(actor, "boarding.action.read-counseling-student-record");
+      requireActorRolePermission(actor, "boarding.field.counseling-profile-identifiers");
+      const students = await listSupabaseCounselingStudentDirectory(actor.tenantId,
+        isRolePermissionAllowed(actor.role as UserRole, "boarding.field.student-identifiers", actor.modulePermissions));
+      return res.json({ students });
+    } catch (error) { return counselingStudentRecordRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/student-record/students/:studentId", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling-student-record");
+      requireActorRolePermission(actor, "boarding.action.read-counseling-student-record");
+      requireActorRolePermission(actor, "boarding.field.counseling-profile-identifiers");
+      const can = (id: string) => isRolePermissionAllowed(actor.role as UserRole, id, actor.modulePermissions);
+      const access = {
+        identifiers: can("boarding.field.student-identifiers"),
+        academic: academicRuntimeEnabled && can("boarding.field.counseling-profile-academic"),
+        attendance: academicRuntimeEnabled && can("boarding.field.counseling-profile-attendance"),
+        healthGrowth: healthcareRuntimeEnabled && can("boarding.field.counseling-profile-health-growth"),
+        healthDental: healthcareRuntimeEnabled && can("boarding.field.counseling-profile-health-dental"),
+        discipline: boardingDisciplineRuntimeEnabled && can("boarding.field.counseling-profile-discipline"),
+        family: can("boarding.field.counseling-profile-family"),
+        caseStatus: can("boarding.field.counseling-profile-case-status")
+          && can("boarding.action.read-counseling-case-status") && can("boarding.field.counseling-case-status"),
+      };
+      const counselingStatuses = access.caseStatus ? await listSupabaseCounselingCaseStatuses(actor) : [];
+      const record = await getSupabaseCounselingStudentRecord({ tenantId: actor.tenantId, studentId: req.params.studentId, access, counselingStatuses });
+      for (const [key, enabled] of Object.entries({ academic: academicRuntimeEnabled, attendance: academicRuntimeEnabled,
+        growth: healthcareRuntimeEnabled, dental: healthcareRuntimeEnabled, discipline: boardingDisciplineRuntimeEnabled })) {
+        const source = record.sources[key as keyof typeof record.sources] as { state: string };
+        if (!enabled && source.state === "restricted") source.state = "module_unavailable";
+      }
+      return res.json(record);
+    } catch (error) { return counselingStudentRecordRouteError(res, error); }
+  });
+
+  app.get("/api/boarding/counseling/reports/early-warning", limitExpensiveRead, requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!boardingCounselingRuntimeEnabled || !academicRuntimeEnabled || !boardingDisciplineRuntimeEnabled) {
+      return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: "Laporan deteksi dini menunggu modul Akademik, Kedisiplinan, dan Konseling aktif." });
+    }
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadMasterDataActor(uid, "boarding");
+      requireActorRolePermission(actor, "boarding.tab.counseling-early-warning");
+      requireActorRolePermission(actor, "boarding.action.read-counseling-early-warning");
+      for (const permission of ["boarding.field.counseling-profile-identifiers", "boarding.field.counseling-profile-academic",
+        "boarding.field.counseling-profile-attendance", "boarding.field.counseling-profile-discipline",
+        "boarding.field.counseling-profile-case-status", "boarding.action.read-counseling-case-status", "boarding.field.counseling-case-status"]) {
+        requireActorRolePermission(actor, permission);
+      }
+      const cases = await listSupabaseCounselingCaseStatuses(actor);
+      return res.json(await getSupabaseCounselingEarlyWarningReport(actor.tenantId, cases));
+    } catch (error) { return counselingStudentRecordRouteError(res, error); }
+  });
+
   app.get("/api/boarding/counseling/reports/workload", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!boardingCounselingRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
@@ -7892,6 +7975,36 @@ async function startServer() {
         delete settings.publicPortal;
       }
       return res.json({ settings, updatedAt: saved?.updatedAt || null });
+    } catch (error) {
+      return systemSettingsRouteError(res, error);
+    }
+  });
+
+  app.get("/api/system/integration-status", requireAuth, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!systemSettingsRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      const uid = String((req as any).user?.uid || "");
+      if (!uid) return res.status(401).json({ error: "Autentikasi diperlukan." });
+      const actor = await loadSettingsActor(uid);
+      if (!actor) return res.status(403).json({ error: "Profil aktif dengan tenant valid diperlukan." });
+      if (actor.role !== "SuperAdmin" || !resolveUserModulePermissions(actor.role, actor.modulePermissions).settings) {
+        return res.status(403).json({ error: "Status integrasi hanya tersedia untuk SuperAdmin pesantren." });
+      }
+      const [wa] = await Promise.all([getOpenWaStatus(actor.tenantId)]);
+      const communicationEmail = communicationEmailConfig();
+      const billEmail = billEmailConfig();
+      const midtrans = gatewayAvailability(actor.tenantId);
+      return res.json({
+        whatsapp: { configured: wa.configured === true, provider: "OpenWA" },
+        announcementEmail: { configured: Boolean(communicationEmail?.tenants.includes(actor.tenantId.toLowerCase())), provider: "Resend" },
+        billingEmail: { configured: Boolean(billEmail?.tenants.includes(actor.tenantId.toLowerCase())), provider: "Resend" },
+        payments: {
+          midtrans: { status: midtrans.enabled ? "configured" : "not_configured", environment: midtrans.environment },
+          xendit: { status: "not_integrated" },
+          bsiVirtualAccount: { status: "not_integrated" },
+        },
+      });
     } catch (error) {
       return systemSettingsRouteError(res, error);
     }

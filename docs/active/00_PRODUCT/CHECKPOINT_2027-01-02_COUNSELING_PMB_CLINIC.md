@@ -24,19 +24,19 @@
 
 ## Bukti pemeriksaan source
 
-`npm run lint`, `npm run build`, `npm run test:migration-preflight`, `npm run test:rbac-permissions`, `npm run test:counseling-assessment-privacy`, `npm run test:counseling-workload-report`, `npm run test:ci-coverage` (143 script terjadwal), `npm run test:api-route-auth-policy` (448 route privat dilindungi), `npm run test:counseling-attachment-crypto`, dan `npm run test:counseling-key-recovery` lulus.
+`npm run lint`, `npm run build`, `npm run test:migration-preflight`, `npm run test:rbac-permissions`, `npm run test:counseling-assessment-privacy`, `npm run test:counseling-service-form`, `npm run test:counseling-workload-report`, `npm run test:counseling-student-record`, `npm run test:ci-coverage` (145 script terjadwal), `npm run test:api-route-auth-policy` (452 route privat dilindungi), `npm run test:counseling-attachment-crypto`, dan `npm run test:counseling-key-recovery` lulus. Uji consent browser juga lulus di Chrome headless di luar sandbox.
 
-Uji consent browser menjalankan semua assertion UI hingga pesan lulus saat memakai Edge headless, tetapi proses test keluar dengan error `EPERM` ketika Node mencoba menghapus profil sementara di sandbox Windows. Percobaan Chrome headless tidak membuat `DevToolsActivePort`. Jadi hasil browser belum berstatus hijau dan perlu diulang di CI/environment yang dapat membersihkan profil. Build berhasil dengan peringatan komentar `@__PURE__` Zod dan chunk PDF besar. `git -c core.whitespace=cr-at-eol diff --check` lulus.
+Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrome tidak dapat dimulai dari sandbox dan Edge di sandbox tidak menyelesaikan navigasi CDP; setelah pengujian diizinkan berjalan di luar sandbox, semua assertion UI persetujuan Santri/Wali, privasi catatan, simpan keputusan, dan fail-closed lulus. Build berhasil dengan peringatan komentar `@__PURE__` Zod dan chunk PDF besar. `git -c core.whitespace=cr-at-eol diff --check` lulus.
 
 ## Belum selesai
 
 1. Jenis layanan individu, mediasi, dan kunjungan rumah kini tersimpan terstruktur. Perubahan lokal PR ini melengkapi form mediasi per Santri dan form kunjungan rumah (tujuan, alamat terenkripsi, pihak hadir, hasil, tindak lanjut, persetujuan dokumentasi Wali). Catatan tetap per Santri; berita acara bersama lintas Santri belum ada. Server menolak lampiran kunjungan rumah tanpa persetujuan dokumentasi Wali pada field terstruktur. Perubahan ini belum diuji lintas browser atau masuk CI.
-2. Buku pribadi/cumulative record lintas modul dan early-warning lintas akademik, absensi, UKS, serta kasus belum tersedia. Desain harus menerapkan izin per sumber dan menghindari pengungkapan catatan konseling mentah.
+2. Buku pribadi/cumulative record dan early-warning sekarang tersedia di source. Izin dibatasi per tab, aksi, dan bidang; hasil hanya memuat ringkasan lintas modul, tidak memuat isi catatan mentah atau kontak wali. Early-warning menampilkan ambang transparan untuk peninjauan manusia, bukan diagnosis atau keputusan otomatis. Tes sintetis baru memverifikasi filter tenant, join absensi bertanggal, privasi keluaran, dan ambang risiko.
 3. UAT portal Santri/Wali belum terkonfirmasi; peninjauan teks persetujuan oleh lembaga dan pemulihan kunci operasional setelah restore belum terverifikasi. Karena itu runtime tetap nonaktif. Uji key recovery yang lulus memakai key dan fixture sintetis, bukan key operasional.
-4. Uji consent browser headless gagal membuka DevTools Chrome pada workstation ini. Worktree masih belum di-commit, dipush, atau di-merge; CI GitHub belum dijalankan.
+4. Worktree belum di-commit, dipush, atau di-merge; CI GitHub untuk kelanjutan belum dijalankan. Integrasi status WhatsApp/email/Midtrans kini disiapkan sebagai metadata aman untuk SuperAdmin; Xendit dan BSI VA tetap berstatus belum tersedia.
 
 ## Langkah lanjutan
 
-1. Rancang buku pribadi dan early-warning dengan izin per sumber, minimisasi data, threshold transparan, dan larangan memakai catatan konseling mentah.
-2. Jalankan consent browser test di environment yang dapat memulai Chromium; pertahankan runtime fail-closed sampai UAT portal dan pemulihan key operasional terbukti.
-3. Commit/push kelanjutan ke PR #643, tunggu CI penuh, audit hasilnya, lalu merge. Database VQE dan PTSAS sudah sinkron sampai versi source saat ini; Hostinger tidak dideploy dari sesi ini.
+1. Pertahankan runtime fail-closed sampai UAT portal dan pemulihan key operasional terbukti.
+2. Verifikasi CI GitHub penuh. Perbaikan identitas memakai relasi foreign key eksplisit untuk mengatasi embed profiles-to-tenants yang ambigu.
+3. Commit/push kelanjutan ke PR #643, tunggu CI penuh, audit hasilnya, lalu merge. Database VQE dan PTSAS sudah sinkron sampai versi source saat ini; perubahan buku pribadi/deteksi dini dan status integrasi tidak menambah migrasi DB. Hostinger serta aktivasi flag production belum dikerjakan/diubah dari sesi ini.

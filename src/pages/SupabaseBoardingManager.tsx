@@ -1,6 +1,6 @@
 import { publicRuntimeConfigValue } from "../runtimeConfig";
 import React, { useEffect, useState } from "react";
-import { Activity, BarChart3, BedDouble, CalendarCheck, ClipboardList, DoorOpen, LockKeyhole, ShieldAlert, UserRoundCog, Wrench } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, BedDouble, CalendarCheck, ClipboardList, DoorOpen, LockKeyhole, ShieldAlert, UserRound, UserRoundCog, Wrench } from "lucide-react";
 import { SupabaseBoardingDisciplineManager } from "./SupabaseBoardingDisciplineManager";
 import { SupabaseBoardingVisitsManager } from "./SupabaseBoardingVisitsManager";
 import { SupabaseBoardingPermitsManager } from "./SupabaseBoardingPermitsManager";
@@ -15,6 +15,7 @@ import { SupabaseCounselingProgramManager } from "./SupabaseCounselingProgramMan
 import { SupabaseCounselingAppointmentManager } from "./SupabaseCounselingAppointmentManager";
 import { SupabaseCounselingCaseLifecycleManager } from "./SupabaseCounselingCaseLifecycleManager";
 import { SupabaseCounselingWorkloadReport } from "./SupabaseCounselingWorkloadReport";
+import { SupabaseCounselingEarlyWarningManager, SupabaseCounselingStudentRecordManager } from "./SupabaseCounselingStudentRecordManager";
 import { SupabaseBoardingRoomsManager } from "./SupabaseBoardingRoomsManager";
 import { ERPSectionNavigation, groupERPSections } from "../components/ERPSectionNavigation";
 import { useAuth } from "../contexts/AuthContext";
@@ -27,7 +28,7 @@ const COUNSELING_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_COUN
 const ATTENDANCE_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_ATTENDANCE_RUNTIME_ENABLED") === "true";
 const ASSIGNMENTS_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_ASSIGNMENTS_RUNTIME_ENABLED") === "true";
 const FACILITY_OPS_ENABLED = publicRuntimeConfigValue("VITE_SUPABASE_BOARDING_FACILITY_OPS_RUNTIME_ENABLED") === "true";
-type Section = "rooms" | "permits" | "visits" | "discipline" | "counseling" | "counseling-consent" | "counseling-interest" | "counseling-programs" | "counseling-appointments" | "counseling-cases" | "counseling-referrals" | "counseling-workload" | "attendance" | "gate-events" | "assignments" | "facility-ops";
+type Section = "rooms" | "permits" | "visits" | "discipline" | "counseling" | "counseling-consent" | "counseling-interest" | "counseling-programs" | "counseling-appointments" | "counseling-cases" | "counseling-referrals" | "counseling-workload" | "counseling-student-record" | "counseling-early-warning" | "attendance" | "gate-events" | "assignments" | "facility-ops";
 
 export function SupabaseBoardingManager({ counselingConsentNavigationKey = 0, standaloneCounseling = false }: { counselingConsentNavigationKey?: number; standaloneCounseling?: boolean }) {
   const { role, user } = useAuth();
@@ -44,6 +45,8 @@ export function SupabaseBoardingManager({ counselingConsentNavigationKey = 0, st
     ...(COUNSELING_ENABLED ? [{ id: "counseling-cases" as const, label: "Status Kasus", icon: <Activity className="h-4 w-4" />, enabled: true }] : []),
     ...(COUNSELING_ENABLED ? [{ id: "counseling-referrals" as const, label: "Rujukan", icon: <ClipboardList className="h-4 w-4" />, enabled: true }] : []),
     ...(COUNSELING_ENABLED ? [{ id: "counseling-workload" as const, label: "Beban Layanan", icon: <BarChart3 className="h-4 w-4" />, enabled: true }] : []),
+    ...(COUNSELING_ENABLED ? [{ id: "counseling-student-record" as const, label: "Buku Pribadi Siswa", icon: <UserRound className="h-4 w-4" />, enabled: true }] : []),
+    ...(COUNSELING_ENABLED ? [{ id: "counseling-early-warning" as const, label: "Deteksi Dini", icon: <AlertTriangle className="h-4 w-4" />, enabled: true }] : []),
     { id: "attendance" as const, label: "Kehadiran", icon: <CalendarCheck className="h-4 w-4" />, enabled: ATTENDANCE_ENABLED },
     { id: "gate-events" as const, label: "Log Gerbang", icon: <DoorOpen className="h-4 w-4" />, enabled: ATTENDANCE_ENABLED },
     { id: "assignments" as const, label: "Penugasan", icon: <UserRoundCog className="h-4 w-4" />, enabled: ASSIGNMENTS_ENABLED },
@@ -51,8 +54,8 @@ export function SupabaseBoardingManager({ counselingConsentNavigationKey = 0, st
   ];
   const visibleSections = sections
     .filter((item) => standaloneCounseling
-      ? item.id === "counseling" || item.id === "counseling-consent" || item.id === "counseling-interest" || item.id === "counseling-programs" || item.id === "counseling-appointments" || item.id === "counseling-cases" || item.id === "counseling-referrals" || item.id === "counseling-workload"
-      : item.id !== "counseling" && item.id !== "counseling-consent" && item.id !== "counseling-interest" && item.id !== "counseling-programs" && item.id !== "counseling-appointments" && item.id !== "counseling-cases" && item.id !== "counseling-referrals" && item.id !== "counseling-workload")
+      ? item.id === "counseling" || item.id === "counseling-consent" || item.id === "counseling-interest" || item.id === "counseling-programs" || item.id === "counseling-appointments" || item.id === "counseling-cases" || item.id === "counseling-referrals" || item.id === "counseling-workload" || item.id === "counseling-student-record" || item.id === "counseling-early-warning"
+      : item.id !== "counseling" && item.id !== "counseling-consent" && item.id !== "counseling-interest" && item.id !== "counseling-programs" && item.id !== "counseling-appointments" && item.id !== "counseling-cases" && item.id !== "counseling-referrals" && item.id !== "counseling-workload" && item.id !== "counseling-student-record" && item.id !== "counseling-early-warning")
     .filter((item) => isRolePermissionAllowed(role, `boarding.tab.${item.id}`, user?.modulePermissions));
   const [section, setSection] = useState<Section | null>(null);
   const selected = visibleSections.find((item) => item.id === section)
@@ -70,7 +73,7 @@ export function SupabaseBoardingManager({ counselingConsentNavigationKey = 0, st
     <header><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{standaloneCounseling ? "Pendampingan & Konseling" : "Boarding"}</h1>
       <p className="mt-1 text-sm text-slate-500">{standaloneCounseling ? "Layanan pendampingan, asesmen, dan catatan kasus dengan persetujuan serta akses yang terjaga." : "Kelola penempatan dan kegiatan asrama."}</p></header>
     <ERPSectionNavigation label={standaloneCounseling ? "Bagian Konseling" : "Bagian Asrama"} value={selected.id} onChange={(id) => setSection(id as Section)}
-      items={groupERPSections(tabs, { "Pengelolaan Santri": ["rooms", "permits", "visits", "discipline", "counseling", "counseling-consent", "counseling-interest", "counseling-programs", "counseling-appointments", "counseling-cases", "counseling-referrals", "counseling-workload"],
+      items={groupERPSections(tabs, { "Pengelolaan Santri": ["rooms", "permits", "visits", "discipline", "counseling", "counseling-consent", "counseling-interest", "counseling-programs", "counseling-appointments", "counseling-cases", "counseling-referrals", "counseling-workload", "counseling-student-record", "counseling-early-warning"],
         "Operasional": ["attendance", "gate-events", "assignments", "facility-ops"] })}>
     {!selected.enabled ? <UnavailableSection label={selected.label} />
       : selected.id === "rooms" ? <SupabaseBoardingRoomsManager key={`${role}:${user?.uid || ""}`} />
@@ -84,6 +87,8 @@ export function SupabaseBoardingManager({ counselingConsentNavigationKey = 0, st
       : selected.id === "counseling-appointments" ? <SupabaseCounselingAppointmentManager key={`${role}:${user?.uid || ""}`} />
       : selected.id === "counseling-cases" || selected.id === "counseling-referrals" ? <SupabaseCounselingCaseLifecycleManager key={`${role}:${user?.uid || ""}`} />
       : selected.id === "counseling-workload" ? <SupabaseCounselingWorkloadReport key={`${role}:${user?.uid || ""}`} />
+      : selected.id === "counseling-student-record" ? <SupabaseCounselingStudentRecordManager key={`${role}:${user?.uid || ""}`} />
+      : selected.id === "counseling-early-warning" ? <SupabaseCounselingEarlyWarningManager key={`${role}:${user?.uid || ""}`} />
         : selected.id === "attendance" ? <SupabaseBoardingAttendanceManager key={`${role}:${user?.uid || ""}`} />
           : selected.id === "gate-events" ? <SupabaseBoardingGateEventsManager key={`${role}:${user?.uid || ""}`} />
           : selected.id === "assignments" ? <SupabaseBoardingAssignmentsManager key={`${role}:${user?.uid || ""}`} />

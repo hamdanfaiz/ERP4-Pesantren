@@ -66,6 +66,21 @@ for (const permissionId of counselingWorkloadPermissions) {
   assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId), `${permissionId} can be configured per Admin account`);
 }
 assert.ok(getRolePermissionRequiredChildren("boarding.tab.counseling-workload").includes("boarding.action.read-counseling-workload"), "the workload action remains nested under its report tab");
+const counselingRecordPermissions = [
+  "boarding.tab.counseling-student-record", "boarding.action.read-counseling-student-record",
+  "boarding.field.counseling-profile-identifiers", "boarding.field.counseling-profile-academic",
+  "boarding.field.counseling-profile-attendance", "boarding.field.counseling-profile-health-growth",
+  "boarding.field.counseling-profile-health-dental", "boarding.field.counseling-profile-discipline",
+  "boarding.field.counseling-profile-family", "boarding.field.counseling-profile-case-status",
+  "boarding.tab.counseling-early-warning", "boarding.action.read-counseling-early-warning",
+] as const;
+const counselingRecordGrant = { boarding: true, ...Object.fromEntries(counselingRecordPermissions.map((permissionId) => [permissionId, true])) };
+for (const permissionId of counselingRecordPermissions) {
+  assert.equal(isRolePermissionAllowed("Admin", permissionId), false, `${permissionId} remains an explicit opt-in`);
+  assert.equal(isRolePermissionAllowed("Admin", permissionId, counselingRecordGrant), true, `${permissionId} can be granted to an authorized Admin account`);
+  assert.equal(isRolePermissionAllowed("Ustadz", permissionId, { [permissionId]: true }), false, `${permissionId} cannot be granted to a counselor role by a client override`);
+  assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId), `${permissionId} is configurable per Admin account`);
+}
 
 const permissionEditorSource = readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8");
 const genericPermissionLabelBlock = permissionEditorSource.match(/const PERMISSION_NAME_LABEL:\s*Record<string, string>\s*=\s*\{([\s\S]*?)\r?\n\};/)?.[1];
@@ -1079,6 +1094,8 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "listSupabaseCounselingCaseStatuses", "setSupabaseCounselingCaseStatus",
       "listSupabaseCounselingReferralStudents", "listSupabaseCounselingReferralCounselors",
       "listSupabaseCounselingReferrals", "createSupabaseCounselingReferral", "transitionSupabaseCounselingReferral",
+      "listSupabaseCounselingStudentDirectory", "getSupabaseCounselingStudentRecord", "getSupabaseCounselingEarlyWarningReport",
+      "getOpenWaStatus", "communicationEmailConfig", "billEmailConfig", "gatewayAvailability", "loadSettingsActor",
       "generalAffairsRuntimeEnabled",
     ].includes(permission)
       ? permission
@@ -1086,6 +1103,7 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
     assert.ok(block.includes(token), `${routeDeclaration} must enforce ${permission}.`);
   }
 };
+assertRoutePermissions('app.get("/api/system/integration-status"', ["loadSettingsActor", "getOpenWaStatus", "communicationEmailConfig", "billEmailConfig", "gatewayAvailability"]);
 assertRoutePermissions('app.get("/api/ga/assets-snapshot"', ["loadGeneralAffairsActor", "getGeneralAffairsReadAccess", "projectGeneralAffairsSnapshot"]);
 assertRoutePermissions('app.get("/api/ga/maintenance"', ["loadGeneralAffairsActor", "ga.tab.fleet", "ga.tab.facilities"]);
 assertRoutePermissions('app.post("/api/ga/maintenance"', ["loadGeneralAffairsActor", "ga.action.record-fleet-maintenance", "ga.action.record-asset-maintenance"]);
@@ -1172,6 +1190,9 @@ assertRoutePermissions('app.post("/api/boarding/counseling/programs/:programId/s
 assertRoutePermissions('app.post("/api/boarding/counseling/programs/service-sessions"', ["boarding.tab.counseling-programs", "boarding.action.manage-counseling-programs", "createSupabaseCounselingServiceSession"]);
 assertRoutePermissions('app.post("/api/boarding/counseling/programs/service-sessions/:sessionId/attendance"', ["boarding.tab.counseling-programs", "boarding.action.record-counseling-service-attendance", "boarding.field.counseling-service-student-identifiers", "recordSupabaseCounselingServiceAttendance"]);
 assertRoutePermissions('app.get("/api/boarding/counseling/cases/statuses"', ["boarding.tab.counseling-cases", "boarding.action.read-counseling-case-status", "boarding.field.counseling-case-status", "listSupabaseCounselingCaseStatuses"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/student-record/students"', ["boarding.tab.counseling-student-record", "boarding.action.read-counseling-student-record", "boarding.field.counseling-profile-identifiers", "listSupabaseCounselingStudentDirectory"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/student-record/students/:studentId"', ["boarding.tab.counseling-student-record", "boarding.action.read-counseling-student-record", "boarding.field.counseling-profile-identifiers", "boarding.field.counseling-profile-academic", "boarding.field.counseling-profile-health-growth", "getSupabaseCounselingStudentRecord"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/reports/early-warning"', ["boarding.tab.counseling-early-warning", "boarding.action.read-counseling-early-warning", "boarding.field.counseling-profile-academic", "boarding.field.counseling-profile-attendance", "boarding.field.counseling-profile-discipline", "getSupabaseCounselingEarlyWarningReport"]);
 assertRoutePermissions('app.post("/api/boarding/counseling/cases/:sessionId/status"', ["boarding.tab.counseling-cases", "boarding.action.manage-counseling-case-status", "boarding.field.counseling-case-status", "setSupabaseCounselingCaseStatus"]);
 assertRoutePermissions('app.get("/api/boarding/counseling/referrals"', ["boarding.tab.counseling-referrals", "boarding.action.read-counseling-referrals", "boarding.field.counseling-referral-identifiers", "listSupabaseCounselingReferrals"]);
 assertRoutePermissions('app.get("/api/boarding/counseling/referrals/students"', ["boarding.tab.counseling-referrals", "boarding.action.submit-counseling-referral", "boarding.field.counseling-referral-student-identifiers", "listSupabaseCounselingReferralStudents"]);
