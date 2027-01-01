@@ -1,0 +1,55 @@
+{
+  "project_ref": "vqemuyzveuirlkvdggjd",
+  "captured_on": "2027-01-01",
+  "scope": "storage bucket metadata and storage.objects policy definitions hashed only; no objects or application records read",
+  "buckets": [
+    [
+      "erp4-private-announcement-attachments",
+      false,
+      3145728,
+      [
+        "application/pdf"
+      ]
+    ],
+    [
+      "erp4-private-document-attachments",
+      false,
+      26214400,
+      [
+        "application/pdf"
+      ]
+    ],
+    [
+      "erp4-private-finance-proofs",
+      false,
+      3145728,
+      [
+        "image/png",
+        "image/jpeg",
+        "application/pdf"
+      ]
+    ],
+    [
+      "erp4-private-library-assets",
+      false,
+      26214400,
+      [
+        "application/pdf",
+        "application/epub+zip",
+        "audio/mpeg",
+        "audio/mp4"
+      ]
+    ],
+    [
+      "ppdb-documents",
+      false,
+      2097152,
+      [
+        "application/pdf",
+        "image/jpeg",
+        "image/png"
+      ]
+    ]
+  ],
+  "storage_object_policies": []
+}
