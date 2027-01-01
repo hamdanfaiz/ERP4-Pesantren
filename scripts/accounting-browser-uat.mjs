@@ -39,7 +39,11 @@ export async function runAccountingBrowser(origin, { email, password }, { report
     const pending = new Map(), failures = [];
     socket.addEventListener('message', event => {
       const msg = JSON.parse(event.data);
-      if (msg.method === 'Runtime.exceptionThrown') failures.push('Kesalahan JavaScript');
+      if (msg.method === 'Runtime.exceptionThrown') {
+        const details = msg.params?.exceptionDetails || {};
+        const message = String(details.exception?.description || details.text || 'Kesalahan JavaScript').split('\n')[0].slice(0, 180);
+        failures.push(`JavaScript: ${message}`);
+      }
       if (msg.method === 'Network.responseReceived' && msg.params.response.status >= 400) {
         const url = new URL(msg.params.response.url);
         if (url.origin === origin && url.pathname.startsWith('/api/erp/accounting/')) failures.push(url.pathname);
