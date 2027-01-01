@@ -6,6 +6,8 @@ Tinjauan CI sebelumnya tersedia di [Tinjauan bukti CI](V2_ACCEPTANCE_CI_REVIEW_2
 
 Pemeriksaan source Hostinger, health endpoint, build local `main`, dan ledger staging VQE pada 31 Desember dicatat di [Pembaruan verifikasi 31 Desember](V2_ACCEPTANCE_UPDATE_2026-12-31.md). Source aplikasi/migrasi/konfigurasi Hostinger cocok dengan `main`, tetapi fingerprint lockfile berbeda dan VQE belum mencatat 58 migrasi source.
 
+Rekonsiliasi baca-saja VQE pada 1 Januari 2027 mencocokkan 283/283 entri ledger dengan source; 58 migrasi berikutnya belum tercatat dan 45 tabel yang dideklarasikan migrasi pending tidak ditemukan pada katalog `public`. Rincian, fixture metadata, triage perubahan, dan prasyarat rehearsal ada di [Rekonsiliasi staging VQE 1 Januari](../06_DATABASE/VQE_STAGING_RECONCILIATION_2027-01-01.md). Tidak ada migration, data aplikasi, feature flag, atau deployment yang diubah; penerimaan lembaga tetap 0/29.
+
 ## Cara mencatat
 
 Untuk setiap area, catat terpisah hasil pengujian pengembangan dan penerimaan lembaga. Status penerimaan awal terbuka sampai tersedia bukti. Bukti memuat commit, lingkungan, tanggal, peran, skenario, hasil, dan temuan. Gunakan data sintetis tanpa identitas nyata.
