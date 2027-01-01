@@ -1,7 +1,12 @@
 type Row = Record<string, any>;
 
 export class AccountingError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string) {
+    super(message);
+    if (process.env.ERP4_ACCOUNTING_UAT_DIAGNOSTICS === "true" && status >= 500) {
+      console.error("Accounting UAT diagnostic: accounting error", JSON.stringify({ status }));
+    }
+  }
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,6 +24,9 @@ async function rpc(name: string, body: Row): Promise<Row> {
   const result = await response.json().catch(() => null);
   if (!response.ok) {
     const code = String(result?.code || "");
+    if (process.env.ERP4_ACCOUNTING_UAT_DIAGNOSTICS === "true") {
+      console.error("Accounting UAT diagnostic: RPC failure", JSON.stringify({ name, status: response.status, code: code || "unknown" }));
+    }
     if (code === "42501") throw new AccountingError(403, "Akses akuntansi ditolak.");
     if (code === "P0002") throw new AccountingError(404, "Data akuntansi tidak ditemukan.");
     if (code === "55000") throw new AccountingError(409, result?.message || "Status data tidak mengizinkan tindakan ini.");
@@ -645,5 +653,4 @@ export async function mutateAccountingInventory(actor: Actor, payload: Row, requ
     throw new AccountingError(400, "Permintaan persediaan tidak valid.");
   }
   const auth = args(actor);
-  return rpc("accounting_inventory_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
-}
+  return rpc("accounting_inventory_mut

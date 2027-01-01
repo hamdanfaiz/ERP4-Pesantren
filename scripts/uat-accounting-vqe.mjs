@@ -62,7 +62,14 @@ try {
       VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
       SUPABASE_FINANCE_RUNTIME_ENABLED: 'true', SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED: 'true',
       SUPABASE_ACCOUNTING_RUNTIME_ENABLED: 'true', VITE_SUPABASE_ACCOUNTING_RUNTIME_ENABLED: 'true',
-      SUPABASE_DONATION_RUNTIME_ENABLED: 'true' },
+      SUPABASE_DONATION_RUNTIME_ENABLED: 'true', ERP4_ACCOUNTING_UAT_DIAGNOSTICS: 'true' },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  server.stderr?.setEncoding('utf8');
+  server.stderr?.on('data', chunk => {
+    for (const line of String(chunk).split(/\r?\n/)) {
+      if (line.includes('Accounting UAT diagnostic:')) console.error(line);
+    }
   });
   const deadline = Date.now() + 90000;
   let ready = false;
