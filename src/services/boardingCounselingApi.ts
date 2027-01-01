@@ -1,4 +1,5 @@
 import { getAccessToken } from "../authSession";
+import type { CounselingServiceKind } from "../lib/boardingCounselingServiceKind";
 
 export type BoardingCounselingStudent = { id: string; name: string };
 export type BoardingCounselingSession = {
@@ -9,6 +10,7 @@ export type BoardingCounselingSession = {
   counselorName: string;
   sessionOn: string;
   topicCode: string;
+  serviceKind: CounselingServiceKind;
   note: string;
   caseVisibility: "restricted" | "assigned_counselors";
   assignedCounselors: Array<{ userId: string; name: string }>;
@@ -43,6 +45,7 @@ export type BoardingCounselingConsentRequest = {
   sessionOn: string;
   scheduledAt: string;
   topicCode: string;
+  serviceKind: CounselingServiceKind;
   followUpOn: string | null;
   caseVisibility: "restricted" | "assigned_counselors";
   assignedCounselorUserIds: string[];
@@ -136,6 +139,7 @@ export function createSupabaseBoardingCounselingConsentRequest(input: {
   sessionOn: string;
   scheduledAt: string;
   topicCode: string;
+  serviceKind: CounselingServiceKind;
   caseVisibility: "restricted" | "assigned_counselors";
   counselorUserIds: string[];
   followUpOn: string | null;
@@ -165,6 +169,7 @@ export function createSupabaseBoardingCounseling(input: {
   studentId: string;
   sessionOn: string;
   topicCode: string;
+  serviceKind: CounselingServiceKind;
   note: string;
   caseVisibility: "restricted" | "assigned_counselors";
   counselorUserIds: string[];

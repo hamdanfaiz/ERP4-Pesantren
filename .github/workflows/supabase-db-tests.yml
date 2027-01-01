@@ -169,6 +169,12 @@ jobs:
       - name: Verify counseling attachment encryption and retry safety
         run: npm run test:counseling-attachment-crypto
 
+      - name: Verify counseling assessment privacy and cohort suppression
+        run: npm run test:counseling-assessment-privacy
+
+      - name: Verify counseling workload report date, role, and privacy guards
+        run: npm run test:counseling-workload-report
+
       - name: Verify synthetic counseling key archive and recovery round trip
         run: npm run test:counseling-key-recovery
 

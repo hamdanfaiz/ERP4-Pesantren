@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { canOpenKitchen, canOpenFleet, fleetAssetCategories, transportAssets } from "../src/lib/gaNavigation";
+import { canOpenKitchen, canOpenFleet, canOpenCounseling, fleetAssetCategories, transportAssets } from "../src/lib/gaNavigation";
 import { MENU_GROUPS } from "../src/components/Sidebar";
 import { readFileSync } from "node:fs";
 import { ALL_SYSTEM_MODULE_IDS, findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
@@ -33,6 +33,39 @@ import { counselingAttachmentFingerprint, counselingAttachmentType, decryptCouns
   readSupabaseBoardingCounselingAttachment,
   decryptBoardingCounselingNote, encryptCounselingAttachment, encryptBoardingCounselingNote } from "../src/server/supabaseBoardingCounseling";
 import { COUNSELING_CONSENT_TEXT_VERSION, counselingConsentDisclosure } from "../src/lib/boardingCounselingConsent";
+
+const academicBoardingMenu = MENU_GROUPS.find((group) => group.label === "Academic & Boarding");
+assert.ok(academicBoardingMenu?.items.some((item) => item.id === "counseling"), "Counseling is a first-class navigation item under Academic & Boarding");
+assert.equal(canOpenCounseling("Admin", { boarding: true, "boarding.tab.counseling": true }), true, "Admin can open the counseling surface when the confidential tab is explicitly allowed");
+assert.equal(canOpenCounseling("Admin", { boarding: false, "boarding.tab.counseling": true }), false, "the counseling surface remains blocked when its parent module is disabled");
+assert.equal(canOpenCounseling("Ustadz", { boarding: true }), false, "counselor access remains explicit per account");
+assert.equal(canOpenCounseling("Santri", { boarding: true, "boarding.tab.counseling-consent": true }), true, "students can open only their consent and selected-summary surface");
+assert.equal(canOpenCounseling("Santri", { boarding: true, "boarding.tab.counseling-interest": true }), true, "students can open their assigned interest and talent assessment surface");
+assert.equal(canOpenCounseling("Admin", { boarding: true, "boarding.tab.counseling-programs": true }), true, "Admin can open RPL and group services independently from private case notes");
+assert.equal(canOpenCounseling("Santri", { boarding: true, "boarding.tab.counseling-appointments": true }), true, "students can open only the appointment surface when explicitly allowed");
+assert.equal(canOpenCounseling("Walisantri", { boarding: true, "boarding.tab.counseling-appointments": true }), true, "guardians can open the appointment surface when explicitly allowed");
+assert.equal(canOpenCounseling("Santri", { boarding: true, "boarding.tab.counseling": true }), false, "student access to raw counseling remains separate from assessments");
+const counselingLifecyclePermissions = ["boarding.tab.counseling-cases", "boarding.action.read-counseling-case-status", "boarding.action.manage-counseling-case-status",
+  "boarding.tab.counseling-referrals", "boarding.action.submit-counseling-referral", "boarding.action.read-counseling-referrals",
+  "boarding.action.manage-counseling-referrals", "boarding.action.assign-counseling-referrals", "boarding.field.counseling-case-status",
+  "boarding.field.counseling-referral-identifiers", "boarding.field.counseling-referral-student-identifiers",
+  "boarding.field.counseling-referral-external-provider"] as const;
+const counselingLifecycleGrant = { boarding: true, ...Object.fromEntries(counselingLifecyclePermissions.map((permissionId) => [permissionId, true])) };
+for (const permissionId of counselingLifecyclePermissions) {
+  assert.equal(isRolePermissionAllowed("Admin", permissionId), false, `${permissionId} is explicit opt-in for Admin`);
+  assert.equal(isRolePermissionAllowed("Admin", permissionId, counselingLifecycleGrant), true, `${permissionId} can be enabled for Admin`);
+}
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.counseling-referrals", { "boarding.tab.counseling-referrals": true }), false, "student accounts cannot access staff referral management");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.assign-counseling-referrals", { "boarding.action.assign-counseling-referrals": true }), false, "only tenant administrators can assign referrals");
+const counselingWorkloadPermissions = ["boarding.tab.counseling-workload", "boarding.action.read-counseling-workload", "boarding.field.counseling-workload"] as const;
+const counselingWorkloadGrant = { boarding: true, ...Object.fromEntries(counselingWorkloadPermissions.map((permissionId) => [permissionId, true])) };
+for (const permissionId of counselingWorkloadPermissions) {
+  assert.equal(isRolePermissionAllowed("Admin", permissionId), false, `${permissionId} remains a per-account opt-in`);
+  assert.equal(isRolePermissionAllowed("Admin", permissionId, counselingWorkloadGrant), true, `${permissionId} can be granted to an authorized Admin`);
+  assert.equal(isRolePermissionAllowed("Ustadz", permissionId, { [permissionId]: true }), false, `${permissionId} cannot be granted to a counselor role`);
+  assert.ok(getUserOverridableRolePermissionIds("Admin").includes(permissionId), `${permissionId} can be configured per Admin account`);
+}
+assert.ok(getRolePermissionRequiredChildren("boarding.tab.counseling-workload").includes("boarding.action.read-counseling-workload"), "the workload action remains nested under its report tab");
 
 const permissionEditorSource = readFileSync(new URL("../src/components/RoleFeaturePermissionEditor.tsx", import.meta.url), "utf8");
 const genericPermissionLabelBlock = permissionEditorSource.match(/const PERMISSION_NAME_LABEL:\s*Record<string, string>\s*=\s*\{([\s\S]*?)\r?\n\};/)?.[1];
@@ -123,6 +156,10 @@ assert.match(inactiveSubmissionTabControl, /disabled=""/,
   "the LMS tab cannot be customized while the parent module is disabled");
 
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-visit"), true);
+assert.equal(isRolePermissionAllowed("Santri", "boarding.action.request-counseling-appointment", { boarding: true, "boarding.tab.counseling-appointments": true, "boarding.action.request-counseling-appointment": true }), true, "a Santri can request a counseling appointment within their linked record scope");
+assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.request-counseling-appointment", { boarding: true, "boarding.tab.counseling-appointments": true, "boarding.action.request-counseling-appointment": true }), true, "a Wali can request an appointment within linked student scope");
+assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.manage-counseling-appointments", { boarding: true, "boarding.tab.counseling-appointments": true, "boarding.action.manage-counseling-appointments": true, "boarding.field.counseling-appointment-identifiers": false }), false, "appointment management requires student identifier scope");
+assert.equal(isRolePermissionAllowed("Santri", "boarding.action.manage-counseling-appointments", { "boarding.action.manage-counseling-appointments": true }), false, "student role cannot be elevated to manage counseling appointments");
 assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.visits", { boarding: true }), false);
 assert.equal(isRolePermissionAllowed("Walisantri", "boarding.action.process-visit"), false);
 assert.equal(isRolePermissionAllowed("Admin", "boarding.action.manage-visit-spaces"), true);
@@ -1035,6 +1072,13 @@ const assertRoutePermissions = (routeDeclaration: string, permissions: string[])
       "assignSupabaseMasterDataUnit", "assignSupabaseLegacyFinanceExpenseUnit",
       "listSupabaseLibraryFineManagement", "saveSupabaseLibraryFinePolicy",
       "issueSupabaseLibraryFine", "waiveSupabaseLibraryFine",
+      "listSupabaseCounselingPrograms", "listSupabaseCounselingServiceStudents",
+      "listSupabaseCounselingServiceFacilitators", "createSupabaseCounselingProgram",
+      "setSupabaseCounselingProgramStatus", "createSupabaseCounselingServiceSession",
+      "recordSupabaseCounselingServiceAttendance",
+      "listSupabaseCounselingCaseStatuses", "setSupabaseCounselingCaseStatus",
+      "listSupabaseCounselingReferralStudents", "listSupabaseCounselingReferralCounselors",
+      "listSupabaseCounselingReferrals", "createSupabaseCounselingReferral", "transitionSupabaseCounselingReferral",
       "generalAffairsRuntimeEnabled",
     ].includes(permission)
       ? permission
@@ -1120,6 +1164,20 @@ assertRoutePermissions('app.post("/api/boarding/counseling"', ["boarding.tab.cou
 assertRoutePermissions('app.get("/api/boarding/counseling/access-reviews"', ["boarding.tab.counseling", "boarding.action.review-counseling-access", "listSupabaseBoardingCounselingAccessReviews"]);
 assertRoutePermissions('app.post("/api/boarding/counseling/access-reviews"', ["boarding.tab.counseling", "boarding.action.review-counseling-access", "recordSupabaseBoardingCounselingAccessReview"]);
 assertRoutePermissions('app.get("/api/boarding/counseling/access-events"', ["boarding.tab.counseling", "boarding.action.review-counseling-access", "listSupabaseBoardingCounselingAccessEvents"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/programs"', ["boarding.tab.counseling-programs", "boarding.field.counseling-programs", "listSupabaseCounselingPrograms"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/programs/students"', ["boarding.tab.counseling-programs", "boarding.action.record-counseling-service-attendance", "boarding.field.counseling-service-student-identifiers", "listSupabaseCounselingServiceStudents"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/programs/facilitators"', ["boarding.tab.counseling-programs", "boarding.action.manage-counseling-programs", "listSupabaseCounselingServiceFacilitators"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/programs"', ["boarding.tab.counseling-programs", "boarding.action.manage-counseling-programs", "boarding.field.counseling-programs", "createSupabaseCounselingProgram"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/programs/:programId/status"', ["boarding.tab.counseling-programs", "boarding.action.manage-counseling-programs", "setSupabaseCounselingProgramStatus"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/programs/service-sessions"', ["boarding.tab.counseling-programs", "boarding.action.manage-counseling-programs", "createSupabaseCounselingServiceSession"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/programs/service-sessions/:sessionId/attendance"', ["boarding.tab.counseling-programs", "boarding.action.record-counseling-service-attendance", "boarding.field.counseling-service-student-identifiers", "recordSupabaseCounselingServiceAttendance"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/cases/statuses"', ["boarding.tab.counseling-cases", "boarding.action.read-counseling-case-status", "boarding.field.counseling-case-status", "listSupabaseCounselingCaseStatuses"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/cases/:sessionId/status"', ["boarding.tab.counseling-cases", "boarding.action.manage-counseling-case-status", "boarding.field.counseling-case-status", "setSupabaseCounselingCaseStatus"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/referrals"', ["boarding.tab.counseling-referrals", "boarding.action.read-counseling-referrals", "boarding.field.counseling-referral-identifiers", "listSupabaseCounselingReferrals"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/referrals/students"', ["boarding.tab.counseling-referrals", "boarding.action.submit-counseling-referral", "boarding.field.counseling-referral-student-identifiers", "listSupabaseCounselingReferralStudents"]);
+assertRoutePermissions('app.get("/api/boarding/counseling/referrals/counselors"', ["boarding.tab.counseling-referrals", "boarding.action.assign-counseling-referrals", "boarding.field.counseling-referral-identifiers", "listSupabaseCounselingReferralCounselors"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/referrals"', ["boarding.tab.counseling-referrals", "boarding.action.submit-counseling-referral", "boarding.field.counseling-referral-student-identifiers", "createSupabaseCounselingReferral"]);
+assertRoutePermissions('app.post("/api/boarding/counseling/referrals/:referralId/transition"', ["boarding.tab.counseling-referrals", "boarding.action.manage-counseling-referrals", "boarding.field.counseling-referral-identifiers", "transitionSupabaseCounselingReferral"]);
 assertRoutePermissions('app.get("/api/boarding/counseling/:sessionId/corrections"', ["boarding.tab.counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselingCorrections"]);
 assertRoutePermissions('app.post("/api/boarding/counseling/:sessionId/corrections"', ["boarding.tab.counseling", "boarding.action.correct-counseling", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "appendSupabaseBoardingCounselingCorrection"]);
 assertRoutePermissions('app.get("/api/boarding/counseling/counselors"', ["boarding.tab.counseling", "boarding.action.manage-counseling-assignees", "boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes", "listSupabaseBoardingCounselorCandidates"]);
@@ -1174,6 +1232,23 @@ assert.equal(isRolePermissionAllowed("Ustadz", "boarding.action.correct-counseli
   "boarding.action.correct-counseling": true,
   "boarding.field.counseling-notes": false,
 }), false, "corrections require current access to counseling notes");
+const counselingProgramGrants = {
+  boarding: true,
+  "boarding.tab.counseling-programs": true,
+  "boarding.action.manage-counseling-programs": true,
+  "boarding.action.record-counseling-service-attendance": true,
+  "boarding.field.counseling-programs": true,
+  "boarding.field.counseling-service-student-identifiers": true,
+};
+for (const role of ["Admin", "SuperAdmin", "Ustadz"] as const) {
+  assert.equal(isRolePermissionAllowed(role, "boarding.action.manage-counseling-programs", counselingProgramGrants), true,
+    `${role} may manage RPL with explicit tab, action, and program field grants`);
+  assert.equal(isRolePermissionAllowed(role, "boarding.action.record-counseling-service-attendance", counselingProgramGrants), true,
+    `${role} may record service attendance with explicit tab, action, and participant identity grants`);
+  assert.equal(isRolePermissionAllowed(role, "boarding.action.record-counseling-service-attendance", {
+    ...counselingProgramGrants, "boarding.field.counseling-service-student-identifiers": false,
+  }), false, `${role} cannot record attendance without participant identity access`);
+}
 assert.equal(isRolePermissionAllowed("Admin", "boarding.action.review-counseling-access", {
   "boarding.tab.counseling": true, "boarding.action.review-counseling-access": true,
 }), true,
@@ -1275,6 +1350,7 @@ assert.match(counselingConsentInboxSource, /counselingConsentDisclosure\(request
 const scheduledConsentDisclosure = counselingConsentDisclosure({
   consentTextVersion: COUNSELING_CONSENT_TEXT_VERSION,
   requesterName: "Ustadz UAT",
+  serviceKind: "individual",
   caseVisibility: "restricted",
   assignedCounselorUserIds: [],
   assignedCounselorNames: [],

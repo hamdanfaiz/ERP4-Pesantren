@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { buildCounselingAssessmentReport, type CounselingAssessmentForm } from "../src/server/supabaseCounselingAssessments";
+
+const form: CounselingAssessmentForm = {
+  id: "form-1", code: "PMB-2027-01", title: "Penelusuran Minat dan Bakat",
+  assessmentType: "interest_talent", description: "Pemetaan minat", status: "published",
+  createdAt: "2027-01-02T00:00:00.000Z", publishedAt: "2027-01-02T00:00:00.000Z",
+  counselorCount: 1, assignmentCount: 10, submittedCount: 10,
+  questions: [
+    { id: "q-career", prompt: "Bidang yang diminati", domain: "career", options: [
+      { id: "a", label: "Sains", score: 2, outcomeCode: "science" },
+      { id: "b", label: "Sosial", score: 1, outcomeCode: "social" },
+    ] },
+    { id: "q-learning", prompt: "Cara belajar", domain: "learning", options: [
+      { id: "a", label: "Visual", score: 2 },
+      { id: "b", label: "Praktik", score: 1 },
+    ] },
+  ],
+};
+
+const short = buildCounselingAssessmentReport(form, Array.from({ length: 4 }, () => ({ answers: { "q-career": "a", "q-learning": "a" } })));
+assert.equal(short.suppressed, true);
+assert.deepEqual(short.questions, []);
+assert.deepEqual(short.domains, []);
+
+const mixed = buildCounselingAssessmentReport(form, [
+  ...Array.from({ length: 4 }, () => ({ answers: { "q-career": "a", "q-learning": "a" }, student_class_id: "KELAS-RAHASIA" })),
+  { answers: { "q-career": "b", "q-learning": "a" }, student_class_id: "KELAS-RAHASIA" },
+]);
+assert.equal(mixed.questions[0].suppressed, true);
+assert.equal(mixed.questions[0].options.every((option) => option.count === null && option.percent === null), true);
+assert.equal(mixed.domains.find((item) => item.domain === "career")?.mappingSuppressed, true);
+assert.deepEqual(mixed.domains.find((item) => item.domain === "career")?.mappedOutcomes, []);
+assert.equal(mixed.questions[1].suppressed, false);
+assert.equal(mixed.questions[1].options[0].count, 5);
+assert.deepEqual(mixed.groups, [{ dimension: "class", groupCount: 1, responseCount: 5 }]);
+assert.equal(JSON.stringify(mixed).includes("KELAS-RAHASIA"), false);
+
+const cohort = buildCounselingAssessmentReport(form, Array.from({ length: 10 }, (_, index) => ({
+  answers: { "q-career": index < 5 ? "a" : "b", "q-learning": index < 5 ? "a" : "b" },
+  student_class_id: index < 5 ? "KELAS-PRIVATE-A" : "KELAS-PRIVATE-B",
+  student_grade: "JENJANG-PRIVATE", student_room_id: `ROOM-PRIVATE-${index < 5 ? "A" : "B"}`,
+})));
+assert.equal(cohort.suppressed, false);
+assert.equal(cohort.questions[0].suppressed, false);
+assert.deepEqual(cohort.questions[0].options.map((option) => option.count), [5, 5]);
+assert.deepEqual(cohort.groups.find((item) => item.dimension === "class"), { dimension: "class", groupCount: 2, responseCount: 10 });
+assert.equal(JSON.stringify(cohort).includes("PRIVATE"), false);
+
+assert.throws(() => buildCounselingAssessmentReport(form, Array.from({ length: 5 }, () => ({ answers: { "q-career": "unknown", "q-learning": "a" } }))), /Jawaban tersimpan tidak cocok/);
+
+console.log("Counseling assessment cohort suppression, score mapping, and identifier minimization passed.");

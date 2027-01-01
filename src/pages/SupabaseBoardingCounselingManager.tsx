@@ -4,6 +4,7 @@ import { ERPEmptyState, ERPErrorState, ERPLoadingState, ERPNotice } from "../com
 import { useAuth } from "../contexts/AuthContext";
 import { formatTenantDateTime, normalizeTenantTimeZone, tenantCurrentDateTimeInput, tenantDate, tenantDateTimeInputValue, tenantLocalDateTime, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 import { isRolePermissionAllowed } from "../rbac";
+import { COUNSELING_SERVICE_KINDS, counselingServiceKindLabel, type CounselingServiceKind } from "../lib/boardingCounselingServiceKind";
 import { toERPUserMessage } from "../utils/userMessages";
 import {
   BoardingCounselingHttpError,
@@ -407,7 +408,7 @@ export function SupabaseBoardingCounselingManager() {
   const [outputSavingSessionId, setOutputSavingSessionId] = useState("");
   const [attachmentPolicySavingSessionId, setAttachmentPolicySavingSessionId] = useState("");
   const requestId = useRef<string | null>(null);
-  const [form, setForm] = useState({ studentId: "", sessionOn: initialScheduledAt.slice(0, 10), scheduledAtLocal: initialScheduledAt, topicCode: "academic", caseVisibility: "restricted" as "restricted" | "assigned_counselors", note: "", followUpOn: "" });
+  const [form, setForm] = useState({ studentId: "", sessionOn: initialScheduledAt.slice(0, 10), scheduledAtLocal: initialScheduledAt, topicCode: "academic", serviceKind: "individual" as CounselingServiceKind, caseVisibility: "restricted" as "restricted" | "assigned_counselors", note: "", followUpOn: "" });
   const canReadStudentIdentifiers = isRolePermissionAllowed(role, "boarding.field.counseling-student-identifiers", user?.modulePermissions);
   const canReadNotes = isRolePermissionAllowed(role, "boarding.field.counseling-notes", user?.modulePermissions);
   const canRecord = isRolePermissionAllowed(role, "boarding.action.record-counseling", user?.modulePermissions)
@@ -505,6 +506,7 @@ export function SupabaseBoardingCounselingManager() {
         studentId: form.studentId,
         sessionOn: form.sessionOn,
         topicCode: form.topicCode,
+        serviceKind: form.serviceKind,
         caseVisibility: form.caseVisibility,
         counselorUserIds: form.caseVisibility === "assigned_counselors" ? selectedCounselorIds : [],
         followUpOn: form.followUpOn || null,
@@ -519,7 +521,7 @@ export function SupabaseBoardingCounselingManager() {
       requestId.current = null;
       setRecordingRequest(null);
       const nextScheduledAt = tenantLocalDateTime(1, timeZone);
-      setForm((current) => ({ ...current, sessionOn: nextScheduledAt.slice(0, 10), scheduledAtLocal: nextScheduledAt, topicCode: "academic", caseVisibility: "restricted", note: "", followUpOn: "" }));
+      setForm((current) => ({ ...current, sessionOn: nextScheduledAt.slice(0, 10), scheduledAtLocal: nextScheduledAt, topicCode: "academic", serviceKind: "individual", caseVisibility: "restricted", note: "", followUpOn: "" }));
       setSelectedCounselorIds([]); setCounselorCandidates([]); setAssignmentContext(null); setSelectedGuardianUserId("");
       setShowForm(false);
       setNotice(recordingRequest
@@ -577,6 +579,7 @@ export function SupabaseBoardingCounselingManager() {
       await auditOutputRequest(session.id, "export");
       const rows = [
         ["Tanggal sesi", dateLabel(session.sessionOn)],
+        ["Jenis layanan", counselingServiceKindLabel(session.serviceKind)],
         ["Santri", session.studentName],
         ["Topik", TOPICS.find(([value]) => value === session.topicCode)?.[1] || "Lainnya"],
         ["Konselor pencatat", session.counselorName],
@@ -601,12 +604,12 @@ export function SupabaseBoardingCounselingManager() {
     setError("");
     void auditOutputRequest(session.id, "print").then(() => {
       const document = printWindow.document;
-      document.title = `Catatan konseling ${session.sessionOn}`;
+      document.title = `${counselingServiceKindLabel(session.serviceKind)} ${session.sessionOn}`;
       const style = document.createElement("style");
       style.textContent = "body{font:14px/1.55 system-ui,sans-serif;color:#111827;margin:32px}h1{font-size:20px;margin:0 0 4px}h2{font-size:14px;margin:20px 0 6px}p{margin:4px 0}.note{white-space:pre-wrap;border-top:1px solid #cbd5e1;padding-top:12px}.meta{color:#475569;font-size:12px}@media print{body{margin:16mm}}";
       document.head.replaceChildren(style);
       const main = document.createElement("main");
-      const title = document.createElement("h1"); title.textContent = "Catatan Konseling"; main.append(title);
+      const title = document.createElement("h1"); title.textContent = counselingServiceKindLabel(session.serviceKind); main.append(title);
       const summary = document.createElement("p"); summary.className = "meta";
       summary.textContent = `${session.studentName} · ${dateLabel(session.sessionOn)} · ${TOPICS.find(([value]) => value === session.topicCode)?.[1] || "Lainnya"}`;
       main.append(summary);
@@ -659,7 +662,7 @@ export function SupabaseBoardingCounselingManager() {
       <div className="flex gap-2">
         <button type="button" onClick={() => { setLoading(true); void refresh(); }} disabled={loading}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/15 dark:bg-slate-900 dark:text-slate-300"><RotateCcw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />Muat ulang</button>
-        {canRecord && <button type="button" onClick={() => { setNotice(""); setError(""); setRecordingRequest(null); setSelectedGuardianUserId(""); setSelectedCounselorIds([]); setAssignmentContext(null); setForm((current) => ({ ...current, caseVisibility: "restricted", note: "", followUpOn: "" })); requestId.current = crypto.randomUUID(); setShowForm(true); }}
+        {canRecord && <button type="button" onClick={() => { setNotice(""); setError(""); setRecordingRequest(null); setSelectedGuardianUserId(""); setSelectedCounselorIds([]); setAssignmentContext(null); setForm((current) => ({ ...current, serviceKind: "individual", caseVisibility: "restricted", note: "", followUpOn: "" })); requestId.current = crypto.randomUUID(); setShowForm(true); }}
           disabled={!snapshot?.students.length} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"><Plus className="h-4 w-4" />Minta persetujuan sesi</button>}
       </div>
     </header>
@@ -680,6 +683,7 @@ export function SupabaseBoardingCounselingManager() {
         : <div className="grid gap-2">{consentRequests.map((request) => <article key={request.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-slate-900">
           <div className="min-w-0">
             <p className="font-semibold text-slate-900 dark:text-slate-100">{request.studentName} · {formatTenantDateTime(request.scheduledAt, timeZone)}</p>
+            <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">{counselingServiceKindLabel(request.serviceKind)}</p>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Santri: {request.studentDecision === "approved" ? "setuju" : request.studentDecision === "declined" ? "menolak" : request.studentDecision === "withdrawn" ? "menarik persetujuan" : "menunggu"} · Wali {request.guardianName}: {request.guardianDecision === "approved" ? "setuju" : request.guardianDecision === "declined" ? "menolak" : request.guardianDecision === "withdrawn" ? "menarik persetujuan" : "menunggu"}</p>
           </div>
           {request.status === "approved" && <button type="button" onClick={() => {
@@ -687,7 +691,8 @@ export function SupabaseBoardingCounselingManager() {
             setSelectedCounselorIds(request.assignedCounselorUserIds);
             setForm((current) => ({ ...current, studentId: request.studentId, sessionOn: request.sessionOn,
               scheduledAtLocal: tenantDateTimeInputValue(request.scheduledAt, timeZone),
-              topicCode: request.topicCode, caseVisibility: request.caseVisibility, followUpOn: request.followUpOn || "", note: "" }));
+              topicCode: request.topicCode, serviceKind: request.serviceKind, caseVisibility: request.caseVisibility,
+              followUpOn: request.followUpOn || "", note: COUNSELING_SERVICE_KINDS[request.serviceKind].noteTemplate }));
             requestId.current = request.clientRequestId; setShowForm(true);
           }} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Catat sesi</button>}
           <span className={request.status === "approved"
@@ -723,6 +728,14 @@ export function SupabaseBoardingCounselingManager() {
             {TOPICS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
+        <label className="space-y-1.5 text-sm font-medium">Jenis layanan
+          <select required disabled={Boolean(recordingRequest)} value={form.serviceKind} onChange={(event) => setForm((current) => ({
+            ...current, serviceKind: event.target.value as CounselingServiceKind,
+          }))} className={fieldClass}>
+            {Object.entries(COUNSELING_SERVICE_KINDS).map(([value, config]) => <option key={value} value={value}>{config.label}</option>)}
+          </select>
+          <span className="block text-xs font-normal text-slate-500">Jenis layanan ditampilkan kepada Santri dan Wali sebelum mereka menyetujui.</span>
+        </label>
         <label className="space-y-1.5 text-sm font-medium">Cakupan akses catatan
           <select value={form.caseVisibility} onChange={(event) => { setSelectedCounselorIds([]); setForm((current) => ({ ...current,
             caseVisibility: event.target.value as "restricted" | "assigned_counselors",
@@ -747,10 +760,13 @@ export function SupabaseBoardingCounselingManager() {
         </select>
         <span className="block text-xs font-normal text-slate-500">Permintaan dikirim hanya kepada Santri ini dan satu Wali yang Anda pilih, melalui kotak persetujuan di aplikasi.</span>
       </label>}
+      {form.serviceKind !== "individual" && <ERPNotice tone={form.serviceKind === "mediation" ? "warning" : "info"} title={counselingServiceKindLabel(form.serviceKind)}>
+        {COUNSELING_SERVICE_KINDS[form.serviceKind].guidance}
+      </ERPNotice>}
       {!recordingRequest && role === "Ustadz" && form.caseVisibility === "assigned_counselors" && counselorPicker("Pilih konselor untuk kasus ini")}
-      {recordingRequest && <label className="block space-y-1.5 text-sm font-medium">Catatan rahasia
+      {recordingRequest && <label className="block space-y-1.5 text-sm font-medium">Catatan rahasia · {counselingServiceKindLabel(form.serviceKind)}
         <textarea required maxLength={5000} rows={5} value={form.note} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))}
-          className={fieldClass} placeholder="Hindari memasukkan informasi yang tidak diperlukan." />
+          className={fieldClass} placeholder={COUNSELING_SERVICE_KINDS[form.serviceKind].noteTemplate} />
         <span className={noteByteLength > 5000
           ? "block text-xs font-normal text-red-700 dark:text-red-300"
           : "block text-xs font-normal text-slate-500"}>
@@ -769,7 +785,7 @@ export function SupabaseBoardingCounselingManager() {
       : <div className="space-y-3">{snapshot.sessions.map((session) => <article key={session.id} className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div><h2 className="font-semibold text-slate-900 dark:text-slate-100">{session.studentName}</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{dateLabel(session.sessionOn)} · {TOPICS.find(([value]) => value === session.topicCode)?.[1] || "Lainnya"}</p></div>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{dateLabel(session.sessionOn)} · {counselingServiceKindLabel(session.serviceKind)} · {TOPICS.find(([value]) => value === session.topicCode)?.[1] || "Lainnya"}</p></div>
         <div className="text-xs text-slate-500">Petugas: {session.counselorName}
           {session.caseVisibility === "assigned_counselors" && <p className="mt-1">Konselor terpilih: {session.assignedCounselors.map((item) => item.name).join(", ") || "tidak ada konselor aktif"}</p>}
         </div>

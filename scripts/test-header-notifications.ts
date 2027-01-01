@@ -44,6 +44,7 @@ assert.equal(hasPendingCounselingConsent([
 const restrictedDisclosure = counselingConsentDisclosure({
   consentTextVersion: COUNSELING_CONSENT_TEXT_VERSION,
   requesterName: "Ustadz A",
+  serviceKind: "individual",
   caseVisibility: "restricted",
   assignedCounselorUserIds: [],
   assignedCounselorNames: [],
@@ -56,6 +57,7 @@ assert.match(restrictedDisclosure?.paragraphs.join(" ") || "", /tidak tersedia d
 const assignedDisclosure = counselingConsentDisclosure({
   consentTextVersion: COUNSELING_CONSENT_TEXT_VERSION,
   requesterName: "Ustadz A",
+  serviceKind: "individual",
   caseVisibility: "assigned_counselors",
   assignedCounselorUserIds: ["counselor-1"],
   assignedCounselorNames: ["Ustadz B"],
@@ -66,6 +68,7 @@ assert.match(assignedDisclosure?.paragraphs.join(" ") || "", /Ustadz B/);
 const unresolvedAssignedDisclosure = counselingConsentDisclosure({
   consentTextVersion: COUNSELING_CONSENT_TEXT_VERSION,
   requesterName: "Ustadz A",
+  serviceKind: "individual",
   caseVisibility: "assigned_counselors",
   assignedCounselorUserIds: ["counselor-1"],
   assignedCounselorNames: [],
@@ -74,6 +77,7 @@ assert.equal(unresolvedAssignedDisclosure?.canDecide, false);
 assert.equal(counselingConsentDisclosure({
   consentTextVersion: "v1",
   requesterName: "Ustadz Lama",
+  serviceKind: "individual",
   caseVisibility: "restricted",
   assignedCounselorUserIds: [],
   assignedCounselorNames: [],

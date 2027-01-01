@@ -2,7 +2,7 @@ import { isModuleAccessible, isRolePermissionAllowed, type UserRole } from "../r
 import type { ModuleId } from "../types";
 
 // Kitchen has its own section permission within the GA module.
-export type SidebarTarget = ModuleId | "ga-kitchen" | "ga-fleet";
+export type SidebarTarget = ModuleId | "ga-kitchen" | "ga-fleet" | "counseling";
 
 export function canOpenKitchen(role: UserRole, permissions?: Record<string, boolean> | null) {
   return (role === "Admin" || role === "SuperAdmin") && isModuleAccessible(role, "ga", permissions)
@@ -12,6 +12,15 @@ export function canOpenKitchen(role: UserRole, permissions?: Record<string, bool
 export function canOpenFleet(role: UserRole, permissions?: Record<string, boolean> | null) {
   return (role === "Admin" || role === "SuperAdmin") && isModuleAccessible(role, "ga", permissions)
     && isRolePermissionAllowed(role, "ga.tab.fleet", permissions);
+}
+
+export function canOpenCounseling(role: UserRole, permissions?: Record<string, boolean> | null) {
+  return isModuleAccessible(role, "boarding", permissions)
+    && (isRolePermissionAllowed(role, "boarding.tab.counseling", permissions)
+      || isRolePermissionAllowed(role, "boarding.tab.counseling-consent", permissions)
+      || isRolePermissionAllowed(role, "boarding.tab.counseling-interest", permissions)
+      || isRolePermissionAllowed(role, "boarding.tab.counseling-programs", permissions)
+      || isRolePermissionAllowed(role, "boarding.tab.counseling-appointments", permissions));
 }
 
 export function fleetAssetCategories<T extends { code: string; status: string }>(categories: T[]): T[] {

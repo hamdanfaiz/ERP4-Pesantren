@@ -923,5 +923,108 @@ SELECT throws_ok($$SELECT public.record_boarding_counseling_monthly_access_revie
   '42501','Izin tinjauan akses konseling ditolak',
   'a counselor cannot record the Admin/SuperAdmin monthly access review');
 
+SELECT ok((SELECT relrowsecurity AND relforcerowsecurity
+  FROM pg_class WHERE oid='public.boarding_counseling_service_kind_links'::regclass),
+  'service-kind metadata forces RLS');
+SELECT ok(NOT has_table_privilege('anon','public.boarding_counseling_service_kind_links','SELECT'),
+  'anonymous callers cannot read service-kind metadata directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.boarding_counseling_service_kind_links','SELECT'),
+  'browser callers cannot read service-kind metadata directly');
+SELECT ok(has_table_privilege('service_role','public.boarding_counseling_service_kind_links','SELECT'),
+  'trusted service can read service-kind metadata for scoped RPC responses');
+SELECT ok(NOT has_function_privilege('authenticated',
+  'public.create_boarding_counseling_typed_consent_request(uuid,uuid,uuid,date,timestamp with time zone,text,date,uuid,text,uuid,text,uuid[],text,text)','EXECUTE'),
+  'browser callers cannot create a typed counseling consent directly');
+SELECT ok(has_function_privilege('service_role',
+  'public.create_boarding_counseling_typed_consent_request(uuid,uuid,uuid,date,timestamp with time zone,text,date,uuid,text,uuid,text,uuid[],text,text)','EXECUTE'),
+  'trusted service can create a typed consent after route authorization');
+SELECT ok(NOT has_function_privilege('authenticated',
+  'public.create_boarding_counseling_typed_session(uuid,uuid,date,text,text,date,text,uuid,text,uuid,text,uuid[],text)','EXECUTE'),
+  'browser callers cannot create a typed counseling session directly');
+SELECT ok(has_function_privilege('service_role',
+  'public.create_boarding_counseling_typed_session(uuid,uuid,date,text,text,date,text,uuid,text,uuid,text,uuid[],text)','EXECUTE'),
+  'trusted service can create a typed session after route authorization');
+
+CREATE TEMP TABLE counseling_mediation_request AS
+SELECT public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 5,
+  ((CURRENT_DATE + 5)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','social',NULL,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'v2','mediation') AS result;
+SELECT is((SELECT result->>'status' FROM counseling_mediation_request),'pending',
+  'a mediation request uses the existing per-student consent workflow');
+SELECT is((SELECT service_kind FROM public.list_boarding_counseling_request_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000018','santri')
+  WHERE request_id=(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request)),
+  'mediation','the linked Santri can see the mediation type for its own request');
+SELECT is((SELECT service_kind FROM public.list_boarding_counseling_request_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000019','wali_santri')
+  WHERE request_id=(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request)),
+  'mediation','the explicitly selected Wali sees the same service type');
+SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_request_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000020','wali_santri')
+  WHERE request_id=(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request)),
+  0,'an unselected Wali cannot enumerate service-type metadata');
+SELECT is(public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 5,
+  ((CURRENT_DATE + 5)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','social',NULL,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'v2','mediation')->>'alreadyApplied',
+  'true','an exact mediation consent retry is idempotent');
+SELECT throws_ok($$SELECT public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 5,
+  ((CURRENT_DATE + 5)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','social',NULL,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'v2','home_visit')$$,
+  '23505','ID permintaan persetujuan sudah digunakan untuk jenis layanan berbeda',
+  'a consent idempotency key cannot be replayed as another service kind');
+
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request),
+  'e9100000-0000-4000-8000-000000000018','santri','approved','v2',
+  'e9100000-0000-4000-8000-000000000802')->>'status','pending',
+  'mediation remains pending until the selected Wali consents');
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request),
+  'e9100000-0000-4000-8000-000000000019','wali_santri','approved','v2',
+  'e9100000-0000-4000-8000-000000000803')->>'status','approved',
+  'mediation can be recorded only after both selected participants consent');
+CREATE TEMP TABLE counseling_mediation_session AS
+SELECT public.create_boarding_counseling_typed_session(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',CURRENT_DATE + 5,'social',
+  'v1:' || repeat('ab',30),NULL,repeat('cd',32),'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'mediation') AS result;
+SELECT is((SELECT result->>'success' FROM counseling_mediation_session),'true',
+  'the typed mediation session reuses the existing encrypted per-student session flow');
+SELECT is((SELECT service_kind FROM public.list_boarding_counseling_session_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')
+  WHERE session_id=(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session)),
+  'mediation','authorized session projection carries its service type');
+SELECT throws_ok($$SELECT public.create_boarding_counseling_typed_session(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',CURRENT_DATE + 5,'social',
+  'v1:' || repeat('ab',30),NULL,repeat('cd',32),'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'home_visit')$$,
+  '23514','Jenis layanan sesi berbeda dari permintaan yang disetujui',
+  'a session cannot change the service type approved by the Santri and selected Wali');
+
+CREATE TEMP TABLE counseling_home_visit_request AS
+SELECT public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 6,
+  ((CURRENT_DATE + 6)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','family',CURRENT_DATE + 8,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000804','restricted',ARRAY[]::UUID[],'v2','home_visit') AS result;
+SELECT is((SELECT service_kind FROM public.list_boarding_counseling_request_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000019','wali_santri')
+  WHERE request_id=(SELECT (result->>'requestId')::UUID FROM counseling_home_visit_request)),
+  'home_visit','the selected Wali sees that the consent request is for a home visit');
+SELECT is((SELECT count(*)::INTEGER FROM public.boarding_counseling_sessions
+  WHERE tenant_id='e9100000-0000-4000-8000-000000000001'
+    AND id=(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session)),
+  1,'mediation creates one existing encrypted student-scoped session, not a group-access record');
+
 SELECT * FROM finish();
 ROLLBACK;
