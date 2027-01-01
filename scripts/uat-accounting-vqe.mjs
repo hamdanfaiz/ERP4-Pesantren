@@ -57,7 +57,7 @@ try {
   const port = await portNumber(), origin = 'http://127.0.0.1:' + port;
   server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
     cwd: process.cwd(), windowsHide: true, stdio: 'ignore',
-    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'development',
+    env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NODE_ENV: 'development', DISABLE_HMR: 'true',
       SUPABASE_URL: url, SUPABASE_SECRET_KEY: serviceKey, SUPABASE_SERVICE_ROLE_KEY: '',
       VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: anonKey,
       SUPABASE_FINANCE_RUNTIME_ENABLED: 'true', SUPABASE_FINANCE_BUDGET_RUNTIME_ENABLED: 'true',
