@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r132.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2027-01-02-r133.json', 'utf8'));
 const actual = buildRehearsalManifest();
 const mismatchedKeys = Object.keys(actual).filter(key => JSON.stringify(actual[key]) !== JSON.stringify(pinned[key]));
 if (mismatchedKeys.length > 0) {
@@ -61,21 +61,47 @@ assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256)
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);
 assert.equal(actual.baseline_count, 100);
 const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-29-r127.json', 'utf8'));
-assert.equal(actual.pending_count, previousCurrent.pending_count + 3);
+assert.equal(actual.pending_count, previousCurrent.pending_count + 14);
 assertHistoricalPendingRecords(
   actual.pending_in_source_order.slice(0, previousCurrent.pending_count),
   previousCurrent.pending_in_source_order,
   new Set(['20270922000000']),
 );
-assert.equal(actual.pending_in_source_order.at(-3).file, '20270923000000_marketplace_public_storefront.sql');
-assert.equal(actual.pending_in_source_order.at(-2).file, '20270924000000_users_monthly_access_review.sql');
-assert.equal(actual.pending_in_source_order.at(-1).file, '20270925000000_communication_ticket_assignment.sql');
+assert.deepEqual(actual.pending_in_source_order.slice(-14).map(item => item.file), [
+  '20270923000000_marketplace_public_storefront.sql',
+  '20270924000000_users_monthly_access_review.sql',
+  '20270925000000_communication_ticket_assignment.sql',
+  '20270926000000_healthcare_growth_dental_assessments.sql',
+  '20270927000000_counseling_interest_assessments.sql',
+  '20270928000000_counseling_assessment_choice_validation.sql',
+  '20270929000000_boarding_counseling_program_services.sql',
+  '20270930000000_boarding_counseling_service_student_field_permission.sql',
+  '20271001000000_boarding_counseling_appointment_requests.sql',
+  '20271002000000_boarding_counseling_appointment_list_scope_fix.sql',
+  '20271003000000_boarding_counseling_appointment_cancel_scope_fix.sql',
+  '20271004000000_boarding_counseling_case_lifecycle.sql',
+  '20271005000000_boarding_counseling_workload_report.sql',
+  '20271006000000_boarding_counseling_service_kinds.sql',
+]);
 const previousPinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r130.json', 'utf8'));
 // r130 captured an intermediate guard scanner; r131 restores the exact source guard from the earlier baseline.
-assert.equal(pinned.pending_count, previousPinned.pending_count + 2);
+assert.equal(pinned.pending_count, previousPinned.pending_count + 13);
 assertHistoricalPendingRecords(pinned.pending_in_source_order.slice(0, previousPinned.pending_count), previousPinned.pending_in_source_order, new Set(['20270412000000']), new Set());
-assert.equal(pinned.pending_in_source_order.at(-2).file, '20270924000000_users_monthly_access_review.sql');
-assert.equal(pinned.pending_in_source_order.at(-1).file, '20270925000000_communication_ticket_assignment.sql');
+assert.deepEqual(pinned.pending_in_source_order.slice(-13).map(item => item.file), [
+  '20270924000000_users_monthly_access_review.sql',
+  '20270925000000_communication_ticket_assignment.sql',
+  '20270926000000_healthcare_growth_dental_assessments.sql',
+  '20270927000000_counseling_interest_assessments.sql',
+  '20270928000000_counseling_assessment_choice_validation.sql',
+  '20270929000000_boarding_counseling_program_services.sql',
+  '20270930000000_boarding_counseling_service_student_field_permission.sql',
+  '20271001000000_boarding_counseling_appointment_requests.sql',
+  '20271002000000_boarding_counseling_appointment_list_scope_fix.sql',
+  '20271003000000_boarding_counseling_appointment_cancel_scope_fix.sql',
+  '20271004000000_boarding_counseling_case_lifecycle.sql',
+  '20271005000000_boarding_counseling_workload_report.sql',
+  '20271006000000_boarding_counseling_service_kinds.sql',
+]);
 const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r92.json', 'utf8'));
 assertHistoricalPendingPrefix(actual, prior);
 const walletRelease = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r97.json', 'utf8'));
@@ -182,12 +208,12 @@ const explicitCounselors = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutov
 assert.equal(explicitCounselors.pending_count, counseling.pending_count + 1);
 assert.deepEqual(explicitCounselors.pending_in_source_order.slice(0, counseling.pending_count), counseling.pending_in_source_order);
 assert.equal(explicitCounselors.pending_in_source_order.at(-1).file, '20270911000000_boarding_counseling_explicit_case_counselors.sql');
-assert.equal(pinned.pending_count, explicitCounselors.pending_count + 14);
+assert.equal(pinned.pending_count, explicitCounselors.pending_count + 25);
 assertHistoricalPendingRecords(
   pinned.pending_in_source_order.slice(0, explicitCounselors.pending_count),
   explicitCounselors.pending_in_source_order,
 );
-assert.deepEqual(pinned.pending_in_source_order.slice(-14).map(item => item.file), [
+assert.deepEqual(pinned.pending_in_source_order.slice(-25).map(item => item.file), [
   '20270912000000_boarding_counseling_case_outputs.sql',
   '20270913000000_boarding_counseling_private_attachments.sql',
   '20270914000000_boarding_counseling_pre_session_consent.sql',
@@ -202,13 +228,20 @@ assert.deepEqual(pinned.pending_in_source_order.slice(-14).map(item => item.file
   '20270923000000_marketplace_public_storefront.sql',
   '20270924000000_users_monthly_access_review.sql',
   '20270925000000_communication_ticket_assignment.sql',
+  '20270926000000_healthcare_growth_dental_assessments.sql',
+  '20270927000000_counseling_interest_assessments.sql',
+  '20270928000000_counseling_assessment_choice_validation.sql',
+  '20270929000000_boarding_counseling_program_services.sql',
+  '20270930000000_boarding_counseling_service_student_field_permission.sql',
+  '20271001000000_boarding_counseling_appointment_requests.sql',
+  '20271002000000_boarding_counseling_appointment_list_scope_fix.sql',
+  '20271003000000_boarding_counseling_appointment_cancel_scope_fix.sql',
+  '20271004000000_boarding_counseling_case_lifecycle.sql',
+  '20271005000000_boarding_counseling_workload_report.sql',
+  '20271006000000_boarding_counseling_service_kinds.sql',
 ]);
-assert.equal(pinned.pending_in_source_order.at(-4).file, '20270922000000_boarding_gate_event_import.sql');
-assert.equal(pinned.pending_in_source_order.at(-3).file, '20270923000000_marketplace_public_storefront.sql');
-assert.equal(pinned.pending_in_source_order.at(-2).file, '20270924000000_users_monthly_access_review.sql');
-assert.equal(pinned.pending_in_source_order.at(-1).file, '20270925000000_communication_ticket_assignment.sql');
-assert.equal(actual.pending_count, fleetTrips.pending_count + 21);
-assert.deepEqual(actual.pending_in_source_order.slice(-21).map(item => item.file), [
+assert.equal(actual.pending_count, fleetTrips.pending_count + 32);
+assert.deepEqual(actual.pending_in_source_order.slice(-32).map(item => item.file), [
   '20270906000000_ga_asset_maintenance_register.sql',
   '20270906120000_accounting_expense_duplicate_index_cleanup.sql',
   '20270907000000_accounting_payable_procurement_link.sql',
@@ -230,15 +263,26 @@ assert.deepEqual(actual.pending_in_source_order.slice(-21).map(item => item.file
   '20270923000000_marketplace_public_storefront.sql',
   '20270924000000_users_monthly_access_review.sql',
   '20270925000000_communication_ticket_assignment.sql',
+  '20270926000000_healthcare_growth_dental_assessments.sql',
+  '20270927000000_counseling_interest_assessments.sql',
+  '20270928000000_counseling_assessment_choice_validation.sql',
+  '20270929000000_boarding_counseling_program_services.sql',
+  '20270930000000_boarding_counseling_service_student_field_permission.sql',
+  '20271001000000_boarding_counseling_appointment_requests.sql',
+  '20271002000000_boarding_counseling_appointment_list_scope_fix.sql',
+  '20271003000000_boarding_counseling_appointment_cancel_scope_fix.sql',
+  '20271004000000_boarding_counseling_case_lifecycle.sql',
+  '20271005000000_boarding_counseling_workload_report.sql',
+  '20271006000000_boarding_counseling_service_kinds.sql',
 ]);
 const priorManifest = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-27-r122.json', 'utf8'));
-assert.equal(pinned.pending_count, priorManifest.pending_count + 8);
+assert.equal(pinned.pending_count, priorManifest.pending_count + 19);
 assertHistoricalPendingRecords(
   pinned.pending_in_source_order.slice(0, priorManifest.pending_count),
   priorManifest.pending_in_source_order,
   new Set(),
 );
-assert.deepEqual(pinned.pending_in_source_order.slice(-8).map(item => item.file), [
+assert.deepEqual(pinned.pending_in_source_order.slice(-19).map(item => item.file), [
   '20270918000000_communication_ticket_transition_replay.sql',
   '20270919000000_library_fine_assessment_and_finance_link.sql',
   '20270920000000_deterministic_conflicts_http_409.sql',
@@ -247,6 +291,17 @@ assert.deepEqual(pinned.pending_in_source_order.slice(-8).map(item => item.file)
   '20270923000000_marketplace_public_storefront.sql',
   '20270924000000_users_monthly_access_review.sql',
   '20270925000000_communication_ticket_assignment.sql',
+  '20270926000000_healthcare_growth_dental_assessments.sql',
+  '20270927000000_counseling_interest_assessments.sql',
+  '20270928000000_counseling_assessment_choice_validation.sql',
+  '20270929000000_boarding_counseling_program_services.sql',
+  '20270930000000_boarding_counseling_service_student_field_permission.sql',
+  '20271001000000_boarding_counseling_appointment_requests.sql',
+  '20271002000000_boarding_counseling_appointment_list_scope_fix.sql',
+  '20271003000000_boarding_counseling_appointment_cancel_scope_fix.sql',
+  '20271004000000_boarding_counseling_case_lifecycle.sql',
+  '20271005000000_boarding_counseling_workload_report.sql',
+  '20271006000000_boarding_counseling_service_kinds.sql',
 ]);
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
 assertHistoricalPendingPrefix(actual, last);
