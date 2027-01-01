@@ -653,4 +653,5 @@ export async function mutateAccountingInventory(actor: Actor, payload: Row, requ
     throw new AccountingError(400, "Permintaan persediaan tidak valid.");
   }
   const auth = args(actor);
-  return rpc("accounting_inventory_mut
+  return rpc("accounting_inventory_mutate", { t: auth.p_tenant, a: auth.p_actor, r: auth.p_role, req: requestId, p: payload });
+}
