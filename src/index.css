@@ -146,7 +146,7 @@
 .erp-public-program-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; color: #08775c; background: #dff1e6; }
 .erp-public-preview { min-width: 0; margin: 0; padding: 0; }
 .erp-preview-stack { position: relative; isolation: isolate; width: 100%; aspect-ratio: 1.28; }
-.erp-preview-screen { position: absolute; display: grid; grid-template-columns: 26% minmax(0,1fr); overflow: hidden; border-radius: 1px; background: #111d29; color: #e1eaf1; border: 1px solid #405667; box-shadow: 0 25px 42px #102c2670, 0 5px 12px #102c2640; transform: perspective(1100px) rotateY(-12deg) rotateZ(-5deg); transform-origin: center; }
+.erp-preview-screen { position: absolute; display: grid; grid-template-columns: 26% minmax(0,1fr); overflow: hidden; border-radius: 0; background: #111d29; color: #e1eaf1; border: 1px solid #405667; box-shadow: 0 25px 42px #102c2670, 0 5px 12px #102c2640; transform: perspective(1100px) rotateY(-12deg) rotateZ(-5deg); transform-origin: center; }
 .erp-preview-screen.is-academic { z-index: 1; width: 76%; left: 1%; top: 3%; }
 .erp-preview-screen.is-tahfidz { z-index: 2; width: 76%; left: 23%; top: 12%; }
 .erp-preview-screen.is-dashboard { z-index: 3; width: 83%; left: 11%; top: 29%; }
