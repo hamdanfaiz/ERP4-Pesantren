@@ -6,7 +6,7 @@
 
 **Acuan** [PRD V2 dan analisis gap](../02_PRODUCT/PRD_V2_COMPETITIVE_GAP.md)
 
-**Bukti terkini** [Register penerimaan V2](V2_ACCEPTANCE_REGISTER.md) memisahkan gerbang pengembangan dari penerimaan lembaga. PR #623 digabung pada commit `afb73d1a516a7c0e86393af515cf7d565e1ab21a`; seluruh workflow pasca-merge selesai sukses pada [CI run 53050723937](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/53050723937).
+**Bukti terkini** [Register pilot lembaga V2](V2_ACCEPTANCE_REGISTER.md) menyimpan skenario pasca-goal, terpisah dari gerbang pengembangan. PR #623 digabung pada commit `afb73d1a516a7c0e86393af515cf7d565e1ab21a`; seluruh workflow pasca-merge selesai sukses pada [CI run 53050723937](https://github.com/hamdanfaiz/ERP4-Pesantren/actions/runs/53050723937).
 
 **Baseline historis** `f9571785568b11ec97d9ad249841cf435986f3f5`. Head `main` yang memuat hasil Goal V2 adalah `afb73d1a516a7c0e86393af515cf7d565e1ab21a` (31 Desember 2026).
 
@@ -22,7 +22,7 @@ Keberhasilan teknis dinilai dari alur yang dapat dibangun dan diuji pada environ
 |---|---|---|
 | COA dan jurnal | `src/components/AccountingWorkspace.tsx`, tab Bagan Akun & Periode dan Jurnal, serta `src/server/supabaseAccounting.ts` | Badan hukum, periode, COA dan pemetaan tersedia untuk akun uji. Jurnal disetujui dan terposting sebelum masuk laporan. COA disiapkan melalui bagan akun. |
 | Laporan | `FinancialReports` pada `AccountingWorkspace.tsx`, `src/utils/accountingReportExport.ts`, [panduan akuntansi](../10_MODULES/FINANCE_ACCOUNTING_USER_GUIDE.md) | Pratinjau memerlukan templat disetujui dan periode. Pemetaan dan klasifikasi kas memengaruhi kelengkapan posisi keuangan, kinerja serta arus kas. Periksa juga izin dan flag runtime. |
-| Pembaruan laporan | `accountingSnapshot`, `accountingLedger`, `FinancialReports`, `src/lib/accountingReportUpdates.ts` dan `src/lib/accountingReportRefresh.ts` | Pratinjau otomatis saat entitas/templat/periode lengkap, notifikasi pembaruan lintas tab, polling saat tab aktif (30 detik dengan backoff sampai 5 menit), waktu baca, serta status stale/error telah diterapkan. `npx tsx scripts/test-accounting-report-refresh.ts` dan `node scripts/test-financial-report-freshness-browser.mjs` lulus lokal terhadap API sintetis pada viewport 1100 dan 600 px. Fixture browser mencakup posting jurnal → pemberitahuan sukses → refresh laporan. UAT setelah posting sintetis di staging dan penerimaan lintas peran/tenant masih terbuka. Laporan tersimpan mengikuti aturan snapshot dan persetujuan. |
+| Pembaruan laporan | `accountingSnapshot`, `accountingLedger`, `FinancialReports`, `src/lib/accountingReportUpdates.ts` dan `src/lib/accountingReportRefresh.ts` | Pratinjau otomatis saat entitas/templat/periode lengkap, notifikasi pembaruan lintas tab, polling saat tab aktif (30 detik dengan backoff sampai 5 menit), waktu baca, serta status stale/error telah diterapkan. `npx tsx scripts/test-accounting-report-refresh.ts` dan `node scripts/test-financial-report-freshness-browser.mjs` lulus lokal terhadap API sintetis pada viewport 1100 dan 600 px. Fixture browser mencakup posting jurnal → pemberitahuan sukses → refresh laporan. Uji transaksi end-to-end pada runtime staging belum terkonfirmasi karena gap migrasi VQE; hasil itu dicatat sebagai batas pemeriksaan environment untuk tim backend. Penerimaan lintas peran oleh lembaga tetap berada di fase pilot pasca-goal. Laporan tersimpan mengikuti aturan snapshot dan persetujuan. |
 | Rapor | `src/server/supabaseAcademic.ts` dan `supabase/migrations/20270309000000_academic_report_card.sql` | Alur validasi dan publikasi tersedia di sumber. Uji nilai sumber, komentar, izin, keluaran cetak dan akses wali/santri. |
 | Cetakan | `src/utils/printReport.ts`, `src/components/PPDBReceiptModal.tsx`, `src/components/FinanceBillReceipt.tsx` | Ada fasilitas cetak dan kop pada keluaran tertentu. Periksa cakupan identitas lembaga, pilihan templat, kartu santri, alumni dan dompet sebelum menambah layanan baru. |
 
@@ -55,7 +55,7 @@ Belum dilakukan uji runtime pada tahap penyusunan goal. Penyebab tampilan yang b
 
 ## 5. Urutan pelaksanaan
 
-| Tahap | Pekerjaan | Gerbang penerimaan |
+| Tahap | Pekerjaan | Gerbang kelulusan teknis |
 |---|---|---|
 | 0 · Verifikasi | Cocokkan PRD dengan `main` terkini. Inventaris UI, API, izin, templat, dan data prasyarat. Catat kesenjangan tiap keluaran. | Setiap gap punya bukti, pemilik, prioritas dan skenario uji. Tidak ada perubahan transaksi. |
 | 1 · Keuangan | Perbaiki keterlihatan dan prasyarat COA, jurnal, laporan, visualisasi serta ekspor yang terbukti kurang. Siapkan skenario sintetis terisolasi. | Posting seimbang tercermin dalam neraca saldo dan laporan. Uji pembalikan, filter, data kosong, hak akses, PDF dan Excel. |
