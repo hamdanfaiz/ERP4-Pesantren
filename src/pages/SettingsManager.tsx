@@ -670,7 +670,7 @@ export function SettingsManager() {
                     <Database className="w-5 h-5 text-indigo-400" /> Integrasi Komunikasi Otomatis
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Status layanan membaca konfigurasi server tanpa menampilkan API key atau kata sandi. Email pengumuman dan tagihan memakai provider server yang sama dengan antrean pengiriman.
+                    Status ini hanya membaca konfigurasi server tanpa menampilkan API key atau kata sandi. Email pengumuman dan tagihan tetap dikirim melalui antrean server; halaman ini hanya menampilkan status konfigurasi.
                   </p>
                 </div>
 

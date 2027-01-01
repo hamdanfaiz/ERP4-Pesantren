@@ -204,7 +204,7 @@ assert.match(settingsService, /if \(nextTenantId && SYSTEM_SETTINGS_RUNTIME_ENAB
 assert.match(settingsService, /if \(!SYSTEM_SETTINGS_RUNTIME_ENABLED\)[\s\S]{0,120}Pengaturan pesantren belum tersedia saat ini/, "Tenant settings writes must fail closed when the runtime gate is disabled");
 assert.match(settingsUi, /if \(!SUPABASE_SYSTEM_SETTINGS\)[\s\S]{0,260}<ERPFeatureStatus/, "Disabled system settings must show a customer-facing unavailable state");
 for (const stale of ["AI Studio automatically", "Secrets panel in the AI Studio", "Cloud Run Secret Manager", "MY_GEMINI_API_KEY", "MY_APP_URL"]) assert.ok(!envExample.includes(stale), `.env.example still contains obsolete setup text: ${stale}`);
-assert.ok(settingsUi.includes("Status layanan membaca konfigurasi server tanpa menampilkan API key atau kata sandi."), "Settings UI must describe the email status as server-side metadata without exposing secrets");
+assert.ok(settingsUi.includes("halaman ini hanya menampilkan status konfigurasi."), "Settings UI must describe the email status as server-side metadata without exposing secrets or initiating delivery");
 assert.ok(settingsUi.includes('title="Email pengumuman"') && settingsUi.includes('title="Email tagihan"'), "Settings UI must show the implemented announcement and billing email status cards");
 assert.match(server, /announcementEmail: \{ configured: Boolean\(communicationEmail\?\.tenants\.includes\(actor\.tenantId\.toLowerCase\(\)\)\)/, "Announcement email status must expose only tenant-scoped configuration state");
 assert.match(server, /billingEmail: \{ configured: Boolean\(billEmail\?\.tenants\.includes\(actor\.tenantId\.toLowerCase\(\)\)\)/, "Billing email status must expose only tenant-scoped configuration state");
