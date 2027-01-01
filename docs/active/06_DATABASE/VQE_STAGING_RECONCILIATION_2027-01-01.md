@@ -213,3 +213,13 @@ Kueri baca-saja [SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql](SCHEMA_REHEARSAL_CATALO
 | **Total fingerprint objek** | **7.659** |
 
 Fixture memakai bentuk JSON yang diterima oleh `scripts/compare-schema-rehearsal-catalog.mjs`; simpan hasil query katalog baru dalam bentuk yang sama sebelum membandingkan. Snapshot ini tidak mencakup isi record, nilai sequence, extension, bucket Storage, atau konfigurasi Auth. Hash yang cocok nantinya menjadi bukti kecocokan katalog pada cakupan ini saja; bukan bukti kompatibilitas data atau keamanan alur aplikasi.
+
+### Metadata bucket Storage
+
+Pembacaan tambahan pada `storage.buckets` dan `pg_policies` hanya mengambil metadata. Snapshot [vqe-storage-catalog-2027-01-01.json](../../../scripts/fixtures/vqe-storage-catalog-2027-01-01.json) mencatat **5 bucket, semuanya private**: pengumuman, dokumen digital, bukti keuangan, aset perpustakaan, dan berkas PPDB. Kueri katalog tidak menemukan baris policy untuk `storage.objects`; hal ini bukan evaluasi akses endpoint, service role, atau alur aplikasi.
+
+Bucket yang dideklarasikan dua migrasi pending tidak ada pada snapshot:
+- `erp4-private-card-designs` (PNG/JPEG, batas 5 MiB), dari `20270819000000_printable_card_design_library.sql`.
+- `erp4-private-counseling-attachments` (PDF, batas sesuai source migration), dari `20270913000000_boarding_counseling_private_attachments.sql`.
+
+Jadi baseline ini melengkapi hitungan tabel dengan konfigurasi bucket yang relevan untuk desain kartu dan lampiran konseling. Tidak ada objek Storage atau data aplikasi yang dibaca atau diubah.
