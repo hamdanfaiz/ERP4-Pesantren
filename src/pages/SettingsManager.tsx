@@ -127,7 +127,7 @@ export function SettingsManager() {
       if (!response.ok) throw new Error(payload.error || "Status integrasi belum dapat dimuat.");
       if (!cancelled) setIntegrationStatus(payload);
     }).catch((error: unknown) => {
-      if (!cancelled) setIntegrationStatusError(error instanceof Error ? error.message : "Status integrasi belum dapat dimuat.");
+      if (!cancelled) setIntegrationStatusError(toERPUserMessage(error, "Status integrasi belum dapat dimuat."));
     }).finally(() => { if (!cancelled) setIntegrationStatusLoading(false); });
     return () => { cancelled = true; };
   }, [activeTab, role]);

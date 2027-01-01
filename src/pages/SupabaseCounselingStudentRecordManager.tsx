@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { ERPLoadingSkeleton } from "../components/ERPDesignSystem";
 import { getCounselingEarlyWarningReport, getCounselingStudentRecord, listCounselingRecordStudents, type CounselingRiskReport, type CounselingStudentRecord, type CounselingStudentListItem } from "../services/counselingStudentRecordApi";
+import { toERPUserMessage } from "../utils/userMessages";
 
 const field = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-white/10 dark:bg-slate-950 dark:text-white";
 const button = "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-white/5";
@@ -40,7 +41,7 @@ export function SupabaseCounselingStudentRecordManager() {
       const id = result.students.some((item) => item.id === selectedId) ? selectedId : result.students[0]?.id || "";
       setSelectedId(id);
       setRecord(id ? await getCounselingStudentRecord(id) : null);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Buku pribadi siswa belum dapat dimuat."); }
+    } catch (cause) { setError(toERPUserMessage(cause, "Buku pribadi siswa belum dapat dimuat.")); }
     finally { setLoading(false); }
   }, [canRead, selectedId]);
   useEffect(() => { void reload(); }, [reload]);
@@ -49,7 +50,7 @@ export function SupabaseCounselingStudentRecordManager() {
     if (!id) return;
     setLoading(true);
     try { setRecord(await getCounselingStudentRecord(id)); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Ringkasan siswa belum dapat dimuat."); }
+    catch (cause) { setError(toERPUserMessage(cause, "Ringkasan siswa belum dapat dimuat.")); }
     finally { setLoading(false); }
   };
 
@@ -110,7 +111,7 @@ export function SupabaseCounselingEarlyWarningManager() {
     if (!canRead) { setLoading(false); return; }
     setLoading(true); setError("");
     try { setReport(await getCounselingEarlyWarningReport()); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Indikator deteksi dini belum dapat dimuat."); }
+    catch (cause) { setError(toERPUserMessage(cause, "Indikator deteksi dini belum dapat dimuat.")); }
     finally { setLoading(false); }
   }, [canRead]);
   useEffect(() => { void reload(); }, [reload]);
