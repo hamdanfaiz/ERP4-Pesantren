@@ -4,7 +4,11 @@ import { ERPEmptyState, ERPErrorState, ERPLoadingState, ERPNotice } from "../com
 import { useAuth } from "../contexts/AuthContext";
 import { formatTenantDateTime, normalizeTenantTimeZone, tenantCurrentDateTimeInput, tenantDate, tenantDateTimeInputValue, tenantLocalDateTime, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
 import { isRolePermissionAllowed } from "../rbac";
-import { COUNSELING_SERVICE_KINDS, counselingServiceKindLabel, type CounselingServiceKind } from "../lib/boardingCounselingServiceKind";
+import {
+  COUNSELING_SERVICE_KINDS, HOME_VISIT_ATTENDEES, HOME_VISIT_DOCUMENTATION_CONSENT, HOME_VISIT_OUTCOMES, HOME_VISIT_PURPOSES,
+  MEDIATION_ISSUES, MEDIATION_OUTCOMES, composeCounselingServiceNote, counselingServiceKindLabel,
+  type CounselingServiceDetails, type CounselingServiceKind,
+} from "../lib/boardingCounselingServiceKind";
 import { toERPUserMessage } from "../utils/userMessages";
 import {
   BoardingCounselingHttpError,
@@ -409,6 +413,8 @@ export function SupabaseBoardingCounselingManager() {
   const [attachmentPolicySavingSessionId, setAttachmentPolicySavingSessionId] = useState("");
   const requestId = useRef<string | null>(null);
   const [form, setForm] = useState({ studentId: "", sessionOn: initialScheduledAt.slice(0, 10), scheduledAtLocal: initialScheduledAt, topicCode: "academic", serviceKind: "individual" as CounselingServiceKind, caseVisibility: "restricted" as "restricted" | "assigned_counselors", note: "", followUpOn: "" });
+  const [mediationDetails, setMediationDetails] = useState<CounselingServiceDetails["mediation"]>({ issue: MEDIATION_ISSUES[0][0], studentPerspective: "", outcome: MEDIATION_OUTCOMES[0][0], studentCommitment: "" });
+  const [homeVisitDetails, setHomeVisitDetails] = useState<CounselingServiceDetails["home_visit"]>({ purpose: HOME_VISIT_PURPOSES[0][0], address: "", attendees: ["guardian", "counselor"], outcome: HOME_VISIT_OUTCOMES[0][0], agreedActions: "", documentationConsent: HOME_VISIT_DOCUMENTATION_CONSENT[0][0] });
   const canReadStudentIdentifiers = isRolePermissionAllowed(role, "boarding.field.counseling-student-identifiers", user?.modulePermissions);
   const canReadNotes = isRolePermissionAllowed(role, "boarding.field.counseling-notes", user?.modulePermissions);
   const canRecord = isRolePermissionAllowed(role, "boarding.action.record-counseling", user?.modulePermissions)
@@ -431,7 +437,10 @@ export function SupabaseBoardingCounselingManager() {
     && canReadStudentIdentifiers && canReadNotes;
   const canExportCase = isRolePermissionAllowed(role, "boarding.action.export-counseling", user?.modulePermissions)
     && canReadStudentIdentifiers && canReadNotes;
-  const noteByteLength = new TextEncoder().encode(form.note.trim()).length;
+  const serviceDetails = form.serviceKind === "mediation" ? mediationDetails
+    : form.serviceKind === "home_visit" ? homeVisitDetails : null;
+  const composedNote = composeCounselingServiceNote(form.serviceKind, serviceDetails, form.note);
+  const noteByteLength = new TextEncoder().encode(composedNote || "").length;
 
   useEffect(() => {
     const target = assignmentContext || (showForm && role === "Ustadz" && form.caseVisibility === "assigned_counselors"
@@ -512,7 +521,9 @@ export function SupabaseBoardingCounselingManager() {
         followUpOn: form.followUpOn || null,
       };
       const result = recordingRequest
-        ? await createSupabaseBoardingCounseling({ ...common, note: form.note })
+        ? await createSupabaseBoardingCounseling({ ...common, note: form.note,
+          serviceDetails: form.serviceKind === "mediation" ? mediationDetails
+            : form.serviceKind === "home_visit" ? homeVisitDetails : null })
         : await createSupabaseBoardingCounselingConsentRequest({
           ...common,
           scheduledAt: tenantLocalDateTimeToIso(form.scheduledAtLocal, timeZone),
@@ -522,6 +533,8 @@ export function SupabaseBoardingCounselingManager() {
       setRecordingRequest(null);
       const nextScheduledAt = tenantLocalDateTime(1, timeZone);
       setForm((current) => ({ ...current, sessionOn: nextScheduledAt.slice(0, 10), scheduledAtLocal: nextScheduledAt, topicCode: "academic", serviceKind: "individual", caseVisibility: "restricted", note: "", followUpOn: "" }));
+      setMediationDetails({ issue: MEDIATION_ISSUES[0][0], studentPerspective: "", outcome: MEDIATION_OUTCOMES[0][0], studentCommitment: "" });
+      setHomeVisitDetails({ purpose: HOME_VISIT_PURPOSES[0][0], address: "", attendees: ["guardian", "counselor"], outcome: HOME_VISIT_OUTCOMES[0][0], agreedActions: "", documentationConsent: HOME_VISIT_DOCUMENTATION_CONSENT[0][0] });
       setSelectedCounselorIds([]); setCounselorCandidates([]); setAssignmentContext(null); setSelectedGuardianUserId("");
       setShowForm(false);
       setNotice(recordingRequest
@@ -689,10 +702,12 @@ export function SupabaseBoardingCounselingManager() {
           {request.status === "approved" && <button type="button" onClick={() => {
             setNotice(""); setError(""); setRecordingRequest(request); setSelectedGuardianUserId(request.guardianUserId);
             setSelectedCounselorIds(request.assignedCounselorUserIds);
+            setMediationDetails({ issue: MEDIATION_ISSUES[0][0], studentPerspective: "", outcome: MEDIATION_OUTCOMES[0][0], studentCommitment: "" });
+            setHomeVisitDetails({ purpose: HOME_VISIT_PURPOSES[0][0], address: "", attendees: ["guardian", "counselor"], outcome: HOME_VISIT_OUTCOMES[0][0], agreedActions: "", documentationConsent: HOME_VISIT_DOCUMENTATION_CONSENT[0][0] });
             setForm((current) => ({ ...current, studentId: request.studentId, sessionOn: request.sessionOn,
               scheduledAtLocal: tenantDateTimeInputValue(request.scheduledAt, timeZone),
               topicCode: request.topicCode, serviceKind: request.serviceKind, caseVisibility: request.caseVisibility,
-              followUpOn: request.followUpOn || "", note: COUNSELING_SERVICE_KINDS[request.serviceKind].noteTemplate }));
+              followUpOn: request.followUpOn || "", note: "" }));
             requestId.current = request.clientRequestId; setShowForm(true);
           }} className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">Catat sesi</button>}
           <span className={request.status === "approved"
@@ -764,18 +779,80 @@ export function SupabaseBoardingCounselingManager() {
         {COUNSELING_SERVICE_KINDS[form.serviceKind].guidance}
       </ERPNotice>}
       {!recordingRequest && role === "Ustadz" && form.caseVisibility === "assigned_counselors" && counselorPicker("Pilih konselor untuk kasus ini")}
-      {recordingRequest && <label className="block space-y-1.5 text-sm font-medium">Catatan rahasia · {counselingServiceKindLabel(form.serviceKind)}
-        <textarea required maxLength={5000} rows={5} value={form.note} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))}
-          className={fieldClass} placeholder={COUNSELING_SERVICE_KINDS[form.serviceKind].noteTemplate} />
+      {recordingRequest && form.serviceKind === "mediation" && <fieldset className="grid gap-3 rounded-xl border border-amber-300/70 bg-amber-50/50 p-4 dark:border-amber-400/20 dark:bg-amber-950/10 sm:grid-cols-2">
+        <legend className="px-1 text-sm font-semibold">Form berita acara mediasi per Santri</legend>
+        <label className="space-y-1.5 text-sm font-medium">Pokok masalah
+          <select required value={mediationDetails.issue} onChange={(event) => setMediationDetails((current) => ({ ...current, issue: event.target.value }))} className={fieldClass}>
+            {MEDIATION_ISSUES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1.5 text-sm font-medium">Hasil
+          <select required value={mediationDetails.outcome} onChange={(event) => setMediationDetails((current) => ({ ...current, outcome: event.target.value }))} className={fieldClass}>
+            {MEDIATION_OUTCOMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Perspektif dan kebutuhan Santri ini
+          <textarea required minLength={10} maxLength={1800} rows={3} value={mediationDetails.studentPerspective}
+            onChange={(event) => setMediationDetails((current) => ({ ...current, studentPerspective: event.target.value }))} className={fieldClass}
+            placeholder="Catat sudut pandang Santri ini tanpa menyebut atau mengutip isi catatan Santri lain." />
+        </label>
+        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Komitmen Santri ini
+          <textarea required minLength={5} maxLength={1200} rows={2} value={mediationDetails.studentCommitment}
+            onChange={(event) => setMediationDetails((current) => ({ ...current, studentCommitment: event.target.value }))} className={fieldClass}
+            placeholder="Tuliskan langkah yang disepakati untuk Santri ini." />
+        </label>
+        <p className="text-xs text-slate-600 dark:text-slate-300 sm:col-span-2">Catatan tetap terpisah per Santri. Buat permintaan dan persetujuan tersendiri untuk setiap peserta; jangan memasukkan identitas atau catatan peserta lain.</p>
+      </fieldset>}
+      {recordingRequest && form.serviceKind === "home_visit" && <fieldset className="grid gap-3 rounded-xl border border-sky-300/70 bg-sky-50/50 p-4 dark:border-sky-400/20 dark:bg-sky-950/10 sm:grid-cols-2">
+        <legend className="px-1 text-sm font-semibold">Form laporan kunjungan rumah</legend>
+        <label className="space-y-1.5 text-sm font-medium">Tujuan kunjungan
+          <select required value={homeVisitDetails.purpose} onChange={(event) => setHomeVisitDetails((current) => ({ ...current, purpose: event.target.value }))} className={fieldClass}>
+            {HOME_VISIT_PURPOSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1.5 text-sm font-medium">Hasil kunjungan
+          <select required value={homeVisitDetails.outcome} onChange={(event) => setHomeVisitDetails((current) => ({ ...current, outcome: event.target.value }))} className={fieldClass}>
+            {HOME_VISIT_OUTCOMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Persetujuan dokumentasi dari Wali
+          <select required value={homeVisitDetails.documentationConsent} onChange={(event) => setHomeVisitDetails((current) => ({ ...current, documentationConsent: event.target.value }))} className={fieldClass}>
+            {HOME_VISIT_DOCUMENTATION_CONSENT.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <span className="block text-xs font-normal text-slate-500">Lampiran hanya bisa diaktifkan jika persetujuan Wali untuk dokumentasi sudah diperoleh. Persetujuan sesi biasa tidak otomatis mencakup foto atau dokumen.</span>
+        </label>
+        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Lokasi/alamat kunjungan
+          <input required maxLength={300} value={homeVisitDetails.address} onChange={(event) => setHomeVisitDetails((current) => ({ ...current, address: event.target.value }))}
+            className={fieldClass} autoComplete="off" />
+          <span className="block text-xs font-normal text-slate-500">Alamat masuk ke catatan terenkripsi dan hanya terlihat oleh pembaca kasus yang berhak.</span>
+        </label>
+        <fieldset className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-white/10 sm:col-span-2">
+          <legend className="px-1 text-sm font-semibold">Pihak yang hadir</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">{HOME_VISIT_ATTENDEES.map(([value, label]) => <label key={value} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={homeVisitDetails.attendees.includes(value)} onChange={(event) => setHomeVisitDetails((current) => ({
+              ...current, attendees: event.target.checked ? [...current.attendees, value] : current.attendees.filter((item) => item !== value),
+            }))} />{label}
+          </label>)}</div>
+        </fieldset>
+        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Tindak lanjut yang disepakati
+          <textarea required minLength={5} maxLength={1200} rows={3} value={homeVisitDetails.agreedActions}
+            onChange={(event) => setHomeVisitDetails((current) => ({ ...current, agreedActions: event.target.value }))} className={fieldClass}
+            placeholder="Ringkas dukungan atau langkah lanjutan yang disetujui." />
+        </label>
+        <p className="text-xs text-slate-600 dark:text-slate-300 sm:col-span-2">Persetujuan Santri dan Wali terpilih wajib ada sebelum kunjungan. Status persetujuan dokumentasi dicatat terpisah dalam catatan terenkripsi; lampiran tetap nonaktif sampai konselor mengaktifkannya pada kasus ini.</p>
+      </fieldset>}
+      {recordingRequest && <label className="block space-y-1.5 text-sm font-medium">{form.serviceKind === "individual" ? "Catatan rahasia" : "Catatan tambahan rahasia (opsional)"} · {counselingServiceKindLabel(form.serviceKind)}
+        <textarea required={form.serviceKind === "individual"} maxLength={2500} rows={5} value={form.note} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))}
+          className={fieldClass} placeholder={form.serviceKind === "individual" ? COUNSELING_SERVICE_KINDS[form.serviceKind].noteTemplate : "Catat detail tambahan yang diperlukan; hindari identitas peserta lain."} />
         <span className={noteByteLength > 5000
           ? "block text-xs font-normal text-red-700 dark:text-red-300"
           : "block text-xs font-normal text-slate-500"}>
-          {noteByteLength.toLocaleString("id-ID")} / 5.000 byte UTF-8. Catatan ini tidak masuk antrean luring.
+          {noteByteLength.toLocaleString("id-ID")} / 5.000 byte UTF-8. Rincian tersimpan terenkripsi dan tidak masuk antrean luring.
         </span>
       </label>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={() => { setShowForm(false); setRecordingRequest(null); setSelectedCounselorIds([]); setForm((current) => ({ ...current, caseVisibility: "restricted", note: "", followUpOn: "" })); requestId.current = null; }} disabled={saving} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Batal</button>
-        <button type="submit" disabled={saving || !form.studentId || (recordingRequest && (!form.note.trim() || noteByteLength > 5000))
+        <button type="submit" disabled={saving || !form.studentId || (recordingRequest && (!composedNote || noteByteLength > 5000))
           || (!recordingRequest && (!selectedGuardianUserId || guardianLoading || Boolean(guardianError)))
           || candidateLoading || Boolean(candidateError) || (form.caseVisibility === "assigned_counselors" && selectedCounselorIds.length === 0)} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Menyimpan…" : recordingRequest ? "Simpan catatan" : "Kirim permintaan persetujuan"}</button>
       </div>

@@ -4395,6 +4395,13 @@ async function startServer() {
     }
   };
   const accountingRouteError = (res: express.Response, error: unknown) => {
+    if (process.env.ERP4_ACCOUNTING_UAT_DIAGNOSTICS === "true" && error instanceof Error) {
+      const status = "status" in error && typeof error.status === "number" ? error.status : undefined;
+      const isKnownRouteError = error instanceof AccountingError || error instanceof SupabaseFinanceError;
+      if (!isKnownRouteError || (status || 0) >= 500) {
+        console.error("Accounting UAT diagnostic: route failure", JSON.stringify({ type: error.name || "Error", ...(status ? { status } : {}) }));
+      }
+    }
     if (error instanceof AccountingError || error instanceof SupabaseFinanceError) {
       return res.status(error.status).json({ error: error.message });
     }

@@ -68,7 +68,7 @@ try {
   server.stderr?.setEncoding('utf8');
   server.stderr?.on('data', chunk => {
     for (const line of String(chunk).split(/\r?\n/)) {
-      if (line.includes('Accounting UAT diagnostic:')) console.error(line);
+      if (line.includes('Accounting UAT diagnostic:') || line.includes('ERP4 Supabase identity store unavailable')) console.error(line);
     }
   });
   const deadline = Date.now() + 90000;

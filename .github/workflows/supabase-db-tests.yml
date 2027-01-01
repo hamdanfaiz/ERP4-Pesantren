@@ -172,6 +172,9 @@ jobs:
       - name: Verify counseling assessment privacy and cohort suppression
         run: npm run test:counseling-assessment-privacy
 
+      - name: Verify structured counseling service forms
+        run: npm run test:counseling-service-form
+
       - name: Verify counseling workload report date, role, and privacy guards
         run: npm run test:counseling-workload-report
 

@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { COUNSELING_CONSENT_TEXT_VERSION } from "../lib/boardingCounselingConsent";
-import { isCounselingServiceKind, type CounselingServiceKind } from "../lib/boardingCounselingServiceKind";
+import { composeCounselingServiceNote, isCounselingServiceKind, type CounselingServiceKind } from "../lib/boardingCounselingServiceKind";
 import { SupabaseOnboardingError } from "./supabaseOnboarding";
 
 type JsonObject = Record<string, unknown>;
@@ -686,7 +686,8 @@ export async function createSupabaseBoardingCounseling(actor: BoardingCounseling
   if (new Set(counselorUserIds).size !== counselorUserIds.length) {
     throw new SupabaseOnboardingError(400, "Konselor yang sama tidak boleh dipilih dua kali.");
   }
-  const note = typeof input.note === "string" ? input.note.trim() : "";
+  const note = isCounselingServiceKind(serviceKind)
+    ? composeCounselingServiceNote(serviceKind, input.serviceDetails, input.note) : null;
   if (!TOPIC_CODES.has(topicCode) || !isCounselingServiceKind(serviceKind) || !["restricted", "assigned_counselors"].includes(caseVisibility)
     || (role !== "ustadz" && caseVisibility !== "restricted")
     || (caseVisibility === "restricted" && counselorUserIds.length > 0)
@@ -995,6 +996,17 @@ export async function setSupabaseBoardingCounselingAttachmentsEnabled(
   const clientRequestId = requiredUuid(clientRequestIdValue, "ID permintaan");
   if (role !== "ustadz" || typeof enabledValue !== "boolean") {
     throw new SupabaseOnboardingError(400, "Pilihan lampiran kasus tidak valid.");
+  }
+  if (enabledValue) {
+    const snapshot = await listSupabaseBoardingCounseling(actor);
+    const session = snapshot.sessions.find((item) => item.id === sessionId);
+    if (!session) throw new SupabaseOnboardingError(403, "Kasus tidak tersedia untuk konselor yang ditugaskan.");
+    const hasHomeVisitDocumentationConsent = session.note.includes(
+      "Persetujuan dokumentasi Wali:\nPersetujuan Wali sudah diperoleh",
+    );
+    if (session.serviceKind === "home_visit" && !hasHomeVisitDocumentationConsent) {
+      throw new SupabaseOnboardingError(403, "Lampiran kunjungan rumah memerlukan persetujuan dokumentasi dari Wali yang dicatat pada sesi.");
+    }
   }
   const result = await supabaseRequest("/rest/v1/rpc/set_boarding_counseling_case_attachments_enabled", {
     p_tenant_id: tenantId,

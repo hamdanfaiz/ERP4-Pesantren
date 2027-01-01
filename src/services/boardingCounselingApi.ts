@@ -1,5 +1,5 @@
 import { getAccessToken } from "../authSession";
-import type { CounselingServiceKind } from "../lib/boardingCounselingServiceKind";
+import type { CounselingServiceDetails, CounselingServiceKind } from "../lib/boardingCounselingServiceKind";
 
 export type BoardingCounselingStudent = { id: string; name: string };
 export type BoardingCounselingSession = {
@@ -171,6 +171,7 @@ export function createSupabaseBoardingCounseling(input: {
   topicCode: string;
   serviceKind: CounselingServiceKind;
   note: string;
+  serviceDetails?: CounselingServiceDetails[keyof CounselingServiceDetails] | null;
   caseVisibility: "restricted" | "assigned_counselors";
   counselorUserIds: string[];
   followUpOn: string | null;

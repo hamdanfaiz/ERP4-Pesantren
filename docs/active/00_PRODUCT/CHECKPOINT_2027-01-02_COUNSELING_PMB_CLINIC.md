@@ -30,14 +30,13 @@ Uji consent browser menjalankan semua assertion UI hingga pesan lulus saat memak
 
 ## Belum selesai
 
-1. Jenis layanan individu, mediasi, dan kunjungan rumah kini tersimpan terstruktur. Sesi dan catatan tetap per santri; berita acara bersama lintas santri belum ada. Setiap pihak memerlukan persetujuan dan catatan terpisah agar identitas/catatan pihak lain tidak terbuka. Kunjungan rumah belum mempunyai formulir terstruktur khusus; lampiran privat umum dapat dipakai hanya jika izin lampiran kasus aktif.
+1. Jenis layanan individu, mediasi, dan kunjungan rumah kini tersimpan terstruktur. Perubahan lokal PR ini melengkapi form mediasi per Santri dan form kunjungan rumah (tujuan, alamat terenkripsi, pihak hadir, hasil, tindak lanjut, persetujuan dokumentasi Wali). Catatan tetap per Santri; berita acara bersama lintas Santri belum ada. Server menolak lampiran kunjungan rumah tanpa persetujuan dokumentasi Wali pada field terstruktur. Perubahan ini belum diuji lintas browser atau masuk CI.
 2. Buku pribadi/cumulative record lintas modul dan early-warning lintas akademik, absensi, UKS, serta kasus belum tersedia. Desain harus menerapkan izin per sumber dan menghindari pengungkapan catatan konseling mentah.
 3. UAT portal Santri/Wali belum terkonfirmasi; peninjauan teks persetujuan oleh lembaga dan pemulihan kunci operasional setelah restore belum terverifikasi. Karena itu runtime tetap nonaktif. Uji key recovery yang lulus memakai key dan fixture sintetis, bukan key operasional.
 4. Uji consent browser headless gagal membuka DevTools Chrome pada workstation ini. Worktree masih belum di-commit, dipush, atau di-merge; CI GitHub belum dijalankan.
 
 ## Langkah lanjutan
 
-1. Rancang buku pribadi dan early-warning dengan izin per sumber, minimisasi data, dan larangan memakai catatan konseling mentah.
-2. Lengkapi serta uji form kunjungan rumah dan batas mediasi per-peserta; jangan mengubah model catatan rahasia per santri menjadi record bersama.
-3. Jalankan consent browser test di environment yang dapat memulai Chromium; pertahankan runtime fail-closed sampai UAT portal dan pemulihan key operasional terbukti.
-4. Commit branch, push, buat PR, tunggu CI, audit hasilnya, lalu merge sesuai instruksi pemilik. Database VQE dan PTSAS sudah sinkron sampai versi source saat ini; Hostinger tidak dideploy dari sesi ini.
+1. Rancang buku pribadi dan early-warning dengan izin per sumber, minimisasi data, threshold transparan, dan larangan memakai catatan konseling mentah.
+2. Jalankan consent browser test di environment yang dapat memulai Chromium; pertahankan runtime fail-closed sampai UAT portal dan pemulihan key operasional terbukti.
+3. Commit/push kelanjutan ke PR #643, tunggu CI penuh, audit hasilnya, lalu merge. Database VQE dan PTSAS sudah sinkron sampai versi source saat ini; Hostinger tidak dideploy dari sesi ini.
