@@ -359,7 +359,7 @@ for (const [constant, flag] of [
 for (const section of ['permits', 'discipline', 'attendance', 'assignments', 'facility-ops']) {
   assert.match(boardingSource, new RegExp(`id:\\s*["']${section}["']`), `Asrama must keep the ${section} section visible in the Supabase runtime.`);
 }
-assert.match(boardingSource, /<ERPSectionNavigation[\s\S]*label="Bagian Asrama"[\s\S]*groupERPSections\(tabs/,
+assert.match(boardingSource, /<ERPSectionNavigation[\s\S]*label=\{standaloneCounseling \? "Bagian Konseling" : "Bagian Asrama"\}[\s\S]*groupERPSections\(tabs/,
   'Asrama sections must use shared permission-filtered hierarchical navigation.');
 assert.match(boardingSource, /<UnavailableSection\s+label=\{selected\.label\}\s*\/>/,
   'Disabled Asrama sections must show an explicit readiness state instead of disappearing.');
