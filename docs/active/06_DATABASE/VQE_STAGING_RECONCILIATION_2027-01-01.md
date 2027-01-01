@@ -220,6 +220,6 @@ Pembacaan tambahan pada `storage.buckets` dan `pg_policies` hanya mengambil meta
 
 Bucket yang dideklarasikan dua migrasi pending tidak ada pada snapshot:
 - `erp4-private-card-designs` (PNG/JPEG, batas 5 MiB), dari `20270819000000_printable_card_design_library.sql`.
-- `erp4-private-counseling-attachments` (PDF, batas sesuai source migration), dari `20270913000000_boarding_counseling_private_attachments.sql`.
+- `erp4-private-counseling-attachments` (10.485.803 byte, `application/octet-stream`), dari `20270913000000_boarding_counseling_private_attachments.sql`.
 
 Jadi baseline ini melengkapi hitungan tabel dengan konfigurasi bucket yang relevan untuk desain kartu dan lampiran konseling. Tidak ada objek Storage atau data aplikasi yang dibaca atau diubah.
