@@ -194,4 +194,22 @@ CI main sudah mengulang migration chain pada Supabase lokal terisolasi dengan fi
 
 Saat pemeriksaan ini berakhir, belum ada migration, data, feature flag, atau deployment live yang diubah.
 
+## Baseline fingerprint katalog VQE
 
+Kueri baca-saja [SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql](SCHEMA_REHEARSAL_CATALOG_READ_ONLY.sql) menangkap fingerprint untuk objek non-extension dalam schema `public` dan `private`. Fixture [vqe-catalog-fingerprint-2027-01-01.json](../../../scripts/fixtures/vqe-catalog-fingerprint-2027-01-01.json) menyimpan hash per nama objek; nilainya tidak menyertakan definisi fungsi/policy maupun baris aplikasi.
+
+| Jenis metadata | Jumlah |
+| --- | ---: |
+| Kolom | 2.967 |
+| Constraint | 2.447 |
+| Fungsi/prosedur | 521 |
+| Index | 1.014 |
+| Policy | 6 |
+| Relasi (tabel, view, sequence, dan sejenisnya) | 273 |
+| Snapshot privilege relasi | 269 |
+| Schema | 2 |
+| Sequence | 4 |
+| Trigger | 156 |
+| **Total fingerprint objek** | **7.659** |
+
+Fixture memakai bentuk JSON yang diterima oleh `scripts/compare-schema-rehearsal-catalog.mjs`; simpan hasil query katalog baru dalam bentuk yang sama sebelum membandingkan. Snapshot ini tidak mencakup isi record, nilai sequence, extension, bucket Storage, atau konfigurasi Auth. Hash yang cocok nantinya menjadi bukti kecocokan katalog pada cakupan ini saja; bukan bukti kompatibilitas data atau keamanan alur aplikasi.
