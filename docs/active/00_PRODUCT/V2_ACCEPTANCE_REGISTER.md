@@ -12,7 +12,7 @@ Rekonsiliasi baca-saja VQE pada 1 Januari 2027 mencocokkan 283/283 entri ledger 
 
 Audit source terhadap nama sidebar, hierarki Finance/Accounting, pemisahan stok Kitchen, desain kartu unggahan, dan posisi Fleet tersedia di [Audit navigasi dan operasi V2 1 Januari](V2_NAVIGATION_AND_OPERATIONS_AUDIT_2027-01-01.md).
 
-Pemeriksaan runtime terbaru dalam audit itu menemukan Hostinger VQE masih menyajikan sidik aplikasi yang berbeda dari `main`. Preview lokal production build pada port 3004 telah berhasil dimuat dengan konfigurasi staging VQE; lint, build, dan tes fokus lulus, tetapi login/Admin UAT belum dijalankan. Sinkronisasi build staging masih terbuka.
+Pemeriksaan ulang Hostinger yang dicatat dalam audit runtime 1 Januari memakai URL fingerprint baru untuk menghindari respons cache lama. Sidik source (`85ad2d5f…`), aplikasi (`fa0ea51d…`), migrasi (`3ae78229…`), dan konfigurasi (`cced40f5…`) kini cocok dengan checkout `main`; pembacaan sebelumnya dari tab lama menampilkan fingerprint berbeda. Sidik lockfile masih berbeda (`84956f87…` di Hostinger, `ffc75d1e…` lokal), sehingga kesamaan paket builder belum dipastikan. Preview lokal production build pada port 3004 telah berhasil dimuat dengan konfigurasi staging VQE; lint, build, dan tes fokus lulus. Halaman publik Hostinger dapat dimuat, tetapi login/Admin UAT dan transaksi end-to-end pada build staging terbaru belum dikonfirmasi. Karena itu, status implementasi tetap aktif sampai verifikasi fungsional teknis selesai; pilot/penerimaan lembaga tetap setelah serah terima.
 
 ## Cara mencatat
 
