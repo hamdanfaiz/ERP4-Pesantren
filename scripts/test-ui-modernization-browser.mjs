@@ -134,7 +134,7 @@ try {
   assert.equal(await evaluate("document.querySelector('.erp-public-banner').getBoundingClientRect().top"), 0);
   assert.equal(await evaluate("document.querySelector('.erp-public-header').getBoundingClientRect().height"), 72);
   assert.equal(await evaluate("document.querySelectorAll('.erp-preview-stack .erp-preview-screen').length"), 3);
-  assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).borderRadius"), "1px");
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.erp-preview-screen')).borderRadius"), "0px");
   await evaluate("window.scrollTo(0, 300)");
   await waitFor("document.querySelector('.erp-public-header').classList.contains('is-scrolled')");
   assert.equal(await evaluate("Math.round(document.querySelector('.erp-public-header').getBoundingClientRect().top)"), 0);
