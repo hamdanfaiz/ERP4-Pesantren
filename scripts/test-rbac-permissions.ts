@@ -2226,7 +2226,7 @@ assert.deepEqual(
     ["cbt", "Ujian Berbasis Komputer (CBT)", "Akademik"],
     ["tahfidz", "Tahfidz dan Al-Qur'an", "Akademik"],
     ["boarding", "Asrama", "Akademik"],
-    ["counseling", "Pendampingan dan Konseling", "Akademik"],
+    ["counseling", "Counseling", "Akademik"],
     ["academic", "Pendidikan Formal", "Akademik"],
     ["lms", "Pembelajaran Digital (LMS)", "Akademik"],
     ["library", "Perpustakaan Digital", "Akademik"],
