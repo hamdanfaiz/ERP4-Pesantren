@@ -670,7 +670,7 @@ export function SettingsManager() {
                     <Database className="w-5 h-5 text-indigo-400" /> Integrasi Komunikasi Otomatis
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Email pengumuman dan tagihan memakai layanan yang disiapkan untuk pesantren ini. Status di bawah menunjukkan kesiapan layanan; halaman ini tidak mengirim pesan atau menerima pembayaran.
+                    Atur alamat layanan WhatsApp untuk pesantren ini. Status di bawah menunjukkan kesiapan layanan. Xendit dan VA BSI belum tersedia.
                   </p>
                 </div>
 

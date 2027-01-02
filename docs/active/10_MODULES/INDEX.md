@@ -9,7 +9,7 @@ Indeks ini mengikuti susunan sidebar aktif di `src/components/Sidebar.tsx`. Nama
 | Core Modul | Dashboard | Ringkasan data terotorisasi, widget, tren dan keluaran laporan. Detail: [Dashboard](DASHBOARD.md). |
 | Core Modul | Master Data | Entitas, struktur, referensi bersama, penomoran, dan audit. |
 | Core Modul | Users | Akun, role, izin modul, tab, field dan tindakan. |
-| Core Modul | Pengaturan | Profil lembaga dan pengaturan tenant yang tersedia. |
+| Core Modul | Pengaturan | Profil lembaga dan pengaturan tenant yang tersedia. Detail provider: [Integrasi Layanan](INTEGRATION_SETTINGS.md). |
 | Academic & Boarding | PPDB | Pendaftaran, seleksi, dokumen, jadwal wawancara dan onboarding. Detail: [PPDB](PPDB.md). |
 | Academic & Boarding | CBT | Bank soal, penugasan ujian, attempt, jawaban dan hasil. |
 | Academic & Boarding | Tahfidz | Halaqah, setoran, target, penilaian, jadwal, portal wali dan leaderboard sesuai data serta izin. |
