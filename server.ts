@@ -18,8 +18,9 @@ import { billEmailConfig, billEmailHistory, cancelBillEmail, cancelBillEmailSeri
 import { cancelBillPortal, listBillPortal, myBillPortal, readBillPortal, scheduleBillPortal } from "./src/server/financeBillPortal";
 import { processBillEmailWebhook, verifyBillEmailWebhook } from "./src/server/billEmailWebhook";
 import { communicationEmailConfig, dispatchCommunicationEmails } from "./src/server/communicationEmail";
-import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
+import { createGatewayPayment, gatewayAvailability, listGatewayPayments, receiveMidtransNotification, receiveXenditNotification, reconcileDueGatewayPayments, refreshGatewayPayment } from "./src/server/financePaymentGateway";
 import { midtransConfigs, midtransNotificationConfig } from "./src/server/midtransVirtualAccount";
+import { xenditConfigs, xenditConfig, xenditNotificationConfig } from "./src/server/xenditVirtualAccount";
 import { listSupabaseQuranSurahs, SupabaseQuranCatalogError } from "./src/server/supabaseQuranCatalog";
 import { Buffer } from "node:buffer";
 import { sanitizePublicErrorPayload } from "./src/server/publicErrorMessage.mjs";
@@ -5300,7 +5301,7 @@ async function startServer() {
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       const actor = await requireGatewayActor(String((req as any).user?.uid || ""));
-      return res.json(await createGatewayPayment(actor.tenantId, actor.uid, actor.role, req.body?.billId, req.body?.bank));
+      return res.json(await createGatewayPayment(actor.tenantId, actor.uid, actor.role, req.body?.billId, req.body?.bank, req.body?.provider));
     } catch (error) { return financeRouteError(res, error); }
   });
   app.get("/api/finance/gateway/payments", limitExpensiveRead, requireAuth, async (req, res) => {
@@ -5328,6 +5329,18 @@ async function startServer() {
     if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
     try {
       await receiveMidtransNotification(req.body || {});
+      return res.status(200).json({ received: true });
+    } catch (error) { return financeRouteError(res, error); }
+  });
+  const requireXenditSignature: express.RequestHandler = (req, res, next) => {
+    if (!xenditConfigs().length) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    if (!xenditNotificationConfig(req.get("x-callback-token"))) return res.status(401).json({ error: "Notifikasi tidak valid." });
+    next();
+  };
+  app.post("/api/finance/gateway/xendit/notification", requireXenditSignature, limitExpensiveRead, async (req, res) => {
+    if (!financeRuntimeEnabled) return res.status(503).json({ code: "FEATURE_UNAVAILABLE", error: FEATURE_UNAVAILABLE_MESSAGE });
+    try {
+      await receiveXenditNotification(req.get("x-callback-token"), req.body || {});
       return res.status(200).json({ received: true });
     } catch (error) { return financeRouteError(res, error); }
   });
@@ -8028,14 +8041,15 @@ async function startServer() {
       const communicationEmail = communicationEmailConfig();
       const billEmail = billEmailConfig();
       const midtrans = gatewayAvailability(actor.tenantId);
+      const xendit = xenditConfig(actor.tenantId);
       return res.json({
         whatsapp: { configured: wa.configured === true, provider: "OpenWA" },
         announcementEmail: { configured: Boolean(communicationEmail?.tenants.includes(actor.tenantId.toLowerCase())), provider: "Resend" },
         billingEmail: { configured: Boolean(billEmail?.tenants.includes(actor.tenantId.toLowerCase())), provider: "Resend" },
         payments: {
           midtrans: { status: midtrans.enabled ? "configured" : "not_configured", environment: midtrans.environment },
-          xendit: { status: "not_integrated" },
-          bsiVirtualAccount: { status: "not_integrated" },
+          xendit: { status: xendit ? "configured" : "not_configured", environment: xendit ? (xendit.production ? "production" : "sandbox") : null },
+          bsiVirtualAccount: { status: xendit ? "configured" : "not_configured", provider: "Xendit", environment: xendit ? (xendit.production ? "production" : "sandbox") : null },
         },
       });
     } catch (error) {

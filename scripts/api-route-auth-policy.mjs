@@ -25,6 +25,7 @@ const intentionallyClosedRoutes = new Set([
 // Provider callbacks use a verified signature instead of a user session.
 const signedProviderRoutes = new Map([
   ['POST /api/finance/gateway/midtrans/notification', /\brequireMidtransSignature\b/],
+  ['POST /api/finance/gateway/xendit/notification', /\brequireXenditSignature\b/],
   ['POST /api/webhooks/resend/bill-email', /\brequireResendBillSignature\b/],
 ]);
 

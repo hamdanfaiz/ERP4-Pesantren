@@ -23,9 +23,25 @@ SMTP Supabase Auth adalah konfigurasi terpisah di Supabase Dashboard → Authent
 
 ## Pembayaran Virtual Account
 
-Runtime ERP4 saat ini hanya mengintegrasikan Midtrans Core API untuk BCA, BNI, BRI, CIMB, dan Permata. Kunci server/signature, tenant, merchant, dan mode sandbox/production diatur pada environment server sesuai [panduan gateway pembayaran](PAYMENT_GATEWAY_VIRTUAL_ACCOUNT.md). Mode production memerlukan gate tambahan `MIDTRANS_ALLOW_PRODUCTION=true`; jangan aktifkan sebelum merchant, webhook, rekonsiliasi, dan alur Finance diuji.
+Runtime ERP4 mengintegrasikan Midtrans Core API untuk BCA, BNI, BRI, CIMB, dan Permata, serta Xendit Payments API v3 untuk VA BSI. Kunci server, callback token, tenant, dan mode sandbox/production hanya disimpan pada environment server. Settlement terverifikasi tetap memakai RPC Finance yang sama; Midtrans dan Xendit dipisahkan berdasarkan provider, bank, tenant, serta environment.
 
-Xendit belum memiliki adapter ERP4. VA BSI juga belum tersedia pada adapter ERP4 saat ini. Dokumentasi provider menyebut BSI VA melalui jalur Snap Midtrans dan Xendit, tetapi dukungan provider di luar ERP4 tidak berarti fitur ERP4 sudah terhubung. Jangan mengaktifkan atau mengklaim pembayaran Xendit/BSI sebelum adapter, webhook, rekonsiliasi, dan posting Finance lulus pengujian.
+Midtrans memakai `MIDTRANS_ENABLED`, `MIDTRANS_TENANT_CONFIGS_JSON` atau variabel tunggal lama, dan gate `MIDTRANS_ALLOW_PRODUCTION=true`. Format JSON per tenant mengikuti `paymentGateway.ts` dan `midtransVirtualAccount.ts`.
+
+Xendit memakai:
+
+- `XENDIT_ENABLED=true`
+- `XENDIT_TENANT_CONFIGS_JSON` berisi array objek server-side dengan `tenantId`, `secretKey`, `callbackToken`, `displayName`, dan boolean `production`
+- `XENDIT_ALLOW_PRODUCTION=true` hanya untuk konfigurasi merchant live setelah persetujuan rilis
+
+Contoh bentuk konfigurasi tanpa kredensial:
+
+```json
+[{"tenantId":"<tenant-uuid>","secretKey":"<Xendit-test-secret-key>","callbackToken":"<Xendit-test-callback-token>","displayName":"Pesantren","production":false}]
+```
+
+Adapter membuat `PAY` request IDR pada `BSI_VIRTUAL_ACCOUNT`, dengan expiry 48 jam. Webhook memverifikasi `x-callback-token`, lalu membaca status otoritatif dari Xendit sebelum memanggil jalur posting Finance. Pembuatan dan rekonsiliasi latar belakang memakai lease database agar permintaan serentak tidak membuat VA ganda; referensi yang sama dicari lebih dulu saat percobaan ulang setelah koneksi terputus. Xendit API key dan callback token tidak boleh masuk ke browser, pengaturan tenant, log, Git, atau variabel `VITE_*`.
+
+Adapter Xendit/BSI sekarang tersedia pada source, tetapi belum diaktifkan atau diuji terhadap kredensial merchant nyata. Mulai dengan key test dan tenant staging. Jangan aktifkan `production`/`XENDIT_ALLOW_PRODUCTION` sebelum merchant, callback URL, status settlement, rekonsiliasi, dan posting Finance lulus UAT. Dukungan provider luar ERP4 bukan bukti konfigurasi tenant sudah siap.
 
 ## Batas keamanan
 
@@ -40,6 +56,7 @@ Xendit belum memiliki adapter ERP4. VA BSI juga belum tersedia pada adapter ERP4
 - WhatsApp: `src/server/openWaGateway.ts`.
 - Email: `src/server/communicationEmail.ts`, `src/server/financeBillEmail.ts`.
 - Midtrans: `src/server/midtransVirtualAccount.ts`, `src/server/financePaymentGateway.ts`, dan `src/lib/paymentGateway.ts`.
+- Xendit/BSI: `src/server/xenditVirtualAccount.ts`, `src/server/financePaymentGateway.ts`, dan `supabase/migrations/20271008000000_xendit_bsi_virtual_account.sql`.
 - Uji sintetis: `npm run test:payment-gateway`, `npm run test:communication-email`, dan `npm run test:finance-bill-email`.
 
 Dokumentasi provider: [Midtrans BSI VA](https://docs.midtrans.com/reference/bsi-virtual-account), [Xendit BSI VA](https://docs.xendit.co/docs/bsi-virtual-account), dan [keamanan webhook Xendit](https://docs.xendit.co/docs/integration-security).

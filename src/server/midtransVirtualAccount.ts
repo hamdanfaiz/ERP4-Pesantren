@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { isVaBank, midtransState, type VaBank } from "../lib/paymentGateway";
+import { isMidtransVaBank, midtransState, type MidtransVaBank } from "../lib/paymentGateway";
 
 export type MidtransConfig = { production: boolean; serverKey: string; signatureKey: string; tenantId: string; merchantId: string };
 
@@ -60,8 +60,8 @@ async function request(config: MidtransConfig, path: string, body?: unknown): Pr
   return result;
 }
 
-export async function chargeVirtualAccount(config: MidtransConfig, order: string, amount: number, bank: VaBank) {
-  if (!orderValid(order) || !Number.isSafeInteger(amount) || amount < 1 || !isVaBank(bank))
+export async function chargeVirtualAccount(config: MidtransConfig, order: string, amount: number, bank: MidtransVaBank) {
+  if (!orderValid(order) || !Number.isSafeInteger(amount) || amount < 1 || !isMidtransVaBank(bank))
     throw new Error("Permintaan pembayaran tidak valid.");
   const details = { order_id: order, gross_amount: amount };
   await request(config, "/v2/charge", bank === "permata"
@@ -72,14 +72,14 @@ export async function chargeVirtualAccount(config: MidtransConfig, order: string
   return virtualAccountStatus(config, order, amount, bank);
 }
 
-export async function virtualAccountStatus(config: MidtransConfig, order: string, amount: number, bank: VaBank) {
-  if (!orderValid(order) || !Number.isSafeInteger(amount) || amount < 1 || !isVaBank(bank))
+export async function virtualAccountStatus(config: MidtransConfig, order: string, amount: number, bank: MidtransVaBank) {
+  if (!orderValid(order) || !Number.isSafeInteger(amount) || amount < 1 || !isMidtransVaBank(bank))
     throw new Error("Permintaan pembayaran tidak valid.");
   const result = await request(config, "/v2/" + encodeURIComponent(order) + "/status");
   return validateVirtualAccountStatus(result, order, amount, bank, config.merchantId, { authenticatedStatus: true });
 }
 
-export async function ensureVirtualAccount(config: MidtransConfig, order: string, amount: number, bank: VaBank) {
+export async function ensureVirtualAccount(config: MidtransConfig, order: string, amount: number, bank: MidtransVaBank) {
   try { return await virtualAccountStatus(config, order, amount, bank); }
   catch (error) { if (!(error instanceof MidtransNotFound)) throw error; }
   try { return await chargeVirtualAccount(config, order, amount, bank); }
@@ -90,7 +90,7 @@ export async function ensureVirtualAccount(config: MidtransConfig, order: string
   }
 }
 
-export function validateVirtualAccountStatus(value: any, order: string, amount: number, bank: VaBank, merchantId: string,
+export function validateVirtualAccountStatus(value: any, order: string, amount: number, bank: MidtransVaBank, merchantId: string,
   options: { authenticatedStatus?: boolean } = {}) {
   const gross = String(value?.gross_amount ?? "");
   const va = Array.isArray(value?.va_numbers) ? value.va_numbers.find((item: any) => item?.bank === bank) : undefined;

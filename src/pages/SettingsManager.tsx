@@ -670,7 +670,7 @@ export function SettingsManager() {
                     <Database className="w-5 h-5 text-indigo-400" /> Integrasi Komunikasi Otomatis
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Atur alamat layanan WhatsApp untuk pesantren ini. Status di bawah menunjukkan kesiapan layanan; halaman ini tidak mengirim pesan atau menerima pembayaran. Xendit dan VA BSI belum tersedia.
+                    Atur alamat layanan WhatsApp untuk pesantren ini. API key email dan pembayaran tetap berada di environment server; halaman ini hanya menampilkan status tanpa membuka rahasia.
                   </p>
                 </div>
 
@@ -705,8 +705,8 @@ export function SettingsManager() {
                     <IntegrationStatusCard title="Email pengumuman" provider="Resend" configured={integrationStatus.announcementEmail?.configured} />
                     <IntegrationStatusCard title="Email tagihan" provider="Resend" configured={integrationStatus.billingEmail?.configured} />
                     <IntegrationStatusCard title="Virtual Account Midtrans" provider={integrationStatus.payments?.midtrans?.environment || "Belum dikonfigurasi"} configured={integrationStatus.payments?.midtrans?.status === "configured"} />
-                    <IntegrationStatusCard title="Virtual Account Xendit" provider="Integrasi belum tersedia" configured={false} />
-                    <IntegrationStatusCard title="Virtual Account BSI" provider="Integrasi belum tersedia" configured={false} />
+                    <IntegrationStatusCard title="Virtual Account Xendit" provider={integrationStatus.payments?.xendit?.environment || "Belum dikonfigurasi"} configured={integrationStatus.payments?.xendit?.status === "configured"} />
+                    <IntegrationStatusCard title="Virtual Account BSI" provider={integrationStatus.payments?.bsiVirtualAccount?.environment || "Belum dikonfigurasi"} configured={integrationStatus.payments?.bsiVirtualAccount?.status === "configured"} />
                   </div>}
                   <p className="text-xs text-slate-500">Layanan yang belum dikonfigurasi belum dapat digunakan untuk pengiriman atau pembayaran. Status terkonfigurasi tidak menjamin setiap transaksi berhasil.</p>
                 </section>
