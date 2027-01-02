@@ -6,6 +6,7 @@ import { MENU_GROUPS } from "../src/components/Sidebar";
 import { readFileSync } from "node:fs";
 import { ALL_SYSTEM_MODULE_IDS, findUnauthorizedModuleGrants, findUnauthorizedRolePermissionGrants, getRolePermissionParentTabs, getRolePermissionRequiredChildren, getUserOverridableRolePermissionIds, isModuleAccessible, isModuleAssignableToRole, isRolePermissionAllowed, isRolePermissionAssignable, isValidModulePermissions, isValidRolePermissionOverrides, normalizeUserRolePermissionOverrides, libraryStudentScope, ROLE_MODULE_ASSIGNMENT_CEILINGS, ROLE_MODULES, ROLE_PERMISSION_POLICIES } from "../src/rbac";
 import { ALL_MODULE_LIST } from "../src/services/systemSettingsService";
+import { sanitizeTenantSettings } from "../src/server/systemSettingsStore";
 import type { ModuleId } from "../src/types";
 import { filterRoleFeaturePermissionGroups, RoleFeaturePermissionEditor } from "../src/components/RoleFeaturePermissionEditor";
 import { parseWalletCardReference, walletCardReference } from "../src/lib/printableCard";
@@ -39,6 +40,8 @@ assert.ok(academicBoardingMenu?.items.some((item) => item.id === "counseling"), 
 assert.equal(academicBoardingMenu?.items.findIndex((item) => item.id === "counseling"), academicBoardingMenu?.items.findIndex((item) => item.id === "boarding") + 1, "Counseling is a sibling immediately after Boarding in Academic & Boarding");
 assert.ok(ALL_SYSTEM_MODULE_IDS.includes("counseling"), "Counseling has a first-class module identity");
 assert.ok(ALL_MODULE_LIST.some((item) => item.id === "counseling"), "Counseling appears in module access settings");
+const sanitizedCounselingSettings = sanitizeTenantSettings({ permissions: { Admin: { counseling: true, boarding: false, unknown_module: true } } });
+assert.deepEqual(sanitizedCounselingSettings.permissions, { Admin: { counseling: true, boarding: false } }, "tenant settings preserve Counseling access without accepting unknown modules");
 assert.equal(isModuleAccessible("Admin", "counseling", { boarding: false }), true, "a Boarding restriction does not remove Counseling access");
 assert.equal(isModuleAccessible("Admin", "boarding", { counseling: false }), true, "a Counseling restriction does not remove Boarding access");
 assert.equal(canOpenCounseling("Admin", { boarding: false }), true, "Admin can open the independent Counseling module without Boarding access");

@@ -96,7 +96,7 @@ export function sanitizeTenantSettings(value: unknown): SettingsObject {
     const allowedRoles = new Set(['SuperAdmin', 'Admin', 'Ustadz', 'Pegawai', 'Santri', 'Walisantri']);
     const allowedModules = new Set([
       'dashboard', 'master-data', 'users', 'settings', 'ppdb', 'cbt', 'tahfidz', 'boarding',
-      'academic', 'lms', 'library', 'finance', 'communication', 'healthcare', 'cooperative',
+      'counseling', 'academic', 'lms', 'library', 'finance', 'communication', 'healthcare', 'cooperative',
       'laundry', 'enterprise', 'erp', 'hris', 'ga', 'document', 'alumni', 'crm', 'donation',
       'marketplace', 'intelligence',
     ]);
