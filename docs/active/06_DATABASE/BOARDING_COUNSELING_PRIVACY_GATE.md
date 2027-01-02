@@ -2,7 +2,7 @@
 
 ## Pembaruan source dan migration 2 Januari 2027
 
-**PMB** berarti **Penelusuran Minat dan Bakat**. Istilah itu adalah asesmen di layanan Pendampingan & Konseling; **PPDB** tetap berarti Penerimaan Peserta Didik Baru. UI form, tab, RBAC, laporan, dan dokumentasi harus memakai nama lengkap PMB agar tidak tertukar.
+**PMB** berarti **Penelusuran Minat dan Bakat**. Istilah itu adalah asesmen di modul Counseling; **PPDB** tetap berarti Penerimaan Peserta Didik Baru. UI form, tab, RBAC, laporan, dan dokumentasi harus memakai nama lengkap PMB agar tidak tertukar.
 
 Source kini memuat asesmen digital AKPD/gaya belajar/minat bakat/sosiometri/evaluasi layanan, validasi pilihan terstruktur, program dan layanan klasikal/kelompok/lintas kelas, asesmen pertumbuhan/gigi, permintaan janji konseling, status kasus, dan rujukan terstruktur. Permintaan janji hanya menyimpan bidang layanan dan metadata jadwal—tanpa narasi kasus—dan tidak mengesampingkan persetujuan Santri/Wali sebelum catatan rahasia dibuat. Jenis layanan konseling juga tersimpan sebagai individual, mediation, atau home_visit. Catatan kasus tetap terpisah per santri; BAP menggabungkan sesi mediasi yang telah mendapat persetujuan masing-masing tanpa membuka isi catatan individu kepada peserta lain. Lampiran privat umum tersedia hanya jika konselor mengaktifkannya untuk kasus.
 

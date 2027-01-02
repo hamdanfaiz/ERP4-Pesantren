@@ -3,7 +3,7 @@
 ## Tujuan dan terminologi
 
 - PMB berarti **Penelusuran Minat dan Bakat**. **PPDB** adalah penerimaan peserta didik baru. Jangan memakai PMB untuk penerimaan.
-- Goal mencakup Pendampingan & Konseling di Academic & Boarding, asesmen digital, RPL dan layanan, janji, kasus/rujukan, mediasi/home visit, buku pribadi lintas modul, laporan konseling, tracer alumni, dan asesmen pertumbuhan/gigi UKS.
+- Goal mencakup Counseling di Academic & Boarding, asesmen digital, RPL dan layanan, janji, kasus/rujukan, mediasi/home visit, buku pribadi lintas modul, laporan konseling, tracer alumni, dan asesmen pertumbuhan/gigi UKS.
 - Feature flag runtime konseling tetap fail-closed; migrasi skema tidak mengaktifkan fitur.
 
 ## Source dan database
@@ -67,7 +67,7 @@ Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrom
 
 ## Addendum — Counseling sebagai modul mandiri, 2 Januari 2027
 
-- Keputusan pengguna: Pendampingan & Konseling ditempatkan sebagai modul utama di grup **Academic & Boarding**, sejajar dengan Boarding dan Academic, karena cakupannya juga melayani kebutuhan akademik.
+- Keputusan pengguna: Counseling ditempatkan sebagai modul utama di grup **Academic & Boarding**, sejajar dengan Boarding dan Academic, karena cakupannya juga melayani kebutuhan akademik.
 - `counseling` kini menjadi `ModuleId` tersendiri. Sidebar dan route guard memakai akses modul Counseling, bukan akses modul Boarding. Izin tab, tindakan, dan data konseling tetap rinci; ID izin historis `boarding.*counseling*` dipertahankan agar override tersimpan dan pemeriksaan endpoint tidak putus, tetapi dievaluasi terhadap akses modul Counseling.
 - Flag runtime konseling tetap fail-closed. Perubahan ini hanya memisahkan navigasi dan kontrol akses modul; tidak mengaktifkan layanan atau mengubah database/data aplikasi.
 - Pemeriksaan MCP terbaru menunjukkan VQE **355/355** sampai `20271009000000`; PTSAS tetap baca-saja **352/355** sampai `20271006000000`. Tiga migration source terakhir belum diterapkan ke Production.
@@ -85,7 +85,7 @@ Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrom
 
 ## Addendum — menu dan evaluasi LAISSEG, 2 Januari 2027
 
-- Sidebar menampilkan **Pendampingan & Konseling** sebagai modul utama di grup **Academic & Boarding**, sejajar dengan **Boarding** dan **Academic**. Route serta izin modul menggunakan `counseling`; fungsi dan izin rinci yang telah ada dipertahankan.
+- Sidebar menampilkan **Counseling** sebagai modul utama di grup **Academic & Boarding**, sejajar dengan **Boarding** dan **Academic**. Route serta izin modul menggunakan `counseling`; fungsi dan izin rinci yang telah ada dipertahankan.
 - Formulir asesmen sekarang menyediakan template **Evaluasi Proses & Hasil (LAISSEG)** untuk survei tindak lanjut terstruktur: jenis layanan, jarak waktu evaluasi, kepuasan, dampak yang dirasakan, pemahaman langkah dukungan, dan kebutuhan tindak lanjut. Template memakai pilihan terstruktur dan laporan agregat yang sama, tanpa meminta narasi rahasia konseling.
 - Verifikasi lokal pada head sebelum addendum: `npm run test:counseling-assessment-privacy`, `npm run lint`, dan `npm run build` lulus. Build selesai dengan peringatan ukuran chunk PDF dan anotasi pihak ketiga Zod.
 - Pembaruan ini hanya source/UI dan tes; tidak mengubah feature flag, data live, maupun schema Production. CI PR perlu berjalan ulang setelah commit baru.
