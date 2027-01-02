@@ -53,3 +53,12 @@ Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrom
 3. Untuk migrasi Production, siapkan fresh encrypted backup dan rehearsal pemulihan dari kondisi Production terkini. Dashboard PTSAS Free tidak menyediakan backup terjadwal; tool dump resmi Supabase memerlukan Docker. Jangan mengaktifkan `read_only=false` atau melewati gate keamanan tanpa izin eksplisit.
 4. Setelah PR siap, merge source dan deploy ke Hostinger staging sesuai instruksi pengguna. Verifikasi build/start dan konfigurasi staging tanpa menyalakan runtime counseling sebelum UAT dan kunci operasional terbukti. Production deployment tidak dilakukan otomatis oleh merge.
 5. Integrasi Midtrans tersedia; Xendit dan BSI VA belum diimplementasikan. Catat sebagai gap terpisah sebelum menyatakan semua konfigurasi gateway pengguna terpenuhi.
+
+## Addendum — aturan kohor PMB dan inventaris source, 2 Januari 2027
+
+- Keputusan domain yang dikonfirmasi: PMB adalah **Penelusuran Minat dan Bakat bagi siswa/santri aktif**, untuk memetakan minat studi lanjut—termasuk universitas dan program studi. Alumni tidak masuk kohor asesmen PMB; hasil alumni tetap melalui tracer study. PPDB tetap proses penerimaan peserta baru.
+- Source migration `20271009000000_counseling_assessments_require_active_students.sql` memperketat roster, assignment, dan akses jawaban santri ke status `active` atau `aktif`. Status alumni dan status yang tidak dikenal ditolak. Tidak ada perubahan pada tabel, data, atau flag runtime.
+- Tes pgTAP kini mencakup status aktif, variasi `Aktif`, alumni, dan status tidak dikenal. `npm run test:counseling-assessment-privacy` lulus.
+- Inventaris baca-saja terkini: 355 migration source; VQE 354 versi sampai `20271008000000` (satu migration source terbaru tertunda); PTSAS 352 versi sampai `20271006000000` (tiga migration source tertunda: `20271007000000`, `20271008000000`, dan `20271009000000`). Tidak ada perubahan live pada PTSAS.
+- Fixture replay historis r134 diperbarui untuk menyertakan migration source baru. Angka 355/255 di fixture adalah simulasi terhadap ledger snapshot 15 Desember, bukan pembacaan ledger live atau bukti kesiapan cutover; refresh dengan metadata aktual sebelum promosi.
+- Rehearsal cutover, strict sequence, migration preflight, migration inventory, PMB privacy tests, dan lint lulus lokal setelah pembaruan. Workflow GitHub dari head sebelum pembaruan fixture masih berjalan/gagal karena manifest lama; CI perlu dijalankan ulang pada head baru.
