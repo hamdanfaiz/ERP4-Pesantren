@@ -39,6 +39,8 @@ export function xenditConfigs(): XenditConfig[] {
     if (typeof row.production !== "boolean" || !secretString(row.secretKey) || !secretString(row.callbackToken) ||
         typeof row.tenantId !== "string" || !uuidPattern.test(row.tenantId.trim()) ||
         typeof row.displayName !== "string" || row.displayName.trim().length < 2 || row.displayName.trim().length > 100) return [];
+    const requiredKeyPrefix = row.production ? "xnd_production_" : "xnd_development_";
+    if (!row.secretKey.trim().startsWith(requiredKeyPrefix)) return [];
     const config = {
       production: row.production,
       secretKey: row.secretKey.trim(),

@@ -149,7 +149,7 @@ async function main() {
   const xenditEnv = { ...process.env }, xenditFetch = globalThis.fetch;
   const xenditTenant = "22222222-2222-4222-8222-222222222222";
   const xenditOrder = "ERP4-0123456789abcdef0123456789abcdef";
-  const xenditConfigValue = { tenantId: xenditTenant, secretKey: "xnd_test_server_secret", callbackToken: "callback-secret-test",
+  const xenditConfigValue = { tenantId: xenditTenant, secretKey: "xnd_development_test_server_secret", callbackToken: "callback-secret-test",
     displayName: "Pesantren Uji", production: false };
   const bsiResponse = { payment_request_id: "pr-test-12345678", reference_id: xenditOrder, currency: "IDR", request_amount: 100000,
     channel_code: "BSI_VIRTUAL_ACCOUNT", status: "REQUIRES_ACTION",
@@ -199,7 +199,9 @@ async function main() {
     process.env.XENDIT_TENANT_CONFIGS_JSON = JSON.stringify([{ ...xenditConfigValue, production: true }]);
     assert.equal(xenditConfigs().length, 0, "Xendit production requires a separate enable gate");
     process.env.XENDIT_ALLOW_PRODUCTION = "true";
-    assert.equal(xenditConfigs().length, 1, "Xendit production is available only after its explicit server gate");
+    assert.equal(xenditConfigs().length, 0, "a development key cannot be used as a production merchant");
+    process.env.XENDIT_TENANT_CONFIGS_JSON = JSON.stringify([{ ...xenditConfigValue, secretKey: "xnd_production_synthetic_key", production: true }]);
+    assert.equal(xenditConfigs().length, 1, "a production Xendit key still requires the explicit server gate");
     process.env.XENDIT_ALLOW_PRODUCTION = "false";
     process.env.XENDIT_TENANT_CONFIGS_JSON = JSON.stringify([xenditConfigValue]);
     process.env.SUPABASE_URL = "https://database.example.invalid";

@@ -33,6 +33,8 @@ Xendit memakai:
 - `XENDIT_TENANT_CONFIGS_JSON` berisi array objek server-side dengan `tenantId`, `secretKey`, `callbackToken`, `displayName`, dan boolean `production`
 - `XENDIT_ALLOW_PRODUCTION=true` hanya untuk konfigurasi merchant live setelah persetujuan rilis
 
+Konfigurasi `production=false` menerima secret key berprefix `xnd_development_`, sedangkan `production=true` menerima `xnd_production_` dan tetap memerlukan gate server `XENDIT_ALLOW_PRODUCTION=true`. Prefix dan gate ini mencegah salah konfigurasi mode test/live.
+
 Contoh bentuk konfigurasi tanpa kredensial:
 
 ```json
