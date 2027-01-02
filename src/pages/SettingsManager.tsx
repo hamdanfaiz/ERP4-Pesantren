@@ -670,7 +670,7 @@ export function SettingsManager() {
                     <Database className="w-5 h-5 text-indigo-400" /> Integrasi Komunikasi Otomatis
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Status ini hanya membaca konfigurasi server tanpa menampilkan API key atau kata sandi. Email pengumuman dan tagihan tetap dikirim melalui antrean server; halaman ini hanya menampilkan status konfigurasi.
+                    Email pengumuman dan tagihan memakai layanan yang disiapkan untuk pesantren ini. Status di bawah menunjukkan kesiapan layanan; halaman ini tidak mengirim pesan atau menerima pembayaran.
                   </p>
                 </div>
 
@@ -696,8 +696,8 @@ export function SettingsManager() {
                 </div>
 
                 <section className="space-y-3" aria-busy={integrationStatusLoading}>
-                  <div><h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Status layanan server</h3>
-                    <p className="mt-1 text-xs text-slate-500">Rahasia koneksi dikelola di environment server. Halaman ini hanya menampilkan status konfigurasi untuk pesantren aktif.</p></div>
+                  <div><h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Kesiapan layanan</h3>
+                    <p className="mt-1 text-xs text-slate-500">Informasi keamanan tidak ditampilkan di halaman ini. Status mengikuti pesantren yang sedang dipilih.</p></div>
                   {integrationStatusError && <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-100">{integrationStatusError}</div>}
                   {integrationStatusLoading && <p role="status" className="text-sm text-slate-500">Memeriksa konfigurasi…</p>}
                   {integrationStatus && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -708,7 +708,7 @@ export function SettingsManager() {
                     <IntegrationStatusCard title="Virtual Account Xendit" provider="Integrasi belum tersedia" configured={false} />
                     <IntegrationStatusCard title="Virtual Account BSI" provider="Integrasi belum tersedia" configured={false} />
                   </div>}
-                  <p className="text-xs text-slate-500">Status belum dikonfigurasi berarti layanan tetap tidak mengirim pesan atau menerima pembayaran. Jangan menempelkan secret ke formulir browser.</p>
+                  <p className="text-xs text-slate-500">Layanan yang belum dikonfigurasi belum dapat digunakan untuk pengiriman atau pembayaran. Status terkonfigurasi tidak menjamin setiap transaksi berhasil.</p>
                 </section>
 
               </div>
@@ -880,7 +880,7 @@ function IntegrationStatusCard({ title, provider, configured }: { title: string;
   return <article className="rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
     <div className="flex items-start justify-between gap-3"><div><h4 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{title}</h4><p className="mt-1 text-xs text-slate-500">{provider}</p></div>
       <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${unavailable ? "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300" : configured ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200"}`}>
-        {unavailable ? "Belum tersedia" : configured ? "Siap di server" : "Belum dikonfigurasi"}
+        {unavailable ? "Belum tersedia" : configured ? "Terkonfigurasi" : "Belum dikonfigurasi"}
       </span>
     </div>
   </article>;
