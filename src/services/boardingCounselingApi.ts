@@ -85,6 +85,16 @@ export type BoardingCounselingAccessEvent = {
   actorName: string;
   createdAt: string;
 };
+export type BoardingCounselingMediationBap = {
+  id: string;
+  recordedByName: string;
+  sessionOn: string;
+  outcomeCode: "agreement" | "follow_up" | "referred" | "unresolved";
+  followUpOn: string | null;
+  note: string;
+  createdAt: string;
+  participants: Array<{ sessionId: string; studentId: string; studentName: string }>;
+};
 export type BoardingCounselingSnapshot = {
   sessions: BoardingCounselingSession[];
   students: BoardingCounselingStudent[];
@@ -113,6 +123,23 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export function listSupabaseBoardingCounseling() {
   return request<BoardingCounselingSnapshot>("/api/boarding/counseling");
+}
+
+export function listSupabaseBoardingCounselingMediationBaps() {
+  return request<{ baps: BoardingCounselingMediationBap[] }>("/api/boarding/counseling/mediation-baps");
+}
+
+export function createSupabaseBoardingCounselingMediationBap(input: {
+  clientRequestId: string;
+  sessionIds: string[];
+  sessionOn: string;
+  outcomeCode: BoardingCounselingMediationBap["outcomeCode"];
+  followUpOn: string | null;
+  note: string;
+}) {
+  return request<{ mediationBapId: string; alreadyApplied: boolean }>("/api/boarding/counseling/mediation-baps", {
+    method: "POST", body: JSON.stringify(input),
+  });
 }
 
 export function listSupabaseBoardingCounselingStudents() {

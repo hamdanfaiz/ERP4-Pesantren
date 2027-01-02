@@ -1,5 +1,5 @@
 import React, { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Check, Download, LockKeyhole, Paperclip, Plus, Printer, RotateCcw, Settings2, UsersRound, X } from "lucide-react";
+import { Check, Download, FileText, LockKeyhole, Paperclip, Plus, Printer, RotateCcw, Settings2, UsersRound, X } from "lucide-react";
 import { ERPEmptyState, ERPErrorState, ERPLoadingState, ERPNotice } from "../components/ERPDesignSystem";
 import { useAuth } from "../contexts/AuthContext";
 import { formatTenantDateTime, normalizeTenantTimeZone, tenantCurrentDateTimeInput, tenantDate, tenantDateTimeInputValue, tenantLocalDateTime, tenantLocalDateTimeToIso } from "../lib/tenantTimeZone";
@@ -14,12 +14,14 @@ import {
   BoardingCounselingHttpError,
   createSupabaseBoardingCounselingConsentRequest,
   createSupabaseBoardingCounseling,
+  createSupabaseBoardingCounselingMediationBap,
   auditSupabaseBoardingCounselingOutputRequest,
   appendSupabaseBoardingCounselingCorrection,
   downloadSupabaseBoardingCounselingAttachment,
   listSupabaseBoardingCounselingAttachments,
   listSupabaseBoardingCounselorCandidates,
   listSupabaseBoardingCounseling,
+  listSupabaseBoardingCounselingMediationBaps,
   listSupabaseBoardingCounselingAccessReviews,
   listSupabaseBoardingCounselingAccessEvents,
   listSupabaseBoardingCounselingCorrections,
@@ -37,6 +39,8 @@ import {
   type BoardingCounselingAccessEvent,
   type BoardingCounselingCorrection,
   type BoardingCounselingConsentRequest,
+  type BoardingCounselingMediationBap,
+  type BoardingCounselingSession,
   type BoardingCounselingSnapshot,
 } from "../services/boardingCounselingApi";
 
@@ -54,6 +58,8 @@ const COUNSELING_EVENT_LABELS: Record<string, string> = {
   counseling_summary_published: "Ringkasan konseling diterbitkan",
   counseling_summary_revoked: "Publikasi ringkasan dicabut",
   counseling_summary_read: "Ringkasan konseling dibaca",
+  mediation_bap_recorded: "Berita acara mediasi dicatat",
+  mediation_bap_read: "Berita acara mediasi dibaca",
 };
 const today = (timeZone: string) => tenantDate(new Date(), timeZone);
 const dateLabel = (value: string) => {
@@ -387,6 +393,136 @@ function csvCell(value: string) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
+const MEDIATION_BAP_OUTCOMES: Array<[BoardingCounselingMediationBap["outcomeCode"], string]> = [
+  ["agreement", "Kesepakatan tercapai"], ["follow_up", "Perlu tindak lanjut"],
+  ["referred", "Dirujuk"], ["unresolved", "Belum terselesaikan"],
+];
+
+function CounselingMediationBapPanel({ sessions }: { sessions: BoardingCounselingSession[] }) {
+  const [baps, setBaps] = useState<BoardingCounselingMediationBap[]>([]);
+  const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
+  const [outcomeCode, setOutcomeCode] = useState<BoardingCounselingMediationBap["outcomeCode"]>("agreement");
+  const [followUpOn, setFollowUpOn] = useState("");
+  const [note, setNote] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const requestId = useRef<string | null>(null);
+  const byteLength = new TextEncoder().encode(note.trim()).length;
+  const selected = sessions.filter((session) => selectedSessionIds.includes(session.id));
+  const selectedDate = selected[0]?.sessionOn || "";
+  const usedSessionIds = new Set(baps.flatMap((bap) => bap.participants.map((participant) => participant.sessionId)));
+  const mediationSessions = sessions.filter((session) => session.serviceKind === "mediation")
+    .sort((a, b) => b.sessionOn.localeCompare(a.sessionOn) || a.studentName.localeCompare(b.studentName));
+
+  const refresh = useCallback(async () => {
+    setError("");
+    try { setBaps((await listSupabaseBoardingCounselingMediationBaps()).baps); }
+    catch (cause) { setError(toERPUserMessage(cause, "Berita acara mediasi belum dapat dimuat.")); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const toggleSession = (session: BoardingCounselingSession, checked: boolean) => {
+    requestId.current = null;
+    setError(""); setNotice("");
+    if (!checked) {
+      setSelectedSessionIds((current) => current.filter((id) => id !== session.id));
+      return;
+    }
+    if (usedSessionIds.has(session.id)) return;
+    if (selectedDate && session.sessionOn !== selectedDate) {
+      setError("Sesi yang dipilih harus berasal dari tanggal mediasi yang sama.");
+      return;
+    }
+    if (selected.some((item) => item.studentId === session.studentId)) {
+      setError("Pilih satu sesi untuk setiap Santri yang berbeda.");
+      return;
+    }
+    setSelectedSessionIds((current) => [...current, session.id]);
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (selected.length < 2 || selected.length > 12 || !selectedDate || !note.trim() || byteLength > 5000) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      requestId.current ||= crypto.randomUUID();
+      const result = await createSupabaseBoardingCounselingMediationBap({
+        clientRequestId: requestId.current, sessionIds: selected.map((session) => session.id),
+        sessionOn: selectedDate, outcomeCode, followUpOn: followUpOn || null, note: note.trim(),
+      });
+      requestId.current = null;
+      setSelectedSessionIds([]); setFollowUpOn(""); setNote("");
+      setNotice(result.alreadyApplied ? "Berita acara ini sudah pernah tersimpan." : "Berita acara mediasi tersimpan.");
+      await refresh();
+    } catch (cause) {
+      if (cause instanceof BoardingCounselingHttpError && cause.status < 500) requestId.current = null;
+      setError(toERPUserMessage(cause, "Berita acara mediasi belum dapat disimpan."));
+    }
+    finally { setSaving(false); }
+  };
+
+  return <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900" aria-labelledby="counseling-mediation-bap-title">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h2 id="counseling-mediation-bap-title" className="flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-slate-100">
+        <FileText className="h-5 w-5 text-emerald-700 dark:text-emerald-300" />Berita acara mediasi antarsantri</h2>
+        <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">BAP menggabungkan sesi mediasi yang telah memiliki persetujuan tersendiri. Catatan individual tetap terpisah; BAP hanya dapat dibaca oleh konselor yang berwenang pada semua kasus peserta serta Admin/SuperAdmin berizin.</p></div>
+      <button type="button" onClick={() => void refresh()} disabled={loading || saving}
+        className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-white/15">Muat ulang BAP</button>
+    </div>
+    {error && <ERPNotice tone="error">{error}</ERPNotice>}
+    {notice && <ERPNotice tone="success">{notice}</ERPNotice>}
+    <form onSubmit={(event) => void submit(event)} className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-white/10">
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold">Pilih sesi yang disetujui · 2–12 Santri · tanggal sama</legend>
+        {mediationSessions.length ? <div className="grid gap-2 sm:grid-cols-2">
+          {mediationSessions.map((session) => {
+            const used = usedSessionIds.has(session.id);
+            const dateMismatch = Boolean(selectedDate && session.sessionOn !== selectedDate);
+            const duplicateStudent = selected.some((item) => item.studentId === session.studentId && item.id !== session.id);
+            return <label key={session.id} className={`flex items-start gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-white/10 ${used ? "opacity-60" : ""}`}>
+              <input type="checkbox" checked={selectedSessionIds.includes(session.id)} disabled={used || dateMismatch || duplicateStudent || saving}
+                onChange={(event) => toggleSession(session, event.target.checked)} />
+              <span><strong>{session.studentName}</strong><span className="block text-xs text-slate-500">{dateLabel(session.sessionOn)} · {session.counselorName}{used ? " · sudah tercatat di BAP" : ""}</span></span>
+            </label>;
+          })}
+        </div> : <p className="text-sm text-slate-500">Belum ada sesi mediasi yang dapat Anda baca.</p>}
+      </fieldset>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="space-y-1 text-sm font-medium">Hasil
+          <select className={fieldClass} value={outcomeCode} onChange={(event) => { requestId.current = null; setOutcomeCode(event.target.value as BoardingCounselingMediationBap["outcomeCode"]); }}>
+            {MEDIATION_BAP_OUTCOMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="space-y-1 text-sm font-medium">Tanggal tindak lanjut (opsional)
+          <input className={fieldClass} type="date" min={selectedDate || undefined} value={followUpOn} onChange={(event) => { requestId.current = null; setFollowUpOn(event.target.value); }} />
+        </label>
+      </div>
+      <label className="block space-y-1 text-sm font-medium">Isi berita acara
+        <textarea className={fieldClass} rows={4} maxLength={5000} required value={note} onChange={(event) => { requestId.current = null; setNote(event.target.value); }} placeholder="Catat kesepakatan bersama dan langkah tindak lanjut. Hindari rincian konseling individual yang tidak diperlukan." />
+        <span className="block text-xs font-normal text-slate-500">{byteLength.toLocaleString("id-ID")} / 5.000 byte UTF-8 · dienkripsi saat disimpan · tidak dibagikan ke portal Santri/Wali.</span>
+      </label>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs text-slate-500">{selected.length} sesi dipilih</span>
+        <button type="submit" disabled={saving || selected.length < 2 || selected.length > 12 || !selectedDate || !note.trim() || byteLength > 5000 || Boolean(followUpOn && followUpOn < selectedDate)}
+          className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Menyimpan…" : "Simpan BAP"}</button>
+      </div>
+    </form>
+    <div className="space-y-2">
+      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">BAP tersimpan</h3>
+      {loading ? <p role="status" className="text-sm text-slate-500">Memuat berita acara…</p>
+        : baps.length ? baps.map((bap) => <details key={bap.id} className="rounded-lg border border-slate-200 px-3 py-2 dark:border-white/10">
+          <summary className="cursor-pointer text-sm font-semibold">{dateLabel(bap.sessionOn)} · {MEDIATION_BAP_OUTCOMES.find(([value]) => value === bap.outcomeCode)?.[1] || bap.outcomeCode} · {bap.participants.map((participant) => participant.studentName).join(", ")}</summary>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6">{bap.note}</p>
+          <p className="mt-2 text-xs text-slate-500">Dicatat oleh {bap.recordedByName}{bap.followUpOn ? ` · Tindak lanjut ${dateLabel(bap.followUpOn)}` : ""}</p>
+        </details>) : !error && <p className="text-sm text-slate-500">Belum ada berita acara mediasi.</p>}
+    </div>
+  </section>;
+}
+
 export function SupabaseBoardingCounselingManager() {
   const { role, user } = useAuth();
   const timeZone = normalizeTenantTimeZone(user?.tenantTimeZone);
@@ -686,6 +822,7 @@ export function SupabaseBoardingCounselingManager() {
     {notice && <ERPNotice tone="success">{notice}</ERPNotice>}
     {error && <ERPNotice tone="error">{error}</ERPNotice>}
     <CounselingAccessReviewPanel canReview={canReviewCounselingAccess} />
+    {canRecord && <CounselingMediationBapPanel sessions={snapshot?.sessions || []} />}
 
     <section className="space-y-3" aria-labelledby="counseling-requests-title">
       <div className="flex flex-wrap items-center justify-between gap-2">

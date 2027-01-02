@@ -62,6 +62,16 @@ export type BoardingCounselingAccessEvent = {
   actorName: string;
   createdAt: string;
 };
+export type BoardingCounselingMediationBap = {
+  id: string;
+  recordedByName: string;
+  sessionOn: string;
+  outcomeCode: "agreement" | "follow_up" | "referred" | "unresolved";
+  followUpOn: string | null;
+  note: string;
+  createdAt: string;
+  participants: Array<{ sessionId: string; studentId: string; studentName: string }>;
+};
 export type BoardingCounselingStudent = { id: string; name: string };
 export type BoardingCounselingCounselor = { userId: string; name: string };
 export type BoardingCounselingSnapshot = {
@@ -718,6 +728,90 @@ export async function createSupabaseBoardingCounseling(actor: BoardingCounseling
   });
   if (!result || result.success !== true) throw new SupabaseOnboardingError(503, "Catatan sesi konseling belum tersimpan.");
   return { sessionId: String(result.sessionId || ""), alreadyApplied: Boolean(result.alreadyApplied) };
+}
+
+export async function listSupabaseBoardingCounselingMediationBaps(actor: BoardingCounselingActor) {
+  const role = actorRole(actor);
+  const tenantId = requiredUuid(actor.tenantId, "Tenant");
+  const actorId = requiredUuid(actor.uid, "Akun");
+  if (!["admin", "super_admin", "ustadz"].includes(role)) {
+    throw new SupabaseOnboardingError(403, "Role ini tidak dapat membaca berita acara mediasi.");
+  }
+  const rows = await supabaseRequest("/rest/v1/rpc/list_boarding_counseling_mediation_baps", {
+    p_tenant_id: tenantId, p_actor_user_id: actorId, p_expected_role: role,
+  });
+  if (!Array.isArray(rows)) throw new SupabaseOnboardingError(503, "Berita acara mediasi belum dapat dimuat.");
+  return (rows as JsonObject[]).map((row): BoardingCounselingMediationBap => {
+    const participants = Array.isArray(row.participants) ? row.participants.map((item) => {
+      const participant = item && typeof item === "object" && !Array.isArray(item) ? item as JsonObject : {};
+      return {
+        sessionId: String(participant.sessionId || ""),
+        studentId: String(participant.studentId || ""),
+        studentName: String(participant.studentName || "").trim(),
+      };
+    }) : [];
+    const outcomeCode = String(row.outcome_code || "");
+    if (!UUID_PATTERN.test(String(row.mediation_bap_id || ""))
+      || !["agreement", "follow_up", "referred", "unresolved"].includes(outcomeCode)
+      || participants.length < 2 || participants.length > 12
+      || participants.some((participant) => !UUID_PATTERN.test(participant.sessionId)
+        || !UUID_PATTERN.test(participant.studentId) || !participant.studentName)) {
+      throw new SupabaseOnboardingError(503, "Berita acara mediasi tersimpan dalam format yang tidak valid.");
+    }
+    return {
+      id: String(row.mediation_bap_id),
+      recordedByName: String(row.recorded_by_name || "Konselor").trim(),
+      sessionOn: String(row.session_on || ""),
+      outcomeCode: outcomeCode as BoardingCounselingMediationBap["outcomeCode"],
+      followUpOn: row.follow_up_on ? String(row.follow_up_on) : null,
+      note: decryptBoardingCounselingNote(row.note_ciphertext),
+      createdAt: String(row.created_at || ""),
+      participants,
+    };
+  });
+}
+
+export async function createSupabaseBoardingCounselingMediationBap(actor: BoardingCounselingActor, value: unknown) {
+  const role = actorRole(actor);
+  const tenantId = requiredUuid(actor.tenantId, "Tenant");
+  const actorId = requiredUuid(actor.uid, "Akun");
+  if (!["admin", "super_admin", "ustadz"].includes(role) || !value || typeof value !== "object" || Array.isArray(value)) {
+    throw new SupabaseOnboardingError(400, "Data berita acara mediasi tidak valid.");
+  }
+  const input = value as JsonObject;
+  const clientRequestId = requiredUuid(input.clientRequestId, "ID permintaan");
+  if (!Array.isArray(input.sessionIds) || input.sessionIds.length < 2 || input.sessionIds.length > 12) {
+    throw new SupabaseOnboardingError(400, "Pilih dua sampai dua belas sesi mediasi.");
+  }
+  const sessionIds = input.sessionIds.map((item) => requiredUuid(item, "Sesi mediasi")).sort();
+  if (new Set(sessionIds).size !== sessionIds.length) {
+    throw new SupabaseOnboardingError(400, "Sesi mediasi yang sama tidak boleh dipilih dua kali.");
+  }
+  const sessionOn = requiredDate(input.sessionOn, "Tanggal berita acara");
+  const followUpOn = input.followUpOn == null || input.followUpOn === "" ? null : requiredDate(input.followUpOn, "Tanggal tindak lanjut");
+  const outcomeCode = String(input.outcomeCode || "").trim();
+  const note = typeof input.note === "string" ? input.note.trim() : "";
+  if (!["agreement", "follow_up", "referred", "unresolved"].includes(outcomeCode)
+    || !note || Buffer.byteLength(note, "utf8") > 5000 || (followUpOn && followUpOn < sessionOn)) {
+    throw new SupabaseOnboardingError(400, "Hasil, catatan, atau tanggal tindak lanjut berita acara belum valid.");
+  }
+  const fingerprint = payloadFingerprint({ tenantId, actorId, sessionIds, sessionOn, outcomeCode, followUpOn, note });
+  const result = await supabaseRequest("/rest/v1/rpc/create_boarding_counseling_mediation_bap", {
+    p_tenant_id: tenantId,
+    p_actor_user_id: actorId,
+    p_expected_role: role,
+    p_session_ids: sessionIds,
+    p_session_on: sessionOn,
+    p_outcome_code: outcomeCode,
+    p_follow_up_on: followUpOn,
+    p_note_ciphertext: encryptBoardingCounselingNote(note),
+    p_payload_fingerprint: fingerprint,
+    p_client_request_id: clientRequestId,
+  });
+  if (!result || result.success !== true || !UUID_PATTERN.test(String(result.mediationBapId || ""))) {
+    throw new SupabaseOnboardingError(503, "Berita acara mediasi belum dapat disimpan.");
+  }
+  return { mediationBapId: String(result.mediationBapId), alreadyApplied: result.alreadyApplied === true };
 }
 
 function decryptCounselingCorrection(value: unknown) {
