@@ -80,7 +80,7 @@ export function FinancePaymentGateway({ bills, locked }: { bills: Bill[]; locked
     </section>
     <section className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
       <h3 className="font-semibold">Pembayaran {provider === "xendit" ? "Xendit · Virtual Account BSI" : "Midtrans"}</h3>
-      {available && !available.enabled && <p className="text-sm text-slate-500">Gateway belum dikonfigurasi pada server.</p>}
+      {available && !available.enabled && <p className="text-sm text-slate-500">Layanan pembayaran belum siap digunakan.</p>}
       {available?.enabled && available.providers[provider]?.enabled && <>
         <p className="text-sm text-slate-500">{available.providers[provider].environment === "sandbox" ? "Sandbox · tidak memposting pelunasan." : "Produksi · pelunasan terverifikasi dicatat ke buku keuangan."}</p>
         <div className="flex flex-wrap gap-2">

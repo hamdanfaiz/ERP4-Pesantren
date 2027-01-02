@@ -670,7 +670,7 @@ export function SettingsManager() {
                     <Database className="w-5 h-5 text-indigo-400" /> Integrasi Komunikasi Otomatis
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Atur alamat layanan WhatsApp untuk pesantren ini. API key email dan pembayaran tetap berada di environment server; halaman ini hanya menampilkan status tanpa membuka rahasia.
+                    Atur alamat layanan WhatsApp pesantren dan lihat kesiapan layanan komunikasi serta pembayaran pada bagian ini.
                   </p>
                 </div>
 
