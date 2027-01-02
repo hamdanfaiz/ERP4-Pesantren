@@ -74,3 +74,11 @@ Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrom
 - `npm run lint` dan `npm run build` lulus setelah perubahan modul mandiri. Build menampilkan peringatan Rollup dari anotasi pustaka pihak ketiga dan ukuran chunk; build selesai sukses.
 - Perubahan didorong ke PR #643 pada head `b6c4955af1b671c425b944996e11125a561afbc6`. Workflow `Supabase database tests` dan `PTSAS migration replay diagnostic` sedang berjalan; cek ulang keduanya serta Hostinger preview sebelum UAT atau merge.
 - Data ledger 354/355 dan status CI historis pada addendum sebelumnya adalah snapshot saat itu; status terbaru di atas menggantikannya.
+
+## Addendum — batas modul Counseling di PostgreSQL, 2 Januari 2027
+
+- Migrasi source `20271010000000_counseling_module_role_ceiling.sql` memperbarui helper `private.has_module_access` agar Counseling menjadi modul mandiri untuk Admin, Ustadz, Santri, Wali Santri, dan SuperAdmin. Pegawai tetap tidak mendapat akses default. Tidak menambah tabel atau mengubah data aplikasi.
+- ID granular lama `boarding.*counseling*` dipertahankan untuk kompatibilitas; evaluasi modul induknya kini memakai `counseling`. Pembatasan per tab, tindakan, dan data tetap wajib.
+- Inventaris sebelum migrasi baru diterapkan: VQE **355/356** dan PTSAS **352/356**. Migrasi 20271010000000 baru ada di source dan belum diterapkan ke proyek live.
+- Lulus lokal: RBAC permissions, counseling assessment privacy, migration preflight, migration inventory, dan TypeScript lint. Build sebelumnya pada commit UI Counseling lulus; peringatan Rollup berasal dari pustaka pihak ketiga.
+- Flag Counseling tetap fail-closed. PTSAS tidak diubah; rencana migrasi Production tetap menunggu backup/restore terkini yang terbukti.

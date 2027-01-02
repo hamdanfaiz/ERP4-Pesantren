@@ -36,15 +36,18 @@ import { COUNSELING_CONSENT_TEXT_VERSION, counselingConsentDisclosure } from "..
 
 const academicBoardingMenu = MENU_GROUPS.find((group) => group.label === "Academic & Boarding");
 assert.ok(academicBoardingMenu?.items.some((item) => item.id === "counseling"), "Counseling is a first-class navigation item under Academic & Boarding");
-assert.equal(canOpenCounseling("Admin", { boarding: true, "boarding.tab.counseling": true }), true, "Admin can open the counseling surface when the confidential tab is explicitly allowed");
-assert.equal(canOpenCounseling("Admin", { boarding: false, "boarding.tab.counseling": true }), false, "the counseling surface remains blocked when its parent module is disabled");
-assert.equal(canOpenCounseling("Ustadz", { boarding: true }), false, "counselor access remains explicit per account");
-assert.equal(canOpenCounseling("Santri", { boarding: true, "boarding.tab.counseling-consent": true }), true, "students can open only their consent and selected-summary surface");
-assert.equal(canOpenCounseling("Santri", { boarding: true, "boarding.tab.counseling-interest": true }), true, "students can open their assigned interest and talent assessment surface");
-assert.equal(canOpenCounseling("Admin", { boarding: true, "boarding.tab.counseling-programs": true }), true, "Admin can open RPL and group services independently from private case notes");
-assert.equal(canOpenCounseling("Santri", { boarding: true, "boarding.tab.counseling-appointments": true }), true, "students can open only the appointment surface when explicitly allowed");
-assert.equal(canOpenCounseling("Walisantri", { boarding: true, "boarding.tab.counseling-appointments": true }), true, "guardians can open the appointment surface when explicitly allowed");
-assert.equal(canOpenCounseling("Santri", { boarding: true, "boarding.tab.counseling": true }), false, "student access to raw counseling remains separate from assessments");
+assert.equal(academicBoardingMenu?.items.findIndex((item) => item.id === "counseling"), academicBoardingMenu?.items.findIndex((item) => item.id === "boarding") + 1, "Counseling is a sibling immediately after Boarding in Academic & Boarding");
+assert.ok(ALL_SYSTEM_MODULE_IDS.includes("counseling"), "Counseling has a first-class module identity");
+assert.ok(ALL_MODULE_LIST.some((item) => item.id === "counseling"), "Counseling appears in module access settings");
+assert.equal(isModuleAccessible("Admin", "counseling", { boarding: false }), true, "a Boarding restriction does not remove Counseling access");
+assert.equal(isModuleAccessible("Admin", "boarding", { counseling: false }), true, "a Counseling restriction does not remove Boarding access");
+assert.equal(canOpenCounseling("Admin", { boarding: false }), true, "Admin can open the independent Counseling module without Boarding access");
+assert.equal(canOpenCounseling("Admin", { counseling: false }), false, "an explicit Counseling module restriction closes Counseling");
+assert.equal(canOpenCounseling("Ustadz", { counseling: true }), true, "the Ustadz module baseline can open Counseling");
+assert.equal(canOpenCounseling("Santri", { counseling: true }), true, "the student module baseline can open Counseling");
+assert.equal(canOpenCounseling("Walisantri", { counseling: true }), true, "the guardian module baseline can open Counseling");
+assert.equal(isRolePermissionAllowed("Admin", "boarding.tab.counseling", { counseling: true, boarding: false, "boarding.tab.counseling": true }), true, "legacy granular Counseling permissions resolve against the Counseling module, not Boarding");
+assert.equal(isRolePermissionAllowed("Santri", "boarding.tab.counseling", { counseling: true, "boarding.tab.counseling": true }), false, "student access to raw counseling remains separate from assessment surfaces");
 const counselingLifecyclePermissions = ["boarding.tab.counseling-cases", "boarding.action.read-counseling-case-status", "boarding.action.manage-counseling-case-status",
   "boarding.tab.counseling-referrals", "boarding.action.submit-counseling-referral", "boarding.action.read-counseling-referrals",
   "boarding.action.manage-counseling-referrals", "boarding.action.assign-counseling-referrals", "boarding.field.counseling-case-status",
@@ -371,7 +374,9 @@ for (const role of rbacMatrixRoles) {
   const allEligibleGrants = { ...allModuleGrants, ...allFeatureGrants };
 
   for (const permissionId of rbacMatrixPermissionIds) {
-    const moduleId = permissionId.split(".")[0] as ModuleId;
+    const moduleId = permissionId.startsWith("boarding.") && permissionId.includes("counseling")
+      ? "counseling"
+      : permissionId.split(".")[0] as ModuleId;
     const assignable = isRolePermissionAssignable(role, permissionId);
     const overridable = overridableIds.has(permissionId);
     const expectedWithAllEligibleGrants = assignable && (role !== "Pegawai" || overridable);
@@ -2159,7 +2164,7 @@ assertRoutePermissions('app.get("/api/enterprise/finance/snapshot"', ["loadEnter
 
 // Keep the SQL RLS role ceiling aligned with the application baseline. A drift
 // here can make direct database access disagree with the visible module map.
-const roleCeilingMigration = readFileSync("supabase/migrations/20270409000000_rbac_role_module_ceiling.sql", "utf8");
+const roleCeilingMigration = readFileSync("supabase/migrations/20271010000000_counseling_module_role_ceiling.sql", "utf8");
 for (const [appRole, databaseRole] of [
   ["SuperAdmin", "super_admin"],
   ["Admin", "admin"],
@@ -2218,6 +2223,7 @@ assert.deepEqual(
     ["cbt", "Ujian Berbasis Komputer (CBT)", "Akademik"],
     ["tahfidz", "Tahfidz dan Al-Qur'an", "Akademik"],
     ["boarding", "Asrama", "Akademik"],
+    ["counseling", "Pendampingan dan Konseling", "Akademik"],
     ["academic", "Pendidikan Formal", "Akademik"],
     ["lms", "Pembelajaran Digital (LMS)", "Akademik"],
     ["library", "Perpustakaan Digital", "Akademik"],
