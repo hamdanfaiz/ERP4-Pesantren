@@ -40,10 +40,16 @@ INSERT INTO public.tenant_reference_items (
 
 INSERT INTO public.candidates(id,tenant_id,registration_id,name,nik_ciphertext,nik_fingerprint,grade) VALUES
   ('e2700000-0000-4000-8000-000000000201','e2700000-0000-4000-8000-000000000001','ASSESS-CAND-A','Santri Asesmen A',decode(repeat('a1',44),'hex'),decode(repeat('b1',32),'hex'),'VII'),
-  ('e2700000-0000-4000-8000-000000000202','e2700000-0000-4000-8000-000000000002','ASSESS-CAND-B','Santri Asesmen B',decode(repeat('a2',44),'hex'),decode(repeat('b2',32),'hex'),'VII');
+  ('e2700000-0000-4000-8000-000000000202','e2700000-0000-4000-8000-000000000002','ASSESS-CAND-B','Santri Asesmen B',decode(repeat('a2',44),'hex'),decode(repeat('b2',32),'hex'),'VII'),
+  ('e2700000-0000-4000-8000-000000000203','e2700000-0000-4000-8000-000000000001','ASSESS-CAND-AKTIF','Santri Asesmen Aktif',decode(repeat('a3',44),'hex'),decode(repeat('b3',32),'hex'),'VII'),
+  ('e2700000-0000-4000-8000-000000000204','e2700000-0000-4000-8000-000000000001','ASSESS-CAND-ALUMNI','Santri Alumni Asesmen',decode(repeat('a4',44),'hex'),decode(repeat('b4',32),'hex'),'VII'),
+  ('e2700000-0000-4000-8000-000000000205','e2700000-0000-4000-8000-000000000001','ASSESS-CAND-STATUS','Santri Status Belum Dikenal',decode(repeat('a5',44),'hex'),decode(repeat('b5',32),'hex'),'VII');
 INSERT INTO public.students(id,tenant_id,source_candidate_id,nis,name,gender,grade,nik_ciphertext,nik_fingerprint,status) VALUES
   ('e2700000-0000-4000-8000-000000000301','e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000201','9270000001','Santri Asesmen A','L','VII',decode(repeat('c1',44),'hex'),decode(repeat('d1',32),'hex'),'active'),
-  ('e2700000-0000-4000-8000-000000000302','e2700000-0000-4000-8000-000000000002','e2700000-0000-4000-8000-000000000202','9270000002','Santri Asesmen B','P','VII',decode(repeat('c2',44),'hex'),decode(repeat('d2',32),'hex'),'active');
+  ('e2700000-0000-4000-8000-000000000302','e2700000-0000-4000-8000-000000000002','e2700000-0000-4000-8000-000000000202','9270000002','Santri Asesmen B','P','VII',decode(repeat('c2',44),'hex'),decode(repeat('d2',32),'hex'),'active'),
+  ('e2700000-0000-4000-8000-000000000303','e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000203','9270000003','Santri Asesmen Aktif','L','VII',decode(repeat('c3',44),'hex'),decode(repeat('d3',32),'hex'),'Aktif'),
+  ('e2700000-0000-4000-8000-000000000304','e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000204','9270000004','Santri Alumni Asesmen','P','VII',decode(repeat('c4',44),'hex'),decode(repeat('d4',32),'hex'),'graduated'),
+  ('e2700000-0000-4000-8000-000000000305','e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000205','9270000005','Santri Status Belum Dikenal','L','VII',decode(repeat('c5',44),'hex'),decode(repeat('d5',32),'hex'),'pending');
 
 SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.boarding_counseling_assessment_forms'::regclass), 'assessment forms force RLS');
 SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.boarding_counseling_assessment_assignments'::regclass), 'assessment assignments force RLS');
@@ -54,6 +60,9 @@ SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_ass
 SELECT ok(NOT has_function_privilege('authenticated','public.create_boarding_counseling_assessment_form(uuid,uuid,text,text,text,text,text,jsonb,uuid[],uuid,text)','EXECUTE') AND has_function_privilege('service_role','public.create_boarding_counseling_assessment_form(uuid,uuid,text,text,text,text,text,jsonb,uuid[],uuid,text)','EXECUTE'), 'only the trusted server can execute assessment mutations');
 
 SET LOCAL ROLE service_role;
+SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_assessment_students(
+  'e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000011','admin')),2,
+  'assessment roster contains only Active/Aktif students and excludes alumni and unknown statuses');
 CREATE TEMP TABLE assessment_created AS SELECT public.create_boarding_counseling_assessment_form(
   'e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000011','admin',
   'PMB-2027-01','Penelusuran Minat dan Bakat','interest_talent','Pemetaan minat pendidikan',
@@ -94,6 +103,18 @@ SELECT throws_ok($$SELECT public.assign_boarding_counseling_assessment(
   'e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000013','ustadz',(SELECT id FROM assessment_form_id),'e2700000-0000-4000-8000-000000000301',NULL,'e2700000-0000-4000-8000-000000000412',repeat('e',64))$$,'42501',NULL,'an unassigned counselor cannot distribute the form');
 SELECT throws_ok($$SELECT public.assign_boarding_counseling_assessment(
   'e2700000-0000-4000-8000-000000000002','e2700000-0000-4000-8000-000000000015','admin',(SELECT id FROM assessment_form_id),'e2700000-0000-4000-8000-000000000302',NULL,'e2700000-0000-4000-8000-000000000413',repeat('f',64))$$,'42501',NULL,'a form from another tenant cannot be assigned');
+SELECT throws_ok($$SELECT public.assign_boarding_counseling_assessment(
+  'e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000011','admin',(SELECT id FROM assessment_form_id),'e2700000-0000-4000-8000-000000000304',NULL,'e2700000-0000-4000-8000-000000000414',repeat('a',64))$$,'23503',NULL,'PMB cannot be assigned to a graduated student');
+SELECT throws_ok($$SELECT public.assign_boarding_counseling_assessment(
+  'e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000011','admin',(SELECT id FROM assessment_form_id),'e2700000-0000-4000-8000-000000000305',NULL,'e2700000-0000-4000-8000-000000000415',repeat('b',64))$$,'23503',NULL,'PMB assignment fails closed for an unknown student status');
+
+UPDATE public.profiles SET linked_santri_id='e2700000-0000-4000-8000-000000000304'
+WHERE tenant_id='e2700000-0000-4000-8000-000000000001' AND user_id='e2700000-0000-4000-8000-000000000014';
+SELECT throws_ok($$SELECT * FROM public.list_boarding_counseling_assessment_assignments(
+  'e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000014','santri')$$,
+  '42501',NULL,'an alumni-linked respondent cannot open student PMB assessments');
+UPDATE public.profiles SET linked_santri_id='e2700000-0000-4000-8000-000000000301'
+WHERE tenant_id='e2700000-0000-4000-8000-000000000001' AND user_id='e2700000-0000-4000-8000-000000000014';
 
 SELECT is((SELECT count(*)::integer FROM public.list_boarding_counseling_assessment_assignments(
   'e2700000-0000-4000-8000-000000000001','e2700000-0000-4000-8000-000000000014','santri')),1,'a student sees only their own assignment');
