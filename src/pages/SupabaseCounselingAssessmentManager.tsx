@@ -4,7 +4,7 @@ import { ERPErrorState, ERPLoadingState, ERPNotice } from "../components/ERPDesi
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { toERPUserMessage } from "../utils/userMessages";
-import { createCounselingAssessmentTemplate, listCounselingAssessmentTemplates } from "../lib/counselingAssessmentTemplates";
+import { createCounselingAssessmentTemplate, hasUnconfiguredPmbChoices, listCounselingAssessmentTemplates } from "../lib/counselingAssessmentTemplates";
 import {
   assignCounselingAssessment,
   createCounselingAssessmentForm,
@@ -200,6 +200,9 @@ export function SupabaseCounselingAssessmentManager() {
   };
 
   const changeFormStatus = async (form: CounselingAssessmentForm, action: "publish" | "close") => {
+    if (action === "publish" && hasUnconfiguredPmbChoices(form.questions)) {
+      setError("Sesuaikan semua pilihan universitas dan program studi sebelum menerbitkan formulir PMB."); setNotice(""); return;
+    }
     setBusy(true); setError(""); setNotice("");
     try { await publishCounselingAssessmentForm(form.id, action); setNotice(action === "publish" ? "Formulir diterbitkan." : "Formulir ditutup."); await refresh(); }
     catch (cause) { setError(toERPUserMessage(cause, "Status formulir belum dapat diubah.")); }

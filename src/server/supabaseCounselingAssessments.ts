@@ -3,6 +3,7 @@ import {
   decryptBoardingCounselingAssessmentAnswers,
   encryptBoardingCounselingAssessmentAnswers,
 } from "./supabaseBoardingCounseling";
+import { hasUnconfiguredPmbChoices } from "../lib/counselingAssessmentTemplates";
 import { SupabaseOnboardingError } from "./supabaseOnboarding";
 
 type Actor = { uid: string; tenantId: string; role: string };
@@ -203,8 +204,16 @@ export async function createSupabaseCounselingAssessmentForm(actor: Actor, input
 export async function publishSupabaseCounselingAssessmentForm(actor: Actor, formIdValue: unknown, actionValue: unknown) {
   const action = actionValue === "close" ? "close" : actionValue === "publish" ? "publish" : "";
   if (!action) throw new SupabaseCounselingAssessmentError(400, "Tindakan formulir tidak valid.");
+  const formId = requiredUuid(formIdValue, "Formulir");
+  if (action === "publish") {
+    const form = (await listSupabaseCounselingAssessmentForms(actor)).find((candidate) => candidate.id === formId);
+    if (!form) throw new SupabaseCounselingAssessmentError(404, "Formulir asesmen tidak ditemukan.");
+    if (hasUnconfiguredPmbChoices(form.questions)) {
+      throw new SupabaseCounselingAssessmentError(400, "Sesuaikan semua pilihan universitas dan program studi sebelum menerbitkan formulir PMB.");
+    }
+  }
   const result = await rpc("publish_boarding_counseling_assessment_form", {
-    ...dbActor(actor), p_form_id: requiredUuid(formIdValue, "Formulir"), p_action: action,
+    ...dbActor(actor), p_form_id: formId, p_action: action,
   });
   return rows<any>(result)[0] || { success: true };
 }

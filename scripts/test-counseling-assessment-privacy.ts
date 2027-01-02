@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { buildCounselingAssessmentReport, type CounselingAssessmentForm } from "../src/server/supabaseCounselingAssessments";
-import { createCounselingAssessmentTemplate, listCounselingAssessmentTemplates } from "../src/lib/counselingAssessmentTemplates";
+import { createCounselingAssessmentTemplate, hasUnconfiguredPmbChoices, listCounselingAssessmentTemplates } from "../src/lib/counselingAssessmentTemplates";
 
 const form: CounselingAssessmentForm = {
   id: "form-1", code: "PMB-2027-01", title: "Penelusuran Minat dan Bakat",
@@ -80,6 +80,7 @@ assert.equal(careerPlan.questions.find((question) => question.id === "target-uni
 assert.equal(careerPlan.questions.find((question) => question.id === "target-university")?.options[0].label.includes("universitas tujuan 1"), true);
 assert.equal(careerPlan.questions.find((question) => question.id === "target-study-program")?.prompt.includes("Program studi"), true);
 assert.equal(careerPlan.questions.find((question) => question.id === "target-study-program")?.options[0].label.includes("program studi/jurusan 1"), true);
+assert.equal(hasUnconfiguredPmbChoices(careerPlan.questions), true);
 assert.equal(careerPlan.description.includes("studi lanjut"), true);
 assert.equal(careerPlan.description.includes("santri aktif"), false);
 assert.equal(careerPlan.description.includes("alumni"), false);
@@ -98,5 +99,8 @@ assert.equal(createCounselingAssessmentTemplate("missing"), null);
 const editedCareerPlan = createCounselingAssessmentTemplate("career-plan")!;
 editedCareerPlan.questions[0].options[0].label = "Perubahan lokal";
 assert.equal(createCounselingAssessmentTemplate("career-plan")!.questions[0].options[0].label, "Perguruan tinggi melalui SNBP");
+editedCareerPlan.questions.find((question) => question.id === "target-university")!.options = editedCareerPlan.questions.find((question) => question.id === "target-university")!.options.map((choice, index) => ({ ...choice, label: index < 6 ? `Universitas tujuan ${index + 1}` : choice.label }));
+editedCareerPlan.questions.find((question) => question.id === "target-study-program")!.options = editedCareerPlan.questions.find((question) => question.id === "target-study-program")!.options.map((choice, index) => ({ ...choice, label: index < 6 ? `Program studi ${index + 1}` : choice.label }));
+assert.equal(hasUnconfiguredPmbChoices(editedCareerPlan.questions), false);
 
 console.log("Counseling assessment privacy, cohort suppression, and active-student PMB template passed.");

@@ -135,3 +135,14 @@ export function createCounselingAssessmentTemplate(id: string) {
 export function listCounselingAssessmentTemplates() {
   return [{ id: CAREER_PLAN_TEMPLATE.id, label: CAREER_PLAN_TEMPLATE.label }];
 }
+
+export function hasUnconfiguredPmbChoices(questions: readonly CounselingAssessmentQuestion[]) {
+  const requiredPrefixes: Record<string, string> = {
+    "target-university": "ganti dengan universitas tujuan ",
+    "target-study-program": "ganti dengan program studi/jurusan ",
+  };
+  return questions.some((question) => {
+    const prefix = requiredPrefixes[question.id];
+    return prefix !== undefined && question.options.some((choice) => choice.label.trim().toLowerCase().startsWith(prefix));
+  });
+}
