@@ -8,7 +8,7 @@ export type UserRole = "SuperAdmin" | "Admin" | "Ustadz" | "Pegawai" | "Santri" 
 export const PLATFORM_ONLY_MODULES: readonly ModuleId[] = ['settings'] as const;
 
 export const ALL_SYSTEM_MODULE_IDS: readonly ModuleId[] = [
-  'dashboard', 'master-data', 'users', 'ppdb', 'tahfidz', 'boarding', 'finance', 'communication',
+  'dashboard', 'master-data', 'users', 'ppdb', 'tahfidz', 'boarding', 'counseling', 'finance', 'communication',
   'academic', 'healthcare', 'cooperative', 'hris', 'document', 'library', 'donation',
   'laundry', 'settings', 'enterprise', 'erp', 'ga', 'alumni', 'crm',
   'lms', 'intelligence', 'marketplace', 'cbt'
@@ -23,16 +23,16 @@ export const ROLE_MODULES: Record<UserRole, ModuleId[]> = {
   SuperAdmin: [...ALL_SYSTEM_MODULE_IDS],
   Admin: [...TENANT_SCOPED_MODULES],
   Ustadz: [
-    'dashboard', 'academic', 'tahfidz', 'boarding', 'finance', 'lms', 'communication', 'library'
+    'dashboard', 'academic', 'tahfidz', 'boarding', 'counseling', 'finance', 'lms', 'communication', 'library'
   ],
   // Pegawai starts with no access. Admin must explicitly grant an eligible
   // module and each permitted tab/action/field for the individual account.
   Pegawai: [],
   Santri: [
-    'dashboard', 'academic', 'tahfidz', 'boarding', 'lms', 'cbt', 'library'
+    'dashboard', 'academic', 'tahfidz', 'boarding', 'counseling', 'lms', 'cbt', 'library'
   ],
   Walisantri: [
-    'dashboard', 'academic', 'tahfidz', 'boarding', 'finance', 'communication'
+    'dashboard', 'academic', 'tahfidz', 'boarding', 'counseling', 'finance', 'communication'
   ],
   Public: []
 };
@@ -49,6 +49,15 @@ export function isModuleAssignableToRole(role: UserRole, moduleId: ModuleId): bo
     || (PLATFORM_ONLY_MODULES.includes(moduleId) && role !== 'SuperAdmin')) return false;
   return (ROLE_MODULES[role] || []).includes(moduleId)
     || (ROLE_MODULE_ASSIGNMENT_CEILINGS[role] || []).includes(moduleId);
+}
+
+/** Counseling permissions retain their historical `boarding.*` IDs for API
+ * and stored-override compatibility, while their module-level authority is
+ * independent from Boarding. */
+function getRolePermissionModuleId(permissionId: string): ModuleId {
+  const [moduleName] = permissionId.split('.');
+  if (moduleName === 'boarding' && permissionId.includes('counseling')) return 'counseling';
+  return moduleName as ModuleId;
 }
 
 /**
@@ -1951,18 +1960,18 @@ const USER_OVERRIDABLE_ROLE_PERMISSION_SET = new Set<string>(USER_OVERRIDABLE_RO
 export function isRolePermissionAssignable(role: UserRole, permissionId: string): permissionId is RolePermissionId {
   const allowedRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[permissionId as RolePermissionId];
   if (!allowedRoles?.includes(role)) return false;
-  const moduleId = permissionId.split(".")[0] as ModuleId;
+  const moduleId = getRolePermissionModuleId(permissionId);
   if (!isModuleAssignableToRole(role, moduleId)) return false;
   const parentTabs = getRolePermissionParentTabs(permissionId);
   if (parentTabs.length > 0 && !parentTabs.some((parentTabId) => {
     const parentRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[parentTabId];
     return parentRoles?.includes(role) === true
-      && isModuleAssignableToRole(role, parentTabId.split(".")[0] as ModuleId);
+      && isModuleAssignableToRole(role, getRolePermissionModuleId(parentTabId));
   })) return false;
   return getRolePermissionRequiredParents(permissionId).every((parentId) => {
     const parentRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[parentId];
     return parentRoles?.includes(role) === true
-      && isModuleAssignableToRole(role, parentId.split(".")[0] as ModuleId);
+      && isModuleAssignableToRole(role, getRolePermissionModuleId(parentId));
   });
 }
 
@@ -2047,7 +2056,7 @@ export function findUnauthorizedRolePermissionGrants(
       && targetPermissions?.[permissionId] === true;
     const isNewExplicitGrant = targetPermissions?.[permissionId] === true && !unchangedExplicitGrant;
     const isNewRoleGrant = Boolean(previousTargetRole) && isAllowed && !wasAllowed;
-    const moduleId = permissionId.split(".")[0] as ModuleId;
+    const moduleId = getRolePermissionModuleId(permissionId);
     return (isNewExplicitGrant || isNewRoleGrant) && !actorAllowedModules.has(moduleId);
   });
 }
@@ -2079,7 +2088,7 @@ export function isRolePermissionAllowed(
 ): permissionId is RolePermissionId {
   const allowedRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[permissionId as RolePermissionId];
   if (!allowedRoles) return false;
-  const moduleId = permissionId.split(".")[0] as ModuleId;
+  const moduleId = getRolePermissionModuleId(permissionId);
   if (!ALL_SYSTEM_MODULE_IDS.includes(moduleId) || !isModuleAccessible(role, moduleId, userPermissions)) return false;
   if (!allowedRoles.includes(role)) return false;
   const parentTabs = getRolePermissionParentTabs(permissionId);

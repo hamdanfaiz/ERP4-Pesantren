@@ -101,7 +101,7 @@ export function Sidebar({ activeModule, onNavigate, branding, mobileOpen, onClos
           const items = group.items.filter(item => item.id === "ga-kitchen"
             ? allowed.includes("ga") && canOpenKitchen(role, user?.modulePermissions)
             : item.id === "ga-fleet" ? allowed.includes("ga") && canOpenFleet(role, user?.modulePermissions)
-            : item.id === "counseling" ? canOpenCounseling(role, user?.modulePermissions)
+            : item.id === "counseling" ? allowed.includes("counseling") && canOpenCounseling(role, user?.modulePermissions)
             : allowed.includes(item.id));
           if (!items.length) return null;
           const closed = closedGroups.includes(group.label);

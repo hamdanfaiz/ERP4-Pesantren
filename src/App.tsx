@@ -54,6 +54,7 @@ const MODULE_LABELS: Record<ModuleId, string> = {
   ppdb: 'PPDB',
   tahfidz: 'Tahfidz',
   boarding: 'Boarding',
+  counseling: 'Pendampingan & Konseling',
   finance: 'Finance',
   communication: 'Communications',
   academic: 'Academic',
@@ -101,16 +102,13 @@ export default function App() {
   const [printError, setPrintError] = useState("");
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [gaSurface, setGaSurface] = useState<'ga-kitchen' | 'ga-fleet' | null>(null);
-  const [counselingSurface, setCounselingSurface] = useState(false);
   const [boardingConsentNavigationKey, setBoardingConsentNavigationKey] = useState(0);
   const navigate = (target: SidebarTarget) => {
     if (target === 'counseling') {
       setGaSurface(null);
-      setActiveModule('boarding');
-      setCounselingSurface(true);
+      setActiveModule('counseling');
       return;
     }
-    setCounselingSurface(false);
     const surface = target === 'ga-kitchen' || target === 'ga-fleet' ? target : null;
     setGaSurface(surface);
     setActiveModule(surface ? 'ga' : target as ModuleId);
@@ -124,7 +122,7 @@ export default function App() {
     window.addEventListener("erp-print-failure", onPrintFailure);
     return () => window.removeEventListener("erp-print-failure", onPrintFailure);
   }, []);
-  useEffect(() => { setPrintError(""); }, [activeModule, counselingSurface]);
+  useEffect(() => { setPrintError(""); }, [activeModule]);
   const routeLoadingFallback = (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 p-6 text-sm text-slate-400" role="status" aria-live="polite">
       Memuat halaman…
@@ -135,7 +133,6 @@ export default function App() {
     if (role !== 'Public') {
       const allowed = getUserAllowedModules(user, role);
       if (allowed.length > 0 && !allowed.includes(activeModule)) {
-        setCounselingSurface(false);
         setActiveModule(allowed[0]);
       }
     }
@@ -205,7 +202,7 @@ export default function App() {
       );
     }
 
-    if (counselingSurface) {
+    if (activeModule === 'counseling') {
       return <SupabaseBoardingManager standaloneCounseling counselingConsentNavigationKey={boardingConsentNavigationKey} />;
     }
 
@@ -321,20 +318,20 @@ export default function App() {
   return (
     <div className="flex h-screen bg-transparent font-sans text-slate-700 dark:text-slate-300 overflow-hidden print:h-auto print:overflow-visible">
       <ForcePasswordChangeModal />
-      <Sidebar activeModule={counselingSurface ? 'counseling' : activeModule === 'ga' && gaSurface ? gaSurface : activeModule} onNavigate={navigate} branding={branding} mobileOpen={mobileNavigation} onCloseMobile={() => setMobileNavigation(false)} />
+      <Sidebar activeModule={activeModule === 'ga' && gaSurface ? gaSurface : activeModule} onNavigate={navigate} branding={branding} mobileOpen={mobileNavigation} onCloseMobile={() => setMobileNavigation(false)} />
       
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative bg-transparent print:h-auto print:overflow-visible print:bg-white print:text-black">
         <Header onOpenNavigation={() => setMobileNavigation(true)} navigationOpen={mobileNavigation} currentTenant={currentTenant} branding={branding}
-          onOpenCommunication={() => { setCounselingSurface(false); setActiveModule("communication"); }}
+          onOpenCommunication={() => { setActiveModule("communication"); }}
           onOpenCounselingConsent={() => { setBoardingConsentNavigationKey((current) => current + 1); navigate("counseling"); }} />
         
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:p-0 print:overflow-visible">
           {printError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 print:hidden">
             <span>{printError}</span><button type="button" onClick={() => setPrintError("")} className="font-semibold">Tutup</button>
           </div>}
-          <PageReportActions root={moduleContent} moduleName={counselingSurface ? "Konseling" : activeModule === 'ga' && gaSurface ? gaSurface === 'ga-kitchen' ? 'Kitchen' : 'Fleet & Logistics' : MODULE_LABELS[activeModule]} />
-          <div ref={moduleContent} key={counselingSurface ? "counseling" : activeModule}>
-          <ModuleErrorBoundary key={`${counselingSurface ? "counseling" : activeModule}:${moduleStateScopeKey}`} moduleName={counselingSurface ? "Konseling" : MODULE_LABELS[activeModule]}>
+          <PageReportActions root={moduleContent} moduleName={activeModule === 'ga' && gaSurface ? gaSurface === 'ga-kitchen' ? 'Kitchen' : 'Fleet & Logistics' : MODULE_LABELS[activeModule]} />
+          <div ref={moduleContent} key={activeModule}>
+          <ModuleErrorBoundary key={`${activeModule}:${moduleStateScopeKey}`} moduleName={MODULE_LABELS[activeModule]}>
             <Suspense
               fallback={
                 <div className="p-8 text-sm text-slate-500" role="status" aria-live="polite">

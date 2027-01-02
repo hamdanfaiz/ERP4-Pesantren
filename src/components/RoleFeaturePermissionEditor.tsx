@@ -828,7 +828,7 @@ export function RoleFeaturePermissionEditor({
       {visibleGroups.length === 0 && <p role="status" className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">Tidak ada izin yang cocok dengan pencarian.</p>}
       {visibleGroups.map(([moduleId, permissions]) => {
         const allPermissions = byModule.get(moduleId) || permissions;
-        const accessModuleId = moduleId === "counseling" ? "boarding" : moduleId;
+        const accessModuleId = moduleId;
         const moduleEnabled = isModuleAccessible(role, accessModuleId as ModuleId, modulePermissions);
         const actorCanManage = actorCanManageModule(actorRole, actorPermissions, accessModuleId);
         const configuredEnabledCount = allPermissions.filter((permissionId) => {
