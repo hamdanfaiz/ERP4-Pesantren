@@ -1573,7 +1573,7 @@
     },
     {
       "file": "scripts/test-ptsas-strict-rehearsal-sequence.mjs",
-      "sha256": "a82cec93c1d825f2ec440d76c23b9edaaf6532d6c5e3596c246f82e953d26ead"
+      "sha256": "7606e3f31078a1a11e3d66226514112a064bf4c419efc248749f156b7efded98"
     },
     {
       "file": "scripts/preflight-supabase-migrations.mjs",

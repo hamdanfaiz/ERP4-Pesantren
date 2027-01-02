@@ -22,7 +22,7 @@ function assertReviewedSequenceRevision(actual, expected, reviewedVersions) {
   assert.deepEqual([...observed].sort(), [...reviewedVersions].sort());
 }
 const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-29-r128.json', 'utf8'));
-assert.equal(sequence.steps.length, previousCurrent.steps.length + 15);
+assert.equal(sequence.steps.length, previousCurrent.steps.length + 16);
 assertReviewedSequenceRevision(
   sequence.steps.slice(0, previousCurrent.steps.length - 1), previousCurrent.steps.slice(0, -1),
   new Set([]),
@@ -31,7 +31,7 @@ assert.deepEqual(sequence.steps.slice(previousCurrent.steps.length - 1, -1).map(
   '20270923000000', '20270924000000', '20270925000000', '20270926000000',
   '20270927000000', '20270928000000', '20270929000000', '20270930000000',
   '20271001000000', '20271002000000', '20271003000000', '20271004000000',
-  '20271005000000', '20271006000000', '20271007000000',
+  '20271005000000', '20271006000000', '20271007000000', '20271008000000',
 ]);
 assert.deepEqual(sequence.steps.at(-1), previousCurrent.steps.at(-1));
 const previous = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-16.json', 'utf8'));
@@ -63,7 +63,7 @@ assert.deepEqual([...observedRevisions].sort(), [...approvedRevisions].sort());
 const priorRehearsal = JSON.parse(readFileSync('scripts/fixtures/ptsas-strict-rehearsal-sequence-2026-12-26-r121.json', 'utf8'));
 const changedCurrentRevisions = new Set(['20270908000000', '20270914000000']);
 const observedCurrentRevisions = new Set();
-assert.equal(sequence.steps.length, priorRehearsal.steps.length + 21);
+assert.equal(sequence.steps.length, priorRehearsal.steps.length + 22);
 for (let index = 0; index < priorRehearsal.steps.length - 1; index += 1) {
   const now = sequence.steps[index];
   const then = priorRehearsal.steps[index];
@@ -78,11 +78,12 @@ for (let index = 0; index < priorRehearsal.steps.length - 1; index += 1) {
 assert.deepEqual([...observedCurrentRevisions].sort(), [...changedCurrentRevisions].sort());
 assert.deepEqual(sequence.steps.slice(previousRelease.steps.length - 1, -1).map((step) => step.version), [
   '20270913000000', '20270914000000', '20270915000000', '20270916000000', '20270917000000', '20270918000000', '20270919000000', '20270920000000', '20270921000000', '20270922000000', '20270923000000', '20270924000000', '20270925000000',
-  '20270926000000', '20270927000000', '20270928000000', '20270929000000', '20270930000000', '20271001000000', '20271002000000', '20271003000000', '20271004000000', '20271005000000', '20271006000000', '20271007000000',
+  '20270926000000', '20270927000000', '20270928000000', '20270929000000', '20270930000000', '20271001000000', '20271002000000', '20271003000000', '20271004000000', '20271005000000', '20271006000000', '20271007000000', '20271008000000',
 ]);
-assert.deepEqual(sequence.steps.slice(-10, -1).map((step) => step.version), [
+assert.deepEqual(sequence.steps.slice(-11, -1).map((step) => step.version), [
   '20270929000000', '20270930000000', '20271001000000', '20271002000000',
   '20271003000000', '20271004000000', '20271005000000', '20271006000000', '20271007000000',
+  '20271008000000',
 ]);
 assert.equal(sequence.steps.at(-1).bridge, 'remaining');
 assert.equal(sequence.steps.filter((step) => step.kind === 'migration').length, manifest.pending_count);
