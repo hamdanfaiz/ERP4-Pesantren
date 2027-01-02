@@ -128,6 +128,11 @@ SELECT ok((SELECT lease IS NOT NULL FROM xendit_lease),'released Xendit creation
 SELECT is((SELECT apply_finance_gateway_status(payload->>'order_id',90000,'bsi','sandbox','pending','934712345678','pr-test-12345678')->>'state'
   FROM gateway_test_intents WHERE env='xendit-sandbox'),'pending','verified sandbox Xendit status is saved');
 SELECT is((SELECT status FROM finance_bills WHERE id=(SELECT bill FROM xendit_bill))::text,'unpaid','sandbox Xendit does not settle bill');
+-- The earlier failed creation attempt put this intent on backoff. Make the
+-- reconciliation fixture due explicitly so these assertions test claiming,
+-- lease exclusivity, and successful reconciliation rather than the backoff.
+UPDATE finance_gateway_intents SET next_check_at=clock_timestamp()-interval '1 minute'
+  WHERE order_id=(SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='xendit-sandbox');
 CREATE TEMP TABLE xendit_checks AS SELECT * FROM claim_finance_xendit_checks('e8400000-0000-4000-8000-000000000001','sandbox');
 SELECT is((SELECT count(*)::int FROM xendit_checks),1,'a pending Xendit payment gets a reconciliation lease');
 SELECT is((SELECT count(*)::int FROM claim_finance_xendit_checks('e8400000-0000-4000-8000-000000000001','sandbox')),0,
