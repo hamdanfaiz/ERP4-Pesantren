@@ -103,4 +103,14 @@ editedCareerPlan.questions.find((question) => question.id === "target-university
 editedCareerPlan.questions.find((question) => question.id === "target-study-program")!.options = editedCareerPlan.questions.find((question) => question.id === "target-study-program")!.options.map((choice, index) => ({ ...choice, label: index < 6 ? `Program studi ${index + 1}` : choice.label }));
 assert.equal(hasUnconfiguredPmbChoices(editedCareerPlan.questions), false);
 
+const laisseg = createCounselingAssessmentTemplate("laisseg-follow-up");
+assert.ok(laisseg);
+assert.equal(laisseg.assessmentType, "service_evaluation");
+assert.equal(laisseg.label.includes("LAISSEG"), true);
+assert.equal(laisseg.questions.some((question) => question.id === "follow-up-period"), true);
+assert.equal(laisseg.questions.some((question) => question.id === "service-satisfaction"), true);
+assert.equal(laisseg.questions.some((question) => question.id === "service-impact"), true);
+assert.equal(laisseg.questions.some((question) => question.options.some((choice) => choice.label.toLowerCase().includes("uraiannya") || choice.label.toLowerCase().includes("ceritakan"))), false);
+assert.equal(listCounselingAssessmentTemplates().some((template) => template.id === "laisseg-follow-up"), true);
+
 console.log("Counseling assessment privacy, cohort suppression, and active-student PMB template passed.");

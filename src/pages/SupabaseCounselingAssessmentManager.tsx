@@ -31,7 +31,7 @@ const TYPE_LABEL: Record<string, string> = {
   learning_style: "Gaya belajar",
   interest_talent: "Penelusuran Minat dan Bakat",
   sociometry: "Sosiometri",
-  service_evaluation: "Evaluasi layanan",
+  service_evaluation: "Evaluasi Proses & Hasil (LAISSEG)",
 };
 const OUTCOME_OPTIONS: Record<string, Array<{ value: string; label: string }>> = {
   akpd: [
@@ -196,7 +196,9 @@ export function SupabaseCounselingAssessmentManager() {
     setQuestions(template.questions);
     setFormCounselors([]);
     setError("");
-    setNotice("Template PMB untuk santri aktif dimuat. Sebelum diterbitkan, ganti slot universitas dan program studi dengan pilihan nyata yang relevan untuk angkatan ini. Isi kode formulir dan pilih konselor sebelum menyimpan.");
+    setNotice(template.assessmentType === "interest_talent"
+      ? "Template PMB untuk santri aktif dimuat. Sebelum diterbitkan, ganti slot universitas dan program studi dengan pilihan nyata yang relevan untuk angkatan ini. Isi kode formulir dan pilih konselor sebelum menyimpan."
+      : "Template LAISSEG dimuat. Gunakan untuk evaluasi terstruktur setelah layanan; hindari meminta uraian kasus rahasia. Isi kode formulir dan pilih konselor sebelum menyimpan.");
   };
 
   const changeFormStatus = async (form: CounselingAssessmentForm, action: "publish" | "close") => {

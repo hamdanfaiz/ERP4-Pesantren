@@ -3,7 +3,7 @@ import type { CounselingAssessmentQuestion } from "../services/counselingAssessm
 export type CounselingAssessmentTemplate = {
   id: string;
   label: string;
-  assessmentType: "interest_talent";
+  assessmentType: "interest_talent" | "service_evaluation";
   title: string;
   description: string;
   questions: CounselingAssessmentQuestion[];
@@ -121,11 +121,90 @@ const CAREER_PLAN_TEMPLATE: CounselingAssessmentTemplate = {
   ],
 };
 
+const LAISSEG_FOLLOW_UP_TEMPLATE: CounselingAssessmentTemplate = {
+  id: "laisseg-follow-up",
+  label: "Evaluasi Proses & Hasil (LAISSEG) — tindak lanjut layanan",
+  assessmentType: "service_evaluation",
+  title: "Evaluasi Proses dan Hasil Layanan Konseling (LAISSEG)",
+  description: "Evaluasi terstruktur untuk melihat pengalaman dan dampak layanan setelah beberapa bulan. Pilih periode tindak lanjut yang sesuai; jangan meminta uraian kasus rahasia dalam angket ini.",
+  questions: [
+    {
+      id: "service-kind",
+      prompt: "Jenis layanan yang Anda evaluasi?",
+      domain: "personal",
+      options: [
+        option("classical", "Bimbingan klasikal"),
+        option("group", "Bimbingan kelompok"),
+        option("individual", "Konseling individu"),
+        option("mediation", "Mediasi"),
+        option("home-visit", "Kunjungan rumah"),
+        option("other-service", "Layanan lainnya"),
+      ],
+    },
+    {
+      id: "follow-up-period",
+      prompt: "Berapa lama setelah layanan Anda mengisi evaluasi ini?",
+      domain: "personal",
+      options: [
+        option("one-to-two-months", "1–2 bulan"),
+        option("three-to-six-months", "3–6 bulan"),
+        option("over-six-months", "Lebih dari 6 bulan"),
+      ],
+    },
+    {
+      id: "service-satisfaction",
+      prompt: "Seberapa puas Anda terhadap proses layanan yang diterima?",
+      domain: "personal",
+      options: [
+        { ...option("very-satisfied", "Sangat puas"), score: 4, outcomeCode: "service-strength" },
+        { ...option("satisfied", "Puas"), score: 3, outcomeCode: "service-strength" },
+        { ...option("less-satisfied", "Kurang puas"), score: 2, outcomeCode: "service-developing" },
+        { ...option("not-satisfied", "Belum puas"), score: 1, outcomeCode: "service-follow-up" },
+      ],
+    },
+    {
+      id: "service-impact",
+      prompt: "Setelah layanan, bagaimana perubahan yang Anda rasakan pada kebutuhan yang dibahas?",
+      domain: "personal",
+      options: [
+        { ...option("much-improved", "Jauh membaik"), score: 4, outcomeCode: "service-strength" },
+        { ...option("somewhat-improved", "Membaik"), score: 3, outcomeCode: "service-strength" },
+        { ...option("unchanged", "Belum banyak berubah"), score: 2, outcomeCode: "service-developing" },
+        { ...option("worsened", "Memburuk atau membutuhkan perhatian lanjut"), score: 1, outcomeCode: "service-follow-up" },
+      ],
+    },
+    {
+      id: "service-understanding",
+      prompt: "Apakah langkah atau dukungan yang dibahas dalam layanan mudah Anda pahami?",
+      domain: "learning",
+      options: [
+        { ...option("clear", "Jelas dan dapat saya lakukan"), score: 3, outcomeCode: "service-strength" },
+        { ...option("mostly-clear", "Cukup jelas, masih ada yang perlu ditanyakan"), score: 2, outcomeCode: "service-developing" },
+        { ...option("unclear", "Belum jelas dan perlu dijelaskan kembali"), score: 1, outcomeCode: "service-follow-up" },
+      ],
+    },
+    {
+      id: "service-next-step",
+      prompt: "Apa tindak lanjut yang Anda perlukan sekarang?",
+      domain: "social",
+      options: [
+        option("no-follow-up", "Belum memerlukan tindak lanjut"),
+        option("check-in", "Pemeriksaan perkembangan singkat"),
+        option("follow-up-session", "Sesi lanjutan dengan konselor"),
+        option("guardian-consultation", "Pembicaraan lanjutan dengan wali melalui prosedur lembaga"),
+      ],
+    },
+  ],
+};
+
 export function createCounselingAssessmentTemplate(id: string) {
-  if (id !== CAREER_PLAN_TEMPLATE.id) return null;
+  const source = id === CAREER_PLAN_TEMPLATE.id ? CAREER_PLAN_TEMPLATE
+    : id === LAISSEG_FOLLOW_UP_TEMPLATE.id ? LAISSEG_FOLLOW_UP_TEMPLATE
+      : null;
+  if (!source) return null;
   return {
-    ...CAREER_PLAN_TEMPLATE,
-    questions: CAREER_PLAN_TEMPLATE.questions.map((question) => ({
+    ...source,
+    questions: source.questions.map((question) => ({
       ...question,
       options: question.options.map((choice) => ({ ...choice })),
     })),
@@ -133,7 +212,7 @@ export function createCounselingAssessmentTemplate(id: string) {
 }
 
 export function listCounselingAssessmentTemplates() {
-  return [{ id: CAREER_PLAN_TEMPLATE.id, label: CAREER_PLAN_TEMPLATE.label }];
+  return [CAREER_PLAN_TEMPLATE, LAISSEG_FOLLOW_UP_TEMPLATE].map(({ id, label }) => ({ id, label }));
 }
 
 export function hasUnconfiguredPmbChoices(questions: readonly CounselingAssessmentQuestion[]) {

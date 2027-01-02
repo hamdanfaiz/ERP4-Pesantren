@@ -82,3 +82,10 @@ Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrom
 - Inventaris sebelum migrasi baru diterapkan: VQE **355/356** dan PTSAS **352/356**. Migrasi 20271010000000 baru ada di source dan belum diterapkan ke proyek live.
 - Lulus lokal: RBAC permissions, counseling assessment privacy, migration preflight, migration inventory, dan TypeScript lint. Build sebelumnya pada commit UI Counseling lulus; peringatan Rollup berasal dari pustaka pihak ketiga.
 - Flag Counseling tetap fail-closed. PTSAS tidak diubah; rencana migrasi Production tetap menunggu backup/restore terkini yang terbukti.
+
+## Addendum — menu dan evaluasi LAISSEG, 2 Januari 2027
+
+- Sidebar menampilkan **Pendampingan & Konseling** sebagai modul utama di grup **Academic & Boarding**, sejajar dengan **Boarding** dan **Academic**. Route serta izin modul menggunakan `counseling`; fungsi dan izin rinci yang telah ada dipertahankan.
+- Formulir asesmen sekarang menyediakan template **Evaluasi Proses & Hasil (LAISSEG)** untuk survei tindak lanjut terstruktur: jenis layanan, jarak waktu evaluasi, kepuasan, dampak yang dirasakan, pemahaman langkah dukungan, dan kebutuhan tindak lanjut. Template memakai pilihan terstruktur dan laporan agregat yang sama, tanpa meminta narasi rahasia konseling.
+- Verifikasi lokal pada head sebelum addendum: `npm run test:counseling-assessment-privacy`, `npm run lint`, dan `npm run build` lulus. Build selesai dengan peringatan ukuran chunk PDF dan anotasi pihak ketiga Zod.
+- Pembaruan ini hanya source/UI dan tes; tidak mengubah feature flag, data live, maupun schema Production. CI PR perlu berjalan ulang setelah commit baru.
