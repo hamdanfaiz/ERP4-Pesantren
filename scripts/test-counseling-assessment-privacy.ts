@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { buildCounselingAssessmentReport, type CounselingAssessmentForm } from "../src/server/supabaseCounselingAssessments";
+import { createCounselingAssessmentTemplate, listCounselingAssessmentTemplates } from "../src/lib/counselingAssessmentTemplates";
 
 const form: CounselingAssessmentForm = {
   id: "form-1", code: "PMB-2027-01", title: "Penelusuran Minat dan Bakat",
@@ -66,4 +67,36 @@ assert.equal(cohort.groupMappings.some((item) => item.label.includes("PRIVATE") 
 
 assert.throws(() => buildCounselingAssessmentReport(form, Array.from({ length: 5 }, () => ({ answers: { "q-career": "unknown", "q-learning": "a" } }))), /Jawaban tersimpan tidak cocok/);
 
-console.log("Counseling assessment cohort suppression, score mapping, and identifier minimization passed.");
+const templates = listCounselingAssessmentTemplates();
+assert.equal(templates.some((template) => template.id === "career-plan"), true);
+const careerPlan = createCounselingAssessmentTemplate("career-plan");
+assert.ok(careerPlan);
+assert.equal(careerPlan.assessmentType, "interest_talent");
+assert.equal(careerPlan.title.includes("Santri Aktif"), true);
+assert.equal(careerPlan.questions.length, 7);
+assert.equal(careerPlan.questions.every((question) => question.domain === "career"), true);
+assert.equal(careerPlan.questions.every((question) => question.options.length >= 2 && question.options.length <= 8), true);
+assert.equal(careerPlan.questions.find((question) => question.id === "target-university")?.prompt.includes("Universitas"), true);
+assert.equal(careerPlan.questions.find((question) => question.id === "target-university")?.options[0].label.includes("universitas tujuan 1"), true);
+assert.equal(careerPlan.questions.find((question) => question.id === "target-study-program")?.prompt.includes("Program studi"), true);
+assert.equal(careerPlan.questions.find((question) => question.id === "target-study-program")?.options[0].label.includes("program studi/jurusan 1"), true);
+assert.equal(careerPlan.description.includes("studi lanjut"), true);
+assert.equal(careerPlan.description.includes("santri aktif"), false);
+assert.equal(careerPlan.description.includes("alumni"), false);
+assert.deepEqual(careerPlan.questions[0].options.map((choice) => choice.label), [
+  "Perguruan tinggi melalui SNBP",
+  "Perguruan tinggi melalui SNBT/UTBK",
+  "Sekolah kedinasan",
+  "Pondok atau pesantren lanjutan",
+  "Perguruan tinggi melalui jalur lain",
+  "Bekerja atau mengikuti pemagangan",
+  "Membangun usaha",
+  "Masih mengeksplorasi pilihan",
+]);
+assert.equal(careerPlan.description.includes("rekap kelompok"), false);
+assert.equal(createCounselingAssessmentTemplate("missing"), null);
+const editedCareerPlan = createCounselingAssessmentTemplate("career-plan")!;
+editedCareerPlan.questions[0].options[0].label = "Perubahan lokal";
+assert.equal(createCounselingAssessmentTemplate("career-plan")!.questions[0].options[0].label, "Perguruan tinggi melalui SNBP");
+
+console.log("Counseling assessment privacy, cohort suppression, and active-student PMB template passed.");

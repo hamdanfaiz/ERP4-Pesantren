@@ -4,6 +4,7 @@ import { ERPErrorState, ERPLoadingState, ERPNotice } from "../components/ERPDesi
 import { useAuth } from "../contexts/AuthContext";
 import { isRolePermissionAllowed } from "../rbac";
 import { toERPUserMessage } from "../utils/userMessages";
+import { createCounselingAssessmentTemplate, listCounselingAssessmentTemplates } from "../lib/counselingAssessmentTemplates";
 import {
   assignCounselingAssessment,
   createCounselingAssessmentForm,
@@ -58,6 +59,7 @@ const OUTCOME_OPTIONS: Record<string, Array<{ value: string; label: string }>> =
 const FIELD = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 const BUTTON = "inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
 const SECONDARY = "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:text-slate-200";
+const ASSESSMENT_TEMPLATES = listCounselingAssessmentTemplates();
 
 function blankQuestion(index: number): CounselingAssessmentQuestion {
   return { id: `question-${index}`, prompt: "", domain: "personal", options: [
@@ -187,6 +189,16 @@ export function SupabaseCounselingAssessmentManager() {
     finally { setBusy(false); }
   };
 
+  const applyTemplate = (templateId: string) => {
+    const template = createCounselingAssessmentTemplate(templateId);
+    if (!template) return;
+    setFormDraft({ code: "", title: template.title, assessmentType: template.assessmentType, description: template.description });
+    setQuestions(template.questions);
+    setFormCounselors([]);
+    setError("");
+    setNotice("Template PMB untuk santri aktif dimuat. Sebelum diterbitkan, ganti slot universitas dan program studi dengan pilihan nyata yang relevan untuk angkatan ini. Isi kode formulir dan pilih konselor sebelum menyimpan.");
+  };
+
   const changeFormStatus = async (form: CounselingAssessmentForm, action: "publish" | "close") => {
     setBusy(true); setError(""); setNotice("");
     try { await publishCounselingAssessmentForm(form.id, action); setNotice(action === "publish" ? "Formulir diterbitkan." : "Formulir ditutup."); await refresh(); }
@@ -235,8 +247,10 @@ export function SupabaseCounselingAssessmentManager() {
     {notice && <ERPNotice tone="success">{notice}</ERPNotice>}
 
     {canManage && <section className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
-      <h3 className="font-semibold text-slate-900 dark:text-white">Buat angket</h3>
-      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Formulir baru tersimpan sebagai draf. Pilih konselor yang boleh memantau rekap sebelum menerbitkan.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="font-semibold text-slate-900 dark:text-white">Buat angket</h3>
+        {ASSESSMENT_TEMPLATES.map((template) => <button key={template.id} type="button" className={SECONDARY} disabled={busy} onClick={() => applyTemplate(template.id)}>Gunakan template: {template.label}</button>)}
+      </div>
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">PMB ditujukan kepada santri aktif; alumni tetap dikelola melalui tracer study. Formulir baru tersimpan sebagai draf. Sesuaikan daftar universitas dan program studi, lalu pilih konselor sebelum menerbitkan.</p>
       <form className="mt-4 space-y-4" onSubmit={(event) => void createForm(event)}>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <label className="space-y-1 text-xs font-semibold">Kode formulir<input required className={FIELD} maxLength={40} value={formDraft.code} onChange={(event) => setFormDraft({ ...formDraft, code: event.target.value.toUpperCase() })} placeholder="PMB-2027-01" /></label>
