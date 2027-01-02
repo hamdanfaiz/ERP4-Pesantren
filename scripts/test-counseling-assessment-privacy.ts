@@ -35,17 +35,34 @@ assert.equal(mixed.questions[1].suppressed, false);
 assert.equal(mixed.questions[1].options[0].count, 5);
 assert.deepEqual(mixed.groups, [{ dimension: "class", groupCount: 1, responseCount: 5 }]);
 assert.equal(JSON.stringify(mixed).includes("KELAS-RAHASIA"), false);
+assert.deepEqual(mixed.groupMappings, []);
+
+const protectedGroup = buildCounselingAssessmentReport(form, [
+  ...Array.from({ length: 4 }, () => ({ answers: { "q-career": "a", "q-learning": "a" }, student_class_id: "class-private", student_class_label: "Kelas Tertutup" })),
+  { answers: { "q-career": "b", "q-learning": "a" }, student_class_id: "class-private", student_class_label: "Kelas Tertutup" },
+]);
+assert.equal(protectedGroup.groupMappings[0]?.domains.find((item) => item.domain === "career")?.mappingSuppressed, true);
+assert.deepEqual(protectedGroup.groupMappings[0]?.domains.find((item) => item.domain === "career")?.mappedOutcomes, []);
 
 const cohort = buildCounselingAssessmentReport(form, Array.from({ length: 10 }, (_, index) => ({
   answers: { "q-career": index < 5 ? "a" : "b", "q-learning": index < 5 ? "a" : "b" },
   student_class_id: index < 5 ? "KELAS-PRIVATE-A" : "KELAS-PRIVATE-B",
-  student_grade: "JENJANG-PRIVATE", student_room_id: `ROOM-PRIVATE-${index < 5 ? "A" : "B"}`,
+  student_class_label: index < 5 ? "Kelas VII A" : "Kelas VII B",
+  student_cohort_year: index < 5 ? 2025 : 2026,
+  student_grade: "VII", student_room_id: `ROOM-PRIVATE-${index < 5 ? "A" : "B"}`,
+  student_room_label: index < 5 ? "Asrama Putri A" : "Asrama Putri B",
 })));
 assert.equal(cohort.suppressed, false);
 assert.equal(cohort.questions[0].suppressed, false);
 assert.deepEqual(cohort.questions[0].options.map((option) => option.count), [5, 5]);
 assert.deepEqual(cohort.groups.find((item) => item.dimension === "class"), { dimension: "class", groupCount: 2, responseCount: 10 });
 assert.equal(JSON.stringify(cohort).includes("PRIVATE"), false);
+const classMapping = cohort.groupMappings.find((item) => item.dimension === "class" && item.label === "Kelas VII A");
+assert.equal(classMapping?.responseCount, 5);
+assert.deepEqual(classMapping?.domains.find((item) => item.domain === "career")?.mappedOutcomes.map((item) => [item.label, item.count, item.percent]), [["Sains", 5, 100]]);
+assert.equal(cohort.groupMappings.some((item) => item.dimension === "room" && item.label === "Asrama Putri B"), true);
+assert.deepEqual(cohort.groupMappings.filter((item) => item.dimension === "cohort").map((item) => [item.label, item.responseCount]), [["Angkatan 2025", 5], ["Angkatan 2026", 5]]);
+assert.equal(cohort.groupMappings.some((item) => item.label.includes("PRIVATE") || item.label.includes("ROOM-")), false);
 
 assert.throws(() => buildCounselingAssessmentReport(form, Array.from({ length: 5 }, () => ({ answers: { "q-career": "unknown", "q-learning": "a" } }))), /Jawaban tersimpan tidak cocok/);
 

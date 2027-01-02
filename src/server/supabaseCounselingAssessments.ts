@@ -264,8 +264,24 @@ export async function submitSupabaseCounselingAssessment(actor: Actor, assignmen
 export type CounselingAssessmentReportInputResponse = {
   answers: Record<string, string>;
   student_grade?: string | null;
+  student_cohort_year?: number | null;
   student_class_id?: string | null;
+  student_class_label?: string | null;
   student_room_id?: string | null;
+  student_room_label?: string | null;
+};
+
+export type CounselingAssessmentReportGroupMapping = {
+  dimension: "class" | "cohort" | "grade" | "room";
+  label: string;
+  responseCount: number;
+  domains: Array<{
+    domain: AssessmentDomain;
+    averageScore: number;
+    answerCount: number;
+    mappingSuppressed: boolean;
+    mappedOutcomes: Array<{ code: string; label: string; count: number; percent: number }>;
+  }>;
 };
 
 export function buildCounselingAssessmentReport(
@@ -275,13 +291,47 @@ export function buildCounselingAssessmentReport(
 ) {
   if (responses.length < MIN_REPORT_COHORT) return {
     formId, suppressed: true, responseCount: responses.length, minimumCohort: MIN_REPORT_COHORT,
-    domains: [], questions: [], groups: [],
+    domains: [], questions: [], groups: [], groupMappings: [],
   };
   const optionCounts = new Map<string, number>();
   const domainScores = new Map<AssessmentDomain, { score: number; count: number }>();
   const outcomeCounts = new Map<string, { domain: AssessmentDomain; code: string; label: string; count: number }>();
-  const groups = new Map<string, number>();
+  const groupStats = new Map<string, {
+    dimension: CounselingAssessmentReportGroupMapping["dimension"];
+    label: string;
+    responseCount: number;
+    domainScores: Map<AssessmentDomain, { score: number; count: number }>;
+    outcomeCounts: Map<string, { domain: AssessmentDomain; code: string; label: string; count: number }>;
+  }>();
+  const cleanGroupLabel = (value: unknown) => typeof value === "string"
+    ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120)
+    : "";
   for (const response of responses) {
+    const candidates = [
+      { dimension: "class" as const, id: response.student_class_id, label: response.student_class_label },
+      { dimension: "cohort" as const, id: Number.isInteger(response.student_cohort_year) ? String(response.student_cohort_year) : "", label: Number.isInteger(response.student_cohort_year) ? `Angkatan ${response.student_cohort_year}` : "" },
+      { dimension: "grade" as const, id: response.student_grade, label: response.student_grade },
+      { dimension: "room" as const, id: response.student_room_id, label: response.student_room_label },
+    ].flatMap((item) => {
+      const id = typeof item.id === "string" ? item.id.trim() : "";
+      const label = cleanGroupLabel(item.label);
+      return id ? [{ ...item, id, label }] : [];
+    });
+    const responseGroups = candidates.map((candidate) => {
+      const key = `${candidate.dimension}:${candidate.id}`;
+      let group = groupStats.get(key);
+      if (!group) {
+        group = {
+          dimension: candidate.dimension, label: candidate.label, responseCount: 0,
+          domainScores: new Map(), outcomeCounts: new Map(),
+        };
+        groupStats.set(key, group);
+      } else if (!group.label && candidate.label) {
+        group.label = candidate.label;
+      }
+      group.responseCount += 1;
+      return group;
+    });
     for (const question of form.questions) {
       const selectedId = response.answers[question.id];
       const option = question.options.find((candidate) => candidate.id === selectedId);
@@ -290,39 +340,62 @@ export function buildCounselingAssessmentReport(
       optionCounts.set(key, (optionCounts.get(key) || 0) + 1);
       const prior = domainScores.get(question.domain) || { score: 0, count: 0 };
       domainScores.set(question.domain, { score: prior.score + (option.score || 0), count: prior.count + 1 });
+      for (const group of responseGroups) {
+        const groupPrior = group.domainScores.get(question.domain) || { score: 0, count: 0 };
+        group.domainScores.set(question.domain, { score: groupPrior.score + (option.score || 0), count: groupPrior.count + 1 });
+      }
       if (option.outcomeCode) {
         const outcomeKey = `${question.domain}:${option.outcomeCode}`;
         const outcome = outcomeCounts.get(outcomeKey) || { domain: question.domain, code: option.outcomeCode, label: option.label, count: 0 };
         outcome.count += 1;
         outcomeCounts.set(outcomeKey, outcome);
+        for (const group of responseGroups) {
+          const groupOutcome = group.outcomeCounts.get(outcomeKey) || { domain: question.domain, code: option.outcomeCode, label: option.label, count: 0 };
+          groupOutcome.count += 1;
+          group.outcomeCounts.set(outcomeKey, groupOutcome);
+        }
       }
-    }
-    for (const [dimension, idValue] of [["class", response.student_class_id], ["grade", response.student_grade], ["room", response.student_room_id]] as const) {
-      const id = typeof idValue === "string" ? idValue.trim() : "";
-      if (id) groups.set(`${dimension}:${id}`, (groups.get(`${dimension}:${id}`) || 0) + 1);
     }
   }
   const groupedCounts = new Map<string, { groupCount: number; responseCount: number }>();
-  for (const [key, responseCount] of groups) {
-    if (responseCount < MIN_REPORT_COHORT) continue;
-    const [dimension] = key.split(":");
+  const groupMappings: CounselingAssessmentReportGroupMapping[] = [];
+  for (const group of groupStats.values()) {
+    if (group.responseCount < MIN_REPORT_COHORT) continue;
+    const dimension = group.dimension;
     const prior = groupedCounts.get(dimension) || { groupCount: 0, responseCount: 0 };
     prior.groupCount += 1;
-    prior.responseCount += responseCount;
+    prior.responseCount += group.responseCount;
     groupedCounts.set(dimension, prior);
+    if (!group.label) continue;
+    const domains = [...group.domainScores.entries()].map(([domain, value]) => {
+      const outcomes = [...group.outcomeCounts.values()].filter((outcome) => outcome.domain === domain);
+      const mappingSuppressed = outcomes.some((outcome) => outcome.count < MIN_REPORT_COHORT);
+      const mappedAnswerCount = outcomes.reduce((sum, outcome) => sum + outcome.count, 0);
+      return {
+        domain,
+        averageScore: Number((value.score / value.count).toFixed(2)),
+        answerCount: value.count,
+        mappingSuppressed,
+        mappedOutcomes: mappingSuppressed || mappedAnswerCount === 0 ? [] : outcomes
+          .map(({ code, label, count }) => ({ code, label, count, percent: Number(((count / mappedAnswerCount) * 100).toFixed(1)) })),
+      };
+    });
+    groupMappings.push({ dimension, label: group.label, responseCount: group.responseCount, domains });
   }
+  const domains = [...domainScores.entries()].map(([domain, value]) => {
+    const domainOutcomes = [...outcomeCounts.values()].filter((outcome) => outcome.domain === domain);
+    const mappingSuppressed = domainOutcomes.some((outcome) => outcome.count < MIN_REPORT_COHORT);
+    const mappedAnswerCount = domainOutcomes.reduce((sum, outcome) => sum + outcome.count, 0);
+    return {
+      domain, averageScore: Number((value.score / value.count).toFixed(2)), answerCount: value.count,
+      mappingSuppressed,
+      mappedOutcomes: mappingSuppressed || mappedAnswerCount === 0 ? [] : domainOutcomes
+        .map(({ code, label, count }) => ({ code, label, count, percent: Number(((count / mappedAnswerCount) * 100).toFixed(1)) })),
+    };
+  });
   return {
     formId, suppressed: false, responseCount: responses.length, minimumCohort: MIN_REPORT_COHORT,
-    domains: [...domainScores.entries()].map(([domain, value]) => {
-      const domainOutcomes = [...outcomeCounts.values()].filter((outcome) => outcome.domain === domain);
-      const mappingSuppressed = domainOutcomes.some((outcome) => outcome.count < MIN_REPORT_COHORT);
-      return {
-        domain, averageScore: Number((value.score / value.count).toFixed(2)), answerCount: value.count,
-        mappingSuppressed,
-        mappedOutcomes: mappingSuppressed ? [] : domainOutcomes
-          .map(({ code, label, count }) => ({ code, label, count, percent: Number(((count / responses.length) * 100).toFixed(1)) })),
-      };
-    }),
+    domains,
     questions: form.questions.map((question) => {
       const suppressed = question.options.some((option) => {
         const count = optionCounts.get(`${question.id}:${option.id}`) || 0;
@@ -341,6 +414,7 @@ export function buildCounselingAssessmentReport(
       };
     }),
     groups: [...groupedCounts.entries()].map(([dimension, values]) => ({ dimension, ...values })),
+    groupMappings: groupMappings.sort((left, right) => left.dimension.localeCompare(right.dimension) || left.label.localeCompare(right.label, "id")),
   };
 }
 
@@ -353,10 +427,95 @@ export async function getSupabaseCounselingAssessmentReport(actor: Actor, formId
   const raw = await rpc("list_boarding_counseling_assessment_responses", { ...base, p_form_id: formId });
   const responses = rows<any>(raw);
   if (responses.length > MAX_REPORT_ROWS) throw new SupabaseCounselingAssessmentError(503, "Laporan melewati batas pemrosesan aman.");
+  const assignmentIds = [...new Set(responses.map((response) => String(response.assignment_id || "").trim()).filter((id) => UUID.test(id)))];
+  const assignmentStudent = new Map<string, string>();
+  for (let start = 0; start < assignmentIds.length; start += 250) {
+    const chunk = assignmentIds.slice(start, start + 250);
+    const params = new URLSearchParams({
+      select: "id,student_id",
+      tenant_id: `eq.${base.p_tenant_id}`,
+      id: `in.(${chunk.join(",")})`,
+      limit: String(chunk.length),
+    });
+    for (const assignment of rows<any>(await request(`/rest/v1/boarding_counseling_assessment_assignments?${params.toString()}`))) {
+      const assignmentId = String(assignment.id || "").trim();
+      const studentId = String(assignment.student_id || "").trim();
+      if (UUID.test(assignmentId) && UUID.test(studentId)) assignmentStudent.set(assignmentId, studentId);
+    }
+  }
+  const studentIds = [...new Set(assignmentIds.map((id) => assignmentStudent.get(id)).filter((id): id is string => Boolean(id)))];
+  const studentCandidate = new Map<string, string>();
+  for (let start = 0; start < studentIds.length; start += 250) {
+    const chunk = studentIds.slice(start, start + 250);
+    const params = new URLSearchParams({
+      select: "id,source_candidate_id",
+      tenant_id: `eq.${base.p_tenant_id}`,
+      id: `in.(${chunk.join(",")})`,
+      limit: String(chunk.length),
+    });
+    for (const student of rows<any>(await request(`/rest/v1/students?${params.toString()}`))) {
+      const studentId = String(student.id || "").trim();
+      const candidateId = String(student.source_candidate_id || "").trim();
+      if (UUID.test(studentId) && UUID.test(candidateId)) studentCandidate.set(studentId, candidateId);
+    }
+  }
+  const candidateIds = [...new Set(studentIds.map((id) => studentCandidate.get(id)).filter((id): id is string => Boolean(id)))];
+  const candidateCohort = new Map<string, number>();
+  for (let start = 0; start < candidateIds.length; start += 250) {
+    const chunk = candidateIds.slice(start, start + 250);
+    const params = new URLSearchParams({
+      select: "id,registration_id",
+      tenant_id: `eq.${base.p_tenant_id}`,
+      id: `in.(${chunk.join(",")})`,
+      limit: String(chunk.length),
+    });
+    for (const candidate of rows<any>(await request(`/rest/v1/candidates?${params.toString()}`))) {
+      const candidateId = String(candidate.id || "").trim();
+      const match = typeof candidate.registration_id === "string" ? /^PPDB-(\d{4})-/i.exec(candidate.registration_id.trim()) : null;
+      const year = match ? Number(match[1]) : NaN;
+      if (UUID.test(candidateId) && Number.isInteger(year) && year >= 2000 && year <= 2200) candidateCohort.set(candidateId, year);
+    }
+  }
+  const cohortByAssignment = new Map<string, number>();
+  for (const [assignmentId, studentId] of assignmentStudent) {
+    const candidateId = studentCandidate.get(studentId);
+    const year = candidateId ? candidateCohort.get(candidateId) : undefined;
+    if (year) cohortByAssignment.set(assignmentId, year);
+  }
+  const classIds = [...new Set(responses.map((response) => String(response.student_class_id || "").trim()).filter(Boolean))];
+  const roomIds = [...new Set(responses.map((response) => String(response.student_room_id || "").trim()).filter(Boolean))];
+  const referenceIds = [...new Set([...classIds, ...roomIds])].slice(0, MAX_REPORT_ROWS);
+  const classLabels = new Map<string, string>();
+  const roomLabels = new Map<string, string>();
+  if (referenceIds.length) {
+    const escapeInValue = (value: string) => `"${value.replace(/\\/g, "\\\\").replace(/"/g, "\\\"")}"`;
+    for (let start = 0; start < referenceIds.length; start += 250) {
+      const chunk = referenceIds.slice(start, start + 250);
+      const params = new URLSearchParams({
+        select: "id,name,category",
+        tenant_id: `eq.${base.p_tenant_id}`,
+        category: "in.(Kelas,Kamar)",
+        id: `in.(${chunk.map(escapeInValue).join(",")})`,
+        order: "category.asc,id.asc",
+        limit: String(chunk.length * 2),
+      });
+      const references = rows<any>(await request(`/rest/v1/master_data_records?${params.toString()}`));
+      for (const reference of references) {
+        const id = String(reference.id || "").trim();
+        const label = typeof reference.name === "string" ? reference.name.trim() : "";
+        if (!id || !label) continue;
+        if (reference.category === "Kelas") classLabels.set(id, label);
+        if (reference.category === "Kamar") roomLabels.set(id, label);
+      }
+    }
+  }
   const decoded = responses.map((response) => ({
     answers: decryptBoardingCounselingAssessmentAnswers(response.answers_ciphertext),
+    student_cohort_year: cohortByAssignment.get(String(response.assignment_id || "").trim()) || null,
     student_grade: response.student_grade, student_class_id: response.student_class_id,
+    student_class_label: classLabels.get(String(response.student_class_id || "").trim()) || "",
     student_room_id: response.student_room_id,
+    student_room_label: roomLabels.get(String(response.student_room_id || "").trim()) || "",
   }));
   return buildCounselingAssessmentReport(form, decoded, formId);
 }

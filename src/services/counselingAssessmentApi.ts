@@ -13,6 +13,18 @@ export type CounselingAssessmentReport = {
   domains: Array<{ domain: string; averageScore: number; answerCount: number; mappingSuppressed: boolean; mappedOutcomes: Array<{ code: string; label: string; count: number; percent: number }> }>;
   questions: Array<{ id: string; prompt: string; domain: string; suppressed: boolean; options: Array<{ id: string; label: string; count: number | null; percent: number | null; outcomeCode?: string }> }>;
   groups: Array<{ dimension: string; groupCount: number; responseCount: number }>;
+  groupMappings: Array<{
+    dimension: "class" | "cohort" | "grade" | "room";
+    label: string;
+    responseCount: number;
+    domains: Array<{
+      domain: string;
+      averageScore: number;
+      answerCount: number;
+      mappingSuppressed: boolean;
+      mappedOutcomes: Array<{ code: string; label: string; count: number; percent: number }>;
+    }>;
+  }>;
 };
 
 export class CounselingAssessmentHttpError extends Error {
