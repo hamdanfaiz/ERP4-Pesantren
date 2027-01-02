@@ -61,13 +61,13 @@ assert.equal(actual.baseline_versions_sha256, previous.baseline_versions_sha256)
 assert.deepEqual(actual.historical_statement_exceptions, previous.historical_statement_exceptions);
 assert.equal(actual.baseline_count, 100);
 const previousCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-29-r127.json', 'utf8'));
-assert.equal(actual.pending_count, previousCurrent.pending_count + 15);
+assert.equal(actual.pending_count, previousCurrent.pending_count + 16);
 assertHistoricalPendingRecords(
   actual.pending_in_source_order.slice(0, previousCurrent.pending_count),
   previousCurrent.pending_in_source_order,
   new Set(['20270922000000']),
 );
-assert.deepEqual(actual.pending_in_source_order.slice(-15).map(item => item.file), [
+assert.deepEqual(actual.pending_in_source_order.slice(-16).map(item => item.file), [
   '20270923000000_marketplace_public_storefront.sql',
   '20270924000000_users_monthly_access_review.sql',
   '20270925000000_communication_ticket_assignment.sql',
@@ -83,12 +83,13 @@ assert.deepEqual(actual.pending_in_source_order.slice(-15).map(item => item.file
   '20271005000000_boarding_counseling_workload_report.sql',
   '20271006000000_boarding_counseling_service_kinds.sql',
   '20271007000000_counseling_mediation_bap.sql',
+  '20271008000000_xendit_bsi_virtual_account.sql',
 ]);
 const previousPinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r130.json', 'utf8'));
 // r130 captured an intermediate guard scanner; r131 restores the exact source guard from the earlier baseline.
-assert.equal(pinned.pending_count, previousPinned.pending_count + 14);
+assert.equal(pinned.pending_count, previousPinned.pending_count + 15);
 assertHistoricalPendingRecords(pinned.pending_in_source_order.slice(0, previousPinned.pending_count), previousPinned.pending_in_source_order, new Set(['20270412000000']), new Set());
-assert.deepEqual(pinned.pending_in_source_order.slice(-14).map(item => item.file), [
+assert.deepEqual(pinned.pending_in_source_order.slice(-15).map(item => item.file), [
   '20270924000000_users_monthly_access_review.sql',
   '20270925000000_communication_ticket_assignment.sql',
   '20270926000000_healthcare_growth_dental_assessments.sql',
@@ -103,6 +104,7 @@ assert.deepEqual(pinned.pending_in_source_order.slice(-14).map(item => item.file
   '20271005000000_boarding_counseling_workload_report.sql',
   '20271006000000_boarding_counseling_service_kinds.sql',
   '20271007000000_counseling_mediation_bap.sql',
+  '20271008000000_xendit_bsi_virtual_account.sql',
 ]);
 const prior = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-21-r92.json', 'utf8'));
 assertHistoricalPendingPrefix(actual, prior);
@@ -210,12 +212,12 @@ const explicitCounselors = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutov
 assert.equal(explicitCounselors.pending_count, counseling.pending_count + 1);
 assert.deepEqual(explicitCounselors.pending_in_source_order.slice(0, counseling.pending_count), counseling.pending_in_source_order);
 assert.equal(explicitCounselors.pending_in_source_order.at(-1).file, '20270911000000_boarding_counseling_explicit_case_counselors.sql');
-assert.equal(pinned.pending_count, explicitCounselors.pending_count + 26);
+assert.equal(pinned.pending_count, explicitCounselors.pending_count + 27);
 assertHistoricalPendingRecords(
   pinned.pending_in_source_order.slice(0, explicitCounselors.pending_count),
   explicitCounselors.pending_in_source_order,
 );
-assert.deepEqual(pinned.pending_in_source_order.slice(-26).map(item => item.file), [
+assert.deepEqual(pinned.pending_in_source_order.slice(-27).map(item => item.file), [
   '20270912000000_boarding_counseling_case_outputs.sql',
   '20270913000000_boarding_counseling_private_attachments.sql',
   '20270914000000_boarding_counseling_pre_session_consent.sql',
@@ -242,9 +244,10 @@ assert.deepEqual(pinned.pending_in_source_order.slice(-26).map(item => item.file
   '20271005000000_boarding_counseling_workload_report.sql',
   '20271006000000_boarding_counseling_service_kinds.sql',
   '20271007000000_counseling_mediation_bap.sql',
+  '20271008000000_xendit_bsi_virtual_account.sql',
 ]);
-assert.equal(actual.pending_count, fleetTrips.pending_count + 33);
-assert.deepEqual(actual.pending_in_source_order.slice(-33).map(item => item.file), [
+assert.equal(actual.pending_count, fleetTrips.pending_count + 34);
+assert.deepEqual(actual.pending_in_source_order.slice(-34).map(item => item.file), [
   '20270906000000_ga_asset_maintenance_register.sql',
   '20270906120000_accounting_expense_duplicate_index_cleanup.sql',
   '20270907000000_accounting_payable_procurement_link.sql',
@@ -278,15 +281,16 @@ assert.deepEqual(actual.pending_in_source_order.slice(-33).map(item => item.file
   '20271005000000_boarding_counseling_workload_report.sql',
   '20271006000000_boarding_counseling_service_kinds.sql',
   '20271007000000_counseling_mediation_bap.sql',
+  '20271008000000_xendit_bsi_virtual_account.sql',
 ]);
 const priorManifest = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-27-r122.json', 'utf8'));
-assert.equal(pinned.pending_count, priorManifest.pending_count + 20);
+assert.equal(pinned.pending_count, priorManifest.pending_count + 21);
 assertHistoricalPendingRecords(
   pinned.pending_in_source_order.slice(0, priorManifest.pending_count),
   priorManifest.pending_in_source_order,
   new Set(),
 );
-assert.deepEqual(pinned.pending_in_source_order.slice(-20).map(item => item.file), [
+assert.deepEqual(pinned.pending_in_source_order.slice(-21).map(item => item.file), [
   '20270918000000_communication_ticket_transition_replay.sql',
   '20270919000000_library_fine_assessment_and_finance_link.sql',
   '20270920000000_deterministic_conflicts_http_409.sql',
@@ -307,6 +311,7 @@ assert.deepEqual(pinned.pending_in_source_order.slice(-20).map(item => item.file
   '20271005000000_boarding_counseling_workload_report.sql',
   '20271006000000_boarding_counseling_service_kinds.sql',
   '20271007000000_counseling_mediation_bap.sql',
+  '20271008000000_xendit_bsi_virtual_account.sql',
 ]);
 const last = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-19-r75.json', 'utf8'));
 assertHistoricalPendingPrefix(actual, last);
