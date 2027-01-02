@@ -68,9 +68,9 @@ export function SupabaseBoardingManager({ counselingConsentNavigationKey = 0, st
     if (counselingConsentNavigationKey > 0) setSection("counseling-consent");
   }, [counselingConsentNavigationKey]);
   const tabs = visibleSections;
-  if (!selected) return <section role="status" className="erp-boarding-theme rounded-xl border border-slate-200 p-6 text-sm text-slate-600 dark:border-white/10 dark:text-slate-300">Tidak ada bagian {standaloneCounseling ? "Pendampingan & Konseling" : "Asrama"} yang tersedia untuk akun ini.</section>;
+  if (!selected) return <section role="status" className="erp-boarding-theme rounded-xl border border-slate-200 p-6 text-sm text-slate-600 dark:border-white/10 dark:text-slate-300">Tidak ada bagian {standaloneCounseling ? "Counseling" : "Asrama"} yang tersedia untuk akun ini.</section>;
   return <div className="erp-boarding-theme space-y-5">
-    <header><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{standaloneCounseling ? "Pendampingan & Konseling" : "Boarding"}</h1>
+    <header><h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{standaloneCounseling ? "Counseling" : "Boarding"}</h1>
       <p className="mt-1 text-sm text-slate-500">{standaloneCounseling ? "Layanan pendampingan, asesmen, dan catatan kasus dengan persetujuan serta akses yang terjaga." : "Kelola penempatan dan kegiatan asrama."}</p></header>
     <ERPSectionNavigation label={standaloneCounseling ? "Bagian Konseling" : "Bagian Asrama"} value={selected.id} onChange={(id) => setSection(id as Section)}
       items={groupERPSections(tabs, { "Pengelolaan Santri": ["rooms", "permits", "visits", "discipline", "counseling", "counseling-consent", "counseling-interest", "counseling-programs", "counseling-appointments", "counseling-cases", "counseling-referrals", "counseling-workload", "counseling-student-record", "counseling-early-warning"],

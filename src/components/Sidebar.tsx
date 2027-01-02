@@ -23,7 +23,7 @@ export const MENU_GROUPS = [
     { id: "cbt", label: "CBT", icon: MonitorPlay },
     { id: "tahfidz", label: "Tahfidz", icon: BookOpen },
     { id: "boarding", label: "Boarding", icon: Home },
-    { id: "counseling", label: "Pendampingan & Konseling", icon: LockKeyhole },
+    { id: "counseling", label: "Counseling", icon: LockKeyhole },
     { id: "academic", label: "Academic", icon: GraduationCap },
     { id: "lms", label: "LMS", icon: MonitorPlay },
     { id: "library", label: "Library", icon: Library },

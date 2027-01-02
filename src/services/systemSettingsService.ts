@@ -99,7 +99,7 @@ export const ALL_MODULE_LIST: { id: ModuleId; name: string; category: string }[]
   { id: "cbt", name: "Ujian Berbasis Komputer (CBT)", category: "Akademik" },
   { id: "tahfidz", name: "Tahfidz dan Al-Qur'an", category: "Akademik" },
   { id: "boarding", name: "Asrama", category: "Akademik" },
-  { id: "counseling", name: "Pendampingan dan Konseling", category: "Akademik" },
+  { id: "counseling", name: "Counseling", category: "Akademik" },
   { id: "academic", name: "Pendidikan Formal", category: "Akademik" },
   { id: "lms", name: "Pembelajaran Digital (LMS)", category: "Akademik" },
   { id: "library", name: "Perpustakaan Digital", category: "Akademik" },

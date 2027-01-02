@@ -54,7 +54,7 @@ const MODULE_LABELS: Record<ModuleId, string> = {
   ppdb: 'PPDB',
   tahfidz: 'Tahfidz',
   boarding: 'Boarding',
-  counseling: 'Pendampingan & Konseling',
+  counseling: 'Counseling',
   finance: 'Finance',
   communication: 'Communications',
   academic: 'Academic',

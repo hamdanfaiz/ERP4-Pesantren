@@ -63,7 +63,7 @@ export function SupabaseCounselingWorkloadReport() {
   return <section className="space-y-5" aria-busy={loading}>
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300"><Activity className="h-4 w-4" /> Laporan Pendampingan & Konseling</div>
+        <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300"><Activity className="h-4 w-4" /> Laporan Counseling</div>
         <h2 className="mt-1 text-xl font-semibold text-slate-900 dark:text-white">Beban layanan konselor</h2>
         <p className="mt-1 max-w-3xl text-sm text-slate-600 dark:text-slate-300">Rekap layanan membantu Admin membagi tindak lanjut secara seimbang. Laporan menghitung sesi perorangan, jam layanan klasikal, layanan kelompok, dan santri tertangani per konselor; tanpa nama santri atau isi catatan konseling.</p>
       </div>
