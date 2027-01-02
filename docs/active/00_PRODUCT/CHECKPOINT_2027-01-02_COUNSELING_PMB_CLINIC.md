@@ -64,3 +64,13 @@ Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrom
 - Rehearsal cutover, strict sequence, migration preflight, migration inventory, PMB privacy tests, dan lint lulus lokal setelah pembaruan. Workflow GitHub dari head sebelum pembaruan fixture masih berjalan/gagal karena manifest lama; CI perlu dijalankan ulang pada head baru.
 - Setelah commit `5a0ef7ead0617a123d492f012bbe8910c8393f7a`, workflow Supabase database tests dan PTSAS migration replay diagnostic lulus. Migrasi `20271009000000_counseling_assessments_require_active_students` kemudian diterapkan hanya di VQE staging. MCP sempat mencatat timestamp eksekusi; satu baris ledger metadata dicocokkan kembali ke versi source, lalu diverifikasi: VQE **355/355** sampai `20271009000000`. Tidak ada data aplikasi atau flag runtime yang diubah.
 - PTSAS Production tetap baca-saja dan **352/355**; tiga migration source yang disebut di atas belum diterapkan. Backup terkini dan restore rehearsal masih menjadi gate sebelum migrasi Production.
+
+## Addendum — Counseling sebagai modul mandiri, 2 Januari 2027
+
+- Keputusan pengguna: Pendampingan & Konseling ditempatkan sebagai modul utama di grup **Academic & Boarding**, sejajar dengan Boarding dan Academic, karena cakupannya juga melayani kebutuhan akademik.
+- `counseling` kini menjadi `ModuleId` tersendiri. Sidebar dan route guard memakai akses modul Counseling, bukan akses modul Boarding. Izin tab, tindakan, dan data konseling tetap rinci; ID izin historis `boarding.*counseling*` dipertahankan agar override tersimpan dan pemeriksaan endpoint tidak putus, tetapi dievaluasi terhadap akses modul Counseling.
+- Flag runtime konseling tetap fail-closed. Perubahan ini hanya memisahkan navigasi dan kontrol akses modul; tidak mengaktifkan layanan atau mengubah database/data aplikasi.
+- Pemeriksaan MCP terbaru menunjukkan VQE **355/355** sampai `20271009000000`; PTSAS tetap baca-saja **352/355** sampai `20271006000000`. Tiga migration source terakhir belum diterapkan ke Production.
+- `npm run lint` dan `npm run build` lulus setelah perubahan modul mandiri. Build menampilkan peringatan Rollup dari anotasi pustaka pihak ketiga dan ukuran chunk; build selesai sukses.
+- Perubahan didorong ke PR #643 pada head `b6c4955af1b671c425b944996e11125a561afbc6`. Workflow `Supabase database tests` dan `PTSAS migration replay diagnostic` sedang berjalan; cek ulang keduanya serta Hostinger preview sebelum UAT atau merge.
+- Data ledger 354/355 dan status CI historis pada addendum sebelumnya adalah snapshot saat itu; status terbaru di atas menggantikannya.
