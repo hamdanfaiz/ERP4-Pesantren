@@ -19,7 +19,10 @@ const bundle = await build({ stdin: { contents: `
     globalThis.calls.push([url, options?.body ? JSON.parse(options.body) : null]);
     let data = url.endsWith("/status") ? {id:"p1",billId:"b1",orderId:"o1",bank:"bca",amount:100,state:"settled",environment:"sandbox",virtualAccount:"12345678"} :
       url.endsWith("/payments") && options?.body ? {id:"p1",billId:"b1",orderId:"o1",bank:"bca",amount:100,state:"pending",environment:"sandbox",virtualAccount:"12345678"} :
-      url.endsWith("/payments") ? [] : {enabled:true,environment:"sandbox"};
+      url.endsWith("/payments") ? [] : {enabled:true,environment:"sandbox",providers:{
+        midtrans:{enabled:true,environment:"sandbox",banks:["bca","bni","bri","cimb","permata"]},
+        xendit:{enabled:false,environment:null,banks:[]}
+      }};
     return Response.json(data);
   };
   createRoot(document.body).render(<FinancePaymentGateway locked={false} bills={[{id:"b1",santriName:"Santri Uji",type:"SPP",amount:100,paidAmount:0,status:"unpaid"}]}/>);

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { applySimulatedGatewayEvent, simulateVirtualAccount, midtransState } from "../src/lib/paymentGateway";
 import { ensureVirtualAccount, midtransConfig, midtransConfigs, midtransNotificationConfig, validateVirtualAccountStatus, verifyMidtransSignature } from "../src/server/midtransVirtualAccount";
-import { gatewayAvailability, receiveMidtransNotification, reconcileDueGatewayPayments } from "../src/server/financePaymentGateway";
+import { ensureXenditVirtualAccount, validateXenditPaymentRequest, xenditConfig, xenditConfigs, xenditNotificationConfig } from "../src/server/xenditVirtualAccount";
+import { createGatewayPayment, gatewayAvailability, receiveMidtransNotification, receiveXenditNotification, reconcileDueGatewayPayments } from "../src/server/financePaymentGateway";
 
 async function main() {
   assert.equal(simulateVirtualAccount("bca", 100, "settled").synthetic, true);
@@ -119,7 +120,7 @@ async function main() {
       const path = String(url); calls.push(path);
       if (path.includes("/finance_gateway_intents?")) {
         assert.equal(new URL(path).searchParams.get("tenant_id"), "eq." + configs[1].tenantId);
-        return Response.json([{ id: "intent", tenant_id: configs[1].tenantId, bill_id: "bill", order_id: order,
+        return Response.json([{ id: "intent", tenant_id: configs[1].tenantId, bill_id: "bill", order_id: order, provider: "midtrans",
           environment: "sandbox", bank: "bca", amount: 100000, state: "pending" }]);
       }
       if (path.includes("api.sandbox.midtrans.com")) {
@@ -145,6 +146,114 @@ async function main() {
     process.env.MIDTRANS_ALLOW_PRODUCTION = "false";
     assert.equal(midtransConfigs().length, 0, "production requires explicit enablement");
   } finally { globalThis.fetch = previousFetch; process.env = previousEnv; }
-  console.log("Simulasi, validasi, isolasi merchant, tanda tangan, dan adaptor Virtual Account lulus.");
+  const xenditEnv = { ...process.env }, xenditFetch = globalThis.fetch;
+  const xenditTenant = "22222222-2222-4222-8222-222222222222";
+  const xenditOrder = "ERP4-0123456789abcdef0123456789abcdef";
+  const xenditConfigValue = { tenantId: xenditTenant, secretKey: "xnd_development_test_server_secret", callbackToken: "callback-secret-test",
+    displayName: "Pesantren Uji", production: false };
+  const bsiResponse = { payment_request_id: "pr-test-12345678", reference_id: xenditOrder, currency: "IDR", request_amount: 100000,
+    channel_code: "BSI_VIRTUAL_ACCOUNT", status: "REQUIRES_ACTION",
+    actions: [{ type: "PRESENT_TO_CUSTOMER", descriptor: "VIRTUAL_ACCOUNT_NUMBER", value: "934712345678" }] };
+  try {
+    process.env.XENDIT_ENABLED = "true";
+    process.env.XENDIT_ALLOW_PRODUCTION = "false";
+    process.env.XENDIT_TENANT_CONFIGS_JSON = JSON.stringify([xenditConfigValue]);
+    process.env.MIDTRANS_ENABLED = "false";
+    assert.equal(xenditConfigs().length, 1);
+    assert.equal(xenditConfig(xenditTenant)?.production, false);
+    assert.equal(xenditConfig("unknown"), null);
+    assert.equal(xenditNotificationConfig("wrong-token"), null);
+    assert.equal(xenditNotificationConfig("callback-secret-test")?.tenantId, xenditTenant);
+    assert.equal(validateXenditPaymentRequest(bsiResponse, xenditOrder, 100000).virtualAccount, "934712345678");
+    assert.equal(validateXenditPaymentRequest({ ...bsiResponse, status: "SUCCEEDED" }, xenditOrder, 100000).state, "settled");
+    assert.throws(() => validateXenditPaymentRequest({ ...bsiResponse, request_amount: 1 }, xenditOrder, 100000));
+    assert.throws(() => validateXenditPaymentRequest({ ...bsiResponse, reference_id: "other" }, xenditOrder, 100000));
+    assert.throws(() => validateXenditPaymentRequest({ ...bsiResponse, channel_code: "BCA_VIRTUAL_ACCOUNT" }, xenditOrder, 100000));
+    assert.throws(() => validateXenditPaymentRequest({ ...bsiResponse, actions: [] }, xenditOrder, 100000));
+    assert.throws(() => validateXenditPaymentRequest(bsiResponse, xenditOrder, 50_000_000_001));
+    const directCalls: Array<{ url: string; init?: RequestInit }> = [];
+    globalThis.fetch = async (url, init) => {
+      const path = String(url); directCalls.push({ url: path, init });
+      if (path.includes("?reference_id=")) return Response.json({ data: [] });
+      if (path.endsWith("/v3/payment_requests")) {
+        assert.equal(new Headers(init?.headers).get("Authorization"), "Basic " + Buffer.from(xenditConfigValue.secretKey + ":").toString("base64"));
+        assert.equal(new Headers(init?.headers).get("api-version"), "2024-11-11");
+        const body = JSON.parse(String(init?.body));
+        assert.deepEqual({ type: body.type, country: body.country, currency: body.currency, channel_code: body.channel_code },
+          { type: "PAY", country: "ID", currency: "IDR", channel_code: "BSI_VIRTUAL_ACCOUNT" });
+        assert.equal(body.channel_properties.display_name, "Pesantren Uji");
+        return Response.json(bsiResponse, { status: 201 });
+      }
+      throw new Error("Unexpected Xendit request");
+    };
+    assert.equal((await ensureXenditVirtualAccount(xenditConfigValue, xenditOrder, 100000)).state, "pending");
+    assert.equal(directCalls.length, 2, "new BSI VA checks the provider reference before creating");
+    const recoveryCalls: string[] = [];
+    globalThis.fetch = async url => {
+      recoveryCalls.push(String(url));
+      if (String(url).includes("?reference_id=")) return Response.json({ data: [{ payment_request_id: "pr-test-12345678" }] });
+      return Response.json(bsiResponse);
+    };
+    assert.equal((await ensureXenditVirtualAccount(xenditConfigValue, xenditOrder, 100000)).virtualAccount, "934712345678");
+    assert.equal(recoveryCalls.length, 2, "retry recovers the existing Xendit request without a duplicate create");
+    process.env.XENDIT_TENANT_CONFIGS_JSON = JSON.stringify([{ ...xenditConfigValue, production: true }]);
+    assert.equal(xenditConfigs().length, 0, "Xendit production requires a separate enable gate");
+    process.env.XENDIT_ALLOW_PRODUCTION = "true";
+    assert.equal(xenditConfigs().length, 0, "a development key cannot be used as a production merchant");
+    process.env.XENDIT_TENANT_CONFIGS_JSON = JSON.stringify([{ ...xenditConfigValue, secretKey: "xnd_production_synthetic_key", production: true }]);
+    assert.equal(xenditConfigs().length, 1, "a production Xendit key still requires the explicit server gate");
+    process.env.XENDIT_ALLOW_PRODUCTION = "false";
+    process.env.XENDIT_TENANT_CONFIGS_JSON = JSON.stringify([xenditConfigValue]);
+    process.env.SUPABASE_URL = "https://database.example.invalid";
+    process.env.SUPABASE_SECRET_KEY = "test";
+    const createdIntent = { id: "intent-xendit", tenant_id: xenditTenant, bill_id: "bill-xendit", order_id: xenditOrder,
+      provider: "xendit", environment: "sandbox", bank: "bsi", amount: 100000, state: "creating", virtual_account: null, transaction_id: null };
+    const serviceCalls: Array<{ url: string; init?: RequestInit }> = [];
+    globalThis.fetch = async (url, init) => {
+      const path = String(url); serviceCalls.push({ url: path, init });
+      if (path.endsWith("/reserve_finance_xendit_bsi_intent")) return Response.json(createdIntent);
+      if (path.endsWith("/claim_finance_xendit_creation")) return Response.json("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+      if (path.endsWith("/apply_finance_gateway_status")) return Response.json({ ...createdIntent, state: "pending", virtual_account: "934712345678", transaction_id: "pr-test-12345678" });
+      if (path.includes("api.xendit.co/v3/payment_requests?reference_id=")) return Response.json({ data: [] });
+      if (path.endsWith("api.xendit.co/v3/payment_requests")) return Response.json(bsiResponse, { status: 201 });
+      throw new Error("Unexpected integrated Xendit request");
+    };
+    const created = await createGatewayPayment(xenditTenant, "33333333-3333-4333-8333-333333333333", "Admin", "44444444-4444-4444-8444-444444444444", "bsi", "xendit");
+    assert.equal(created.provider, "xendit");
+    assert.equal(created.bank, "bsi");
+    assert.equal(created.virtualAccount, "934712345678");
+    assert.equal(gatewayAvailability(xenditTenant).providers.xendit.enabled, true);
+    const reconcileCalls: Array<{ url: string; init?: RequestInit }> = [];
+    globalThis.fetch = async (url, init) => {
+      const path = String(url); reconcileCalls.push({ url: path, init });
+      if (path.endsWith("/claim_finance_xendit_checks")) return Response.json([{ order_id: xenditOrder, amount: 100000,
+        transaction_id: "pr-test-12345678", lease: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }]);
+      if (path.endsWith("/pr-test-12345678")) return Response.json(bsiResponse);
+      if (path.endsWith("/finish_finance_xendit_check")) {
+        const body = JSON.parse(String(init?.body));
+        assert.equal(body.p_state, "pending"); assert.equal(body.p_env, "sandbox");
+        return Response.json(true);
+      }
+      throw new Error("Unexpected Xendit reconciliation request");
+    };
+    assert.deepEqual(await reconcileDueGatewayPayments(), { claimed: 1, completed: 1, failed: 0 });
+    assert.equal(reconcileCalls.filter(call => call.url.endsWith("/claim_finance_xendit_checks")).length, 1,
+      "Xendit pending payments are reconciled independently from Midtrans");
+    const fetchCountBeforeBadCallback = serviceCalls.length;
+    await assert.rejects(receiveXenditNotification("wrong-token", { data: { reference_id: xenditOrder } }), (error: any) => error.status === 401);
+    assert.equal(serviceCalls.length, fetchCountBeforeBadCallback, "invalid Xendit callback token has no database or provider side effect");
+    let applyArgs: any = null;
+    globalThis.fetch = async (url, init) => {
+      const path = String(url); serviceCalls.push({ url: path, init });
+      if (path.includes("/rest/v1/finance_gateway_intents?")) return Response.json([{ ...createdIntent, state: "pending", transaction_id: "pr-test-12345678" }]);
+      if (path.endsWith("/apply_finance_gateway_status")) { applyArgs = JSON.parse(String(init?.body)); return Response.json({ ...createdIntent, state: "settled" }); }
+      if (path.endsWith("/pr-test-12345678")) return Response.json({ ...bsiResponse, status: "SUCCEEDED" });
+      throw new Error("Unexpected Xendit notification request");
+    };
+    await receiveXenditNotification("callback-secret-test", { data: { reference_id: xenditOrder, payment_request_id: "pr-test-12345678", status: "FAILED" } });
+    assert.equal(applyArgs?.p_state, "settled", "webhook content is not trusted; authoritative Xendit status is read");
+    assert.equal(applyArgs?.p_bank, "bsi");
+  } finally { globalThis.fetch = xenditFetch; process.env = xenditEnv; }
+  console.log("Simulasi, validasi, isolasi merchant, webhook Midtrans, dan adaptor Midtrans/Xendit BSI Virtual Account lulus.");
 }
 void main().catch(error => { console.error(error); process.exitCode = 1; });

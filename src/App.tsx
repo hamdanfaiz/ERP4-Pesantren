@@ -54,6 +54,7 @@ const MODULE_LABELS: Record<ModuleId, string> = {
   ppdb: 'PPDB',
   tahfidz: 'Tahfidz',
   boarding: 'Boarding',
+  counseling: 'Counseling',
   finance: 'Finance',
   communication: 'Communications',
   academic: 'Academic',
@@ -103,6 +104,11 @@ export default function App() {
   const [gaSurface, setGaSurface] = useState<'ga-kitchen' | 'ga-fleet' | null>(null);
   const [boardingConsentNavigationKey, setBoardingConsentNavigationKey] = useState(0);
   const navigate = (target: SidebarTarget) => {
+    if (target === 'counseling') {
+      setGaSurface(null);
+      setActiveModule('counseling');
+      return;
+    }
     const surface = target === 'ga-kitchen' || target === 'ga-fleet' ? target : null;
     setGaSurface(surface);
     setActiveModule(surface ? 'ga' : target as ModuleId);
@@ -194,6 +200,10 @@ export default function App() {
           </p>
         </div>
       );
+    }
+
+    if (activeModule === 'counseling') {
+      return <SupabaseBoardingManager standaloneCounseling counselingConsentNavigationKey={boardingConsentNavigationKey} />;
     }
 
     switch (activeModule) {
@@ -312,8 +322,8 @@ export default function App() {
       
       <div className="flex-1 flex flex-col h-screen overflow-hidden relative bg-transparent print:h-auto print:overflow-visible print:bg-white print:text-black">
         <Header onOpenNavigation={() => setMobileNavigation(true)} navigationOpen={mobileNavigation} currentTenant={currentTenant} branding={branding}
-          onOpenCommunication={() => setActiveModule("communication")}
-          onOpenCounselingConsent={() => { setBoardingConsentNavigationKey((current) => current + 1); setActiveModule("boarding"); }} />
+          onOpenCommunication={() => { setActiveModule("communication"); }}
+          onOpenCounselingConsent={() => { setBoardingConsentNavigationKey((current) => current + 1); navigate("counseling"); }} />
         
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 print:p-0 print:overflow-visible">
           {printError && <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900 print:hidden">

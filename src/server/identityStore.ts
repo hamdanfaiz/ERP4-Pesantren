@@ -81,7 +81,10 @@ const CANONICAL_PROFILE_SELECT = [
   "user_id", "tenant_id", "email", "display_name", "username", "role", "status", "must_change_password",
   "unit_id", "organization_unit_id", "module_permissions", "linked_santri_id", "linked_santri_name", "linked_santri_nis",
   "linked_santri_class", "linked_santri_room", "created_at", "updated_at", "created_by_uid", "updated_by_uid",
-  "tenants(name,tenant_type,status,time_zone)",
+  // `profiles` gained additional tenant-facing foreign keys over time. Name
+  // the canonical tenant relationship so PostgREST cannot choose an ambiguous
+  // path when resolving an authenticated profile.
+  "tenants!profiles_tenant_id_fkey(name,tenant_type,status,time_zone)",
 ].join(",");
 
 function mapCanonicalProfile(row: CanonicalProfileRow): StoredUserProfile {

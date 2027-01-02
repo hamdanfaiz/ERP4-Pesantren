@@ -1,10 +1,28 @@
 # Gerbang privasi konseling Asrama
 
+## Pembaruan source dan migration 2 Januari 2027
+
+**PMB** berarti **Penelusuran Minat dan Bakat**. Istilah itu adalah asesmen di modul Counseling; **PPDB** tetap berarti Penerimaan Peserta Didik Baru. UI form, tab, RBAC, laporan, dan dokumentasi harus memakai nama lengkap PMB agar tidak tertukar.
+
+Source kini memuat asesmen digital AKPD/gaya belajar/minat bakat/sosiometri/evaluasi layanan, validasi pilihan terstruktur, program dan layanan klasikal/kelompok/lintas kelas, asesmen pertumbuhan/gigi, permintaan janji konseling, status kasus, dan rujukan terstruktur. Permintaan janji hanya menyimpan bidang layanan dan metadata jadwal—tanpa narasi kasus—dan tidak mengesampingkan persetujuan Santri/Wali sebelum catatan rahasia dibuat. Jenis layanan konseling juga tersimpan sebagai individual, mediation, atau home_visit. Catatan kasus tetap terpisah per santri; BAP menggabungkan sesi mediasi yang telah mendapat persetujuan masing-masing tanpa membuka isi catatan individu kepada peserta lain. Lampiran privat umum tersedia hanya jika konselor mengaktifkannya untuk kasus.
+
+VQE vqemuyzveuirlkvdggjd sekarang memiliki 353 versi sampai 20271007000000_counseling_mediation_bap; PTSAS ptsasgdvgrbdtgyqieie yang diperiksa secara baca-saja memiliki 352 versi sampai 20271006000000_boarding_counseling_service_kinds. Migration 20271007000000 telah diterapkan dan diverifikasi di VQE saja; belum diterapkan di PTSAS. Migration 20271006000000 sebelumnya sudah cocok dan tercatat pada kedua proyek.
+
+PR #643 menambahkan form mediasi per Santri, kunjungan rumah, serta BAP mediasi lintas Santri. Setiap peserta BAP harus memiliki sesi mediasi individual yang terpisah dan sudah mendapat persetujuan Santri serta Wali. Teks BAP dienkripsi tersendiri dan append-only. Ustadz hanya dapat membuat atau membaca BAP bila ditugaskan pada semua kasus peserta; Admin/SuperAdmin memerlukan izin rinci dan tenant aktif. BAP tidak membagikan akses catatan mentah antar peserta. Rincian mediasi/home visit tetap berada di catatan terenkripsi existing; lampiran kunjungan rumah hanya dapat diaktifkan dengan persetujuan dokumentasi Wali yang terstruktur.
+
+Migration 20271006000000 menambah metadata jenis layanan dan empat RPC bertipe; kedua tabel memakai RLS + FORCE RLS, tanpa SELECT browser, dan RPC hanya memberi EXECUTE kepada service_role. Migration 20271007000000 menambahkan tabel BAP terenkripsi/append-only dan RPC yang memvalidasi tenant, penugasan ke seluruh peserta, persetujuan, serta idempotensi. Uji lama di CI sebelumnya lulus 435 assertion lintas konseling ditambah 18 assertion pertumbuhan/gigi. Migration BAP menambahkan assertions privasi dan perilaku; hasil GitHub DB suite untuk head terbaru masih harus diperoleh sebelum menyatakan pass. Runtime flags tetap nonaktif dan data aplikasi tidak disalin.
+
+Rekap beban layanan per konselor hanya merangkum jumlah sesi perorangan, kasus berjalan, layanan kelompok, rujukan aktif, dan janji terjadwal; tidak mengembalikan identitas santri atau catatan mentah. Endpoint/RPC memerlukan izin Admin/SuperAdmin yang terpisah, tenant aktif, dan rentang tanggal maksimal 366 hari. Cadangan PTSAS AES-256-GCM tersimpan pada penyimpanan lokal terbatas; restore lokal memulihkan 330 tabel public, 6 akun Auth, dan 0 objek Storage. Empat entri Vault terkelola Supabase dikecualikan karena ekstensi tersebut tidak tersedia pada PostgreSQL lokal; ini bukan bukti pemulihan penuh layanan Vault. BAP mediasi lintas peserta tersedia pada source terbaru dan masih menunggu CI DB baru. Buku pribadi lintas modul, early warning, dan UAT portal masih terbuka. Uji key recovery lulus dengan key/fixture sintetis; pemulihan key operasional dan persetujuan operasional belum terbukti. Uji consent browser berhasil mencapai seluruh assertion di Edge headless, tetapi wrapper gagal pada pembersihan profil sementara (EPERM) di sandbox Windows; perlu diulang pada CI/environment lain. Runtime tetap nonaktif.
+
 Status 27 Desember 2026: **Source PR #623 memiliki alur consent sebelum sesi, keluaran/lampiran privat pilihan, koreksi append-only, tinjauan akses, dan ringkasan terpilih. Migrasi, pgTAP, replay, dan build lulus CI pada Supabase lokal terisolasi di source head `04e322bf157aa097910737057aeb8c5a08669ed9`. Pemulihan kunci, UAT portal Hostinger/VQE, dan penerimaan operasional belum terbukti. Runtime tetap nonaktif; fitur belum siap untuk Production**.
 
 Kebijakan lembaga diperbarui pada 26 Desember 2026. Source mendukung pilihan cakupan pembaca staf per kasus oleh konselor yang ditugaskan serta persetujuan Santri dan satu Wali terpilih sebelum sesi. CI pgTAP/replay penuh selesai lulus pada 27 Desember, tetapi teks persetujuan perlu ditinjau lembaga, pemulihan kunci belum diuji, dan UAT serta penerimaan kebijakan masih terbuka. Runtime tetap nonaktif.
 
 Dokumen ini mencatat batas yang sudah diterapkan pada kode serta keputusan lembaga yang masih diperlukan. Isi catatan konseling dapat memuat informasi sangat pribadi; karena itu keberadaan komponen atau migrasi saja tidak berarti fitur layak digunakan.
+
+## Terminologi produk
+
+**PMB** dalam konteks pengembangan konseling berarti **Penelusuran Minat dan Bakat**. Ini adalah asesmen pendidikan/konseling dan terpisah dari **PPDB**, yaitu penerimaan peserta didik baru. UI, laporan, dokumentasi, serta komunikasi pengguna harus menampilkan nama lengkap “Penelusuran Minat dan Bakat” agar tidak menimbulkan tafsir bahwa PMB adalah proses penerimaan murid baru.
 
 ## Perilaku implementasi saat ini
 

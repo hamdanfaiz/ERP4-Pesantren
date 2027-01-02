@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Building2, LayoutDashboard, Users, FileText, BookOpen, Home, Wallet, MessageSquare,
   Settings, BrainCircuit, GraduationCap, Stethoscope, Store, Briefcase, FileBox, Library,
-  HeartHandshake, Shirt, PieChart, ShieldCheck, MonitorPlay, ShoppingBag, Gift,
+  HeartHandshake, Shirt, PieChart, ShieldCheck, MonitorPlay, ShoppingBag, Gift, LockKeyhole,
   Wrench, Coffee, PanelLeftClose, PanelLeftOpen, ChevronDown, X } from "lucide-react";
 import { cn } from "../lib/utils";
 import { ModuleId } from "../types";
 import { useAuth } from "../contexts/AuthContext";
 import { ROLE_MODULES } from "../rbac";
-import { canOpenKitchen, canOpenFleet, type SidebarTarget } from "../lib/gaNavigation";
+import { canOpenKitchen, canOpenFleet, canOpenCounseling, type SidebarTarget } from "../lib/gaNavigation";
 import { Truck } from "lucide-react";
 import { useSystemSettings } from "../hooks/useSystemSettings";
 
@@ -23,6 +23,7 @@ export const MENU_GROUPS = [
     { id: "cbt", label: "CBT", icon: MonitorPlay },
     { id: "tahfidz", label: "Tahfidz", icon: BookOpen },
     { id: "boarding", label: "Boarding", icon: Home },
+    { id: "counseling", label: "Counseling", icon: LockKeyhole },
     { id: "academic", label: "Academic", icon: GraduationCap },
     { id: "lms", label: "LMS", icon: MonitorPlay },
     { id: "library", label: "Library", icon: Library },
@@ -100,6 +101,7 @@ export function Sidebar({ activeModule, onNavigate, branding, mobileOpen, onClos
           const items = group.items.filter(item => item.id === "ga-kitchen"
             ? allowed.includes("ga") && canOpenKitchen(role, user?.modulePermissions)
             : item.id === "ga-fleet" ? allowed.includes("ga") && canOpenFleet(role, user?.modulePermissions)
+            : item.id === "counseling" ? allowed.includes("counseling") && canOpenCounseling(role, user?.modulePermissions)
             : allowed.includes(item.id));
           if (!items.length) return null;
           const closed = closedGroups.includes(group.label);

@@ -14,6 +14,11 @@ assert.throws(
   /must verify the provider signature/,
   'The route-policy check must detect an unverified billing webhook.',
 );
+assert.throws(
+  () => auditServerApiAuthRoutes(source.replace('notification", requireXenditSignature,', 'notification",')),
+  /must verify the provider signature/,
+  'The route-policy check must detect an Xendit callback without its configured callback-token middleware.',
+);
 
 for (const route of [
   'app.get("/api/ppdb/candidates/:candidateId/interview-appointment"',

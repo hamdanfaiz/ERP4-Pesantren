@@ -84,6 +84,13 @@ assert.match(ppdbSource, /candidate\.stage === "Interview" && canManage && <form
   "Admins can reschedule an active interview from the candidate panel.");
 assert.match(ppdbSource, /\.\.\.\(canReadNotes \? \{ notes \} : \{\}\)/,
   "The interview form omits restricted note fields so updates preserve private notes.");
+const counselingAssessmentSource = fs.readFileSync(path.join(root, "src/pages/SupabaseCounselingAssessmentManager.tsx"), "utf8");
+assert.match(counselingAssessmentSource, /Penelusuran Minat dan Bakat \(PMB\)/,
+  "PMB in the Counseling module must be named Penelusuran Minat dan Bakat.");
+assert.match(counselingAssessmentSource, /PMB ini berbeda dari PPDB \(penerimaan peserta didik baru\)/,
+  "PMB must remain distinct from the PPDB admissions process.");
+assert.doesNotMatch(counselingAssessmentSource, /PMB.{0,80}penerimaan murid baru/i,
+  "PMB must never be described as Penerimaan Murid Baru.");
 const landingSource = fs.readFileSync(path.join(root, "src/pages/FrontendOverview.tsx"), "utf8");
 assert.match(landingSource, /onClick=\{\(\) => showHomeSection\("program"\)\}[^>]*>Program<\/button>/);
 assert.match(landingSource, /onClick=\{\(\) => showHomeSection\("donasi"\)\}[^>]*>Donasi<\/button>/);

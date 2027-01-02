@@ -204,7 +204,10 @@ assert.match(settingsService, /if \(nextTenantId && SYSTEM_SETTINGS_RUNTIME_ENAB
 assert.match(settingsService, /if \(!SYSTEM_SETTINGS_RUNTIME_ENABLED\)[\s\S]{0,120}Pengaturan pesantren belum tersedia saat ini/, "Tenant settings writes must fail closed when the runtime gate is disabled");
 assert.match(settingsUi, /if \(!SUPABASE_SYSTEM_SETTINGS\)[\s\S]{0,260}<ERPFeatureStatus/, "Disabled system settings must show a customer-facing unavailable state");
 for (const stale of ["AI Studio automatically", "Secrets panel in the AI Studio", "Cloud Run Secret Manager", "MY_GEMINI_API_KEY", "MY_APP_URL"]) assert.ok(!envExample.includes(stale), `.env.example still contains obsolete setup text: ${stale}`);
-assert.ok(settingsUi.includes("Pengiriman pemberitahuan melalui email belum tersedia."), "Settings UI must not imply that an unimplemented email integration can send messages");
+assert.ok(settingsUi.includes("Layanan yang belum dikonfigurasi belum dapat digunakan untuk pengiriman atau pembayaran. Status terkonfigurasi tidak menjamin setiap transaksi berhasil."), "Settings UI must distinguish service readiness from actual message delivery and payment completion");
+assert.ok(settingsUi.includes('title="Email pengumuman"') && settingsUi.includes('title="Email tagihan"'), "Settings UI must show the implemented announcement and billing email status cards");
+assert.match(server, /announcementEmail: \{ configured: Boolean\(communicationEmail\?\.tenants\.includes\(actor\.tenantId\.toLowerCase\(\)\)\)/, "Announcement email status must expose only tenant-scoped configuration state");
+assert.match(server, /billingEmail: \{ configured: Boolean\(billEmail\?\.tenants\.includes\(actor\.tenantId\.toLowerCase\(\)\)\)/, "Billing email status must expose only tenant-scoped configuration state");
 assert.match(settingsUi, /value=\{integrations\.waGatewayEndpoint\s*\|\|\s*''\}/, "Tenant admins must retain the supported WhatsApp service-address setting");
 assert.ok(settingsUi.includes("Pastikan penerima menyetujui komunikasi."), "WhatsApp settings must preserve the recipient-consent reminder");
 assert.doesNotMatch(settingsUi, /SMTP Host|SMTP Port|Server SMTP|smtpHost|smtpPort|WA_GATEWAY_API_KEY|penyimpanan rahasia milik environment deployment/, "Settings UI must not expose inactive email controls or server secrets");

@@ -354,6 +354,52 @@ const PERMISSION_NAME_LABEL: Record<string, string> = {
   "record-audit": "Pencatatan audit fasilitas",
   "record-discipline": "Pencatatan kedisiplinan",
   counseling: "Catatan konseling rahasia",
+  "counseling-interest": "Penelusuran Minat dan Bakat",
+  "counseling-programs": "Program, layanan kelompok, dan presensi konseling",
+  "counseling-appointments": "Permintaan dan jadwal janji konseling",
+  "counseling-cases": "Status dan tindak lanjut kasus konseling",
+  "counseling-referrals": "Rujukan layanan konseling internal dan eksternal",
+  "counseling-workload": "Rekap beban layanan konselor",
+  "counseling-student-record": "Buku pribadi siswa lintas layanan",
+  "counseling-early-warning": "Indikator peninjauan dini siswa",
+  "read-counseling-student-record": "Membaca ringkasan siswa lintas layanan",
+  "read-counseling-early-warning": "Membaca indikator peninjauan dini",
+  "counseling-profile-identifiers": "Identitas siswa pada ringkasan lintas layanan",
+  "counseling-profile-academic": "Ringkasan hasil akademik siswa",
+  "counseling-profile-attendance": "Ringkasan kehadiran siswa",
+  "counseling-profile-health-growth": "Ringkasan pengukuran pertumbuhan siswa",
+  "counseling-profile-health-dental": "Ringkasan pemeriksaan kesehatan gigi",
+  "counseling-profile-discipline": "Ringkasan poin kedisiplinan siswa",
+  "counseling-profile-family": "Ringkasan relasi keluarga tanpa kontak wali",
+  "counseling-profile-case-status": "Status tindak lanjut tanpa isi catatan konseling",
+  "manage-counseling-assessments": "Mengelola formulir asesmen dan pemetaan",
+  "assign-counseling-assessments": "Menugaskan asesmen kepada santri",
+  "complete-counseling-assessment": "Mengisi asesmen yang ditugaskan",
+  "read-counseling-assessment-results": "Membaca hasil asesmen yang diizinkan",
+  "manage-counseling-programs": "Mengelola RPL dan program layanan konseling",
+  "request-counseling-appointment": "Mengajukan atau membatalkan janji konseling pribadi/anak yang terhubung",
+  "manage-counseling-appointments": "Meninjau dan mengatur jadwal janji konseling",
+  "read-counseling-case-status": "Membaca status kasus konseling tanpa membuka catatan mentah",
+  "manage-counseling-case-status": "Mengubah status dan tahap tindak lanjut kasus",
+  "submit-counseling-referral": "Mengajukan rujukan terstruktur tanpa uraian kasus",
+  "read-counseling-referrals": "Membaca rujukan pada cakupan tenant dan penugasan",
+  "manage-counseling-referrals": "Menindaklanjuti rujukan yang ditugaskan",
+  "assign-counseling-referrals": "Menugaskan konselor pada rujukan",
+  "read-counseling-workload": "Membaca rekap agregat beban layanan konselor",
+  "record-counseling-service-attendance": "Mencatat presensi layanan kelompok atau klasikal",
+  "counseling-assessment-forms": "Melihat formulir asesmen yang ditugaskan",
+  "counseling-assessment-student-identifiers": "Melihat identitas santri pada hasil asesmen",
+  "counseling-assessment-responses": "Melihat respons asesmen untuk tindak lanjut",
+  "counseling-service-student-identifiers": "Identitas peserta layanan kelompok atau klasikal",
+  "counseling-appointment-identifiers": "Identitas Santri pada permintaan janji konseling yang tercakup",
+  "counseling-case-status": "Status operasional kasus konseling",
+  "counseling-referral-identifiers": "Identitas pada antrean rujukan konseling",
+  "counseling-referral-student-identifiers": "Identitas Santri pada rujukan konseling",
+  "counseling-referral-external-provider": "Informasi layanan eksternal rujukan yang dienkripsi",
+  "growth-assessments": "Riwayat pengukuran pertumbuhan",
+  "dental-assessments": "Pemeriksaan kesehatan gigi",
+  "record-growth-assessment": "Mencatat pengukuran pertumbuhan",
+  "record-dental-assessment": "Mencatat pemeriksaan gigi",
   "record-counseling": "Pencatatan sesi konseling",
   "read-counseling-summary": "Membaca ringkasan konseling yang dipilih penerima",
   "publish-counseling-summary": "Menerbitkan ringkasan khusus Santri atau Wali",
@@ -452,6 +498,23 @@ function humanizeModulePermissionName(moduleId: string, value: string): string {
     const labels: Record<string, string> = {
       counseling: "Catatan konseling rahasia",
       "counseling-consent": "Persetujuan konseling",
+      "counseling-programs": "RPL dan layanan kelompok/klasikal",
+      "counseling-appointments": "Permintaan dan jadwal janji konseling",
+      "counseling-cases": "Status dan tindak lanjut kasus konseling",
+      "counseling-referrals": "Rujukan konseling",
+      "counseling-workload": "Rekap beban layanan konselor",
+      "counseling-student-record": "Buku pribadi siswa lintas layanan",
+      "counseling-early-warning": "Indikator peninjauan dini siswa",
+      "read-counseling-student-record": "Membaca ringkasan siswa lintas layanan",
+      "read-counseling-early-warning": "Membaca indikator peninjauan dini",
+      "counseling-profile-identifiers": "Identitas siswa pada ringkasan lintas layanan",
+      "counseling-profile-academic": "Ringkasan hasil akademik siswa",
+      "counseling-profile-attendance": "Ringkasan kehadiran siswa",
+      "counseling-profile-health-growth": "Ringkasan pengukuran pertumbuhan siswa",
+      "counseling-profile-health-dental": "Ringkasan pemeriksaan kesehatan gigi",
+      "counseling-profile-discipline": "Ringkasan poin kedisiplinan siswa",
+      "counseling-profile-family": "Ringkasan relasi keluarga tanpa kontak wali",
+      "counseling-profile-case-status": "Status tindak lanjut tanpa isi catatan konseling",
       "record-counseling": "Mengajukan sesi konseling",
       "correct-counseling": "Menambahkan koreksi tanpa mengubah catatan awal",
       "review-counseling-access": "Mencatat tinjauan akses bulanan",
@@ -466,6 +529,23 @@ function humanizeModulePermissionName(moduleId: string, value: string): string {
       "export-counseling": "Mengekspor ringkasan kasus yang diizinkan",
       "counseling-student-identifiers": "Identitas santri pada kasus konseling",
       "counseling-notes": "Catatan mentah konseling",
+      "manage-counseling-programs": "Mengelola program RPL dan jadwal layanan",
+      "request-counseling-appointment": "Mengajukan permintaan waktu konseling tanpa mencatat detail kasus",
+      "manage-counseling-appointments": "Meninjau, menjadwalkan, atau menolak permintaan janji konseling",
+      "read-counseling-case-status": "Membaca status kasus tanpa catatan mentah",
+      "manage-counseling-case-status": "Mengubah status kasus dengan alasan terstruktur",
+      "submit-counseling-referral": "Mengajukan rujukan dengan pilihan terstruktur",
+      "read-counseling-referrals": "Membaca antrean rujukan pada cakupan izin",
+      "manage-counseling-referrals": "Menindaklanjuti rujukan yang ditugaskan",
+      "assign-counseling-referrals": "Memilih konselor untuk rujukan",
+      "read-counseling-workload": "Membaca rekap agregat beban layanan konselor",
+      "record-counseling-service-attendance": "Mencatat presensi layanan",
+      "counseling-service-student-identifiers": "Identitas peserta layanan",
+      "counseling-appointment-identifiers": "Identitas Santri dalam permintaan janji",
+      "counseling-case-status": "Status operasional kasus",
+      "counseling-referral-identifiers": "Identitas pada rujukan",
+      "counseling-referral-student-identifiers": "Identitas Santri untuk rujukan",
+      "counseling-referral-external-provider": "Jenis dan nama layanan eksternal",
     };
     if (labels[value]) return labels[value];
   }
@@ -668,9 +748,10 @@ export function RoleFeaturePermissionEditor({
   const byModule = new Map<string, RolePermissionId[]>();
   for (const permissionId of getUserOverridableRolePermissionIds(role)) {
     const [moduleId] = permissionId.split(".");
-    const group = byModule.get(moduleId) || [];
+    const groupModuleId = moduleId === "boarding" && permissionId.includes("counseling") ? "counseling" : moduleId;
+    const group = byModule.get(groupModuleId) || [];
     group.push(permissionId);
-    byModule.set(moduleId, group);
+    byModule.set(groupModuleId, group);
   }
 
   const moduleNames = new Map(ALL_MODULE_LIST.map((item) => [item.id, item.name]));
@@ -747,8 +828,9 @@ export function RoleFeaturePermissionEditor({
       {visibleGroups.length === 0 && <p role="status" className="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-sm text-slate-600 dark:border-slate-700 dark:text-slate-300">Tidak ada izin yang cocok dengan pencarian.</p>}
       {visibleGroups.map(([moduleId, permissions]) => {
         const allPermissions = byModule.get(moduleId) || permissions;
-        const moduleEnabled = isModuleAccessible(role, moduleId as ModuleId, modulePermissions);
-        const actorCanManage = actorCanManageModule(actorRole, actorPermissions, moduleId);
+        const accessModuleId = moduleId;
+        const moduleEnabled = isModuleAccessible(role, accessModuleId as ModuleId, modulePermissions);
+        const actorCanManage = actorCanManageModule(actorRole, actorPermissions, accessModuleId);
         const configuredEnabledCount = allPermissions.filter((permissionId) => {
           return isRolePermissionAllowed(role, permissionId, permissionState);
         }).length;
@@ -771,7 +853,7 @@ export function RoleFeaturePermissionEditor({
         });
         return <details key={moduleId} open={Boolean(search.trim()) || undefined} className="group rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-950/60">
           <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2.5 text-xs marker:hidden">
-            <span className="min-w-0 flex-1 font-semibold text-slate-800 dark:text-slate-100">{moduleNames.get(moduleId as ModuleId) || moduleId}</span>
+            <span className="min-w-0 flex-1 font-semibold text-slate-800 dark:text-slate-100">{moduleId === "counseling" ? "Konseling" : moduleNames.get(moduleId as ModuleId) || moduleId}</span>
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">{enabledCount}/{allPermissions.length} izin aktif</span>
             {search.trim() && <span className="text-[10px] text-slate-500 dark:text-slate-400">{permissions.length} hasil cocok</span>}
             {!moduleEnabled && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">Modul utama nonaktif</span>}

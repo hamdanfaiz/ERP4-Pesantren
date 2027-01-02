@@ -178,6 +178,7 @@ export type ModuleId =
   | 'ppdb'
   | 'tahfidz'
   | 'boarding'
+  | 'counseling'
   | 'finance'
   | 'communication'
   | 'academic'

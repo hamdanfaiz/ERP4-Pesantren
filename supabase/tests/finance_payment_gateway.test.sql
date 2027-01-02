@@ -97,5 +97,60 @@ SELECT is((SELECT reserve_finance_gateway_intent('e8400000-0000-4000-8000-000000
  (SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='permata'),'Permata reservation is idempotent');
 SELECT is((SELECT apply_finance_gateway_status(payload->>'order_id',90000,'permata','sandbox','pending','850003072869607','permata-test')->>'virtual_account'
  FROM gateway_test_intents WHERE env='permata'),'850003072869607','Permata VA stored');
+SELECT ok(NOT has_function_privilege('authenticated','public.reserve_finance_xendit_bsi_intent(uuid,uuid,text,uuid,text)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.claim_finance_xendit_creation(text)','EXECUTE'),
+  'browser roles cannot create or claim Xendit payments');
+DO $$ BEGIN
+  PERFORM create_tenant_discounted_bills('e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',
+    '[{"studentId":"e8400000-0000-4000-8000-000000000201","feeType":"SPP","period":"Gateway Xendit","grossAmount":100000,"discountAmount":10000,"discountReason":"discount"}]',
+    'e8400000-0000-4000-8000-000000000303');
+END $$;
+CREATE TEMP TABLE xendit_bill AS SELECT id AS bill FROM finance_bills WHERE tenant_id='e8400000-0000-4000-8000-000000000001'
+  AND id NOT IN (SELECT bill FROM gateway_test_ids UNION SELECT bill FROM permata_bill);
+GRANT ALL ON xendit_bill TO service_role;
+INSERT INTO gateway_test_intents SELECT 'xendit-sandbox',reserve_finance_xendit_bsi_intent(
+ 'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',bill,'sandbox') FROM xendit_bill;
+SELECT is((SELECT payload->>'provider' FROM gateway_test_intents WHERE env='xendit-sandbox'),'xendit','Xendit provider reserved');
+SELECT is((SELECT payload->>'bank' FROM gateway_test_intents WHERE env='xendit-sandbox'),'bsi','BSI Virtual Account reserved');
+SELECT is((SELECT reserve_finance_xendit_bsi_intent('e8400000-0000-4000-8000-000000000001',
+ 'e8400000-0000-4000-8000-000000000011','admin',bill,'sandbox')->>'order_id' FROM xendit_bill),
+ (SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='xendit-sandbox'),'Xendit reservation is idempotent');
+CREATE TEMP TABLE xendit_lease AS SELECT claim_finance_xendit_creation(payload->>'order_id') AS lease
+  FROM gateway_test_intents WHERE env='xendit-sandbox';
+SELECT ok((SELECT lease IS NOT NULL FROM xendit_lease),'only one Xendit creator gets a lease');
+SELECT is(claim_finance_xendit_creation((SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='xendit-sandbox'))::text,
+  NULL::text,'concurrent Xendit creation is blocked');
+SELECT ok(release_finance_xendit_creation((SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='xendit-sandbox'),
+  (SELECT lease FROM xendit_lease)),'failed Xendit create releases its lease');
+TRUNCATE xendit_lease;
+INSERT INTO xendit_lease SELECT claim_finance_xendit_creation(payload->>'order_id') FROM gateway_test_intents WHERE env='xendit-sandbox';
+SELECT ok((SELECT lease IS NOT NULL FROM xendit_lease),'released Xendit creation can be retried');
+SELECT is((SELECT apply_finance_gateway_status(payload->>'order_id',90000,'bsi','sandbox','pending','934712345678','pr-test-12345678')->>'state'
+  FROM gateway_test_intents WHERE env='xendit-sandbox'),'pending','verified sandbox Xendit status is saved');
+SELECT is((SELECT status FROM finance_bills WHERE id=(SELECT bill FROM xendit_bill))::text,'unpaid','sandbox Xendit does not settle bill');
+-- The earlier failed creation attempt put this intent on backoff. Make the
+-- reconciliation fixture due explicitly so these assertions test claiming,
+-- lease exclusivity, and successful reconciliation rather than the backoff.
+UPDATE finance_gateway_intents SET next_check_at=clock_timestamp()-interval '1 minute'
+  WHERE order_id=(SELECT payload->>'order_id' FROM gateway_test_intents WHERE env='xendit-sandbox');
+CREATE TEMP TABLE xendit_checks AS SELECT * FROM claim_finance_xendit_checks('e8400000-0000-4000-8000-000000000001','sandbox');
+SELECT is((SELECT count(*)::int FROM xendit_checks),1,'a pending Xendit payment gets a reconciliation lease');
+SELECT is((SELECT count(*)::int FROM claim_finance_xendit_checks('e8400000-0000-4000-8000-000000000001','sandbox')),0,
+  'an active Xendit lease excludes other workers');
+SELECT ok(NOT finish_finance_xendit_check((SELECT order_id FROM xendit_checks),gen_random_uuid(),'pending',90000,'sandbox',
+  '934712345678','pr-test-12345678'),'stale Xendit reconciliation lease is rejected');
+SELECT ok(finish_finance_xendit_check((SELECT order_id FROM xendit_checks),(SELECT lease FROM xendit_checks),'pending',90000,
+  'sandbox','934712345678','pr-test-12345678'),'verified Xendit status is applied');
+SELECT is((SELECT check_failures FROM finance_gateway_intents WHERE order_id=(SELECT order_id FROM xendit_checks)),0,
+  'successful Xendit reconciliation clears retry failures');
+INSERT INTO gateway_test_intents SELECT 'xendit-production',reserve_finance_xendit_bsi_intent(
+ 'e8400000-0000-4000-8000-000000000001','e8400000-0000-4000-8000-000000000011','admin',bill,'production') FROM xendit_bill;
+SELECT is((SELECT apply_finance_gateway_status(payload->>'order_id',90000,'bsi','production','settled','934712345679','pr-test-abcdefgh')->>'state'
+  FROM gateway_test_intents WHERE env='xendit-production'),'settled','verified production Xendit settlement uses finance posting');
+SELECT is((SELECT status FROM finance_bills WHERE id=(SELECT bill FROM xendit_bill))::text,'paid','production Xendit settlement posts bill');
+SELECT is((SELECT count(*)::int FROM finance_ledger WHERE source_type='bill' AND source_id=(SELECT bill FROM xendit_bill)),1,
+  'production Xendit settlement posts once to the existing ledger');
+SELECT is((SELECT count(*)::int FROM claim_finance_gateway_checks('e8400000-0000-4000-8000-000000000001','sandbox') c
+  JOIN finance_gateway_intents i ON i.order_id=c.order_id WHERE i.provider='xendit'),0,'Midtrans reconciliation never claims Xendit intents');
 SELECT * FROM finish();
 ROLLBACK;

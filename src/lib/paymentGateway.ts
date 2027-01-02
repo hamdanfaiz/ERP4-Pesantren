@@ -1,9 +1,20 @@
-export const VA_BANKS = ["bca", "bni", "bri", "cimb", "permata"] as const;
+export const MIDTRANS_VA_BANKS = ["bca", "bni", "bri", "cimb", "permata"] as const;
+export const XENDIT_VA_BANKS = ["bsi"] as const;
+export const VA_BANKS = [...MIDTRANS_VA_BANKS, ...XENDIT_VA_BANKS] as const;
+export type MidtransVaBank = typeof MIDTRANS_VA_BANKS[number];
 export type VaBank = typeof VA_BANKS[number];
 export type GatewayState = "pending" | "settled" | "expired" | "failed" | "review";
 
 export function isVaBank(value: unknown): value is VaBank {
   return typeof value === "string" && (VA_BANKS as readonly string[]).includes(value);
+}
+
+export function isMidtransVaBank(value: unknown): value is MidtransVaBank {
+  return typeof value === "string" && (MIDTRANS_VA_BANKS as readonly string[]).includes(value);
+}
+
+export function isXenditVaBank(value: unknown): value is typeof XENDIT_VA_BANKS[number] {
+  return typeof value === "string" && (XENDIT_VA_BANKS as readonly string[]).includes(value);
 }
 
 /** Only settlement of a bank transfer is final. Unknown states need review. */

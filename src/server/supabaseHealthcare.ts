@@ -61,10 +61,12 @@ export async function getSupabaseHealthcareSnapshot(
     visitDetails: boolean;
     medicineInventory: boolean;
     stockMovements: boolean;
+    growthAssessments: boolean;
+    dentalAssessments: boolean;
   },
 ) {
   const tenantId = await tenantIdFrom(tenantIdentifier);
-  const [students, records, visits, medicines, movements, medicineCategories, medicineUnits] = await Promise.all([
+  const [students, records, visits, medicines, movements, growthAssessments, dentalAssessments, medicineCategories, medicineUnits] = await Promise.all([
     access.studentIdentifiers
       ? boundedRows("/rest/v1/students?" + new URLSearchParams({ select: "id,name,nis,grade,status", tenant_id: "eq." + tenantId, order: "name.asc,id.asc", limit: "5001" }).toString(), 5000, "roster UKS")
       : Promise.resolve([]),
@@ -79,6 +81,12 @@ export async function getSupabaseHealthcareSnapshot(
       : Promise.resolve([]),
     access.stockMovements
       ? boundedRows("/rest/v1/healthcare_stock_movements?" + new URLSearchParams({ select: "id,medicine_id,quantity_delta,reason,created_at", tenant_id: "eq." + tenantId, order: "created_at.desc", limit: "1001" }).toString(), 1000, "mutasi stok")
+      : Promise.resolve([]),
+    access.growthAssessments
+      ? boundedRows("/rest/v1/healthcare_growth_assessments?" + new URLSearchParams({ select: "id,student_id,measured_on,height_cm,weight_kg,bmi,observation,created_at", tenant_id: "eq." + tenantId, order: "measured_on.desc,created_at.desc", limit: "5001" }).toString(), 5000, "pengukuran pertumbuhan")
+      : Promise.resolve([]),
+    access.dentalAssessments
+      ? boundedRows("/rest/v1/healthcare_dental_assessments?" + new URLSearchParams({ select: "id,student_id,examined_on,oral_status,brushing_status,findings,care_plan,created_at", tenant_id: "eq." + tenantId, order: "examined_on.desc,created_at.desc", limit: "5001" }).toString(), 5000, "pemeriksaan gigi")
       : Promise.resolve([]),
     access.medicineInventory ? listSupabaseReferenceItems(tenantId, "healthcare_medicine_category") : Promise.resolve([]),
     access.medicineInventory ? listSupabaseReferenceItems(tenantId, "healthcare_medicine_unit") : Promise.resolve([]),
@@ -99,9 +107,29 @@ export async function getSupabaseHealthcareSnapshot(
     })),
     medicines: medicines.map((row) => ({ ...row, stockStatus: Number(row.stock_quantity) <= 0 ? "Out of Stock" : Number(row.stock_quantity) <= Number(row.min_stock) ? "Low Stock" : "Sufficient" })),
     movements: movements.map((row) => ({ ...row, medicineName: medicinesById.get(String(row.medicine_id))?.name || "Obat diarsipkan" })),
+    growthAssessments: growthAssessments.map((row) => ({ ...row, student_id: access.studentIdentifiers ? row.student_id : null, student: access.studentIdentifiers ? studentsById.get(String(row.student_id)) || null : null })),
+    dentalAssessments: dentalAssessments.map((row) => ({ ...row, student_id: access.studentIdentifiers ? row.student_id : null, student: access.studentIdentifiers ? studentsById.get(String(row.student_id)) || null : null })),
     medicineCategories,
     medicineUnits,
   };
+}
+
+export async function createSupabaseHealthcareGrowthAssessment(tenantId: string, actorId: string, item: any) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(item?.studentId) || !uuid(item?.clientRequestId)) {
+    throw new SupabaseHealthcareError(400, "Identitas pengukuran pertumbuhan tidak valid.");
+  }
+  return request("/rest/v1/rpc/create_healthcare_growth_assessment", {
+    method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: item }),
+  });
+}
+
+export async function createSupabaseHealthcareDentalAssessment(tenantId: string, actorId: string, item: any) {
+  if (!uuid(tenantId) || !uuid(actorId) || !uuid(item?.studentId) || !uuid(item?.clientRequestId)) {
+    throw new SupabaseHealthcareError(400, "Identitas pemeriksaan gigi tidak valid.");
+  }
+  return request("/rest/v1/rpc/create_healthcare_dental_assessment", {
+    method: "POST", body: JSON.stringify({ p_tenant_id: tenantId, p_actor_user_id: actorId, p_item: item }),
+  });
 }
 
 export async function saveSupabaseHealthcareRecord(tenantId: string, actorId: string, item: any) {

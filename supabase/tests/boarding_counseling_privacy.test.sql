@@ -923,5 +923,240 @@ SELECT throws_ok($$SELECT public.record_boarding_counseling_monthly_access_revie
   '42501','Izin tinjauan akses konseling ditolak',
   'a counselor cannot record the Admin/SuperAdmin monthly access review');
 
+SELECT ok((SELECT relrowsecurity AND relforcerowsecurity
+  FROM pg_class WHERE oid='public.boarding_counseling_service_kind_links'::regclass),
+  'service-kind metadata forces RLS');
+SELECT ok(NOT has_table_privilege('anon','public.boarding_counseling_service_kind_links','SELECT'),
+  'anonymous callers cannot read service-kind metadata directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.boarding_counseling_service_kind_links','SELECT'),
+  'browser callers cannot read service-kind metadata directly');
+SELECT ok(has_table_privilege('service_role','public.boarding_counseling_service_kind_links','SELECT'),
+  'trusted service can read service-kind metadata for scoped RPC responses');
+SELECT ok(NOT has_function_privilege('authenticated',
+  'public.create_boarding_counseling_typed_consent_request(uuid,uuid,uuid,date,timestamp with time zone,text,date,uuid,text,uuid,text,uuid[],text,text)','EXECUTE'),
+  'browser callers cannot create a typed counseling consent directly');
+SELECT ok(has_function_privilege('service_role',
+  'public.create_boarding_counseling_typed_consent_request(uuid,uuid,uuid,date,timestamp with time zone,text,date,uuid,text,uuid,text,uuid[],text,text)','EXECUTE'),
+  'trusted service can create a typed consent after route authorization');
+SELECT ok(NOT has_function_privilege('authenticated',
+  'public.create_boarding_counseling_typed_session(uuid,uuid,date,text,text,date,text,uuid,text,uuid,text,uuid[],text)','EXECUTE'),
+  'browser callers cannot create a typed counseling session directly');
+SELECT ok(has_function_privilege('service_role',
+  'public.create_boarding_counseling_typed_session(uuid,uuid,date,text,text,date,text,uuid,text,uuid,text,uuid[],text)','EXECUTE'),
+  'trusted service can create a typed session after route authorization');
+
+CREATE TEMP TABLE counseling_mediation_request AS
+SELECT public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 5,
+  ((CURRENT_DATE + 5)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','social',NULL,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'v2','mediation') AS result;
+SELECT is((SELECT result->>'status' FROM counseling_mediation_request),'pending',
+  'a mediation request uses the existing per-student consent workflow');
+SELECT is((SELECT service_kind FROM public.list_boarding_counseling_request_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000018','santri')
+  WHERE request_id=(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request)),
+  'mediation','the linked Santri can see the mediation type for its own request');
+SELECT is((SELECT service_kind FROM public.list_boarding_counseling_request_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000019','wali_santri')
+  WHERE request_id=(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request)),
+  'mediation','the explicitly selected Wali sees the same service type');
+SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_request_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000020','wali_santri')
+  WHERE request_id=(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request)),
+  0,'an unselected Wali cannot enumerate service-type metadata');
+SELECT is(public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 5,
+  ((CURRENT_DATE + 5)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','social',NULL,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'v2','mediation')->>'alreadyApplied',
+  'true','an exact mediation consent retry is idempotent');
+SELECT throws_ok($$SELECT public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 5,
+  ((CURRENT_DATE + 5)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','social',NULL,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'v2','home_visit')$$,
+  '23505','ID permintaan persetujuan sudah digunakan untuk jenis layanan berbeda',
+  'a consent idempotency key cannot be replayed as another service kind');
+
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request),
+  'e9100000-0000-4000-8000-000000000018','santri','approved','v2',
+  'e9100000-0000-4000-8000-000000000802')->>'status','pending',
+  'mediation remains pending until the selected Wali consents');
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request),
+  'e9100000-0000-4000-8000-000000000019','wali_santri','approved','v2',
+  'e9100000-0000-4000-8000-000000000803')->>'status','approved',
+  'mediation can be recorded only after both selected participants consent');
+CREATE TEMP TABLE counseling_mediation_session AS
+SELECT public.create_boarding_counseling_typed_session(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',CURRENT_DATE + 5,'social',
+  'v1:' || repeat('ab',30),NULL,repeat('cd',32),'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'mediation') AS result;
+SELECT is((SELECT result->>'success' FROM counseling_mediation_session),'true',
+  'the typed mediation session reuses the existing encrypted per-student session flow');
+SELECT is((SELECT service_kind FROM public.list_boarding_counseling_session_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')
+  WHERE session_id=(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session)),
+  'mediation','authorized session projection carries its service type');
+SELECT throws_ok($$SELECT public.create_boarding_counseling_typed_session(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',CURRENT_DATE + 5,'social',
+  'v1:' || repeat('ab',30),NULL,repeat('cd',32),'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000801','restricted',ARRAY[]::UUID[],'home_visit')$$,
+  '23514','Jenis layanan sesi berbeda dari permintaan yang disetujui',
+  'a session cannot change the service type approved by the Santri and selected Wali');
+
+CREATE TEMP TABLE counseling_home_visit_request AS
+SELECT public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000301',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 6,
+  ((CURRENT_DATE + 6)::TIMESTAMP + TIME '13:00') AT TIME ZONE 'Asia/Jakarta','family',CURRENT_DATE + 8,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000804','restricted',ARRAY[]::UUID[],'v2','home_visit') AS result;
+SELECT is((SELECT service_kind FROM public.list_boarding_counseling_request_service_kinds(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000019','wali_santri')
+  WHERE request_id=(SELECT (result->>'requestId')::UUID FROM counseling_home_visit_request)),
+  'home_visit','the selected Wali sees that the consent request is for a home visit');
+SELECT is((SELECT count(*)::INTEGER FROM public.boarding_counseling_sessions
+  WHERE tenant_id='e9100000-0000-4000-8000-000000000001'
+    AND id=(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session)),
+  1,'mediation creates one existing encrypted student-scoped session, not a group-access record');
+
+SELECT ok(NOT has_table_privilege('anon','public.boarding_counseling_mediation_baps','SELECT'),
+  'anonymous callers cannot read mediation BAPs directly');
+SELECT ok(NOT has_table_privilege('authenticated','public.boarding_counseling_mediation_bap_participants','SELECT'),
+  'browser callers cannot enumerate mediation BAP participants directly');
+SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_mediation_baps','UPDATE'),
+  'mediation BAPs cannot be rewritten in place');
+SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_mediation_baps','DELETE'),
+  'mediation BAPs cannot be deleted');
+SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_mediation_bap_participants','UPDATE'),
+  'mediation BAP participants cannot be rewritten in place');
+SELECT ok(NOT has_table_privilege('service_role','public.boarding_counseling_mediation_bap_participants','DELETE'),
+  'mediation BAP participants cannot be deleted');
+SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class
+  WHERE oid='public.boarding_counseling_mediation_baps'::regclass),
+  'encrypted mediation BAPs force row-level security');
+SELECT ok((SELECT relrowsecurity AND relforcerowsecurity FROM pg_class
+  WHERE oid='public.boarding_counseling_mediation_bap_participants'::regclass),
+  'mediation BAP participant links force row-level security');
+SELECT ok(NOT has_function_privilege('authenticated',
+  'public.create_boarding_counseling_mediation_bap(uuid,uuid,text,uuid[],date,text,date,text,text,uuid)','EXECUTE'),
+  'browser callers cannot create mediation BAPs directly');
+SELECT ok(NOT has_function_privilege('authenticated',
+  'public.list_boarding_counseling_mediation_baps(uuid,uuid,text)','EXECUTE'),
+  'browser callers cannot list mediation BAPs directly');
+
+INSERT INTO public.candidates (id, tenant_id, registration_id, name, nik_ciphertext, nik_fingerprint, grade) VALUES
+  ('e9100000-0000-4000-8000-000000000203','e9100000-0000-4000-8000-000000000001','COUNSEL-A-002','Santri Mediasi Kedua',
+    decode(repeat('ad',44),'hex'),decode(repeat('cf',32),'hex'),'VII');
+INSERT INTO public.students (id, tenant_id, source_candidate_id, nis, name, gender, grade, class_id,
+  nik_ciphertext, nik_fingerprint, room_id, building_id, organization_unit_id, status) VALUES
+  ('e9100000-0000-4000-8000-000000000303','e9100000-0000-4000-8000-000000000001',
+   'e9100000-0000-4000-8000-000000000203','9910000003','Santri Mediasi Kedua','L','VII','COUNSEL-C-A',
+   decode(repeat('36',44),'hex'),decode(repeat('58',32),'hex'),'COUNSEL-R','COUNSEL-G',
+   'e9100000-0000-4000-8000-000000000101','Active');
+INSERT INTO public.guardian_students (tenant_id, guardian_id, student_id)
+VALUES ('e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000401',
+  'e9100000-0000-4000-8000-000000000303');
+UPDATE public.profiles SET linked_santri_id='e9100000-0000-4000-8000-000000000303'
+WHERE user_id='e9100000-0000-4000-8000-000000000018';
+CREATE TEMP TABLE counseling_mediation_request_second AS
+SELECT public.create_boarding_counseling_typed_consent_request(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000303',
+  'e9100000-0000-4000-8000-000000000019',CURRENT_DATE + 5,
+  ((CURRENT_DATE + 5)::TIMESTAMP + TIME '14:00') AT TIME ZONE 'Asia/Jakarta','social',NULL,
+  'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000805','restricted',ARRAY[]::UUID[],'v2','mediation') AS result;
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request_second),
+  'e9100000-0000-4000-8000-000000000018','santri','approved','v2',
+  'e9100000-0000-4000-8000-000000000806')->>'status','pending',
+  'the second mediation participant must approve their individual request');
+SELECT is(public.respond_boarding_counseling_consent_request(
+  'e9100000-0000-4000-8000-000000000001',(SELECT (result->>'requestId')::UUID FROM counseling_mediation_request_second),
+  'e9100000-0000-4000-8000-000000000019','wali_santri','approved','v2',
+  'e9100000-0000-4000-8000-000000000807')->>'status','approved',
+  'the second selected Wali must also approve before the mediation session is recorded');
+CREATE TEMP TABLE counseling_mediation_session_second AS
+SELECT public.create_boarding_counseling_typed_session(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000303',CURRENT_DATE + 5,'social',
+  'v1:' || repeat('ac',30),NULL,repeat('ce',32),'e9100000-0000-4000-8000-000000000011','admin',
+  'e9100000-0000-4000-8000-000000000805','restricted',ARRAY[]::UUID[],'mediation') AS result;
+INSERT INTO public.boarding_counseling_case_counselors (tenant_id, session_id, counselor_user_id, assigned_by_user_id)
+SELECT 'e9100000-0000-4000-8000-000000000001', ids.session_id,
+  'e9100000-0000-4000-8000-000000000012','e9100000-0000-4000-8000-000000000011'
+FROM unnest(ARRAY[
+  (SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session),
+  (SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session_second)
+]) ids(session_id);
+
+CREATE TEMP TABLE counseling_mediation_bap AS
+SELECT public.create_boarding_counseling_mediation_bap(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000012','ustadz',
+  ARRAY[(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session),
+    (SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session_second)],
+  CURRENT_DATE + 5,'agreement',CURRENT_DATE + 7,'v1:' || repeat('ef',40),repeat('ab',32),
+  'e9100000-0000-4000-8000-000000000808') AS result;
+SELECT is((SELECT result->>'success' FROM counseling_mediation_bap),'true',
+  'an explicitly assigned counselor can create one encrypted BAP across separately consented mediation sessions');
+SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_mediation_baps(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000012','ustadz')),
+  1,'the assigned counselor can read the BAP only after being assigned to every participant case');
+SELECT is((SELECT jsonb_array_length(participants)::INTEGER FROM public.list_boarding_counseling_mediation_baps(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000012','ustadz')),
+  2,'the authorized BAP projection contains both participants');
+INSERT INTO public.boarding_counseling_case_counselors (tenant_id, session_id, counselor_user_id, assigned_by_user_id)
+SELECT 'e9100000-0000-4000-8000-000000000001',
+  (SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session),
+  'e9100000-0000-4000-8000-000000000013','e9100000-0000-4000-8000-000000000011';
+SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_mediation_baps(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz')),
+  0,'a counselor assigned to only one participant case cannot read the cross-student BAP');
+SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_mediation_baps(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000011','admin')),
+  1,'tenant Admin with note permission can read the mediation BAP');
+SELECT is((SELECT count(*)::INTEGER FROM public.list_boarding_counseling_mediation_baps(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000016','super_admin')),
+  1,'tenant SuperAdmin with note permission can read the mediation BAP');
+SELECT is(public.create_boarding_counseling_mediation_bap(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000012','ustadz',
+  ARRAY[(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session),
+    (SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session_second)],
+  CURRENT_DATE + 5,'agreement',CURRENT_DATE + 7,'v1:' || repeat('ef',40),repeat('ab',32),
+  'e9100000-0000-4000-8000-000000000808')->>'alreadyApplied','true',
+  'a byte-identical BAP retry with the same request ID is idempotent');
+SELECT throws_ok($$SELECT public.create_boarding_counseling_mediation_bap(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000013','ustadz',
+  ARRAY[(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session),
+    (SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session_second)],
+  CURRENT_DATE + 5,'agreement',CURRENT_DATE + 7,'v1:' || repeat('ef',40),repeat('ac',32),
+  'e9100000-0000-4000-8000-000000000809')$$,
+  '42501','Pilih sesi mediasi berbeda pada tanggal yang sama dan hanya untuk kasus yang dapat dibaca akun ini',
+  'a counselor not assigned to every participant case cannot create a cross-student BAP');
+SELECT throws_ok($$SELECT public.create_boarding_counseling_mediation_bap(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000012','ustadz',
+  ARRAY[(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session),
+    (SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session_second)],
+  CURRENT_DATE + 6,'agreement',CURRENT_DATE + 7,'v1:' || repeat('ef',40),repeat('ad',32),
+  'e9100000-0000-4000-8000-000000000810')$$,
+  '42501','Pilih sesi mediasi berbeda pada tanggal yang sama dan hanya untuk kasus yang dapat dibaca akun ini',
+  'a BAP cannot combine sessions from a different date');
+SELECT throws_ok($$SELECT public.create_boarding_counseling_mediation_bap(
+  'e9100000-0000-4000-8000-000000000001','e9100000-0000-4000-8000-000000000012','ustadz',
+  ARRAY[(SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session),
+    (SELECT (result->>'sessionId')::UUID FROM counseling_mediation_session)],
+  CURRENT_DATE + 5,'agreement',CURRENT_DATE + 7,'v1:' || repeat('ef',40),repeat('ae',32),
+  'e9100000-0000-4000-8000-000000000811')$$,
+  '22023','Data berita acara mediasi tidak valid',
+  'a BAP cannot include the same individual session twice');
+SELECT is((SELECT count(*)::INTEGER FROM public.boarding_counseling_events
+  WHERE tenant_id='e9100000-0000-4000-8000-000000000001' AND event_type='mediation_bap_recorded'),
+  2,'BAP creation audits each participant session without copying note content into the audit record');
+
 SELECT * FROM finish();
 ROLLBACK;

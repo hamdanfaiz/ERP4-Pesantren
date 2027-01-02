@@ -14,6 +14,10 @@ export function canOpenFleet(role: UserRole, permissions?: Record<string, boolea
     && isRolePermissionAllowed(role, "ga.tab.fleet", permissions);
 }
 
+export function canOpenCounseling(role: UserRole, permissions?: Record<string, boolean> | null) {
+  return isModuleAccessible(role, "counseling", permissions);
+}
+
 export function fleetAssetCategories<T extends { code: string; status: string }>(categories: T[]): T[] {
   return categories.filter(category => category.status === "active" && ["KENDARAAN", "LOGISTIK"].includes(category.code));
 }

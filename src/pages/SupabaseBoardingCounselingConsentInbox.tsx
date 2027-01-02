@@ -3,6 +3,7 @@ import { Check, Clock3, LockKeyhole, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { formatTenantDateTime, normalizeTenantTimeZone } from "../lib/tenantTimeZone";
 import { counselingConsentDisclosure } from "../lib/boardingCounselingConsent";
+import { counselingServiceKindLabel } from "../lib/boardingCounselingServiceKind";
 import { isRolePermissionAllowed } from "../rbac";
 import {
   BoardingCounselingConsentRequest,
@@ -101,6 +102,7 @@ export function SupabaseBoardingCounselingConsentInbox() {
               <div>
                 <h3 className="font-semibold text-slate-900 dark:text-slate-100">{isGuardian ? request.studentName : `Sesi konseling · ${request.sessionOn}`}</h3>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Mulai {formatTenantDateTime(request.scheduledAt, timeZone)} · {TOPIC_LABELS[request.topicCode] || "Lainnya"}</p>
+                <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">{counselingServiceKindLabel(request.serviceKind)}</p>
                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Status persetujuan: Santri {decisionLabel(request.studentDecision)} · Wali {decisionLabel(request.guardianDecision)}</p>
               </div>
               <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">

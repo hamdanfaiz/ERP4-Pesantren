@@ -1,4 +1,5 @@
 import { getAccessToken } from "../authSession";
+import type { CounselingServiceDetails, CounselingServiceKind } from "../lib/boardingCounselingServiceKind";
 
 export type BoardingCounselingStudent = { id: string; name: string };
 export type BoardingCounselingSession = {
@@ -9,6 +10,7 @@ export type BoardingCounselingSession = {
   counselorName: string;
   sessionOn: string;
   topicCode: string;
+  serviceKind: CounselingServiceKind;
   note: string;
   caseVisibility: "restricted" | "assigned_counselors";
   assignedCounselors: Array<{ userId: string; name: string }>;
@@ -43,6 +45,7 @@ export type BoardingCounselingConsentRequest = {
   sessionOn: string;
   scheduledAt: string;
   topicCode: string;
+  serviceKind: CounselingServiceKind;
   followUpOn: string | null;
   caseVisibility: "restricted" | "assigned_counselors";
   assignedCounselorUserIds: string[];
@@ -82,6 +85,16 @@ export type BoardingCounselingAccessEvent = {
   actorName: string;
   createdAt: string;
 };
+export type BoardingCounselingMediationBap = {
+  id: string;
+  recordedByName: string;
+  sessionOn: string;
+  outcomeCode: "agreement" | "follow_up" | "referred" | "unresolved";
+  followUpOn: string | null;
+  note: string;
+  createdAt: string;
+  participants: Array<{ sessionId: string; studentId: string; studentName: string }>;
+};
 export type BoardingCounselingSnapshot = {
   sessions: BoardingCounselingSession[];
   students: BoardingCounselingStudent[];
@@ -112,6 +125,23 @@ export function listSupabaseBoardingCounseling() {
   return request<BoardingCounselingSnapshot>("/api/boarding/counseling");
 }
 
+export function listSupabaseBoardingCounselingMediationBaps() {
+  return request<{ baps: BoardingCounselingMediationBap[] }>("/api/boarding/counseling/mediation-baps");
+}
+
+export function createSupabaseBoardingCounselingMediationBap(input: {
+  clientRequestId: string;
+  sessionIds: string[];
+  sessionOn: string;
+  outcomeCode: BoardingCounselingMediationBap["outcomeCode"];
+  followUpOn: string | null;
+  note: string;
+}) {
+  return request<{ mediationBapId: string; alreadyApplied: boolean }>("/api/boarding/counseling/mediation-baps", {
+    method: "POST", body: JSON.stringify(input),
+  });
+}
+
 export function listSupabaseBoardingCounselingStudents() {
   return request<{ students: BoardingCounselingStudent[] }>("/api/boarding/counseling/students");
 }
@@ -136,6 +166,7 @@ export function createSupabaseBoardingCounselingConsentRequest(input: {
   sessionOn: string;
   scheduledAt: string;
   topicCode: string;
+  serviceKind: CounselingServiceKind;
   caseVisibility: "restricted" | "assigned_counselors";
   counselorUserIds: string[];
   followUpOn: string | null;
@@ -165,7 +196,9 @@ export function createSupabaseBoardingCounseling(input: {
   studentId: string;
   sessionOn: string;
   topicCode: string;
+  serviceKind: CounselingServiceKind;
   note: string;
+  serviceDetails?: CounselingServiceDetails[keyof CounselingServiceDetails] | null;
   caseVisibility: "restricted" | "assigned_counselors";
   counselorUserIds: string[];
   followUpOn: string | null;

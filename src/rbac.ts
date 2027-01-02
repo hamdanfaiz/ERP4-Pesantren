@@ -8,7 +8,7 @@ export type UserRole = "SuperAdmin" | "Admin" | "Ustadz" | "Pegawai" | "Santri" 
 export const PLATFORM_ONLY_MODULES: readonly ModuleId[] = ['settings'] as const;
 
 export const ALL_SYSTEM_MODULE_IDS: readonly ModuleId[] = [
-  'dashboard', 'master-data', 'users', 'ppdb', 'tahfidz', 'boarding', 'finance', 'communication',
+  'dashboard', 'master-data', 'users', 'ppdb', 'tahfidz', 'boarding', 'counseling', 'finance', 'communication',
   'academic', 'healthcare', 'cooperative', 'hris', 'document', 'library', 'donation',
   'laundry', 'settings', 'enterprise', 'erp', 'ga', 'alumni', 'crm',
   'lms', 'intelligence', 'marketplace', 'cbt'
@@ -23,16 +23,16 @@ export const ROLE_MODULES: Record<UserRole, ModuleId[]> = {
   SuperAdmin: [...ALL_SYSTEM_MODULE_IDS],
   Admin: [...TENANT_SCOPED_MODULES],
   Ustadz: [
-    'dashboard', 'academic', 'tahfidz', 'boarding', 'finance', 'lms', 'communication', 'library'
+    'dashboard', 'academic', 'tahfidz', 'boarding', 'counseling', 'finance', 'lms', 'communication', 'library'
   ],
   // Pegawai starts with no access. Admin must explicitly grant an eligible
   // module and each permitted tab/action/field for the individual account.
   Pegawai: [],
   Santri: [
-    'dashboard', 'academic', 'tahfidz', 'boarding', 'lms', 'cbt', 'library'
+    'dashboard', 'academic', 'tahfidz', 'boarding', 'counseling', 'lms', 'cbt', 'library'
   ],
   Walisantri: [
-    'dashboard', 'academic', 'tahfidz', 'boarding', 'finance', 'communication'
+    'dashboard', 'academic', 'tahfidz', 'boarding', 'counseling', 'finance', 'communication'
   ],
   Public: []
 };
@@ -49,6 +49,15 @@ export function isModuleAssignableToRole(role: UserRole, moduleId: ModuleId): bo
     || (PLATFORM_ONLY_MODULES.includes(moduleId) && role !== 'SuperAdmin')) return false;
   return (ROLE_MODULES[role] || []).includes(moduleId)
     || (ROLE_MODULE_ASSIGNMENT_CEILINGS[role] || []).includes(moduleId);
+}
+
+/** Counseling permissions retain their historical `boarding.*` IDs for API
+ * and stored-override compatibility, while their module-level authority is
+ * independent from Boarding. */
+function getRolePermissionModuleId(permissionId: string): ModuleId {
+  const [moduleName] = permissionId.split('.');
+  if (moduleName === 'boarding' && permissionId.includes('counseling')) return 'counseling';
+  return moduleName as ModuleId;
 }
 
 /**
@@ -289,6 +298,14 @@ export const ROLE_PERMISSION_POLICIES = {
   // explicit grant for each counseling tab, action, and sensitive field.
   "boarding.tab.counseling": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.tab.counseling-consent": ["Santri", "Walisantri"],
+  "boarding.tab.counseling-interest": ["Admin", "SuperAdmin", "Ustadz", "Santri"],
+  "boarding.tab.counseling-programs": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.tab.counseling-appointments": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
+  "boarding.tab.counseling-cases": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.tab.counseling-referrals": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.tab.counseling-workload": ["Admin", "SuperAdmin"],
+  "boarding.tab.counseling-student-record": ["Admin", "SuperAdmin"],
+  "boarding.tab.counseling-early-warning": ["Admin", "SuperAdmin"],
   "boarding.tab.attendance": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.tab.gate-events": ["Admin", "SuperAdmin"],
   "boarding.tab.assignments": ["Admin", "SuperAdmin"],
@@ -316,6 +333,23 @@ export const ROLE_PERMISSION_POLICIES = {
   "boarding.action.read-counseling-attachments": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.print-counseling": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.export-counseling": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.manage-counseling-assessments": ["Admin", "SuperAdmin"],
+  "boarding.action.assign-counseling-assessments": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.complete-counseling-assessment": ["Santri"],
+  "boarding.action.read-counseling-assessment-results": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.manage-counseling-programs": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.record-counseling-service-attendance": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.request-counseling-appointment": ["Santri", "Walisantri"],
+  "boarding.action.manage-counseling-appointments": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.read-counseling-case-status": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.manage-counseling-case-status": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.submit-counseling-referral": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.read-counseling-referrals": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.manage-counseling-referrals": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.action.assign-counseling-referrals": ["Admin", "SuperAdmin"],
+  "boarding.action.read-counseling-workload": ["Admin", "SuperAdmin"],
+  "boarding.action.read-counseling-student-record": ["Admin", "SuperAdmin"],
+  "boarding.action.read-counseling-early-warning": ["Admin", "SuperAdmin"],
   "boarding.action.resolve-discipline": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.mark-attendance": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.action.manage-gate-devices": ["Admin", "SuperAdmin"],
@@ -327,6 +361,25 @@ export const ROLE_PERMISSION_POLICIES = {
   "boarding.field.student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.field.counseling-student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
   "boarding.field.counseling-notes": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-assessment-forms": ["Admin", "SuperAdmin", "Ustadz", "Santri"],
+  "boarding.field.counseling-assessment-student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-assessment-responses": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-programs": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-service-student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-appointment-identifiers": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
+  "boarding.field.counseling-case-status": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-referral-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-referral-student-identifiers": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-referral-external-provider": ["Admin", "SuperAdmin", "Ustadz"],
+  "boarding.field.counseling-workload": ["Admin", "SuperAdmin"],
+  "boarding.field.counseling-profile-identifiers": ["Admin", "SuperAdmin"],
+  "boarding.field.counseling-profile-academic": ["Admin", "SuperAdmin"],
+  "boarding.field.counseling-profile-attendance": ["Admin", "SuperAdmin"],
+  "boarding.field.counseling-profile-health-growth": ["Admin", "SuperAdmin"],
+  "boarding.field.counseling-profile-health-dental": ["Admin", "SuperAdmin"],
+  "boarding.field.counseling-profile-discipline": ["Admin", "SuperAdmin"],
+  "boarding.field.counseling-profile-family": ["Admin", "SuperAdmin"],
+  "boarding.field.counseling-profile-case-status": ["Admin", "SuperAdmin"],
   "boarding.field.permit-identifiers": ["Admin", "SuperAdmin", "Ustadz", "Santri", "Walisantri"],
   "boarding.field.visit-contacts": ["Admin", "SuperAdmin", "Ustadz", "Walisantri"],
   "boarding.field.facility-audits": ["Admin", "SuperAdmin", "Ustadz"],
@@ -336,17 +389,23 @@ export const ROLE_PERMISSION_POLICIES = {
   // remain Admin-only and must be checked by both the API and snapshot projection.
   "healthcare.tab.visits": ["Admin", "SuperAdmin"],
   "healthcare.tab.records": ["Admin", "SuperAdmin"],
+  "healthcare.tab.growth-assessments": ["Admin", "SuperAdmin"],
+  "healthcare.tab.dental-assessments": ["Admin", "SuperAdmin"],
   "healthcare.tab.medicines": ["Admin", "SuperAdmin"],
   "healthcare.tab.overview": ["Admin", "SuperAdmin"],
   "healthcare.tab.daily-stats": ["Admin", "SuperAdmin"],
   "healthcare.action.create-visit": ["Admin", "SuperAdmin"],
   "healthcare.action.manage-records": ["Admin", "SuperAdmin"],
+  "healthcare.action.record-growth-assessment": ["Admin", "SuperAdmin"],
+  "healthcare.action.record-dental-assessment": ["Admin", "SuperAdmin"],
   "healthcare.action.manage-medicines": ["Admin", "SuperAdmin"],
   "healthcare.action.adjust-stock": ["Admin", "SuperAdmin"],
   "healthcare.action.export-report": ["Admin", "SuperAdmin"],
   "healthcare.action.manage-medicine-catalog": ["Admin", "SuperAdmin"],
   "healthcare.field.student-identifiers": ["Admin", "SuperAdmin"],
   "healthcare.field.medical-records": ["Admin", "SuperAdmin"],
+  "healthcare.field.growth-assessments": ["Admin", "SuperAdmin"],
+  "healthcare.field.dental-assessments": ["Admin", "SuperAdmin"],
   "healthcare.field.visit-details": ["Admin", "SuperAdmin"],
   "healthcare.field.medicine-inventory": ["Admin", "SuperAdmin"],
   "healthcare.field.stock-movements": ["Admin", "SuperAdmin"],
@@ -851,6 +910,42 @@ export const ROLE_PERMISSION_PARENT_TABS = {
   "boarding.action.read-counseling-attachments": ["boarding.tab.counseling"],
   "boarding.action.print-counseling": ["boarding.tab.counseling"],
   "boarding.action.export-counseling": ["boarding.tab.counseling"],
+  "boarding.action.manage-counseling-assessments": ["boarding.tab.counseling-interest"],
+  "boarding.action.assign-counseling-assessments": ["boarding.tab.counseling-interest"],
+  "boarding.action.complete-counseling-assessment": ["boarding.tab.counseling-interest"],
+  "boarding.action.read-counseling-assessment-results": ["boarding.tab.counseling-interest"],
+  "boarding.action.manage-counseling-programs": ["boarding.tab.counseling-programs"],
+  "boarding.action.record-counseling-service-attendance": ["boarding.tab.counseling-programs"],
+  "boarding.action.request-counseling-appointment": ["boarding.tab.counseling-appointments"],
+  "boarding.action.manage-counseling-appointments": ["boarding.tab.counseling-appointments"],
+  "boarding.action.read-counseling-case-status": ["boarding.tab.counseling-cases"],
+  "boarding.action.manage-counseling-case-status": ["boarding.tab.counseling-cases"],
+  "boarding.action.submit-counseling-referral": ["boarding.tab.counseling-referrals"],
+  "boarding.action.read-counseling-referrals": ["boarding.tab.counseling-referrals"],
+  "boarding.action.manage-counseling-referrals": ["boarding.tab.counseling-referrals"],
+  "boarding.action.assign-counseling-referrals": ["boarding.tab.counseling-referrals"],
+  "boarding.action.read-counseling-workload": ["boarding.tab.counseling-workload"],
+  "boarding.action.read-counseling-student-record": ["boarding.tab.counseling-student-record"],
+  "boarding.action.read-counseling-early-warning": ["boarding.tab.counseling-early-warning"],
+  "boarding.field.counseling-programs": ["boarding.tab.counseling-programs"],
+  "boarding.field.counseling-service-student-identifiers": ["boarding.tab.counseling-programs"],
+  "boarding.field.counseling-appointment-identifiers": ["boarding.tab.counseling-appointments"],
+  "boarding.field.counseling-case-status": ["boarding.tab.counseling-cases"],
+  "boarding.field.counseling-referral-identifiers": ["boarding.tab.counseling-referrals"],
+  "boarding.field.counseling-referral-student-identifiers": ["boarding.tab.counseling-referrals"],
+  "boarding.field.counseling-referral-external-provider": ["boarding.tab.counseling-referrals"],
+  "boarding.field.counseling-workload": ["boarding.tab.counseling-workload"],
+  "boarding.field.counseling-profile-identifiers": ["boarding.tab.counseling-student-record", "boarding.tab.counseling-early-warning"],
+  "boarding.field.counseling-profile-academic": ["boarding.tab.counseling-student-record", "boarding.tab.counseling-early-warning"],
+  "boarding.field.counseling-profile-attendance": ["boarding.tab.counseling-student-record", "boarding.tab.counseling-early-warning"],
+  "boarding.field.counseling-profile-health-growth": ["boarding.tab.counseling-student-record"],
+  "boarding.field.counseling-profile-health-dental": ["boarding.tab.counseling-student-record"],
+  "boarding.field.counseling-profile-discipline": ["boarding.tab.counseling-student-record", "boarding.tab.counseling-early-warning"],
+  "boarding.field.counseling-profile-family": ["boarding.tab.counseling-student-record"],
+  "boarding.field.counseling-profile-case-status": ["boarding.tab.counseling-student-record", "boarding.tab.counseling-early-warning"],
+  "boarding.field.counseling-assessment-forms": ["boarding.tab.counseling-interest"],
+  "boarding.field.counseling-assessment-student-identifiers": ["boarding.tab.counseling-interest"],
+  "boarding.field.counseling-assessment-responses": ["boarding.tab.counseling-interest"],
   "boarding.action.resolve-discipline": ["boarding.tab.discipline"],
   "boarding.action.mark-attendance": ["boarding.tab.attendance"],
   "boarding.action.manage-gate-devices": ["boarding.tab.gate-events"],
@@ -871,12 +966,16 @@ export const ROLE_PERMISSION_PARENT_TABS = {
 
   "healthcare.action.create-visit": ["healthcare.tab.visits"],
   "healthcare.action.manage-records": ["healthcare.tab.records"],
+  "healthcare.action.record-growth-assessment": ["healthcare.tab.growth-assessments"],
+  "healthcare.action.record-dental-assessment": ["healthcare.tab.dental-assessments"],
   "healthcare.action.manage-medicines": ["healthcare.tab.medicines"],
   "healthcare.action.adjust-stock": ["healthcare.tab.medicines"],
   "healthcare.action.export-report": ["healthcare.tab.visits"],
   "healthcare.action.manage-medicine-catalog": ["healthcare.tab.medicines"],
   "healthcare.field.student-identifiers": ["healthcare.tab.visits", "healthcare.tab.records"],
   "healthcare.field.medical-records": ["healthcare.tab.records"],
+  "healthcare.field.growth-assessments": ["healthcare.tab.growth-assessments"],
+  "healthcare.field.dental-assessments": ["healthcare.tab.dental-assessments"],
   "healthcare.field.visit-details": ["healthcare.tab.visits"],
   "healthcare.field.medicine-inventory": ["healthcare.tab.medicines"],
   "healthcare.field.stock-movements": ["healthcare.tab.medicines"],
@@ -1132,6 +1231,12 @@ export const ROLE_PERMISSION_REQUIRED_PARENTS = {
   "boarding.action.print-counseling": ["boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes"],
   "boarding.action.export-counseling": ["boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes"],
   "boarding.action.publish-counseling-summary": ["boarding.field.counseling-student-identifiers", "boarding.field.counseling-notes"],
+  "boarding.action.manage-counseling-programs": ["boarding.field.counseling-programs"],
+  "boarding.action.manage-counseling-appointments": ["boarding.field.counseling-appointment-identifiers"],
+  "boarding.action.record-counseling-service-attendance": ["boarding.field.counseling-service-student-identifiers"],
+  "boarding.action.read-counseling-workload": ["boarding.tab.counseling-workload", "boarding.field.counseling-workload"],
+  "boarding.action.read-counseling-student-record": ["boarding.tab.counseling-student-record", "boarding.field.counseling-profile-identifiers"],
+  "boarding.action.read-counseling-early-warning": ["boarding.tab.counseling-early-warning", "boarding.field.counseling-profile-identifiers"],
   "enterprise.action.manage-units": ["enterprise.field.unit-directory", "enterprise.field.unit-location"],
   "enterprise.action.map-master-data": ["enterprise.field.master-data-records", "enterprise.field.unit-directory"],
   "enterprise.action.map-finance-records": ["enterprise.field.finance-mapping-records", "enterprise.field.unit-directory"],
@@ -1420,6 +1525,14 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.tab.discipline",
   "boarding.tab.counseling",
   "boarding.tab.counseling-consent",
+  "boarding.tab.counseling-interest",
+  "boarding.tab.counseling-programs",
+  "boarding.tab.counseling-appointments",
+  "boarding.tab.counseling-cases",
+  "boarding.tab.counseling-referrals",
+  "boarding.tab.counseling-workload",
+  "boarding.tab.counseling-student-record",
+  "boarding.tab.counseling-early-warning",
   "boarding.tab.attendance",
   "boarding.tab.gate-events",
   "boarding.tab.assignments",
@@ -1446,6 +1559,23 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.action.read-counseling-attachments",
   "boarding.action.print-counseling",
   "boarding.action.export-counseling",
+  "boarding.action.manage-counseling-assessments",
+  "boarding.action.assign-counseling-assessments",
+  "boarding.action.complete-counseling-assessment",
+  "boarding.action.read-counseling-assessment-results",
+  "boarding.action.manage-counseling-programs",
+  "boarding.action.record-counseling-service-attendance",
+  "boarding.action.request-counseling-appointment",
+  "boarding.action.manage-counseling-appointments",
+  "boarding.action.read-counseling-case-status",
+  "boarding.action.manage-counseling-case-status",
+  "boarding.action.submit-counseling-referral",
+  "boarding.action.read-counseling-referrals",
+  "boarding.action.manage-counseling-referrals",
+  "boarding.action.assign-counseling-referrals",
+  "boarding.action.read-counseling-workload",
+  "boarding.action.read-counseling-student-record",
+  "boarding.action.read-counseling-early-warning",
   "boarding.action.resolve-discipline",
   "boarding.action.mark-attendance",
   "boarding.action.manage-gate-devices",
@@ -1457,23 +1587,48 @@ export const USER_OVERRIDABLE_ROLE_PERMISSION_IDS = [
   "boarding.field.student-identifiers",
   "boarding.field.counseling-student-identifiers",
   "boarding.field.counseling-notes",
+  "boarding.field.counseling-assessment-forms",
+  "boarding.field.counseling-assessment-student-identifiers",
+  "boarding.field.counseling-assessment-responses",
+  "boarding.field.counseling-programs",
+  "boarding.field.counseling-service-student-identifiers",
+  "boarding.field.counseling-appointment-identifiers",
+  "boarding.field.counseling-case-status",
+  "boarding.field.counseling-referral-identifiers",
+  "boarding.field.counseling-referral-student-identifiers",
+  "boarding.field.counseling-referral-external-provider",
+  "boarding.field.counseling-workload",
+  "boarding.field.counseling-profile-identifiers",
+  "boarding.field.counseling-profile-academic",
+  "boarding.field.counseling-profile-attendance",
+  "boarding.field.counseling-profile-health-growth",
+  "boarding.field.counseling-profile-health-dental",
+  "boarding.field.counseling-profile-discipline",
+  "boarding.field.counseling-profile-family",
+  "boarding.field.counseling-profile-case-status",
   "boarding.field.permit-identifiers",
   "boarding.field.visit-contacts",
   "boarding.field.facility-audits",
   "boarding.field.facility-reporter",
   "healthcare.tab.visits",
   "healthcare.tab.records",
+  "healthcare.tab.growth-assessments",
+  "healthcare.tab.dental-assessments",
   "healthcare.tab.medicines",
   "healthcare.tab.overview",
   "healthcare.tab.daily-stats",
   "healthcare.action.create-visit",
   "healthcare.action.manage-records",
+  "healthcare.action.record-growth-assessment",
+  "healthcare.action.record-dental-assessment",
   "healthcare.action.manage-medicines",
   "healthcare.action.adjust-stock",
   "healthcare.action.export-report",
   "healthcare.action.manage-medicine-catalog",
   "healthcare.field.student-identifiers",
   "healthcare.field.medical-records",
+  "healthcare.field.growth-assessments",
+  "healthcare.field.dental-assessments",
   "healthcare.field.visit-details",
   "healthcare.field.medicine-inventory",
   "healthcare.field.stock-movements",
@@ -1805,18 +1960,18 @@ const USER_OVERRIDABLE_ROLE_PERMISSION_SET = new Set<string>(USER_OVERRIDABLE_RO
 export function isRolePermissionAssignable(role: UserRole, permissionId: string): permissionId is RolePermissionId {
   const allowedRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[permissionId as RolePermissionId];
   if (!allowedRoles?.includes(role)) return false;
-  const moduleId = permissionId.split(".")[0] as ModuleId;
+  const moduleId = getRolePermissionModuleId(permissionId);
   if (!isModuleAssignableToRole(role, moduleId)) return false;
   const parentTabs = getRolePermissionParentTabs(permissionId);
   if (parentTabs.length > 0 && !parentTabs.some((parentTabId) => {
     const parentRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[parentTabId];
     return parentRoles?.includes(role) === true
-      && isModuleAssignableToRole(role, parentTabId.split(".")[0] as ModuleId);
+      && isModuleAssignableToRole(role, getRolePermissionModuleId(parentTabId));
   })) return false;
   return getRolePermissionRequiredParents(permissionId).every((parentId) => {
     const parentRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[parentId];
     return parentRoles?.includes(role) === true
-      && isModuleAssignableToRole(role, parentId.split(".")[0] as ModuleId);
+      && isModuleAssignableToRole(role, getRolePermissionModuleId(parentId));
   });
 }
 
@@ -1901,7 +2056,7 @@ export function findUnauthorizedRolePermissionGrants(
       && targetPermissions?.[permissionId] === true;
     const isNewExplicitGrant = targetPermissions?.[permissionId] === true && !unchangedExplicitGrant;
     const isNewRoleGrant = Boolean(previousTargetRole) && isAllowed && !wasAllowed;
-    const moduleId = permissionId.split(".")[0] as ModuleId;
+    const moduleId = getRolePermissionModuleId(permissionId);
     return (isNewExplicitGrant || isNewRoleGrant) && !actorAllowedModules.has(moduleId);
   });
 }
@@ -1933,7 +2088,7 @@ export function isRolePermissionAllowed(
 ): permissionId is RolePermissionId {
   const allowedRoles: readonly UserRole[] = ROLE_PERMISSION_POLICIES[permissionId as RolePermissionId];
   if (!allowedRoles) return false;
-  const moduleId = permissionId.split(".")[0] as ModuleId;
+  const moduleId = getRolePermissionModuleId(permissionId);
   if (!ALL_SYSTEM_MODULE_IDS.includes(moduleId) || !isModuleAccessible(role, moduleId, userPermissions)) return false;
   if (!allowedRoles.includes(role)) return false;
   const parentTabs = getRolePermissionParentTabs(permissionId);
