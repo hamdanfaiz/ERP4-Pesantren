@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildRehearsalManifest, classifyVersions, assertManifestMatches } from './plan-ptsas-cutover-rehearsal.mjs';
 
-const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2027-01-02-r135.json', 'utf8'));
+const pinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2027-01-02-r136.json', 'utf8'));
 const actual = buildRehearsalManifest();
 const mismatchedKeys = Object.keys(actual).filter(key => JSON.stringify(actual[key]) !== JSON.stringify(pinned[key]));
 if (mismatchedKeys.length > 0) {
@@ -25,7 +25,7 @@ if (mismatchedKeys.length > 0) {
 }
 assertManifestMatches(actual, pinned);
 const approvedPendingSourceRevisions = new Set([
-  '20270815000000', '20270817000000', '20270908000000', '20270914000000', '20270922000000',
+  '20270815000000', '20270817000000', '20270908000000', '20270914000000', '20270922000000', '20271010000000',
 ]);
 const observedPendingSourceRevisions = new Set();
 function assertHistoricalPendingRecords(prefix, historicalRecords, approvedRevisions = approvedPendingSourceRevisions, trackedRevisions = approvedRevisions) {
@@ -87,9 +87,13 @@ assert.deepEqual(actual.pending_in_source_order.slice(-18).map(item => item.file
   '20271009000000_counseling_assessments_require_active_students.sql',
   '20271010000000_counseling_module_role_ceiling.sql',
 ]);
-const previousPinnedCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2027-01-02-r134.json', 'utf8'));
-assert.equal(pinned.pending_count, previousPinnedCurrent.pending_count + 1);
-assert.deepEqual(pinned.pending_in_source_order.slice(0, previousPinnedCurrent.pending_count), previousPinnedCurrent.pending_in_source_order);
+const previousPinnedCurrent = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2027-01-02-r135.json', 'utf8'));
+assert.equal(pinned.pending_count, previousPinnedCurrent.pending_count);
+assertHistoricalPendingRecords(
+  pinned.pending_in_source_order,
+  previousPinnedCurrent.pending_in_source_order,
+  new Set(['20271010000000']),
+);
 assert.equal(pinned.pending_in_source_order.at(-1).file, '20271010000000_counseling_module_role_ceiling.sql');
 const previousPinned = JSON.parse(readFileSync('scripts/fixtures/ptsas-cutover-rehearsal-2026-12-31-r130.json', 'utf8'));
 // r130 captured an intermediate guard scanner; r131 restores the exact source guard from the earlier baseline.

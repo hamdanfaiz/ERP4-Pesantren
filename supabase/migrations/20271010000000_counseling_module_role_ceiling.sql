@@ -49,6 +49,11 @@ BEGIN
       v_role_modules := ARRAY[
         'dashboard', 'academic', 'tahfidz', 'boarding', 'counseling', 'finance', 'lms', 'communication', 'library'
       ]::TEXT[];
+    WHEN 'pegawai' THEN
+      -- Preserve the existing explicit-only operational module grants.
+      -- Pegawai still receives no default access; each listed module must be
+      -- explicitly set to true in module_permissions below.
+      v_role_modules := ARRAY['hris', 'cooperative', 'laundry', 'donation', 'communication']::TEXT[];
     WHEN 'santri' THEN
       v_role_modules := ARRAY[
         'dashboard', 'academic', 'tahfidz', 'boarding', 'counseling', 'lms', 'cbt', 'library'
@@ -71,6 +76,12 @@ BEGIN
   -- but is still limited to known modules above.
   IF v_role = 'super_admin' THEN
     RETURN TRUE;
+  END IF;
+
+  IF v_role = 'pegawai' THEN
+    RETURN v_permissions ? p_module
+      AND jsonb_typeof(v_permissions -> p_module) = 'boolean'
+      AND (v_permissions ->> p_module) = 'true';
   END IF;
 
   -- Inside the role boundary, a per-user explicit deny is honored. Malformed
