@@ -9,10 +9,10 @@
 ## Source dan database
 
 - Worktree: `erp4-v2-ux-20270101`, branch `codex/counseling-pmb-clinic-assessment-20270102`, basis `0427083 docs: close out V2 cross-environment verification (#642)`.
-- Source memuat migrasi `20270926000000`–`20271006000000` untuk asesmen pertumbuhan/gigi, asesmen konseling/PMB, program/layanan, janji, lifecycle kasus/rujukan, laporan beban, dan klasifikasi layanan individu/mediasi/kunjungan rumah.
-- Ledger VQE `vqemuyzveuirlkvdggjd` dan PTSAS `ptsasgdvgrbdtgyqieie` masing-masing memiliki 352 versi dan cocok persis dengan 352 file migration source. Tidak ada versi source tertinggal atau ledger-only. PTSAS semula memiliki alias stale `20270101194822`; setelah memastikan migration laporan beban `20271005000000` sudah ada, alias itu ditandai reverted lalu dry-run hanya menjadwalkan `20271006000000`.
+- Source memuat migrasi 20270926000000–20271007000000 untuk asesmen pertumbuhan/gigi, asesmen konseling/PMB, program/layanan, janji, lifecycle kasus/rujukan, laporan beban, klasifikasi layanan, serta BAP mediasi lintas Santri. PMB berarti Penelusuran Minat dan Bakat; penerimaan tetap PPDB.
+- Pada pemeriksaan terbaru, VQE vqemuyzveuirlkvdggjd memiliki 353 versi sampai 20271007000000_counseling_mediation_bap; PTSAS ptsasgdvgrbdtgyqieie terbaca baca-saja dengan 352 versi sampai 20271006000000_boarding_counseling_service_kinds. Migration BAP baru ada di VQE; Production belum diubah. Migration 20271006000000 sebelumnya tercatat pada kedua proyek.
 - Migration `20271006000000_boarding_counseling_service_kinds.sql` diterapkan dan diverifikasi di kedua proyek. Tabel metadata layanan memakai RLS + FORCE RLS; akses tabel langsung ditolak bagi `anon`/`authenticated`; empat RPC bertipe adalah `SECURITY INVOKER`, hanya dapat dijalankan `service_role`.
-- Uji pgTAP VQE lulus: 435 assertion pada enam suite konseling (privasi 246, janji 31, lifecycle 39, program/layanan 73, workload 17, asesmen PMB 29) serta 18 assertion pertumbuhan/gigi. Semua fixture berada di dalam transaksi test dan di-rollback. Uji lokal lint, build, migration preflight, RBAC, enkripsi lampiran, recovery key sintetis, route auth (448 route privat), dan coverage CI (143 test scripts) juga lulus.
+- Sebelum migration BAP, CI pgTAP lulus 435 assertion konseling dan 18 assertion pertumbuhan/gigi. Migration 20271007000000 menambah pengujian privasi dan perilaku BAP ke suite konseling; workflow database untuk head 8b8dfc2 sedang berjalan dan perlu diulang setelah fixture rehearsal diperbarui. Uji lokal yang baru dijalankan: rehearsal cutover, strict rehearsal sequence, privacy asesmen, UI copy, dan coverage CI (145 test scripts) lulus.
 - Tidak ada runtime flag yang diubah dan tidak ada data aplikasi yang disalin.
 
 ## Backup dan rehearsal pemulihan
@@ -30,7 +30,7 @@ Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrom
 
 ## Belum selesai
 
-1. Jenis layanan individu, mediasi, dan kunjungan rumah kini tersimpan terstruktur. Perubahan lokal PR ini melengkapi form mediasi per Santri dan form kunjungan rumah (tujuan, alamat terenkripsi, pihak hadir, hasil, tindak lanjut, persetujuan dokumentasi Wali). Catatan tetap per Santri; berita acara bersama lintas Santri belum ada. Server menolak lampiran kunjungan rumah tanpa persetujuan dokumentasi Wali pada field terstruktur. Perubahan ini belum diuji lintas browser atau masuk CI.
+1. BAP mediasi lintas Santri kini tersedia di source: setiap sesi peserta tetap terpisah, dengan persetujuan masing-masing, isi BAP terenkripsi/append-only, dan akses staf hanya jika Ustadz ditugaskan ke semua kasus peserta atau Admin/SuperAdmin memiliki izin tenant. Assertions SQL ditambahkan; hasil workflow DB CI head baru masih ditunggu.
 2. Buku pribadi/cumulative record dan early-warning sekarang tersedia di source. Izin dibatasi per tab, aksi, dan bidang; hasil hanya memuat ringkasan lintas modul, tidak memuat isi catatan mentah atau kontak wali. Early-warning menampilkan ambang transparan untuk peninjauan manusia, bukan diagnosis atau keputusan otomatis. Tes sintetis baru memverifikasi filter tenant, join absensi bertanggal, privasi keluaran, dan ambang risiko.
 3. UAT portal Santri/Wali belum terkonfirmasi; peninjauan teks persetujuan oleh lembaga dan pemulihan kunci operasional setelah restore belum terverifikasi. Karena itu runtime tetap nonaktif. Uji key recovery yang lulus memakai key dan fixture sintetis, bukan key operasional.
 4. Worktree belum di-commit, dipush, atau di-merge; CI GitHub untuk kelanjutan belum dijalankan. Integrasi status WhatsApp/email/Midtrans kini disiapkan sebagai metadata aman untuk SuperAdmin; Xendit dan BSI VA tetap berstatus belum tersedia.
@@ -39,4 +39,4 @@ Uji consent browser berhasil pada Chrome headless di luar sandbox Windows. Chrom
 
 1. Pertahankan runtime fail-closed sampai UAT portal dan pemulihan key operasional terbukti.
 2. Verifikasi CI GitHub penuh. Perbaikan identitas memakai relasi foreign key eksplisit untuk mengatasi embed profiles-to-tenants yang ambigu.
-3. Commit/push kelanjutan ke PR #643, tunggu CI penuh, audit hasilnya, lalu merge. Database VQE dan PTSAS sudah sinkron sampai versi source saat ini; perubahan buku pribadi/deteksi dini dan status integrasi tidak menambah migrasi DB. Hostinger serta aktivasi flag production belum dikerjakan/diubah dari sesi ini.
+3. Perbarui manifest rehearsal, push kelanjutan ke PR #643, tunggu CI penuh, lalu merge bila semua check wajib lulus. VQE sudah sampai 20271007000000; PTSAS masih sampai 20271006000000 dan konektor Production hanya baca-saja. Jangan menyatakan migrasi Production selesai sebelum jalur deploy resmi/otorisasi tulis tersedia dan hasilnya diverifikasi. Hostinger serta aktivasi runtime flags belum dikerjakan.
